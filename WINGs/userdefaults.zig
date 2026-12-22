@@ -11,7 +11,7 @@ const io = common.io;
 const oom = common.oom;
 const tr = common.tr;
 
-extern fn WMGetApplicationName() ?[*:0]const u8;
+const WMGetApplicationName = @import("application.zig").WMGetApplicationName;
 extern fn WMPostNotificationName(name: [*:0]const u8, object: ?*anyopaque, data: ?*anyopaque) void;
 extern "c" fn atexit(function: *const fn () callconv(.c) void) c_int;
 
@@ -101,7 +101,7 @@ fn readDictionary(path: [*:0]const u8) ?*PropList {
 }
 
 /// Runs when the application is released, or else when the program exits.
-export fn w_save_defaults_changes() void {
+pub export fn w_save_defaults_changes() void {
     if (WMGetApplicationName() == null) return;
     var next = UserDefaults.first;
     while (next) |db| : (next = db.next) if (db.save_on_exit) db.synchronize();

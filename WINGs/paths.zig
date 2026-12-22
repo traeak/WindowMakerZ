@@ -6,17 +6,16 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const config = @import("config");
 const migrate = @import("migrate.zig");
+const files = @import("files.zig");
+const wgethomedir = files.wgethomedir;
+const wexpandpath = files.wexpandpath;
 const gpa = common.gpa;
 const io = common.io;
 const oom = common.oom;
 const tr = common.tr;
 const Dir = std.Io.Dir;
-
-/// In findfile.c, which knows where things are installed.
-extern const W_GlobalDefaultsDirectory: [*:0]const u8;
-extern fn wgethomedir() [*:0]const u8;
-extern fn wexpandpath(path: [*:0]const u8) ?[*:0]u8;
 
 const Base = enum {
     config,
@@ -49,10 +48,9 @@ fn join(parts: []const []const u8) [:0]u8 {
 }
 
 /// The directories, also if the variables are not set. Null for others.
-export fn W_XdgDirectory(variable: [*:0]const u8) ?[*:0]const u8 {
-    const name = std.mem.span(variable);
-    if (std.mem.eql(u8, name, "XDG_CONFIG_HOME")) return Base.config.get().ptr;
-    if (std.mem.eql(u8, name, "XDG_STATE_HOME")) return Base.state.get().ptr;
+pub fn xdgDirectory(variable: []const u8) ?[:0]const u8 {
+    if (std.mem.eql(u8, variable, "XDG_CONFIG_HOME")) return Base.config.get();
+    if (std.mem.eql(u8, variable, "XDG_STATE_HOME")) return Base.state.get();
     return null;
 }
 
@@ -119,7 +117,7 @@ pub fn isState(domain: []const u8) bool {
 /// The settings of the system. The administrator may still have a file from
 /// before they were JSON. Free it.
 export fn wglobaldefaultspathfordomain(domain: [*:0]const u8) [*:0]u8 {
-    const dir = W_GlobalDefaultsDirectory;
+    const dir = config.PKGCONFDIR;
     const path = std.fmt.allocPrintSentinel(gpa, "{s}/{s}.json", .{ dir, domain }, 0) catch oom();
     if (!exists(path)) {
         const old = std.fmt.allocPrintSentinel(gpa, "{s}/{s}", .{ dir, domain }, 0) catch oom();

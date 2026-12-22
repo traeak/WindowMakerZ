@@ -7,10 +7,7 @@ const cast = @import("cast").cast;
 /// C code may free this memory with wfree() or free(). The tests look for leaks.
 pub const gpa = if (builtin.is_test) std.testing.allocator else std.heap.c_allocator;
 
-/// As in wmalloc(), nobody recovers from this.
-pub fn oom() noreturn {
-    @panic("virtual memory exhausted");
-}
+pub const oom = @import("memory.zig").exhausted;
 
 /// It starts no threads and leaves the signal handlers alone, so the C code
 /// does not have to know about it.
@@ -23,9 +20,7 @@ pub fn tr(text: [*:0]const u8) [*:0]const u8 {
     return dgettext("WINGs", text);
 }
 
-const MessageType = enum(c_int) { message, warning, @"error", fatal };
-
-extern fn __wmessage(function: [*:0]const u8, file: [*:0]const u8, line: c_int, kind: MessageType, format: [*:0]const u8, ...) void;
+const message_zig = @import("message.zig");
 
 /// The format and the arguments are those of printf().
 pub fn warning(src: std.builtin.SourceLocation, format: [*:0]const u8, args: anytype) void {
@@ -36,11 +31,15 @@ pub fn err(src: std.builtin.SourceLocation, format: [*:0]const u8, args: anytype
     send(src, .@"error", format, args);
 }
 
+pub fn fatal(src: std.builtin.SourceLocation, format: [*:0]const u8, args: anytype) void {
+    send(src, .fatal, format, args);
+}
+
 pub fn message(src: std.builtin.SourceLocation, format: [*:0]const u8, args: anytype) void {
     send(src, .message, format, args);
 }
 
-fn send(src: std.builtin.SourceLocation, kind: MessageType, format: [*:0]const u8, args: anytype) void {
+fn send(src: std.builtin.SourceLocation, kind: message_zig.Kind, format: [*:0]const u8, args: anytype) void {
     if (builtin.is_test) return;
-    @call(.auto, __wmessage, .{ src.fn_name.ptr, src.file.ptr, cast(c_int, src.line), kind, format } ++ args);
+    @call(.auto, message_zig.__wmessage, .{ src.fn_name.ptr, src.file.ptr, cast(c_int, src.line), kind, format } ++ args);
 }

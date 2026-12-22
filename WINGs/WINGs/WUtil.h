@@ -198,7 +198,7 @@ typedef void WMNotificationObserverAction(void *observerData,
 #define WMScaleX(value) ((int)((double)value / 177.0 * (double)wmScaleWidth + 0.5))
 #define WMScaleY(value) ((int)((double)value / 15.0 * (double)wmScaleHeight + 0.5))
 
-/* ---[ WINGs/memory.c ]-------------------------------------------------- */
+/* ---[ WINGs/memory.zig ]------------------------------------------------ */
 
 void* wmalloc(size_t size);
 void* wrealloc(void *ptr, size_t newsize);
@@ -209,9 +209,9 @@ void* wretain(void *ptr);
 
 typedef void waborthandler(int);
 
-waborthandler* wsetabort(waborthandler* handler);
+void wsetabort(waborthandler* handler);
 
-/* ---[ WINGs/error.c ]--------------------------------------------------- */
+/* ---[ WINGs/message.zig ]---------------------------------------------- */
 
 enum {
 	WMESSAGE_TYPE_MESSAGE,
@@ -228,13 +228,11 @@ enum {
 void __wmessage(const char *func, const char *file, int line, int type, const char *msg, ...)
 	__attribute__((__format__(printf,5,6)));
 
-/* ---[ WINGs/findfile.c ]------------------------------------------------ */
+/* ---[ WINGs/files.zig ]------------------------------------------------- */
 
-/* For the 4 function below, you have to free the returned string when you no longer need it */
+/* For the 3 functions below, you have to free the returned string when you no longer need it */
 
 char* wfindfile(const char *paths, const char *file);
-
-char* wfindfileinlist(char *const *path_list, const char *file);
 
 char* wfindfileinarray(WMPropList* array, const char *file);
 
@@ -261,7 +259,7 @@ char* wglobaldefaultspathfordomain(const char *domain);
 int wmkdirhier(const char *path);
 int wrmdirhier(const char *path);
 
-/* ---[ WINGs/string.c ]-------------------------------------------------- */
+/* ---[ WINGs/strings.zig ]---------------------------------------------- */
 
 char *wstrdup(const char *str);
 char* wstrndup(const char *str, size_t len);
@@ -287,29 +285,16 @@ size_t wstrlcat(char *, const char *, size_t);
 
 void wtokensplit(char *command, char ***argv, int *argc);
 
-char* wtokennext(char *word, char **next);
-
 char* wtokenjoin(char **list, int count);
 
 void wtokenfree(char **tokens, int count);
 
 char* wtrimspace(const char *s);
 
-/* transform `s' so that the result is safe to pass to the shell as an argument.
- * returns a newly allocated string.
- * with very heavy inspirations from NetBSD's shquote(3).
- */
-char *wshellquote(const char *s);
+/* ---[ Ranges ]----------------------------------------------------------- */
 
-/* ---[ WINGs/misc.c ]--------------------------------------------------- */
+#define wmkrange(start, count) ((WMRange) { (start), (count) })
 
-WMRange wmkrange(int start, int count);
-
-/* An application must call this function before exiting, to let WUtil do some internal cleanup */
-void wutil_shutdown(void);
-
-
-/* ---[ WINGs/usleep.c ]-------------------------------------------------- */
 
 void wusleep(unsigned int usec);
 

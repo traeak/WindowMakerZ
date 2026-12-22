@@ -187,6 +187,12 @@ pub fn build(b: *Build) void {
     const wutil_m = cx.module(&.{});
     wutil_m.root_source_file = b.path("WINGs/wutil.zig");
     wutil_m.addImport("cast", cast_m);
+    const config_c = b.addTranslateC(.{
+        .root_source_file = headers.getDirectory().path(b, "config.h"),
+        .target = target,
+        .optimize = optimize,
+    });
+    wutil_m.addImport("config", config_c.createModule());
     wutil_m.addIncludePath(b.path("WINGs/WINGs"));
     wutil_m.addIncludePath(cx.gen.path(b, "WINGs"));
     sources(wutil_m, b, "WINGs", &wutil_sources, &.{});
@@ -564,18 +570,11 @@ const wraster_sources = [_][]const u8{
 const wutil_sources = [_][]const u8{
     "bagtree.c",
     "data.c",
-    "error.c",
-    "findfile.c",
     "handlers.c",
-    "memory.c",
     "menuparser.c",
     "menuparser_macros.c",
-    "misc.c",
     "notification.c",
-    "string.c",
     "tree.c",
-    "usleep.c",
-    "wapplication.c",
     "wutil.c",
 };
 

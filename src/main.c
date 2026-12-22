@@ -198,7 +198,6 @@ noreturn void Exit(int status)
 		XCloseDisplay(dpy);
 
 	RShutdown(); /* wrlib clean exit */
-	wutil_shutdown();  /* WUtil clean-up */
 
 	exit(status);
 }
