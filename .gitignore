@@ -37,6 +37,10 @@ wrlib/wraster.h
 INSTALL-WMAKER
 README.i18n
 
+# Zig build system
+.zig-cache/
+zig-out/
+
 # These files are compilation stuff
 *.lo
 *.o

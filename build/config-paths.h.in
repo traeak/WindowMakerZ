@@ -1,0 +1,14 @@
+/* Install locations, filled in by build.zig (@prefix@ is the install prefix). */
+#define LOCALEDIR "@prefix@/share/locale"
+#define PIXMAPDIR "@prefix@/share/pixmaps"
+#define PKGDATADIR "@prefix@/share/WindowMaker"
+#define PKGCONFDIR "@prefix@/etc/WindowMaker"
+#ifdef BUILDING_WPREFS
+#define RESOURCE_PATH "@prefix@/share/WPrefs"
+#define WMAKER_RESOURCE_PATH "@prefix@/share/WindowMaker"
+#else
+#define RESOURCE_PATH "@prefix@/share/WINGs"
+#endif
+#define GSUSER_SUBDIR "GNUstep"
+#define DEFAULTS_SUBDIR "Defaults"
+#define USERDATA_SUBDIR "Library"

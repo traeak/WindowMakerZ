@@ -1,0 +1,66 @@
+/* What autoconf detects on a current glibc Linux system. Optional image
+ * formats are appended by build.zig according to its -D options. */
+#define HAVE_CTYPE_H 1
+#define HAVE_DLFCN_H 1
+#define HAVE_FCNTL_H 1
+#define HAVE_FLOAT_MATHFUNC 1
+#define HAVE_GETHOSTNAME 1
+#define HAVE_INOTIFY 1
+#define HAVE_INTTYPES_H 1
+#define HAVE_LIBARCHIVE 1
+#define HAVE_LIBINTL_H 1
+#define HAVE_LIMITS_H 1
+#define HAVE_MALLINFO2 1
+#define HAVE_MALLOC_H 1
+#define HAVE_MKSTEMP 1
+#define HAVE_POLL 1
+#define HAVE_POLL_H 1
+#define HAVE_PTHREAD 1
+#define HAVE_PTHREAD_PRIO_INHERIT 1
+#define HAVE_SECURE_GETENV 1
+#define HAVE_SELECT 1
+#define HAVE_SETSID 1
+#define HAVE_STDINT_H 1
+#define HAVE_STDIO_H 1
+#define HAVE_STDLIB_H 1
+#define HAVE_STDNORETURN 1
+#define HAVE_STRCASECMP 1
+#define HAVE_STRINGS_H 1
+#define HAVE_STRING_H 1
+#define HAVE_STRLCAT 1
+#define HAVE_STRNCASECMP 1
+#define HAVE_SYSCONF 1
+#define HAVE_SYSLOG 1
+#define HAVE_SYSLOG_H 1
+#define HAVE_SYS_INOTIFY_H 1
+#define HAVE_SYS_IOCTL_H 1
+#define HAVE_SYS_STAT_H 1
+#define HAVE_SYS_TYPES_H 1
+#define HAVE_SYS_WAIT_H 1
+#define HAVE_UNISTD_H 1
+#define HAVE_VPRINTF 1
+#define HAVE_XCONVERTCASE 1
+#define HAVE_XINTERNATOMS 1
+#define PACKAGE "WindowMaker"
+#define PACKAGE_BUGREPORT "wmaker-dev@googlegroups.com"
+#define PACKAGE_NAME "WindowMaker"
+#define PACKAGE_STRING "WindowMaker 0.96.0"
+#define PACKAGE_TARNAME "WindowMaker"
+#define PACKAGE_URL "http://www.windowmaker.org/"
+#define PACKAGE_VERSION "0.96.0"
+#define RETSIGTYPE void
+#define STDC_HEADERS 1
+#define USE_ANIMATIONS 1
+#define USE_DOCK_XDND 1
+#define USE_JPEG 1
+#define USE_MWM_HINTS 1
+#define USE_PANGO 1
+#define USE_PNG 1
+#define USE_RANDR 1
+#define USE_XINERAMA 1
+#define USE_XSHAPE 1
+#define USE_XSHM 1
+#define VERSION "0.96.0"
+#define WLIB_CONSTRUCTOR(func_name) __attribute__ ((constructor)) func_name
+#define WM_PI (M_PI)
+#include "config-paths.h"

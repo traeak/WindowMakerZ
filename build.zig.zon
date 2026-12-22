@@ -1,0 +1,8 @@
+.{
+    .name = .wmaker,
+    .version = "0.96.0",
+    .fingerprint = 0xa7de1473af352171,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{},
+    .paths = .{""},
+}
