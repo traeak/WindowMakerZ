@@ -173,7 +173,10 @@ fn run(path: [*:0]const u8) c_int {
         // Like the shell does it, for one that was killed
         if (got == pid) return if (status & 0x7f != 0) 128 + (status & 0x7f) else @intCast(exitCode(status));
         if (leaving and leave.load(.acquire) != @backingInt(Leave.no)) return 0;
-        _ = W_WaitForInput(1, -1);
+        // Not W_WaitForInput(): nothing here runs the timers, and their screens
+        // may be gone already
+        var fds = [_]std.c.pollfd{.{ .fd = wake_fd, .events = std.c.POLL.IN, .revents = 0 }};
+        if (std.c.poll(&fds, fds.len, -1) > 0) wokenUp(wake_fd);
     }
 }
 

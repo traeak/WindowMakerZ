@@ -450,9 +450,6 @@ static void print_help(void)
 
 	puts(_(" --visual-id visualid	visual id of visual to use"));
 	puts(_(" --static		do not update or save configurations"));
-#ifndef HAVE_INOTIFY
-	puts(_(" --no-polling		do not periodically check for configuration updates"));
-#endif
 	puts(_(" --global_defaults_path	print the path for default config and exit"));
 	puts(_(" --user_config_path	print the path for the user's config and exit"));
 	puts(_(" --user_state_path	print the path for the user's saved state and exit"));
@@ -630,11 +627,7 @@ static int real_main(int argc, char **argv)
 			} else if (strcmp(argv[i], "-static") == 0 || strcmp(argv[i], "--static") == 0) {
 				wPreferences.flags.noupdates = 1;
 			} else if (strcmp(argv[i], "--no-polling") == 0) {
-#ifndef HAVE_INOTIFY
-				wPreferences.flags.noupdates = 1;
-#else
 				wmessage(_("your version of Window Maker was compiled with INotify support, so \"--no-polling\" has no effect"));
-#endif
 			} else if (strcmp(argv[i], "--help") == 0) {
 				print_help();
 				exit(0);

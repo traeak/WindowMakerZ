@@ -363,7 +363,7 @@ fn installManPages(b: *Build, config_h: LazyPath) void {
         .{ "@pkgconfdir@", "etc/WindowMaker" },
     });
     inline for (.{ .{ "wmaker.1", wmaker }, .{ "wmsetbg.1", b.path("doc/wmsetbg.in") } }) |page| {
-        const out = filterKeywords(b, config_h, &.{ "HAVE_INOTIFY", "USE_ICCCM_WMREPLACE", "USE_XINERAMA" }, page[1], page[0]);
+        const out = filterKeywords(b, config_h, &.{ "USE_ICCCM_WMREPLACE", "USE_XINERAMA" }, page[1], page[0]);
         install.dependOn(&b.addInstallFile(out, "share/man/man1/" ++ page[0]).step);
     }
 }

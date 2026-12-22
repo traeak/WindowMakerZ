@@ -1,7 +1,6 @@
 /* What autoconf detects on a current glibc Linux system. Optional image
  * formats are appended by build.zig according to its -D options. */
 #define HAVE_FLOAT_MATHFUNC 1
-#define HAVE_INOTIFY 1
 #define HAVE_LIBARCHIVE 1
 #define HAVE_LIBINTL_H 1
 #define HAVE_MALLINFO2 1
