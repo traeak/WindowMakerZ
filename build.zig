@@ -1,6 +1,5 @@
 //! Builds the existing C sources of Window Maker, so that they can be replaced
-//! by Zig one file at a time. Targets glibc Linux; autotools remains the
-//! reference for other systems until the port has caught up.
+//! by Zig one file at a time. Targets glibc Linux. See BUILDING.md.
 
 const std = @import("std");
 const Build = std.Build;
@@ -96,12 +95,13 @@ fn substituteArgs(run: *Build.Step.Run, keys: []const [2][]const u8) void {
 }
 
 /// Same as the `replace-ac-keywords.sh --filter` rules of the Makefiles.
-fn filterKeyword(b: *Build, config_h: LazyPath, key: []const u8, input: LazyPath, name: []const u8) LazyPath {
+fn filterKeywords(b: *Build, config_h: LazyPath, keys: []const []const u8, input: LazyPath, name: []const u8) LazyPath {
     const run = b.addSystemCommand(&.{"sh"});
     run.addFileArg(b.path("script/replace-ac-keywords.sh"));
     run.addArg("--header");
     run.addFileArg(config_h);
-    run.addArgs(&.{ "--filter", key, "-o" });
+    for (keys) |key| run.addArgs(&.{ "--filter", key });
+    run.addArg("-o");
     const out = run.addOutputFileArg(name);
     run.addFileArg(input);
     return out;
@@ -137,6 +137,9 @@ pub fn build(b: *Build) void {
         if (enabled[i]) config_tail = b.fmt("{s}#define {s} {s}\n", .{ config_tail, f[1], f[2] });
     }
 
+    const nls = b.option(bool, "nls", "Install translations; needs msgfmt (default: true)") orelse true;
+    if (nls) config_tail = b.fmt("{s}#define I18N 1\n", .{config_tail});
+
     // Generated headers
     const prefix_key = [_][2][]const u8{.{ "@prefix@", "" }};
     const config_run = b.addSystemCommand(&.{ "sh", "-c", "cat \"$1\"; printf %s \"$2\"", "sh" });
@@ -148,8 +151,8 @@ pub fn build(b: *Build) void {
     _ = headers.addCopyFile(config_h, "config.h");
     _ = headers.addCopyFile(substitute(b, b.path("build/config-paths.h.in"), "config-paths.h", &prefix_key), "config-paths.h");
     _ = headers.addCopyFile(b.path("src/wconfig.h.in"), "src/wconfig.h");
-    _ = headers.addCopyFile(filterKeyword(b, config_h, "USE_PANGO", b.path("WINGs/WINGs/WINGsP.h.in"), "WINGsP.h"), "WINGs/WINGsP.h");
-    _ = headers.addCopyFile(filterKeyword(b, config_h, "USE_XSHM", b.path("wrlib/wraster.h.in"), "wraster.h"), "wraster/wraster.h");
+    _ = headers.addCopyFile(filterKeywords(b, config_h, &.{"USE_PANGO"}, b.path("WINGs/WINGs/WINGsP.h.in"), "WINGsP.h"), "WINGs/WINGsP.h");
+    _ = headers.addCopyFile(filterKeywords(b, config_h, &.{"USE_XSHM"}, b.path("wrlib/wraster.h.in"), "wraster.h"), "wraster/wraster.h");
 
     const cx: Context = .{
         .b = b,
@@ -243,6 +246,9 @@ pub fn build(b: *Build) void {
     }
 
     installData(b);
+    installManPages(b, config_h);
+    if (nls) installTranslations(b);
+    b.installFile("wmlib/WMaker.h", "include/WMaker.h");
 
     // Unit tests
     const wm_c = b.addTranslateC(.{
@@ -271,6 +277,23 @@ pub fn build(b: *Build) void {
     const test_step = b.step("test", "Run the unit tests");
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = structs_m })).step);
 
+    // The callbacks that load an option have to match the type of the option
+    for ([_][]const []const u8{
+        &.{ "staticOptionList", "getBool=char, getEnum=char, getInt=int" },
+        &.{ "optionList", "getBool=char, getEnum=char, getInt=int, getString=char*", "getPathList=char*, getCoord=WCoord" },
+    }) |list| {
+        const check = b.addSystemCommand(&.{"sh"});
+        check.addFileArg(b.path("script/check-wmaker-loaddef-callbacks.sh"));
+        check.addArg("--source");
+        check.addFileArg(b.path("src/defaults.c"));
+        check.addArgs(&.{ "--structure", list[0], "--field-value-ptr", "4", "--field-callback", "5", "--struct-def" });
+        check.addPrefixedFileArg("wPreferences=", b.path("src/WindowMaker.h"));
+        for (list[1..]) |callbacks| check.addArgs(&.{ "--callback", callbacks });
+        check.addArgs(&.{ "--callback", "getModMask=int" });
+        check.expectExitCode(0);
+        test_step.dependOn(&check.step);
+    }
+
     // Smoke test: drives the window manager as an X client inside Xvfb
     const smoke_c = b.addTranslateC(.{
         .root_source_file = b.path("test/smoke_c.h"),
@@ -295,6 +318,41 @@ pub fn build(b: *Build) void {
     const smoke_step = b.step("smoke", "Run the window manager smoke test in Xvfb");
     smoke_step.dependOn(&run_smoke.step);
     smoke_step.dependOn(&install_smoke.step);
+}
+
+fn installManPages(b: *Build, config_h: LazyPath) void {
+    const install = b.getInstallStep();
+    for (man_pages) |page| {
+        b.installFile(b.fmt("doc/{s}", .{page}), b.fmt("share/man/man1/{s}", .{page}));
+    }
+    for ([_][]const u8{ "cs", "ru", "sk" }) |language| {
+        for (translated_man_pages) |page| {
+            b.installFile(b.fmt("doc/{s}/{s}", .{ language, page }), b.fmt("share/man/{s}/man1/{s}", .{ language, page }));
+        }
+    }
+    const wmaker = substitute(b, b.path("doc/wmaker.in"), "wmaker.in", &.{
+        .{ "@pkgdatadir@", "share/WindowMaker" },
+        .{ "@pkgconfdir@", "etc/WindowMaker" },
+    });
+    inline for (.{ .{ "wmaker.1", wmaker }, .{ "wmsetbg.1", b.path("doc/wmsetbg.in") } }) |page| {
+        const out = filterKeywords(b, config_h, &.{ "HAVE_INOTIFY", "USE_ICCCM_WMREPLACE", "USE_XINERAMA" }, page[1], page[0]);
+        install.dependOn(&b.addInstallFile(out, "share/man/man1/" ++ page[0]).step);
+    }
+}
+
+fn installTranslations(b: *Build) void {
+    for (translations) |t| {
+        var languages = std.mem.tokenizeScalar(u8, t.languages, ' ');
+        while (languages.next()) |language| {
+            const run = b.addSystemCommand(&.{ "msgfmt", "-c", "-o" });
+            const mo = run.addOutputFileArg(b.fmt("{s}.mo", .{t.domain}));
+            run.addFileArg(b.path(b.fmt("{s}/{s}.po", .{ t.dir, language })));
+            b.getInstallStep().dependOn(&b.addInstallFile(
+                mo,
+                b.fmt("share/locale/{s}/LC_MESSAGES/{s}.mo", .{ language, t.domain }),
+            ).step);
+        }
+    }
 }
 
 fn installData(b: *Build) void {
@@ -639,4 +697,41 @@ const plain_data = [_][]const u8{
     "plmenu.fr",
     "plmenu.hr",
     "plmenu.it",
+};
+
+const man_pages = [_][]const u8{
+    "WPrefs.1",
+    "WindowMaker.1",
+    "geticonset.1",
+    "getstyle.1",
+    "seticons.1",
+    "setstyle.1",
+    "wdread.1",
+    "wdwrite.1",
+    "wmagnify.1",
+    "wmgenmenu.1",
+    "wmiv.1",
+    "wmmenugen.1",
+    "wxcopy.1",
+    "wxpaste.1",
+};
+
+const translated_man_pages = [_][]const u8{
+    "geticonset.1",
+    "getstyle.1",
+    "seticons.1",
+    "setstyle.1",
+    "wdwrite.1",
+    "wmaker.1",
+    "wmsetbg.1",
+    "wxcopy.1",
+    "wxpaste.1",
+};
+
+const translations = [_]struct { domain: []const u8, dir: []const u8, languages: []const u8 }{
+    .{ .domain = "WindowMaker", .dir = "po", .languages = "be bg bs ca cs da de el es et fi fr fy gl hr hu hy it ja ko ms nl no pl pt pt_BR ro ru sk sr sv tr uk zh_CN zh_TW" },
+    .{ .domain = "WINGs", .dir = "WINGs/po", .languages = "bg ca cs de fr fy hu nl sk sr" },
+    .{ .domain = "WRaster", .dir = "wrlib/po", .languages = "fr sr" },
+    .{ .domain = "WPrefs", .dir = "WPrefs.app/po", .languages = "bg ca cs de es et fi fr fy hr hu it ja ko nl pt ru sk sr tr uk zh_CN zh_TW" },
+    .{ .domain = "wmgenmenu", .dir = "util/po", .languages = "de es fr fy nl pt sr" },
 };
