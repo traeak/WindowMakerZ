@@ -245,7 +245,7 @@ int wcopy_file(const char *toPath, const char *srcFile, const char *destFile);
 /* don't free the returned string */
 const char* wgethomedir(void);
 
-/* ---[ WINGs/proplist.c ]------------------------------------------------ */
+/* ---[ WINGs/dirs.zig ]-------------------------------------------------- */
 
 int wmkdirhier(const char *path);
 int wrmdirhier(const char *path);
@@ -340,20 +340,7 @@ WMHashTable* WMCreateHashTable(const WMHashTableCallbacks callbacks);
 
 void WMFreeHashTable(WMHashTable *table);
 
-unsigned WMCountHashTable(WMHashTable *table);
-
 void* WMHashGet(WMHashTable *table, const void *key);
-
-/* Returns True if there is a value associated with <key> in the table, in
- * which case <retKey> and <retItem> will contain the item's internal key
- * address and the item's value respectively.
- * If there is no value associated with <key> it will return False and in
- * this case <retKey> and <retItem> will be undefined.
- * Use this when you need to perform your own custom retain/release mechanism
- * which requires access to the keys too.
- */
-Bool WMHashGetItemAndKey(WMHashTable *table, const void *key,
-                         void **retItem, void **retKey);
 
 /* put data in table, replacing already existing data and returning
  * the old value */
@@ -366,19 +353,6 @@ void WMHashRemove(WMHashTable *table, const void *key);
 WMHashEnumerator WMEnumerateHashTable(WMHashTable *table);
 
 void* WMNextHashEnumeratorItem(WMHashEnumerator *enumerator);
-
-void* WMNextHashEnumeratorKey(WMHashEnumerator *enumerator);
-
-/* Returns True if there is a next element, in which case key and item
- * will contain the next element's key and value respectively.
- * If there is no next element available it will return False and in this
- * case key and item will be undefined.
- */
-Bool WMNextHashEnumeratorItemAndKey(WMHashEnumerator *enumerator,
-                                    void **item, void **key);
-
-
-
 
 /* some predefined callback sets */
 
@@ -743,21 +717,13 @@ void WMEnqueueCoalesceNotification(WMNotificationQueue *queue,
                                    unsigned coalesceMask);
 
 
-/* ---[ WINGs/proplist.c ]------------------------------------------------ */
+/* ---[ WINGs/proplist.zig ]---------------------------------------------- */
 
 /* Property Lists handling */
 
 void WMPLSetCaseSensitive(Bool caseSensitive);
 
 WMPropList* WMCreatePLString(const char *str);
-
-WMPropList* WMCreatePLData(WMData *data);
-
-WMPropList* WMCreatePLDataWithBytes(const unsigned char *bytes, unsigned int length);
-
-WMPropList* WMCreatePLDataWithBytesNoCopy(unsigned char *bytes,
-                                          unsigned int length,
-                                          WMFreeDataProc *destructor);
 
 WMPropList* WMCreatePLArray(WMPropList *elem, ...);
 
@@ -776,8 +742,6 @@ void WMInsertInPLArray(WMPropList *plist, int index, WMPropList *item);
 void WMAddToPLArray(WMPropList *plist, WMPropList *item);
 
 void WMDeleteFromPLArray(WMPropList *plist, int index);
-
-void WMRemoveFromPLArray(WMPropList *plist, WMPropList *item);
 
 void WMPutInPLDictionary(WMPropList *plist, WMPropList *key, WMPropList *value);
 
@@ -799,8 +763,6 @@ int WMGetPropListItemCount(WMPropList *plist);
 
 Bool WMIsPLString(WMPropList *plist);
 
-Bool WMIsPLData(WMPropList *plist);
-
 Bool WMIsPLArray(WMPropList *plist);
 
 Bool WMIsPLDictionary(WMPropList *plist);
@@ -809,14 +771,6 @@ Bool WMIsPropListEqualTo(WMPropList *plist, WMPropList *other);
 
 /* Returns a reference. Do not free it! */
 char* WMGetFromPLString(WMPropList *plist);
-
-/* Returns a reference. Do not free it! */
-WMData* WMGetFromPLData(WMPropList *plist);
-
-/* Returns a reference. Do not free it! */
-const unsigned char* WMGetPLDataBytes(WMPropList *plist);
-
-int WMGetPLDataLength(WMPropList *plist);
 
 /* Returns a reference. */
 WMPropList* WMGetFromPLArray(WMPropList *plist, int index);
@@ -828,10 +782,6 @@ WMPropList* WMGetFromPLDictionary(WMPropList *plist, WMPropList *key);
  * you're done. Keys in array are retained from the original dictionary
  * not copied and need NOT to be released individually. */
 WMPropList* WMGetPLDictionaryKeys(WMPropList *plist);
-
-/* Creates only the first level deep object. All the elements inside are
- * retained from the original */
-WMPropList* WMShallowCopyPropList(WMPropList *plist);
 
 /* Makes a completely separate replica of the original proplist */
 WMPropList* WMDeepCopyPropList(WMPropList *plist);

@@ -1,12 +1,11 @@
 //! WMHashTable: the C interface to an ArrayHashMap of pointers.
 //!
-//! It is enumerated in the order of insertion. Property lists are written that
-//! way, so configuration files keep their order.
+//! It is enumerated in the order of insertion.
 
 const std = @import("std");
 const cast = @import("cast").cast;
-const memory = @import("memory.zig");
-const gpa = memory.gpa;
+const common = @import("common.zig");
+const gpa = common.gpa;
 
 const Pointer = ?*const anyopaque;
 
@@ -54,7 +53,7 @@ const Enumerator = extern struct {
 };
 
 export fn WMCreateHashTable(callbacks: Callbacks) *HashTable {
-    const table = gpa.create(HashTable) catch memory.oom();
+    const table = gpa.create(HashTable) catch common.oom();
     table.* = .{ .map = .empty, .context = .{ .callbacks = callbacks } };
     return table;
 }
@@ -64,22 +63,14 @@ export fn WMFreeHashTable(table: *HashTable) void {
     gpa.destroy(table);
 }
 
-export fn WMCountHashTable(table: *const HashTable) c_uint {
-    return cast(c_uint, table.map.count());
-}
-
 export fn WMHashGet(table: *const HashTable, key: Pointer) ?*anyopaque {
     return @constCast(table.map.getContext(key, table.context) orelse null);
-}
-
-export fn WMHashGetItemAndKey(table: *const HashTable, key: Pointer, item: ?*Pointer, stored_key: ?*Pointer) c_int {
-    return entryAt(table, table.map.getIndexContext(key, table.context), item, stored_key);
 }
 
 /// Returns the old data if the key is in the table already. The new key
 /// replaces the old one also in this case.
 export fn WMHashInsert(table: *HashTable, key: Pointer, data: Pointer) ?*anyopaque {
-    const entry = table.map.getOrPutContext(gpa, key, table.context) catch memory.oom();
+    const entry = table.map.getOrPutContext(gpa, key, table.context) catch common.oom();
     const old = if (entry.found_existing) entry.value_ptr.* else null;
     entry.key_ptr.* = key;
     entry.value_ptr.* = data;
@@ -96,21 +87,6 @@ export fn WMEnumerateHashTable(table: *const HashTable) Enumerator {
 
 export fn WMNextHashEnumeratorItem(e: *Enumerator) ?*anyopaque {
     return @constCast(e.table.map.values()[e.next() orelse return null]);
-}
-
-export fn WMNextHashEnumeratorKey(e: *Enumerator) ?*anyopaque {
-    return @constCast(e.table.map.keys()[e.next() orelse return null]);
-}
-
-export fn WMNextHashEnumeratorItemAndKey(e: *Enumerator, item: ?*Pointer, key: ?*Pointer) c_int {
-    return entryAt(e.table, e.next(), item, key);
-}
-
-fn entryAt(table: *const HashTable, index: ?usize, item: ?*Pointer, key: ?*Pointer) c_int {
-    const i = index orelse return 0;
-    if (item) |ret| ret.* = table.map.values()[i];
-    if (key) |ret| ret.* = table.map.keys()[i];
-    return 1;
 }
 
 fn string(key: Pointer) [:0]const u8 {
@@ -142,14 +118,10 @@ test "strings are compared by content" {
     const same = "key".*;
     try testing.expectEqual(null, WMHashInsert(table, &key, "old"));
     try testing.expectEqualStrings("old", string(WMHashInsert(table, &same, "new")));
-    try testing.expectEqual(1, WMCountHashTable(table));
-
-    var item: Pointer = null;
-    var stored: Pointer = null;
-    try testing.expectEqual(1, WMHashGetItemAndKey(table, "key", &item, &stored));
-    try testing.expectEqualStrings("new", string(item));
-    try testing.expectEqual(@as(Pointer, &same), stored);
-    try testing.expectEqual(0, WMHashGetItemAndKey(table, "other", &item, &stored));
+    try testing.expectEqual(1, table.map.count());
+    try testing.expectEqualStrings("new", string(WMHashGet(table, "key")));
+    try testing.expectEqual(@as(Pointer, &same), table.map.keys()[0]);
+    try testing.expectEqual(null, WMHashGet(table, "other"));
 }
 
 test "enumeration keeps the order of insertion" {

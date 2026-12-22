@@ -5,8 +5,8 @@
 
 const std = @import("std");
 const cast = @import("cast").cast;
-const memory = @import("memory.zig");
-const gpa = memory.gpa;
+const common = @import("common.zig");
+const gpa = common.gpa;
 
 const Item = ?*anyopaque;
 const FreeDataProc = fn (Item) callconv(.c) void;
@@ -20,7 +20,7 @@ const Array = struct {
     destructor: ?*const FreeDataProc,
 
     fn insert(array: *Array, index: usize, item: Item) void {
-        array.list.insert(gpa, index, item) catch memory.oom();
+        array.list.insert(gpa, index, item) catch common.oom();
     }
 
     fn delete(array: *Array, index: usize) void {
@@ -48,8 +48,8 @@ export fn WMCreateArray(size: c_int) *Array {
 }
 
 export fn WMCreateArrayWithDestructor(size: c_int, destructor: ?*const FreeDataProc) *Array {
-    const array = gpa.create(Array) catch memory.oom();
-    const list = std.ArrayList(Item).initCapacity(gpa, cast(usize, @max(size, 0))) catch memory.oom();
+    const array = gpa.create(Array) catch common.oom();
+    const list = std.ArrayList(Item).initCapacity(gpa, cast(usize, @max(size, 0))) catch common.oom();
     array.* = .{ .list = list, .destructor = destructor };
     return array;
 }
@@ -83,13 +83,13 @@ export fn WMAppendArray(array_or_null: ?*Array, other_or_null: ?*const Array) vo
     const array = array_or_null orelse return;
     const other = other_or_null orelse return;
     // First of all, because both may be the same array
-    array.list.ensureUnusedCapacity(gpa, other.list.items.len) catch memory.oom();
+    array.list.ensureUnusedCapacity(gpa, other.list.items.len) catch common.oom();
     array.list.appendSliceAssumeCapacity(other.list.items);
 }
 
 export fn WMAddToArray(array_or_null: ?*Array, item: Item) void {
     const array = array_or_null orelse return;
-    array.list.append(gpa, item) catch memory.oom();
+    array.list.append(gpa, item) catch common.oom();
 }
 
 export fn WMInsertInArray(array_or_null: ?*Array, index: c_int, item: Item) void {

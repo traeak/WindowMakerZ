@@ -44,3 +44,7 @@ To update a catalogue to the current sources, here German in `po`:
 
     xgettext --add-comments --keyword=_ --keyword=N_ -o /tmp/WindowMaker.pot src/*.c
     msgmerge --update po/de.po /tmp/WindowMaker.pot
+
+For `WINGs/po`, include the messages in the Zig files:
+
+    xgettext -L C --add-comments --keyword=_ --keyword=N_ --keyword=tr -o /tmp/WINGs.pot WINGs/*.c WINGs/*.zig

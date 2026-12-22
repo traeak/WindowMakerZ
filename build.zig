@@ -576,7 +576,6 @@ const wutil_sources = [_][]const u8{
     "menuparser_macros.c",
     "misc.c",
     "notification.c",
-    "proplist.c",
     "string.c",
     "tree.c",
     "userdefaults.c",
