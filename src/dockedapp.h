@@ -21,6 +21,8 @@
 #ifndef WMDOCKEDAPP_H_
 #define WMDOCKEDAPP_H_
 
+#include <stdbool.h>
+
 
 typedef struct _AppSettingsPanel {
 	WMWindow *win;
@@ -55,8 +57,8 @@ typedef struct _AppSettingsPanel {
 	Window parent;
 
 	/* kluge */
-	unsigned int destroyed:1;
-	unsigned int choosingIcon:1;
+	bool destroyed;
+	bool choosingIcon;
 } AppSettingsPanel;
 
 void DestroyDockAppSettingsPanel(AppSettingsPanel *panel);

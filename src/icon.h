@@ -21,6 +21,9 @@
 #ifndef WMICON_H_
 #define WMICON_H_
 
+#include <stdbool.h>
+#include <stdint.h>
+
 #include "wcore.h"
 #include "window.h"
 
@@ -41,13 +44,13 @@ typedef struct WIcon {
 	char		*file;		/* the file with the icon image */
 	RImage 		*file_image;	/* the image from the file */
 
-	unsigned int 	tile_type:4;
-	unsigned int 	show_title:1;
-	unsigned int 	selected:1;
-	unsigned int	step:3;		/* selection cycle step */
-	unsigned int	shadowed:1;	/* If the icon is to be blured */
-	unsigned int 	mapped:1;
-	unsigned int	highlighted:1;
+	uint8_t 	tile_type;
+	bool 	show_title;
+	bool 	selected;
+	uint8_t	step;		/* selection cycle step */
+	bool	shadowed;	/* If the icon is to be blured */
+	bool 	mapped;
+	bool	highlighted;
 
 	Pixmap 		pixmap;
 	Pixmap		mini_preview;

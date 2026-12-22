@@ -20,6 +20,9 @@
 #ifndef WMSCREEN_H_
 #define WMSCREEN_H_
 
+#include <stdbool.h>
+#include <stdint.h>
+
 #include "wconfig.h"
 #include "WindowMaker.h"
 #include <sys/types.h>
@@ -324,22 +327,22 @@ typedef struct _WScreen {
     pid_t helper_pid;
 
     struct {
-        unsigned int startup:1;	       /* during window manager startup */
-        unsigned int regenerate_icon_textures:1;
-        unsigned int dnd_data_convertion_status:1;
-        unsigned int root_menu_changed_shortcuts:1;
-        unsigned int added_workspace_menu:1;
-        unsigned int added_windows_menu:1;
-        unsigned int startup2:1;       /* startup phase 2 */
-        unsigned int next_click_is_not_double:1;
-        unsigned int backimage_helper_launched:1;
+        bool startup;	       /* during window manager startup */
+        bool regenerate_icon_textures;
+        bool dnd_data_convertion_status;
+        bool root_menu_changed_shortcuts;
+        bool added_workspace_menu;
+        bool added_windows_menu;
+        bool startup2;       /* startup phase 2 */
+        bool next_click_is_not_double;
+        bool backimage_helper_launched;
         /* some client has issued a WM_COLORMAP_NOTIFY */
-        unsigned int colormap_stuff_blocked:1;
-        unsigned int doing_alt_tab:1;
-        unsigned int jump_back_pending:1;
-        unsigned int ignore_focus_events:1;
-        unsigned int in_hot_corner:3;
-        unsigned int mark_capture_mode:3;  /* one of WMarkCaptureMode */
+        bool colormap_stuff_blocked;
+        bool doing_alt_tab;
+        bool jump_back_pending;
+        bool ignore_focus_events;
+        uint8_t in_hot_corner;
+        uint8_t mark_capture_mode;  /* one of WMarkCaptureMode */
 
     } flags;
 } WScreen;

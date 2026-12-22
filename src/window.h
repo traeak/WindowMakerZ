@@ -20,6 +20,9 @@
 #ifndef WMWINDOW_H_
 #define WMWINDOW_H_
 
+#include <stdbool.h>
+#include <stdint.h>
+
 #include <wraster.h>
 
 #include "wconfig.h"
@@ -85,64 +88,64 @@ typedef enum {
 
 typedef struct {
     /* OpenStep */
-    unsigned int no_titlebar:1;	       /* draw titlebar? */
-    unsigned int no_resizable:1;
-    unsigned int no_closable:1;
-    unsigned int no_miniaturizable:1;
-    unsigned int no_border:1;	       /* 1 pixel border around window */
+    bool no_titlebar;	       /* draw titlebar? */
+    bool no_resizable;
+    bool no_closable;
+    bool no_miniaturizable;
+    bool no_border;	       /* 1 pixel border around window */
 #ifdef XKB_BUTTON_HINT
-    unsigned int no_language_button:1;
+    bool no_language_button;
 #endif
-    unsigned int no_movable:1;
+    bool no_movable;
 
     /* decorations */
-    unsigned int no_resizebar:1;       /* draw the bottom handle? */
-    unsigned int no_close_button:1;    /* draw a close button? */
-    unsigned int no_miniaturize_button:1; /* draw an iconify button? */
+    bool no_resizebar;       /* draw the bottom handle? */
+    bool no_close_button;    /* draw a close button? */
+    bool no_miniaturize_button; /* draw an iconify button? */
 
-    unsigned int broken_close:1;       /* is the close button broken? */
+    bool broken_close;       /* is the close button broken? */
 
     /* ours */
-    unsigned int kill_close:1;	       /* can't send WM_DELETE_WINDOW */
+    bool kill_close;	       /* can't send WM_DELETE_WINDOW */
 
-    unsigned int no_shadeable:1;
-    unsigned int omnipresent:1;
-    unsigned int skip_window_list:1;
-    unsigned int skip_switchpanel:1;
-    unsigned int floating:1;	       /* put in WMFloatingLevel */
-    unsigned int sunken:1;	       /* put in WMSunkenLevel */
-    unsigned int no_bind_keys:1;       /* intercept wm kbd binds
+    bool no_shadeable;
+    bool omnipresent;
+    bool skip_window_list;
+    bool skip_switchpanel;
+    bool floating;	       /* put in WMFloatingLevel */
+    bool sunken;	       /* put in WMSunkenLevel */
+    bool no_bind_keys;       /* intercept wm kbd binds
                                         * while window is focused */
-    unsigned int no_bind_mouse:1;      /* intercept mouse events
+    bool no_bind_mouse;      /* intercept mouse events
                                         * on client area while window
                                         * is focused */
-    unsigned int no_hide_others:1;     /* hide window when doing hideothers */
-    unsigned int no_appicon:1;	       /* make app icon */
+    bool no_hide_others;     /* hide window when doing hideothers */
+    bool no_appicon;	       /* make app icon */
 
-    unsigned int shared_appicon:1;
+    bool shared_appicon;
 
-    unsigned int dont_move_off:1;
+    bool dont_move_off;
 
-    unsigned int no_focusable:1;
-    unsigned int focus_across_wksp:1;   /* let wmaker switch workspace to follow
+    bool no_focusable;
+    bool focus_across_wksp;   /* let wmaker switch workspace to follow
 					 * a focus request */
 
-    unsigned int always_user_icon:1;   /* ignore client IconPixmap or
+    bool always_user_icon;   /* ignore client IconPixmap or
                                         * IconWindow */
 
-    unsigned int start_miniaturized:1;
-    unsigned int start_hidden:1;
-    unsigned int start_maximized:1;
-    unsigned int dont_save_session:1;  /* do not save app's state in session */
+    bool start_miniaturized;
+    bool start_hidden;
+    bool start_maximized;
+    bool dont_save_session;  /* do not save app's state in session */
 
-    unsigned int full_maximize:1;
+    bool full_maximize;
     /*
      * emulate_app_icon must be automatically disabled for apps that can
      * generate their own appicons and for apps that have no_appicon=1
      */
-    unsigned int emulate_appicon:1;
+    bool emulate_appicon;
     /* Ignore any changes to the decoration elements (titlebar, etc) */
-    unsigned int ignore_decoration_changes:1;
+    bool ignore_decoration_changes;
 
 } WWindowAttributes;
 
@@ -152,11 +155,11 @@ typedef struct {
  * Window manager protocols that both the client as we understand.
  */
 typedef struct {
-    unsigned int TAKE_FOCUS:1;
-    unsigned int DELETE_WINDOW:1;
-    unsigned int SAVE_YOURSELF:1;
+    bool TAKE_FOCUS;
+    bool DELETE_WINDOW;
+    bool SAVE_YOURSELF;
     /* WindowMaker specific */
-    unsigned int MINIATURIZE_WINDOW:1;
+    bool MINIATURIZE_WINDOW;
 } WProtocols;
 
 
@@ -251,45 +254,45 @@ typedef struct WWindow {
 
 	/* state flags */
 	struct {
-		unsigned int mapped:1;
-		unsigned int focused:1;
-		unsigned int miniaturized:1;
-		unsigned int hidden:1;
-		unsigned int shaded:1;
-		unsigned int maximized:10;
-		unsigned int old_maximized:10;
-		unsigned int fullscreen:1;
+		bool mapped;
+		bool focused;
+		bool miniaturized;
+		bool hidden;
+		bool shaded;
+		uint16_t maximized;
+		uint16_t old_maximized;
+		bool fullscreen;
 		long fullscreen_monitors[4];
-		unsigned int omnipresent:1;
-		unsigned int semi_focused:1;
+		bool omnipresent;
+		bool semi_focused;
 		/* window type flags */
-		unsigned int urgent:1;		/* if wm_hints says this is urgent */
+		bool urgent;		/* if wm_hints says this is urgent */
 #ifdef USE_XSHAPE
-		unsigned int shaped:1;
+		bool shaped;
 #endif
 
 		/* info flags */
-		unsigned int is_gnustep:1;	/* 1 if the window belongs to a GNUstep
+		bool is_gnustep;	/* 1 if the window belongs to a GNUstep
 						 * app */
-		unsigned int is_dockapp:1;	/* 1 if the window belongs to a DockApp */
+		bool is_dockapp;	/* 1 if the window belongs to a DockApp */
 
-		unsigned int icon_moved:1;	/* icon for this window was moved
+		bool icon_moved;	/* icon for this window was moved
 						 * by the user */
-		unsigned int selected:1;	/* multiple window selection */
-		unsigned int skip_next_animation:1;
-		unsigned int internal_window:1;
-		unsigned int changing_workspace:1;
+		bool selected;	/* multiple window selection */
+		bool skip_next_animation;
+		bool internal_window;
+		bool changing_workspace;
 
-		unsigned int inspector_open:1;	/* attrib inspector is already open */
+		bool inspector_open;	/* attrib inspector is already open */
 
-		unsigned int destroyed:1;	/* window was already destroyed */
-		unsigned int menu_open_for_me:1;/* window commands menu */
-		unsigned int obscured:1;	/* window is obscured */
+		bool destroyed;	/* window was already destroyed */
+		bool menu_open_for_me;/* window commands menu */
+		bool obscured;	/* window is obscured */
 
-		unsigned int net_skip_pager:1;
-		unsigned int net_handle_icon:1;
-		unsigned int net_show_desktop:1;
-		unsigned int net_has_title:1;	/* use netwm version of WM_NAME */
+		bool net_skip_pager;
+		bool net_handle_icon;
+		bool net_show_desktop;
+		bool net_has_title;	/* use netwm version of WM_NAME */
 	} flags;				/* state of the window */
 
 	struct WIcon *icon;			/* Window icon when miminized

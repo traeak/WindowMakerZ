@@ -568,7 +568,7 @@ static void cycleColor(void *data)
 	WScreen *scr = icon->core->screen_ptr;
 	XGCValues gcv;
 
-	icon->step--;
+	icon->step = (icon->step - 1) & 7;	/* the dash pattern repeats after 8 pixels */
 	gcv.dash_offset = icon->step;
 	XChangeGC(dpy, scr->icon_select_gc, GCDashOffset, &gcv);
 

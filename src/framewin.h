@@ -20,6 +20,9 @@
 #ifndef WMFRAMEWINDOW_H_
 #define WMFRAMEWINDOW_H_
 
+#include <stdbool.h>
+#include <stdint.h>
+
 #include "wcore.h"
 #include "pixmap.h"
 
@@ -113,40 +116,40 @@ typedef struct WFrameWindow {
     void (*on_mousedown_resizebar)(WCoreWindow *sender, void *data, XEvent *event);
 
     struct {
-        unsigned int state:2;	       /* 3 possible states */
-        unsigned int justification:2;
-        unsigned int titlebar:1;
-        unsigned int resizebar:1;
-        unsigned int left_button:1;
-        unsigned int right_button:1;
+        uint8_t state;	       /* 3 possible states */
+        uint8_t justification;
+        bool titlebar;
+        bool resizebar;
+        bool left_button;
+        bool right_button;
 #ifdef XKB_BUTTON_HINT
-        unsigned int language_button:1;
+        bool language_button;
 #endif
 
-        unsigned int need_texture_remake:1;
+        bool need_texture_remake;
 
-        unsigned int single_texture:1;
+        bool single_texture;
 
-        unsigned int hide_left_button:1;
-        unsigned int hide_right_button:1;
+        bool hide_left_button;
+        bool hide_right_button;
 #ifdef XKB_BUTTON_HINT
-        unsigned int hide_language_button:1;
+        bool hide_language_button;
 #endif
 
-        unsigned int need_texture_change:1;
+        bool need_texture_change;
 
-        unsigned int lbutton_dont_fit:1;
-        unsigned int rbutton_dont_fit:1;
+        bool lbutton_dont_fit;
+        bool rbutton_dont_fit;
 #ifdef XKB_BUTTON_HINT
-        unsigned int languagebutton_dont_fit:1;
+        bool languagebutton_dont_fit;
 #endif
 
-        unsigned int repaint_only_titlebar:1;
-        unsigned int repaint_only_resizebar:1;
+        bool repaint_only_titlebar;
+        bool repaint_only_resizebar;
 
-        unsigned int is_client_window_frame:1;
+        bool is_client_window_frame;
 
-        unsigned int incomplete_title:1;
+        bool incomplete_title;
     } flags;
     int depth;
     Visual *visual;

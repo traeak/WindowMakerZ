@@ -19,6 +19,7 @@
  *  with this program; if not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <stdbool.h>
 #include "wconfig.h"
 
 #include <X11/Xlib.h>
@@ -230,9 +231,9 @@ typedef struct InspectorPanel {
 	WMFrame *appFrm;
 	WMButton *appChk[sizeof(application_attr) / sizeof(application_attr[0])];
 
-	unsigned int done:1;
-	unsigned int destroyed:1;
-	unsigned int choosingIcon:1;
+	bool done;
+	bool destroyed;
+	bool choosingIcon;
 } InspectorPanel;
 
 static InspectorPanel *panelList = NULL;

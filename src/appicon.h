@@ -22,6 +22,8 @@
 #ifndef WMAPPICON_H_
 #define WMAPPICON_H_
 
+#include <stdbool.h>
+
 #include <wraster.h>
 
 #include "window.h"
@@ -48,24 +50,24 @@ typedef struct WAppIcon {
 	Window main_window;
 	struct WDock *dock;		 /* In which dock is docked. */
 	struct _AppSettingsPanel *panel; /* Settings Panel */
-	unsigned int docked:1;
-	unsigned int omnipresent:1;	 /* If omnipresent when
+	bool docked;
+	bool omnipresent;	 /* If omnipresent when
 					  * docked in clip */
-	unsigned int attracted:1;	 /* If it was attracted by the clip */
-	unsigned int launching:1;
-	unsigned int running:1;		 /* application is already running */
-	unsigned int relaunching:1;	 /* launching 2nd instance */
-	unsigned int forced_dock:1;
-	unsigned int auto_launch:1;	 /* launch app on startup */
-	unsigned int remote_start:1;
-	unsigned int updated:1;
-	unsigned int editing:1;		 /* editing docked icon */
-	unsigned int drop_launch:1;	 /* launching from drop action */
-	unsigned int paste_launch:1;	 /* launching from paste action */
-	unsigned int destroyed:1;	 /* appicon was destroyed */
-	unsigned int buggy_app:1;	 /* do not make dock rely on hints
+	bool attracted;	 /* If it was attracted by the clip */
+	bool launching;
+	bool running;		 /* application is already running */
+	bool relaunching;	 /* launching 2nd instance */
+	bool forced_dock;
+	bool auto_launch;	 /* launch app on startup */
+	bool remote_start;
+	bool updated;
+	bool editing;		 /* editing docked icon */
+	bool drop_launch;	 /* launching from drop action */
+	bool paste_launch;	 /* launching from paste action */
+	bool destroyed;	 /* appicon was destroyed */
+	bool buggy_app;	 /* do not make dock rely on hints
 					  * set by app */
-	unsigned int lock:1;		 /* do not allow to be destroyed */
+	bool lock;		 /* do not allow to be destroyed */
 } WAppIcon;
 
 WAppIcon *wAppIconCreateForDock(WScreen *scr, const char *command, const char *wm_instance,

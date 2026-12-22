@@ -21,6 +21,8 @@
 #ifndef WMAPPLICATION_H_
 #define WMAPPLICATION_H_
 
+#include <stdbool.h>
+
 /* for tracking single application instances */
 typedef struct WApplication {
     struct WApplication *next;
@@ -36,10 +38,10 @@ typedef struct WApplication {
                                         * app */
     WMHandlerID *urgent_bounce_timer;
     struct {
-        unsigned int skip_next_animation:1;
-        unsigned int hidden:1;
-        unsigned int emulated:1;
-        unsigned int bouncing:1;
+        bool skip_next_animation;
+        bool hidden;
+        bool emulated;
+        bool bouncing;
     } flags;
 } WApplication;
 

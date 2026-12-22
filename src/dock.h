@@ -22,6 +22,8 @@
 #ifndef WMDOCK_H_
 #define WMDOCK_H_
 
+#include <stdbool.h>
+
 #include "appicon.h"
 
 typedef struct WDock {
@@ -42,17 +44,17 @@ typedef struct WDock {
     WMagicNumber auto_collapse_magic;
     WMagicNumber auto_raise_magic;
     WMagicNumber auto_lower_magic;
-    unsigned int auto_collapse:1;      /* if clip auto-collapse itself */
-    unsigned int auto_raise_lower:1;   /* if clip should raise/lower when
+    bool auto_collapse;      /* if clip auto-collapse itself */
+    bool auto_raise_lower;   /* if clip should raise/lower when
                                         * entered/leaved */
-    unsigned int on_right_side:1;
-    unsigned int collapsed:1;
-    unsigned int mapped:1;
-    unsigned int lowered:1;
-    unsigned int attract_icons:1;      /* If clip should attract app-icons */
+    bool on_right_side;
+    bool collapsed;
+    bool mapped;
+    bool lowered;
+    bool attract_icons;      /* If clip should attract app-icons */
 
-    unsigned int lclip_button_pushed:1;
-    unsigned int rclip_button_pushed:1;
+    bool lclip_button_pushed;
+    bool rclip_button_pushed;
 
     struct WMenu *menu;
 

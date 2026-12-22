@@ -21,6 +21,9 @@
 #ifndef WINDOWMAKER_H_
 #define WINDOWMAKER_H_
 
+#include <stdbool.h>
+#include <stdint.h>
+
 #include "wconfig.h"
 #include <assert.h>
 #include <limits.h>
@@ -490,17 +493,17 @@ extern struct WPreferences {
 
 	struct {
 #ifdef USE_ICCCM_WMREPLACE
-		unsigned int replace:1;               /* replace existing window manager */
+		bool replace;               /* replace existing window manager */
 #endif
-		unsigned int nodock:1;                /* don't display the dock */
-		unsigned int noclip:1;                /* don't display the clip */
-		unsigned int clip_merged_in_dock:1;   /* disable clip, switch workspaces with dock */
-		unsigned int nodrawer:1;              /* don't use drawers */
-		unsigned int wrap_appicons_in_dock:1; /* Whether to wrap appicons when Dock is moved up and down */
-		unsigned int noupdates:1;             /* don't require ~/GNUstep (-static) */
-		unsigned int noautolaunch:1;          /* don't autolaunch apps */
-		unsigned int norestore:1;             /* don't restore session */
-		unsigned int restarting:2;
+		bool nodock;                /* don't display the dock */
+		bool noclip;                /* don't display the clip */
+		bool clip_merged_in_dock;   /* disable clip, switch workspaces with dock */
+		bool nodrawer;              /* don't use drawers */
+		bool wrap_appicons_in_dock; /* Whether to wrap appicons when Dock is moved up and down */
+		bool noupdates;             /* don't require ~/GNUstep (-static) */
+		bool noautolaunch;          /* don't autolaunch apps */
+		bool norestore;             /* don't restore session */
+		uint8_t restarting;
 	} flags;                                      /* internal flags */
 
 	/* Map table between w_cursor and actual X id */

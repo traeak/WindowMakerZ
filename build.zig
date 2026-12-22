@@ -244,6 +244,33 @@ pub fn build(b: *Build) void {
 
     installData(b);
 
+    // Unit tests
+    const wm_c = b.addTranslateC(.{
+        .root_source_file = b.path("test/structs.h"),
+        .target = target,
+        .optimize = optimize,
+    });
+    for ([_]LazyPath{ cx.gen.path(b, "src"), b.path("src"), cx.gen, cx.gen.path(b, "wraster"), b.path("WINGs") }) |dir| {
+        wm_c.addIncludePath(dir);
+    }
+    wm_c.defineCMacro("HAVE_CONFIG_H", "1");
+    wm_c.defineCMacro("_GNU_SOURCE", "1");
+    wm_c.linkSystemLibrary("pango", .{ .use_pkg_config = .force });
+    const structs_m = b.createModule(.{
+        .root_source_file = b.path("test/structs.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .imports = &.{.{ .name = "c", .module = wm_c.createModule() }},
+    });
+    for ([_]LazyPath{ cx.gen.path(b, "src"), b.path("src"), cx.gen, cx.gen.path(b, "wraster"), b.path("WINGs") }) |dir| {
+        structs_m.addIncludePath(dir);
+    }
+    sources(structs_m, b, "test", &.{"structs.c"}, &.{});
+    pkg(structs_m, &.{ "x11", "pango" });
+    const test_step = b.step("test", "Run the unit tests");
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = structs_m })).step);
+
     // Smoke test: drives the window manager as an X client inside Xvfb
     const smoke_c = b.addTranslateC(.{
         .root_source_file = b.path("test/smoke_c.h"),

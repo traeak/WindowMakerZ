@@ -20,6 +20,9 @@
 #ifndef WMMENU_H_
 #define WMMENU_H_
 
+#include <stdbool.h>
+#include <stdint.h>
+
 #include "wcore.h"
 
 #define MI_NONE		0
@@ -54,11 +57,11 @@ typedef struct WMenuEntry {
 	WMPropList *instances;	       /* allowed instances */
 #endif /* USER_MENU */
 	struct {
-		unsigned int enabled:1;	       /* entry is selectable */
-		unsigned int indicator:1;      /* left indicator */
-		unsigned int indicator_on:1;
-		unsigned int indicator_type:5;
-		unsigned int editable:1;
+		bool enabled;	       /* entry is selectable */
+		bool indicator;      /* left indicator */
+		bool indicator_on;
+		uint8_t indicator_type;
+		bool editable;
 	} flags;
 } WMenuEntry;
 
@@ -98,21 +101,21 @@ typedef struct WMenu {
 	void (*on_destroy)(struct WMenu *menu);
 
 	struct {
-		unsigned int titled:1;
-		unsigned int realized:1;       /* whether the window was configured */
-		unsigned int app_menu:1;       /* this is a application or root menu */
-		unsigned int mapped:1;	       /* if menu is already mapped on screen*/
-		unsigned int buttoned:1;       /* if the close button is visible
+		bool titled;
+		bool realized;       /* whether the window was configured */
+		bool app_menu;       /* this is a application or root menu */
+		bool mapped;	       /* if menu is already mapped on screen*/
+		bool buttoned;       /* if the close button is visible
 						* (menu was torn off) */
-		unsigned int open_to_left:1;   /* direction to open submenus */
-		unsigned int lowered:1;
+		bool open_to_left;   /* direction to open submenus */
+		bool lowered;
 
-		unsigned int brother:1;	       /* if this is a copy of the menu*/
-		unsigned int editing:1;
-		unsigned int jump_back_pending:1;
+		bool brother;	       /* if this is a copy of the menu*/
+		bool editing;
+		bool jump_back_pending;
 
-		unsigned int inside_handler:1;
-		unsigned int shaded:1;
+		bool inside_handler;
+		bool shaded;
 	} flags;
 } WMenu;
 

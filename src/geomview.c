@@ -1,4 +1,5 @@
 
+#include <stdbool.h>
 #include <WINGs/WINGsP.h>
 
 #include "geomview.h"
@@ -24,7 +25,7 @@ struct W_GeometryView {
 		} size;
 	} data;
 
-	unsigned showPosition:1;
+	bool showPosition;
 };
 
 static void handleEvents(XEvent * event, void *clientData);
