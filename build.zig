@@ -318,6 +318,19 @@ pub fn build(b: *Build) void {
     const smoke_step = b.step("smoke", "Run the window manager smoke test in Xvfb");
     smoke_step.dependOn(&run_smoke.step);
     smoke_step.dependOn(&install_smoke.step);
+
+    // Every option in the output of --help has to be in the man page
+    for ([_][]const u8{ "wmaker", "WPrefs" } ++ utility_names) |name| {
+        const check = b.addSystemCommand(&.{"sh"});
+        check.addFileArg(b.path("script/check-cmdline-options-doc.sh"));
+        check.has_side_effects = true;
+        check.addArg("--program");
+        check.addDirectoryArg2(.{ .relative = .{ .base = .install_prefix, .sub_path = b.fmt("bin/{s}", .{name}) } }, .{ .make_absolute = true });
+        check.addArg("--man-page");
+        check.addDirectoryArg2(.{ .relative = .{ .base = .install_prefix, .sub_path = b.fmt("share/man/man1/{s}.1", .{name}) } }, .{ .make_absolute = true });
+        check.step.dependOn(b.getInstallStep());
+        smoke_step.dependOn(&check.step);
+    }
 }
 
 fn installManPages(b: *Build, config_h: LazyPath) void {
@@ -454,6 +467,18 @@ const utilities = [_]Utility{
     .{ .name = "wmgenmenu", .files = &.{"wmgenmenu.c"} },
     .{ .name = "wmmenugen", .files = &.{ "wmmenugen.c", "wmmenugen_misc.c", "wmmenugen_parse_wmconfig.c", "wmmenugen_parse_xdg.c" } },
     .{ .name = "wmiv", .files = &.{ "wmiv.c", "xdnd.c" }, .libs = &.{ "x11", "xrandr", "pangoxft", "xft", "libarchive" }, .wings = true },
+};
+
+/// convertfonts has no man page.
+const utility_names = blk: {
+    var names: [utilities.len - 1][]const u8 = undefined;
+    var n = 0;
+    for (utilities) |u| {
+        if (std.mem.eql(u8, u.name, "convertfonts")) continue;
+        names[n] = u.name;
+        n += 1;
+    }
+    break :blk names;
 };
 
 const wmaker_sources = [_][]const u8{

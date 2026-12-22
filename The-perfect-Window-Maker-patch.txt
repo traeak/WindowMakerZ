@@ -23,14 +23,10 @@ ____________________
 Testing your changes
 --------------------
 
-If you want to raise the quality of your contribution, you are strongly
-encouraged to use at least this configure option:
+Please run the tests, also with the checks for undefined behaviour:
 
-./configure --enable-debug
-
-This does not only enable debugging information, which you may need when
-testing your work, it also enables a number of extra compiler warning
-which help keeping safer code.
+zig build test
+zig build smoke -Dsanitize-c
 
 You will probably want also to run this in the end, because it does some
 checks on the source tree:

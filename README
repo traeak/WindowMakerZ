@@ -69,8 +69,8 @@ Read before asking.
 * README files all over the source tree have info related to the stuff
 in the directories.
 
-* INSTALL has installation instructions and some troubleshooting tips.
-You're meant to read it if you are compiling the sources.
+* BUILDING.md has instructions for building and installing. You're meant to
+read it if you are compiling the sources.
 
 * FAQ: Frequently Asked Questions. READ IT!!! FAQ.I18N is for
 internationalization related questions.
@@ -201,8 +201,8 @@ while keeping a nice appearance and good functionality, follow the items below:
 - edit wconfig.h and disable the NUMLOCK_HACK and the features you don't use
   anyway (keep in mind that some of the #defines might not work, as they are not
   fully supported). Make sure to always keep NumLock and ScrollLock turned off.
-- turn on DisableAnimations. You can also specify --disable-animation at compile
-  time to the configure script.
+- turn on DisableAnimations. You can also remove USE_ANIMATIONS from
+  build/config-linux.h.in at compile time.
 - strip down the default IconPath and PixmapPath entries to contain only
   the paths that you really have in your system.
 - do not use large images in the root background
@@ -256,8 +256,7 @@ being stripped.
 
 To compile wmaker with debugging information:
 
-  ./configure --enable-debug
-  make
+  zig build --prefix <where you want it>
 
 If you get the dialog window telling you that wmaker crashed and asks you what
 to do, tell it to "Abort and leave a core file".
@@ -302,7 +301,7 @@ Dan Pascu <dan@windowmaker.info>
 ]d <id@windowmaker.info>
 
 Please don't ask us questions before reading the documentation (esp. the FAQ,
-this file and INSTALL files) and about "cool" things you see in people's desktop
+this file and BUILDING.md) and about "cool" things you see in people's desktop
 screenshots.
 
 

@@ -1,0 +1,46 @@
+# Building Window Maker
+
+You need Zig 0.17.1, pkg-config, gettext (`msgfmt`), and the development
+files of X11, Xext, Xft, Xrandr, Xinerama, xkbfile, fontconfig, pango,
+libarchive, libpng and libjpeg. The build supports Linux with glibc.
+
+    zig build -Doptimize=safe --prefix ~/.local
+
+This builds everything and installs it below the prefix. The prefix is
+compiled into the programs; use `DESTDIR` to install to a staging directory.
+The system wide configuration is read from `<prefix>/etc/WindowMaker`.
+
+Without `-Doptimize` you get a debug build, and without `--prefix` it goes to
+`zig-out`.
+
+## Options
+
+`zig build --help` lists them all.
+
+| Option | Default | |
+| --- | --- | --- |
+| `-Djxl`, `-Dtiff`, `-Dwebp`, `-Dmagick` | on | image formats |
+| `-Dgif` | off | image format |
+| `-Dnls` | on | translations |
+| `-Dsanitize-c` | off | stop at undefined behaviour in the C code |
+
+Other features, such as animations, are defined in `build/config-linux.h.in`.
+
+## Tests
+
+    zig build test     # unit tests
+    zig build smoke    # runs the window manager in Xvfb
+
+The smoke test needs Xvfb, from `$XVFB` or else from `$PATH`. It does not touch
+your own configuration. Run it with `-Dsanitize-c` as well.
+
+## Translations
+
+The catalogues are in `po` and in the `po` directories of `WINGs`,
+`WPrefs.app`, `util` and `wrlib`. A new language has to be added to the list
+at the end of `build.zig`.
+
+To update a catalogue to the current sources, here German in `po`:
+
+    xgettext --add-comments --keyword=_ --keyword=N_ -o /tmp/WindowMaker.pot src/*.c
+    msgmerge --update po/de.po /tmp/WindowMaker.pot
