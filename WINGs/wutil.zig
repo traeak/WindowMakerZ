@@ -17,6 +17,14 @@ extern fn WMPutInPLDictionary(plist: *PropList, key: *PropList, value: *PropList
 extern fn WMReleasePropList(plist: *PropList) void;
 extern fn wfree(ptr: ?*anyopaque) void;
 
+test "a dollar sign is written with quotes, and read without them too" {
+    const list = WMCreatePropListFromDescription("($HOME, \"$HOME\")").?;
+    defer WMReleasePropList(list);
+    const text = WMGetPropListDescription(list, 0);
+    defer wfree(text);
+    try std.testing.expectEqualStrings("(\"$HOME\", \"$HOME\")", std.mem.span(text));
+}
+
 test "a property list keeps its order, also when an entry changes" {
     const dict = WMCreatePropListFromDescription("{Zoom = No; Alpha = 1; Menu = (b, a);}").?;
     defer WMReleasePropList(dict);

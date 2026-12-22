@@ -79,7 +79,7 @@ static Bool caseSensitive = True;
     (pld)->lineNumber, msg)
 
 #define ISSTRINGABLE(c) (isalnum(c) || (c)=='.' || (c)=='_' || (c)=='/' \
-    || (c)=='+')
+    || (c)=='+' || (c)=='$')
 
 #define CHECK_BUFFER_SIZE(buf, ptr) \
     if ((ptr) >= (buf).size-1) {\
@@ -88,7 +88,7 @@ static Bool caseSensitive = True;
     }
 
 #define inrange(ch, min, max) ((ch)>=(min) && (ch)<=(max))
-#define noquote(ch) (inrange(ch, 'a', 'z') || inrange(ch, 'A', 'Z') || inrange(ch, '0', '9') || ((ch)=='_') || ((ch)=='.') || ((ch)=='$'))
+#define noquote(ch) (inrange(ch, 'a', 'z') || inrange(ch, 'A', 'Z') || inrange(ch, '0', '9') || ((ch)=='_') || ((ch)=='.'))
 #define charesc(ch) (inrange(ch, 0x07, 0x0c) || ((ch)=='"') || ((ch)=='\\'))
 #define numesc(ch) (((ch)<=0x06) || inrange(ch, 0x0d, 0x1f) || ((ch)>0x7e))
 #define ishexdigit(ch) (inrange(ch, 'a', 'f') || inrange(ch, 'A', 'F') || inrange(ch, '0', '9'))
