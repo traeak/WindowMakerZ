@@ -515,8 +515,8 @@ msgstr " -version\t\twyświetl informację o wersji i zakończ"
 
 #: ../src/main.c:278
 #, c-format
-msgid "could not find user GNUstep directory (%s).\nMake sure you have installed Window Maker correctly and run wmaker.inst"
-msgstr "nie można znaleźć katalogu GNUstep użytkownika (%s).\nUpewnij się że Window Maker został zainstalowany poprawnie i uruchom skrypt wmaker.inst"
+msgid "could not find user Window Maker directory (%s).\nMake sure you have installed Window Maker correctly and run wmaker.inst"
+msgstr "nie można znaleźć katalogu Window Maker użytkownika (%s).\nUpewnij się że Window Maker został zainstalowany poprawnie i uruchom skrypt wmaker.inst"
 
 #: ../src/main.c:297
 #, c-format

@@ -927,24 +927,24 @@ msgstr " --help\t\t\tukaž tuto zprávu"
 #: ../src/main.c:474
 #, c-format
 msgid ""
-"could not find user GNUstep directory (%s).\n"
+"could not find user Window Maker directory (%s).\n"
 "Make sure you have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"nelze najít uživatelův adresář GNUstep (%s).\n"
+"nelze najít uživatelův adresář Window Maker (%s).\n"
 "Ujistěte se, že máte Window Maker správně nainstalován, případně spusťte "
 "wmaker.inst"
 
 #: ../src/main.c:479
 #, c-format
-msgid "could not find user GNUstep directory (%s)."
-msgstr "nelze nalézt uživatelský GNUstep adresář (%s)."
+msgid "could not find user Window Maker directory (%s)."
+msgstr "nelze nalézt uživatelský Window Maker adresář (%s)."
 
 #: ../src/main.c:482
 msgid ""
-"There was an error while creating GNUstep directory, please make sure you "
+"There was an error while creating Window Maker directory, please make sure you "
 "have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"Došlo k chybě při vytváření adresáře GNUstep, prosím ujistěte se, že"
+"Došlo k chybě při vytváření adresáře Window Maker, prosím ujistěte se, že"
 "máte Window Maker správně nainstalován, případně spusťte wmaker.inst"
 
 #: ../src/main.c:485

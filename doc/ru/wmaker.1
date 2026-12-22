@@ -43,17 +43,17 @@ Window Maker это оконный менеджер для X11 эмулирую�
 .PP
 .SH "ФАЙЛЫ"
 .TP
-.B ~/GNUstep/Defaults/WindowMaker
+.B ~/.config/windowmaker/WindowMaker.json
 Основные настройки Window Maker.
 .TP
-.B ~/GNUstep/Defaults/WMState
+.B ~/.local/state/windowmaker/WMState.json
 Информация о доке (Dock) и индикаторе рабочих столов (Clip). НЕ редактируйте
 этот файл во время работы Window Maker. Он будет перезаписан.
 .TP
-.B ~/GNUstep/Defaults/WMRootMenu
+.B ~/.config/windowmaker/WMRootMenu.json
 Содержит имя файла корневого меню или само меню в формате списка свойств.
 .TP
-.B ~/GNUstep/Defaults/WMWindowAttributes
+.B ~/.config/windowmaker/WMWindowAttributes.json
 Атрибуты различных классов и копий приложений. Используйте редактор свойств
 (клик правой клавишей мыши на заголовке, в выпавшем меню выбрать пункт
 "Свойства...") вместо прямой модификации этого файла. Всего пара опций
@@ -65,10 +65,10 @@ Window Maker это оконный менеджер для X11 эмулирую�
 КОПИРУЕТСЯ. Не важно, откуда файлы считаны; если необходимо записать
 настройки в эти файлы, то они будут записаны также и в пользовательские.
 .TP
-.B ~/GNUstep/Library/WindowMaker/autostart
+.B ~/.config/windowmaker/autostart
 Этот скрипт автоматически выполняется при старте Window Maker.
 .TP
-.B ~/GNUstep/Library/WindowMaker/exitscript
+.B ~/.config/windowmaker/exitscript
 Этот скрипт автоматически выполняется перед завершением работы Window Maker.
 .B Заметка:
 Если Вы хотите запустить из этого скрипта что либо требующее работы сервера X,
@@ -77,23 +77,23 @@ Window Maker это оконный менеджер для X11 эмулирую�
 из корневого меню для выхода из Window Maker. В противном случае сервер X может
 быть остановлен до исполнения срипта.
 .TP
-.B ~/GNUstep/Library/WindowMaker/
+.B ~/.config/windowmaker/
 Здесь производится поиск файла меню, указанного в WMRootMenu…
 .TP
 .B /etc/X11/WindowMaker/
 и здесь. В указанном порядке. В том случае, если указан не абсолютный путь.
 .TP
-.B ~/GNUstep/Library/WindowMaker/Pixmaps/
+.B ~/.config/windowmaker/Pixmaps/
 Здесь Window Maker производит поиск картинок.
 .TP
-.B ~/GNUstep/Library/WindowMaker/Backgrounds/
+.B ~/.config/windowmaker/Backgrounds/
 Здесь Window Maker ищет обои.
 .TP
-.B ~/GNUstep/Library/WindowMaker/Styles/
+.B ~/.config/windowmaker/Styles/
 Здесь Window Maker производит поиск стилей (неправда… выглядит так, но Вам всё
 равно придётся указать полный путь; это просто место для красивой организации).
 .TP
-.B ~/GNUstep/Library/WindowMaker/Themes/
+.B ~/.config/windowmaker/Themes/
 Здесь Window Maker ищет файлы тем (там же).
 .TP
 .B /usr/share/WindowMaker/Pixmaps/
@@ -108,18 +108,10 @@ Window Maker это оконный менеджер для X11 эмулирую�
 .B /usr/share/WindowMaker/Themes/
 Угадайте… ;-)
 .SH "ОКРУЖЕНИЕ"
-.IP WMAKER_USER_ROOT
-Указывает начальный путь к папке Defaults. "Defaults/" приписывается к этой
+.IP XDG_CONFIG_HOME
+Указывает начальный путь к папке Defaults. "windowmaker/" приписывается к этой
 переменной, чтобы определить настоящее расположение данных. Если переменная не
-установлена, то её значение: "~/GNUstep".
-.IP GNUSTEP_LOCAL_ROOT
-Указыввает расположение общесистемной папки \fBlocal\fP GNUstep
-(это полезно, например, в тех случаях, где общесистемные настройки находятся
-на сетевом ресурсе). Если эта переменная пуста, то поиск происходит то ищется
-переменная GNUSTEP_SYSTEM_ROOT.
-.IP GNUSTEP_SYSTEM_ROOT
-указывает общесистемное расположение папки GNUstep. Если эта переменная пуста,
-то её значение: /etc/GNUstep
+установлена, то её значение: "~/.config".
 .SH "СМОТРИ ТАКЖЕ"
 The Window Maker User Guide
 .PP

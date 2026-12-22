@@ -20,12 +20,12 @@ vypíše pomocný text
 .B \-\-version
 vypíše číslo verzie
 .SH PREMENNÉ PROSTREDIA
-.IP WMAKER_USER_ROOT
-špecifikuje cestu k adresáru Defaults. "Defaults/" je pridané k tejto
+.IP XDG_CONFIG_HOME
+špecifikuje cestu k adresáru Defaults. "windowmaker/" je pridané k tejto
 premennej, čím sa určí umiestnenie databáz. Ak premenná nie je nastavená,
-jej implicitná hodnota je "~/GNUstep"
+jej implicitná hodnota je "~/.config"
 .SH SÚBORY
-.IP WMAKER_USER_ROOT/Defaults/WMWindowAttributes
+.IP XDG_CONFIG_HOME/windowmaker/WMWindowAttributes.json
 Toto je súbor, ktorý sa zapíše.
 .SH POZRI TIEŽ
 .BR geticonset (1),

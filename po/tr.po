@@ -428,10 +428,10 @@ msgstr "kullanıcı dizini belirlenemedi"
 
 #: ../src/main.c:226
 msgid ""
-"could not find user GNUstep directory.\n"
+"could not find user Window Maker directory.\n"
 "Make sure you have installed WindowMaker correctly and run wmaker.inst"
 msgstr ""
-"kullanıcı GNUstep dizini bulunamadı.\n"
+"kullanıcı Window Maker dizini bulunamadı.\n"
 "WindowMaker'in doğru kurulduğundan emin olun ve wmaker.inst komutunu çalıştırın"
 
 #: ../src/main.c:246

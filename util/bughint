@@ -26,12 +26,13 @@ cat ../config.cache ../Version >> sysinfo.txt 2> /dev/null
 cat config.cache Version >> sysinfo.txt 2> /dev/null
 
 echo "=============== configuration dir ===========" >> sysinfo.txt
-WDIR=$HOME/GNUstep/Defaults
+WDIR=${XDG_CONFIG_HOME:-$HOME/.config}/windowmaker
+SDIR=${XDG_STATE_HOME:-$HOME/.local/state}/windowmaker
 if [ -d $WDIR ]; then
-	for i in WMGLOBAL WMRootMenu WMState WMWindowAttributes WindowMaker; do
-		if [ -f $WDIR/$i ]; then
+	for i in $WDIR/*.json $SDIR/WMState*.json; do
+		if [ -f "$i" ]; then
 			echo "============== $i ========" >> sysinfo.txt
-			cat $WDIR/$i >> sysinfo.txt
+			cat "$i" >> sysinfo.txt
 		fi
 	done
 else

@@ -911,23 +911,23 @@ msgstr " --help\t\t\tpapar mesej ini"
 #: ../src/main.c:474
 #, c-format
 msgid ""
-"could not find user GNUstep directory (%s).\n"
+"could not find user Window Maker directory (%s).\n"
 "Make sure you have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"tak dapat menjumpai direktori GNUstep pengguna (%s).\n"
+"tak dapat menjumpai direktori Window Maker pengguna (%s).\n"
 "Pastikan Window Maker dipasang dengan betul dan laksanakan wmaker.inst"
 
 #: ../src/main.c:479
 #, c-format
-msgid "could not find user GNUstep directory (%s)."
-msgstr "tak menjmpai direktori GNUstep pengguna (%s)"
+msgid "could not find user Window Maker directory (%s)."
+msgstr "tak menjmpai direktori Window Maker pengguna (%s)"
 
 #: ../src/main.c:482
 msgid ""
-"There was an error while creating GNUstep directory, please make sure you "
+"There was an error while creating Window Maker directory, please make sure you "
 "have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"terdapat ralat bila mencipta direktori GNUstep , sila pastikan Window Maker "
+"terdapat ralat bila mencipta direktori Window Maker , sila pastikan Window Maker "
 "dipasang dengan betul dan laksanakan wmaker.inst"
 
 #: ../src/main.c:485

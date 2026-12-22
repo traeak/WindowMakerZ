@@ -992,15 +992,15 @@ msgstr " --help\t\t\tdizze boadskip toane"
 
 #: ../src/main.c:466
 #, c-format
-msgid "could not find user GNUstep directory (%s)."
-msgstr "koe brûkers-GNUstep-map (%s) net fine."
+msgid "could not find user Window Maker directory (%s)."
+msgstr "koe brûkers-Window Maker-map (%s) net fine."
 
 #: ../src/main.c:469
 msgid ""
-"There was an error while creating GNUstep directory, please make sure you "
+"There was an error while creating Window Maker directory, please make sure you "
 "have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"Der trede in flater op by oanmeitsjen fan 'e GNUstep-map. Soargje a.j.w. "
+"Der trede in flater op by oanmeitsjen fan 'e Window Maker-map. Soargje a.j.w. "
 "derfoar dat jo Window Maker korrekt ynstallearre hawwe, en fier 'wmaker."
 "inst' út"
 

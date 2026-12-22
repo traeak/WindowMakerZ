@@ -948,24 +948,24 @@ msgstr " --help\t\t\taffiche ce message"
 #: ../src/main.c:474
 #, c-format
 msgid ""
-"could not find user GNUstep directory (%s).\n"
+"could not find user Window Maker directory (%s).\n"
 "Make sure you have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"Le répertoire GNUstep (%s) de l'utilisateur est introuvable.\n"
+"Le répertoire Window Maker (%s) de l'utilisateur est introuvable.\n"
 "Assurez-vous d'avoir correctement installé Window Maker et exécuté wmaker."
 "inst."
 
 #: ../src/main.c:479
 #, c-format
-msgid "could not find user GNUstep directory (%s)."
-msgstr "Le répertoire GNUstep (%s) de l'utilisateur est introuvable."
+msgid "could not find user Window Maker directory (%s)."
+msgstr "Le répertoire Window Maker (%s) de l'utilisateur est introuvable."
 
 #: ../src/main.c:482
 msgid ""
-"There was an error while creating GNUstep directory, please make sure you "
+"There was an error while creating Window Maker directory, please make sure you "
 "have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"Erreur lors de la création du répertoire GNUstep. Assurez-vous d'avoir "
+"Erreur lors de la création du répertoire Window Maker. Assurez-vous d'avoir "
 "correctement installé Window Maker et exécuté wmaker.inst."
 
 #: ../src/main.c:485

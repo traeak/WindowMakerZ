@@ -716,10 +716,10 @@ msgstr " --help\t\t\tmostra esta mensagem"
 #: ../src/main.c:452
 #, c-format
 msgid ""
-"could not find user GNUstep directory (%s).\n"
+"could not find user Window Maker directory (%s).\n"
 "Make sure you have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"não foi possível encontrar directório do usuário GNUstep: (%s).\n"
+"não foi possível encontrar directório do usuário Window Maker: (%s).\n"
 "Certifique-se de que o WindowMaker está instalado corretamente e execute "
 "wmaker.inst"
 

@@ -970,23 +970,23 @@ msgstr " --help\t\t\tvypíše tento text"
 #: ../src/main.c:474
 #, c-format
 msgid ""
-"could not find user GNUstep directory (%s).\n"
+"could not find user Window Maker directory (%s).\n"
 "Make sure you have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"nemožno nájsť uživateľov adresár GNUstep (%s).\n"
+"nemožno nájsť uživateľov adresár Window Maker (%s).\n"
 "Uistite se, že Window Maker je správne nainštalovaný a spustite wmaker.inst"
 
 #: ../src/main.c:479
 #, c-format
-msgid "could not find user GNUstep directory (%s)."
-msgstr "nemožno nájsť užívateľov GNUstep adresár (%s)."
+msgid "could not find user Window Maker directory (%s)."
+msgstr "nemožno nájsť užívateľov Window Maker adresár (%s)."
 
 #: ../src/main.c:482
 msgid ""
-"There was an error while creating GNUstep directory, please make sure you "
+"There was an error while creating Window Maker directory, please make sure you "
 "have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"Pri vytváraní GNUstep adresára došlo k chybe. Prosím, uistite sa, či je "
+"Pri vytváraní Window Maker adresára došlo k chybe. Prosím, uistite sa, či je "
 "Window Maker správne nainštalovaný a spustite wmaker.inst"
 
 #: ../src/main.c:485

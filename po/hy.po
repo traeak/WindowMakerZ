@@ -1015,21 +1015,21 @@ msgstr " --help\t\t\tցուցադրել այս ձեռնարկը"
 #: ../src/main.c:473
 #, c-format
 msgid ""
-"could not find user GNUstep directory (%s).\n"
+"could not find user Window Maker directory (%s).\n"
 "Make sure you have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"հնարաւոր չէ գտնել օգտատիրոջ GNUstep պանակը (%s)։\n"
+"հնարաւոր չէ գտնել օգտատիրոջ Window Maker պանակը (%s)։\n"
 "Համոզուէք որ դուք ճիշտ էք տեղակայել էք Window Maker֊ը եւ գործարկել էք wmaker.inst հրամանը"
 
 
 #: ../src/main.c:478
 #, c-format
-msgid "could not find user GNUstep directory (%s)."
-msgstr "հնարաւոր չէ գտնել օգտատիրոջ GNUstep պանակը (%s)։"
+msgid "could not find user Window Maker directory (%s)."
+msgstr "հնարաւոր չէ գտնել օգտատիրոջ Window Maker պանակը (%s)։"
 
 #: ../src/main.c:481
-msgid "There was an error while creating GNUstep directory, please make sure you have installed Window Maker correctly and run wmaker.inst"
-msgstr "GNUstep պանակի ստեղծումը խափանուեց, համոզուէք որ ճիշտ էք տեղակայել էք Window Maker֊ը եւ գործարկէք wmaker.inst հրամանը"
+msgid "There was an error while creating Window Maker directory, please make sure you have installed Window Maker correctly and run wmaker.inst"
+msgstr "Window Maker պանակի ստեղծումը խափանուեց, համոզուէք որ ճիշտ էք տեղակայել էք Window Maker֊ը եւ գործարկէք wmaker.inst հրամանը"
 
 #: ../src/main.c:484
 #, c-format

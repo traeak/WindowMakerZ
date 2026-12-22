@@ -10,10 +10,9 @@ This menu can be edited with WPrefs.app, but since WPrefs.app does not
 support XIM, it will not allow you to make menus in languages such as
 Japanese.
 
-To use the menu in the property list format (plmenu), just replace the
-~/GNUstep/Defaults/WMRootMenu with it. To use the plain text menu,
-place the path for the menu in ~/GNUstep/Defaults/WMRootMenu, enclosed
-in double quotes ("). Ex: "~/GNUstep/Library/WindowMaker/menu"
+WMRootMenu.json in ~/.config/windowmaker has the menu itself in the JSON
+format, or else the path of a file with the menu, enclosed in double quotes (").
+Ex: "~/.config/windowmaker/menu". That file can have any of the formats.
 
 Instructions for editing the plain text menus can be found in the menu
 file itself, kindly translated to your tongue for your convenience, by

@@ -267,10 +267,10 @@ msgstr "kunne ikke finne hjemmekatalogen"
 
 #: ../src/main.c:225
 msgid ""
-"could not find user GNUstep directory.\n"
+"could not find user Window Maker directory.\n"
 "Make sure you have installed WindowMaker correctly and run wmaker.inst"
 msgstr ""
-"kunne ikke finne brukerens GNUstep katalog.\n"
+"kunne ikke finne brukerens Window Maker katalog.\n"
 "Kontroller at du har installert WindowMaker rett og kjør wmaker.inst"
 
 #: ../src/main.c:245

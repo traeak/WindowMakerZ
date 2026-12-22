@@ -658,10 +658,10 @@ msgstr " --help\t\t\t显示这个信息"
 #: ../src/main.c:286
 #, c-format
 msgid ""
-"could not find user GNUstep directory (%s).\n"
+"could not find user Window Maker directory (%s).\n"
 "Make sure you have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"不能找到用户的 GNUstep 目录 (%s).\n"
+"不能找到用户的 Window Maker 目录 (%s).\n"
 "请确定你正确安装了 WindowMaker 并运行了 wmaker.inst"
 
 #: ../src/main.c:307 ../src/main.c:312

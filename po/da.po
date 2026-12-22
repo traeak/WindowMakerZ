@@ -1093,24 +1093,24 @@ msgstr " --help\t\t\tvis denne besked"
 #: ../src/main.c:474
 #, c-format
 msgid ""
-"could not find user GNUstep directory (%s).\n"
+"could not find user Window Maker directory (%s).\n"
 "Make sure you have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"kunne ikke finde brugerens GNUstep mappe (%s).\n"
+"kunne ikke finde brugerens Window Maker mappe (%s).\n"
 "Har du installeret Window Maker korrekt og kørt wmaker.inst?"
 
 # ../src/icon.c:477 ../src/icon.c:486
 #: ../src/main.c:479
 #, c-format
-msgid "could not find user GNUstep directory (%s)."
-msgstr "kunne ikke finde brugerens GNUstep mappe (%s)."
+msgid "could not find user Window Maker directory (%s)."
+msgstr "kunne ikke finde brugerens Window Maker mappe (%s)."
 
 # ../src/main.c:286
 #: ../src/main.c:482
 msgid ""
-"There was an error while creating GNUstep directory, please make sure you "
+"There was an error while creating Window Maker directory, please make sure you "
 "have installed Window Maker correctly and run wmaker.inst"
-msgstr "Der opstod en fejl ved oprettelse af GNUstep mappen, sørg venligst for at du har installeret Window Maker korrekt og kør wmaker.inst"
+msgstr "Der opstod en fejl ved oprettelse af Window Maker mappen, sørg venligst for at du har installeret Window Maker korrekt og kør wmaker.inst"
 
 #: ../src/main.c:485
 #, c-format

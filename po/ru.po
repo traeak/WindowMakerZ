@@ -959,24 +959,24 @@ msgstr " --help\t\t\tвывести этот текст"
 #: ../src/main.c:474
 #, c-format
 msgid ""
-"could not find user GNUstep directory (%s).\n"
+"could not find user Window Maker directory (%s).\n"
 "Make sure you have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"не удалось найти пользовательский каталог GNUstep (%s).\n"
+"не удалось найти пользовательский каталог Window Maker (%s).\n"
 "Убедитесь, что WindowMaker установлен верно, и запустите wmaker.inst"
 
 #
 #: ../src/main.c:479
 #, c-format
-msgid "could not find user GNUstep directory (%s)."
-msgstr "не удалось найти пользовательский GNUstep каталог (%s)."
+msgid "could not find user Window Maker directory (%s)."
+msgstr "не удалось найти пользовательский Window Maker каталог (%s)."
 
 #: ../src/main.c:482
 msgid ""
-"There was an error while creating GNUstep directory, please make sure you "
+"There was an error while creating Window Maker directory, please make sure you "
 "have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"Во время создания пользовательского каталога GNUstep произошла ошибка,\n"
+"Во время создания пользовательского каталога Window Maker произошла ошибка,\n"
 "пожалуйста, убедитесь, что Window Maker был установлен правильно\n"
 "и запустите wmaker.inst"
 

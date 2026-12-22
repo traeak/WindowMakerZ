@@ -36,10 +36,10 @@
 # 1) If /usr/bin/perl is not the location of the perl binary on your system,
 #    the first line should be changed to reflect upon it's location.
 # 2) Run the script.
-# 3) Configure Window Maker's menu by editing ~/GNUstep/Defaults/WMRootMenu
+# 3) Configure Window Maker's menu by editing ~/.config/windowmaker/WMRootMenu.json
 #    This could be done with any text editor, or by using WPrefs. Insert
-#    the following line (if done with a text editor) into the WMRootMenu file.
-#      ("External Menu", OPEN_MENU, "$HOME/.kde2wmaker.menu"),
+#    the following line (if done with a text editor) into the WMRootMenu.json file.
+#      ["External Menu", "OPEN_MENU", "$HOME/.kde2wmaker.menu"],
 #    If done using WPrefs, simply "Add External Menu" from the drop down menu,
 #    then type: $HOME/.kde2wmaker.menu   into the "Menu Path/Directory List"
 #    textbox.

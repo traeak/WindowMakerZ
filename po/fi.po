@@ -861,10 +861,10 @@ msgstr " --help\t\t\tnäytä tämä viesti"
 #: ../src/main.c:456
 #, c-format
 msgid ""
-"could not find user GNUstep directory (%s).\n"
+"could not find user Window Maker directory (%s).\n"
 "Make sure you have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"käyttäjän GNUstep-hakemistoa (%s) ei löydy.\n"
+"käyttäjän Window Maker-hakemistoa (%s) ei löydy.\n"
 "Tarkista, että olet asentanut Window Makerin oikein ja ajanut komennon "
 "wmaker.inst"
 

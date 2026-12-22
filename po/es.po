@@ -875,15 +875,15 @@ msgstr " --help\t\t\tmostrar este mensaje"
 
 #: ../src/main.c:458
 #, c-format
-msgid "could not find user GNUstep directory (%s)."
-msgstr "no se pudo encontrar el directorio GNUstep de usuario (%s)"
+msgid "could not find user Window Maker directory (%s)."
+msgstr "no se pudo encontrar el directorio Window Maker de usuario (%s)"
 
 #: ../src/main.c:461
 msgid ""
-"There was an error while creating GNUstep directory, please make sure you "
+"There was an error while creating Window Maker directory, please make sure you "
 "have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"Se ha producido un error mientras se creaba el directorio GNUstep, por favor "
+"Se ha producido un error mientras se creaba el directorio Window Maker, por favor "
 "asegúrese de que ha instalado correctamente Window Maker y ejecutado wmaker."
 "inst"
 

@@ -13,11 +13,11 @@ Defining Your Own Cursors
 -------------------------
 
 A cursor specification takes one of the following forms in the
-~/GNUstep/Defaults/WindowMaker file:
+~/.config/windowmaker/WindowMaker.json file:
 
-    (none)
-    (builtin, <cursor-name>)
-    (bitmap, <bitmap-filename>, <mask-filename>)
+    ["none"]
+    ["builtin", "<cursor-name>"]
+    ["bitmap", "<bitmap-filename>", "<mask-filename>"]
 
 They have the following meanings:
 
@@ -38,24 +38,24 @@ They have the following meanings:
 You can set the following cursor types (they're shown here with their
 defaults):
 
-    NormalCursor            = (builtin, left_ptr);
-    ArrowCursor             = (builtin, top_left_arrow);
-    MoveCursor              = (builtin, fleur);
-    TopLeftResizeCursor     = (builtin, top_left_corner);
-    TopRightResizeCursor    = (builtin, top_right_corner);
-    BottomLeftResizeCursor  = (builtin, bottom_left_corner);
-    BottomRightResizeCursor = (builtin, bottom_right_corner);
-    VerticalResizeCursor    = (builtin, sb_v_double_arrow);
-    HorizontalResizeCursor  = (builtin, sb_h_double_arrow);
-    WaitCursor              = (builtin, watch);
-    QuestionCursor          = (builtin, question_arrow);
-    TextCursor              = (builtin, xterm);
-    SelectCursor            = (builtin, cross);
+    "NormalCursor":            ["builtin", "left_ptr"],
+    "ArrowCursor":             ["builtin", "top_left_arrow"],
+    "MoveCursor":              ["builtin", "fleur"],
+    "TopLeftResizeCursor":     ["builtin", "top_left_corner"],
+    "TopRightResizeCursor":    ["builtin", "top_right_corner"],
+    "BottomLeftResizeCursor":  ["builtin", "bottom_left_corner"],
+    "BottomRightResizeCursor": ["builtin", "bottom_right_corner"],
+    "VerticalResizeCursor":    ["builtin", "sb_v_double_arrow"],
+    "HorizontalResizeCursor":  ["builtin", "sb_h_double_arrow"],
+    "WaitCursor":              ["builtin", "watch"],
+    "QuestionCursor":          ["builtin", "question_arrow"],
+    "TextCursor":              ["builtin", "xterm"],
+    "SelectCursor":            ["builtin", "cross"],
 
 The following cursor types are allowed, but they're deprecated (Window
 Maker used them in the past, but doesn't use them anymore):
 
-    ResizeCursor            = (builtin, sizing);
+    "ResizeCursor":            ["builtin", "sizing"],
 
 
 Using Cursors with 'getstyle' and 'setstyle'

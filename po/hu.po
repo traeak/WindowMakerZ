@@ -908,14 +908,14 @@ msgstr "--help\t\t\tkiírja ezt a szöveget"
 
 #: ../../wmaker-crm/src/main.c:445
 #, c-format
-msgid "could not find user GNUstep directory (%s)."
-msgstr "nem találom a felhasználó GNUstep könyvtárát (%s)."
+msgid "could not find user Window Maker directory (%s)."
+msgstr "nem találom a felhasználó Window Maker könyvtárát (%s)."
 
 #: ../../wmaker-crm/src/main.c:448
 msgid ""
-"There was an error while creating GNUstep directory, please make sure you "
+"There was an error while creating Window Maker directory, please make sure you "
 "have installed Window Maker correctly and run wmaker.inst"
-msgstr "Hiba a GNUstep könyvtár létrehozásakor. Győzödj meg róla, hogy a Window Maker rendesen telepítve van és futtasd le a wmaker.inst scriptet!"
+msgstr "Hiba a Window Maker könyvtár létrehozásakor. Győzödj meg róla, hogy a Window Maker rendesen telepítve van és futtasd le a wmaker.inst scriptet!"
 
 #: ../../wmaker-crm/src/main.c:451
 #, c-format

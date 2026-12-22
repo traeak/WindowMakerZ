@@ -664,10 +664,10 @@ msgstr ""
 #: ../src/main.c:286
 #, c-format
 msgid ""
-"could not find user GNUstep directory (%s).\n"
+"could not find user Window Maker directory (%s).\n"
 "Make sure you have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"αδύνατη η εύρεση του καταλόγου GNUstep του χρήστη (%s).\n"
+"αδύνατη η εύρεση του καταλόγου Window Maker του χρήστη (%s).\n"
 "Βεβαιωθείται ότι η εγκατάσταση του Window Maker ήταν επιτυχής και εκτελέστε wmaker.inst"
 
 

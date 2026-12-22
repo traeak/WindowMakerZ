@@ -23,12 +23,12 @@ vypíše nápovědu
 .B \-\-version
 vypíše číslo verze
 .SH PROMĚNNÉ PROSTŘEDÍ
-.IP WMAKER_USER_ROOT
-specifikuje cestu k adresáři Defaults. Řetězec "Defaults/" je přidán k této
+.IP XDG_CONFIG_HOME
+specifikuje cestu k adresáři Defaults. Řetězec "windowmaker/" je přidán k této
 proměnné, čímž se určí umístění databází. Jakmile proměnná není nastavená,
-tak její implicitní hodnota je "~/GNUstep"
+tak její implicitní hodnota je "~/.config"
 .SH SOUBORY
-Domény se nacházejí v WMAKER_USER_ROOT/Defaults/
+Domény se nacházejí v XDG_CONFIG_HOME/windowmaker/
 .SH PODÍVEJTE SE TAKÉ
 .BR wmaker (1)
 .SH AUTOR

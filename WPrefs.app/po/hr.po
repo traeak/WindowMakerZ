@@ -580,16 +580,16 @@ msgid "Type the path for the menu file:"
 msgstr "Upiši stazu za izbornik datoteku:"
 
 #: ../../WPrefs/MenuGuru.c:318
-msgid "The menu file must contain a menu in the plain text menu file format. This format is described in the menu files included with WindowMaker, probably at ~/GNUstep/Library/WindowMaker/menu"
-msgstr "Menu datoteka mora sadržavati izbornik u čistom tekst formatu. Ovaj format je opisan u menu datotekama u distribuciji, vjerojatno u ~/GNUstep/Library/WindowMaker/menu"
+msgid "The menu file must contain a menu in the plain text menu file format. This format is described in the menu files included with WindowMaker, probably at ~/.config/windowmaker/menu"
+msgstr "Menu datoteka mora sadržavati izbornik u čistom tekst formatu. Ovaj format je opisan u menu datotekama u distribuciji, vjerojatno u ~/.config/windowmaker/menu"
 
 #: ../../WPrefs/MenuGuru.c:328
 msgid "Type the command that will generate the menu definition:"
 msgstr "Upiši naredbu koja će generirati definiciju izbornika:"
 
 #: ../../WPrefs/MenuGuru.c:338
-msgid "The command supplied must generate and output a valid menu definition to stdout. This definition should be in the plain text menu file format, described in the menu files included with WindowMaker, usually at ~/GNUstep/Library/WindowMaker/menu"
-msgstr "Navedana naredba mora stvoriti i ispisati važeću definiciju izbornika na stdout. Ova definicija mora biti u formatu opisanom u ~/GNUstep/Library/WindowMaker/menu"
+msgid "The command supplied must generate and output a valid menu definition to stdout. This definition should be in the plain text menu file format, described in the menu files included with WindowMaker, usually at ~/.config/windowmaker/menu"
+msgstr "Navedana naredba mora stvoriti i ispisati važeću definiciju izbornika na stdout. Ova definicija mora biti u formatu opisanom u ~/.config/windowmaker/menu"
 
 #: ../../WPrefs/MenuGuru.c:350 ../../WPrefs/MenuGuru.c:372 ../../WPrefs/MenuGuru.c:394
 msgid "Type the path for the directory. You can type more than one path by separating them with spaces."

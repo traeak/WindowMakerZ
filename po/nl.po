@@ -996,15 +996,15 @@ msgstr " --help\t\t\tdeze boodschap tonen"
 
 #: ../src/main.c:466
 #, c-format
-msgid "could not find user GNUstep directory (%s)."
-msgstr "kon gebruikers-GNUstep-map (%s) niet vinden."
+msgid "could not find user Window Maker directory (%s)."
+msgstr "kon gebruikers-Window Maker-map (%s) niet vinden."
 
 #: ../src/main.c:469
 msgid ""
-"There was an error while creating GNUstep directory, please make sure you "
+"There was an error while creating Window Maker directory, please make sure you "
 "have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"Er trad 'n fout op bij aanmaken van de GNUstep-map. Zorg a.u.b. ervoor dat u "
+"Er trad 'n fout op bij aanmaken van de Window Maker-map. Zorg a.u.b. ervoor dat u "
 "Window Maker correct heeft geïnstalleerd, en voer 'wmaker.inst' uit"
 
 #: ../src/main.c:472

@@ -857,15 +857,15 @@ msgstr " --help\t\tこのメッセージを表示"
 
 #: ../src/main.c:458
 #, c-format
-msgid "could not find user GNUstep directory (%s)."
-msgstr "ユーザのGNUstepディレクトリ(%s)が見つかりません"
+msgid "could not find user Window Maker directory (%s)."
+msgstr "ユーザのWindow Makerディレクトリ(%s)が見つかりません"
 
 #: ../src/main.c:461
 msgid ""
-"There was an error while creating GNUstep directory, please make sure you "
+"There was an error while creating Window Maker directory, please make sure you "
 "have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"ユーザのGNUstepディレクトリの作成に失敗しました,\n"
+"ユーザのWindow Makerディレクトリの作成に失敗しました,\n"
 "Window Makerが正しくインストールされていることを確認して, wmaker.instを実行し"
 "てください"
 

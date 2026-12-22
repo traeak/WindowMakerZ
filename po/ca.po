@@ -962,24 +962,24 @@ msgstr " --help\t\t\tmostra aquesta ajuda"
 #: ../src/main.c:474
 #, c-format
 msgid ""
-"could not find user GNUstep directory (%s).\n"
+"could not find user Window Maker directory (%s).\n"
 "Make sure you have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"no s'ha trobat el directori d'usuari GNUstep (%s).\n"
+"no s'ha trobat el directori d'usuari Window Maker (%s).\n"
 "Assegureu-vos que heu instal·lat Window Maker correctament i executeu wmaker."
 "inst"
 
 #: ../src/main.c:479
 #, c-format
-msgid "could not find user GNUstep directory (%s)."
-msgstr "no s'ha trobat el directori d'usuari GNUstep (%s)."
+msgid "could not find user Window Maker directory (%s)."
+msgstr "no s'ha trobat el directori d'usuari Window Maker (%s)."
 
 #: ../src/main.c:482
 msgid ""
-"There was an error while creating GNUstep directory, please make sure you "
+"There was an error while creating Window Maker directory, please make sure you "
 "have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"S'ha produït un error quan es creava el directori GNUstep, si us plau "
+"S'ha produït un error quan es creava el directori Window Maker, si us plau "
 "assegureu-vos que heu instal·lat Window Maker correctament i executeu wmaker."
 "inst"
 

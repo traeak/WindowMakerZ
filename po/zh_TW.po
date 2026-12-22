@@ -911,23 +911,23 @@ msgstr " --help\t\t\t顯示本說明訊息"
 #: ../src/main.c:473
 #, c-format
 msgid ""
-"could not find user GNUstep directory (%s).\n"
+"could not find user Window Maker directory (%s).\n"
 "Make sure you have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"無法找到使用者 GNUstep 目錄 (%s)。\n"
+"無法找到使用者 Window Maker 目錄 (%s)。\n"
 "確定你已經安裝 WindowMaker 正確且執行 wmaker.inst"
 
 #: ../src/main.c:478
 #, c-format
-msgid "could not find user GNUstep directory (%s)."
-msgstr "無法找到使用者 GNUstep 目錄 (%s)。"
+msgid "could not find user Window Maker directory (%s)."
+msgstr "無法找到使用者 Window Maker 目錄 (%s)。"
 
 #: ../src/main.c:481
 msgid ""
-"There was an error while creating GNUstep directory, please make sure you "
+"There was an error while creating Window Maker directory, please make sure you "
 "have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"建立 GNUstep 目錄時發生錯誤，請確定你已正確地安裝"
+"建立 Window Maker 目錄時發生錯誤，請確定你已正確地安裝"
 "Window Maker 且執行 wmaker.inst"
 
 #: ../src/main.c:484

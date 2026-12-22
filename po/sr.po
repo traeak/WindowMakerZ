@@ -948,12 +948,12 @@ msgstr " --help\t\t\tприказује ову поруку"
 
 #: ../src/main.c:472
 #, c-format
-msgid "could not find user GNUstep directory (%s)."
-msgstr "не може се пронаћи кориснички директоријум GNUstep-а (%s)."
+msgid "could not find user Window Maker directory (%s)."
+msgstr "не може се пронаћи кориснички директоријум Window Maker-а (%s)."
 
 #: ../src/main.c:475
-msgid "There was an error while creating GNUstep directory, please make sure you have installed Window Maker correctly and run wmaker.inst"
-msgstr "Догодила се грешка приликом креирања директоријума GNUstep-а, проверите да ли сте исправно инсталирали Window Maker и покрените wmaker.inst"
+msgid "There was an error while creating Window Maker directory, please make sure you have installed Window Maker correctly and run wmaker.inst"
+msgstr "Догодила се грешка приликом креирања директоријума Window Maker-а, проверите да ли сте исправно инсталирали Window Maker и покрените wmaker.inst"
 
 #: ../src/main.c:478
 #, c-format

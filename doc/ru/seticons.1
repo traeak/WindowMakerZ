@@ -20,12 +20,12 @@ seticons \- устанавливает набор иконок Window Maker.
 .B \-\-version
 Выводит номер версии.
 .SH "ОКРУЖЕНИЕ"
-.IP WMAKER_USER_ROOT
-Указывает начальный путь к папке Defaults. "Defaults/" приписывается к этой
+.IP XDG_CONFIG_HOME
+Указывает начальный путь к папке Defaults. "windowmaker/" приписывается к этой
 переменной, чтобы определить настоящее расположение данных. Если переменная не
-установлена, то её значение: "~/GNUstep".
+установлена, то её значение: "~/.config".
 .SH "ОКРУЖЕНИЕ"
-.IP WMAKER_USER_ROOT/Defaults/WMWindowAttributes
+.IP XDG_CONFIG_HOME/windowmaker/WMWindowAttributes.json
 Это файл, в который идёт запись.
 .SH "СМОТРИ ТАКЖЕ"
 .BR geticonset (1),

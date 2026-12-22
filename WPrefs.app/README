@@ -29,7 +29,7 @@ stay there until you unhide it.
     WPrefs is still under development. Some of the configuration options are
 not yet configurable from WPrefs, notably the appearance related options.
 It might contain bugs that can corrupt your configuration files, so backup
-the contents of the ~/GNUstep/Defaults directory before using it.
+the contents of the ~/.config/windowmaker/ directory before using it.
 
 
 

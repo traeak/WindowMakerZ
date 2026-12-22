@@ -467,10 +467,10 @@ msgstr " -version\t\tštampaj verziju i izađi"
 
 #: ../src/main.c:269
 msgid ""
-"could not find user GNUstep directory (%s).\n"
+"could not find user Window Maker directory (%s).\n"
 "Make sure you have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"Ne mogu naći korisnički GNUstep direktorij (%s).\n"
+"Ne mogu naći korisnički Window Maker direktorij (%s).\n"
 "Provjerite da li ste pravilno instalirali Window Maker i pokrenuli wmaker.inst"
 
 #: ../src/main.c:291

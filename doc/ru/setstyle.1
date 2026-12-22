@@ -41,12 +41,12 @@ setstyle \- устанавливает опции связанные со сти
 .B \-\-version
 Вывести номер версии
 .SH "ОКРУЖЕНИЕ"
-.IP WMAKER_USER_ROOT
-Указывает начальный путь к папке Defaults. "Defaults/" приписывается к этой
+.IP XDG_CONFIG_HOME
+Указывает начальный путь к папке Defaults. "windowmaker/" приписывается к этой
 переменной, чтобы определить настоящее расположение данных. Если переменная не
-установлена, то её значение: "~/GNUstep".
+установлена, то её значение: "~/.config".
 .SH "ФАЙЛЫ"
-.IP WMAKER_USER_ROOT/Defaults/WindowMaker
+.IP XDG_CONFIG_HOME/windowmaker/WindowMaker.json
 Это файл с которым идёт взаимодействие.
 .SH "СМОТРИ ТАКЖЕ"
 .BR getstyle (1),

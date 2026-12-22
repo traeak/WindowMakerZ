@@ -865,15 +865,15 @@ msgstr " --help\t\t\tselle teate näitamine"
 
 #: ../src/main.c:521
 #, c-format
-msgid "could not find user GNUstep directory (%s)."
-msgstr "kasutaja GNUstep kataloogi (%s) pole võimalik leida."
+msgid "could not find user Window Maker directory (%s)."
+msgstr "kasutaja Window Maker kataloogi (%s) pole võimalik leida."
 
 #: ../src/main.c:524
 msgid ""
-"There was an error while creating GNUstep directory, please make sure you "
+"There was an error while creating Window Maker directory, please make sure you "
 "have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"Viga GNUstep kataloogi loomise käigus. Palun veendu, et Window Maker on "
+"Viga Window Maker kataloogi loomise käigus. Palun veendu, et Window Maker on "
 "korrektselt paigaldatud ja käivita wmaker.inst"
 
 #: ../src/main.c:527

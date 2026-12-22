@@ -43,18 +43,18 @@ vypíše krátky pomocný text
 .PP
 .SH SÚBORY
 .TP
-.B ~/GNUstep/Defaults/WindowMaker
+.B ~/.config/windowmaker/WindowMaker.json
 všeobecné nastavenia Window Makera.
 .TP
-.B ~/GNUstep/Defaults/WMState
+.B ~/.local/state/windowmaker/WMState.json
 informácie o Doku a Spinke. NEeditujte za behu Window Makeru. Bude
 prepísaný.
 .TP
-.B ~/GNUstep/Defaults/WMRootMenu
+.B ~/.config/windowmaker/WMRootMenu.json
 Obsahuje meno súboru, z ktorého sa má načítať hlavné menu alebo
 menu samotné vo formáte proplist.
 .TP
-.B ~/GNUstep/Defaults/WMWindowAttributes
+.B ~/.config/windowmaker/WMWindowAttributes.json
 Atribúty pre rôzne triedy a inštancie aplikácií. Použite editor nastavení
 (ťahajte pravé tlačítko na hornej lište aplikácie, zvoľte Nastavenia)
 namiesto priameho editovania tohto súboru. Je len málo nastavení, ktoré
@@ -66,10 +66,10 @@ okrem WMState, ktorý sa odtiaľto SKOPÍRUJE. Nezáleží na tom, odkiaľ
 sú načítané, ak je potrebné zapísať zmenu konfigurácie späť do týchto
 súborov, zapíšu sa do užívateľských súborov.
 .TP
-.B ~/GNUstep/Library/WindowMaker/autostart
+.B ~/.config/windowmaker/autostart
 Tento skript sa automaticky vykoná pri štarte Window Makera.
 .TP
-.B ~/GNUstep/Library/WindowMaker/exitscript
+.B ~/.config/windowmaker/exitscript
 Tento skript sa automaticky vykoná bezprostredne pred ukončením Window Makera.
 .B Poznámka:
 Ak potrebujete spustiť z tohto skriptu niečo, čo vyžaduje spustený X server,
@@ -78,24 +78,24 @@ nepoužívajte na ukončenie Window Makera príkaz
 z hlavného menu. Inak sa môže stať, že X server sa ukončí skôr než sa vykoná
 skript.
 .TP
-.B ~/GNUstep/Library/WindowMaker/
+.B ~/.config/windowmaker/
 Súbor menu, ktorého názov je vo WMRootMenu, sa hľadá tu...
 .TP
 .B /etc/X11/WindowMaker/
 a tu, v tomto poradí, pokiaľ nie je názov absolútna cesta.
 .TP
-.B ~/GNUstep/Library/WindowMaker/Pixmaps/
+.B ~/.config/windowmaker/Pixmaps/
 Tu hľadá Window Maker obrázky
 .TP
-.B ~/GNUstep/Library/WindowMaker/Backgrounds/
+.B ~/.config/windowmaker/Backgrounds/
 Tu hľadá Window Maker pozadia
 .TP
-.B ~/GNUstep/Library/WindowMaker/Styles/
+.B ~/.config/windowmaker/Styles/
 Tu hľadá Window Maker súbory so štýlmi (nie celkom... vyzerá to tak, ale
 aj tak musíte zadať úplnú cestu. Je to len vyhradené miesto, aby boli
 veci pekne usporiadané)
 .TP
-.B ~/GNUstep/Library/WindowMaker/Themes/
+.B ~/.config/windowmaker/Themes/
 Tu hľadá Window Maker súbory s témami (viď vyššie)
 .TP
 .B /usr/share/WindowMaker/Pixmaps/
@@ -110,18 +110,10 @@ a tu.
 .B /usr/share/WindowMaker/Themes/
 Teraz to skús sám... ;-)
 .SH PREMENNÉ PROSTREDIA
-.IP WMAKER_USER_ROOT
-špecifikuje cestu k adresáru Defaults. "Defaults/" je pridané k tejto
+.IP XDG_CONFIG_HOME
+špecifikuje cestu k adresáru Defaults. "windowmaker/" je pridané k tejto
 premennej, čím sa určí umiestnenie databáz. Ak premenná nie je nastavená,
-jej implicitná hodnota je "~/GNUstep"
-.IP GNUSTEP_LOCAL_ROOT
-špecifikuje umiestnenie systémového \fBlokálneho\fP GNUstep adresára (toto
-je užitočné v prípade, že umiestnenie adresára spoločného pre celý systém je
-v skutočnosti spoločné pre celú sieť). Ak je táto premenná prázdna, použije
-sa GNUSTEP_SYSTEM_ROOT.
-.IP GNUSTEP_SYSTEM_ROOT
-špecifikuje umiestnenie systémového GNUstep adresára. Ak je táto premenná
-prázdna, jej implicitná hodnota je /etc/GNUstep
+jej implicitná hodnota je "~/.config"
 .SH POZRI TIEŽ
 The Window Maker User Guide
 .PP

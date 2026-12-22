@@ -210,7 +210,7 @@ while keeping a nice appearance and good functionality, follow the items below:
 - to reduce memory usage, disable the icon cache, by setting the RIMAGE_CACHE
   environment variable to 0. If you want to increase performance at the cost of
   memory usage, set its value to a value like the number of different icons you
-  use. Also, disable anti-aliased text support in ~/GNUstep/Defaults/WMGLOBAL.
+  use. Also, disable anti-aliased text support in ~/.config/windowmaker/WMGLOBAL.json.
 
 
 Keyboard Mouse Control

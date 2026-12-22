@@ -37,8 +37,8 @@ structs and most of the intrinsics are very close to OpenStep classes.
 Internationalization:
 ---------------------
 
-    Change ~/GNUstep/Defaults/WMGLOBAL to set the desired font set and
-set MultiByteText = YES; to enable support for multibyte text.
+    Change ~/.config/windowmaker/WMGLOBAL.json to set the desired font set and
+set "MultiByteText": true to enable support for multibyte text.
 
 
 Widgets provided by WINGs:

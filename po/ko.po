@@ -864,15 +864,15 @@ msgstr " --help\t\t\t이 화면을 보여줌"
 
 #: ../src/main.c:513
 #, c-format
-msgid "could not find user GNUstep directory (%s)."
-msgstr "사용자 GNUstep 디렉터리 (%s)를 찾을 수 없습니다."
+msgid "could not find user Window Maker directory (%s)."
+msgstr "사용자 Window Maker 디렉터리 (%s)를 찾을 수 없습니다."
 
 #: ../src/main.c:516
 msgid ""
-"There was an error while creating GNUstep directory, please make sure you "
+"There was an error while creating Window Maker directory, please make sure you "
 "have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"GNUstep 디렉터리를 만드는데 오류가 있습니다, 윈도우 메이커가 제대로 설치되었"
+"Window Maker 디렉터리를 만드는데 오류가 있습니다, 윈도우 메이커가 제대로 설치되었"
 "는지 확인하고  wmaker.inst를 실행합니다"
 
 #: ../src/main.c:519

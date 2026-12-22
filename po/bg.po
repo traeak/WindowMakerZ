@@ -1172,26 +1172,26 @@ msgstr " --help\t\t\tпоказва това съобщение"
 #: ../src/main.c:474
 #, c-format
 msgid ""
-"could not find user GNUstep directory (%s).\n"
+"could not find user Window Maker directory (%s).\n"
 "Make sure you have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"не може да се открие потребителската директория GNUstep (%s).\n"
+"не може да се открие потребителската директория Window Maker (%s).\n"
 "Уверете се, че Уиндоу Мейкър е инсталиран правилно и стартирайте wmaker.inst"
 
 #
 # ../src/icon.c:488 ../src/icon.c:497
 #: ../src/main.c:479
 #, c-format
-msgid "could not find user GNUstep directory (%s)."
-msgstr "не може да се създаде потребителската директория GNUstep (%s)"
+msgid "could not find user Window Maker directory (%s)."
+msgstr "не може да се създаде потребителската директория Window Maker (%s)"
 
 # ../src/main.c:452
 #: ../src/main.c:482
 msgid ""
-"There was an error while creating GNUstep directory, please make sure you "
+"There was an error while creating Window Maker directory, please make sure you "
 "have installed Window Maker correctly and run wmaker.inst"
 msgstr ""
-"Получи се грешка при създаване на потребителската директория GNUstep (%s).\n"
+"Получи се грешка при създаване на потребителската директория Window Maker (%s).\n"
 "Уверете се, че Уиндоу Мейкър е инсталиран правилно и стартирайте wmaker.inst"
 
 #: ../src/main.c:485
