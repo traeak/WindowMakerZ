@@ -646,7 +646,7 @@ void WMSetUDBoolForKey(WMUserDefaults *database, Bool value,
 extern char *WMUserDefaultsDidChangeNotification;
 
 
-/* ---[ WINGs/menuparser.c ]---------------------------------------------- */
+/* ---[ WINGs/menuparser.zig ]-------------------------------------------- */
 
 
 typedef struct w_menu_parser *WMenuParser;

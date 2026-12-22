@@ -11,6 +11,7 @@ comptime {
     _ = @import("handlers.zig");
     _ = @import("hashtable.zig");
     _ = @import("memory.zig");
+    _ = @import("menuparser.zig");
     _ = @import("message.zig");
     _ = @import("migrate.zig");
     _ = @import("notification.zig");

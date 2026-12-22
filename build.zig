@@ -195,7 +195,6 @@ pub fn build(b: *Build) void {
     wutil_m.addImport("config", config_c.createModule());
     wutil_m.addIncludePath(b.path("WINGs/WINGs"));
     wutil_m.addIncludePath(cx.gen.path(b, "WINGs"));
-    sources(wutil_m, b, "WINGs", &wutil_sources, &.{});
     pkg(wutil_m, &.{ "x11", "pango" }); // pango is for the headers only
     const wutil = cx.library("WUtil", wutil_m);
 
@@ -565,17 +564,6 @@ const wraster_sources = [_][]const u8{
     "load_png.c",
     "save_png.c",
     "load_xpm_normalized.c",
-};
-
-const wutil_sources = [_][]const u8{
-    "bagtree.c",
-    "data.c",
-    "handlers.c",
-    "menuparser.c",
-    "menuparser_macros.c",
-    "notification.c",
-    "tree.c",
-    "wutil.c",
 };
 
 const wings_sources = [_][]const u8{

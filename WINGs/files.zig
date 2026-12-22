@@ -104,7 +104,7 @@ fn findAsIs(file: [*:0]const u8) ?[*:0]u8 {
 
 /// Looks for the file in directories that are separated by colons. Null if it
 /// is nowhere.
-export fn wfindfile(dirs: ?[*:0]const u8, file_or_null: ?[*:0]const u8) ?[*:0]u8 {
+pub export fn wfindfile(dirs: ?[*:0]const u8, file_or_null: ?[*:0]const u8) ?[*:0]u8 {
     const file = file_or_null orelse return null;
     const list = if (dirs) |list| span(list) else "";
     if (list.len == 0) return findAsIs(file);

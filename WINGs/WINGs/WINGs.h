@@ -630,7 +630,7 @@ WMRect wmkrect(int x, int y, unsigned int width, unsigned int height);
 #define wmkpoint(x, y)         (WMPoint){(x), (y)}
 #endif
 
-/* ---[ WINGs/wapplication.c ]-------------------------------------------- */
+/* ---[ WINGs/application.zig ]------------------------------------------- */
 
 
 void WMInitializeApplication(const char *applicationName, int *argc, char **argv);
