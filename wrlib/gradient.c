@@ -419,9 +419,9 @@ static RImage *renderMDGradient(unsigned width, unsigned height, RColor ** color
 	if (count > 2)
 		tmp = renderMHGradient(2 * width - 1, 1, colors, count);
 	else
-		tmp = renderHGradient(2 * width - 1, 1, colors[0]->red << 8,
-				      colors[0]->green << 8, colors[0]->blue << 8,
-				      colors[1]->red << 8, colors[1]->green << 8, colors[1]->blue << 8);
+		tmp = renderHGradient(2 * width - 1, 1, colors[0]->red,
+				      colors[0]->green, colors[0]->blue,
+				      colors[1]->red, colors[1]->green, colors[1]->blue);
 
 	if (!tmp) {
 		RReleaseImage(image);
