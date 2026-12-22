@@ -32,6 +32,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #ifdef HAVE_STDNORETURN
@@ -102,12 +103,19 @@ int main(int argc, char **argv)
 
 	dict = WMReadPropListFromFile(path);
 	if (!dict) {
+		struct stat st;
+
+		if (stat(path, &st) == 0 && st.st_size > 0) {
+			fprintf(stderr, "%s: could not read \"%s\", so it is not changed\n", prog_name, path);
+			return 1;
+		}
 		dict = WMCreatePLDictionary(key, value, NULL);
+	} else if (!WMIsPLDictionary(dict)) {
+		fprintf(stderr, "%s: \"%s\" is not a dictionary\n", prog_name, path);
+		return 1;
 	} else {
 		WMPutInPLDictionary(dict, key, value);
 	}
 
-	WMWritePropListToFile(dict, path);
-
-	return 0;
+	return WMWritePropListToFile(dict, path) ? 0 : 1;
 }

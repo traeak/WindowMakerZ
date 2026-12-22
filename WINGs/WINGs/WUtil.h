@@ -791,6 +791,10 @@ WMPropList* WMCreatePropListFromDescription(const char *desc);
 /* Free the returned string when you no longer need it */
 char* WMGetPropListDescription(WMPropList *plist, Bool indented);
 
+/* The same as JSON. Free this one, too. The functions that take the text of a
+ * property list accept both. Files are JSON if their name ends in .json */
+char* WMGetPropListJSON(WMPropList *plist);
+
 WMPropList* WMReadPropListFromFile(const char *file);
 
 WMPropList* WMReadPropListFromPipe(const char *command);

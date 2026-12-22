@@ -1,5 +1,7 @@
-//! Property lists: strings, data, and arrays and dictionaries of these. The
-//! configuration files are written in their text form.
+//! Property lists: strings, data, and arrays and dictionaries of these.
+//!
+//! They have two text forms. The configuration files are JSON. Themes, menus
+//! and what the tools print use the older form: {key = (a, "b c");}
 
 const std = @import("std");
 const ascii = std.ascii;
@@ -15,7 +17,7 @@ extern fn wmkdirhier(path: [*:0]const u8) c_int;
 const Dictionary = std.array_hash_map.Custom(*PropList, *PropList, KeyContext, true);
 
 /// WMPropList. Containers hold a reference to each of their items.
-const PropList = struct {
+pub const PropList = struct {
     refs: usize = 1,
     value: Value,
 
@@ -26,23 +28,23 @@ const PropList = struct {
         dictionary: Dictionary,
     };
 
-    fn create(value: Value) *PropList {
+    pub fn create(value: Value) *PropList {
         const plist = gpa.create(PropList) catch oom();
         plist.* = .{ .value = value };
         return plist;
     }
 
     /// Up to the first zero byte, where the string ends for C.
-    fn createString(bytes: []const u8) *PropList {
+    pub fn createString(bytes: []const u8) *PropList {
         return create(.{ .string = gpa.dupeSentinel(u8, std.mem.sliceTo(bytes, 0), 0) catch oom() });
     }
 
-    fn retain(plist: *PropList) *PropList {
+    pub fn retain(plist: *PropList) *PropList {
         plist.refs += 1;
         return plist;
     }
 
-    fn release(plist: *PropList) void {
+    pub fn release(plist: *PropList) void {
         plist.refs -= 1;
         if (plist.refs > 0) return;
         switch (plist.value) {
@@ -67,7 +69,7 @@ const PropList = struct {
         return if (plist.value == .array) &plist.value.array else null;
     }
 
-    fn dict(plist: *PropList) ?*Dictionary {
+    pub fn dict(plist: *PropList) ?*Dictionary {
         return if (plist.value == .dictionary) &plist.value.dictionary else null;
     }
 
@@ -145,7 +147,7 @@ fn append(array: *std.ArrayList(*PropList), item: *PropList) void {
 }
 
 /// An entry that is replaced keeps its place.
-fn put(dictionary: *Dictionary, key: *PropList, value: *PropList) void {
+pub fn put(dictionary: *Dictionary, key: *PropList, value: *PropList) void {
     const entry = dictionary.getOrPut(gpa, key) catch oom();
     const old_key = entry.key_ptr.*;
     const old_value = entry.value_ptr.*;
@@ -165,6 +167,95 @@ fn remove(dictionary: *Dictionary, key: *PropList) void {
 
 // Reading
 
+const Form = enum {
+    plist,
+    json,
+
+    fn ofFile(path: []const u8) Form {
+        return if (std.mem.endsWith(u8, path, ".json")) .json else .plist;
+    }
+
+    /// Both forms have { at the beginning of a dictionary, but only JSON has a
+    /// colon after the first key.
+    fn ofText(text: []const u8) Form {
+        const start = std.mem.trimStart(u8, text, &ascii.whitespace);
+        if (std.mem.startsWith(u8, start, "[")) return .json;
+        if (!std.mem.startsWith(u8, start, "{")) return .plist;
+        const key = std.mem.trimStart(u8, start[1..], &ascii.whitespace);
+        if (!std.mem.startsWith(u8, key, "\"")) return .plist;
+        var i: usize = 1;
+        while (i < key.len and key[i] != '"') : (i += 1) {
+            if (key[i] == '\\') i += 1;
+        }
+        if (i >= key.len) return .plist;
+        const rest = std.mem.trimStart(u8, key[i + 1 ..], &ascii.whitespace);
+        return if (std.mem.startsWith(u8, rest, ":")) .json else .plist;
+    }
+};
+
+/// The file is only named in messages. Null if there is a syntax error, or
+/// nothing in the text.
+fn parseText(form: Form, text: []const u8, file: ?[*:0]const u8) ?*PropList {
+    return switch (form) {
+        .plist => Parser.parse(text, file),
+        .json => parseJson(text, file),
+    };
+}
+
+fn parseFile(text: []const u8, path: [*:0]const u8) ?*PropList {
+    const form: Form = switch (Form.ofFile(std.mem.span(path))) {
+        .json => .json,
+        .plist => .ofText(text),
+    };
+    return parseText(form, text, path);
+}
+
+fn parseJson(text: []const u8, file: ?[*:0]const u8) ?*PropList {
+    if (std.mem.trim(u8, text, &ascii.whitespace).len == 0) return null;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var scanner: std.json.Scanner = .initCompleteInput(arena.allocator(), text);
+    var position: std.json.Diagnostics = .{};
+    scanner.enableDiagnostics(&position);
+    const value = std.json.parseFromTokenSourceLeaky(std.json.Value, arena.allocator(), &scanner, .{
+        .parse_numbers = false,
+        .duplicate_field_behavior = .use_last,
+    }) catch |e| {
+        if (e == error.OutOfMemory) oom();
+        syntaxError(file orelse "description", cast(c_int, position.getLine()), @errorName(e));
+        return null;
+    };
+    return fromJson(value);
+}
+
+/// All values are strings for the program. A null is as if it was not there.
+fn fromJson(value: std.json.Value) ?*PropList {
+    switch (value) {
+        .null => return null,
+        .bool => |b| return .createString(if (b) "YES" else "NO"),
+        .integer, .float => unreachable, // because of parse_numbers
+        .number_string, .string => |string| return .createString(string),
+        .array => |array| {
+            const plist: *PropList = .create(.{ .array = .empty });
+            for (array.items) |item| append(&plist.value.array, fromJson(item) orelse continue);
+            return plist;
+        },
+        .object => |object| {
+            const plist: *PropList = .create(.{ .dictionary = .empty });
+            for (object.keys(), object.values()) |key, item| {
+                const item_value = fromJson(item) orelse continue;
+                put(&plist.value.dictionary, .createString(key), item_value);
+            }
+            return plist;
+        },
+    }
+}
+
+fn syntaxError(file: [*:0]const u8, line: c_int, text: [*:0]const u8) void {
+    common.warning(@src(), tr("syntax error in %s %s, line %i: %s"), .{ @as([*:0]const u8, "file"), file, line, text });
+}
+
+/// Of the older form.
 const Parser = struct {
     text: []const u8,
     pos: usize = 0,
@@ -403,6 +494,87 @@ fn writeIndented(text: *Text, plist: *const PropList, level: usize) Oom!void {
     }
 }
 
+/// Lines are broken as in writeIndented(), or not at all without a level.
+fn writeJson(text: *Text, plist: *const PropList, level: ?usize) Oom!void {
+    switch (plist.value) {
+        .string => |string| if (jsonLiteral(string)) |literal|
+            try text.appendSlice(gpa, literal)
+        else
+            try writeJsonString(text, string),
+        .data => try writeJsonKey(text, plist),
+        .array => |array| {
+            if (level) |l| {
+                const start = text.items.len;
+                try writeJson(text, plist, null);
+                if (array.items.len == 0 or 2 * (l + 1) + text.items.len - start <= 77) return;
+                text.shrinkRetainingCapacity(start);
+            }
+            try text.append(gpa, '[');
+            for (array.items, 0..) |item, i| {
+                try separateJson(text, i, level);
+                try writeJson(text, item, if (level) |l| l + 1 else null);
+            }
+            try endJson(text, array.items.len, level);
+            try text.append(gpa, ']');
+        },
+        .dictionary => |dictionary| {
+            try text.append(gpa, '{');
+            for (dictionary.keys(), dictionary.values(), 0..) |key, value, i| {
+                try separateJson(text, i, level);
+                try writeJsonKey(text, key);
+                try text.appendSlice(gpa, ": ");
+                try writeJson(text, value, if (level) |l| l + 1 else null);
+            }
+            try endJson(text, dictionary.count(), level);
+            try text.append(gpa, '}');
+        },
+    }
+}
+
+fn separateJson(text: *Text, i: usize, level: ?usize) Oom!void {
+    if (i > 0) try text.append(gpa, ',');
+    if (level) |l| {
+        try text.append(gpa, '\n');
+        try text.appendNTimes(gpa, ' ', 2 * (l + 1));
+    } else if (i > 0) try text.append(gpa, ' ');
+}
+
+fn endJson(text: *Text, count: usize, level: ?usize) Oom!void {
+    if (level == null or count == 0) return;
+    try text.append(gpa, '\n');
+    try text.appendNTimes(gpa, ' ', 2 * level.?);
+}
+
+/// For strings that fromJson() makes of a literal, and only for these.
+fn jsonLiteral(string: []const u8) ?[]const u8 {
+    if (std.mem.eql(u8, string, "YES")) return "true";
+    if (std.mem.eql(u8, string, "NO")) return "false";
+    const digits = std.mem.cutPrefix(u8, string, "-") orelse string;
+    // Other programs may read numbers as floats
+    if (digits.len == 0 or digits.len > 15) return null;
+    if (digits[0] == '0' and string.len > 1) return null;
+    for (digits) |c| if (!ascii.isDigit(c)) return null;
+    return string;
+}
+
+/// Keys are always strings. Other types are written in the older form.
+fn writeJsonKey(text: *Text, key: *const PropList) Oom!void {
+    if (key.value == .string) return writeJsonString(text, key.value.string);
+    var older: Text = .empty;
+    defer older.deinit(gpa);
+    try write(&older, key);
+    try writeJsonString(text, older.items);
+}
+
+fn writeJsonString(text: *Text, string: []const u8) Oom!void {
+    if (std.unicode.utf8ValidateSlice(string)) return text.print(gpa, "{f}", .{std.json.fmt(string, .{})});
+    // JSON is always UTF-8. The best guess for old files is Latin-1.
+    var utf8: Text = .empty;
+    defer utf8.deinit(gpa);
+    for (string) |c| try utf8.print(gpa, "{u}", .{c});
+    try text.print(gpa, "{f}", .{std.json.fmt(utf8.items, .{})});
+}
+
 fn writeString(text: *Text, string: []const u8) Oom!void {
     const bare = string.len > 0 and for (string) |c| {
         if (!ascii.isAlphanumeric(c) and c != '_' and c != '.') break false;
@@ -595,8 +767,10 @@ export fn WMDeepCopyPropList(plist: *const PropList) *PropList {
     return plist.copy();
 }
 
-export fn WMCreatePropListFromDescription(text: [*:0]const u8) ?*PropList {
-    return Parser.parse(std.mem.span(text), null);
+/// Takes both forms.
+export fn WMCreatePropListFromDescription(c_text: [*:0]const u8) ?*PropList {
+    const text = std.mem.span(c_text);
+    return parseText(.ofText(text), text, null);
 }
 
 export fn WMGetPropListDescription(plist: *const PropList, indented: c_int) [*:0]u8 {
@@ -605,8 +779,15 @@ export fn WMGetPropListDescription(plist: *const PropList, indented: c_int) [*:0
     return text.toOwnedSliceSentinel(gpa, 0) catch oom();
 }
 
+export fn WMGetPropListJSON(plist: *const PropList) [*:0]u8 {
+    var text: Text = .empty;
+    writeJson(&text, plist, 0) catch oom();
+    return text.toOwnedSliceSentinel(gpa, 0) catch oom();
+}
+
+/// A file with the extension .json has to be JSON, others may have both forms.
 /// Does not complain about a file that does not exist or may not be read.
-export fn WMReadPropListFromFile(path: [*:0]const u8) ?*PropList {
+pub export fn WMReadPropListFromFile(path: [*:0]const u8) ?*PropList {
     const text = std.Io.Dir.cwd().readFileAlloc(io, std.mem.span(path), gpa, .unlimited) catch |e| {
         switch (e) {
             error.OutOfMemory => oom(),
@@ -616,7 +797,7 @@ export fn WMReadPropListFromFile(path: [*:0]const u8) ?*PropList {
         return null;
     };
     defer gpa.free(text);
-    return Parser.parse(text, path);
+    return parseFile(text, path);
 }
 
 const FILE = opaque {};
@@ -640,12 +821,15 @@ export fn WMReadPropListFromPipe(command: [*:0]const u8) ?*PropList {
         if (n < buffer.len) break;
     }
     _ = pclose(file);
-    return Parser.parse(text.items, command);
+    return parseText(.ofText(text.items), text.items, command);
 }
 
-/// Creates the directory if needed. The old file stays if anything fails.
-export fn WMWritePropListToFile(plist: *const PropList, path: [*:0]const u8) c_int {
+/// As JSON if the file has the extension .json. Creates the directory if
+/// needed. The old file stays if anything fails, and also when it has a syntax
+/// error, but then with another name.
+pub export fn WMWritePropListToFile(plist: *const PropList, path: [*:0]const u8) c_int {
     if (wmkdirhier(path) == 0) return 0;
+    keepBroken(path);
     writeFile(plist, std.mem.span(path)) catch |e| {
         if (e == error.OutOfMemory) oom();
         common.err(@src(), tr("writing to file: %s failed"), .{path});
@@ -654,10 +838,28 @@ export fn WMWritePropListToFile(plist: *const PropList, path: [*:0]const u8) c_i
     return 1;
 }
 
-fn writeFile(plist: *const PropList, path: []const u8) !void {
+/// Somebody made a mistake when editing the file. It is not lost if it is
+/// replaced now.
+fn keepBroken(path: [*:0]const u8) void {
+    const cwd = std.Io.Dir.cwd();
+    const text = cwd.readFileAlloc(io, std.mem.span(path), gpa, .unlimited) catch return;
+    defer gpa.free(text);
+    if (std.mem.trim(u8, text, &ascii.whitespace).len == 0) return;
+    if (parseFile(text, path)) |plist| return plist.release();
+
+    const kept = std.fmt.allocPrintSentinel(gpa, "{s}.broken", .{path}, 0) catch oom();
+    defer gpa.free(kept);
+    cwd.rename(std.mem.span(path), cwd, kept, io) catch return;
+    common.warning(@src(), tr("the file with the syntax error is now %s"), .{kept.ptr});
+}
+
+pub fn writeFile(plist: *const PropList, path: []const u8) !void {
     var text: Text = .empty;
     defer text.deinit(gpa);
-    try writeIndented(&text, plist, 0);
+    switch (Form.ofFile(path)) {
+        .plist => try writeIndented(&text, plist, 0),
+        .json => try writeJson(&text, plist, 0),
+    }
     try text.append(gpa, '\n');
 
     var new = try std.Io.Dir.cwd().createFileAtomic(io, path, .{ .replace = true });
@@ -818,4 +1020,62 @@ test "create from arguments" {
     const empty = WMCreatePLDictionary(null, null);
     defer empty.release();
     try expectText("{}", empty, false);
+}
+
+fn expectJson(expected: []const u8, plist: *PropList) !void {
+    const text = std.mem.span(WMGetPropListJSON(plist));
+    defer gpa.free(text);
+    try testing.expectEqualStrings(expected, text);
+    const read = parseJson(text, null) orelse return error.NotParsed;
+    defer read.release();
+    try testing.expect(plist.eql(read));
+}
+
+test "write JSON" {
+    const plist = try parse(
+        \\{ Name = "a \"b\"\n"; On = YES; Off = NO; Size = 64; "*" = ("-1", 0, "-0", 007, 1.5, Yes);
+        \\  Empty = {}; None = (); 12 = "\303\251"; Long = (abcdefghijklmnopqrstuvwxyz,
+        \\  abcdefghijklmnopqrstuvwxyz, abcdefghijklmnopqrstuvwxyz, {x = 1234567890123456;}); }
+    );
+    defer plist.release();
+    try expectJson(
+        \\{
+        \\  "Name": "a \"b\"\n",
+        \\  "On": true,
+        \\  "Off": false,
+        \\  "Size": 64,
+        \\  "*": [-1, 0, "-0", "007", "1.5", "Yes"],
+        \\  "Empty": {},
+        \\  "None": [],
+        \\  "12": "é",
+        \\  "Long": [
+        \\    "abcdefghijklmnopqrstuvwxyz",
+        \\    "abcdefghijklmnopqrstuvwxyz",
+        \\    "abcdefghijklmnopqrstuvwxyz",
+        \\    {
+        \\      "x": "1234567890123456"
+        \\    }
+        \\  ]
+        \\}
+    , plist);
+}
+
+test "read JSON" {
+    const plist = parseJson(
+        \\ {"b": [1, 2.50, true, false, null, "x\u00e9"], "a": null, "c": 1, "c": 2}
+    , null) orelse return error.NotParsed;
+    defer plist.release();
+    try expectText("{b = (1, 2.50, YES, NO, \"x\\303\\251\");c = 2;}", plist, false);
+    for ([_][]const u8{ "", " \n", "null", "{", "{\"a\" 1}", "[1,]", "{a = b;}", "[] []" }) |text| {
+        try testing.expectEqual(null, parseJson(text, null));
+    }
+}
+
+test "tell the forms apart" {
+    for ([_][]const u8{ " [1]", "{\"a\": 1}", "{ \"a\\\"\"\n: 1}" }) |text| {
+        try testing.expectEqual(.json, Form.ofText(text));
+    }
+    for ([_][]const u8{ "", "{", "{}", "(a)", "{a = b;}", "{\"a\" = \":\";}", "{\"a", "\"a\"", "a" }) |text| {
+        try testing.expectEqual(.plist, Form.ofText(text));
+    }
 }
