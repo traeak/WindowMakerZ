@@ -46,6 +46,15 @@ static const unsigned long eventMasks[] = {
 	0,			/* Mapping Notify */
 };
 
+/* Events of X extensions are beyond the end of the table: no mask selects them */
+static unsigned long maskForEvent(const XEvent *event)
+{
+	if (event->type < 0 || event->type >= wlengthof(eventMasks))
+		return 0;
+
+	return eventMasks[event->type];
+}
+
 /* hook for other toolkits or wmaker process their events */
 static WMEventHook *extraEventHandler = NULL;
 
@@ -158,7 +167,7 @@ void WMSetViewNextResponder(WMView * view, WMView * responder)
 
 void WMRelayToNextResponder(WMView * view, XEvent * event)
 {
-	unsigned long mask = eventMasks[event->xany.type];
+	unsigned long mask = maskForEvent(event);
 
 	if (view->nextResponder) {
 		WMView *next = view->nextResponder;
@@ -190,7 +199,7 @@ int WMHandleEvent(XEvent * event)
 		return False;
 	}
 
-	mask = eventMasks[event->xany.type];
+	mask = maskForEvent(event);
 
 	window = event->xany.window;
 
