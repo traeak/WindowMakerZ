@@ -8,6 +8,8 @@ const Image = @import("image.zig").Image;
 /// The C code that is left uses malloc() and free() for the same memory.
 pub const gpa = if (builtin.is_test) std.testing.allocator else std.heap.c_allocator;
 
+pub const io = std.Io.Threaded.global_single_threaded.io();
+
 /// RERR_... in wraster.h
 pub const Error = enum(c_int) {
     none = 0,
@@ -29,16 +31,27 @@ pub const Error = enum(c_int) {
 /// Why the last function returned nothing.
 pub export var RErrorCode: Error = .none;
 
-pub fn failed(code: Error) ?*Image {
-    RErrorCode = code;
+pub fn code(e: anyerror) Error {
+    return switch (e) {
+        error.OutOfMemory => .no_memory,
+        error.Open => .open,
+        error.Read => .read,
+        error.WriteFailed => .write,
+        error.BadImage => .bad_image_file,
+        else => .internal,
+    };
+}
+
+pub fn failed(why: Error) ?*Image {
+    RErrorCode = why;
     return null;
 }
 
 extern "c" fn dgettext(domainname: [*:0]const u8, text: [*:0]const u8) [*:0]const u8;
 
 /// The text domain is bound in context.c.
-export fn RMessageForError(code: Error) [*:0]const u8 {
-    return dgettext("WRaster", switch (code) {
+export fn RMessageForError(why: Error) [*:0]const u8 {
+    return dgettext("WRaster", switch (why) {
         .none => "no error",
         .open => "could not open file",
         .read => "error reading from file",
@@ -56,12 +69,11 @@ export fn RMessageForError(code: Error) [*:0]const u8 {
 }
 
 extern fn RReleaseMagick() void;
-extern fn RReleaseCache() void;
 extern fn r_destroy_conversion_tables() void;
 
 /// To be called before the program ends.
 export fn RShutdown() void {
     if (@hasDecl(config, "USE_MAGICK")) RReleaseMagick();
-    RReleaseCache();
+    @import("files.zig").releaseCache();
     r_destroy_conversion_tables();
 }

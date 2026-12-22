@@ -53,6 +53,12 @@ pub const Image = extern struct {
         gpa.destroy(image);
     }
 
+    pub fn clone(image: *const Image) error{OutOfMemory}!*Image {
+        const new = try create(image.w(), image.h(), image.format);
+        @memcpy(new.bytes(), image.bytes());
+        return new;
+    }
+
     pub fn w(image: *const Image) usize {
         return @intCast(image.width);
     }
@@ -180,9 +186,7 @@ export fn RReleaseImage(image: *Image) void {
 }
 
 pub export fn RCloneImage(image: *const Image) ?*Image {
-    const new = Image.create(image.w(), image.h(), image.format) catch return common.failed(.no_memory);
-    @memcpy(new.bytes(), image.bytes());
-    return new;
+    return image.clone() catch common.failed(.no_memory);
 }
 
 /// Returns 0 if there is no such pixel.

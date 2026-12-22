@@ -549,19 +549,14 @@ const wmaker_sources = [_][]const u8{
 };
 
 const wraster_sources = [_][]const u8{
-    "load.c",
-    "save.c",
     "xpixmap.c",
     "convert.c",
     "context.c",
-    "save_xpm.c",
     "xutil.c",
-    "load_ppm.c",
     "load_jpeg.c",
     "save_jpeg.c",
     "load_png.c",
     "save_png.c",
-    "load_xpm_normalized.c",
 };
 
 const wings_sources = [_][]const u8{
