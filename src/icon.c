@@ -50,7 +50,7 @@
 /**** Global varianebles ****/
 
 #define MOD_MASK wPreferences.modifier_mask
-#define CACHE_ICON_PATH "/" PACKAGE_TARNAME "/CachedPixmaps"
+#define CACHE_ICON_PATH "/CachedPixmaps"
 #define ICON_BORDER 3
 
 static void miniwindowExpose(WObjDescriptor *desc, XEvent *event);
@@ -442,7 +442,7 @@ static char *get_icon_cache_path(void)
 	char *path;
 	int ret;
 
-	prefix = wuserdatapath();
+	prefix = wuserstatepath();
 	path = wstrconcat(prefix, CACHE_ICON_PATH "/");
 
 	/* If the folder exists, exit */

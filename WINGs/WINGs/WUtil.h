@@ -245,8 +245,19 @@ int wcopy_file(const char *toPath, const char *srcFile, const char *destFile);
 /* don't free the returned string */
 const char* wgethomedir(void);
 
-/* ---[ WINGs/dirs.zig ]-------------------------------------------------- */
+/* ---[ WINGs/paths.zig ]------------------------------------------------- */
 
+/* The directories with the files of the user. The first use of them copies the
+ * files from ~/GNUstep, where they were in older versions.
+ * don't free the returned string */
+const char* wuserconfigpath(void);
+const char* wuserstatepath(void);
+
+/* Free the returned string when you no longer need it */
+char* wdefaultspathfordomain(const char *domain);
+char* wglobaldefaultspathfordomain(const char *domain);
+
+/* Only for paths in the directories of the user */
 int wmkdirhier(const char *path);
 int wrmdirhier(const char *path);
 
@@ -801,17 +812,7 @@ WMPropList* WMReadPropListFromPipe(const char *command);
 
 Bool WMWritePropListToFile(WMPropList *plist, const char *path);
 
-/* ---[ WINGs/userdefaults.c ]-------------------------------------------- */
-
-/* don't free the returned string */
-const char* wusergnusteppath(void);
-const char* wuserdatapath(void);
-
-/* Free the returned string when you no longer need it */
-char* wdefaultspathfordomain(const char *domain);
-
-/* Free the returned string when you no longer need it */
-char* wglobaldefaultspathfordomain(const char *domain);
+/* ---[ WINGs/userdefaults.zig ]------------------------------------------ */
 
 WMUserDefaults* WMGetStandardUserDefaults(void);
 
@@ -821,44 +822,23 @@ void WMSynchronizeUserDefaults(WMUserDefaults *database);
 
 void WMSaveUserDefaults(WMUserDefaults *database);
 
-void WMEnableUDPeriodicSynchronization(WMUserDefaults *database, Bool enable);
-
-/* Returns a WMPropList array with all the keys in the user defaults database.
- * Free the array with WMReleasePropList() when no longer needed.
- * Keys in array are just retained references to the original keys */
-WMPropList* WMGetUDKeys(WMUserDefaults *database);
-
 WMPropList* WMGetUDObjectForKey(WMUserDefaults *database, const char *defaultName);
 
 void WMSetUDObjectForKey(WMUserDefaults *database, WMPropList *object,
                          const char *defaultName);
-
-void WMRemoveUDObjectForKey(WMUserDefaults *database, const char *defaultName);
 
 /* Returns a reference. Do not free it! */
 char* WMGetUDStringForKey(WMUserDefaults *database, const char *defaultName);
 
 int WMGetUDIntegerForKey(WMUserDefaults *database, const char *defaultName);
 
-float WMGetUDFloatForKey(WMUserDefaults *database, const char *defaultName);
-
 Bool WMGetUDBoolForKey(WMUserDefaults *database, const char *defaultName);
 
 void WMSetUDStringForKey(WMUserDefaults *database, const char *value,
                          const char *defaultName);
 
-void WMSetUDIntegerForKey(WMUserDefaults *database, int value,
-                          const char *defaultName);
-
-void WMSetUDFloatForKey(WMUserDefaults *database, float value,
-                        const char *defaultName);
-
 void WMSetUDBoolForKey(WMUserDefaults *database, Bool value,
                        const char *defaultName);
-
-WMPropList* WMGetUDSearchList(WMUserDefaults *database);
-
-void WMSetUDSearchList(WMUserDefaults *database, WMPropList *list);
 
 extern char *WMUserDefaultsDidChangeNotification;
 

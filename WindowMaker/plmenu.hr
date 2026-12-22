@@ -88,17 +88,17 @@
     (
       Teme,
       OPEN_MENU,
-      "-noext /usr/local/share/WindowMaker/Themes $HOME/GNUstep/Library/WindowMaker/Themes WITH setstyle"
+      "-noext /usr/local/share/WindowMaker/Themes $XDG_CONFIG_HOME/windowmaker/Themes WITH setstyle"
     ),
     (
       Stilovi,
       OPEN_MENU,
-      "-noext /usr/local/share/WindowMaker/Styles $HOME/GNUstep/Library/WindowMaker/Styles WITH setstyle"
+      "-noext /usr/local/share/WindowMaker/Styles $XDG_CONFIG_HOME/windowmaker/Styles WITH setstyle"
     ),
     (
       "Setovi ikona",
       OPEN_MENU,
-      "-noext /usr/local/share/WindowMaker/IconSets $HOME/GNUstep/Library/WindowMaker/IconSets WITH seticons"
+      "-noext /usr/local/share/WindowMaker/IconSets $XDG_CONFIG_HOME/windowmaker/IconSets WITH seticons"
     ),
     (
       Pozadina,
@@ -191,18 +191,18 @@
       (
         Slike,
         OPEN_MENU,
-        "-noext /usr/local/share/WindowMaker/Backgrounds $HOME/GNUstep/Library/WindowMaker/Backgrounds WITH wmsetbg -u -t"
+        "-noext /usr/local/share/WindowMaker/Backgrounds $XDG_CONFIG_HOME/windowmaker/Backgrounds WITH wmsetbg -u -t"
       )
     ),
     (
       "Snimi temu",
       SHEXEC,
-      "getstyle -t $HOME/GNUstep/Library/WindowMaker/Themes/\"%a(Theme name)\""
+      "getstyle -t $HOME/.config/windowmaker/Themes/\"%a(Theme name)\""
     ),
     (
       "Snimi set ikona",
       SHEXEC,
-      "geticonset $HOME/GNUstep/Library/WindowMaker/IconSets/\"%a(IconSet name)\""
+      "geticonset $HOME/.config/windowmaker/IconSets/\"%a(IconSet name)\""
     )
   ),
   (

@@ -500,7 +500,7 @@ extern struct WPreferences {
 		bool clip_merged_in_dock;   /* disable clip, switch workspaces with dock */
 		bool nodrawer;              /* don't use drawers */
 		bool wrap_appicons_in_dock; /* Whether to wrap appicons when Dock is moved up and down */
-		bool noupdates;             /* don't require ~/GNUstep (-static) */
+		bool noupdates;             /* don't change the files of the user (-static) */
 		bool noautolaunch;          /* don't autolaunch apps */
 		bool norestore;             /* don't restore session */
 		uint8_t restarting;

@@ -10,6 +10,10 @@ This builds everything and installs it below the prefix. The prefix is
 compiled into the programs; use `DESTDIR` to install to a staging directory.
 The system wide configuration is read from `<prefix>/etc/WindowMaker`.
 
+The configuration of the user is in `$XDG_CONFIG_HOME/windowmaker`. If it does
+not exist, any of the programs copies the one from `~/GNUstep`. To try a build
+without that, set `XDG_CONFIG_HOME` and `XDG_STATE_HOME` to other directories.
+
 Without `-Doptimize` you get a debug build, and without `--prefix` it goes to
 `zig-out`.
 

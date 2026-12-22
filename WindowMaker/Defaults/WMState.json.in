@@ -1,0 +1,45 @@
+{
+  "Dock": {
+    "Applications": [
+      {
+        "Command": "#wprefs#",
+        "Name": "Logo.WMDock",
+        "AutoLaunch": false,
+        "Forced": false,
+        "Position": "0,0",
+        "Lock": true
+      },
+      {
+        "Command": "xterm",
+        "Name": "xterm.XTerm",
+        "AutoLaunch": false,
+        "Forced": false,
+        "Position": "0,1"
+      }
+    ],
+    "Position": "-64,0",
+    "Lowered": false
+  },
+  "Clip": {
+    "Command": "-",
+    "Name": "Logo.WMClip",
+    "AutoLaunch": false,
+    "StartHidden": false,
+    "StartMiniaturized": false,
+    "Forced": false,
+    "Position": "0,0",
+    "DropCommand": "wmsetbg -u -t %d"
+  },
+  "Workspaces": [
+    {
+      "Name": "Main",
+      "Clip": {
+        "Applications": [],
+        "Lowered": true,
+        "Collapsed": false,
+        "AutoAttractIcons": false,
+        "KeepAttracted": false
+      }
+    }
+  ]
+}

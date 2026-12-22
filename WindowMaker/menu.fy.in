@@ -10,7 +10,7 @@
  *
  * SHORTCUT jout in fluchtoets op foar dy yngong. <Fluchtoets> hat
  * deselde opmaak as de fluchtoetsopsjes yn it
- * $HOME/GNUstep/Defaults/WindowMaker bestân, sa as RootMenuKey of MiniaturizeKey.
+ * $HOME/.config/windowmaker/WindowMaker.json bestân, sa as RootMenuKey of MiniaturizeKey.
  *
  * Jo kinne gjin fluchtoets opjaan foar in MENU- of OPEN_MENU-ûnderdiel.
  *
@@ -74,10 +74,9 @@
  * 			-noext 	lit alles fan 'e lêste punt yn 'e
  *				bestânsnamme ôf wei
  *
- *      // Brûk #usergnusteppath# as tydlike oantsjutting foar it paad nei de
- *      // brûkers-GNUstep-map.  Window Maker sil dy ferfange mei de wearde
- *      // fan WMAKER_USER_ROOT, at dizze omjouwingsfariabele ynsteld is, of
- *      // oars "~/GNUstep"
+ *      // De map mei de bestannen fan de brûker is
+ *      // $XDG_CONFIG_HOME/windowmaker
+ *      // (ek as dizze fariabele net ynsteld is)
  *
  * <Parameters> is it út te fieren programma.
  *

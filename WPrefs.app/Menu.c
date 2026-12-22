@@ -508,7 +508,7 @@ static void createPanel(_Panel * p)
 		WMSetScrollViewContentView(sview, WMWidgetView(pad));
 
 		data = putNewItem(panel, pad, ExternalInfo, _("Debian Menu"));
-		data->param.pipe.command = "/etc/" GSUSER_SUBDIR "/" DEFAULTS_SUBDIR "/menu.hook";
+		data->param.pipe.command = "/etc/GNUstep/Defaults/menu.hook";
 
 		data = putNewItem(panel, pad, PipeInfo, _("RedHat Menu"));
 		data->param.pipe.command = "wmconfig --output wmaker";
@@ -521,7 +521,7 @@ static void createPanel(_Panel * p)
 		data->param.directory.directory =
 		    "/usr/share/" PACKAGE_TARNAME "/Themes"
 		    " /usr/local/share/" PACKAGE_TARNAME "/Themes"
-		    " $HOME/" GSUSER_SUBDIR "/" USERDATA_SUBDIR "/" PACKAGE_TARNAME "/Themes";
+		    " $XDG_CONFIG_HOME/windowmaker/Themes";
 		data->param.directory.stripExt = 1;
 
 		data = putNewItem(panel, pad, DirectoryInfo, _("Bg Images (scale)"));
@@ -529,7 +529,7 @@ static void createPanel(_Panel * p)
 		data->param.directory.directory =
 		    "/opt/kde2/share/wallpapers"
 		    " /usr/share/" PACKAGE_TARNAME "/Backgrounds"
-		    " $HOME/" GSUSER_SUBDIR "/" USERDATA_SUBDIR "/" PACKAGE_TARNAME "/Backgrounds";
+		    " $XDG_CONFIG_HOME/windowmaker/Backgrounds";
 		data->param.directory.stripExt = 1;
 
 		data = putNewItem(panel, pad, DirectoryInfo, _("Bg Images (tile)"));
@@ -537,7 +537,7 @@ static void createPanel(_Panel * p)
 		data->param.directory.directory =
 		    "/opt/kde2/share/wallpapers"
 		    " /usr/share/" PACKAGE_TARNAME "/Backgrounds"
-		    " $HOME/" GSUSER_SUBDIR "/" USERDATA_SUBDIR "/" PACKAGE_TARNAME "/Backgrounds";
+		    " $XDG_CONFIG_HOME/windowmaker/Backgrounds";
 		data->param.directory.stripExt = 1;
 
 		smenu = putNewSubmenu(pad, _("Assorted XTerms"));
@@ -626,7 +626,7 @@ static void createPanel(_Panel * p)
 	WMSetLabelText(label, _("Enter the path for a file containing a menu\n"
 				"or a list of directories with the programs you\n"
 				"want to have listed in the menu. Ex:\n"
-				"~/" GSUSER_SUBDIR "/" USERDATA_SUBDIR "/" PACKAGE_TARNAME "/menu\n"
+				"~/.config/windowmaker/menu\n"
 				"or\n" "/usr/bin ~/xbin"));
 
 	WMMapSubwidgets(panel->pathF);

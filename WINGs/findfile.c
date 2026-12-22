@@ -37,6 +37,10 @@
 #endif
 
 
+/* in paths.zig */
+const char *W_XdgDirectory(const char *variable);
+const char *const W_GlobalDefaultsDirectory = PKGCONFDIR;
+
 const char *wgethomedir(void)
 {
 	static char *home = NULL;
@@ -94,6 +98,14 @@ static const char *getuserhomedir(const char *username)
 
 }
 
+/* These have a default value */
+static const char *getvariable(const char *name)
+{
+	const char *directory = W_XdgDirectory(name);
+
+	return directory ? directory : getenv(name);
+}
+
 char *wexpandpath(const char *path)
 {
 	const char *origpath = path;
@@ -131,7 +143,7 @@ char *wexpandpath(const char *path)
 	i = strlen(buffer);
 
 	while (*path != 0 && i <= PATH_MAX) {
-		char *tmp;
+		const char *tmp;
 
 		if (*path == '$') {
 			int j;
@@ -149,7 +161,7 @@ char *wexpandpath(const char *path)
 				buffer2[j] = 0;
 				if (*path == ')') {
 					path++;
-					tmp = getenv(buffer2);
+					tmp = getvariable(buffer2);
 				} else {
 					tmp = NULL;
 				}
@@ -178,7 +190,7 @@ char *wexpandpath(const char *path)
 					buffer2[j++] = *(path++);
 				}
 				buffer2[j] = 0;
-				tmp = getenv(buffer2);
+				tmp = getvariable(buffer2);
 				if (!tmp) {
 					if ((i += strlen(buffer2) + 1) > PATH_MAX ||
 					    wstrlcat(buffer, "$", sizeof(buffer)) >= sizeof(buffer) ||

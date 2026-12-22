@@ -66,9 +66,9 @@
   ("Zmazať sedenie", CLEAR_SESSION)
   ),
  ("Vzhľad",
-  ("Témy", OPEN_MENU, "-noext #wmdatadir#/Themes $HOME/GNUstep/Library/WindowMaker/Themes WITH setstyle"),
-  ("Štýly", OPEN_MENU, "-noext #wmdatadir#/Styles $HOME/GNUstep/Library/WindowMaker/Styles WITH setstyle"),
-  ("Sada ikon", OPEN_MENU, "-noext #wmdatadir#/IconSets $HOME/GNUstep/Library/WindowMaker/IconSets WITH seticons"),
+  ("Témy", OPEN_MENU, "-noext #wmdatadir#/Themes $XDG_CONFIG_HOME/windowmaker/Themes WITH setstyle"),
+  ("Štýly", OPEN_MENU, "-noext #wmdatadir#/Styles $XDG_CONFIG_HOME/windowmaker/Styles WITH setstyle"),
+  ("Sada ikon", OPEN_MENU, "-noext #wmdatadir#/IconSets $XDG_CONFIG_HOME/windowmaker/IconSets WITH seticons"),
   ("Pozadie",
    ("Jedna farba",
     ("Čierna", EXEC, "wdwrite WindowMaker WorkspaceBack '(solid, black)'"),
@@ -90,10 +90,10 @@
     ("Odtiene sivej",   EXEC, "wdwrite WindowMaker WorkspaceBack '(vgradient, \"#636380\", \"#131318\")'"),
     ("Odtiene vínovej",   EXEC, "wdwrite WindowMaker WorkspaceBack '(vgradient, \"#600040\", \"#180010\")'")
     ),
-   ("Obrázky", OPEN_MENU, "-noext #wmdatadir#/Backgrounds $HOME/GNUstep/Library/WindowMaker/Backgrounds WITH wmsetbg -u -t")
+   ("Obrázky", OPEN_MENU, "-noext #wmdatadir#/Backgrounds $XDG_CONFIG_HOME/windowmaker/Backgrounds WITH wmsetbg -u -t")
    ),
-  ("Uložiť tému", SHEXEC, "getstyle -t $HOME/GNUstep/Library/WindowMaker/Themes/\"%a(Theme name)\""),
-  ("Uložiť sadu ikon", SHEXEC, "geticonset $HOME/GNUstep/Library/WindowMaker/IconSets/\"%a(IconSet name)\""),
+  ("Uložiť tému", SHEXEC, "getstyle -t ${XDG_CONFIG_HOME:-$HOME/.config}/windowmaker/Themes/\"%a(Theme name)\""),
+  ("Uložiť sadu ikon", SHEXEC, "geticonset ${XDG_CONFIG_HOME:-$HOME/.config}/windowmaker/IconSets/\"%a(IconSet name)\""),
   ("Konfiguračný nástroj", EXEC, "#wprefs#")
   ),
  ("Koniec",

@@ -1,7 +1,7 @@
 #!/bin/sh
 #
 # wm-oldmenu2new: script to convert from old-style WindowMaker
-# menu file to the new PropertyList style of the WMRootMenu.
+# menu file to the new PropertyList style.
 #
 # Note: ex in all the Linux systems I've used is badly
 # broken, except for nex.  perl can be relied on however.
@@ -15,10 +15,8 @@
 # Copyright waived; no warranty provided.
 #
 
-GLW=GNUstep/Library/WindowMaker
-GD=GNUstep/Defaults
-WLW=$HOME/$GLW
-WD=$HOME/$GD
+WLW=`wmaker --user_config_path` || exit 1
+WD=$WLW
 
 MYNAME=`basename $0`
 USAGE="usage: $MYNAME [menu-file-specifier]
@@ -29,21 +27,21 @@ USAGE="usage: $MYNAME [menu-file-specifier]
 #
 # Process arguments - work out which language menu we're converting.
 # Note that foreign language locales do *not* have the .lang suffix
-# attached to the WMRootMenu name.
+# attached to the plmenu name.
 #
 OLD_MENU=menu
-NEW_MENU=WMRootMenu
+NEW_MENU=plmenu
 if [ $# = 1 ]
 then
     if [ -s "$WLW/menu.$1" ]
     then
 	OLD_MENU="menu.$1"
-	NEW_MENU="WMRootMenu"
+	NEW_MENU="plmenu"
     elif [ -s "$WLW/$1" ]
     then
 	OLD_MENU="$1"
 	x=`expr "$1" : "menu\.\(.*\)"`
-	[ "x$x" != "x" ] && NEW_MENU="WMRootMenu"
+	[ "x$x" != "x" ] && NEW_MENU="plmenu"
     else
 	echo "$MYNAME: $WLW/$1 does not exist" >&2
 	exit 1
@@ -78,7 +76,7 @@ which1()
 TD=$(/bin/mktemp -d /tmp/wmmenu.XXXXXX) || { echo "$0: can not create temporary file" >& 2; exit 1; }
 T=$TD/wmmenu$$
 
-echo "Converting $GLW/$OLD_MENU --> $GD/$NEW_MENU"
+echo "Converting $WLW/$OLD_MENU --> $WD/$NEW_MENU"
 cd $WLW || exit 1
 if [ ! -s "$OLD_MENU" ]
 then
@@ -215,3 +213,4 @@ then
     mv $NEW_MENU $NEW_MENU.sav
 fi
 mv $NEW_MENU.new $NEW_MENU && echo "Created new $WD/$NEW_MENU"
+echo "To use it, write its name into $WD/WMRootMenu.json, with the quotes: \"$WD/$NEW_MENU\""

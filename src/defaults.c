@@ -925,10 +925,10 @@ static void initDefaults(void)
 static WMPropList *readGlobalDomain(const char *domainName, Bool requireDictionary)
 {
 	WMPropList *globalDict = NULL;
-	char path[PATH_MAX];
+	char *path;
 	struct stat stbuf;
 
-	snprintf(path, sizeof(path), "%s/%s", PKGCONFDIR, domainName);
+	path = wglobaldefaultspathfordomain(domainName);
 	if (stat(path, &stbuf) >= 0) {
 		globalDict = WMReadPropListFromFile(path);
 		if (globalDict && requireDictionary && !WMIsPLDictionary(globalDict)) {
@@ -939,6 +939,7 @@ static WMPropList *readGlobalDomain(const char *domainName, Bool requireDictiona
 			wwarning(_("could not load domain %s from global defaults database"), domainName);
 		}
 	}
+	wfree(path);
 
 	return globalDict;
 }

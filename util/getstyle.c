@@ -54,7 +54,7 @@
 #include "../src/wconfig.h"
 
 
-#define THEME_SUBPATH "/" PACKAGE_TARNAME "/Themes/"
+#define THEME_SUBPATH "/Themes/"
 #define THEME_EXTDIR  ".themed/"
 
 /* table of style related options */
@@ -140,7 +140,7 @@ static noreturn void print_help(int print_usage, int exitval)
 	printf("Usage: %s [-t] [-p] [-h] [-v] [file]\n", prog_name);
 	if (print_usage) {
 		puts("Retrieves style/theme configuration and outputs to "
-		     "~/" GSUSER_SUBDIR "/" USERDATA_SUBDIR THEME_SUBPATH "file" THEME_EXTDIR "style"
+		     "~/.config/windowmaker" THEME_SUBPATH "file" THEME_EXTDIR "style"
 		     " or to stdout");
 		puts("");
 		puts("  -h, --help           display this help and exit");
@@ -189,7 +189,7 @@ static void makeThemePack(WMPropList * style, const char *themeName)
 	char *themeDir;
 	const char *user_library;
 
-	user_library = wuserdatapath();
+	user_library = wuserconfigpath();
 	if (user_library == NULL)
 		return;
 	themeNameLen = strlen(user_library) + sizeof(THEME_SUBPATH) + strlen(themeName) + sizeof(THEME_EXTDIR) + 1;

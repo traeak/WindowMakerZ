@@ -183,17 +183,13 @@ static char *HistoryFileName(const char *name)
 {
 	char *filename = NULL;
 
-	filename = getenv("XDG_STATE_HOME");
-	if (filename)
-		filename = wstrappend(wexpandpath(filename), "/" PACKAGE_TARNAME "/History");
-	else
-		filename = wstrconcat(wusergnusteppath(), "/.AppInfo/" PACKAGE_TARNAME "/History");
+	filename = wstrconcat(wuserstatepath(), "/History");
 
 	if (name && strlen(name)) {
 		filename = wstrappend(filename, ".");
 		filename = wstrappend(filename, name);
 	}
-	return filename;
+	return wstrappend(filename, ".json");
 }
 
 static int strmatch(const void *str1, const void *str2)

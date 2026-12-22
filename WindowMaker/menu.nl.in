@@ -10,7 +10,7 @@
  *
  * SHORTCUT geeft een sneltoets op voor die ingang. <Sneltoets> heeft
  * dezelfde opmaak als de sneltoetsopties in het
- * $HOME/GNUstep/Defaults/WindowMaker bestand, zoals RootMenuKey of MiniaturizeKey.
+ * $HOME/.config/windowmaker/WindowMaker.json bestand, zoals RootMenuKey of MiniaturizeKey.
  *
  * U kunt geen sneltoets opgeven voor een MENU- of OPEN_MENU-onderdeel.
  *
@@ -74,10 +74,9 @@
  * 			-noext 	laat alles vanaf de laatste punt in de
  *				bestandsnaam weg
  *
- *      // Gebruik #usergnusteppath# als tijdelijke aanduiding voor het pad naar de
- *      // gebruikers-GNUstep-map.  Window Maker zal die vervangen met de waarde
- *      // van WMAKER_USER_ROOT, als deze omgevingsvariabele is ingesteld, of
- *      // anders "~/GNUstep"
+ *      // De map met de bestanden van de gebruiker is
+ *      // $XDG_CONFIG_HOME/windowmaker
+ *      // (ook als deze variabele niet is ingesteld)
  *
  * <Parameters> is het uit te voeren programma.
  *

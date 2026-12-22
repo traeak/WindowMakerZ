@@ -9,6 +9,3 @@
 #else
 #define RESOURCE_PATH "@prefix@/share/WINGs"
 #endif
-#define GSUSER_SUBDIR "GNUstep"
-#define DEFAULTS_SUBDIR "Defaults"
-#define USERDATA_SUBDIR "Library"

@@ -28,6 +28,9 @@ const wm_state =
 var io: Io = undefined;
 var conn: *c.xcb_connection_t = undefined;
 var root: c.xcb_window_t = 0;
+var wmaker: []const u8 = "";
+var home: []const u8 = "";
+var env: std.process.Environ.Map = undefined;
 var wm_pid: c.pid_t = 0;
 var wm_reaped = false;
 var delete_requested: c.xcb_window_t = 0;
@@ -233,6 +236,43 @@ fn testMap() !void {
     try check(sizeIs(main_win, 200, 150), "client keeps its size");
 }
 
+/// The home has the files where version 0.96 had them.
+fn testMigration() !void {
+    var dir = try Io.Dir.cwd().openDir(io, home, .{});
+    defer dir.close(io);
+    for ([_][]const u8{
+        ".config/windowmaker/WindowMaker.json",
+        ".config/windowmaker/Themes",
+        ".local/state/windowmaker/WMState.json",
+        "GNUstep/Defaults/WindowMaker",
+    }) |path| dir.access(io, path, .{}) catch |err| {
+        std.debug.print("  {s}: {t}\n", .{ path, err });
+        return err;
+    };
+}
+
+/// A change to the file has an effect on the windows that exist.
+fn testReload() !void {
+    const Border = struct {
+        fn is(width: u16) bool {
+            const reply = c.xcb_get_geometry_reply(conn, c.xcb_get_geometry(conn, frame(main_win)), null) orelse return false;
+            defer c.free(reply);
+            return reply.*.border_width == width;
+        }
+    };
+    try waitFor("window has the default border", Border.is, .{1});
+    var buf: [Io.Dir.max_path_bytes]u8 = undefined;
+    const wdwrite = try std.fmt.bufPrint(&buf, "{s}/wdwrite", .{std.fs.path.dirname(wmaker) orelse "."});
+    // Its time has to be later than the one wmaker knows, in whole seconds
+    sleepMs(1100);
+    var child = try std.process.spawn(io, .{ .argv = &.{ wdwrite, "WindowMaker", "FrameBorderWidth", "5" }, .environ_map = &env });
+    const term = try child.wait(io);
+    try check(term == .exited and term.exited == 0, "wdwrite works");
+    // wmaker looks for changed files only after it gets an event from the server
+    setText(main_win, c.XCB_ATOM_WM_NAME, "changed");
+    try waitFor("window has the new border", Border.is, .{5});
+}
+
 fn testConfigure() !void {
     const values = [_]u32{ 300, 200, 320, 240 };
     _ = c.xcb_configure_window(conn, main_win, c.XCB_CONFIG_WINDOW_X | c.XCB_CONFIG_WINDOW_Y | c.XCB_CONFIG_WINDOW_WIDTH | c.XCB_CONFIG_WINDOW_HEIGHT, &values);
@@ -377,6 +417,7 @@ fn testExit() !void {
 
 const tests = .{
     .{ "startup", testStartup },
+    .{ "migration", testMigration },
     .{ "map", testMap },
     .{ "configure request", testConfigure },
     .{ "pointer drag", testDrag },
@@ -384,6 +425,7 @@ const tests = .{
     .{ "maximize", testMaximize },
     .{ "fullscreen", testFullscreen },
     .{ "miniaturize", testMiniaturize },
+    .{ "reload", testReload },
     .{ "workspaces", testWorkspaces },
     .{ "focus", testFocus },
     .{ "vanishing windows", testRaces },
@@ -396,15 +438,16 @@ pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
     const args = try init.minimal.args.toSlice(arena);
     if (args.len != 3) std.process.fatal("usage: {s} <wmaker> <scratch directory>", .{args[0]});
-    const wmaker = args[1];
-    const home = try std.fs.path.join(arena, &.{ args[2], "wmaker-smoke-home" });
+    wmaker = args[1];
+    home = try std.fs.path.join(arena, &.{ args[2], "wmaker-smoke-home" });
 
     const cwd = Io.Dir.cwd();
-    const defaults = try std.fs.path.join(arena, &.{ home, "GNUstep/Defaults" });
     try cwd.deleteTree(io, home);
+    try cwd.createDirPath(io, try std.fs.path.join(arena, &.{ home, "GNUstep/Library/WindowMaker/Themes" }));
+    const defaults = try std.fs.path.join(arena, &.{ home, "GNUstep/Defaults" });
     try cwd.createDirPath(io, defaults);
     try cwd.writeFile(io, .{ .sub_path = try std.fs.path.join(arena, &.{ defaults, "WMState" }), .data = wm_state });
-    // Without this file wmaker runs wmaker.inst, which replaces our WMState
+    // Without this file wmaker runs wmaker.inst
     try cwd.writeFile(io, .{ .sub_path = try std.fs.path.join(arena, &.{ defaults, "WindowMaker" }), .data = "{}\n" });
 
     // Xvfb picks a free display and tells us its number
@@ -425,7 +468,7 @@ pub fn main(init: std.process.Init) !void {
     if (c.xcb_connection_has_error(conn) != 0) std.process.fatal("cannot connect to {s}", .{display});
     root = c.xcb_setup_roots_iterator(c.xcb_get_setup(conn)).data.*.root;
 
-    var env: std.process.Environ.Map = .init(arena);
+    env = .init(arena);
     try env.put("HOME", home);
     try env.put("DISPLAY", display);
     try env.put("LC_ALL", "C");

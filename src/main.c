@@ -459,6 +459,8 @@ static void print_help(void)
 	puts(_(" --no-polling		do not periodically check for configuration updates"));
 #endif
 	puts(_(" --global_defaults_path	print the path for default config and exit"));
+	puts(_(" --user_config_path	print the path for the user's config and exit"));
+	puts(_(" --user_state_path	print the path for the user's saved state and exit"));
 	puts(_(" --version		print version and exit"));
 	puts(_(" --help			show this message"));
 }
@@ -470,10 +472,10 @@ static void check_defaults(void)
 	path = wdefaultspathfordomain("WindowMaker");
 
 	if (access(path, R_OK) != 0) {
-		wwarning(_("could not find user GNUstep directory (%s)."), path);
+		wwarning(_("could not find user Window Maker directory (%s)."), path);
 
 		if (system("wmaker.inst --batch") != 0) {
-			wwarning(_("There was an error while creating GNUstep directory, please "
+			wwarning(_("There was an error while creating Window Maker directory, please "
 				   "make sure you have installed Window Maker correctly and run wmaker.inst"));
 		} else {
 			wwarning(_("%s directory created with default configuration."), path);
@@ -491,7 +493,7 @@ static void check_defaults(void)
 
 static void inotifyWatchConfig(void)
 {
-	char *watchPath = NULL;
+	const char *watchPath;
 
 	w_global.inotify.fd_event_queue = inotify_init();	/* Initialise an inotify instance */
 	if (w_global.inotify.fd_event_queue < 0) {
@@ -499,7 +501,7 @@ static void inotifyWatchConfig(void)
 			   " Changes to the defaults database will require"
 			   " a restart to take effect. Check your kernel!"));
 	} else {
-		watchPath = wdefaultspathfordomain("");
+		watchPath = wuserconfigpath();
 		/* Add the watch; really we are only looking for modify events
 		 * but we might want more in the future so check all events for now.
 		 * The individual events are checked for in event.c.
@@ -513,19 +515,12 @@ static void inotifyWatchConfig(void)
 			w_global.inotify.fd_event_queue = -1;
 		}
 	}
-	wfree(watchPath);
 }
 #endif /* HAVE_INOTIFY */
 
 static void execInitScript(void)
 {
-	char *file, *paths;
-
-	paths = wstrconcat(wuserdatapath(), "/" PACKAGE_TARNAME);
-	paths = wstrappend(paths, ":" DEF_CONFIG_PATHS);
-
-	file = wfindfile(paths, DEF_INIT_SCRIPT);
-	wfree(paths);
+	char *file = wfindfile(DEF_CONFIG_PATHS, DEF_INIT_SCRIPT);
 
 	if (file) {
 		if (system(file) != 0)
@@ -537,13 +532,7 @@ static void execInitScript(void)
 
 void ExecExitScript(void)
 {
-	char *file, *paths;
-
-	paths = wstrconcat(wuserdatapath(), "/" PACKAGE_TARNAME);
-	paths = wstrappend(paths, ":" DEF_CONFIG_PATHS);
-
-	file = wfindfile(paths, DEF_EXIT_SCRIPT);
-	wfree(paths);
+	char *file = wfindfile(DEF_CONFIG_PATHS, DEF_EXIT_SCRIPT);
 
 	if (file) {
 		if (system(file) != 0)
@@ -670,6 +659,12 @@ static int real_main(int argc, char **argv)
 				exit(0);
 			} else if (strcmp(argv[i], "--global_defaults_path") == 0) {
 				printf("%s\n", PKGCONFDIR);
+				exit(0);
+			} else if (strcmp(argv[i], "--user_config_path") == 0) {
+				printf("%s\n", wuserconfigpath());
+				exit(0);
+			} else if (strcmp(argv[i], "--user_state_path") == 0) {
+				printf("%s\n", wuserstatepath());
 				exit(0);
 			} else if (strcmp(argv[i], "-locale") == 0 || strcmp(argv[i], "--locale") == 0) {
 				i++;

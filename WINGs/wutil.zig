@@ -4,7 +4,9 @@
 
 comptime {
     _ = @import("array.zig");
-    _ = @import("dirs.zig");
     _ = @import("hashtable.zig");
+    _ = @import("migrate.zig");
+    _ = @import("paths.zig");
     _ = @import("proplist.zig");
+    _ = @import("userdefaults.zig");
 }

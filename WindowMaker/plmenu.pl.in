@@ -9,9 +9,9 @@
 	),
 
 	("Konfiguracja",
-		("Edycja menu",       EXEC, "xterm -T 'Edycja menu' -e vi $HOME/GNUstep/Library/WindowMaker/menu"),
-		("Ustawienie fontów", EXEC, "xterm -T 'Ustawienie fontów' -e vi $HOME/GNUstep/Defaults/WMGLOBAL"),
-		("Konfiguracja",      EXEC, "xterm -T 'Konfiguracja' -e vi $HOME/GNUstep/Defaults/WindowMaker")
+		("Edycja menu",       EXEC, "xterm -T 'Edycja menu' -e vi ${XDG_CONFIG_HOME:-$HOME/.config}/windowmaker/menu"),
+		("Ustawienie fontów", EXEC, "xterm -T 'Ustawienie fontów' -e vi ${XDG_CONFIG_HOME:-$HOME/.config}/windowmaker/WMGLOBAL.json"),
+		("Konfiguracja",      EXEC, "xterm -T 'Konfiguracja' -e vi ${XDG_CONFIG_HOME:-$HOME/.config}/windowmaker/WindowMaker.json")
 	),
 
 	("Uruchom...", EXEC, "%a(Uruchom,Wpisz komende do uruchomienia:)"),
@@ -131,9 +131,9 @@
 	),
 
 	("Wygląd",
-		("Tematy",          OPEN_MENU, "-noext #wmdatadir#/Themes $HOME/GNUstep/Library/WindowMaker/Themes WITH setstyle"),
-		("Style",           OPEN_MENU, "-noext #wmdatadir#/Styles $HOME/GNUstep/Library/WindowMaker/Styles WITH setstyle"),
-		("Ustawienia ikon", OPEN_MENU, "-noext #wmdatadir#/IconSets $HOME/GNUstep/Library/WindowMaker/IconSets WITH seticons"),
+		("Tematy",          OPEN_MENU, "-noext #wmdatadir#/Themes $XDG_CONFIG_HOME/windowmaker/Themes WITH setstyle"),
+		("Style",           OPEN_MENU, "-noext #wmdatadir#/Styles $XDG_CONFIG_HOME/windowmaker/Styles WITH setstyle"),
+		("Ustawienia ikon", OPEN_MENU, "-noext #wmdatadir#/IconSets $XDG_CONFIG_HOME/windowmaker/IconSets WITH seticons"),
 		("Tło",
 			("Jednolite",
                	("Czarny",            EXEC, "wdwrite WindowMaker WorkspaceBack '(solid, black)'"),
@@ -155,10 +155,10 @@
     			("Cieniowany Szary",      EXEC, "wdwrite WindowMaker WorkspaceBack '(vgradient, '#636380', '#131318')'"),
     			("Cieniowany Winnny",     EXEC, "wdwrite WindowMaker WorkspaceBack '(vgradient, '#600040', '#180010')'")
 			),
-			("Obrazki", OPEN_MENU, "-noext #wmdatadir#/Backgrounds $HOME/GNUstep/Library/WindowMaker/Backgrounds WITH wmsetbg -u -t)")
+			("Obrazki", OPEN_MENU, "-noext #wmdatadir#/Backgrounds $XDG_CONFIG_HOME/windowmaker/Backgrounds WITH wmsetbg -u -t)")
 		),
-		("Zaoamiętanie Tematu",        EXEC, "getstyle -t $HOME/GNUstep/Library/WindowMaker/Themes/'%a(Nazwa tematu,Wpisz nazwe pliku:)'"),
-		("Zapamiętanie Ustawień Ikon", EXEC, "geticonset $HOME/GNUstep/Library/WindowMaker/IconSets/'%a(Ustawienia ikon,Wpisz nazwe pliku:)'")
+		("Zaoamiętanie Tematu",        EXEC, "getstyle -t ${XDG_CONFIG_HOME:-$HOME/.config}/windowmaker/Themes/'%a(Nazwa tematu,Wpisz nazwe pliku:)'"),
+		("Zapamiętanie Ustawień Ikon", EXEC, "geticonset ${XDG_CONFIG_HOME:-$HOME/.config}/windowmaker/IconSets/'%a(Ustawienia ikon,Wpisz nazwe pliku:)'")
 	),
 
 	("Wyjście",

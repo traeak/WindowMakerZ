@@ -352,11 +352,11 @@ static void handle_inotify_events(void)
 
 			wPreferences.flags.noupdates = 1;
 		}
-		/* Only react when a known config file inside the Defaults directory is affected */
+		/* Only react when a known config file inside the directory is affected */
 		if (pevent->len > 0) {
 			char *fname = pevent->name;
-			const char *allowed[] = { "WMRootMenu", "WMWindowAttributes",
-						  "WindowMaker", "WMState", "WMGLOBAL", NULL };
+			const char *allowed[] = { "WMRootMenu.json", "WMWindowAttributes.json",
+						  "WindowMaker.json", "WMGLOBAL.json", NULL };
 			int i, matched = 0;
 
 			for (i = 0; allowed[i]; i++) {

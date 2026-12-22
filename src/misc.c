@@ -1164,14 +1164,14 @@ void SendHelperMessage(WScreen *scr, char type, int workspace, const char *msg)
 Bool UpdateDomainFile(WDDomain * domain)
 {
 	struct stat stbuf;
-	char path[PATH_MAX];
+	char *path;
 	WMPropList *shared_dict, *dict;
 	Bool result, freeDict = False;
 
 	dict = domain->dictionary;
 	if (WMIsPLDictionary(domain->dictionary)) {
 		/* retrieve global system dictionary */
-		snprintf(path, sizeof(path), "%s/%s", PKGCONFDIR, domain->domain_name);
+		path = wglobaldefaultspathfordomain(domain->domain_name);
 		if (stat(path, &stbuf) >= 0) {
 			shared_dict = WMReadPropListFromFile(path);
 			if (shared_dict) {
@@ -1183,6 +1183,7 @@ Bool UpdateDomainFile(WDDomain * domain)
 				WMReleasePropList(shared_dict);
 			}
 		}
+		wfree(path);
 	}
 
 	result = WMWritePropListToFile(dict, domain->path);

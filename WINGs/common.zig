@@ -29,14 +29,18 @@ extern fn __wmessage(function: [*:0]const u8, file: [*:0]const u8, line: c_int, 
 
 /// The format and the arguments are those of printf().
 pub fn warning(src: std.builtin.SourceLocation, format: [*:0]const u8, args: anytype) void {
-    message(src, .warning, format, args);
+    send(src, .warning, format, args);
 }
 
 pub fn err(src: std.builtin.SourceLocation, format: [*:0]const u8, args: anytype) void {
-    message(src, .@"error", format, args);
+    send(src, .@"error", format, args);
 }
 
-fn message(src: std.builtin.SourceLocation, kind: MessageType, format: [*:0]const u8, args: anytype) void {
+pub fn message(src: std.builtin.SourceLocation, format: [*:0]const u8, args: anytype) void {
+    send(src, .message, format, args);
+}
+
+fn send(src: std.builtin.SourceLocation, kind: MessageType, format: [*:0]const u8, args: anytype) void {
     if (builtin.is_test) return;
     @call(.auto, __wmessage, .{ src.fn_name.ptr, src.file.ptr, cast(c_int, src.line), kind, format } ++ args);
 }

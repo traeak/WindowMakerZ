@@ -4,8 +4,10 @@
 
 #include "WINGsP.h"
 #include "wconfig.h"
-#include "userdefaults.h"
 
+
+/* in userdefaults.zig */
+void w_save_defaults_changes(void);
 
 struct W_Application WMApplication;
 
@@ -88,7 +90,7 @@ char *WMGetApplicationName(void)
 	return WMApplication.applicationName;
 }
 
-static char *checkFile(const char *path, const char *folder, const char *ext, const char *resource)
+static char *checkFile(const char *path, const char *ext, const char *resource)
 {
 	char *ret;
 	int extralen;
@@ -97,17 +99,12 @@ static char *checkFile(const char *path, const char *folder, const char *ext, co
 	if (!path || !resource)
 		return NULL;
 
-	extralen = (ext ? strlen(ext) + 1 : 0) + (folder ? strlen(folder) + 1 : 0) + 1;
+	extralen = (ext ? strlen(ext) + 1 : 0) + 1;
 	slen = strlen(path) + strlen(resource) + 1 + extralen;
 	ret = wmalloc(slen);
 
 	if (wstrlcpy(ret, path, slen) >= slen)
 		goto error;
-
-	if (folder &&
-		(wstrlcat(ret, "/", slen) >= slen ||
-		 wstrlcat(ret, folder, slen) >= slen))
-			goto error;
 
 	if (ext &&
 		(wstrlcat(ret, "/", slen) >= slen ||
@@ -129,88 +126,23 @@ error:
 	return NULL;
 }
 
+/* Looks in the resource path, and then in the directory of the program */
 char *WMPathForResourceOfType(const char *resource, const char *ext)
 {
-	const char *gslocapps, *gssysapps, *gsuserapps;
-	char *path, *appdir;
-	char buffer[PATH_MAX];
-	size_t slen;
+	const char *program = WMApplication.argv[0];
+	const char *slash;
+	char *path, *dir;
 
-	path = appdir = NULL;
+	path = checkFile(WMApplication.resourcePath, ext, resource);
+	if (path || !program)
+		return path;
 
-	/*
-	 * Paths are searched in this order:
-	 * - resourcePath/ext
-	 * - dirname(argv[0])/ext
-	 * - WMAKER_USER_ROOT/Applications/ApplicationName.app/ext
-	 * - GNUSTEP_USER_APPS/ApplicationName.app/ext
-	 * - GNUSTEP_LOCAL_APPS/ApplicationName.app/ext
-	 * - /usr/local/lib/GNUstep/Applications/ApplicationName.app/ext
-	 * - GNUSTEP_SYSTEM_APPS/ApplicationName.app/ext
-	 * - /usr/lib/GNUstep/Applications/ApplicationName.app/ext
-	 */
+	slash = strrchr(program, '/');
+	if (!slash)
+		return NULL;
 
-	if (WMApplication.resourcePath) {
-		path = checkFile(WMApplication.resourcePath, NULL, ext, resource);
-		if (path)
-			goto out;
-	}
-
-	if (WMApplication.argv[0]) {
-		char *ptr_slash;
-
-		ptr_slash = strrchr(WMApplication.argv[0], '/');
-		if (ptr_slash != NULL) {
-			char tmp[ptr_slash - WMApplication.argv[0] + 1];
-
-			strncpy(tmp, WMApplication.argv[0], sizeof(tmp)-1);
-			tmp[sizeof(tmp) - 1] = '\0';
-
-			path = checkFile(tmp, NULL, ext, resource);
-			if (path)
-				goto out;
-		}
-	}
-
-	snprintf(buffer, sizeof(buffer), "Applications/%s.app", WMApplication.applicationName);
-	path = checkFile(GETENV("WMAKER_USER_ROOT"), buffer, ext, resource);
-	if (path)
-		goto out;
-
-	slen = strlen(WMApplication.applicationName) + sizeof("/.app");
-	appdir = wmalloc(slen);
-	if (snprintf(appdir, slen, "/%s.app", WMApplication.applicationName) >= slen)
-		goto out;
-
-	gsuserapps = GETENV("GNUSTEP_USER_APPS");
-	if (!gsuserapps) {
-		snprintf(buffer, sizeof(buffer), "%s/Applications", wusergnusteppath());
-		gsuserapps = buffer;
-	}
-	path = checkFile(gsuserapps, appdir, ext, resource);
-	if (path)
-		goto out;
-
-	gslocapps = GETENV("GNUSTEP_LOCAL_APPS");
-	if (!gslocapps)
-		gslocapps = "/usr/local/lib/GNUstep/Applications";
-	path = checkFile(gslocapps, appdir, ext, resource);
-	if (path)
-		goto out;
-
-	gssysapps = GETENV("GNUSTEP_SYSTEM_APPS");
-	if (!gssysapps)
-		gssysapps = "/usr/lib/GNUstep/Applications";
-	path = checkFile(gssysapps, appdir, ext, resource);
-	if (path)
-		goto out;
-
-	path = checkFile("/usr/GNUstep/System/Applications", appdir, ext, resource); /* falls through */
-
-out:
-	if (appdir)
-		wfree(appdir);
-
+	dir = wstrndup(program, slash - program);
+	path = checkFile(dir, ext, resource);
+	wfree(dir);
 	return path;
-
 }

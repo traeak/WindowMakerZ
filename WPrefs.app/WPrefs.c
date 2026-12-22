@@ -677,38 +677,18 @@ static void loadConfigurations(WMScreen * scr, WMWindow * mainw)
 		WMRunAlertPanel(scr, mainw, _("Warning"), mbuf, _("OK"), NULL, NULL);
 	}
 
-	{
-		char *command;
-
-		command = wstrconcat(path, " --global_defaults_path");
-		file = popen(command, "r");
-		wfree(command);
-	}
-	if (!file || !fgets(buffer, 1023, file)) {
-		werror(_("could not run \"%s --global_defaults_path\"."), path);
-		exit(1);
-	} else {
-		char *ptr;
-		ptr = strchr(buffer, '\n');
-		if (ptr)
-			*ptr = 0;
-		strcat(buffer, "/WindowMaker");
-	}
-
-	if (file)
-		pclose(file);
-
-	gdb = WMReadPropListFromFile(buffer);
+	path = wglobaldefaultspathfordomain("WindowMaker");
+	gdb = WMReadPropListFromFile(path);
 
 	if (gdb) {
 		if (!WMIsPLDictionary(gdb)) {
 			WMReleasePropList(gdb);
 			gdb = NULL;
-			sprintf(mbuf, _("Window Maker domain (%s) is corrupted!"), buffer);
+			sprintf(mbuf, _("Window Maker domain (%s) is corrupted!"), path);
 			WMRunAlertPanel(scr, mainw, _("Error"), mbuf, _("OK"), NULL, NULL);
 		}
 	} else {
-		sprintf(mbuf, _("Could not load global Window Maker domain (%s)."), buffer);
+		sprintf(mbuf, _("Could not load global Window Maker domain (%s)."), path);
 		WMRunAlertPanel(scr, mainw, _("Error"), mbuf, _("OK"), NULL, NULL);
 	}
 

@@ -58,6 +58,13 @@ disable the Drawers in the Dock
 .B \-\-static
 do not update or save automatically the configuration
 .TP
+.B \-\-user_config_path
+print the path of the directory with the configuration of the user and exit
+.TP
+.B \-\-user_state_path
+print the path of the directory where Window Maker saves the session, histories
+and icons of the user and exit
+.TP
 .B \-\-version
 display Window Maker's version number and exit
 .TP
@@ -67,19 +74,23 @@ specify the ID of the visual to use; see
 for a list of visuals available in your display
 .PP
 .SH FILES
+The files with names that end in .json are in the JSON format. If one of them has
+a syntax error, Window Maker prints a warning and does not use it. When the file
+is written the next time, the one with the error is kept with ".broken" added to
+its name.
 .TP
-.B ~/GNUstep/Defaults/WindowMaker
+.B ~/.config/windowmaker/WindowMaker.json
 general Window Maker defaults.
 .TP
-.B ~/GNUstep/Defaults/WMState
+.B ~/.local/state/windowmaker/WMState.json
 information about the Dock and Clip. DON'T edit this while running
 Window Maker. It will be overwritten.
 .TP
-.B ~/GNUstep/Defaults/WMRootMenu
+.B ~/.config/windowmaker/WMRootMenu.json
 Contains the name of the file to read the root menu from or the
-menu itself, in property list format.
+menu itself.
 .TP
-.B ~/GNUstep/Defaults/WMWindowAttributes
+.B ~/.config/windowmaker/WMWindowAttributes.json
 Attributes for different application classes and instances. Use the
 Attribute Editor (right drag the application's title bar, select
 Attributes) instead of modifying this file directly. There are just a
@@ -91,10 +102,10 @@ for WMState, which is COPIED from here. No matter where they are read
 from, if it's necessary to write configuration changes back into these
 files, user's files will be written to.
 .TP
-.B ~/GNUstep/Library/WindowMaker/autostart
+.B ~/.config/windowmaker/autostart
 This script is automatically executed when Window Maker is started.
 .TP
-.B ~/GNUstep/Library/WindowMaker/exitscript
+.B ~/.config/windowmaker/exitscript
 This script is automatically executed immediately before Window Maker is
 exited.
 .B Note:
@@ -104,27 +115,27 @@ from this script, make sure you do not use the
 command from the root menu to exit Window Maker. Otherwise, the X server
 might be shut down before the script is executed.
 .TP
-.B ~/GNUstep/Library/WindowMaker/
+.B ~/.config/windowmaker/
 The menu file indicated in WMRootMenu is looked for here...
 .TP
 .B @pkgdatadir@/
 and here, in that order. Unless the indicated path is an absolute path.
 .TP
-.B ~/GNUstep/Library/WindowMaker/Pixmaps/
+.B ~/.config/windowmaker/Pixmaps/
 Window Maker looks for \fBpixmaps\fP here
 .TP
-.B ~/GNUstep/Library/Icons/
+.B ~/.config/windowmaker/Icons/
 Window Maker looks for \fBicons\fP here
 .TP
-.B ~/GNUstep/Library/WindowMaker/Backgrounds/
+.B ~/.config/windowmaker/Backgrounds/
 Window Maker looks for backgrounds here
 .TP
-.B ~/GNUstep/Library/WindowMaker/Styles/
+.B ~/.config/windowmaker/Styles/
 Window Maker looks for style files here (not true... it looks like it
 does, but you have to specify the full path anyway, it's just a place
 to keep things nicely ordered)
 .TP
-.B ~/GNUstep/Library/WindowMaker/Themes/
+.B ~/.config/windowmaker/Themes/
 Window Maker looks for theme files here (ibid)
 .TP
 .B @pkgdatadir@/Pixmaps/
@@ -136,21 +147,17 @@ System-wide styles are here
 .B @pkgdatadir@/Themes/
 Guess... ;-)
 .SH ENVIRONMENT
+.IP XDG_CONFIG_HOME
+specifies the directory of the configuration files of all programs. Those of
+Window Maker are in "windowmaker/" there. If the variable is not set, it
+defaults to "~/.config"
+.IP XDG_STATE_HOME
+is the same for what Window Maker saves itself. If the variable is not set, it
+defaults to "~/.local/state"
 .IP WMAKER_USER_ROOT
-specifies the initial path for the Defaults directory. "Defaults/" is
-appended to this variable to determine the actual location of the
-databases. If the variable is not set, it defaults to "~/GNUstep"
-.IP GNUSTEP_USER_APPS
-specifies the location of the user's GNUstep Apps directory. If this
-variable is empty, it defaults to ~/GNUstep/Applications.
-.IP GNUSTEP_LOCAL_APPS
-specifies the location of the system-wide \fBlocal\fP GNUstep Apps
-directory (this is useful, for example, in those cases where the
-system-wide location is really a network wide location). If this
-variable is empty, it defaults to /usr/local/GNUstep/Local/Applications.
-.IP GNUSTEP_SYSTEM_APPS
-specifies the location of the system-wide GNUstep Apps directory. If this
-variable is empty, it defaults to /usr/GNUstep/System/Applications.
+was used up to version 0.96, with "~/GNUstep" as the default value. If there is
+no configuration yet, the files are copied from this directory and changed to
+the current format.
 .SH SEE ALSO
 The Window Maker User Guide
 .PP

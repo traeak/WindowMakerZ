@@ -12,7 +12,7 @@ const io = common.io;
 const oom = common.oom;
 const tr = common.tr;
 
-extern fn wmkdirhier(path: [*:0]const u8) c_int;
+const wmkdirhier = @import("paths.zig").wmkdirhier;
 
 const Dictionary = std.array_hash_map.Custom(*PropList, *PropList, KeyContext, true);
 
@@ -142,7 +142,7 @@ const KeyContext = struct {
 
 // These take over the references of the caller.
 
-fn append(array: *std.ArrayList(*PropList), item: *PropList) void {
+pub fn append(array: *std.ArrayList(*PropList), item: *PropList) void {
     array.append(gpa, item) catch oom();
 }
 
@@ -677,7 +677,7 @@ export fn WMRemoveFromPLDictionary(plist: *PropList, key: *PropList) void {
     remove(plist.dict() orelse return, key);
 }
 
-export fn WMMergePLDictionaries(dest: *PropList, source: *PropList, recursive: c_int) ?*PropList {
+pub export fn WMMergePLDictionaries(dest: *PropList, source: *PropList, recursive: c_int) ?*PropList {
     const to = dest.dict() orelse return null;
     const from = source.dict() orelse return null;
     if (dest == source) return dest;
@@ -751,7 +751,7 @@ export fn WMGetFromPLArray(plist: *PropList, index: c_int) ?*PropList {
     return array.items[cast(usize, index)];
 }
 
-export fn WMGetFromPLDictionary(plist: *PropList, key: *PropList) ?*PropList {
+pub export fn WMGetFromPLDictionary(plist: *PropList, key: *PropList) ?*PropList {
     const dictionary = plist.dict() orelse return null;
     return dictionary.get(key);
 }

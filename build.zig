@@ -429,25 +429,21 @@ fn installData(b: *Build) void {
         .{ "#pkgdatadir#", "share/WindowMaker" },
         .{ "#pixmapdir#", "share/pixmaps" },
     };
-    inline for (.{ "WindowMaker", "WMState" }) |name| {
+    inline for (.{ "WindowMaker.json", "WMState.json" }) |name| {
         const out = substitute(b, b.path("WindowMaker/Defaults/" ++ name ++ ".in"), name, &keys);
         install.dependOn(&b.addInstallFile(out, conf ++ name).step);
     }
-    b.installFile("WindowMaker/Defaults/WMGLOBAL", conf ++ "WMGLOBAL");
-    const root_menu = substitute(b, b.path("WindowMaker/plmenu.in"), "WMRootMenu", &menu_keys);
-    install.dependOn(&b.addInstallFile(root_menu, conf ++ "WMRootMenu").step);
+    b.installFile("WindowMaker/Defaults/WMGLOBAL.json", conf ++ "WMGLOBAL.json");
+    const root_menu = substitute(b, b.path("WindowMaker/plmenu.in"), "WMRootMenu.json", &menu_keys);
+    install.dependOn(&b.addInstallFile(root_menu, conf ++ "WMRootMenu.json").step);
 
     b.installFile("WindowMaker/wmaker.desktop", "share/xsessions/wmaker.desktop");
 
     const attrs_run = b.addSystemCommand(&.{ "sed", "-e", "s:#extension#:tiff:" });
-    attrs_run.addFileArg(b.path("WindowMaker/Defaults/WMWindowAttributes.in"));
-    const attrs = attrs_run.captureStdOut(.{ .basename = "WMWindowAttributes" });
-    install.dependOn(&b.addInstallFile(attrs, conf ++ "WMWindowAttributes").step);
-
-    const iconset_run = b.addSystemCommand(&.{ "sh", "-c", "echo '{'; grep Icon \"$1\"; echo '}'", "sh" });
-    iconset_run.addFileArg(attrs);
-    const iconset = iconset_run.captureStdOut(.{ .basename = "Default.iconset" });
-    install.dependOn(&b.addInstallFile(iconset, data ++ "IconSets/Default.iconset").step);
+    attrs_run.addFileArg(b.path("WindowMaker/Defaults/WMWindowAttributes.json.in"));
+    const attrs = attrs_run.captureStdOut(.{ .basename = "WMWindowAttributes.json" });
+    install.dependOn(&b.addInstallFile(attrs, conf ++ "WMWindowAttributes.json").step);
+    install.dependOn(&b.addInstallFile(attrs, data ++ "IconSets/Default.iconset").step);
 }
 
 const Utility = struct {
@@ -578,7 +574,6 @@ const wutil_sources = [_][]const u8{
     "notification.c",
     "string.c",
     "tree.c",
-    "userdefaults.c",
     "usleep.c",
     "wapplication.c",
     "wutil.c",
