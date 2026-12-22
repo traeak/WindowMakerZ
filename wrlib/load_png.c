@@ -39,7 +39,6 @@ RImage *RLoadPNG(RContext *context, const char *file)
 	FILE *f;
 	png_structp png;
 	png_infop pinfo, einfo;
-	png_color_16p bkcolor;
 	int alpha;
 	int x, y, i;
 	double gamma, sgamma;
@@ -156,13 +155,6 @@ RImage *RLoadPNG(RContext *context, const char *file)
 
 	/* do the transforms */
 	png_read_update_info(png, pinfo);
-
-	/* set background color */
-	if (png_get_bKGD(png, pinfo, &bkcolor)) {
-		image->background.red = bkcolor->red >> 8;
-		image->background.green = bkcolor->green >> 8;
-		image->background.blue = bkcolor->blue >> 8;
-	}
 
 	png_rows = calloc(height, sizeof(png_bytep));
 	if (!png_rows) {

@@ -162,8 +162,16 @@ pub fn build(b: *Build) void {
         .gen = headers.getDirectory(),
     };
 
+    const config_c = b.addTranslateC(.{
+        .root_source_file = headers.getDirectory().path(b, "config.h"),
+        .target = target,
+        .optimize = optimize,
+    }).createModule();
+
     // Libraries
     const wraster_m = cx.module(&.{});
+    wraster_m.root_source_file = b.path("wrlib/wraster.zig");
+    wraster_m.addImport("config", config_c);
     sources(wraster_m, b, "wrlib", &wraster_sources, &.{});
     inline for (formats, 0..) |f, i| {
         if (enabled[i]) {
@@ -187,12 +195,7 @@ pub fn build(b: *Build) void {
     const wutil_m = cx.module(&.{});
     wutil_m.root_source_file = b.path("WINGs/wutil.zig");
     wutil_m.addImport("cast", cast_m);
-    const config_c = b.addTranslateC(.{
-        .root_source_file = headers.getDirectory().path(b, "config.h"),
-        .target = target,
-        .optimize = optimize,
-    });
-    wutil_m.addImport("config", config_c.createModule());
+    wutil_m.addImport("config", config_c);
     wutil_m.addIncludePath(b.path("WINGs/WINGs"));
     wutil_m.addIncludePath(cx.gen.path(b, "WINGs"));
     pkg(wutil_m, &.{ "x11", "pango" }); // pango is for the headers only
@@ -288,7 +291,7 @@ pub fn build(b: *Build) void {
     sources(structs_m, b, "test", &.{"structs.c"}, &.{});
     pkg(structs_m, &.{ "x11", "pango" });
     const test_step = b.step("test", "Run the unit tests");
-    for ([_]*Module{ structs_m, wutil_m, cast_m }) |m| {
+    for ([_]*Module{ structs_m, wutil_m, wraster_m, cast_m }) |m| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 
@@ -546,21 +549,11 @@ const wmaker_sources = [_][]const u8{
 };
 
 const wraster_sources = [_][]const u8{
-    "raster.c",
-    "alpha_combine.c",
-    "draw.c",
-    "color.c",
     "load.c",
     "save.c",
-    "gradient.c",
     "xpixmap.c",
     "convert.c",
     "context.c",
-    "misc.c",
-    "scale.c",
-    "rotate.c",
-    "flip.c",
-    "convolve.c",
     "save_xpm.c",
     "xutil.c",
     "load_ppm.c",

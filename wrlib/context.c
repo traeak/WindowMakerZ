@@ -37,12 +37,21 @@
 #include <math.h>
 
 #include "wraster.h"
-#include "scale.h"
 #include "wr_i18n.h"
 
 
 #ifndef HAVE_FLOAT_MATHFUNC
 #define powf(x, y) ((float) pow((double)(x), (double)(y)))
+#endif
+
+#if defined(HAVE_LIBINTL_H) && defined(I18N)
+/* Runs before main(), so that nobody has to initialize the library */
+static void __attribute__((constructor)) bind_messages(void)
+{
+	const char *path = getenv("NLSPATH");
+
+	bindtextdomain("WRaster", path ? path : LOCALEDIR);
+}
 #endif
 
 static Bool bestContext(Display * dpy, int screen_number, RContext * context);
@@ -56,7 +65,6 @@ static const RContextAttributes DEFAULT_CONTEXT_ATTRIBS = {
 	0,
 	0,
 	True,			/* use_shared_memory */
-	RMitchellFilter,
 	RUseStdColormap
 };
 
@@ -551,14 +559,8 @@ RContext *RCreateContext(Display * dpy, int screen_number, const RContextAttribu
 		context->attribs->standard_colormap_mode = RUseStdColormap;
 	}
 
-	if (!(context->attribs->flags & RC_ScalingFilter)) {
-		context->attribs->flags |= RC_ScalingFilter;
-		context->attribs->scaling_filter = RCatmullRomFilter;
-	}
-
 	/* get configuration from environment variables */
 	gatherconfig(context, screen_number);
-	wraster_change_filter(context->attribs->scaling_filter);
 	if ((context->attribs->flags & RC_VisualID)) {
 		XVisualInfo *vinfo, templ;
 		int nret;

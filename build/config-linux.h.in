@@ -26,6 +26,5 @@
 #define USE_XSHAPE 1
 #define USE_XSHM 1
 #define VERSION "0.96.0"
-#define WLIB_CONSTRUCTOR(func_name) __attribute__ ((constructor)) func_name
 #define WM_PI (M_PI)
 #include "config-paths.h"

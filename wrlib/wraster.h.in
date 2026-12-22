@@ -57,14 +57,6 @@
  * mechanism and define an internal macro appropriately. Please note that the macro are not considered being
  * part of the public API.
  */
-#if __GNUC__ > 4 || (__GNUC__ == 4 && __GNUC_MINOR__ >= 5)
-#define __wrlib_deprecated(msg)  __attribute__ ((deprecated(msg)))
-#elif __GNUC__ >= 3
-#define __wrlib_deprecated(msg)  __attribute__ ((deprecated))
-#else
-#define __wrlib_deprecated(msg)
-#endif
-
 #if __GNUC__ >= 3
 /* Apparently introduced in GCC 3.0.x */
 /* Function returns newly allocated memory that does not alias any existing variable */
@@ -112,9 +104,6 @@ extern "C" {
 /* use default instead of best visual */
 #define RC_DefaultVisual	(1<<5)
 
-/* filter type for smoothed scaling */
-#define RC_ScalingFilter	(1<<6)
-
 /* standard colormap usage */
 #define RC_StandardColormap	(1<<7)
 
@@ -135,18 +124,6 @@ typedef enum {
 } RStdColormapMode;
 
 
-/* smoothed scaling filter types */
-typedef enum {
-	RBoxFilter,
-	RTriangleFilter,
-	RBellFilter,
-	RBSplineFilter,
-	RLanczos3Filter,
-	RMitchellFilter,
-	RCatmullRomFilter
-} RScalingFilter;
-
-
 typedef struct RContextAttributes {
     int flags;
     RRenderingMode render_mode;
@@ -156,7 +133,6 @@ typedef struct RContextAttributes {
     float bgamma;		       /* and blue */
     VisualID visualid;	       /* visual ID to use */
     int use_shared_memory;	       /* True of False */
-    RScalingFilter scaling_filter;
     RStdColormapMode standard_colormap_mode;    /* what to do with std cma */
 } RContextAttributes;
 
@@ -199,9 +175,6 @@ typedef struct RContext {
 
     struct {
         unsigned int use_shared_pixmap:1;
-        unsigned int optimize_for_speed:1
-            __wrlib_deprecated("Flag optimize_for_speed in RContext is not used anymore "
-                               "and will be removed in future version, please do not use");
     } flags;
 } RContext;
 
@@ -222,17 +195,6 @@ typedef struct RHSVColor {
 
 
 
-typedef struct RPoint {
-    int x, y;
-} RPoint;
-
-
-typedef struct RSegment {
-    int x1, y1, x2, y2;
-} RSegment;
-
-
-
 /* image formats */
 enum RImageFormat {
     RRGBFormat,
@@ -247,7 +209,6 @@ typedef struct RImage {
     unsigned char *data;       /* image data RGBA or RGB */
     int width, height;	   /* size of the image */
     enum RImageFormat format;
-    RColor background;	   /* background color */
     int refCount;
 } RImage;
 
@@ -264,20 +225,12 @@ typedef struct RXImage {
 } RXImage;
 
 
-/* note that not all operations are supported in all functions */
+/* a color with an alpha of 255 replaces what is there, whatever the operation */
 typedef enum {
-    RClearOperation,	       /* clear with 0 */
-    RCopyOperation,
     RNormalOperation,	       /* same as combine */
     RAddOperation,
     RSubtractOperation
 } RPixelOperation;
-
-
-typedef enum {
-    RAbsoluteCoordinates = 0,
-    RRelativeCoordinates = 1
-} RCoordinatesMode;
 
 
 enum {
@@ -410,9 +363,6 @@ RImage *RGetSubImage(RImage *image, int x, int y, unsigned width,
 void RCombineImageWithColor(RImage *image, const RColor *color)
 	__wrlib_nonnull(1, 2);
 
-void RCombineImages(RImage *image, RImage *src)
-	__wrlib_nonnull(1, 2);
-
 void RCombineArea(RImage *image, RImage *src, int sx, int sy, unsigned width,
                   unsigned height, int dx, int dy)
 	__wrlib_nonnull(1, 2);
@@ -427,10 +377,6 @@ void RCombineImagesWithOpaqueness(RImage *image, RImage *src, int opaqueness)
 void RCombineAreaWithOpaqueness(RImage *image, RImage *src, int sx, int sy,
                                 unsigned width, unsigned height, int dx, int dy,
                                 int opaqueness)
-	__wrlib_nonnull(1, 2);
-
-void RCombineAlpha(unsigned char *d, unsigned char *s, int s_has_alpha,
-		   int width, int height, int dwi, int swi, int opacity)
 	__wrlib_nonnull(1, 2);
 
 RImage *RScaleImage(RImage *image, unsigned new_width, unsigned new_height)
@@ -459,44 +405,15 @@ RImage* RMakeCenteredImage(RImage *image, unsigned width, unsigned height,
 Bool RGetPixel(RImage *image, int x, int y, RColor *color)
 	__wrlib_nonnull(1, 4);
 
-void RPutPixel(RImage *image, int x, int y, const RColor *color)
-	__wrlib_nonnull(1, 4);
-
-void ROperatePixel(RImage *image, RPixelOperation operation, int x, int y, const RColor *color)
-	__wrlib_nonnull(1, 5);
-
-void RPutPixels(RImage *image, const RPoint *points, int npoints, RCoordinatesMode mode,
-                const RColor *color)
-	__wrlib_nonnull(1, 2, 5);
-
-void ROperatePixels(RImage *image, RPixelOperation operation, const RPoint *points,
-                    int npoints, RCoordinatesMode mode, const RColor *color)
-	__wrlib_nonnull(1, 3, 6);
-
-int RDrawLine(RImage *image, int x0, int y0, int x1, int y1, const RColor *color)
+void RDrawLine(RImage *image, int x0, int y0, int x1, int y1, const RColor *color)
 	__wrlib_nonnull(1, 6);
 
-int ROperateLine(RImage *image, RPixelOperation operation, int x0, int y0, int x1, int y1,
+void ROperateLine(RImage *image, RPixelOperation operation, int x0, int y0, int x1, int y1,
                  const RColor *color)
 	__wrlib_nonnull(1, 7);
 
-void RDrawLines(RImage *image, const RPoint *points, int npoints, RCoordinatesMode mode,
-                const RColor *color)
-	__wrlib_nonnull(1, 2, 5);
-
-void ROperateLines(RImage *image, RPixelOperation operation, const RPoint *points, int npoints,
-                   RCoordinatesMode mode, const RColor *color)
-	__wrlib_nonnull(1, 3, 6);
-
 void ROperateRectangle(RImage *image, RPixelOperation operation, int x0, int y0, int x1, int y1, const RColor *color)
 	__wrlib_nonnull(1, 7);
-
-void RDrawSegments(RImage *image, const RSegment *segs, int nsegs, const RColor *color)
-	__wrlib_nonnull(1, 2, 4);
-
-void ROperateSegments(RImage *image, RPixelOperation operation, const RSegment *segs, int nsegs,
-                      const RColor *color)
-	__wrlib_nonnull(1, 3, 5);
 
 /*
  * Color convertion
@@ -572,9 +489,6 @@ void RPutXImage(RContext *context, Drawable d, GC gc, RXImage *ximage,
 const char *RMessageForError(int errorCode)
 	__wrlib_useresult;
 
-int RBlurImage(RImage *image)
-	__wrlib_nonnull(1);
-
 /****** Global Variables *******/
 
 extern int RErrorCode;
@@ -587,7 +501,6 @@ extern int RErrorCode;
  * The definitions below are done for internal use only
  * We undef them so users of the library may not misuse them
  */
-#undef __wrlib_deprecated
 #undef __wrlib_nonalias
 #undef __wrlib_nonnull
 #undef __wrlib_useresult
