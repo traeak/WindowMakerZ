@@ -805,8 +805,8 @@ extern "c" fn popen(command: [*:0]const u8, mode: [*:0]const u8) ?*FILE;
 extern "c" fn pclose(file: *FILE) c_int;
 extern "c" fn fread(buffer: [*]u8, size: usize, count: usize, file: *FILE) usize;
 
-/// Uses popen(), because the window manager waits for all of its children when
-/// it gets SIGCHLD. std.process does not expect somebody else to do that.
+/// The window manager buries its children only in the main loop, not while this
+/// reads.
 export fn WMReadPropListFromPipe(command: [*:0]const u8) ?*PropList {
     const file = popen(command, "r") orelse {
         common.err(@src(), tr("%s:could not open menu file"), .{command});

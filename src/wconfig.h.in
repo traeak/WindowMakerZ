@@ -323,11 +323,6 @@
 /* max width of window title in window list */
 #define MAX_WINDOWLIST_WIDTH	400
 
-#ifndef HAVE_INOTIFY
-/* Check defaults database for changes every this many milliseconds */
-#define DEFAULTS_CHECK_INTERVAL	2000
-#endif
-
 #define KEY_CONTROL_WINDOW_WEIGHT 1
 
 /* don't put titles in miniwindows */
@@ -358,7 +353,6 @@
 #define MAX_WORKSPACES            100
 #define MAX_MENU_TEXT_LENGTH      512
 #define MAX_RESTART_ARGS          16
-#define MAX_DEAD_PROCESSES        128
 #define MAXLINE                   1024
 
 #ifdef _MAX_PATH

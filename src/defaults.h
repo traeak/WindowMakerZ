@@ -20,11 +20,14 @@
 #ifndef WMDEFAULTS_H_
 #define WMDEFAULTS_H_
 
+/* In nanoseconds: two changes may be in the same second */
+#define MTIME(st)	((st).st_mtim.tv_sec * 1000000000LL + (st).st_mtim.tv_nsec)
+
 typedef struct WDDomain {
 	const char *domain_name;
 	WMPropList *dictionary;
 	const char *path;
-	time_t timestamp;
+	long long timestamp;	/* MTIME() of the file */
 } WDDomain;
 
 WDDomain * wDefaultsInitDomain(const char *domain, Bool requireDictionary);

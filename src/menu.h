@@ -70,7 +70,7 @@ typedef struct WMenu {
 	struct WMenu *parent;
 	struct WMenu *brother;
 
-	time_t timestamp;		       /* for the root menu. Last time
+	long long timestamp;		       /* for the root menu. Last time
 						* menu was reloaded */
 
 	/* decorations */

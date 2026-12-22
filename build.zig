@@ -214,7 +214,23 @@ pub fn build(b: *Build) void {
     b.installArtifact(cx.library("WMaker", wmlib_m));
 
     // The window manager
+    const wm_headers = b.addTranslateC(.{
+        .root_source_file = b.path("src/wm.h"),
+        .target = target,
+        .optimize = optimize,
+    });
+    for ([_]LazyPath{ cx.gen.path(b, "src"), b.path("src"), cx.gen, cx.gen.path(b, "wraster"), b.path("WINGs") }) |dir| {
+        wm_headers.addIncludePath(dir);
+    }
+    wm_headers.defineCMacro("HAVE_CONFIG_H", "1");
+    wm_headers.defineCMacro("_GNU_SOURCE", "1");
+    wm_headers.linkSystemLibrary("pango", .{ .use_pkg_config = .force });
+    const wm_c = wm_headers.createModule();
+
     const wmaker_m = cx.module(&.{ cx.gen.path(b, "src"), b.path("src") });
+    wmaker_m.root_source_file = b.path("src/wmaker.zig");
+    wmaker_m.addImport("c", wm_c);
+    wmaker_m.addImport("cast", cast_m);
     sources(wmaker_m, b, "src", &wmaker_sources, &.{});
     wmaker_m.addCSourceFile(.{
         .file = unnest(b, "src/misc.c", "misc.hack_nf.c", &.{ "append_string", "append_modifier" }),
@@ -259,23 +275,12 @@ pub fn build(b: *Build) void {
     b.installFile("wmlib/WMaker.h", "include/WMaker.h");
 
     // Unit tests
-    const wm_c = b.addTranslateC(.{
-        .root_source_file = b.path("test/structs.h"),
-        .target = target,
-        .optimize = optimize,
-    });
-    for ([_]LazyPath{ cx.gen.path(b, "src"), b.path("src"), cx.gen, cx.gen.path(b, "wraster"), b.path("WINGs") }) |dir| {
-        wm_c.addIncludePath(dir);
-    }
-    wm_c.defineCMacro("HAVE_CONFIG_H", "1");
-    wm_c.defineCMacro("_GNU_SOURCE", "1");
-    wm_c.linkSystemLibrary("pango", .{ .use_pkg_config = .force });
     const structs_m = b.createModule(.{
         .root_source_file = b.path("test/structs.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
-        .imports = &.{.{ .name = "c", .module = wm_c.createModule() }},
+        .imports = &.{.{ .name = "c", .module = wm_c }},
     });
     for ([_]LazyPath{ cx.gen.path(b, "src"), b.path("src"), cx.gen, cx.gen.path(b, "wraster"), b.path("WINGs") }) |dir| {
         structs_m.addIncludePath(dir);

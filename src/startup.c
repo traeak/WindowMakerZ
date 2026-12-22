@@ -24,12 +24,6 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <string.h>
-#include <errno.h>
-#include <signal.h>
-#include <sys/wait.h>
-#ifdef __FreeBSD__
-#include <sys/signal.h>
-#endif
 
 #include <X11/Xlib.h>
 #include <X11/Xresource.h>
@@ -70,16 +64,6 @@
 #endif
 
 #include "xutil.h"
-
-/* for SunOS */
-#ifndef SA_RESTART
-# define SA_RESTART 0
-#endif
-
-/* Just in case, for weirdo systems */
-#ifndef SA_NODEFER
-# define SA_NODEFER 0
-#endif
 
 /***** Local *****/
 static WScreen **wScreen = NULL;
@@ -130,95 +114,6 @@ static int handleXIO(Display * xio_dpy)
 	dpy = NULL;
 	Exit(0);
 	return 0;
-}
-
-/*
- *----------------------------------------------------------------------
- * handleExitSig--
- * 	User generated exit signal handler.
- *----------------------------------------------------------------------
- */
-static RETSIGTYPE handleExitSig(int sig)
-{
-	sigset_t sigs;
-
-	sigfillset(&sigs);
-	sigprocmask(SIG_BLOCK, &sigs, NULL);
-
-	if (sig == SIGUSR1) {
-		wwarning("got signal %i - restarting", sig);
-		SIG_WCHANGE_STATE(WSTATE_NEED_RESTART);
-	} else if (sig == SIGUSR2) {
-		wwarning("got signal %i - rereading defaults", sig);
-		SIG_WCHANGE_STATE(WSTATE_NEED_REREAD);
-	} else if (sig == SIGTERM || sig == SIGINT || sig == SIGHUP) {
-		wwarning("got signal %i - exiting...", sig);
-		SIG_WCHANGE_STATE(WSTATE_NEED_EXIT);
-	}
-
-	sigprocmask(SIG_UNBLOCK, &sigs, NULL);
-	DispatchEvent(NULL);	/* Dispatch events immediately. */
-}
-
-/* Dummy signal handler */
-static void dummyHandler(int sig)
-{
-	/* Parameter is not used, but tell the compiler that it is ok */
-	(void) sig;
-}
-
-/*
- *----------------------------------------------------------------------
- * handleSig--
- * 	general signal handler. Exits the program gently.
- *----------------------------------------------------------------------
- */
-static RETSIGTYPE handleSig(int sig)
-{
-	wfatal("got signal %i", sig);
-
-	/* Setting the signal behaviour back to default and then reraising the
-	 * signal is a cleaner way to make program exit and core dump than calling
-	 * abort(), since it correctly returns from the signal handler and sets
-	 * the flags accordingly. -Dan
-	 */
-	if (sig == SIGSEGV || sig == SIGFPE || sig == SIGBUS || sig == SIGILL || sig == SIGABRT) {
-		signal(sig, SIG_DFL);
-		kill(getpid(), sig);
-		return;
-	}
-
-	wAbort(0);
-}
-
-static RETSIGTYPE buryChild(int foo)
-{
-	pid_t pid;
-	int status;
-	int save_errno = errno;
-	sigset_t sigs;
-
-	/* Parameter not used, but tell the compiler that it is ok */
-	(void) foo;
-
-	sigfillset(&sigs);
-	/* Block signals so that NotifyDeadProcess() doesn't get fux0red */
-	sigprocmask(SIG_BLOCK, &sigs, NULL);
-
-	/* R.I.P. */
-	/* If 2 or more kids exit in a small time window, before this handler gets
-	 * the chance to get invoked, the SIGCHLD signals will be merged and only
-	 * one SIGCHLD signal will be sent to us. We use a while loop to get all
-	 * exited child status because we can't count on the number of SIGCHLD
-	 * signals to know exactly how many kids have exited. -Dan
-	 */
-	while ((pid = waitpid(-1, &status, WNOHANG)) > 0 || (pid < 0 && errno == EINTR)) {
-		NotifyDeadProcess(pid, WEXITSTATUS(status));
-	}
-
-	sigprocmask(SIG_UNBLOCK, &sigs, NULL);
-
-	errno = save_errno;
 }
 
 static void getOffendingModifiers(void)
@@ -410,7 +305,6 @@ static char *atomNames[] = {
  */
 void StartUp(Bool defaultScreenOnly)
 {
-	struct sigaction sig_action;
 	int i, j, max;
 	char **formats;
 	Atom atom[wlengthof(atomNames)];
@@ -509,57 +403,8 @@ void StartUp(Bool defaultScreenOnly)
 	wPreferences.cursor[WCUR_EMPTY] = XCreatePixmapCursor(dpy, cur, cur, &black, &black, 0, 0);
 	XFreePixmap(dpy, cur);
 
-	/* emergency exit... */
-	sig_action.sa_handler = handleSig;
-	sigemptyset(&sig_action.sa_mask);
-
-	sig_action.sa_flags = SA_RESTART;
-	sigaction(SIGQUIT, &sig_action, NULL);
-	/* instead of catching these, we let the default handler abort the
-	 * program. The new monitor process will take appropriate action
-	 * when it detects the crash.
-	 sigaction(SIGSEGV, &sig_action, NULL);
-	 sigaction(SIGBUS, &sig_action, NULL);
-	 sigaction(SIGFPE, &sig_action, NULL);
-	 sigaction(SIGABRT, &sig_action, NULL);
-	 */
-
-	sig_action.sa_handler = handleExitSig;
-
-	/* Here we set SA_RESTART for safety, because SIGUSR1 may not be handled
-	 * immediately. -Dan */
-	sig_action.sa_flags = SA_RESTART;
-	sigaction(SIGTERM, &sig_action, NULL);
-	sigaction(SIGINT, &sig_action, NULL);
-	sigaction(SIGHUP, &sig_action, NULL);
-	sigaction(SIGUSR1, &sig_action, NULL);
-	sigaction(SIGUSR2, &sig_action, NULL);
-
-	/* ignore dead pipe */
-	/* Because POSIX mandates that only signal with handlers are reset
-	 * across an exec*(), we do not want to propagate ignoring SIGPIPEs
-	 * to children. Hence the dummy handler.
-	 * Philippe Troin <phil@fifi.org>
-	 */
-	sig_action.sa_handler = &dummyHandler;
-	sig_action.sa_flags = SA_RESTART;
-	sigaction(SIGPIPE, &sig_action, NULL);
-
-	/* handle dead children */
-	sig_action.sa_handler = buryChild;
-	sig_action.sa_flags = SA_NOCLDSTOP | SA_RESTART;
-	sigaction(SIGCHLD, &sig_action, NULL);
-
-	/* Now we unblock all signals, that may have been blocked by the parent
-	 * who exec()-ed us. This can happen for example if Window Maker crashes
-	 * and restarts itself or another window manager from the signal handler.
-	 * In this case, the new process inherits the blocked signal mask and
-	 * will no longer react to that signal, until unblocked.
-	 * This is because the signal handler of the process who crashed (parent)
-	 * didn't return, and the signal remained blocked. -Dan
-	 */
-	sigfillset(&sig_action.sa_mask);
-	sigprocmask(SIG_UNBLOCK, &sig_action.sa_mask, NULL);
+	/* A crash is not handled here: the monitor process sees it and restarts us */
+	wLoopHandleSignals();
 
 	/* handle X shutdowns a such */
 	XSetIOErrorHandler(handleXIO);
@@ -734,12 +579,6 @@ void StartUp(Bool defaultScreenOnly)
 		wfatal(_("could not manage any screen"));
 		Exit(1);
 	}
-
-#ifndef HAVE_INOTIFY
-	/* setup defaults file polling */
-	if (!wPreferences.flags.noupdates)
-		WMAddTimerHandler(3000, wDefaultsCheckDomains, NULL);
-#endif
 
 }
 

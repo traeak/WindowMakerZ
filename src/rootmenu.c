@@ -627,7 +627,7 @@ static void constructMenu(WMenu * menu, WMenuEntry * entry)
 	char *cmd;
 	char *lpath = NULL;
 	int i, first = -1;
-	time_t last = 0;
+	long long last = 0;
 
 	separateCommand((char *)entry->clientdata, &path, &cmd);
 	if (path == NULL || *path == NULL || **path == 0) {
@@ -689,8 +689,8 @@ static void constructMenu(WMenu * menu, WMenuEntry * entry)
 				}
 
 				if (stat(path[i], &stat_buf) == 0) {
-					if (last < stat_buf.st_mtime)
-						last = stat_buf.st_mtime;
+					if (last < MTIME(stat_buf))
+						last = MTIME(stat_buf);
 					if (first < 0)
 						first = i;
 				} else {
@@ -723,7 +723,7 @@ static void constructMenu(WMenu * menu, WMenuEntry * entry)
 
 					submenu = readMenuFile(menu->frame->screen_ptr, path[first]);
 					if (submenu)
-						submenu->timestamp = stat_buf.st_mtime;
+						submenu->timestamp = MTIME(stat_buf);
 				} else {
 					submenu = NULL;
 				}
@@ -1505,7 +1505,7 @@ WMenu *configureMenu(WScreen *scr, WMPropList *definition)
 			return NULL;
 		}
 
-		if (!scr->root_menu || stat_buf.st_mtime > scr->root_menu->timestamp
+		if (!scr->root_menu || MTIME(stat_buf) > scr->root_menu->timestamp
 		    /* if the pointer in WMRootMenu has changed */
 		    || w_global.domain.root_menu->timestamp > scr->root_menu->timestamp) {
 			WMPropList *menu_from_file = NULL;
@@ -1525,7 +1525,7 @@ WMenu *configureMenu(WScreen *scr, WMPropList *definition)
 			}
 
 			if (menu)
-				menu->timestamp = WMAX(stat_buf.st_mtime, w_global.domain.root_menu->timestamp);
+				menu->timestamp = WMAX(MTIME(stat_buf), w_global.domain.root_menu->timestamp);
 		} else {
 			menu = NULL;
 		}
@@ -1631,7 +1631,7 @@ void wRootMenuReparse(WScreen *scr)
 
 	if (WMIsPLArray(definition)) {
 		if (!scr->root_menu ||
-		    w_global.domain.root_menu->timestamp > scr->root_menu->timestamp) {
+		    w_global.domain.root_menu->timestamp != scr->root_menu->timestamp) {
 			menu = configureMenu(scr, definition);
 			if (menu)
 				menu->timestamp = w_global.domain.root_menu->timestamp;
@@ -1704,7 +1704,7 @@ void OpenRootMenu(WScreen * scr, int x, int y, int keyboard)
 	 */
 	if (definition) {
 		if (WMIsPLArray(definition)) {
-			if (!scr->root_menu || w_global.domain.root_menu->timestamp > scr->root_menu->timestamp) {
+			if (!scr->root_menu || w_global.domain.root_menu->timestamp != scr->root_menu->timestamp) {
 				menu = configureMenu(scr, definition);
 				if (menu)
 					menu->timestamp = w_global.domain.root_menu->timestamp;

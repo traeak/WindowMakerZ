@@ -29,6 +29,7 @@
 #include "WindowMaker.h"
 #include "window.h"
 #include "client.h"
+#include "event.h"
 #include "main.h"
 #include "properties.h"
 #include "session.h"
@@ -61,12 +62,6 @@ void Shutdown(WShutdownMode mode)
 	case WSExitMode:
 		/* if there is no session manager, send SAVE_YOURSELF to
 		 * the clients */
-#ifdef HAVE_INOTIFY
-		if (w_global.inotify.fd_event_queue >= 0) {
-			close(w_global.inotify.fd_event_queue);
-			w_global.inotify.fd_event_queue = -1;
-		}
-#endif
 		for (i = 0; i < w_global.screen_count; i++) {
 			WScreen *scr;
 
@@ -84,7 +79,7 @@ void Shutdown(WShutdownMode mode)
 				wScreenDestroy(scr);
 			}
 		}
-		ExecExitScript();
+		wRunExitScript();
 		Exit(0);
 		break;
 
@@ -92,12 +87,6 @@ void Shutdown(WShutdownMode mode)
 		for (i = 0; i < w_global.screen_count; i++) {
 			WScreen *scr;
 
-#ifdef HAVE_INOTIFY
-			if (w_global.inotify.fd_event_queue >= 0) {
-				close(w_global.inotify.fd_event_queue);
-				w_global.inotify.fd_event_queue = -1;
-			}
-#endif
 			scr = wScreenWithNumber(i);
 			if (scr) {
 				if (scr->helper_pid)

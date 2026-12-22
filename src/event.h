@@ -29,13 +29,15 @@
 
 typedef void (WDeathHandler)(pid_t pid, unsigned int status, void *cdata);
 
-noreturn void EventLoop(void);
 void DispatchEvent(XEvent *event);
 void ProcessPendingEvents(void);
-WMagicNumber wAddDeathHandler(pid_t pid, WDeathHandler *callback, void *cdata);
 Bool IsDoubleClick(WScreen *scr, XEvent *event);
 
-/* called from the signal handler */
-void NotifyDeadProcess(pid_t pid, unsigned char status);
+/* ---[ loop.zig ]--- */
+noreturn void EventLoop(void);
+void wLoopHandleSignals(void);
+void wAddDeathHandler(pid_t pid, WDeathHandler *callback, void *cdata);
+void wRunInitScript(void);
+void wRunExitScript(void);
 
 #endif /* WMEVENT_H */

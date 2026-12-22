@@ -217,15 +217,14 @@ fn mod1Keycode() u8 {
 
 var main_win: c.xcb_window_t = 0;
 
+fn wmReady() bool {
+    var buf: [1]u32 = undefined;
+    const got = property(root, "_NET_SUPPORTING_WM_CHECK", &buf);
+    return got.len == 1 and firstIs(got[0], "_NET_SUPPORTING_WM_CHECK", got[0]);
+}
+
 fn testStartup() !void {
-    const Ready = struct {
-        fn ready() bool {
-            var buf: [1]u32 = undefined;
-            const got = property(root, "_NET_SUPPORTING_WM_CHECK", &buf);
-            return got.len == 1 and firstIs(got[0], "_NET_SUPPORTING_WM_CHECK", got[0]);
-        }
-    };
-    try waitFor("_NET_SUPPORTING_WM_CHECK is set", Ready.ready, .{});
+    try waitFor("_NET_SUPPORTING_WM_CHECK is set", wmReady, .{});
     try waitFor("both workspaces of WMState exist", firstIs, .{ root, "_NET_NUMBER_OF_DESKTOPS", 2 });
 }
 
@@ -261,16 +260,50 @@ fn testReload() !void {
         }
     };
     try waitFor("window has the default border", Border.is, .{1});
+    // The second change comes at once, and may be in the same second
+    try setBorder("5");
+    try waitFor("window has the new border", Border.is, .{5});
+    try setBorder("3");
+    try waitFor("window has the last border", Border.is, .{3});
+    // Signals must not keep it from noticing the next change
+    _ = c.kill(wm_pid, c.SIGUSR2);
+    sleepMs(100);
+    _ = c.kill(wm_pid, c.SIGUSR2);
+    try setBorder("2");
+    try waitFor("window has the border set after the signals", Border.is, .{2});
+    // Not behind the back of a drag, but right after it
+    const r = rect(main_win);
+    const key = mod1Keycode();
+    fakeInput(c.XCB_MOTION_NOTIFY, 0, r.x + 100, r.y + 100);
+    fakeInput(c.XCB_KEY_PRESS, key, 0, 0);
+    fakeInput(c.XCB_BUTTON_PRESS, 1, 0, 0);
+    fakeInput(c.XCB_MOTION_NOTIFY, 0, r.x + 120, r.y + 100);
+    try setBorder("4");
+    sleepMs(300);
+    try check(Border.is(2), "the border stays during a drag");
+    fakeInput(c.XCB_MOTION_NOTIFY, 0, r.x + 100, r.y + 100);
+    fakeInput(c.XCB_BUTTON_RELEASE, 1, 0, 0);
+    fakeInput(c.XCB_KEY_RELEASE, key, 0, 0);
+    try waitFor("window has the border set during the drag", Border.is, .{4});
+}
+
+fn setBorder(width: []const u8) !void {
     var buf: [Io.Dir.max_path_bytes]u8 = undefined;
     const wdwrite = try std.fmt.bufPrint(&buf, "{s}/wdwrite", .{std.fs.path.dirname(wmaker) orelse "."});
-    // Its time has to be later than the one wmaker knows, in whole seconds
-    sleepMs(1100);
-    var child = try std.process.spawn(io, .{ .argv = &.{ wdwrite, "WindowMaker", "FrameBorderWidth", "5" }, .environ_map = &env });
+    var child = try std.process.spawn(io, .{ .argv = &.{ wdwrite, "WindowMaker", "FrameBorderWidth", width }, .environ_map = &env });
     const term = try child.wait(io);
     try check(term == .exited and term.exited == 0, "wdwrite works");
-    // wmaker looks for changed files only after it gets an event from the server
-    setText(main_win, c.XCB_ATOM_WM_NAME, "changed");
-    try waitFor("window has the new border", Border.is, .{5});
+}
+
+/// The same process starts wmaker again. Nothing may happen to our windows.
+fn testRestart() !void {
+    // It may get the same window again, so that comparing them does not help
+    const marker: u32 = 1;
+    _ = c.xcb_change_property(conn, c.XCB_PROP_MODE_REPLACE, root, atom("_NET_SUPPORTING_WM_CHECK"), c.XCB_ATOM_WINDOW, 32, 1, &marker);
+    _ = c.xcb_flush(conn);
+    _ = c.kill(wm_pid, c.SIGUSR1);
+    try waitFor("window manager started again", wmReady, .{});
+    try waitFor("window is managed again", managed, .{main_win});
 }
 
 fn testConfigure() !void {
@@ -395,24 +428,41 @@ fn testClose() !void {
     try waitFor("closed window is forgotten", unmanaged, .{main_win});
 }
 
+/// Asks it to leave while it moves a window and has a lot to do.
 fn testExit() !void {
-    // handleExitSig() runs the whole shutdown inside the signal handler. When
-    // the signal interrupts Xlib waiting for a reply, that deadlocks. Until the
-    // event loop is ported and handles signals itself, let it become idle.
-    sleepMs(500);
-    _ = c.kill(wm_pid, c.SIGTERM);
+    const win = createWindow(200, 150);
+    _ = c.xcb_map_window(conn, win);
+    try waitFor("window is managed", managed, .{win});
+    var buf: [Io.Dir.max_path_bytes]u8 = undefined;
+    const state = try std.fmt.bufPrint(&buf, "{s}/.local/state/windowmaker/WMState.json", .{home});
+    Io.Dir.cwd().deleteFile(io, state) catch {};
+
+    const r = rect(win);
+    fakeInput(c.XCB_MOTION_NOTIFY, 0, r.x + 50, r.y + 50);
+    fakeInput(c.XCB_KEY_PRESS, mod1Keycode(), 0, 0);
+    fakeInput(c.XCB_BUTTON_PRESS, 1, 0, 0);
+    for (0..200) |i| {
+        _ = c.xcb_test_fake_input(conn, c.XCB_MOTION_NOTIFY, 0, c.XCB_CURRENT_TIME, root, @intCast(r.x + 50 + @as(i32, @intCast(i % 90))), @intCast(r.y + 60), 0);
+        setText(win, c.XCB_ATOM_WM_NAME, if (i % 2 == 0) "a" else "b");
+        if (i == 150) {
+            _ = c.xcb_flush(conn);
+            _ = c.kill(wm_pid, c.SIGTERM);
+        }
+    }
+    _ = c.xcb_flush(conn);
+
     var status: c_int = 0;
     var waited: i64 = 0;
-    while (waited < timeout_ms) : (waited += 20) {
-        if (c.waitpid(wm_pid, &status, c.WNOHANG) == wm_pid) {
-            wm_reaped = true;
-            // Low byte is the signal; the rest is the exit status
-            if (status != 0) std.debug.print("  wait status 0x{x}\n", .{status});
-            return check(status == 0, "exit status is 0");
-        }
+    while (c.waitpid(wm_pid, &status, c.WNOHANG) != wm_pid) : (waited += 20) {
+        if (waited >= timeout_ms) return check(false, "window manager exits on SIGTERM");
         sleepMs(20);
     }
-    return check(false, "window manager exits on SIGTERM");
+    wm_reaped = true;
+    // Low byte is the signal; the rest is the exit status
+    if (status != 0) std.debug.print("  wait status 0x{x}\n", .{status});
+    try check(status == 0, "exit status is 0");
+    try check(parent(win) == root and viewable(win, true), "it gave the window back");
+    try check(if (Io.Dir.cwd().access(io, state, .{})) true else |_| false, "it saved its state");
 }
 
 const tests = .{
@@ -429,6 +479,7 @@ const tests = .{
     .{ "workspaces", testWorkspaces },
     .{ "focus", testFocus },
     .{ "vanishing windows", testRaces },
+    .{ "restart", testRestart },
     .{ "close", testClose },
     .{ "exit", testExit },
 };

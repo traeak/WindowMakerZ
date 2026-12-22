@@ -1,0 +1,8 @@
+//! The parts of the window manager that are in Zig.
+
+/// Still in main.c.
+pub extern fn main(argc: c_int, argv: [*:null]?[*:0]u8) c_int;
+
+comptime {
+    _ = @import("loop.zig");
+}

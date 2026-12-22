@@ -249,12 +249,9 @@ enum {
 /* program states */
 typedef enum {
 	WSTATE_NORMAL		= 0,
-	WSTATE_NEED_EXIT	= 1,
-	WSTATE_NEED_RESTART	= 2,
 	WSTATE_EXITING		= 3,
 	WSTATE_RESTARTING	= 4,
-	WSTATE_MODAL		= 5,
-	WSTATE_NEED_REREAD	= 6
+	WSTATE_MODAL		= 5
 } wprog_state;
 
 
@@ -265,15 +262,6 @@ typedef enum {
 		if (w_global.program.state == WSTATE_NORMAL		\
 		    || (nstate) != WSTATE_MODAL)			\
 			w_global.program.state = (nstate);		\
-		if (w_global.program.signal_state != 0)			\
-			w_global.program.state = w_global.program.signal_state;	\
-}
-
-
-/* only call inside signal handlers, with signals blocked */
-#define SIG_WCHANGE_STATE(nstate) {\
-		w_global.program.signal_state = (nstate);	\
-		w_global.program.state = (nstate);		\
 }
 
 
@@ -521,7 +509,6 @@ extern struct wmaker_global_variables {
 	/* Tracking of the state of the program */
 	struct {
 		wprog_state state;
-		wprog_state signal_state;
 	} program;
 
 	/* locale to use. NULL==POSIX or C */
@@ -561,13 +548,6 @@ extern struct wmaker_global_variables {
 	 * it is mainly used to avoid re-opening another one at the same time
 	 */
 	Bool process_workspacemap_event;
-
-#ifdef HAVE_INOTIFY
-	struct {
-		int fd_event_queue;   /* Inotify's queue file descriptor */
-		int wd_defaults;   /* Watch Descriptor for the 'Defaults' configuration file */
-	} inotify;
-#endif
 
 	/* definition for X Atoms */
 	struct {

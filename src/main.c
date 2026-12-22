@@ -19,10 +19,6 @@
 
 #include "wconfig.h"
 
-#ifdef HAVE_INOTIFY
-#include <sys/inotify.h>
-#endif
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -484,63 +480,6 @@ static void check_defaults(void)
 	wfree(path);
 }
 
-#ifdef HAVE_INOTIFY
-/*
- * Add watch here, used to notify if configuration
- * files have changed, using linux kernel inotify mechanism
- */
-
-static void inotifyWatchConfig(void)
-{
-	const char *watchPath;
-
-	w_global.inotify.fd_event_queue = inotify_init();	/* Initialise an inotify instance */
-	if (w_global.inotify.fd_event_queue < 0) {
-		wwarning(_("could not initialise an inotify instance."
-			   " Changes to the defaults database will require"
-			   " a restart to take effect. Check your kernel!"));
-	} else {
-		watchPath = wuserconfigpath();
-		/* Add the watch; really we are only looking for modify events
-		 * but we might want more in the future so check all events for now.
-		 * The individual events are checked for in event.c.
-		 */
-		w_global.inotify.wd_defaults = inotify_add_watch(w_global.inotify.fd_event_queue, watchPath, IN_ALL_EVENTS);
-		if (w_global.inotify.wd_defaults < 0) {
-			wwarning(_("could not add an inotify watch on path %s."
-				   " Changes to the defaults database will require"
-				   " a restart to take effect."), watchPath);
-			close(w_global.inotify.fd_event_queue);
-			w_global.inotify.fd_event_queue = -1;
-		}
-	}
-}
-#endif /* HAVE_INOTIFY */
-
-static void execInitScript(void)
-{
-	char *file = wfindfile(DEF_CONFIG_PATHS, DEF_INIT_SCRIPT);
-
-	if (file) {
-		if (system(file) != 0)
-			werror(_("%s:could not execute initialization script"), file);
-
-		wfree(file);
-	}
-}
-
-void ExecExitScript(void)
-{
-	char *file = wfindfile(DEF_CONFIG_PATHS, DEF_EXIT_SCRIPT);
-
-	if (file) {
-		if (system(file) != 0)
-			werror(_("%s:could not execute exit script"), file);
-
-		wfree(file);
-	}
-}
-
 int main(int argc, char **argv)
 {
 	int i_am_the_monitor, i, len;
@@ -548,7 +487,6 @@ int main(int argc, char **argv)
 
 	memset(&w_global, 0, sizeof(w_global));
 	w_global.program.state = WSTATE_NORMAL;
-	w_global.program.signal_state = WSTATE_NORMAL;
 	w_global.timestamp.last_event = CurrentTime;
 	w_global.timestamp.focus_change = CurrentTime;
 	w_global.ignore_workspace_change = False;
@@ -805,10 +743,7 @@ static int real_main(int argc, char **argv)
 	if (w_global.screen_count == 1)
 		multiHead = False;
 
-	execInitScript();
-#ifdef HAVE_INOTIFY
-	inotifyWatchConfig();
-#endif
+	wRunInitScript();
 	EventLoop();
 	return -1;
 }

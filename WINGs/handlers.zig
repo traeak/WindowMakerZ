@@ -141,11 +141,44 @@ export fn W_CheckIdleHandlers() c_int {
     return @intFromBool(idle_handlers.items.len > 0);
 }
 
+const InputCallback = fn (fd: c_int) callconv(.c) void;
+const Input = struct { fd: c_int, callback: *const InputCallback };
+/// Besides the connection to the X server.
+const max_inputs = 4;
+var inputs_buffer: [max_inputs]Input = undefined;
+var inputs: std.ArrayList(Input) = .initBuffer(&inputs_buffer);
+
+/// The callback has to read what is there, or the wait does not wait any more.
+export fn W_AddInputHandler(fd: c_int, callback: *const InputCallback) void {
+    inputs.appendAssumeCapacity(.{ .fd = fd, .callback = callback });
+}
+
+export fn W_DeleteInputHandler(fd: c_int) void {
+    for (inputs.items, 0..) |input, i| if (input.fd == fd) {
+        _ = inputs.orderedRemove(i);
+        return;
+    };
+}
+
 /// Returns if there is something to read. Otherwise it waits for that, until
-/// it is time for the next timer or a signal comes.
+/// it is time for the next timer, a signal comes or an input handler was called.
 export fn W_WaitForInput(wait: c_int, fd: c_int) c_int {
-    var fds = [_]std.c.pollfd{.{ .fd = fd, .events = std.c.POLL.IN, .revents = 0 }};
-    return @intFromBool(std.c.poll(&fds, fds.len, if (wait != 0) timeout() else 0) > 0);
+    const POLL = std.c.POLL;
+    var fds: [1 + max_inputs]std.c.pollfd = undefined;
+    const n = 1 + inputs.items.len;
+    fds[0] = .{ .fd = fd, .events = POLL.IN, .revents = 0 };
+    for (fds[1..n], inputs.items) |*entry, input| entry.* = .{ .fd = input.fd, .events = POLL.IN, .revents = 0 };
+
+    if (std.c.poll(&fds, @intCast(n), if (wait != 0) timeout() else 0) <= 0) return 0;
+    for (fds[1..n]) |entry| {
+        if (entry.revents == 0) continue;
+        // An earlier callback may have deleted it
+        for (inputs.items) |input| if (input.fd == entry.fd) {
+            input.callback(input.fd);
+            break;
+        };
+    }
+    return @intFromBool(fds[0].revents != 0);
 }
 
 const testing = std.testing;

@@ -1033,7 +1033,7 @@ WDDomain *wDefaultsInitDomain(const char *domain, Bool requireDictionary)
 				db->dictionary = NULL;
 				wwarning(_("Domain %s (%s) of defaults database is corrupted!"), domain, db->path);
 			}
-			db->timestamp = stbuf.st_mtime;
+			db->timestamp = MTIME(stbuf);
 		} else {
 			wwarning(_("could not load domain %s from user defaults database"), domain);
 		}
@@ -1047,12 +1047,8 @@ WDDomain *wDefaultsInitDomain(const char *domain, Bool requireDictionary)
 		WMMergePLDictionaries(shared_dict, db->dictionary, True);
 		WMReleasePropList(db->dictionary);
 		db->dictionary = shared_dict;
-		if (stbuf.st_mtime > db->timestamp)
-			db->timestamp = stbuf.st_mtime;
 	} else if (!db->dictionary) {
 		db->dictionary = shared_dict;
-		if (stbuf.st_mtime > db->timestamp)
-			db->timestamp = stbuf.st_mtime;
 	}
 
 	return db;
@@ -1086,6 +1082,11 @@ void wReadStaticDefaults(WMPropList * dict)
 	}
 }
 
+static Bool fileChanged(WDDomain *db, struct stat *stbuf)
+{
+	return stat(db->path, stbuf) >= 0 && db->timestamp != MTIME(*stbuf);
+}
+
 void wDefaultsCheckDomains(void* arg)
 {
 	WScreen *scr;
@@ -1097,8 +1098,8 @@ void wDefaultsCheckDomains(void* arg)
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) arg;
 
-	if (stat(w_global.domain.wmaker->path, &stbuf) >= 0 && w_global.domain.wmaker->timestamp < stbuf.st_mtime) {
-		w_global.domain.wmaker->timestamp = stbuf.st_mtime;
+	if (fileChanged(w_global.domain.wmaker, &stbuf)) {
+		w_global.domain.wmaker->timestamp = MTIME(stbuf);
 
 		/* Global dictionary */
 		shared_dict = readGlobalDomain("WindowMaker", True);
@@ -1140,7 +1141,7 @@ void wDefaultsCheckDomains(void* arg)
 
 	}
 
-	if (stat(w_global.domain.window_attr->path, &stbuf) >= 0 && w_global.domain.window_attr->timestamp < stbuf.st_mtime) {
+	if (fileChanged(w_global.domain.window_attr, &stbuf)) {
 		/* global dictionary */
 		shared_dict = readGlobalDomain("WMWindowAttributes", True);
 		/* user dictionary */
@@ -1179,12 +1180,12 @@ void wDefaultsCheckDomains(void* arg)
 			wwarning(_("could not load domain %s from user defaults database"), "WMWindowAttributes");
 		}
 
-		w_global.domain.window_attr->timestamp = stbuf.st_mtime;
+		w_global.domain.window_attr->timestamp = MTIME(stbuf);
 		if (shared_dict)
 			WMReleasePropList(shared_dict);
 	}
 
-	if (stat(w_global.domain.root_menu->path, &stbuf) >= 0 && w_global.domain.root_menu->timestamp < stbuf.st_mtime) {
+	if (fileChanged(w_global.domain.root_menu, &stbuf)) {
 		dict = WMReadPropListFromFile(w_global.domain.root_menu->path);
 		if (dict) {
 			if (!WMIsPLArray(dict) && !WMIsPLString(dict)) {
@@ -1202,7 +1203,7 @@ void wDefaultsCheckDomains(void* arg)
 		} else {
 			wwarning(_("could not load domain %s from user defaults database"), "WMRootMenu");
 		}
-		w_global.domain.root_menu->timestamp = stbuf.st_mtime;
+		w_global.domain.root_menu->timestamp = MTIME(stbuf);
 
 		/* Rebuild the root menu (without mapping) so that shortcuts take effect immediately. */
 		for (i = 0; i < w_global.screen_count; i++) {
@@ -1211,10 +1212,6 @@ void wDefaultsCheckDomains(void* arg)
 				wRootMenuReparse(s);
 		}
 	}
-#ifndef HAVE_INOTIFY
-	if (!arg)
-		WMAddTimerHandler(DEFAULTS_CHECK_INTERVAL, wDefaultsCheckDomains, arg);
-#endif
 }
 
 void wReadDefaults(WScreen * scr, WMPropList * new_dict)

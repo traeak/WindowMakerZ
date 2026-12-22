@@ -15,3 +15,8 @@
 #include "session.h"
 #include "workspace.h"
 #include "actions.h"
+#include "defaults.h"
+#include "event.h"
+#include "keytree.h"
+#include "main.h"
+#include "shutdown.h"

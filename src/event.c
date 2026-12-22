@@ -21,11 +21,6 @@
 
 #include "wconfig.h"
 
-#ifdef HAVE_INOTIFY
-#include <sys/select.h>
-#include <sys/inotify.h>
-#endif
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -100,12 +95,8 @@ static void handleKeyPress(XEvent *event);
 static void handleFocusIn(XEvent *event);
 static void handleMotionNotify(XEvent *event);
 static void handleVisibilityNotify(XEvent *event);
-#ifdef HAVE_INOTIFY
-static void handle_inotify_events(void);
-#endif
 static void handle_selection_request(XSelectionRequestEvent *event);
 static void handle_selection_clear(XSelectionClearEvent *event);
-static void wdelete_death_handler(WMagicNumber id);
 
 
 #ifdef USE_XSHAPE
@@ -116,88 +107,8 @@ static void handleShapeNotify(XEvent *event);
 static void handleXkbIndicatorStateNotify(XkbEvent *event);
 #endif
 
-/* real dead process handler */
-static void handleDeadProcess(void);
-
-typedef struct DeadProcesses {
-	pid_t pid;
-	unsigned char exit_status;
-} DeadProcesses;
-
-/* stack of dead processes */
-static DeadProcesses deadProcesses[MAX_DEAD_PROCESSES];
-static int deadProcessPtr = 0;
-
-typedef struct DeathHandler {
-	WDeathHandler *callback;
-	pid_t pid;
-	void *client_data;
-} DeathHandler;
-
-static WMArray *deathHandlers = NULL;
-
-WMagicNumber wAddDeathHandler(pid_t pid, WDeathHandler * callback, void *cdata)
-{
-	DeathHandler *handler;
-
-	handler = malloc(sizeof(DeathHandler));
-	if (!handler)
-		return 0;
-
-	handler->pid = pid;
-	handler->callback = callback;
-	handler->client_data = cdata;
-
-	if (!deathHandlers)
-		deathHandlers = WMCreateArrayWithDestructor(8, free);
-
-	WMAddToArray(deathHandlers, handler);
-
-	return handler;
-}
-
-static void wdelete_death_handler(WMagicNumber id)
-{
-	DeathHandler *handler = (DeathHandler *) id;
-
-	if (!handler || !deathHandlers)
-		return;
-
-	/* array destructor will call free(handler) */
-	WMRemoveFromArray(deathHandlers, handler);
-}
-
 void DispatchEvent(XEvent * event)
 {
-	if (deathHandlers)
-		handleDeadProcess();
-
-	if (WCHECK_STATE(WSTATE_NEED_EXIT)) {
-		WCHANGE_STATE(WSTATE_EXITING);
-		/* received SIGTERM */
-		/*
-		 * WMHandleEvent() can't be called from anything
-		 * executed inside here, or we can get in a infinite
-		 * recursive loop.
-		 */
-		Shutdown(WSExitMode);
-
-	} else if (WCHECK_STATE(WSTATE_NEED_RESTART)) {
-		WCHANGE_STATE(WSTATE_RESTARTING);
-
-		Shutdown(WSRestartPreparationMode);
-		/* received SIGHUP */
-		Restart(NULL, True);
-	} else if (WCHECK_STATE(WSTATE_NEED_REREAD)) {
-		WCHANGE_STATE(WSTATE_NORMAL);
-		wDefaultsCheckDomains(NULL);
-	}
-
-	/* for the case that all that is wanted to be dispatched is
-	 * the stuff above */
-	if (!event)
-		return;
-
 	saveTimestamp(event);
 	switch (event->type) {
 	case MapRequest:
@@ -286,162 +197,6 @@ void DispatchEvent(XEvent * event)
 	}
 }
 
-#ifdef HAVE_INOTIFY
-/*
- *----------------------------------------------------------------------
- * handle_inotify_events-
- * 	Check for inotify events
- *
- * Returns:
- * 	After reading events for the given file descriptor (fd) and
- *     watch descriptor (wd)
- *
- * Side effects:
- * 	Calls wDefaultsCheckDomains if config database is updated
- *----------------------------------------------------------------------
- */
-static void handle_inotify_events(void)
-{
-	ssize_t eventQLength;
-	size_t i = 0;
-	/* Make room for at lease 5 simultaneous events, with path + filenames */
-	char buff[ (sizeof(struct inotify_event) + NAME_MAX + 1) * 5 ];
-	/* Check config only once per read of the event queue */
-	int oneShotFlag = 0;
-
-	/*
-	 * Read off the queued events
-	 * queue overflow is not checked (IN_Q_OVERFLOW). In practise this should
-	 * not occur; the block is on Xevents, but a config file change will normally
-	 * occur as a result of an Xevent - so the event queue should never have more than
-	 * a few entries before a read().
-	 */
-	eventQLength = read(w_global.inotify.fd_event_queue,
-	                    buff, sizeof(buff) );
-
-	if (eventQLength < 0) {
-		wwarning(_("read problem when trying to get INotify event: %s"), strerror(errno));
-		return;
-	}
-
-	/* check what events occurred */
-	/* Should really check wd here too, but for now we only have one watch! */
-	while (i < eventQLength) {
-		struct inotify_event *pevent = (struct inotify_event *)&buff[i];
-
-		/*
-		 * see inotify.h for event types.
-		 */
-		if (pevent->mask & IN_DELETE_SELF) {
-			wwarning(_("the defaults database has been deleted!"
-				   " Restart Window Maker to create the database" " with the default settings"));
-
-			if (w_global.inotify.fd_event_queue >= 0) {
-				close(w_global.inotify.fd_event_queue);
-				w_global.inotify.fd_event_queue = -1;
-			}
-		}
-		if (pevent->mask & IN_UNMOUNT) {
-			wwarning(_("the unit containing the defaults database has"
-				   " been unmounted. Setting --static mode." " Any changes will not be saved."));
-
-			if (w_global.inotify.fd_event_queue >= 0) {
-				close(w_global.inotify.fd_event_queue);
-				w_global.inotify.fd_event_queue = -1;
-			}
-
-			wPreferences.flags.noupdates = 1;
-		}
-		/* Only react when a known config file inside the directory is affected */
-		if (pevent->len > 0) {
-			char *fname = pevent->name;
-			const char *allowed[] = { "WMRootMenu.json", "WMWindowAttributes.json",
-						  "WindowMaker.json", "WMGLOBAL.json", NULL };
-			int i, matched = 0;
-
-			for (i = 0; allowed[i]; i++) {
-				if (strcmp(fname, allowed[i]) == 0) {
-					matched = 1;
-					break;
-				}
-			}
-
-			if (matched) {
-				/* react to events that indicate a file was created/moved/written */
-				if ((pevent->mask & (IN_MODIFY | IN_CLOSE_WRITE | IN_MOVED_TO | IN_CREATE)) && oneShotFlag == 0) {
-					wwarning(_("Inotify: Reading config files in defaults database."));
-					wDefaultsCheckDomains(NULL);
-					oneShotFlag = 1;
-				}
-			}
-		}
-
-		/* move to next event in the buffer */
-		i += sizeof(struct inotify_event) + pevent->len;
-	}
-
-	for (i = 0; i < w_global.screen_count; i++) {
-		WScreen *scr = wScreenWithNumber(i);
-		if (scr)
-			wKeyTreeRebuild(scr);
-	}
-}
-#endif /* HAVE_INOTIFY */
-
-/*
- *----------------------------------------------------------------------
- * EventLoop-
- * 	Processes X and internal events indefinitely.
- *
- * Returns:
- * 	Never returns
- *
- * Side effects:
- * 	The LastTimestamp global variable is updated.
- *      Calls inotifyGetEvents if defaults database changes.
- *----------------------------------------------------------------------
- */
-noreturn void EventLoop(void)
-{
-	XEvent event;
-#ifdef HAVE_INOTIFY
-	struct timeval time;
-	fd_set rfds;
-	int retVal = 0;
-
-	if (w_global.inotify.fd_event_queue < 0 || w_global.inotify.wd_defaults < 0)
-		retVal = -1;
-#endif
-
-	for (;;) {
-
-		WMNextEvent(dpy, &event);	/* Blocks here */
-		WMHandleEvent(&event);
-#ifdef HAVE_INOTIFY
-		if (retVal != -1) {
-			time.tv_sec = 0;
-			time.tv_usec = 0;
-			FD_ZERO(&rfds);
-			FD_SET(w_global.inotify.fd_event_queue, &rfds);
-
-			/* check for available read data from inotify - don't block! */
-			retVal = select(w_global.inotify.fd_event_queue + 1, &rfds, NULL, NULL, &time);
-
-			if (retVal < 0) {	/* an error has occurred */
-				wwarning(_("select failed. The inotify instance will be closed."
-					   " Changes to the defaults database will require"
-					   " a restart to take effect."));
-				close(w_global.inotify.fd_event_queue);
-				w_global.inotify.fd_event_queue = -1;
-				continue;
-			}
-			if (FD_ISSET(w_global.inotify.fd_event_queue, &rfds))
-				handle_inotify_events();
-		}
-#endif
-	}
-}
-
 /*
  *----------------------------------------------------------------------
  * ProcessPendingEvents --
@@ -488,51 +243,6 @@ Bool IsDoubleClick(WScreen * scr, XEvent * event)
 		return True;
 	}
 	return False;
-}
-
-void NotifyDeadProcess(pid_t pid, unsigned char status)
-{
-	if (deadProcessPtr >= MAX_DEAD_PROCESSES - 1) {
-		wwarning("stack overflow: too many dead processes");
-		return;
-	}
-	/* stack the process to be handled later,
-	 * as this is called from the signal handler */
-	deadProcesses[deadProcessPtr].pid = pid;
-	deadProcesses[deadProcessPtr].exit_status = status;
-	deadProcessPtr++;
-}
-
-static void handleDeadProcess(void)
-{
-	DeathHandler *tmp;
-	int i;
-
-	for (i = 0; i < deadProcessPtr; i++) {
-		wWindowDeleteSavedStatesForPID(deadProcesses[i].pid);
-	}
-
-	if (!deathHandlers) {
-		deadProcessPtr = 0;
-		return;
-	}
-
-	/* get the pids on the queue and call handlers */
-	while (deadProcessPtr > 0) {
-		deadProcessPtr--;
-
-		for (i = WMGetArrayItemCount(deathHandlers) - 1; i >= 0; i--) {
-			tmp = WMGetFromArray(deathHandlers, i);
-			if (!tmp)
-				continue;
-
-			if (tmp->pid == deadProcesses[deadProcessPtr].pid) {
-				(*tmp->callback) (tmp->pid,
-						  deadProcesses[deadProcessPtr].exit_status, tmp->client_data);
-				wdelete_death_handler(tmp);
-			}
-		}
-	}
 }
 
 static void saveTimestamp(XEvent * event)

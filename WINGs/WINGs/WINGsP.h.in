@@ -368,8 +368,13 @@ Bool W_CheckIdleHandlers(void);
 
 void W_CheckTimerHandlers(void);
 
-/* Also returns when it is time for a timer, or if a signal comes */
+/* Also returns when it is time for a timer, a signal comes or an input handler
+ * was called */
 Bool W_WaitForInput(Bool wait, int fd);
+
+void W_AddInputHandler(int fd, void (*callback)(int fd));
+
+void W_DeleteInputHandler(int fd);
 
 
 /* ---[ selection.c ]----------------------------------------------------- */
