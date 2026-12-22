@@ -27,7 +27,7 @@ pub fn exhausted() noreturn {
 }
 
 /// The memory is filled with zeros.
-export fn wmalloc(size: usize) *anyopaque {
+pub export fn wmalloc(size: usize) *anyopaque {
     return std.c.calloc(1, @max(size, 1)) orelse exhausted();
 }
 
@@ -40,7 +40,7 @@ export fn wrealloc(old: ?*anyopaque, size: usize) ?*anyopaque {
     return std.c.realloc(old, size) orelse exhausted();
 }
 
-export fn wfree(memory: ?*anyopaque) void {
+pub export fn wfree(memory: ?*anyopaque) void {
     std.c.free(memory);
 }
 

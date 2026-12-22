@@ -12,7 +12,7 @@ const oom = common.oom;
 const tr = common.tr;
 
 const WMGetApplicationName = @import("application.zig").WMGetApplicationName;
-extern fn WMPostNotificationName(name: [*:0]const u8, object: ?*anyopaque, data: ?*anyopaque) void;
+const WMPostNotificationName = @import("notification.zig").WMPostNotificationName;
 extern "c" fn atexit(function: *const fn () callconv(.c) void) c_int;
 
 export var WMUserDefaultsDidChangeNotification: [*:0]const u8 = "WMUserDefaultsDidChangeNotification";

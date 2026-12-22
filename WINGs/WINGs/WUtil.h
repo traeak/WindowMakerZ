@@ -94,23 +94,7 @@ extern "C" {
 #endif /* __cplusplus */
 
 
-typedef enum {
-    WMPostWhenIdle = 1,
-    WMPostASAP = 2,
-    WMPostNow = 3
-} WMPostingStyle;
-
-
-typedef enum {
-    WNCNone = 0,
-    WNCOnName = 1,
-    WNCOnSender = 2
-} WMNotificationCoalescing;
-
-
-
 enum {
-    WBNotFound = INT_MIN, /* element was not found in WMBag   */
     WANotFound = -1       /* element was not found in WMArray */
 };
 
@@ -122,9 +106,6 @@ typedef struct W_TreeNode WMTreeNode;
 typedef struct W_HashTable WMHashTable;
 typedef struct W_UserDefaults WMUserDefaults;
 typedef struct W_Notification WMNotification;
-typedef struct W_NotificationQueue WMNotificationQueue;
-typedef struct W_Host WMHost;
-typedef struct W_Connection WMConnection;
 typedef struct W_PropList WMPropList;
 
 
@@ -134,8 +115,6 @@ typedef void *WMHandlerID;
 
 typedef void WMCallback(void *data);
 
-typedef void WMInputProc(int fd, int mask, void *clientData);
-
 
 
 typedef int WMCompareDataProc(const void *item1, const void *item2);
@@ -143,7 +122,7 @@ typedef void WMTreeWalkProc(WMTreeNode *aNode, void *data);
 
 typedef void WMFreeDataProc(void *data);
 
-/* Used by WMBag or WMArray for matching data */
+/* Used by WMArray for matching data */
 typedef int WMMatchDataProc(const void *item, const void *cdata);
 
 
@@ -298,9 +277,9 @@ char* wtrimspace(const char *s);
 
 void wusleep(unsigned int usec);
 
-/* ---[ WINGs/handlers.c ]------------------------------------------------ */
+/* ---[ WINGs/handlers.zig ]---------------------------------------------- */
 
-/* Event handlers: timer, idle, input */
+/* Event handlers: timer, idle */
 
 WMHandlerID WMAddTimerHandler(int milliseconds, WMCallback *callback,
                               void *cdata);
@@ -315,19 +294,6 @@ void WMDeleteTimerHandler(WMHandlerID handlerID);
 WMHandlerID WMAddIdleHandler(WMCallback *callback, void *cdata);
 
 void WMDeleteIdleHandler(WMHandlerID handlerID);
-
-WMHandlerID WMAddInputHandler(int fd, int condition, WMInputProc *proc,
-                              void *clientData);
-
-void WMDeleteInputHandler(WMHandlerID handlerID);
-
-
-/* This function is used _only_ if you create a non-GUI program.
- * For GUI based programs use WMNextEvent()/WMHandleEvent() instead.
- * This function will handle all input/timer/idle events, then return.
- */
-
-void WHandleEvents(void);
 
 /* ---[ WINGs/hashtable.zig ]--------------------------------------------- */
 
@@ -457,107 +423,44 @@ void* WMArrayPrevious(WMArray *array, WMArrayIterator *iter);
     for (var = WMArrayLast(array, &(i)); (i) != WANotFound; \
     var = WMArrayPrevious(array, &(i)))
 
-/* ---[ WINGs/bagtree.c ]------------------------------------------------- */
+/* ---[ WINGs/bag.zig ]--------------------------------------------------- */
 
 /*
- * Tree bags use a red-black tree for storage.
- * Item indexes may be any integer number.
- *
- * Pros:
- * O(lg n) insertion/deletion/search
- * Good for large numbers of elements with sparse indexes
- *
- * Cons:
- * O(lg n) insertion/deletion/search
- * Slow for storing small numbers of elements
+ * A list of pointers that is sorted by their indexes. An index may be any
+ * number, and there may be holes.
  */
 
-#define WMCreateBag(size) WMCreateTreeBag()
-
-#define WMCreateBagWithDestructor(size, d) WMCreateTreeBagWithDestructor(d)
-
-WMBag* WMCreateTreeBag(void);
-
-WMBag* WMCreateTreeBagWithDestructor(WMFreeDataProc *destructor);
-
-int WMGetBagItemCount(WMBag *bag);
-
-void WMAppendBag(WMBag *bag, WMBag *other);
-
-void WMPutInBag(WMBag *bag, void *item);
-
-/* insert will increment the index of elements after it by 1 */
-void WMInsertInBag(WMBag *bag, int index, void *item);
-
-/* erase will remove the element from the bag,
- * but will keep the index of the other elements unchanged */
-int WMEraseFromBag(WMBag *bag, int index);
-
-/* delete and remove will remove the elements and cause the elements
- * after them to decrement their indexes by 1 */
-int WMDeleteFromBag(WMBag *bag, int index);
-
-int WMRemoveFromBag(WMBag *bag, void *item);
-
-void* WMGetFromBag(WMBag *bag, int index);
-
-void* WMReplaceInBag(WMBag *bag, int index, void *item);
-
-#define WMSetInBag(bag, index, item) WMReplaceInBag(bag, index, item)
-
-/* comparer must return:
- * < 0 if a < b
- * > 0 if a > b
- * = 0 if a = b
- */
-void WMSortBag(WMBag *bag, WMCompareDataProc *comparer);
-
-void WMEmptyBag(WMBag *bag);
+WMBag* WMCreateBag(void);
 
 void WMFreeBag(WMBag *bag);
 
-void WMMapBag(WMBag *bag, void (*function)(void*, void*), void *data);
+void WMEmptyBag(WMBag *bag);
 
-int WMGetFirstInBag(WMBag *bag, void *item);
+/* NULL if there is nothing */
+void* WMGetFromBag(WMBag *bag, int index);
 
-int WMCountInBag(WMBag *bag, void *item);
+/* Replaces what is there. NULL removes it */
+void WMSetInBag(WMBag *bag, int index, void *item);
 
-int WMFindInBag(WMBag *bag, WMMatchDataProc *match, void *cdata);
-
+/* The following functions assume that no items are added or removed between
+ * the calls. The iterator is NULL at the end */
 void* WMBagFirst(WMBag *bag, WMBagIterator *ptr);
 
 void* WMBagLast(WMBag *bag, WMBagIterator *ptr);
 
-/* The following 4 functions assume that the bag doesn't change between calls */
 void* WMBagNext(WMBag *bag, WMBagIterator *ptr);
 
 void* WMBagPrevious(WMBag *bag, WMBagIterator *ptr);
 
 void* WMBagIteratorAtIndex(WMBag *bag, int index, WMBagIterator *ptr);
 
-int WMBagIndexForIterator(WMBag *bag, WMBagIterator ptr);
-
-
-/* The following 2 macros assume that the bag doesn't change in the for loop */
-#define WM_ITERATE_BAG(bag, var, i) \
-    for (var = WMBagFirst(bag, &(i)); (i) != NULL; \
-    var = WMBagNext(bag, &(i)))
-
+/* From the last one to the first */
 #define WM_ETARETI_BAG(bag, var, i) \
     for (var = WMBagLast(bag, &(i)); (i) != NULL; \
     var = WMBagPrevious(bag, &(i)))
 
 
-
-/* ---[ WINGs/data.c ]---------------------------------------------------- */
-
-/* WMData handling */
-
-/* Creating/destroying data */
-
-WMData* WMCreateDataWithCapacity(unsigned capacity);
-
-WMData* WMCreateDataWithLength(unsigned length);
+/* ---[ WINGs/data.zig ]-------------------------------------------------- */
 
 WMData* WMCreateDataWithBytes(const void *bytes, unsigned length);
 
@@ -566,115 +469,47 @@ WMData* WMCreateDataWithBytes(const void *bytes, unsigned length);
 WMData* WMCreateDataWithBytesNoCopy(void *bytes, unsigned length,
                                     WMFreeDataProc *destructor);
 
-WMData* WMCreateDataWithData(WMData *aData);
-
 WMData* WMRetainData(WMData *aData);
 
 void WMReleaseData(WMData *aData);
 
-/* Adjusting capacity */
-
-void WMSetDataCapacity(WMData *aData, unsigned capacity);
-
-void WMSetDataLength(WMData *aData, unsigned length);
-
-void WMIncreaseDataLengthBy(WMData *aData, unsigned extraLength);
-
-/* Accessing data */
-
 const void* WMDataBytes(WMData *aData);
 
-void WMGetDataBytes(WMData *aData, void *buffer);
-
-void WMGetDataBytesWithLength(WMData *aData, void *buffer, unsigned length);
-
-void WMGetDataBytesWithRange(WMData *aData, void *buffer, WMRange aRange);
-
-WMData* WMGetSubdataWithRange(WMData *aData, WMRange aRange);
-
-/* Testing data */
-
-Bool WMIsDataEqualToData(WMData *aData, WMData *anotherData);
-
 unsigned WMGetDataLength(WMData *aData);
-
-/* Adding data */
-
-void WMAppendDataBytes(WMData *aData, const void *bytes, unsigned length);
-
-void WMAppendData(WMData *aData, WMData *anotherData);
-
-/* Modifying data */
-
-void WMReplaceDataBytesInRange(WMData *aData, WMRange aRange, const void *bytes);
-
-void WMResetDataBytesInRange(WMData *aData, WMRange aRange);
-
-void WMSetData(WMData *aData, WMData *anotherData);
-
 
 void WMSetDataFormat(WMData *aData, unsigned format);
 
 unsigned WMGetDataFormat(WMData *aData);
-/* Storing data */
 
-/* ---[ WINGs/tree.c ]---------------------------------------------------- */
-
-/* Generic Tree and TreeNode */
+/* ---[ WINGs/tree.zig ]-------------------------------------------------- */
 
 WMTreeNode* WMCreateTreeNode(void *data);
 
-WMTreeNode* WMCreateTreeNodeWithDestructor(void *data, WMFreeDataProc *destructor);
+/* Both add it as the last one and return its node */
+WMTreeNode* WMAddItemToTree(WMTreeNode *parent, void *item);
 
-WMTreeNode* WMInsertItemInTree(WMTreeNode *parent, int index, void *item);
-
-#define WMAddItemToTree(parent, item)  WMInsertItemInTree(parent, -1, item)
-
-WMTreeNode* WMInsertNodeInTree(WMTreeNode *parent, int index, WMTreeNode *aNode);
-
-#define WMAddNodeToTree(parent, aNode)  WMInsertNodeInTree(parent, -1, aNode)
-
-void WMDestroyTreeNode(WMTreeNode *aNode);
-
-void WMDeleteLeafForTreeNode(WMTreeNode *aNode, int index);
-
-void WMRemoveLeafForTreeNode(WMTreeNode *aNode, void *leaf);
-
-void* WMReplaceDataForTreeNode(WMTreeNode *aNode, void *newData);
+WMTreeNode* WMAddNodeToTree(WMTreeNode *parent, WMTreeNode *aNode);
 
 void* WMGetDataForTreeNode(WMTreeNode *aNode);
 
 int WMGetTreeNodeDepth(WMTreeNode *aNode);
 
-WMTreeNode* WMGetParentForTreeNode(WMTreeNode *aNode);
-
-/* Sort only the leaves of the passed node */
-void WMSortLeavesForTreeNode(WMTreeNode *aNode, WMCompareDataProc *comparer);
-
 /* Sort all tree recursively starting from the passed node */
 void WMSortTree(WMTreeNode *aNode, WMCompareDataProc *comparer);
-
-/* Returns the first node which matches node's data with cdata by 'match' */
-WMTreeNode* WMFindInTree(WMTreeNode *aTree, WMMatchDataProc *match, void *cdata);
 
 /* Returns the first node where node's data matches cdata by 'match' and node is
  * at most `limit' depths down from `aTree'. */
 WMTreeNode *WMFindInTreeWithDepthLimit(WMTreeNode * aTree, WMMatchDataProc * match, void *cdata, int limit);
 
-/* Returns first tree node that has data == cdata */
-#define WMGetFirstInTree(aTree, cdata) WMFindInTree(aTree, NULL, cdata)
-
 /* Walk every node of aNode with `walk' */
 void WMTreeWalk(WMTreeNode *aNode, WMTreeWalkProc * walk, void *data, Bool DepthFirst);
 
-/* ---[ WINGs/data.c ]---------------------------------------------------- */
+/* ---[ WINGs/notification.zig ]------------------------------------------ */
 
-
+/* The name is not copied */
 WMNotification* WMCreateNotification(const char *name, void *object, void *clientData);
 
 void WMReleaseNotification(WMNotification *notification);
-
-WMNotification* WMRetainNotification(WMNotification *notification);
 
 void* WMGetNotificationClientData(WMNotification *notification);
 
@@ -694,23 +529,6 @@ void WMRemoveNotificationObserverWithName(void *observer, const char *name,
                                           void *object);
 
 void WMPostNotificationName(const char *name, void *object, void *clientData);
-
-WMNotificationQueue* WMGetDefaultNotificationQueue(void);
-
-WMNotificationQueue* WMCreateNotificationQueue(void);
-
-void WMDequeueNotificationMatching(WMNotificationQueue *queue,
-                                   WMNotification *notification,
-                                   unsigned mask);
-
-void WMEnqueueNotification(WMNotificationQueue *queue,
-                           WMNotification *notification,
-                           WMPostingStyle postingStyle);
-
-void WMEnqueueCoalesceNotification(WMNotificationQueue *queue,
-                                   WMNotification *notification,
-                                   WMPostingStyle postingStyle,
-                                   unsigned coalesceMask);
 
 
 /* ---[ WINGs/proplist.zig ]---------------------------------------------- */
@@ -846,13 +664,6 @@ const char *WMenuParserGetFilename(WMenuParser parser);
 Bool WMenuParserGetLine(WMenuParser parser, char **title, char **command, char **parameter, char **shortcut);
 
 void WMenuParserDelete(WMenuParser parser);
-
-
-/*-------------------------------------------------------------------------*/
-
-/* Global variables */
-
-extern int WCErrorCode;
 
 
 /*-------------------------------------------------------------------------*/

@@ -5,6 +5,7 @@ const cast = @import("cast").cast;
 const config = @import("config");
 const common = @import("common.zig");
 const message = @import("message.zig");
+const notification = @import("notification.zig");
 const dupe = @import("strings.zig").dupe;
 const w_save_defaults_changes = @import("userdefaults.zig").w_save_defaults_changes;
 const gpa = common.gpa;
@@ -13,8 +14,6 @@ const span = std.mem.span;
 
 extern "c" fn bindtextdomain(domain: [*:0]const u8, dir: [*:0]const u8) ?[*:0]const u8;
 extern "c" fn bind_textdomain_codeset(domain: [*:0]const u8, codeset: [*:0]const u8) ?[*:0]const u8;
-extern fn W_InitNotificationCenter() void;
-extern fn W_ReleaseNotificationCenter() void;
 
 /// struct W_Application in WINGsP.h
 const Application = extern struct {
@@ -44,14 +43,12 @@ export fn WMInitializeApplication(name: [*:0]const u8, argc: *const c_int, argv:
     WMApplication.name = dupe(span(name));
     WMApplication.argc = argc.*;
     WMApplication.argv = copy.ptr;
-
-    W_InitNotificationCenter();
 }
 
 /// Also saves the settings.
 export fn WMReleaseApplication() void {
     w_save_defaults_changes();
-    W_ReleaseNotificationCenter();
+    notification.removeAll();
     if (WMApplication.name) |name| gpa.free(span(name));
     WMApplication.name = null;
     if (WMApplication.argv) |argv| {

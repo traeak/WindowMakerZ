@@ -617,7 +617,7 @@ WScreen *wScreenInit(int screen_number)
 
 	scr = wmalloc(sizeof(WScreen));
 
-	scr->stacking_list = WMCreateTreeBag();
+	scr->stacking_list = WMCreateBag();
 
 	/* initialize globals */
 	scr->screen = screen_number;

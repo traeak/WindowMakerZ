@@ -362,24 +362,14 @@ void W_DragDestinationInfoClear(WMDraggingInfo *info);
 void W_FreeViewXdndPart(WMView *view);
 
 
-/* ---[ handlers.c ]------------------------------------------------------ */
+/* ---[ handlers.zig ]---------------------------------------------------- */
 
 Bool W_CheckIdleHandlers(void);
 
 void W_CheckTimerHandlers(void);
 
-Bool W_HandleInputEvents(Bool waitForInput, int inputfd);
-
-
-/* ---[ notification.c ]-------------------------------------------------- */
-
-void W_InitNotificationCenter(void);
-
-void W_ReleaseNotificationCenter(void);
-
-void W_FlushASAPNotificationQueue(void);
-
-void W_FlushIdleNotificationQueue(void);
+/* Also returns when it is time for a timer, or if a signal comes */
+Bool W_WaitForInput(Bool wait, int fd);
 
 
 /* ---[ selection.c ]----------------------------------------------------- */
@@ -387,7 +377,7 @@ void W_FlushIdleNotificationQueue(void);
 void W_HandleSelectionEvent(XEvent *event);
 
 
-/* ---[ wapplication.c ]-------------------------------------------------- */
+/* ---[ application.zig ]------------------------------------------------- */
 
 typedef struct W_Application {
     char *applicationName;

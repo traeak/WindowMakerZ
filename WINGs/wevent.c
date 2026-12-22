@@ -342,19 +342,8 @@ int WMIsDoubleClick(XEvent * event)
 }
 
 /*
- * Check for X and input events. If X events are present input events will
- * not be checked.
- *
- * Return value: True if a X event is available or any input event was
- *               processed, false otherwise (including return because of
- *               some timer handler expired).
- *
- *  If waitForInput is False, it will just peek for available input and return
- * without processing. Return vaue will be True if input is available.
- *
- *  If waitForInput is True, it will wait until an input event arrives on the
- * registered input handlers and ConnectionNumber(dpy), or will return when
- * a timer handler expires if no input event arrived until then.
+ * Returns if there is an X event. If waitForInput is True, it waits for one.
+ * It also returns, with False, when it is time to call a timer handler.
  */
 static Bool waitForEvent(Display * dpy, unsigned long xeventmask, Bool waitForInput)
 {
@@ -370,7 +359,7 @@ static Bool waitForEvent(Display * dpy, unsigned long xeventmask, Bool waitForIn
 		}
 	}
 
-	return W_HandleInputEvents(waitForInput, ConnectionNumber(dpy));
+	return W_WaitForInput(waitForInput, ConnectionNumber(dpy));
 }
 
 void WMNextEvent(Display * dpy, XEvent * event)
