@@ -183,7 +183,10 @@ pub fn build(b: *Build) void {
     pkg(wraster_m, &.{ "libpng", "libjpeg", "x11", "xext" });
     const wraster = cx.library("wraster", wraster_m);
 
+    const cast_m = b.createModule(.{ .root_source_file = b.path("lib/cast.zig"), .target = target, .optimize = optimize });
     const wutil_m = cx.module(&.{});
+    wutil_m.root_source_file = b.path("WINGs/wutil.zig");
+    wutil_m.addImport("cast", cast_m);
     wutil_m.addIncludePath(b.path("WINGs/WINGs"));
     wutil_m.addIncludePath(cx.gen.path(b, "WINGs"));
     sources(wutil_m, b, "WINGs", &wutil_sources, &.{});
@@ -275,7 +278,9 @@ pub fn build(b: *Build) void {
     sources(structs_m, b, "test", &.{"structs.c"}, &.{});
     pkg(structs_m, &.{ "x11", "pango" });
     const test_step = b.step("test", "Run the unit tests");
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = structs_m })).step);
+    for ([_]*Module{ structs_m, wutil_m, cast_m }) |m| {
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
+    }
 
     // The callbacks that load an option have to match the type of the option
     for ([_][]const []const u8{
@@ -561,13 +566,11 @@ const wraster_sources = [_][]const u8{
 };
 
 const wutil_sources = [_][]const u8{
-    "array.c",
     "bagtree.c",
     "data.c",
     "error.c",
     "findfile.c",
     "handlers.c",
-    "hashtable.c",
     "memory.c",
     "menuparser.c",
     "menuparser_macros.c",

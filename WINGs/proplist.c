@@ -59,9 +59,7 @@ typedef Bool(*isEqualFunc) (const void *, const void *);
 
 static const WMHashTableCallbacks WMPropListHashCallbacks = {
 	hashPropList,
-	(isEqualFunc) WMIsPropListEqualTo,
-	NULL,
-	NULL
+	(isEqualFunc) WMIsPropListEqualTo
 };
 
 static Bool caseSensitive = True;
@@ -1149,14 +1147,20 @@ void WMRemoveFromPLArray(WMPropList * plist, WMPropList * item)
 
 void WMPutInPLDictionary(WMPropList * plist, WMPropList * key, WMPropList * value)
 {
+	WMPropList *oldKey, *oldValue;
+	Bool found;
+
 	wassertr(plist->type == WPLDictionary);
 
-	/*WMRetainPropList(key); */
-	WMRemoveFromPLDictionary(plist, key);
 	retainPropListByCount(key, plist->retainCount);
 	retainPropListByCount(value, plist->retainCount);
+	/* Do not remove the old key first: a changed entry has to keep its place */
+	found = WMHashGetItemAndKey(plist->d.dict, key, (void **)&oldValue, (void **)&oldKey);
 	WMHashInsert(plist->d.dict, key, value);
-	/*WMReleasePropList(key); */
+	if (found) {
+		releasePropListByCount(oldKey, plist->retainCount);
+		releasePropListByCount(oldValue, plist->retainCount);
+	}
 }
 
 void WMRemoveFromPLDictionary(WMPropList * plist, WMPropList * key)

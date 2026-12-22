@@ -158,7 +158,6 @@ typedef struct {
 /* DO NOT ACCESS THE CONTENTS OF THIS STRUCT */
 typedef struct {
     void *table;
-    void *nextItem;
     int index;
 } WMHashEnumerator;
 
@@ -168,10 +167,6 @@ typedef struct {
     unsigned 	(*hash)(const void *);
     /* NULL is pointer compare */
     Bool	(*keyIsEqual)(const void *, const void *);
-    /* NULL does nothing */
-    void*	(*retainKey)(const void *);
-    /* NULL does nothing */
-    void	(*releaseKey)(const void *);
 } WMHashTableCallbacks;
 
 
@@ -338,14 +333,12 @@ void WMDeleteInputHandler(WMHandlerID handlerID);
 
 void WHandleEvents(void);
 
-/* ---[ WINGs/hashtable.c ]----------------------------------------------- */
+/* ---[ WINGs/hashtable.zig ]--------------------------------------------- */
 
 
 WMHashTable* WMCreateHashTable(const WMHashTableCallbacks callbacks);
 
 void WMFreeHashTable(WMHashTable *table);
-
-void WMResetHashTable(WMHashTable *table);
 
 unsigned WMCountHashTable(WMHashTable *table);
 
@@ -369,6 +362,7 @@ void* WMHashInsert(WMHashTable *table, const void *key, const void *data);
 void WMHashRemove(WMHashTable *table, const void *key);
 
 /* warning: do not manipulate the table while using the enumerator functions */
+/* The items come in the order in which their keys were first inserted */
 WMHashEnumerator WMEnumerateHashTable(WMHashTable *table);
 
 void* WMNextHashEnumeratorItem(WMHashEnumerator *enumerator);
@@ -391,15 +385,11 @@ Bool WMNextHashEnumeratorItemAndKey(WMHashEnumerator *enumerator,
 extern const WMHashTableCallbacks WMIntHashCallbacks;
 /* sizeof(keys) are <= sizeof(void*) */
 
-extern const WMHashTableCallbacks WMStringHashCallbacks;
-/* keys are strings. Strings will be copied with wstrdup()
- * and freed with wfree() */
-
 extern const WMHashTableCallbacks WMStringPointerHashCallbacks;
 /* keys are strings, but they are not copied */
 
 
-/* ---[ WINGs/array.c ]--------------------------------------------------- */
+/* ---[ WINGs/array.zig ]------------------------------------------------- */
 
 /*
  * WMArray use an array to store the elements.
@@ -477,8 +467,6 @@ int WMCountInArray(WMArray *array, void *item);
 void WMSortArray(WMArray *array, WMCompareDataProc *comparer);
 
 void WMMapArray(WMArray *array, void (*function)(void*, void*), void *data);
-
-WMArray* WMGetSubarrayWithRange(WMArray* array, WMRange aRange);
 
 void* WMArrayFirst(WMArray *array, WMArrayIterator *iter);
 
