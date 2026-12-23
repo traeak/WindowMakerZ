@@ -38,6 +38,11 @@ typedef struct _WCoreWindow {
 	int height;
 	WScreen *screen_ptr;		/* ptr to screen of the window */
 
+	/* Only for x11/. Frames are like the window of the client. */
+	Visual *visual;
+	int depth;
+	Colormap colormap;
+
 	WObjDescriptor descriptor;
 	WStacking *stacking;		/* window stacking information */
 } WCoreWindow;
@@ -63,7 +68,7 @@ void wCoreMove(const WCoreWindow *core, int x, int y);
 void wCoreResize(const WCoreWindow *core, unsigned width, unsigned height);
 void wCoreMoveResize(const WCoreWindow *core, int x, int y, unsigned width, unsigned height);
 
-void wCoreSetBorder(const WCoreWindow *core, unsigned long pixel);
+void wCoreSetBorder(const WCoreWindow *core, RColor color);
 void wCoreSetBorderWidth(const WCoreWindow *core, unsigned width);
 
 void wCoreSetBackground(const WCoreWindow *core, RColor color);

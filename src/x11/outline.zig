@@ -5,6 +5,7 @@
 const std = @import("std");
 const common = @import("../common.zig");
 const c = common.c;
+const colors = @import("colors.zig");
 const cast = common.cast;
 
 const Outline = struct {
@@ -20,7 +21,7 @@ const Outline = struct {
 
 export fn wInitOutline(screen: *c.WScreen) void {
     var color: c.RColor = undefined;
-    const pixel = if (c.wParseColor(c.DEF_FRAME_COLOR, &color) != 0) c.wPixelOf(screen, color) else 0;
+    const pixel = if (c.wParseColor(c.DEF_FRAME_COLOR, &color) != 0) colors.Look.of(screen).pixel(color) else 0;
     const visual: *const c.Visual = c.XDefaultVisual(c.dpy, screen.screen);
     const outline = common.gpa.create(Outline) catch common.oom();
 

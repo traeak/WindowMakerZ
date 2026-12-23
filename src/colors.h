@@ -28,7 +28,6 @@ void wDefaultVisual(int *id, int *class);
 
 /* False if there is no such color */
 Bool wParseColor(const char *name, RColor *color);
-WMPixel wPixelOf(const WScreen *scr, RColor color);
 /* The nearest one that the screen has */
 RColor wShownColor(const WScreen *scr, RColor color);
 

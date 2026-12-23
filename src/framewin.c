@@ -386,8 +386,7 @@ void wFrameWindowShowBorder(WFrameWindow *fwin, Bool selected)
 	else if (fwin->flags.state == WS_FOCUSED)
 		color = scr->frame_focused_border_color;
 
-	/* the window may be one with an alpha channel */
-	wCoreSetBorder(fwin->core, wPixelOf(scr, color) | 0xffUL << 24);
+	wCoreSetBorder(fwin->core, color);
 }
 
 void wFrameWindowDestroy(WFrameWindow * fwin)

@@ -4,6 +4,7 @@
 
 const common = @import("../common.zig");
 const c = common.c;
+const colors = @import("colors.zig");
 const cursors = @import("cursors.zig");
 const gpa = common.gpa;
 const Core = c.WCoreWindow;
@@ -22,15 +23,17 @@ export fn wCoreCreateTopLevel(
     border_width: c_int,
     like: ?*const c.XWindowAttributes,
 ) *Core {
-    const depth = if (like) |other| other.depth else screen.w_depth;
-    const visual: ?*c.Visual = if (like) |other| other.visual else screen.w_visual;
+    const look: colors.Look = if (like) |other|
+        .{ .visual = other.visual, .depth = other.depth, .colormap = other.colormap }
+    else
+        .of(screen);
     var mask: c_ulong = c.CWBorderPixel | c.CWCursor | c.CWEventMask | c.CWOverrideRedirect | c.CWColormap;
     var attributes: c.XSetWindowAttributes = undefined;
     attributes.override_redirect = c.True;
     attributes.cursor = cursors.wCursorOf(c.WCUR_NORMAL);
     attributes.border_pixel = 0;
     attributes.event_mask = c.SubstructureRedirectMask | pointer_events;
-    attributes.colormap = if (like) |other| other.colormap else screen.w_colormap;
+    attributes.colormap = look.colormap;
     if (c.wPreferences.use_saveunders != 0) {
         mask |= c.CWSaveUnder;
         attributes.save_under = c.True;
@@ -43,14 +46,14 @@ export fn wCoreCreateTopLevel(
         @bitCast(width),
         @bitCast(height),
         @bitCast(border_width),
-        depth,
+        look.depth,
         c.CopyFromParent,
-        visual,
+        @constCast(look.visual),
         mask,
         &attributes,
     );
     _ = c.XClearWindow(c.dpy, window);
-    return create(screen, window, width, height);
+    return create(screen, window, look, width, height);
 }
 
 /// A part of another window. It is not visible yet.
@@ -75,7 +78,7 @@ export fn wCoreCreate(parent: *Core, x: c_int, y: c_int, width: c_int, height: c
         c.CWBorderPixel | c.CWCursor | c.CWEventMask | c.CWColormap,
         &attributes,
     );
-    return create(screen, window, width, height);
+    return create(screen, window, .of(screen), width, height);
 }
 
 /// Shows where an icon will be, below the icon that is dragged. There are no events
@@ -86,7 +89,7 @@ export fn wCoreCreateShadow(screen: *c.WScreen, size: c_int) *Core {
     attributes.border_pixel = 0;
     attributes.save_under = c.True;
     attributes.override_redirect = c.True;
-    attributes.background_pixel = c.wPixelOf(screen, white);
+    attributes.background_pixel = colors.Look.of(screen).pixel(white);
     attributes.cursor = cursors.wCursorOf(c.WCUR_NORMAL);
     attributes.colormap = screen.w_colormap;
     const window = c.XCreateWindow(
@@ -103,18 +106,25 @@ export fn wCoreCreateShadow(screen: *c.WScreen, size: c_int) *Core {
         c.CWBorderPixel | c.CWBackPixel | c.CWCursor | c.CWSaveUnder | c.CWOverrideRedirect | c.CWColormap,
         &attributes,
     );
-    return create(screen, window, size, size);
+    return create(screen, window, .of(screen), size, size);
 }
 
-fn create(screen: *c.WScreen, window: c.Window, width: c_int, height: c_int) *Core {
+fn create(screen: *c.WScreen, window: c.Window, look: colors.Look, width: c_int, height: c_int) *Core {
     const core: *Core = @ptrCast(@alignCast(c.wmalloc(@sizeOf(Core))));
     core.window = window;
     core.width = width;
     core.height = height;
     core.screen_ptr = screen;
+    core.visual = @constCast(look.visual);
+    core.depth = look.depth;
+    core.colormap = look.colormap;
     core.descriptor.self = core;
     c.wObjectAdd(window, &core.descriptor);
     return core;
+}
+
+fn lookOf(core: *const Core) colors.Look {
+    return .{ .visual = core.visual, .depth = core.depth, .colormap = core.colormap };
 }
 
 export fn wCoreDestroy(core: *Core) void {
@@ -172,8 +182,8 @@ export fn wCoreMoveResize(core: *const Core, x: c_int, y: c_int, width: c_uint, 
     _ = c.XMoveResizeWindow(c.dpy, core.window, x, y, width, height);
 }
 
-export fn wCoreSetBorder(core: *const Core, pixel: c_ulong) void {
-    _ = c.XSetWindowBorder(c.dpy, core.window, pixel);
+export fn wCoreSetBorder(core: *const Core, color: c.RColor) void {
+    _ = c.XSetWindowBorder(c.dpy, core.window, lookOf(core).pixel(color));
 }
 
 export fn wCoreSetBorderWidth(core: *const Core, width: c_uint) void {
@@ -211,7 +221,7 @@ export fn wCoreStack(core: *const Core, mask: c_uint, sibling: c.Window, mode: c
 
 /// Instead of an image.
 export fn wCoreSetBackground(core: *const Core, color: c.RColor) void {
-    _ = c.XSetWindowBackground(c.dpy, core.window, c.wPixelOf(core.screen_ptr, color));
+    _ = c.XSetWindowBackground(c.dpy, core.window, lookOf(core).pixel(color));
 }
 
 /// Whether the server should keep what the window covers.

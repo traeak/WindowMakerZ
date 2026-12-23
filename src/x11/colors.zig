@@ -63,15 +63,26 @@ export fn wParseColor(name: [*:0]const u8, color: *c.RColor) c.Bool {
     return c.True;
 }
 
-/// For the borders and backgrounds of windows.
-export fn wPixelOf(screen: *const c.WScreen, color: c.RColor) c.WMPixel {
-    return find(screen, color).pixel;
-}
+/// What decides which number a color has in a window.
+pub const Look = struct {
+    visual: *const c.Visual,
+    depth: c_int,
+    colormap: c.Colormap,
+
+    pub fn of(screen: *const c.WScreen) Look {
+        return .{ .visual = screen.w_visual, .depth = screen.w_depth, .colormap = screen.w_colormap };
+    }
+
+    /// For the borders and backgrounds of windows.
+    pub fn pixel(look: Look, color: c.RColor) c.WMPixel {
+        return find(look, color).pixel;
+    }
+};
 
 /// The nearest color that the screen has. Areas in one color would be dithered
 /// without this on screens that have only a few.
 export fn wShownColor(screen: *const c.WScreen, color: c.RColor) c.RColor {
-    const found = find(screen, color);
+    const found = find(.of(screen), color);
     return .{
         .red = @truncate(found.red >> 8),
         .green = @truncate(found.green >> 8),
@@ -80,8 +91,8 @@ export fn wShownColor(screen: *const c.WScreen, color: c.RColor) c.RColor {
     };
 }
 
-fn find(screen: *const c.WScreen, color: c.RColor) c.XColor {
-    const visual: *const c.Visual = screen.w_visual;
+fn find(look: Look, color: c.RColor) c.XColor {
+    const visual = look.visual;
     var result = std.mem.zeroes(c.XColor);
     result.red = @as(c_ushort, color.red) * 0x101;
     result.green = @as(c_ushort, color.green) * 0x101;
@@ -92,6 +103,8 @@ fn find(screen: *const c.WScreen, color: c.RColor) c.XColor {
         if (@popCount(mask) < 8) break false;
     } else true;
     if (has_all) {
+        // What is left is alpha, like the server does it
+        if (look.depth == 32) result.pixel = 0xffff_ffff & ~(masks[0] | masks[1] | masks[2]);
         for (masks, [_]u8{ color.red, color.green, color.blue }) |mask, value| {
             // The bits of the mask are next to each other
             const shift = @ctz(mask);
@@ -100,7 +113,7 @@ fn find(screen: *const c.WScreen, color: c.RColor) c.XColor {
     } else {
         // The server knows the nearest one that it has, and gives us the same again
         // for the same color
-        _ = c.XAllocColor(c.dpy, screen.w_colormap, &result);
+        _ = c.XAllocColor(c.dpy, look.colormap, &result);
     }
     return result;
 }

@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("../common.zig");
 const c = common.c;
+const colors = @import("colors.zig");
 const render = @import("render");
 const Image = render.Image;
 
@@ -140,7 +141,7 @@ export fn wCreatePopup(screen: *const c.WScreen, border_width: c_int, background
     attributes.save_under = c.True;
     attributes.override_redirect = c.True;
     attributes.colormap = screen.w_colormap;
-    attributes.background_pixel = c.wPixelOf(screen, background);
+    attributes.background_pixel = colors.Look.of(screen).pixel(background);
     attributes.border_pixel = 0;
     return c.XCreateWindow(
         c.dpy,
