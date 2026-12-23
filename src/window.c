@@ -850,8 +850,10 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 	if (wwin->main_window) {
 		XTextProperty text_prop;
 
-		if (XGetTextProperty(dpy, wwin->main_window, &text_prop, w_global.atom.wmaker.menu))
+		if (XGetTextProperty(dpy, wwin->main_window, &text_prop, w_global.atom.wmaker.menu)) {
 			wwin->client_flags.shared_appicon = 0;
+			XFree(text_prop.value);
+		}
 	}
 
 	if (wwin->flags.is_dockapp)
