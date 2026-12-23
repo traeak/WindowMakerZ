@@ -270,7 +270,7 @@ export fn wDeleteProperty(window: c.Window, name: c.Atom) void {
     _ = c.XDeleteProperty(c.dpy, window, name);
 }
 
-export fn wAtom(name: [*:0]const u8) c.Atom {
+pub export fn wAtom(name: [*:0]const u8) c.Atom {
     return c.XInternAtom(c.dpy, name, c.False);
 }
 

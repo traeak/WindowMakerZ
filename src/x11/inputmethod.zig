@@ -2,7 +2,7 @@
 //! character, such as those of the compose key or of Japanese.
 
 const std = @import("std");
-const common = @import("common.zig");
+const common = @import("../common.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -56,18 +56,18 @@ pub const Context = struct {
 
     /// The text is in the buffer, or somewhere else if it is too long for it;
     /// `free` has to be called with it.
-    pub fn lookup(context: Context, event: *c.XKeyEvent, symbol: *c.KeySym, buffer: []u8) []const u8 {
+    pub fn lookup(context: Context, event: *c.WEvent, symbol: *c.KeySym, buffer: []u8) []const u8 {
         const ic = context.get();
         if (ic == null) {
             var latin: [32]u8 = undefined;
-            const n = c.XLookupString(event, &latin, latin.len, symbol, null);
+            const n = c.XLookupString(&event.x11.xkey, &latin, latin.len, symbol, null);
             return fromLatin1(latin[0..@intCast(@max(0, n))], buffer);
         }
         var status: c.Status = 0;
-        const n = c.Xutf8LookupString(ic, event, buffer.ptr, @intCast(buffer.len), symbol, &status);
+        const n = c.Xutf8LookupString(ic, &event.x11.xkey, buffer.ptr, @intCast(buffer.len), symbol, &status);
         if (status == c.XBufferOverflow) {
             const larger = gpa.alloc(u8, @intCast(n)) catch common.oom();
-            const m = c.Xutf8LookupString(ic, event, larger.ptr, n, symbol, &status);
+            const m = c.Xutf8LookupString(ic, &event.x11.xkey, larger.ptr, n, symbol, &status);
             return larger[0..@intCast(@max(0, @min(n, m)))];
         }
         // Text without a key comes from the method

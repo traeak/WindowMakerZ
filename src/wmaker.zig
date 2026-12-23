@@ -34,6 +34,7 @@ comptime {
     _ = @import("x11/objects.zig");
     _ = @import("x11/outline.zig");
     _ = @import("x11/properties.zig");
+    _ = @import("x11/selection.zig");
     _ = @import("x11/window.zig");
     if (@hasDecl(@import("common.zig").c, "USE_DOCK_XDND")) _ = @import("x11/dragdrop.zig");
 }

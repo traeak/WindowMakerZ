@@ -346,96 +346,6 @@ char *FindImage(const char *paths, const char *file)
 	return path;
 }
 
-static char *getTextSelection(WScreen * screen, Atom selection)
-{
-	int buffer = -1;
-
-	switch (selection) {
-	case XA_CUT_BUFFER0:
-		buffer = 0;
-		break;
-	case XA_CUT_BUFFER1:
-		buffer = 1;
-		break;
-	case XA_CUT_BUFFER2:
-		buffer = 2;
-		break;
-	case XA_CUT_BUFFER3:
-		buffer = 3;
-		break;
-	case XA_CUT_BUFFER4:
-		buffer = 4;
-		break;
-	case XA_CUT_BUFFER5:
-		buffer = 5;
-		break;
-	case XA_CUT_BUFFER6:
-		buffer = 6;
-		break;
-	case XA_CUT_BUFFER7:
-		buffer = 7;
-		break;
-	}
-	if (buffer >= 0) {
-		char *data;
-		int size;
-
-		data = XFetchBuffer(dpy, &size, buffer);
-
-		return data;
-	} else {
-		char *data;
-		int bits;
-		Atom rtype;
-		unsigned long len, bytes;
-		WEvent ev;
-		static Atom clipboard = 0;
-
-		if (!clipboard)
-			clipboard = XInternAtom(dpy, "CLIPBOARD", False);
-
-		XDeleteProperty(dpy, screen->info_window, clipboard);
-
-		XConvertSelection(dpy, selection, XA_STRING, clipboard, screen->info_window, CurrentTime);
-
-		/* the owner may never answer */
-		if (!wTakeEventWithin(1000, SelectionNotify, screen->info_window, &ev)) {
-			wwarning("selection retrieval timed out");
-			return NULL;
-		}
-
-		/* nobody owns the selection or the current owner has
-		 * nothing to do with what we need */
-		if (ev.x11.xselection.property == None) {
-			return NULL;
-		}
-
-		if (XGetWindowProperty(dpy, screen->info_window,
-				       clipboard, 0, 1024,
-				       False, XA_STRING, &rtype, &bits, &len,
-				       &bytes, (unsigned char **)&data) != Success) {
-			return NULL;
-		}
-		if (rtype != XA_STRING || bits != 8) {
-			wwarning("invalid data in text selection");
-			if (data)
-				XFree(data);
-			return NULL;
-		}
-		return data;
-	}
-}
-
-static char *getselection(WScreen * scr)
-{
-	char *tmp;
-
-	tmp = getTextSelection(scr, XA_PRIMARY);
-	if (!tmp)
-		tmp = getTextSelection(scr, XA_CUT_BUFFER0);
-	return tmp;
-}
-
 static char*
 parseuserinputpart(const char *line, int *ptr, const char *endchars)
 {
@@ -644,7 +554,7 @@ char *ExpandOptions(WScreen *scr, const char *cmdline)
 
 			case 's':
 				if (!selection) {
-					selection = getselection(scr);
+					selection = wSelectedText(scr);
 				}
 				if (!selection) {
 					wwarning(_("selection not available"));
@@ -672,13 +582,13 @@ char *ExpandOptions(WScreen *scr, const char *cmdline)
 		ptr++;
 	}
 	if (selection)
-		XFree(selection);
+		wfree(selection);
 	return out;
 
  error:
 	wfree(out);
 	if (selection)
-		XFree(selection);
+		wfree(selection);
 	return NULL;
 }
 

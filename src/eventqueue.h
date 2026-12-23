@@ -43,8 +43,7 @@ typedef struct WEvent {
 		long l[5];
 	} data;
 
-	/* Only for x11/, for input methods and for selections. Other changes to
-	 * an event do not get here. */
+	/* Only for x11/. Other changes to an event do not get here. */
 	XEvent x11;
 } WEvent;
 

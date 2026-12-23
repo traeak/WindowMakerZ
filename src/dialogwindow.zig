@@ -7,11 +7,12 @@ const c = common.c;
 const x11 = @import("x11/events.zig");
 const gpa = common.gpa;
 const fonts = @import("fonts.zig");
-const inputmethod = @import("inputmethod.zig");
 const loop = @import("loop.zig");
 const input = @import("x11/input.zig");
+const inputmethod = @import("x11/inputmethod.zig");
 const present = @import("x11/present.zig");
 const properties = @import("x11/properties.zig");
+const selection = @import("x11/selection.zig");
 const balloonpaint = @import("balloonpaint.zig");
 const render = @import("render");
 const ui = @import("ui");
@@ -387,7 +388,7 @@ pub const DialogWindow = struct {
     fn handleKey(dialog: *DialogWindow, event: *c.WEvent) void {
         var symbol: c.KeySym = c.NoSymbol;
         var buffer: [64]u8 = undefined;
-        const text = dialog.input.lookup(&event.x11.xkey, &symbol, &buffer);
+        const text = dialog.input.lookup(event, &symbol, &buffer);
         defer inputmethod.Context.free(text, &buffer);
         const plain = c.wKeysymOfEvent(event);
         const key: ui.Key = .{
@@ -476,69 +477,14 @@ pub const DialogWindow = struct {
 
     fn ownSelection(context: *anyopaque) void {
         const dialog: *DialogWindow = @ptrCast(@alignCast(context));
-        _ = c.XSetSelectionOwner(c.dpy, c.XA_PRIMARY, dialog.window, c.w_global.timestamp.last_event);
+        selection.own(dialog.window);
     }
 
     fn requestSelection(context: *anyopaque) void {
         const dialog: *DialogWindow = @ptrCast(@alignCast(context));
-        dialog.requestAs(atom("UTF8_STRING"));
-    }
-
-    fn requestAs(dialog: *DialogWindow, target: c.Atom) void {
-        _ = c.XConvertSelection(c.dpy, c.XA_PRIMARY, target, atom("WM_DIALOG_SELECTION"), dialog.window, c.w_global.timestamp.last_event);
-    }
-
-    fn receiveSelection(dialog: *DialogWindow, event: *const c.XSelectionEvent) void {
-        if (event.property == c.None) {
-            // Old programs know only this one
-            if (event.target != c.XA_STRING) dialog.requestAs(c.XA_STRING);
-            return;
-        }
-        var kind: c.Atom = c.None;
-        var format: c_int = 0;
-        var length: c_ulong = 0;
-        var left: c_ulong = 0;
-        var data: [*c]u8 = null;
-        const longest = 16 * 1024;
-        if (c.XGetWindowProperty(c.dpy, dialog.window, event.property, 0, longest / 4, c.True, c.AnyPropertyType, &kind, &format, &length, &left, &data) != c.Success) return;
-        if (data == null) return;
-        defer _ = c.XFree(data);
-        if (format != 8) return;
-        if (kind == c.XA_STRING) {
-            var buffer: [2 * longest]u8 = undefined;
-            dialog.handle(.{ .paste = inputmethod.fromLatin1(data[0..length], &buffer) });
-        } else {
-            dialog.handle(.{ .paste = data[0..length] });
-        }
-    }
-
-    fn sendSelection(dialog: *DialogWindow, request: *const c.XSelectionRequestEvent) void {
-        const utf8 = atom("UTF8_STRING");
-        const targets = atom("TARGETS");
-        // Without one, it is an old program
-        const property = if (request.property != c.None) request.property else request.target;
-        var known = true;
-        const text = dialog.panel.selectedText();
-        if (request.target == targets) {
-            const types = [_]c.Atom{ targets, utf8, c.XA_STRING };
-            _ = c.XChangeProperty(c.dpy, request.requestor, property, c.XA_ATOM, 32, c.PropModeReplace, @ptrCast(&types), types.len);
-        } else if (request.target == utf8) {
-            _ = c.XChangeProperty(c.dpy, request.requestor, property, utf8, 8, c.PropModeReplace, text.ptr, @intCast(text.len));
-        } else if (request.target == c.XA_STRING) {
-            const buffer = gpa.alloc(u8, text.len) catch common.oom();
-            defer gpa.free(buffer);
-            const latin = inputmethod.toLatin1(text, buffer);
-            _ = c.XChangeProperty(c.dpy, request.requestor, property, c.XA_STRING, 8, c.PropModeReplace, latin.ptr, @intCast(latin.len));
-        } else {
-            known = false;
-        }
-        x11.answerSelection(request, if (known) property else c.None);
+        selection.request(dialog.window);
     }
 };
-
-fn atom(name: [*:0]const u8) c.Atom {
-    return c.XInternAtom(c.dpy, name, c.False);
-}
 
 /// Whether the event was for a dialog and for nobody else. Keys come later, when
 /// it is clear that they are no shortcuts.
@@ -558,8 +504,11 @@ export fn wDialogHandleEvent(event: *const c.WEvent) c.Bool {
             dialog.handleFocus(event.type == c.FocusIn);
             return c.False;
         },
-        c.SelectionNotify => dialog.receiveSelection(&event.x11.xselection),
-        c.SelectionRequest => dialog.sendSelection(&event.x11.xselectionrequest),
+        c.SelectionNotify => {
+            var buffer: selection.Buffer = undefined;
+            if (selection.receive(event, &buffer)) |text| dialog.handle(.{ .paste = text });
+        },
+        c.SelectionRequest => selection.send(event, dialog.panel.selectedText()),
         c.SelectionClear => dialog.handle(.selection_lost),
         else => return c.False,
     }
