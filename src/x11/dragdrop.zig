@@ -95,8 +95,9 @@ fn accepts(window: c.Window) bool {
     return app.dnd_command != null;
 }
 
-/// The data, or the news that there is none.
+/// The data, or the news that there is none. Others ask for selections too.
 pub fn receive(event: *const c.XSelectionEvent) void {
+    if (event.selection != atoms.get(.XdndSelection)) return;
     const window = event.requestor;
     const source = c.XGetSelectionOwner(c.dpy, atoms.get(.XdndSelection));
     const text = properties.readText(window, atoms.get(._WINDOWMAKER_XDNDEXCHANGE), chosen, true);
