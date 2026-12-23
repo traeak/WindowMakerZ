@@ -37,8 +37,10 @@ Other features, such as animations, are defined in `build/config-linux.h.in`.
 `src/x11` is the only place that should talk to the X server. It creates windows,
 takes the pointer and the keyboard, reads and writes properties, and tells the rest
 what happened: `events.zig` has the queue, `dispatch.zig` calls the functions in
-`event.h`. Outside of it an event is a `WEvent`, see `eventqueue.h`. Some calls
-of Xlib are still elsewhere.
+`event.h`. Outside of it an event is a `WEvent`, see `eventqueue.h`. The
+connection itself is in `display.zig`: the C code cannot use it, and Zig code outside of
+`src/x11` must not, although `wm.h` declares it for all of it. Types and numbers
+of X, such as `Window` and `ButtonPress`, are used everywhere.
 
 `render` draws into images in memory and `ui` has the widgets of the dialogs;
 both know nothing about X. `src/x11/present.zig` puts the images on a window.
