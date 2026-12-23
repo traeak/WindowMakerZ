@@ -97,17 +97,6 @@ fn filterKeywords(b: *Build, config_h: LazyPath, keys: []const []const u8, input
     return out;
 }
 
-/// Clang has no nested functions: the C sources that use them are converted.
-fn unnest(b: *Build, input: []const u8, name: []const u8, functions: []const []const u8) LazyPath {
-    const run = b.addSystemCommand(&.{"sh"});
-    run.addFileArg(b.path("script/nested-func-to-macro.sh"));
-    run.addFileArg(b.path(input));
-    run.addArg("-o");
-    const out = run.addOutputFileArg(name);
-    for (functions) |f| run.addArgs(&.{ "-f", f });
-    return out;
-}
-
 pub fn build(b: *Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
@@ -234,10 +223,6 @@ pub fn build(b: *Build) void {
     wmaker_m.addImport("render", render_m);
     wmaker_m.addImport("ui", ui_m);
     sources(wmaker_m, b, "src", &wmaker_sources, &.{});
-    wmaker_m.addCSourceFile(.{
-        .file = unnest(b, "src/misc.c", "misc.hack_nf.c", &.{ "append_string", "append_modifier" }),
-        .flags = &base_flags,
-    });
     pkg(wmaker_m, &.{ "x11", "x11-xcb", "xcb", "xext", "xrandr", "xinerama", "xrender", "fontconfig", "pango" });
     wmaker_m.linkLibrary(wings);
     wmaker_m.linkLibrary(wutil);
@@ -502,6 +487,7 @@ const wmaker_sources = [_][]const u8{
     "keytree.c",
     "main.c",
     "menu.c",
+    "misc.c",
     "monitor.c",
     "moveres.c",
     "pixmap.c",
