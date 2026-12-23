@@ -26,6 +26,7 @@
 typedef struct WPixmap {
     Pixmap image;		       /* icon image */
     Pixmap mask;		       /* icon mask */
+    struct RImage *picture;	       /* for what is drawn in memory */
     int width, height;		       /* size of pixmap */
     int depth;			       /* depth of pixmap */
     bool shared;	       /* if pixmaps should be kept
@@ -39,9 +40,7 @@ WPixmap *wPixmapCreate(Pixmap image, Pixmap mask);
 
 WPixmap *wPixmapCreateFromXPMData(WScreen *scr, char **data);
 
-WPixmap *wPixmapCreateFromXBMData(WScreen *scr, char *data, char *mask,
-                                  int width, int height, unsigned long fg,
-                                  unsigned long bg);
+WPixmap *wPixmapCreateFromXBMData(const unsigned char *data, int width, int height);
 void wPixmapDestroy(WPixmap *pix);
 
 #endif

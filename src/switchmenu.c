@@ -83,13 +83,9 @@ static WPixmap *switchMenuIconForWindow(WScreen *scr, WWindow *wwin)
 		return NULL;
 
 	pix = wmalloc(sizeof(WPixmap));
-	memset(pix, 0, sizeof(WPixmap));
-	RConvertImageMask(scr->rcontext, image, &pix->image, &pix->mask, 128);
+	pix->picture = image;
 	pix->width = image->width;
 	pix->height = image->height;
-	pix->depth = scr->w_depth;
-
-	RReleaseImage(image);
 	return pix;
 }
 

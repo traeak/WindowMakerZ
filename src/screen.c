@@ -482,9 +482,7 @@ static void createPixmaps(WScreen * scr)
 
 	/* load pixmaps */
 #define LOADPIXMAPINDICATOR(XBM,W,I) {\
-	pix = wPixmapCreateFromXBMData(scr, (char *)XBM, (char *)XBM,\
-					W, MENU_SNAP_INDICATOR_H_XBM_SIZE,\
-					scr->black_pixel, scr->white_pixel);\
+	pix = wPixmapCreateFromXBMData((const unsigned char *)XBM, W, MENU_SNAP_INDICATOR_H_XBM_SIZE);\
 	if (pix != NULL)\
 		pix->shared = 1;\
 	scr->I = pix;}

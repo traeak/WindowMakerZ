@@ -64,36 +64,32 @@ WPixmap *wPixmapCreateFromXPMData(WScreen * scr, char **data)
 	return pix;
 }
 
-/*
- *----------------------------------------------------------------------
- * wPixmapCreateFromXBMData--
- * 	Creates a WPixmap structure and initializes it with the supplied
- * XBM structure data, size and mask.
- *
- * Returns:
- * 	A WPixmap structure or NULL on failure.
- *
- *----------------------------------------------------------------------
- */
-WPixmap *wPixmapCreateFromXBMData(WScreen * scr, char *data, char *mask,
-				  int width, int height, unsigned long fg, unsigned long bg)
+/* The bits become the alpha channel of a picture, there is no Pixmap. */
+WPixmap *wPixmapCreateFromXBMData(const unsigned char *data, int width, int height)
 {
 	WPixmap *pix;
+	RImage *image;
+	int x, y;
+
+	image = RCreateImage(width, height, True);
+	if (!image)
+		return NULL;
+
+	for (y = 0; y < height; y++) {
+		const unsigned char *row = data + y * ((width + 7) / 8);
+
+		for (x = 0; x < width; x++) {
+			unsigned char *pixel = image->data + (y * width + x) * 4;
+
+			memset(pixel, 0, 3);
+			pixel[3] = (row[x / 8] >> (x % 8)) & 1 ? 255 : 0;
+		}
+	}
 
 	pix = wmalloc(sizeof(WPixmap));
-	pix->image = XCreatePixmapFromBitmapData(dpy, scr->w_win, data, width, height, fg, bg, scr->w_depth);
-	if (pix->image == None) {
-		wfree(pix);
-		return NULL;
-	}
-	if (mask) {
-		pix->mask = XCreateBitmapFromData(dpy, scr->w_win, mask, width, height);
-	} else {
-		pix->mask = None;
-	}
+	pix->picture = image;
 	pix->width = width;
 	pix->height = height;
-	pix->depth = scr->w_depth;
 	return pix;
 }
 
@@ -137,6 +133,9 @@ void wPixmapDestroy(WPixmap * pix)
 		if (pix->image && !pix->client_owned) {
 			XFreePixmap(dpy, pix->image);
 		}
+
+		if (pix->picture)
+			RReleaseImage(pix->picture);
 	}
 	wfree(pix);
 }

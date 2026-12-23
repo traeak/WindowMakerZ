@@ -1,0 +1,219 @@
+//! A part of an image to draw on.
+
+const std = @import("std");
+const shared = @import("image");
+const text_zig = @import("text.zig");
+const Image = shared.Image;
+const Color = shared.Color;
+
+pub const Rect = struct {
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+
+    /// The part that is in both. The size is 0 if there is none.
+    pub fn intersect(a: Rect, b: Rect) Rect {
+        const x = @max(a.x, b.x);
+        const y = @max(a.y, b.y);
+        return .{
+            .x = x,
+            .y = y,
+            .w = @max(0, @min(a.x + a.w, b.x + b.w) - x),
+            .h = @max(0, @min(a.y + a.h, b.y + b.h) - y),
+        };
+    }
+
+    pub fn contains(r: Rect, x: i32, y: i32) bool {
+        return x >= r.x and y >= r.y and x < r.x + r.w and y < r.y + r.h;
+    }
+
+    pub fn isEmpty(r: Rect) bool {
+        return r.w <= 0 or r.h <= 0;
+    }
+};
+
+pub const Canvas = struct {
+    image: *Image,
+    /// Always inside of the image.
+    clip: Rect,
+
+    pub fn init(image: *Image) Canvas {
+        return .{ .image = image, .clip = .{ .x = 0, .y = 0, .w = image.width, .h = image.height } };
+    }
+
+    /// Draws only inside of this too. The coordinates stay the same.
+    pub fn clipped(canvas: Canvas, rect: Rect) Canvas {
+        return .{ .image = canvas.image, .clip = canvas.clip.intersect(rect) };
+    }
+
+    pub fn fill(canvas: Canvas, rect: Rect, color: Color) void {
+        const r = canvas.clip.intersect(rect);
+        for (0..@intCast(r.h)) |i| {
+            const y = r.y + @as(i32, @intCast(i));
+            for (0..@intCast(r.w)) |k| canvas.put(r.x + @as(i32, @intCast(k)), y, color.rgb(), color.alpha);
+        }
+    }
+
+    /// Both ends are part of the line, as in X.
+    pub fn line(canvas: Canvas, x0: i32, y0: i32, x1: i32, y1: i32, color: Color) void {
+        if (x0 == x1 or y0 == y1) {
+            const x = @min(x0, x1);
+            const y = @min(y0, y1);
+            return canvas.fill(.{ .x = x, .y = y, .w = @max(x0, x1) - x + 1, .h = @max(y0, y1) - y + 1 }, color);
+        }
+        // Bresenham's algorithm
+        const dx: i32 = @intCast(@abs(x1 - x0));
+        const dy: i32 = @intCast(@abs(y1 - y0));
+        var x = x0;
+        var y = y0;
+        var err = dx - dy;
+        while (true) {
+            if (canvas.clip.contains(x, y)) canvas.put(x, y, color.rgb(), color.alpha);
+            if (x == x1 and y == y1) return;
+            const twice = 2 * err;
+            if (twice > -dy) {
+                err -= dy;
+                x += std.math.sign(x1 - x0);
+            }
+            if (twice < dx) {
+                err += dx;
+                y += std.math.sign(y1 - y0);
+            }
+        }
+    }
+
+    /// Puts another image on this one.
+    pub fn draw(canvas: Canvas, source: *const Image, x: i32, y: i32) void {
+        canvas.drawPart(source, 0, 0, .{ .x = x, .y = y, .w = source.width, .h = source.height });
+    }
+
+    /// The part of the source starts at `sx` and `sy`.
+    pub fn drawPart(canvas: Canvas, source: *const Image, sx: i32, sy: i32, to: Rect) void {
+        const r = canvas.clip.intersect(to);
+        const area = shared.Area.clip(
+            canvas.image,
+            source,
+            sx + r.x - to.x,
+            sy + r.y - to.y,
+            @intCast(r.w),
+            @intCast(r.h),
+            r.x,
+            r.y,
+        ) orelse return;
+        shared.combine(canvas.image, source, area, null);
+    }
+
+    /// Like `draw`, but ignores the alpha channel of the other image.
+    pub fn copy(canvas: Canvas, source: *const Image, x: i32, y: i32) void {
+        const r = canvas.clip.intersect(.{ .x = x, .y = y, .w = source.width, .h = source.height });
+        const n = source.channels();
+        for (0..@intCast(r.h)) |i| {
+            const row = source.row(@as(usize, @intCast(r.y - y)) + i);
+            for (0..@intCast(r.w)) |k| {
+                const to = canvas.image.pixel(@as(usize, @intCast(r.x)) + k, @as(usize, @intCast(r.y)) + i);
+                to[0..3].* = row[(@as(usize, @intCast(r.x - x)) + k) * n ..][0..3].*;
+                if (to.len == 4) to[3] = 255;
+            }
+        }
+    }
+
+    /// Paints with one color, where the alpha channel of the image says so.
+    pub fn stencil(canvas: Canvas, source: *const Image, x: i32, y: i32, color: Color) void {
+        const r = canvas.clip.intersect(.{ .x = x, .y = y, .w = source.width, .h = source.height });
+        for (0..@intCast(r.h)) |i| for (0..@intCast(r.w)) |k| {
+            const px = r.x + @as(i32, @intCast(k));
+            const py = r.y + @as(i32, @intCast(i));
+            const pixel = source.pixel(@intCast(px - x), @intCast(py - y));
+            canvas.put(px, py, color.rgb(), if (pixel.len == 4) pixel[3] else 255);
+        };
+    }
+
+    /// The point is the upper left corner of the text.
+    pub fn text(canvas: Canvas, font: *text_zig.Font, x: i32, y: i32, string: []const u8, color: Color) void {
+        font.draw(canvas, x, y, string, color);
+    }
+
+    /// The pixel has to be inside of the clip area.
+    pub fn put(canvas: Canvas, x: i32, y: i32, color: [3]u8, alpha: u8) void {
+        canvas.putChannels(x, y, color, @splat(alpha));
+    }
+
+    /// With an alpha for each channel, which text on LCD screens uses.
+    pub fn putChannels(canvas: Canvas, x: i32, y: i32, color: [3]u8, alpha: [3]u8) void {
+        const pixel = canvas.image.pixel(@intCast(x), @intCast(y));
+        for (pixel[0..3], color, alpha) |*b, c, a| b.* = mix(b.*, c, a);
+        if (pixel.len == 4) pixel[3] = mix(pixel[3], 255, alpha[1]);
+    }
+};
+
+/// Exact, unlike the one of wrlib.
+fn mix(below: u8, above: u8, alpha: u32) u8 {
+    const t = above * alpha + below * (255 - alpha) + 128;
+    return @intCast((t + (t >> 8)) >> 8);
+}
+
+const testing = std.testing;
+const white: Color = .{ .red = 255, .green = 255, .blue = 255, .alpha = 255 };
+
+fn blank(w: usize, h: usize) !*Image {
+    const image = try Image.create(w, h, .rgb);
+    @memset(image.bytes(), 0);
+    return image;
+}
+
+fn count(image: *const Image) usize {
+    var n: usize = 0;
+    for (0..image.h()) |y| for (0..image.w()) |x| {
+        if (image.pixel(x, y)[0] != 0) n += 1;
+    };
+    return n;
+}
+
+test "nothing is drawn outside" {
+    const image = try blank(8, 6);
+    defer image.release();
+    const source = try Image.create(5, 5, .rgba);
+    defer source.release();
+    @memset(source.bytes(), 255);
+    const part = Canvas.init(image).clipped(.{ .x = 2, .y = 1, .w = 3, .h = 4 });
+    var y: i32 = -12;
+    while (y < 12) : (y += 1) {
+        var x: i32 = -12;
+        while (x < 12) : (x += 1) {
+            part.fill(.{ .x = x, .y = y, .w = 4, .h = 3 }, white);
+            part.line(x, y, -x, y + 5, white);
+            part.draw(source, x, y);
+            part.copy(source, x, y);
+            part.stencil(source, x, y, white);
+        }
+    }
+    try testing.expectEqual(12, count(image));
+    try testing.expectEqual(0, image.pixel(1, 1)[0]);
+    try testing.expectEqual(255, image.pixel(2, 1)[0]);
+    try testing.expect(part.clipped(.{ .x = 5, .y = 0, .w = 9, .h = 9 }).clip.isEmpty());
+}
+
+test "both ends of a line are drawn" {
+    const image = try blank(9, 9);
+    defer image.release();
+    const canvas = Canvas.init(image);
+    canvas.line(1, 1, 1, 4, white);
+    try testing.expectEqual(4, count(image));
+    canvas.line(8, 7, 3, 7, white);
+    try testing.expectEqual(10, count(image));
+    canvas.line(2, 0, 7, 3, white);
+    try testing.expectEqual(16, count(image));
+    try testing.expectEqual(255, image.pixel(2, 0)[0]);
+    try testing.expectEqual(255, image.pixel(7, 3)[0]);
+}
+
+test "full alpha replaces, no alpha keeps" {
+    for (0..256) |i| for (0..256) |k| {
+        const a: u8 = @intCast(i);
+        const b: u8 = @intCast(k);
+        try testing.expectEqual(b, mix(a, b, 255));
+        try testing.expectEqual(a, mix(a, b, 0));
+        try testing.expectEqual(a, mix(a, a, b));
+    };
+}

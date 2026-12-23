@@ -1,0 +1,55 @@
+//! Puts images on X windows. The renderer knows nothing about X, and what draws
+//! with it does not need to.
+
+const common = @import("common.zig");
+const c = common.c;
+const render = @import("render");
+const Image = render.Image;
+
+/// What a window shows. The server has a copy, so it can repaint the window
+/// without asking.
+pub const Picture = struct {
+    screen: *c.WScreen,
+    window: c.Window,
+    pixmap: c.Pixmap,
+
+    pub fn show(screen: *c.WScreen, window: c.Window, image: *Image) ?Picture {
+        const pixmap = upload(screen, image) orelse return null;
+        _ = c.XSetWindowBackgroundPixmap(c.dpy, window, pixmap);
+        _ = c.XClearWindow(c.dpy, window);
+        return .{ .screen = screen, .window = window, .pixmap = pixmap };
+    }
+
+    /// After a part of the image has changed.
+    pub fn update(picture: Picture, image: *Image, part: render.Rect) void {
+        const r = part.intersect(.{ .x = 0, .y = 0, .w = image.width, .h = image.height });
+        if (r.isEmpty()) return;
+        const w: c_uint = @intCast(r.w);
+        const h: c_uint = @intCast(r.h);
+        const copy = c.RGetSubImage(@ptrCast(image), r.x, r.y, w, h) orelse return;
+        defer c.RReleaseImage(copy);
+        const pixmap = upload(picture.screen, @ptrCast(copy)) orelse return;
+        defer _ = c.XFreePixmap(c.dpy, pixmap);
+        const gc = picture.screen.copy_gc;
+        _ = c.XSetClipMask(c.dpy, gc, c.None);
+        _ = c.XCopyArea(c.dpy, pixmap, picture.pixmap, gc, 0, 0, w, h, r.x, r.y);
+        // Setting it again makes the server notice that it is different
+        _ = c.XSetWindowBackgroundPixmap(c.dpy, picture.window, picture.pixmap);
+        _ = c.XClearArea(c.dpy, picture.window, r.x, r.y, w, h, 0);
+    }
+
+    pub fn release(picture: Picture) void {
+        // The window would keep the pixmap alive
+        _ = c.XSetWindowBackground(c.dpy, picture.window, picture.screen.black_pixel);
+        _ = c.XFreePixmap(c.dpy, picture.pixmap);
+    }
+};
+
+fn upload(screen: *c.WScreen, image: *Image) ?c.Pixmap {
+    var pixmap: c.Pixmap = c.None;
+    if (c.RConvertImage(screen.rcontext, @ptrCast(image), &pixmap) == 0) {
+        common.warning(@src(), common.tr("error rendering image:%s"), .{c.RMessageForError(c.RErrorCode)});
+        return null;
+    }
+    return pixmap;
+}

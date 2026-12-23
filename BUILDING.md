@@ -1,8 +1,8 @@
 # Building Window Maker
 
 You need Zig 0.17.1, pkg-config, gettext (`msgfmt`), and the development
-files of X11, Xext, Xft, Xrandr, Xinerama, xkbfile, fontconfig, pango,
-libarchive, libpng and libjpeg. The build supports Linux with glibc.
+files of X11, Xext, Xft, Xrandr, Xinerama, Xrender, xkbfile, fontconfig,
+freetype, pango, libarchive, libpng and libjpeg. The build supports Linux with glibc.
 
     zig build -Doptimize=safe --prefix ~/.local
 
@@ -30,6 +30,12 @@ Without `-Doptimize` you get a debug build, and without `--prefix` it goes to
 
 Other features, such as animations, are defined in `build/config-linux.h.in`.
 
+## Where things are drawn
+
+`render` draws into images in memory and knows nothing about X. `src/present.zig`
+puts such an image on a window. The menus work this way; the rest of the window
+manager still draws with Xlib and WINGs.
+
 ## Tests
 
     zig build test     # unit tests
@@ -46,7 +52,7 @@ at the end of `build.zig`.
 
 To update a catalogue to the current sources, here German in `po`:
 
-    xgettext --add-comments --keyword=_ --keyword=N_ -o /tmp/WindowMaker.pot src/*.c
+    xgettext -L C --add-comments --keyword=_ --keyword=N_ --keyword=tr -o /tmp/WindowMaker.pot src/*.c src/*.zig
     msgmerge --update po/de.po /tmp/WindowMaker.pot
 
 For `WINGs/po`, include the messages in the Zig files:

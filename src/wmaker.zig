@@ -5,4 +5,5 @@ pub extern fn main(argc: c_int, argv: [*:null]?[*:0]u8) c_int;
 
 comptime {
     _ = @import("loop.zig");
+    _ = @import("menupaint.zig");
 }

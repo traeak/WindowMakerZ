@@ -76,7 +76,7 @@ typedef struct WMenu {
 	/* decorations */
 	struct WFrameWindow *frame;
 	WCoreWindow *menu;		       /* the window menu */
-	Pixmap menu_texture_data;
+	struct WMenuSurface *surface;	       /* see menupaint.zig */
 	int frame_x, frame_y;	       /* position of the frame in root*/
 
 	WMenuEntry **entries;	       /* array of entries. This is shared
@@ -121,6 +121,8 @@ typedef struct WMenu {
 
 
 void wMenuPaint(WMenu *menu);
+void wMenuPaintEntry(WMenu *menu, int index, int selected);
+void wMenuReleaseSurface(WMenu *menu);
 void wMenuDestroy(WMenu *menu, int recurse);
 void wMenuRealize(WMenu *menu);
 WMenuEntry *wMenuInsertCascade(WMenu *menu, int index, const char *text,

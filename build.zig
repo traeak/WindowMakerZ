@@ -169,9 +169,11 @@ pub fn build(b: *Build) void {
     }).createModule();
 
     // Libraries
+    const image_m = b.createModule(.{ .root_source_file = b.path("lib/image.zig"), .target = target, .optimize = optimize, .link_libc = true });
     const wraster_m = cx.module(&.{});
     wraster_m.root_source_file = b.path("wrlib/wraster.zig");
     wraster_m.addImport("config", config_c);
+    wraster_m.addImport("image", image_m);
     sources(wraster_m, b, "wrlib", &wraster_sources, &.{});
     inline for (formats, 0..) |f, i| {
         if (enabled[i]) {
@@ -216,6 +218,16 @@ pub fn build(b: *Build) void {
     pkg(wmlib_m, &.{"x11"});
     b.installArtifact(cx.library("WMaker", wmlib_m));
 
+    // Has no X library, so that nothing of X can get into it
+    const text_c = b.addTranslateC(.{ .root_source_file = b.path("render/text_c.h"), .target = target, .optimize = optimize });
+    const render_m = b.createModule(.{ .root_source_file = b.path("render/render.zig"), .target = target, .optimize = optimize, .link_libc = true });
+    for ([_][]const u8{ "pangoft2", "freetype2", "fontconfig" }) |name| {
+        text_c.linkSystemLibrary(name, .{ .use_pkg_config = .force });
+    }
+    pkg(render_m, &.{ "pangoft2", "freetype2", "fontconfig" });
+    render_m.addImport("text_c", text_c.createModule());
+    render_m.addImport("image", image_m);
+
     // The window manager
     const wm_headers = b.addTranslateC(.{
         .root_source_file = b.path("src/wm.h"),
@@ -227,13 +239,14 @@ pub fn build(b: *Build) void {
     }
     wm_headers.defineCMacro("HAVE_CONFIG_H", "1");
     wm_headers.defineCMacro("_GNU_SOURCE", "1");
-    wm_headers.linkSystemLibrary("pango", .{ .use_pkg_config = .force });
+    for ([_][]const u8{ "pango", "xrender", "fontconfig" }) |name| wm_headers.linkSystemLibrary(name, .{ .use_pkg_config = .force });
     const wm_c = wm_headers.createModule();
 
     const wmaker_m = cx.module(&.{ cx.gen.path(b, "src"), b.path("src") });
     wmaker_m.root_source_file = b.path("src/wmaker.zig");
     wmaker_m.addImport("c", wm_c);
     wmaker_m.addImport("cast", cast_m);
+    wmaker_m.addImport("render", render_m);
     sources(wmaker_m, b, "src", &wmaker_sources, &.{});
     wmaker_m.addCSourceFile(.{
         .file = unnest(b, "src/misc.c", "misc.hack_nf.c", &.{ "append_string", "append_modifier" }),
@@ -243,7 +256,7 @@ pub fn build(b: *Build) void {
         .file = unnest(b, "src/xmodifier.c", "xmodifier.hack_nf.c", &.{ "modwarn", "modbarf", "check_modifier", "store_modifier" }),
         .flags = &base_flags,
     });
-    pkg(wmaker_m, &.{ "x11", "xext", "xrandr", "xinerama", "pango" });
+    pkg(wmaker_m, &.{ "x11", "xext", "xrandr", "xinerama", "xrender", "fontconfig", "pango" });
     wmaker_m.linkLibrary(wings);
     wmaker_m.linkLibrary(wutil);
     wmaker_m.linkLibrary(wraster);
@@ -291,7 +304,8 @@ pub fn build(b: *Build) void {
     sources(structs_m, b, "test", &.{"structs.c"}, &.{});
     pkg(structs_m, &.{ "x11", "pango" });
     const test_step = b.step("test", "Run the unit tests");
-    for ([_]*Module{ structs_m, wutil_m, wraster_m, cast_m }) |m| {
+    test_step.dependOn(&wmaker.step);
+    for ([_]*Module{ structs_m, wutil_m, wraster_m, cast_m, image_m, render_m }) |m| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 

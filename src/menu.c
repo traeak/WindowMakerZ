@@ -67,11 +67,9 @@ static struct {
 MENU_SCROLL_STEPS_US, MENU_SCROLL_DELAY_US}};
 
 static void menuMouseDown(WObjDescriptor * desc, XEvent * event);
-static void menuExpose(WObjDescriptor * desc, XEvent * event);
 static void menuTitleDoubleClick(WCoreWindow * sender, void *data, XEvent * event);
 static void menuTitleMouseDown(WCoreWindow * sender, void *data, XEvent * event);
 static void menuCloseClick(WCoreWindow * sender, void *data, XEvent * event);
-static void updateTexture(WMenu * menu);
 static int saveMenuRecurs(WMPropList * menus, WScreen * scr, WMenu * menu);
 static int restoreMenuRecurs(WScreen *scr, WMPropList *menus, WMenu *menu, const char *path);
 static void selectEntry(WMenu * menu, int entry_no);
@@ -91,10 +89,6 @@ static void appearanceObserver(void *self, WMNotification * notif)
 		if (flags & WFontSettings) {
 			menu->flags.realized = 0;
 			wMenuRealize(menu);
-		}
-		if (flags & WTextureSettings) {
-			if (!menu->flags.brother)
-				updateTexture(menu);
 		}
 		if (flags & (WTextureSettings | WColorSettings)) {
 			wMenuPaint(menu);
@@ -196,10 +190,7 @@ WMenu *wMenuCreate(WScreen *screen, const char *title, int main_menu)
 
 	menu->menu->descriptor.parent = menu;
 	menu->menu->descriptor.parent_type = WCLASS_MENU;
-	menu->menu->descriptor.handle_expose = menuExpose;
 	menu->menu->descriptor.handle_mousedown = menuMouseDown;
-
-	menu->menu_texture_data = None;
 
 	XMapWindow(dpy, menu->menu->window);
 
@@ -388,164 +379,6 @@ void wMenuRemoveItem(WMenu * menu, int index)
 	menu->brother->entry_no--;
 }
 
-static Pixmap renderTexture(WMenu * menu)
-{
-	RImage *img;
-	Pixmap pix;
-	int i;
-	RColor light;
-	RColor dark;
-	RColor mid;
-	WScreen *scr = menu->menu->screen_ptr;
-	WTexture *texture = scr->menu_item_texture;
-
-	if (wPreferences.menu_style == MS_NORMAL) {
-		img = wTextureRenderImage(texture, menu->menu->width, menu->entry_height, WREL_MENUENTRY);
-	} else {
-		img = wTextureRenderImage(texture, menu->menu->width, menu->menu->height + 1, WREL_MENUENTRY);
-	}
-	if (!img) {
-		wwarning(_("could not render texture: %s"), RMessageForError(RErrorCode));
-
-		return None;
-	}
-
-	if (wPreferences.menu_style == MS_SINGLE_TEXTURE) {
-		light.alpha = 0;
-		light.red = light.green = light.blue = 80;
-
-		dark.alpha = 255;
-		dark.red = dark.green = dark.blue = 0;
-
-		mid.alpha = 0;
-		mid.red = mid.green = mid.blue = 40;
-
-		for (i = 1; i < menu->entry_no; i++) {
-			ROperateLine(img, RSubtractOperation, 0, i * menu->entry_height - 2,
-				     menu->menu->width - 1, i * menu->entry_height - 2, &mid);
-
-			RDrawLine(img, 0, i * menu->entry_height - 1,
-				  menu->menu->width - 1, i * menu->entry_height - 1, &dark);
-
-			ROperateLine(img, RAddOperation, 0, i * menu->entry_height,
-				     menu->menu->width - 1, i * menu->entry_height, &light);
-		}
-	}
-	if (!RConvertImage(scr->rcontext, img, &pix)) {
-		wwarning(_("error rendering image:%s"), RMessageForError(RErrorCode));
-	}
-	RReleaseImage(img);
-
-	return pix;
-}
-
-static void updateTexture(WMenu * menu)
-{
-	WScreen *scr = menu->menu->screen_ptr;
-
-	/* setup background texture */
-	if (scr->menu_item_texture->any.type != WTEX_SOLID) {
-		if (!menu->flags.brother) {
-			FREE_PIXMAP(menu->menu_texture_data);
-
-			menu->menu_texture_data = renderTexture(menu);
-
-			XSetWindowBackgroundPixmap(dpy, menu->menu->window, menu->menu_texture_data);
-			XClearWindow(dpy, menu->menu->window);
-
-			XSetWindowBackgroundPixmap(dpy, menu->brother->menu->window, menu->menu_texture_data);
-			XClearWindow(dpy, menu->brother->menu->window);
-		}
-	} else {
-		XSetWindowBackground(dpy, menu->menu->window, scr->menu_item_texture->any.color.pixel);
-		XClearWindow(dpy, menu->menu->window);
-	}
-}
-
-void wMenuRealize(WMenu * menu)
-{
-	int i;
-	int width, rwidth, mrwidth, mwidth;
-	int theight, twidth, eheight;
-	WScreen *scr = menu->frame->screen_ptr;
-	static int brother_done = 0;
-	int flags;
-
-	if (!brother_done) {
-		brother_done = 1;
-		wMenuRealize(menu->brother);
-		brother_done = 0;
-	}
-
-	flags = WFF_SINGLE_STATE | WFF_BORDER;
-	if (menu->flags.titled)
-		flags |= WFF_TITLEBAR | WFF_RIGHT_BUTTON;
-
-	wFrameWindowUpdateBorders(menu->frame, flags);
-
-	if (menu->flags.titled) {
-		twidth = WMWidthOfString(scr->menu_title_font, menu->frame->title, strlen(menu->frame->title));
-		theight = menu->frame->top_width;
-		twidth += theight + (wPreferences.new_style == TS_NEW ? 16 : 8);
-	} else {
-		twidth = 0;
-		theight = 0;
-	}
-	eheight = WMFontHeight(scr->menu_entry_font) + 6 + wPreferences.menu_text_clearance * 2;
-	menu->entry_height = eheight;
-	mrwidth = 0;
-	mwidth = 0;
-	for (i = 0; i < menu->entry_no; i++) {
-		char *text;
-
-		/* search widest text */
-		text = menu->entries[i]->text;
-		width = WMWidthOfString(scr->menu_entry_font, text, strlen(text)) + 10;
-
-		if (wPreferences.window_list_app_icons && menu->entries[i]->icon) {
-			width += menu->entries[i]->icon->width + 4;
-		}
-
-		if (menu->entries[i]->flags.indicator) {
-			width += MENU_INDICATOR_SPACE;
-		}
-
-		if (width > mwidth)
-			mwidth = width;
-
-		/* search widest text on right */
-		text = menu->entries[i]->rtext;
-		if (text)
-			rwidth = WMWidthOfString(scr->menu_entry_font, text, strlen(text))
-			    + 10;
-		else if (menu->entries[i]->cascade >= 0)
-			rwidth = 16;
-		else
-			rwidth = 4;
-
-		if (rwidth > mrwidth)
-			mrwidth = rwidth;
-	}
-	mwidth += mrwidth;
-
-	if (mwidth < twidth)
-		mwidth = twidth;
-
-	wCoreConfigure(menu->menu, 0, theight, mwidth, menu->entry_no * eheight - 1);
-
-	wFrameWindowResize(menu->frame, mwidth, menu->entry_no * eheight - 1
-			   + menu->frame->top_width + menu->frame->bottom_width);
-
-	updateTexture(menu);
-
-	menu->flags.realized = 1;
-
-	if (menu->flags.mapped)
-		wMenuPaint(menu);
-	if (menu->brother->flags.mapped)
-		wMenuPaint(menu->brother);
-}
-
 void wMenuDestroy(WMenu * menu, int recurse)
 {
 	int i;
@@ -603,7 +436,7 @@ void wMenuDestroy(WMenu * menu, int recurse)
 
 	}
 
-	FREE_PIXMAP(menu->menu_texture_data);
+	wMenuReleaseSurface(menu);
 
 	if (menu->cascades)
 		wfree(menu->cascades);
@@ -616,238 +449,6 @@ void wMenuDestroy(WMenu * menu, int recurse)
 		wMenuDestroy(menu->brother, False);
 
 	wfree(menu);
-}
-
-#define F_NORMAL	0
-#define F_TOP		1
-#define F_BOTTOM	2
-#define F_NONE		3
-
-static void drawFrame(WScreen * scr, Drawable win, int y, int w, int h, int type)
-{
-	XSegment segs[2];
-	int i;
-
-	i = 0;
-	segs[i].x1 = segs[i].x2 = w - 1;
-	segs[i].y1 = y;
-	segs[i].y2 = y + h - 1;
-	i++;
-	if (type != F_TOP && type != F_NONE) {
-		segs[i].x1 = 1;
-		segs[i].y1 = segs[i].y2 = y + h - 2;
-		segs[i].x2 = w - 1;
-		i++;
-	}
-	XDrawSegments(dpy, win, scr->menu_item_auxtexture->dim_gc, segs, i);
-
-	i = 0;
-	segs[i].x1 = 0;
-	segs[i].y1 = y;
-	segs[i].x2 = 0;
-	segs[i].y2 = y + h - 1;
-	i++;
-	if (type != F_BOTTOM && type != F_NONE) {
-		segs[i].x1 = 0;
-		segs[i].y1 = y;
-		segs[i].x2 = w - 1;
-		segs[i].y2 = y;
-		i++;
-	}
-	XDrawSegments(dpy, win, scr->menu_item_auxtexture->light_gc, segs, i);
-
-	if (type != F_TOP && type != F_NONE)
-		XDrawLine(dpy, win, scr->menu_item_auxtexture->dark_gc, 0, y + h - 1, w - 1, y + h - 1);
-}
-
-static void paintEntry(WMenu * menu, int index, int selected)
-{
-	WScreen *scr = menu->frame->screen_ptr;
-	Window win = menu->menu->window;
-	WMenuEntry *entry = menu->entries[index];
-	GC light, dim, dark;
-	WMColor *color;
-	int x, y, w, h, tw;
-	int type;
-
-	if (!menu->flags.realized)
-		return;
-	h = menu->entry_height;
-	w = menu->menu->width;
-	y = index * h;
-
-	light = scr->menu_item_auxtexture->light_gc;
-	dim = scr->menu_item_auxtexture->dim_gc;
-	dark = scr->menu_item_auxtexture->dark_gc;
-
-	if (wPreferences.menu_style == MS_FLAT && menu->entry_no > 1) {
-		if (index == 0)
-			type = F_TOP;
-		else if (index == menu->entry_no - 1)
-			type = F_BOTTOM;
-		else
-			type = F_NONE;
-	} else {
-		type = F_NORMAL;
-	}
-
-	/* paint background */
-	if (selected) {
-		XFillRectangle(dpy, win, WMColorGC(scr->select_color), 1, y + 1, w - 2, h - 3);
-		if (scr->menu_item_texture->any.type == WTEX_SOLID)
-			drawFrame(scr, win, y, w, h, type);
-	} else {
-		if (scr->menu_item_texture->any.type == WTEX_SOLID) {
-			XClearArea(dpy, win, 0, y + 1, w - 1, h - 3, False);
-			/* draw the frame */
-			drawFrame(scr, win, y, w, h, type);
-		} else {
-			XClearArea(dpy, win, 0, y, w, h, False);
-		}
-	}
-
-	if (selected) {
-		if (entry->flags.enabled)
-			color = scr->select_text_color;
-		else
-			color = scr->dtext_color;
-	} else if (!entry->flags.enabled) {
-		color = scr->dtext_color;
-	} else {
-		color = scr->mtext_color;
-	}
-	/* draw text */
-	x = 5;
-	if (entry->flags.indicator)
-		x += MENU_INDICATOR_SPACE + 2;
-
-	if (wPreferences.window_list_app_icons && entry->icon && entry->icon->image != None) {
-		int ix = x;
-		int iy = y + (h - entry->icon->height) / 2;
-
-		if (entry->icon->mask != None) {
-			XSetClipMask(dpy, scr->copy_gc, entry->icon->mask);
-			XSetClipOrigin(dpy, scr->copy_gc, ix, iy);
-		} else {
-			XSetClipMask(dpy, scr->copy_gc, None);
-			XSetClipOrigin(dpy, scr->copy_gc, 0, 0);
-		}
-
-		XCopyArea(dpy, entry->icon->image, win, scr->copy_gc,
-			  0, 0, entry->icon->width, entry->icon->height, ix, iy);
-		XSetClipMask(dpy, scr->copy_gc, None);
-		XSetClipOrigin(dpy, scr->copy_gc, 0, 0);
-
-		x += entry->icon->width + 4;
-	}
-
-	WMDrawString(scr->wmscreen, win, color, scr->menu_entry_font,
-		     x, 3 + y + wPreferences.menu_text_clearance, entry->text, strlen(entry->text));
-
-	if (entry->cascade >= 0) {
-		/* draw the cascade indicator */
-		XDrawLine(dpy, win, dim, w - 11, y + 6, w - 6, y + h / 2 - 1);
-		XDrawLine(dpy, win, light, w - 11, y + h - 8, w - 6, y + h / 2 - 1);
-		XDrawLine(dpy, win, dark, w - 12, y + 6, w - 12, y + h - 8);
-	}
-
-	/* draw indicator */
-	if (entry->flags.indicator && entry->flags.indicator_on) {
-		int iw, ih;
-		WPixmap *indicator = NULL;
-
-		switch (entry->flags.indicator_type) {
-		case MI_DIAMOND:
-			indicator = scr->menu_radio_indicator;
-			break;
-		case MI_CHECK:
-			indicator = scr->menu_check_indicator;
-			break;
-		case MI_MINIWINDOW:
-			indicator = scr->menu_mini_indicator;
-			break;
-		case MI_HIDDEN:
-			indicator = scr->menu_hide_indicator;
-			break;
-		case MI_SHADED:
-			indicator = scr->menu_shade_indicator;
-			break;
-		case MI_SNAP_V:
-			indicator = scr->menu_snap_vertical_indicator;
-			break;
-		case MI_SNAP_H:
-			indicator = scr->menu_snap_horizontal_indicator;
-			break;
-		case MI_CENTRAL:
-			indicator = scr->menu_central_indicator;
-			break;
-		case MI_SNAP_RH:
-			indicator = scr->menu_snap_rh_indicator;
-			break;
-		case MI_SNAP_LH:
-			indicator = scr->menu_snap_lh_indicator;
-			break;
-		case MI_SNAP_TH:
-			indicator = scr->menu_snap_th_indicator;
-			break;
-		case MI_SNAP_BH:
-			indicator = scr->menu_snap_bh_indicator;
-			break;
-		case MI_SNAP_TL:
-			indicator = scr->menu_snap_tl_indicator;
-			break;
-		case MI_SNAP_TR:
-			indicator = scr->menu_snap_tr_indicator;
-			break;
-		case MI_SNAP_BL:
-			indicator = scr->menu_snap_bl_indicator;
-			break;
-		case MI_SNAP_BR:
-			indicator = scr->menu_snap_br_indicator;
-			break;
-		case MI_SNAP_TILED:
-			indicator = scr->menu_snap_tiled_indicator;
-			break;
-		case MI_NONE:
-		default:
-			break;
-		}
-
-		if (indicator) {
-			iw = indicator->width;
-			ih = indicator->height;
-			XSetClipMask(dpy, scr->copy_gc, indicator->mask);
-			XSetClipOrigin(dpy, scr->copy_gc, 5, y + (h - ih) / 2);
-			if (selected) {
-				if (entry->flags.enabled) {
-					XSetForeground(dpy, scr->copy_gc, WMColorPixel(scr->select_text_color));
-				} else {
-					XSetForeground(dpy, scr->copy_gc, WMColorPixel(scr->dtext_color));
-				}
-			} else {
-				if (entry->flags.enabled) {
-					XSetForeground(dpy, scr->copy_gc, WMColorPixel(scr->mtext_color));
-				} else {
-					XSetForeground(dpy, scr->copy_gc, WMColorPixel(scr->dtext_color));
-				}
-			}
-			XFillRectangle(dpy, win, scr->copy_gc, 5, y + (h - ih) / 2, iw, ih);
-			/*
-			 XCopyArea(dpy, indicator->image, win, scr->copy_gc, 0, 0,
-			 iw, ih, 5, y+(h-ih)/2);
-			*/
-			XSetClipOrigin(dpy, scr->copy_gc, 0, 0);
-		}
-	}
-
-	/* draw right text */
-
-	if (entry->rtext && entry->cascade < 0) {
-		tw = WMWidthOfString(scr->menu_entry_font, entry->rtext, strlen(entry->rtext));
-
-		WMDrawString(scr->wmscreen, win, color, scr->menu_entry_font, w - 6 - tw,
-			     y + 3 + wPreferences.menu_text_clearance, entry->rtext, strlen(entry->rtext));
-	}
 }
 
 static void move_menus(WMenu * menu, int x, int y)
@@ -1091,10 +692,10 @@ static int keyboardMenu(WMenu * menu)
 		int i;
 
 		for (i = 0; i < MENU_BLINK_COUNT; i++) {
-			paintEntry(menu, sel, False);
+			wMenuPaintEntry(menu, sel, False);
 			XSync(dpy, 0);
 			wusleep(MENU_BLINK_DELAY);
-			paintEntry(menu, sel, True);
+			wMenuPaintEntry(menu, sel, True);
 			XSync(dpy, 0);
 			wusleep(MENU_BLINK_DELAY);
 		}
@@ -1146,9 +747,10 @@ void wMenuMapAt(WMenu * menu, int x, int y, int keyboard)
 		XMoveWindow(dpy, menu->frame->core->window, x, y);
 		menu->frame_x = x;
 		menu->frame_y = y;
+		menu->flags.mapped = 1;
+		wMenuPaint(menu);
 		XMapWindow(dpy, menu->frame->core->window);
 		wRaiseFrame(menu->frame->core);
-		menu->flags.mapped = 1;
 	} else {
 		selectEntry(menu, 0);
 	}
@@ -1168,9 +770,10 @@ void wMenuMap(WMenu * menu)
 		menu->frame_y = menu->frame->screen_ptr->app_menu_y;
 		XMoveWindow(dpy, menu->frame->core->window, menu->frame_x, menu->frame_y);
 	}
+	menu->flags.mapped = 1;
+	wMenuPaint(menu);
 	XMapWindow(dpy, menu->frame->core->window);
 	wRaiseFrame(menu->frame->core);
-	menu->flags.mapped = 1;
 }
 
 void wMenuUnmap(WMenu * menu)
@@ -1184,6 +787,7 @@ void wMenuUnmap(WMenu * menu)
 	menu->flags.buttoned = 0;
 	menu->flags.mapped = 0;
 	menu->flags.open_to_left = 0;
+	wMenuReleaseSurface(menu);
 
 	if (menu->flags.shaded) {
 		wFrameWindowResize(menu->frame, menu->frame->core->width, menu->frame->top_width +
@@ -1201,27 +805,13 @@ void wMenuUnmap(WMenu * menu)
 	menu->selected_entry = -1;
 }
 
-void wMenuPaint(WMenu * menu)
-{
-	int i;
-
-	if (!menu->flags.mapped) {
-		return;
-	}
-
-	/* paint entries */
-	for (i = 0; i < menu->entry_no; i++) {
-		paintEntry(menu, i, i == menu->selected_entry);
-	}
-}
-
 void wMenuSetEnabled(WMenu * menu, int index, int enable)
 {
 	if (index >= menu->entry_no)
 		return;
 	menu->entries[index]->flags.enabled = enable;
-	paintEntry(menu, index, index == menu->selected_entry);
-	paintEntry(menu->brother, index, index == menu->selected_entry);
+	wMenuPaintEntry(menu, index, index == menu->selected_entry);
+	wMenuPaintEntry(menu->brother, index, index == menu->selected_entry);
 }
 
 
@@ -1244,7 +834,7 @@ static void selectEntry(WMenu * menu, int entry_no)
 
 		/* unselect previous entry */
 		if (old_entry >= 0) {
-			paintEntry(menu, old_entry, False);
+			wMenuPaintEntry(menu, old_entry, False);
 			entry = menu->entries[old_entry];
 
 			/* unmap cascade */
@@ -1329,7 +919,7 @@ static void selectEntry(WMenu * menu, int entry_no)
 				return;
 			}
 		}
-		paintEntry(menu, entry_no, True);
+		wMenuPaintEntry(menu, entry_no, True);
 	}
 }
 
@@ -1743,14 +1333,6 @@ void wMenuScroll(WMenu *menu)
 	}
 }
 
-static void menuExpose(WObjDescriptor * desc, XEvent * event)
-{
-	/* Parameter not used, but tell the compiler that it is ok */
-	(void) event;
-
-	wMenuPaint(desc->parent);
-}
-
 typedef struct {
 	int *delayed_select;
 	WMenu *menu;
@@ -2056,10 +1638,10 @@ static void menuMouseDown(WObjDescriptor * desc, XEvent * event)
 			int i;
 
 			for (i = 0; i < MENU_BLINK_COUNT; i++) {
-				paintEntry(menu, sel, False);
+				wMenuPaintEntry(menu, sel, False);
 				XSync(dpy, 0);
 				wusleep(MENU_BLINK_DELAY);
-				paintEntry(menu, sel, True);
+				wMenuPaintEntry(menu, sel, True);
 				XSync(dpy, 0);
 				wusleep(MENU_BLINK_DELAY);
 			}
