@@ -42,6 +42,9 @@ connection itself is in `display.zig`: the C code cannot use it, and Zig code ou
 `src/x11` must not, although `wm.h` declares it for all of it. Types and numbers
 of X, such as `Window` and `ButtonPress`, are used everywhere.
 
+`wrlib` has the images and their files. Only its `x11.zig` talks to the server;
+screens have to be TrueColor.
+
 `render` draws into images in memory and `ui` has the widgets of the dialogs;
 both know nothing about X. `src/x11/present.zig` puts the images on a window.
 WPrefs still draws with WINGs.
