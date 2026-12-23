@@ -21,6 +21,7 @@ comptime {
     _ = @import("workspacemap.zig");
     _ = @import("workspacename.zig");
     _ = @import("x11/client.zig");
+    _ = @import("x11/colors.zig");
     _ = @import("x11/input.zig");
     _ = @import("x11/objects.zig");
     _ = @import("x11/properties.zig");

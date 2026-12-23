@@ -32,93 +32,64 @@
 #include "texture.h"
 #include "window.h"
 #include "misc.h"
+#include "colors.h"
 
 
 static void bevelImage(RImage * image, int relief);
 static RImage * get_texture_image(WScreen *scr, const char *pixmap_file);
 
-WTexSolid *wTextureMakeSolid(WScreen * scr, XColor * color)
+/* The color in the middle between two */
+static RColor middleOf(WScreen *scr, const RColor *a, const RColor *b)
 {
-	WTexSolid *texture;
+	RColor color;
 
-	texture = wmalloc(sizeof(WTexture));
+	color.red = (a->red + b->red) / 2;
+	color.green = (a->green + b->green) / 2;
+	color.blue = (a->blue + b->blue) / 2;
+	color.alpha = 255;
+
+	return wShownColor(scr, color);
+}
+
+WTexSolid *wTextureMakeSolid(WScreen *scr, RColor color)
+{
+	WTexSolid *texture = wmalloc(sizeof(WTexture));
+
+	color = wShownColor(scr, color);
 
 	texture->type = WTEX_SOLID;
-	texture->subtype = 0;
+	texture->normal = color;
+	texture->light = texture->dim = color;
 
-	XAllocColor(dpy, scr->w_colormap, color);
-	texture->normal = *color;
-	if (color->red == 0 && color->blue == 0 && color->green == 0) {
-		texture->light.red = 0xb6da;
-		texture->light.green = 0xb6da;
-		texture->light.blue = 0xb6da;
-		texture->dim.red = 0x6185;
-		texture->dim.green = 0x6185;
-		texture->dim.blue = 0x6185;
+	if (color.red == 0 && color.blue == 0 && color.green == 0) {
+		texture->light.red = texture->light.green = texture->light.blue = 0xb6;
+		texture->dim.red = texture->dim.green = texture->dim.blue = 0x61;
 	} else {
-		RColor rgb;
-		RHSVColor hsv, hsv2;
+		RHSVColor hsv, brighter;
 		int v;
 
-		rgb.red = color->red >> 8;
-		rgb.green = color->green >> 8;
-		rgb.blue = color->blue >> 8;
-		RRGBtoHSV(&rgb, &hsv);
-		RHSVtoRGB(&hsv, &rgb);
-		hsv2 = hsv;
+		RRGBtoHSV(&color, &hsv);
 
+		brighter = hsv;
 		v = hsv.value * 16 / 10;
-		hsv.value = (v > 255 ? 255 : v);
-		RHSVtoRGB(&hsv, &rgb);
-		texture->light.red = rgb.red << 8;
-		texture->light.green = rgb.green << 8;
-		texture->light.blue = rgb.blue << 8;
+		brighter.value = (v > 255 ? 255 : v);
+		RHSVtoRGB(&brighter, &texture->light);
 
-		hsv2.value = hsv2.value / 2;
-		RHSVtoRGB(&hsv2, &rgb);
-		texture->dim.red = rgb.red << 8;
-		texture->dim.green = rgb.green << 8;
-		texture->dim.blue = rgb.blue << 8;
+		hsv.value = hsv.value / 2;
+		RHSVtoRGB(&hsv, &texture->dim);
 	}
-	texture->dark.red = 0;
-	texture->dark.green = 0;
-	texture->dark.blue = 0;
-	XAllocColor(dpy, scr->w_colormap, &texture->light);
-	XAllocColor(dpy, scr->w_colormap, &texture->dim);
-	XAllocColor(dpy, scr->w_colormap, &texture->dark);
+	texture->light = wShownColor(scr, texture->light);
+	texture->dim = wShownColor(scr, texture->dim);
+	texture->dark.alpha = 255;
 
 	return texture;
 }
 
-static int dummyErrorHandler(Display * foo, XErrorEvent * bar)
-{
-	/* Parameter not used, but tell the compiler that it is ok */
-	(void) foo;
-	(void) bar;
-
-	return 0;
-}
-
-void wTextureDestroy(WScreen * scr, WTexture * texture)
+void wTextureDestroy(WTexture * texture)
 {
 	int i;
-	int count = 0;
-	unsigned long colors[8];
 
-	/*
-	 * some stupid servers don't like white or black being freed...
-	 */
-#define CANFREE(c) (c!=scr->black_pixel && c!=scr->white_pixel && c!=0)
 	switch (texture->any.type) {
-	case WTEX_SOLID:
-		if (CANFREE(texture->solid.light.pixel))
-			colors[count++] = texture->solid.light.pixel;
-		if (CANFREE(texture->solid.dim.pixel))
-			colors[count++] = texture->solid.dim.pixel;
-		if (CANFREE(texture->solid.dark.pixel))
-			colors[count++] = texture->solid.dark.pixel;
-		break;
-
 	case WTEX_PIXMAP:
 		RReleaseImage(texture->pixmap.pixmap);
 		break;
@@ -139,49 +110,27 @@ void wTextureDestroy(WScreen * scr, WTexture * texture)
 		break;
 	}
 
-	if (CANFREE(texture->any.color.pixel))
-		colors[count++] = texture->any.color.pixel;
-	if (count > 0) {
-		XErrorHandler oldhandler;
-
-		/* ignore error from buggy servers that don't know how
-		 * to do reference counting for colors. */
-		XSync(dpy, 0);
-		oldhandler = XSetErrorHandler(dummyErrorHandler);
-		XFreeColors(dpy, scr->w_colormap, colors, count, 0);
-		XSync(dpy, 0);
-		XSetErrorHandler(oldhandler);
-	}
 	wfree(texture);
-#undef CANFREE
 }
 
 WTexGradient *wTextureMakeGradient(WScreen *scr, int style, const RColor *from, const RColor *to)
 {
-	WTexGradient *texture;
+	WTexGradient *texture = wmalloc(sizeof(WTexture));
 
-	texture = wmalloc(sizeof(WTexture));
 	texture->type = style;
-	texture->subtype = 0;
-
 	texture->color1 = *from;
 	texture->color2 = *to;
+	texture->normal = middleOf(scr, from, to);
 
-	texture->normal.red = (from->red + to->red) << 7;
-	texture->normal.green = (from->green + to->green) << 7;
-	texture->normal.blue = (from->blue + to->blue) << 7;
-
-	XAllocColor(dpy, scr->w_colormap, &texture->normal);
 	return texture;
 }
 
 WTexIGradient *wTextureMakeIGradient(WScreen *scr, int thickness1, const RColor colors1[2],
 				     int thickness2, const RColor colors2[2])
 {
-	WTexIGradient *texture;
+	WTexIGradient *texture = wmalloc(sizeof(WTexture));
 	int i;
 
-	texture = wmalloc(sizeof(WTexture));
 	texture->type = WTEX_IGRADIENT;
 	for (i = 0; i < 2; i++) {
 		texture->colors1[i] = colors1[i];
@@ -189,43 +138,26 @@ WTexIGradient *wTextureMakeIGradient(WScreen *scr, int thickness1, const RColor 
 	}
 	texture->thickness1 = thickness1;
 	texture->thickness2 = thickness2;
-	if (thickness1 >= thickness2) {
-		texture->normal.red = (colors1[0].red + colors1[1].red) << 7;
-		texture->normal.green = (colors1[0].green + colors1[1].green) << 7;
-		texture->normal.blue = (colors1[0].blue + colors1[1].blue) << 7;
-	} else {
-		texture->normal.red = (colors2[0].red + colors2[1].red) << 7;
-		texture->normal.green = (colors2[0].green + colors2[1].green) << 7;
-		texture->normal.blue = (colors2[0].blue + colors2[1].blue) << 7;
-	}
-	XAllocColor(dpy, scr->w_colormap, &texture->normal);
+	if (thickness1 >= thickness2)
+		texture->normal = middleOf(scr, &colors1[0], &colors1[1]);
+	else
+		texture->normal = middleOf(scr, &colors2[0], &colors2[1]);
+
 	return texture;
 }
 
-WTexMGradient *wTextureMakeMGradient(WScreen * scr, int style, RColor ** colors)
+WTexMGradient *wTextureMakeMGradient(WScreen *scr, int style, RColor ** colors)
 {
-	WTexMGradient *texture;
-	int i;
+	WTexMGradient *texture = wmalloc(sizeof(WTexture));
 
-	texture = wmalloc(sizeof(WTexture));
 	texture->type = style;
-	texture->subtype = 0;
-
-	i = 0;
-	while (colors[i] != NULL)
-		i++;
-	i--;
-	texture->normal.red = (colors[0]->red << 8);
-	texture->normal.green = (colors[0]->green << 8);
-	texture->normal.blue = (colors[0]->blue << 8);
-
+	texture->normal = wShownColor(scr, *colors[0]);
 	texture->colors = colors;
 
-	XAllocColor(dpy, scr->w_colormap, &texture->normal);
 	return texture;
 }
 
-WTexPixmap *wTextureMakePixmap(WScreen *scr, int style, const char *pixmap_file, XColor *color)
+WTexPixmap *wTextureMakePixmap(WScreen *scr, int style, const char *pixmap_file, RColor color)
 {
 	WTexPixmap *texture;
 	RImage *image;
@@ -237,10 +169,7 @@ WTexPixmap *wTextureMakePixmap(WScreen *scr, int style, const char *pixmap_file,
 	texture = wmalloc(sizeof(WTexture));
 	texture->type = WTEX_PIXMAP;
 	texture->subtype = style;
-
-	texture->normal = *color;
-
-	XAllocColor(dpy, scr->w_colormap, &texture->normal);
+	texture->normal = wShownColor(scr, color);
 	texture->pixmap = image;
 
 	return texture;
@@ -258,17 +187,10 @@ WTexTGradient *wTextureMakeTGradient(WScreen *scr, int style, const RColor *from
 
 	texture = wmalloc(sizeof(WTexture));
 	texture->type = style;
-
 	texture->opacity = opacity;
-
 	texture->color1 = *from;
 	texture->color2 = *to;
-
-	texture->normal.red = (from->red + to->red) << 7;
-	texture->normal.green = (from->green + to->green) << 7;
-	texture->normal.blue = (from->blue + to->blue) << 7;
-
-	XAllocColor(dpy, scr->w_colormap, &texture->normal);
+	texture->normal = middleOf(scr, from, to);
 	texture->pixmap = image;
 
 	return texture;
@@ -298,7 +220,6 @@ static RImage * get_texture_image(WScreen *scr, const char *pixmap_file)
 RImage *wTextureRenderImage(WTexture * texture, int width, int height, int relief)
 {
 	RImage *image = NULL;
-	RColor color1;
 	int d;
 	int subtype;
 
@@ -306,23 +227,14 @@ RImage *wTextureRenderImage(WTexture * texture, int width, int height, int relie
 	case WTEX_SOLID:
 		image = RCreateImage(width, height, False);
 
-		color1.red = texture->solid.normal.red >> 8;
-		color1.green = texture->solid.normal.green >> 8;
-		color1.blue = texture->solid.normal.blue >> 8;
-		color1.alpha = 255;
-
-		RClearImage(image, &color1);
+		RClearImage(image, &texture->solid.normal);
 		break;
 
 	case WTEX_PIXMAP:
 		if (texture->pixmap.subtype == WTP_TILE) {
 			image = RMakeTiledImage(texture->pixmap.pixmap, width, height);
 		} else if (texture->pixmap.subtype == WTP_CENTER) {
-			color1.red = texture->pixmap.normal.red >> 8;
-			color1.green = texture->pixmap.normal.green >> 8;
-			color1.blue = texture->pixmap.normal.blue >> 8;
-			color1.alpha = 255;
-			image = RMakeCenteredImage(texture->pixmap.pixmap, width, height, &color1);
+			image = RMakeCenteredImage(texture->pixmap.pixmap, width, height, &texture->pixmap.normal);
 		} else {
 			image = RScaleImage(texture->pixmap.pixmap, width, height);
 		}

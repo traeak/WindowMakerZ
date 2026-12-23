@@ -50,7 +50,7 @@
 #include "window.h"
 #include "texture.h"
 #include "screen.h"
-#include "resources.h"
+#include "colors.h"
 #include "defaults.h"
 #include "keybind.h"
 #include "xmodifier.h"
@@ -1811,6 +1811,20 @@ static int getEnum(WScreen * scr, WDefaultEntry * entry, WMPropList * value, voi
  * (function <lib> <function> ...)
  */
 
+static Bool parseColorAt(WMPropList *pl, int index, RColor *color)
+{
+	WMPropList *elem = WMGetFromPLArray(pl, index);
+
+	if (!elem || !WMIsPLString(elem))
+		return False;
+
+	if (!wParseColor(WMGetFromPLString(elem), color)) {
+		wwarning(_("\"%s\" is not a valid color name"), WMGetFromPLString(elem));
+		return False;
+	}
+	return True;
+}
+
 static WTexture *parse_texture(WScreen * scr, WMPropList * pl)
 {
 	WMPropList *elem;
@@ -1828,28 +1842,20 @@ static WTexture *parse_texture(WScreen * scr, WMPropList * pl)
 	val = WMGetFromPLString(elem);
 
 	if (strcasecmp(val, "solid") == 0) {
-		XColor color;
+		RColor color;
 
 		if (nelem != 2)
 			return NULL;
 
 		/* get color */
 
-		elem = WMGetFromPLArray(pl, 1);
-		if (!elem || !WMIsPLString(elem))
+		if (!parseColorAt(pl, 1, &color))
 			return NULL;
-		val = WMGetFromPLString(elem);
 
-		if (!XParseColor(dpy, scr->w_colormap, val, &color)) {
-			wwarning(_("\"%s\" is not a valid color name"), val);
-			return NULL;
-		}
-
-		texture = (WTexture *) wTextureMakeSolid(scr, &color);
+		texture = (WTexture *) wTextureMakeSolid(scr, color);
 	} else if (strcasecmp(val, "dgradient") == 0
 		   || strcasecmp(val, "vgradient") == 0 || strcasecmp(val, "hgradient") == 0) {
 		RColor color1, color2;
-		XColor xcolor;
 		int type;
 
 		if (nelem != 3) {
@@ -1865,42 +1871,18 @@ static WTexture *parse_texture(WScreen * scr, WMPropList * pl)
 			type = WTEX_VGRADIENT;
 
 		/* get from color */
-		elem = WMGetFromPLArray(pl, 1);
-		if (!elem || !WMIsPLString(elem))
+		if (!parseColorAt(pl, 1, &color1))
 			return NULL;
-		val = WMGetFromPLString(elem);
-
-		if (!XParseColor(dpy, scr->w_colormap, val, &xcolor)) {
-			wwarning(_("\"%s\" is not a valid color name"), val);
-			return NULL;
-		}
-		color1.alpha = 255;
-		color1.red = xcolor.red >> 8;
-		color1.green = xcolor.green >> 8;
-		color1.blue = xcolor.blue >> 8;
 
 		/* get to color */
-		elem = WMGetFromPLArray(pl, 2);
-		if (!elem || !WMIsPLString(elem)) {
+		if (!parseColorAt(pl, 2, &color2))
 			return NULL;
-		}
-		val = WMGetFromPLString(elem);
-
-		if (!XParseColor(dpy, scr->w_colormap, val, &xcolor)) {
-			wwarning(_("\"%s\" is not a valid color name"), val);
-			return NULL;
-		}
-		color2.alpha = 255;
-		color2.red = xcolor.red >> 8;
-		color2.green = xcolor.green >> 8;
-		color2.blue = xcolor.blue >> 8;
 
 		texture = (WTexture *) wTextureMakeGradient(scr, type, &color1, &color2);
 
 	} else if (strcasecmp(val, "igradient") == 0) {
 		RColor colors1[2], colors2[2];
 		int th1, th2;
-		XColor xcolor;
 		int i;
 
 		if (nelem != 7) {
@@ -1910,19 +1892,8 @@ static WTexture *parse_texture(WScreen * scr, WMPropList * pl)
 
 		/* get from color */
 		for (i = 0; i < 2; i++) {
-			elem = WMGetFromPLArray(pl, 1 + i);
-			if (!elem || !WMIsPLString(elem))
+			if (!parseColorAt(pl, 1 + i, &colors1[i]))
 				return NULL;
-			val = WMGetFromPLString(elem);
-
-			if (!XParseColor(dpy, scr->w_colormap, val, &xcolor)) {
-				wwarning(_("\"%s\" is not a valid color name"), val);
-				return NULL;
-			}
-			colors1[i].alpha = 255;
-			colors1[i].red = xcolor.red >> 8;
-			colors1[i].green = xcolor.green >> 8;
-			colors1[i].blue = xcolor.blue >> 8;
 		}
 		elem = WMGetFromPLArray(pl, 3);
 		if (!elem || !WMIsPLString(elem))
@@ -1932,19 +1903,8 @@ static WTexture *parse_texture(WScreen * scr, WMPropList * pl)
 
 		/* get from color */
 		for (i = 0; i < 2; i++) {
-			elem = WMGetFromPLArray(pl, 4 + i);
-			if (!elem || !WMIsPLString(elem))
+			if (!parseColorAt(pl, 4 + i, &colors2[i]))
 				return NULL;
-			val = WMGetFromPLString(elem);
-
-			if (!XParseColor(dpy, scr->w_colormap, val, &xcolor)) {
-				wwarning(_("\"%s\" is not a valid color name"), val);
-				return NULL;
-			}
-			colors2[i].alpha = 255;
-			colors2[i].red = xcolor.red >> 8;
-			colors2[i].green = xcolor.green >> 8;
-			colors2[i].blue = xcolor.blue >> 8;
 		}
 		elem = WMGetFromPLArray(pl, 6);
 		if (!elem || !WMIsPLString(elem))
@@ -1956,7 +1916,7 @@ static WTexture *parse_texture(WScreen * scr, WMPropList * pl)
 
 	} else if (strcasecmp(val, "mhgradient") == 0
 		   || strcasecmp(val, "mvgradient") == 0 || strcasecmp(val, "mdgradient") == 0) {
-		XColor color;
+		RColor color;
 		RColor **colors;
 		int i, count;
 		int type;
@@ -1988,26 +1948,23 @@ static WTexture *parse_texture(WScreen * scr, WMPropList * pl)
 			}
 			val = WMGetFromPLString(elem);
 
-			if (!XParseColor(dpy, scr->w_colormap, val, &color)) {
+			if (!wParseColor(val, &color)) {
 				wwarning(_("\"%s\" is not a valid color name"), val);
 				for (--i; i >= 0; --i) {
 					wfree(colors[i]);
 				}
 				wfree(colors);
 				return NULL;
-			} else {
-				colors[i] = wmalloc(sizeof(RColor));
-				colors[i]->red = color.red >> 8;
-				colors[i]->green = color.green >> 8;
-				colors[i]->blue = color.blue >> 8;
 			}
+			colors[i] = wmalloc(sizeof(RColor));
+			*colors[i] = color;
 		}
 		colors[i] = NULL;
 
 		texture = (WTexture *) wTextureMakeMGradient(scr, type, colors);
 	} else if (strcasecmp(val, "spixmap") == 0 ||
 		   strcasecmp(val, "cpixmap") == 0 || strcasecmp(val, "tpixmap") == 0) {
-		XColor color;
+		RColor color;
 		int type;
 
 		if (nelem != 3)
@@ -2021,16 +1978,8 @@ static WTexture *parse_texture(WScreen * scr, WMPropList * pl)
 			type = WTP_TILE;
 
 		/* get color */
-		elem = WMGetFromPLArray(pl, 2);
-		if (!elem || !WMIsPLString(elem)) {
+		if (!parseColorAt(pl, 2, &color))
 			return NULL;
-		}
-		val = WMGetFromPLString(elem);
-
-		if (!XParseColor(dpy, scr->w_colormap, val, &color)) {
-			wwarning(_("\"%s\" is not a valid color name"), val);
-			return NULL;
-		}
 
 		/* file name */
 		elem = WMGetFromPLArray(pl, 1);
@@ -2038,11 +1987,10 @@ static WTexture *parse_texture(WScreen * scr, WMPropList * pl)
 			return NULL;
 		val = WMGetFromPLString(elem);
 
-		texture = (WTexture *) wTextureMakePixmap(scr, type, val, &color);
+		texture = (WTexture *) wTextureMakePixmap(scr, type, val, color);
 	} else if (strcasecmp(val, "thgradient") == 0
 		   || strcasecmp(val, "tvgradient") == 0 || strcasecmp(val, "tdgradient") == 0) {
 		RColor color1, color2;
-		XColor xcolor;
 		int opacity;
 		int style;
 
@@ -2059,35 +2007,12 @@ static WTexture *parse_texture(WScreen * scr, WMPropList * pl)
 		}
 
 		/* get from color */
-		elem = WMGetFromPLArray(pl, 3);
-		if (!elem || !WMIsPLString(elem))
+		if (!parseColorAt(pl, 3, &color1))
 			return NULL;
-		val = WMGetFromPLString(elem);
-
-		if (!XParseColor(dpy, scr->w_colormap, val, &xcolor)) {
-			wwarning(_("\"%s\" is not a valid color name"), val);
-			return NULL;
-		}
-		color1.alpha = 255;
-		color1.red = xcolor.red >> 8;
-		color1.green = xcolor.green >> 8;
-		color1.blue = xcolor.blue >> 8;
 
 		/* get to color */
-		elem = WMGetFromPLArray(pl, 4);
-		if (!elem || !WMIsPLString(elem)) {
+		if (!parseColorAt(pl, 4, &color2))
 			return NULL;
-		}
-		val = WMGetFromPLString(elem);
-
-		if (!XParseColor(dpy, scr->w_colormap, val, &xcolor)) {
-			wwarning(_("\"%s\" is not a valid color name"), val);
-			return NULL;
-		}
-		color2.alpha = 255;
-		color2.red = xcolor.red >> 8;
-		color2.green = xcolor.green >> 8;
-		color2.blue = xcolor.blue >> 8;
 
 		/* get opacity */
 		elem = WMGetFromPLArray(pl, 2);
@@ -2311,7 +2236,7 @@ static int getFont(WScreen * scr, WDefaultEntry * entry, WMPropList * value, voi
 
 static int getColor(WScreen * scr, WDefaultEntry * entry, WMPropList * value, void *addr, void **ret)
 {
-	static XColor color;
+	static RColor color;
 	const char *val;
 	int second_pass = 0;
 
@@ -2320,7 +2245,8 @@ static int getColor(WScreen * scr, WDefaultEntry * entry, WMPropList * value, vo
 	GET_STRING_OR_DEFAULT("Color", val);
 
  again:
-	if (!wGetColor(scr, val, &color)) {
+	if (!wParseColor(val, &color)) {
+		wwarning(_("could not parse color \"%s\""), val);
 		wwarning(_("could not get color for key \"%s\""), entry->key);
 		if (second_pass == 0) {
 			val = WMGetFromPLString(entry->plvalue);
@@ -2331,14 +2257,11 @@ static int getColor(WScreen * scr, WDefaultEntry * entry, WMPropList * value, vo
 		return False;
 	}
 
+	color = wShownColor(scr, color);
 	if (ret)
 		*ret = &color;
 
 	assert(addr == NULL);
-	/*
-	   if (addr)
-	   *(unsigned long*)addr = pixel;
-	 */
 
 	return True;
 }
@@ -2832,7 +2755,7 @@ static int setIconTile(WScreen * scr, WDefaultEntry * entry, void *tdata, void *
 	if (!img) {
 		wwarning(_("could not render texture for icon background"));
 		if (!entry->addr)
-			wTextureDestroy(scr, *texture);
+			wTextureDestroy(*texture);
 		return 0;
 	}
 
@@ -2866,13 +2789,13 @@ static int setIconTile(WScreen * scr, WDefaultEntry * entry, void *tdata, void *
 	}
 
 	if (scr->icon_back_texture)
-		wTextureDestroy(scr, (WTexture *) scr->icon_back_texture);
+		wTextureDestroy((WTexture *) scr->icon_back_texture);
 
-	scr->icon_back_texture = wTextureMakeSolid(scr, &((*texture)->any.color));
+	scr->icon_back_texture = wTextureMakeSolid(scr, (*texture)->any.color);
 
 	/* Free the texture as nobody else will use it, nor refer to it.  */
 	if (!entry->addr)
-		wTextureDestroy(scr, *texture);
+		wTextureDestroy(*texture);
 
 	return (reset ? REFRESH_ICON_TILE : 0);
 }
@@ -2979,171 +2902,136 @@ static int setLargeDisplayFont(WScreen *scr, WDefaultEntry *entry, void *tdata, 
 
 static int setHightlight(WScreen * scr, WDefaultEntry * entry, void *tdata, void *foo)
 {
-	XColor *color = tdata;
+	RColor *color = tdata;
 
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) entry;
 	(void) foo;
 
-	if (scr->select_color)
-		WMReleaseColor(scr->select_color);
-
-	scr->select_color = WMCreateRGBColor(scr->wmscreen, color->red, color->green, color->blue, True);
-
-	wFreeColor(scr, color->pixel);
+	scr->select_color = *color;
 
 	return REFRESH_MENU_COLOR;
 }
 
 static int setHightlightText(WScreen * scr, WDefaultEntry * entry, void *tdata, void *foo)
 {
-	XColor *color = tdata;
+	RColor *color = tdata;
 
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) entry;
 	(void) foo;
 
-	if (scr->select_text_color)
-		WMReleaseColor(scr->select_text_color);
-
-	scr->select_text_color = WMCreateRGBColor(scr->wmscreen, color->red, color->green, color->blue, True);
-
-	wFreeColor(scr, color->pixel);
+	scr->select_text_color = *color;
 
 	return REFRESH_MENU_COLOR;
 }
 
 static int setClipTitleColor(WScreen * scr, WDefaultEntry * entry, void *tdata, void *extra_data)
 {
-	XColor *color = tdata;
+	RColor *color = tdata;
 	long widx = (long) extra_data;
 
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) entry;
 
-	if (scr->clip_title_color[widx])
-		WMReleaseColor(scr->clip_title_color[widx]);
-
-	scr->clip_title_color[widx] = WMCreateRGBColor(scr->wmscreen, color->red, color->green, color->blue, True);
-	wFreeColor(scr, color->pixel);
+	scr->clip_title_color[widx] = *color;
 
 	return REFRESH_ICON_TITLE_COLOR;
 }
 
 static int setWTitleColor(WScreen * scr, WDefaultEntry * entry, void *tdata, void *extra_data)
 {
-	XColor *color = tdata;
+	RColor *color = tdata;
 	long widx = (long) extra_data;
 
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) entry;
 
-	if (scr->window_title_color[widx])
-		WMReleaseColor(scr->window_title_color[widx]);
-
-	scr->window_title_color[widx] =
-	    WMCreateRGBColor(scr->wmscreen, color->red, color->green, color->blue, True);
-
-	wFreeColor(scr, color->pixel);
+	scr->window_title_color[widx] = *color;
 
 	return REFRESH_WINDOW_TITLE_COLOR;
 }
 
 static int setMenuTitleColor(WScreen * scr, WDefaultEntry * entry, void *tdata, void *extra_data)
 {
-	XColor *color = tdata;
+	RColor *color = tdata;
 
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) entry;
 	(void) extra_data;
 
-	if (scr->menu_title_color[0])
-		WMReleaseColor(scr->menu_title_color[0]);
-
-	scr->menu_title_color[0] = WMCreateRGBColor(scr->wmscreen, color->red, color->green, color->blue, True);
-
-	wFreeColor(scr, color->pixel);
+	scr->menu_title_color[0] = *color;
 
 	return REFRESH_MENU_TITLE_COLOR;
 }
 
+/* Disabled entries are half transparent if they have the color of the others */
+static void showDisabledText(WScreen *scr)
+{
+	const RColor *normal = &scr->mtext_color;
+	RColor *disabled = &scr->dtext_color;
+	Bool same = disabled->red == normal->red && disabled->green == normal->green && disabled->blue == normal->blue;
+
+	disabled->alpha = same ? 127 : 255;
+}
+
 static int setMenuTextColor(WScreen * scr, WDefaultEntry * entry, void *tdata, void *foo)
 {
-	XColor *color = tdata;
+	RColor *color = tdata;
 
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) entry;
 	(void) foo;
 
-	if (scr->mtext_color)
-		WMReleaseColor(scr->mtext_color);
+	scr->mtext_color = *color;
 
-	scr->mtext_color = WMCreateRGBColor(scr->wmscreen, color->red, color->green, color->blue, True);
+	showDisabledText(scr);
 
-	if (WMColorPixel(scr->dtext_color) == WMColorPixel(scr->mtext_color)) {
-		WMSetColorAlpha(scr->dtext_color, 0x7fff);
-	} else {
-		WMSetColorAlpha(scr->dtext_color, 0xffff);
-	}
-
-	wFreeColor(scr, color->pixel);
 
 	return REFRESH_MENU_COLOR;
 }
 
 static int setMenuDisabledColor(WScreen * scr, WDefaultEntry * entry, void *tdata, void *foo)
 {
-	XColor *color = tdata;
+	RColor *color = tdata;
 
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) entry;
 	(void) foo;
 
-	if (scr->dtext_color)
-		WMReleaseColor(scr->dtext_color);
+	scr->dtext_color = *color;
 
-	scr->dtext_color = WMCreateRGBColor(scr->wmscreen, color->red, color->green, color->blue, True);
+	showDisabledText(scr);
 
-	if (WMColorPixel(scr->dtext_color) == WMColorPixel(scr->mtext_color)) {
-		WMSetColorAlpha(scr->dtext_color, 0x7fff);
-	} else {
-		WMSetColorAlpha(scr->dtext_color, 0xffff);
-	}
-
-	wFreeColor(scr, color->pixel);
 
 	return REFRESH_MENU_COLOR;
 }
 
 static int setIconTitleColor(WScreen * scr, WDefaultEntry * entry, void *tdata, void *foo)
 {
-	XColor *color = tdata;
+	RColor *color = tdata;
 
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) entry;
 	(void) foo;
 
-	if (scr->icon_title_color)
-		WMReleaseColor(scr->icon_title_color);
-	scr->icon_title_color = WMCreateRGBColor(scr->wmscreen, color->red, color->green, color->blue, True);
-
-	wFreeColor(scr, color->pixel);
+	scr->icon_title_color = *color;
 
 	return REFRESH_ICON_TITLE_COLOR;
 }
 
 static int setIconTitleBack(WScreen * scr, WDefaultEntry * entry, void *tdata, void *foo)
 {
-	XColor *color = tdata;
+	RColor *color = tdata;
 
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) entry;
 	(void) foo;
 
 	if (scr->icon_title_texture) {
-		wTextureDestroy(scr, (WTexture *) scr->icon_title_texture);
+		wTextureDestroy((WTexture *) scr->icon_title_texture);
 	}
-	scr->icon_title_texture = wTextureMakeSolid(scr, color);
+	scr->icon_title_texture = wTextureMakeSolid(scr, *color);
 
 	return REFRESH_ICON_TITLE_BACK;
 }
@@ -3163,51 +3051,39 @@ static int setFrameBorderWidth(WScreen * scr, WDefaultEntry * entry, void *tdata
 
 static int setFrameBorderColor(WScreen * scr, WDefaultEntry * entry, void *tdata, void *foo)
 {
-	XColor *color = tdata;
+	RColor *color = tdata;
 
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) entry;
 	(void) foo;
 
-	if (scr->frame_border_color)
-		WMReleaseColor(scr->frame_border_color);
-	scr->frame_border_color = WMCreateRGBColor(scr->wmscreen, color->red, color->green, color->blue, True);
-
-	wFreeColor(scr, color->pixel);
+	scr->frame_border_color = *color;
 
 	return REFRESH_FRAME_BORDER;
 }
 
 static int setFrameFocusedBorderColor(WScreen *scr, WDefaultEntry *entry, void *tdata, void *foo)
 {
-	XColor *color = tdata;
+	RColor *color = tdata;
 
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) entry;
 	(void) foo;
 
-	if (scr->frame_focused_border_color)
-		WMReleaseColor(scr->frame_focused_border_color);
-	scr->frame_focused_border_color = WMCreateRGBColor(scr->wmscreen, color->red, color->green, color->blue, True);
-
-	wFreeColor(scr, color->pixel);
+	scr->frame_focused_border_color = *color;
 
 	return REFRESH_FRAME_BORDER;
 }
 
 static int setFrameSelectedBorderColor(WScreen * scr, WDefaultEntry * entry, void *tdata, void *foo)
 {
-	XColor *color = tdata;
+	RColor *color = tdata;
 
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) entry;
 	(void) foo;
 
-	if (scr->frame_selected_border_color)
-		WMReleaseColor(scr->frame_selected_border_color);
-	scr->frame_selected_border_color = WMCreateRGBColor(scr->wmscreen, color->red, color->green, color->blue, True);
-
-	wFreeColor(scr, color->pixel);
+	scr->frame_selected_border_color = *color;
 
 	return REFRESH_FRAME_BORDER;
 }
@@ -3319,7 +3195,7 @@ static int setWidgetColor(WScreen * scr, WDefaultEntry * entry, void *tdata, voi
 	(void) foo;
 
 	if (scr->widget_texture) {
-		wTextureDestroy(scr, (WTexture *) scr->widget_texture);
+		wTextureDestroy((WTexture *) scr->widget_texture);
 	}
 	scr->widget_texture = *(WTexSolid **) texture;
 
@@ -3335,7 +3211,7 @@ static int setFTitleBack(WScreen * scr, WDefaultEntry * entry, void *tdata, void
 	(void) foo;
 
 	if (scr->window_title_texture[WS_FOCUSED]) {
-		wTextureDestroy(scr, scr->window_title_texture[WS_FOCUSED]);
+		wTextureDestroy(scr->window_title_texture[WS_FOCUSED]);
 	}
 	scr->window_title_texture[WS_FOCUSED] = *texture;
 
@@ -3351,7 +3227,7 @@ static int setPTitleBack(WScreen * scr, WDefaultEntry * entry, void *tdata, void
 	(void) foo;
 
 	if (scr->window_title_texture[WS_PFOCUSED]) {
-		wTextureDestroy(scr, scr->window_title_texture[WS_PFOCUSED]);
+		wTextureDestroy(scr->window_title_texture[WS_PFOCUSED]);
 	}
 	scr->window_title_texture[WS_PFOCUSED] = *texture;
 
@@ -3367,7 +3243,7 @@ static int setUTitleBack(WScreen * scr, WDefaultEntry * entry, void *tdata, void
 	(void) foo;
 
 	if (scr->window_title_texture[WS_UNFOCUSED]) {
-		wTextureDestroy(scr, scr->window_title_texture[WS_UNFOCUSED]);
+		wTextureDestroy(scr->window_title_texture[WS_UNFOCUSED]);
 	}
 	scr->window_title_texture[WS_UNFOCUSED] = *texture;
 
@@ -3383,7 +3259,7 @@ static int setResizebarBack(WScreen * scr, WDefaultEntry * entry, void *tdata, v
 	(void) foo;
 
 	if (scr->resizebar_texture[0]) {
-		wTextureDestroy(scr, scr->resizebar_texture[0]);
+		wTextureDestroy(scr->resizebar_texture[0]);
 	}
 	scr->resizebar_texture[0] = *texture;
 
@@ -3399,7 +3275,7 @@ static int setMenuTitleBack(WScreen * scr, WDefaultEntry * entry, void *tdata, v
 	(void) foo;
 
 	if (scr->menu_title_texture[0]) {
-		wTextureDestroy(scr, scr->menu_title_texture[0]);
+		wTextureDestroy(scr->menu_title_texture[0]);
 	}
 	scr->menu_title_texture[0] = *texture;
 
@@ -3415,12 +3291,12 @@ static int setMenuTextBack(WScreen * scr, WDefaultEntry * entry, void *tdata, vo
 	(void) foo;
 
 	if (scr->menu_item_texture) {
-		wTextureDestroy(scr, scr->menu_item_texture);
-		wTextureDestroy(scr, (WTexture *) scr->menu_item_auxtexture);
+		wTextureDestroy(scr->menu_item_texture);
+		wTextureDestroy((WTexture *) scr->menu_item_auxtexture);
 	}
 	scr->menu_item_texture = *texture;
 
-	scr->menu_item_auxtexture = wTextureMakeSolid(scr, &scr->menu_item_texture->any.color);
+	scr->menu_item_auxtexture = wTextureMakeSolid(scr, scr->menu_item_texture->any.color);
 
 	return REFRESH_MENU_TEXTURE;
 }
@@ -3510,7 +3386,7 @@ static int setWorkspaceMapBackground(WScreen *scr, WDefaultEntry *entry, void *t
 	(void) foo;
 
 	if (wPreferences.wsmbackTexture)
-		wTextureDestroy(scr, wPreferences.wsmbackTexture);
+		wTextureDestroy(wPreferences.wsmbackTexture);
 
 	wPreferences.wsmbackTexture = *texture;
 

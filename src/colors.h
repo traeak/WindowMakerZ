@@ -17,11 +17,13 @@
  *  with this program; if not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef WMRESOURCES_H_
-#define WMRESOURCES_H_
+#ifndef WMCOLORS_H_
+#define WMCOLORS_H_
 
-int wGetColorForColormap(WScreen *scr, Colormap colormap, const char *color_name, XColor *color);
-int wGetColor(WScreen *scr, const char *color_name, XColor *color);
-void wFreeColor(WScreen *scr, unsigned long pixel);
+/* False if there is no such color */
+Bool wParseColor(const char *name, RColor *color);
+WMPixel wPixelOf(const WScreen *scr, RColor color);
+/* The nearest one that the screen has */
+RColor wShownColor(const WScreen *scr, RColor color);
 
 #endif

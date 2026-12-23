@@ -161,8 +161,8 @@ export fn wBalloonShowPreview(screen: *c.WScreen, window: c.Window, object_x: c_
 }
 
 fn boxColor(screen: *const c.WScreen) Color {
-    const texture: *const c.WTexture = screen.window_title_texture[0] orelse return paint.colorOf(screen.gray);
-    return paint.colorOfX(texture.any.color);
+    const texture: *const c.WTexture = screen.window_title_texture[0] orelse return paint.gray(screen);
+    return paint.colorOf(texture.any.color);
 }
 
 fn showAt(window: c.Window, x: i32, y: i32, w: i32, h: i32) void {

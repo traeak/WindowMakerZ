@@ -49,7 +49,7 @@
 #include "actions.h"
 #include "properties.h"
 #include "dock.h"
-#include "resources.h"
+#include "colors.h"
 #include "workspace.h"
 #include "session.h"
 #include "balloon.h"
@@ -258,17 +258,12 @@ static void allocButtonPixmaps(WScreen * scr)
 static void allocGCs(WScreen * scr)
 {
 	XGCValues gcv;
-	XColor color;
+	RColor color;
+	WMPixel pixel;
 	int gcm;
 
-	scr->menu_title_color[0] = WMRetainColor(scr->white);
-
-	/* don't retain scr->black here because we may alter its alpha */
-	scr->mtext_color = WMCreateRGBColor(scr->wmscreen, 0, 0, 0, True);
-	scr->dtext_color = WMCreateRGBColor(scr->wmscreen, 0, 0, 0, True);
-
 	/* frame GC */
-	wGetColor(scr, DEF_FRAME_COLOR, &color);
+	pixel = wParseColor(DEF_FRAME_COLOR, &color) ? wPixelOf(scr, color) : 0;
 	gcv.function = GXxor;
 	/* this will raise the probability of the XORed color being different
 	 * of the original color in PseudoColor when not all color cells are
@@ -277,7 +272,7 @@ static void allocGCs(WScreen * scr)
 		gcv.plane_mask = (1 << (scr->depth - 1)) | 1;
 	else
 		gcv.plane_mask = AllPlanes;
-	gcv.foreground = color.pixel;
+	gcv.foreground = pixel;
 	if (gcv.foreground == 0)
 		gcv.foreground = 1;
 	gcv.line_width = DEF_FRAME_THICKNESS;
@@ -287,7 +282,7 @@ static void allocGCs(WScreen * scr)
 				  | GCFunction | GCSubwindowMode | GCLineWidth | GCPlaneMask, &gcv);
 
 	/* line GC */
-	gcv.foreground = color.pixel;
+	gcv.foreground = pixel;
 
 	if (gcv.foreground == 0)
 		/* XOR:ing with a zero is not going to be of much use, so
@@ -412,7 +407,7 @@ static void createInternalWindows(WScreen * scr)
 	attribs.save_under = True;
 	attribs.override_redirect = True;
 	attribs.colormap = scr->w_colormap;
-	attribs.background_pixel = scr->icon_back_texture->normal.pixel;
+	attribs.background_pixel = wPixelOf(scr, scr->icon_back_texture->normal);
 	attribs.border_pixel = 0;	/* do not care */
 	scr->workspace_name =
 	    XCreateWindow(dpy, scr->root_win, 0, 0, 10, 10, 0, scr->w_depth,
@@ -573,38 +568,14 @@ WScreen *wScreenInit(int screen_number)
 		return NULL;
 	}
 
-	scr->black = WMBlackColor(scr->wmscreen);
-	scr->white = WMWhiteColor(scr->wmscreen);
-	scr->gray = WMGrayColor(scr->wmscreen);
-	scr->darkGray = WMDarkGrayColor(scr->wmscreen);
-
-	scr->black_pixel = WMColorPixel(scr->black);	/*scr->rcontext->black; */
-	scr->white_pixel = WMColorPixel(scr->white);	/*scr->rcontext->white; */
+	scr->black_pixel = wPixelOf(scr, (RColor) { 0, 0, 0, 255 });
+	scr->white_pixel = wPixelOf(scr, (RColor) { 255, 255, 255, 255 });
 
 	/* create GCs with default values */
 	allocGCs(scr);
 
 	/* read defaults for this screen */
 	wReadDefaults(scr, w_global.domain.wmaker->dictionary);
-
-	{
-		XColor xcol;
-		char *name;
-
-		/* frame border color */
-		name = WMGetColorRGBDescription(scr->frame_border_color);
-		wGetColor(scr, name, &xcol);
-		wfree(name);
-		scr->frame_border_pixel = xcol.pixel;
-		name = WMGetColorRGBDescription(scr->frame_focused_border_color);
-		wGetColor(scr, name, &xcol);
-		wfree(name);
-		scr->frame_focused_border_pixel = xcol.pixel;
-		name = WMGetColorRGBDescription(scr->frame_selected_border_color);
-		wGetColor(scr, name, &xcol);
-		wfree(name);
-		scr->frame_selected_border_pixel = xcol.pixel;
-	}
 
 	createInternalWindows(scr);
 

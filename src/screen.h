@@ -28,6 +28,7 @@
 #include <sys/types.h>
 
 #include <WINGs/WUtil.h>
+#include <wraster.h>
 
 #define PRINT_SCREEN 1
 #define PRINT_WINDOW 2
@@ -144,12 +145,6 @@ typedef struct _WScreen {
     WArea *totalUsableArea;	       /* same as above, but including
                                         * the dock and other stuff */
 
-    WMColor *black;
-    WMColor *white;
-    WMColor *gray;
-    WMColor *darkGray;
-
-    /* shortcuts for the pixels of the above colors. just for convenience */
     WMPixel black_pixel;
     WMPixel white_pixel;
 
@@ -167,24 +162,21 @@ typedef struct _WScreen {
 
     WMFont *workspace_name_font;
 
-    WMColor *select_color;
-    WMColor *select_text_color;
+    RColor select_color;
+    RColor select_text_color;
     /* foreground colors */
-    WMColor *window_title_color[3];    /* window titlebar text (foc, unfoc, pfoc)*/
-    WMColor *menu_title_color[3];      /* menu titlebar text */
-    WMColor *clip_title_color[2];      /* clip title text */
-    WMColor *mtext_color;	       /* menu item text */
-    WMColor *dtext_color;	       /* disabled menu item text */
+    RColor window_title_color[3];    /* window titlebar text (foc, unfoc, pfoc)*/
+    RColor menu_title_color[3];      /* menu titlebar text */
+    RColor clip_title_color[2];      /* clip title text */
+    RColor mtext_color;	       /* menu item text */
+    RColor dtext_color;	       /* disabled menu item text */
 
     int frame_border_width;
-    WMColor *frame_border_color;
-    WMColor *frame_focused_border_color;
-    WMColor *frame_selected_border_color;
+    RColor frame_border_color;
+    RColor frame_focused_border_color;
+    RColor frame_selected_border_color;
 
     WMPixel line_pixel;
-    WMPixel frame_border_pixel;	       /* frame border */
-    WMPixel frame_focused_border_pixel;	       /* frame border */
-    WMPixel frame_selected_border_pixel;/* frame border */
 
 
     union WTexture *menu_title_texture[3];/* menu titlebar texture (tex, -, -) */
@@ -202,7 +194,7 @@ typedef struct _WScreen {
     struct WTexSolid *icon_back_texture; /* icon back color for shadowing */
 
 
-    WMColor *icon_title_color;	       /* icon title color */
+    RColor icon_title_color;	       /* icon title color */
 
 
     GC frame_gc;		       /* gc for resize/move frame (root) */

@@ -256,7 +256,7 @@ fn draw(panel: *const Panel) void {
     const image = image: {
         if (look.back) |back| break :image back.clone() catch return;
         const plain = Image.create(@intCast(look.w), @intCast(look.h), .rgba) catch return;
-        plain.fill(paint.colorOf(screen.gray));
+        plain.fill(paint.gray(screen));
         break :image plain;
     };
     defer image.release();
@@ -299,7 +299,7 @@ fn drawTitle(panel: *const Panel, canvas: Canvas) void {
     if (look.back == null) {
         const label: render.Rect = .{ .x = look.border, .y = look.border + look.tile_size + label_gap, .w = available, .h = look.label_h };
         paint.drawFrame(canvas, .{ .x = 0, .y = 0, .w = look.w, .h = look.h });
-        canvas.fill(label, paint.colorOf(panel.screen.darkGray));
+        canvas.fill(label, paint.darkGray(panel.screen));
         canvas.clipped(label).text(font, label.x + 5, label.y + 1 + @divTrunc(label.h - 3 - font.height, 2), string, paint.white);
         return paint.drawFrame(canvas, label);
     }

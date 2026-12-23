@@ -83,7 +83,7 @@ const Back = struct {
                 return @ptrCast(part);
             }
         }
-        const image = blank(width, height, paint.colorOfX(back.texture.any.color)) orelse return null;
+        const image = blank(width, height, paint.colorOf(back.texture.any.color)) orelse return null;
         if (back.texture.any.type == c.WTEX_SOLID) paint.drawBevel(.init(image), &back.texture.solid);
         return image;
     }
@@ -177,7 +177,7 @@ fn renderButton(frame: *const c.WFrameWindow, button: *const c.WCoreWindow, back
         else
             0, w, h),
         else => |style| solid: {
-            const image = blank(w, h, paint.colorOfX(if (style == c.TS_OLD) widget.normal else widget.dark)) orelse return null;
+            const image = blank(w, h, paint.colorOf(if (style == c.TS_OLD) widget.normal else widget.dark)) orelse return null;
             paint.drawBevel(.init(image), widget);
             break :solid image;
         },
@@ -220,7 +220,7 @@ fn drawSymbol(frame: *const c.WFrameWindow, canvas: Canvas, symbol: *const Image
 
     const color: ?Color = switch (c.wPreferences.new_style) {
         c.TS_NEW => if (pushed) paint.black else paint.colorOf(frame.title_color[frame.flags.state]),
-        c.TS_OLD => if (pushed) paint.colorOf(frame.screen_ptr.*.darkGray) else null,
+        c.TS_OLD => if (pushed) paint.darkGray(frame.screen_ptr) else null,
         else => null,
     };
     if (color != null and symbol.channels() == 4)
@@ -244,7 +244,7 @@ fn drawLanguage(frame: *const c.WFrameWindow, canvas: Canvas, pushed: bool) void
 
     const color: Color = switch (c.wPreferences.new_style) {
         c.TS_NEW => if (pushed) paint.black else paint.colorOf(frame.title_color[frame.flags.state]),
-        c.TS_OLD => if (pushed) paint.colorOf(frame.screen_ptr.*.darkGray) else paint.black,
+        c.TS_OLD => if (pushed) paint.darkGray(frame.screen_ptr) else paint.black,
         else => .{ .red = 0xc0, .green = 0xc0, .blue = 0xc0, .alpha = 255 },
     };
     const x = area.x + @divTrunc(area.w - font.width(label), 2);
@@ -261,10 +261,10 @@ fn renderResizebar(frame: *const c.WFrameWindow) ?*Image {
     const second = w - first - 2;
 
     if (texture.any.type == c.WTEX_SOLID) {
-        const image = blank(w, h, paint.colorOfX(texture.any.color)) orelse return null;
+        const image = blank(w, h, paint.colorOf(texture.any.color)) orelse return null;
         const canvas: Canvas = .init(image);
-        const light = paint.colorOfX(texture.solid.light);
-        const dim = paint.colorOfX(texture.solid.dim);
+        const light = paint.colorOf(texture.solid.light);
+        const dim = paint.colorOf(texture.solid.dim);
         canvas.line(0, 0, w, 0, dim);
         canvas.line(0, 1, w, 1, light);
         for ([_]i32{ first, second }) |x| {

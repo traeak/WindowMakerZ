@@ -46,3 +46,4 @@
 #include "objects.h"
 #include "input.h"
 #include "properties.h"
+#include "colors.h"

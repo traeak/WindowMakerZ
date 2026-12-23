@@ -74,7 +74,7 @@ fn renderPicture(icon: *const c.WIcon) ?*Image {
     }
 
     if (icon.shadowed) {
-        const light = paint.colorOfX(screen.icon_back_texture.*.light);
+        const light = paint.colorOf(screen.icon_back_texture.*.light);
         const veil: c.RColor = .{ .red = light.red, .green = light.green, .blue = light.blue, .alpha = 150 };
         c.RClearImage(image, &veil);
     }
@@ -91,10 +91,10 @@ fn drawTitle(icon: *const c.WIcon, canvas: Canvas) void {
     const back: *const c.WTexSolid = screen.icon_title_texture;
     const w = canvas.image.width;
     const bottom = font.height + 1;
-    canvas.fill(.{ .x = 0, .y = 0, .w = w, .h = bottom }, paint.colorOfX(back.normal));
-    canvas.line(0, 0, w, 0, paint.colorOfX(back.light));
-    canvas.line(0, 0, 0, bottom, paint.colorOfX(back.light));
-    canvas.line(w - 1, 0, w - 1, bottom, paint.colorOfX(back.dim));
+    canvas.fill(.{ .x = 0, .y = 0, .w = w, .h = bottom }, paint.colorOf(back.normal));
+    canvas.line(0, 0, w, 0, paint.colorOf(back.light));
+    canvas.line(0, 0, 0, bottom, paint.colorOf(back.light));
+    canvas.line(w - 1, 0, w - 1, bottom, paint.colorOf(back.dim));
 
     if (icon.icon_name == null) return;
     const shortened = c.ShrinkString(screen.icon_title_font, icon.icon_name, w - 4);
@@ -120,9 +120,9 @@ fn drawAppIcon(aicon: *const c.WAppIcon, canvas: Canvas) void {
 
     if (aicon.omnipresent) {
         const texture: *const c.WTexSolid = screen.icon_title_texture;
-        canvas.convex(&.{ .{ 1, 1 }, .{ 12, 1 }, .{ 1, 12 } }, paint.colorOfX(texture.normal));
-        canvas.line(0, 0, 0, 12, paint.colorOfX(texture.light));
-        canvas.line(0, 0, 12, 0, paint.colorOfX(texture.light));
+        canvas.convex(&.{ .{ 1, 1 }, .{ 12, 1 }, .{ 1, 12 } }, paint.colorOf(texture.normal));
+        canvas.line(0, 0, 0, 12, paint.colorOf(texture.light));
+        canvas.line(0, 0, 12, 0, paint.colorOf(texture.light));
     }
     if (aicon.launching) drawStipple(canvas);
 }

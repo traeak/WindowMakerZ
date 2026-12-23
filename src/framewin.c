@@ -33,7 +33,7 @@
 #include "WindowMaker.h"
 #include "GNUstep.h"
 #include "texture.h"
-#include "resources.h"
+#include "colors.h"
 #include "screen.h"
 #include "wcore.h"
 #include "window.h"
@@ -54,30 +54,11 @@ static void checkTitleSize(WFrameWindow * fwin);
 static void updateTitlebar(WFrameWindow * fwin);
 static void repaint(WFrameWindow *fwin);
 
-static void allocFrameBorderPixel(WFrameWindow *fwin, WMColor *color, unsigned long **pixel)
-{
-	XColor xcol;
-	char *color_name = WMGetColorRGBDescription(color);
-	Bool found = wGetColorForColormap(fwin->screen_ptr, fwin->colormap, color_name, &xcol);
-
-	wfree(color_name);
-	if (*pixel)
-		wfree(*pixel);
-	*pixel = NULL;
-
-	if (!found)
-		return;
-
-	*pixel = wmalloc(sizeof(unsigned long));
-	if (*pixel)
-		**pixel = xcol.pixel |= 0xffUL << 24;
-}
-
 WFrameWindow *wFrameWindowCreate(WScreen * scr, int wlevel, int x, int y,
 				 int width, int height, int *clearance,
 				 int *title_min, int *title_max, int flags,
 				 WTexture ** title_texture, WTexture ** resize_texture,
-				 WMColor ** color, WMFont ** font,
+				 RColor * color, WMFont ** font,
 				 int depth, Visual *visual, Colormap colormap)
 {
 	WFrameWindow *fwin;
@@ -106,7 +87,7 @@ WFrameWindow *wFrameWindowCreate(WScreen * scr, int wlevel, int x, int y,
 	fwin->colormap = colormap;
 
 	fwin->core = wCoreCreateTopLevel(scr, x, y, width, height, (flags & WFF_BORDER)
-					 ? scr->frame_border_width : 0, fwin->depth, fwin->visual, fwin->colormap, scr->frame_border_pixel);
+					 ? scr->frame_border_width : 0, fwin->depth, fwin->visual, fwin->colormap, 0);
 
 	/* setup stacking information */
 	fwin->core->stacking = wmalloc(sizeof(WStacking));
@@ -393,25 +374,24 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 
 	checkTitleSize(fwin);
 
-	allocFrameBorderPixel(fwin, scr->frame_border_color, &fwin->border_pixel);
-	allocFrameBorderPixel(fwin, scr->frame_focused_border_color, &fwin->focused_border_pixel);
-	allocFrameBorderPixel(fwin, scr->frame_selected_border_color, &fwin->selected_border_pixel);
-
-	if (flags & WFF_SELECTED) {
-		if (fwin->selected_border_pixel)
-			wCoreSetBorder(fwin->core, *fwin->selected_border_pixel);
-	}
-	else {
-		if (fwin->flags.state == WS_FOCUSED) {
-			if (fwin->focused_border_pixel)
-				wCoreSetBorder(fwin->core, *fwin->focused_border_pixel);
-		} else {
-			if (fwin->border_pixel)
-				wCoreSetBorder(fwin->core, *fwin->border_pixel);
-		}
-	}
+	wFrameWindowShowBorder(fwin, (flags & WFF_SELECTED) != 0);
 
 	repaint(fwin);
+}
+
+/* In the color that says whether it is selected or has the focus */
+void wFrameWindowShowBorder(WFrameWindow *fwin, Bool selected)
+{
+	WScreen *scr = fwin->screen_ptr;
+	RColor color = scr->frame_border_color;
+
+	if (selected)
+		color = scr->frame_selected_border_color;
+	else if (fwin->flags.state == WS_FOCUSED)
+		color = scr->frame_focused_border_color;
+
+	/* the window may be one with an alpha channel */
+	wCoreSetBorder(fwin->core, wPixelOf(scr, color) | 0xffUL << 24);
 }
 
 void wFrameWindowDestroy(WFrameWindow * fwin)
@@ -446,13 +426,6 @@ void wFrameWindowDestroy(WFrameWindow * fwin)
 	if (fwin->rbutton_image && !fwin->rbutton_image->shared)
 		wPixmapDestroy(fwin->rbutton_image);
 
-	if (fwin->border_pixel)
-		wfree(fwin->border_pixel);
-	if (fwin->focused_border_pixel)
-		wfree(fwin->focused_border_pixel);
-	if (fwin->selected_border_pixel)
-		wfree(fwin->selected_border_pixel);
-
 	wfree(fwin);
 }
 
@@ -463,13 +436,7 @@ void wFrameWindowChangeState(WFrameWindow * fwin, int state)
 
 	fwin->flags.state = state;
 
-	if (fwin->flags.state == WS_FOCUSED) {
-		if (fwin->focused_border_pixel)
-			wCoreSetBorder(fwin->core, *fwin->focused_border_pixel);
-	} else {
-		if (fwin->border_pixel)
-			wCoreSetBorder(fwin->core, *fwin->border_pixel);
-	}
+	wFrameWindowShowBorder(fwin, False);
 	wFrameWindowPaint(fwin);
 }
 

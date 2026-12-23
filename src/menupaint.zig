@@ -10,7 +10,7 @@ const Picture = @import("present.zig").Picture;
 const render = @import("render");
 const paint = @import("paint.zig");
 const colorOf = paint.colorOf;
-const colorOfX = paint.colorOfX;
+
 const textOf = paint.textOf;
 const Canvas = render.Canvas;
 const Color = render.Color;
@@ -131,7 +131,7 @@ fn renderBackground(menu: *c.WMenu, width: i32, height: i32) ?*Image {
         return null;
     };
     const canvas = Canvas.init(image);
-    image.fill(colorOfX(texture.*.any.color));
+    image.fill(colorOf(texture.*.any.color));
     if (texture.*.any.type == c.WTEX_SOLID) return image;
 
     // Each entry has its own bevel, or there is one around all of them
@@ -186,9 +186,9 @@ fn drawEntry(menu: *c.WMenu, image: *Image, index: usize, selected: bool) void {
 
     if (entry.cascade >= 0) {
         const middle = y + @divTrunc(h, 2) - 1;
-        canvas.line(w - 11, y + 6, w - 6, middle, colorOfX(relief.*.dim));
-        canvas.line(w - 11, y + h - 8, w - 6, middle, colorOfX(relief.*.light));
-        canvas.line(w - 12, y + 6, w - 12, y + h - 8, colorOfX(relief.*.dark));
+        canvas.line(w - 11, y + 6, w - 6, middle, colorOf(relief.*.dim));
+        canvas.line(w - 11, y + h - 8, w - 6, middle, colorOf(relief.*.light));
+        canvas.line(w - 12, y + 6, w - 12, y + h - 8, colorOf(relief.*.dark));
     } else if (entry.rtext != null) {
         const text = textOf(entry.rtext);
         canvas.text(font, w - 6 - font.width(text), text_y, text, color);
@@ -212,11 +212,11 @@ fn drawFrame(canvas: Canvas, relief: *const c.WTexSolid, area: render.Rect, edge
     const right = area.w - 1;
     const top = area.y;
     const bottom = area.y + area.h - 1;
-    canvas.line(right, top, right, bottom, colorOfX(relief.dim));
-    if (edges.bottom) canvas.line(1, bottom - 1, right, bottom - 1, colorOfX(relief.dim));
-    canvas.line(0, top, 0, bottom, colorOfX(relief.light));
-    if (edges.top) canvas.line(0, top, right, top, colorOfX(relief.light));
-    if (edges.bottom) canvas.line(0, bottom, right, bottom, colorOfX(relief.dark));
+    canvas.line(right, top, right, bottom, colorOf(relief.dim));
+    if (edges.bottom) canvas.line(1, bottom - 1, right, bottom - 1, colorOf(relief.dim));
+    canvas.line(0, top, 0, bottom, colorOf(relief.light));
+    if (edges.top) canvas.line(0, top, right, top, colorOf(relief.light));
+    if (edges.bottom) canvas.line(0, bottom, right, bottom, colorOf(relief.dark));
 }
 
 fn iconOf(entry: *const c.WMenuEntry) ?*Image {

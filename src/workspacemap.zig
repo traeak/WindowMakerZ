@@ -172,7 +172,7 @@ fn draw(map: *const Map) void {
     defer image.release();
     const canvas: Canvas = .init(image);
     const all: Rect = .{ .x = 0, .y = 0, .w = map.w, .h = map.h };
-    image.fill(paint.colorOf(screen.gray));
+    image.fill(paint.gray(screen));
     drawTexture(image, c.wPreferences.wsmbackTexture, all);
     // Pictures behind it may give it a shape
     present.setShape(map.window, image, 250);
@@ -192,7 +192,7 @@ fn draw(map: *const Map) void {
         const state: usize = if (current) c.WS_FOCUSED else c.WS_UNFOCUSED;
         const font = fonts.get(screen.info_text_font);
         const label: Rect = .{ .x = place.x, .y = place.y - font.height, .w = place.w, .h = font.height };
-        canvas.fill(label, paint.colorOf(screen.gray));
+        canvas.fill(label, paint.gray(screen));
         drawTexture(image, screen.window_title_texture[state], label);
         canvas.clipped(label).text(font, label.x + 4, label.y, paint.textOf(workspace.name), paint.colorOf(screen.window_title_color[state]));
     }
@@ -212,7 +212,7 @@ fn drawPicture(map: *const Map, canvas: Canvas, picture: ?*c.RImage, current: bo
     const known = picture orelse {
         // Nobody was there yet
         const texture: ?*const c.WTexture = screen.window_title_texture[c.WS_UNFOCUSED];
-        part.fill(place, if (texture) |t| paint.colorOfX(t.any.color) else paint.colorOf(screen.gray));
+        part.fill(place, if (texture) |t| paint.colorOf(t.any.color) else paint.gray(screen));
         const name = c.WMBoldSystemFontOfSize(screen.wmscreen, @divTrunc(place.w, 3));
         defer c.WMReleaseFont(name);
         const font = fonts.get(name);
@@ -227,6 +227,6 @@ fn drawPicture(map: *const Map, canvas: Canvas, picture: ?*c.RImage, current: bo
         c.RLightImage(shown, &lighter);
     }
     // The screen may have had another size
-    part.fill(place, paint.colorOf(screen.gray));
+    part.fill(place, paint.gray(screen));
     part.copy(@ptrCast(shown), place.x + @divTrunc(place.w - shown.width, 2), place.y + @divTrunc(place.h - shown.height, 2));
 }

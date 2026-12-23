@@ -76,7 +76,7 @@ typedef struct WFrameWindow {
 
     union WTexture **title_texture;
     union WTexture **resizebar_texture;
-    WMColor **title_color;
+    RColor *title_color;
     WMFont **font;
 
     char *title;		       /* window name (title) */
@@ -140,9 +140,6 @@ typedef struct WFrameWindow {
     int depth;
     Visual *visual;
     Colormap colormap;
-    unsigned long *border_pixel;
-    unsigned long *focused_border_pixel;
-    unsigned long *selected_border_pixel;
 } WFrameWindow;
 
 
@@ -152,10 +149,12 @@ wFrameWindowCreate(WScreen *scr, int wlevel, int x, int y,
                    int *title_min, int *title_max, int flags,
                    union WTexture **title_texture,
                    union WTexture **resize_texture,
-                   WMColor **color, WMFont **font,
+                   RColor *color, WMFont **font,
                    int depth, Visual *visual, Colormap colormap);
 
 void wFrameWindowUpdateBorders(WFrameWindow *fwin, int flags);
+
+void wFrameWindowShowBorder(WFrameWindow *fwin, Bool selected);
 
 void wFrameWindowDestroy(WFrameWindow *fwin);
 

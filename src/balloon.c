@@ -34,6 +34,7 @@
 #include "WindowMaker.h"
 #include "screen.h"
 #include "texture.h"
+#include "colors.h"
 #include "framewin.h"
 #include "icon.h"
 #include "appicon.h"
@@ -214,7 +215,7 @@ void wBalloonInitialize(WScreen *scr)
 	attribs.save_under = True;
 	attribs.override_redirect = True;
 	attribs.colormap = scr->w_colormap;
-	attribs.background_pixel = scr->icon_back_texture->normal.pixel;
+	attribs.background_pixel = wPixelOf(scr, scr->icon_back_texture->normal);
 	attribs.border_pixel = 0;	/* do not care */
 
 	bal->window = XCreateWindow(dpy, scr->root_win, 1, 1, 10, 10, 1,

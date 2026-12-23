@@ -14,17 +14,16 @@ pub fn textOf(string: [*c]const u8) []const u8 {
     return if (string == null) "" else std.mem.span(@as([*:0]const u8, string));
 }
 
-pub fn colorOfX(color: c.XColor) Color {
-    return .{ .red = @truncate(color.red >> 8), .green = @truncate(color.green >> 8), .blue = @truncate(color.blue >> 8), .alpha = 255 };
+pub fn colorOf(color: c.RColor) Color {
+    return .{ .red = color.red, .green = color.green, .blue = color.blue, .alpha = color.alpha };
 }
 
-pub fn colorOf(color: ?*c.WMColor) Color {
-    return .{
-        .red = @truncate(c.WMRedComponentOfColor(color) >> 8),
-        .green = @truncate(c.WMGreenComponentOfColor(color) >> 8),
-        .blue = @truncate(c.WMBlueComponentOfColor(color) >> 8),
-        .alpha = @truncate(c.WMGetColorAlpha(color) >> 8),
-    };
+pub fn gray(screen: *const c.WScreen) Color {
+    return colorOf(c.wShownColor(screen, .{ .red = 0xae, .green = 0xaa, .blue = 0xae, .alpha = 255 }));
+}
+
+pub fn darkGray(screen: *const c.WScreen) Color {
+    return colorOf(c.wShownColor(screen, .{ .red = 0x51, .green = 0x55, .blue = 0x51, .alpha = 255 }));
 }
 
 /// A black line around something, inside of its area.
@@ -42,10 +41,10 @@ pub fn drawBevel(canvas: Canvas, texture: *const c.WTexSolid) void {
     const w = canvas.image.width;
     const h = canvas.image.height;
     const next = c.wPreferences.new_style == c.TS_NEXT;
-    const light = colorOfX(texture.light);
-    const dark = colorOfX(texture.dark);
+    const light = colorOf(texture.light);
+    const dark = colorOf(texture.dark);
 
-    const inner = if (next) dark else colorOfX(texture.dim);
+    const inner = if (next) dark else colorOf(texture.dim);
     canvas.line(1, h - 2, w - 2, h - 2, inner);
     canvas.line(w - 2, 1, w - 2, h - 2, inner);
     const outer = if (next) light else dark;

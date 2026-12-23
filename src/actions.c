@@ -2291,10 +2291,7 @@ void wSelectWindow(WWindow *wwin, Bool flag)
 
 	if (flag) {
 		wwin->flags.selected = 1;
-		if (wwin->frame->selected_border_pixel)
-			wCoreSetBorder(wwin->frame->core, *wwin->frame->selected_border_pixel);
-		else
-			wCoreSetBorder(wwin->frame->core, scr->white_pixel);
+		wFrameWindowShowBorder(wwin->frame, True);
 
 		if (!HAS_BORDER(wwin))
 			wCoreSetBorderWidth(wwin->frame->core, wwin->screen_ptr->frame_border_width);
@@ -2304,17 +2301,7 @@ void wSelectWindow(WWindow *wwin, Bool flag)
 		WMAddToArray(scr->selected_windows, wwin);
 	} else {
 		wwin->flags.selected = 0;
-		if (wwin->flags.focused) {
-			if (wwin->frame->focused_border_pixel)
-				wCoreSetBorder(wwin->frame->core, *wwin->frame->focused_border_pixel);
-			else
-				wCoreSetBorder(wwin->frame->core, scr->frame_focused_border_pixel);
-		} else {
-			if (wwin->frame->border_pixel)
-				wCoreSetBorder(wwin->frame->core, *wwin->frame->border_pixel);
-			else
-				wCoreSetBorder(wwin->frame->core, scr->frame_border_pixel);
-		}
+		wFrameWindowShowBorder(wwin->frame, False);
 
 		if (!HAS_BORDER(wwin))
 			wCoreSetBorderWidth(wwin->frame->core, 0);
