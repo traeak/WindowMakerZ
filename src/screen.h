@@ -289,7 +289,7 @@ typedef struct _WScreen {
 
     /* workspace name data */
     Window workspace_name;
-    WMHandlerID *workspace_name_timer;
+    WMHandlerID workspace_name_timer;
     struct WorkspaceNameData *workspace_name_data;
 
     /* mini screenshot data */

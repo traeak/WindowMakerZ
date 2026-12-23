@@ -43,4 +43,7 @@ void wWorkspaceRestoreState(WScreen *scr);
 void wWorkspaceRename(WScreen *scr, int workspace, const char *name);
 void wWorkspaceRelativeChange(WScreen *scr, int amount);
 
+/* In workspacename.zig */
+void wWorkspaceNameShow(WScreen *scr, int workspace);
+
 #endif
