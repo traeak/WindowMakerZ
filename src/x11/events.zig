@@ -56,7 +56,7 @@ export fn wWaitForEvent(mask: c_long, event: *c.WEvent) void {
 /// Whether there is one. If it has to wait, it also returns when a timer is due,
 /// or when something else than the server wants attention.
 fn arrives(mask: ?c_long, wait: bool) bool {
-    _ = c.XSync(c.dpy, c.False);
+    // Both send our requests if there is no event yet, so we do not need an answer
     if (mask) |wanted| {
         var event: c.XEvent = undefined;
         if (c.XCheckMaskEvent(c.dpy, wanted, &event) != 0) {
