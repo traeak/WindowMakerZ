@@ -120,7 +120,7 @@ fn extension(event: *c.XEvent) void {
     if (@hasDecl(c, "USE_XSHAPE")) {
         if (known.shape.supported != 0 and kind == known.shape.event_base + c.ShapeNotify) shapeChanged(event);
     }
-    if (known.xkb.supported != 0 and kind >= known.xkb.event_base and kind <= known.xkb.event_base + 255) {
+    if (known.xkb.supported != 0 and kind == known.xkb.event_base) {
         const keyboard: *c.XkbEvent = @ptrCast(event);
         switch (keyboard.any.xkb_type) {
             c.XkbNewKeyboardNotify => c.wKeyboardChanged(),
