@@ -116,6 +116,12 @@ pub fn build(b: *Build) void {
     const nls = b.option(bool, "nls", "Install translations; needs msgfmt (default: true)") orelse true;
     if (nls) config_tail = b.fmt("{s}#define I18N 1\n", .{config_tail});
 
+    const wmreplace = b.option(bool, "wmreplace", "Hand over to and take over from other window managers, with --replace (default: false)") orelse false;
+    if (wmreplace) config_tail = b.fmt("{s}#define USE_ICCCM_WMREPLACE 1\n", .{config_tail});
+
+    const usermenu = b.option(bool, "usermenu", "Menus of your own for programs (default: false)") orelse false;
+    if (usermenu) config_tail = b.fmt("{s}#define USER_MENU 1\n", .{config_tail});
+
     const modelock = b.option(bool, "modelock", "Keyboard layout per window, with a button (default: false)") orelse false;
     if (modelock) config_tail = b.fmt("{s}#define XKB_MODELOCK 1\n", .{config_tail});
 

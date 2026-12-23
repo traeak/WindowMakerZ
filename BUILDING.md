@@ -26,6 +26,8 @@ Without `-Doptimize` you get a debug build, and without `--prefix` it goes to
 | `-Djxl`, `-Dwebp` | on | image formats, besides PNG, JPEG, XPM and PNM |
 | `-Dnls` | on | translations |
 | `-Dmodelock` | off | a keyboard layout for each window, see `KbdModeLock` in the configuration |
+| `-Dwmreplace` | off | `wmaker --replace` takes over from another window manager, and others can take over |
+| `-Dusermenu` | off | menus of your own for programs, from `UserMenus` in the configuration |
 | `-Dsanitize-c` | off | stop at undefined behaviour in the C code |
 
 Other features, such as animations, are defined in `build/config-linux.h.in`.
