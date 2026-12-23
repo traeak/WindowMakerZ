@@ -31,7 +31,7 @@ const Name = enum {
 };
 var atoms: std.EnumArray(Name, c.Atom) = undefined;
 
-/// What we are going to ask for.
+/// What we are going to ask for, or None if the program has nothing for us.
 var chosen: c.Atom = c.None;
 
 /// At the start.
@@ -52,29 +52,35 @@ export fn wHandleDragMessage(message: *const c.XClientMessageEvent) c.Bool {
     const source: c.Window = @bitCast(data[0]);
     if (kind == atoms.get(.XdndEnter)) {
         // Up to three types are in the message
-        if (data[1] & 1 == 0) chosen = @bitCast(data[2]) else chooseFromList(source);
+        if (data[1] & 1 == 0) choose(data[2..5]) else chooseFromList(source);
     } else if (kind == atoms.get(.XdndDrop)) {
-        if (source == c.XGetSelectionOwner(c.dpy, atoms.get(.XdndSelection)))
+        if (chosen == c.None) {
+            // It waits until it hears that we are done
+            events.sendMessage(source, atoms.get(.XdndFinished), .{ @bitCast(message.window), 0, 0, 0, 0 });
+        } else if (source == c.XGetSelectionOwner(c.dpy, atoms.get(.XdndSelection)))
             _ = c.XConvertSelection(c.dpy, atoms.get(.XdndSelection), chosen, atoms.get(._WINDOWMAKER_XDNDEXCHANGE), message.window, c.CurrentTime);
     } else if (kind == atoms.get(.XdndPosition)) {
         // We want to hear about each position, so there is no rectangle where the
         // answer stays the same
-        if (chosen != atoms.get(.@"text/uri-list")) return c.True;
-        const accept: c_long = if (accepts(message.window)) 1 else 0;
+        const accept: c_long = if (chosen != c.None and accepts(message.window)) 1 else 0;
         events.sendMessage(source, atoms.get(.XdndStatus), .{ @bitCast(message.window), accept | 2, 0, 0, @bitCast(atoms.get(.XdndActionCopy)) });
     } else return @intFromBool(kind == atoms.get(.XdndLeave));
     return c.True;
 }
 
 fn chooseFromList(source: c.Window) void {
+    chosen = c.None;
     const types = properties.readNumbers(source, atoms.get(.XdndTypeList), c.XA_ATOM, 1, false) orelse {
         common.warning(@src(), common.tr("wXDNDGetTypeList failed = %ld"), .{atoms.get(.XdndTypeList)});
         return;
     };
     defer gpa.free(types);
-    for (types) |kind| if (kind == @as(c_long, @bitCast(atoms.get(.@"text/uri-list")))) {
-        chosen = atoms.get(.@"text/uri-list");
-    };
+    choose(types);
+}
+
+fn choose(types: []const c_long) void {
+    const usable = atoms.get(.@"text/uri-list");
+    chosen = if (std.mem.indexOfScalar(c_long, types, @bitCast(usable)) != null) usable else c.None;
 }
 
 fn accepts(window: c.Window) bool {
