@@ -47,11 +47,30 @@ pub fn failed(why: Error) ?*Image {
     return null;
 }
 
+extern "c" fn dprintf(fd: c_int, format: [*:0]const u8, ...) c_int;
+extern "c" fn bindtextdomain(domainname: [*:0]const u8, directory: [*:0]const u8) ?[*:0]const u8;
 extern "c" fn dgettext(domainname: [*:0]const u8, text: [*:0]const u8) [*:0]const u8;
 
-/// The text domain is bound in context.c.
+/// Finds the translations when the first one is needed, so that nobody has to
+/// initialize the library. It does no harm if two threads do that.
+export fn r_translate(text: [*:0]const u8) [*:0]const u8 {
+    const bound = struct {
+        var done: std.atomic.Value(bool) = .init(false);
+    };
+    if (!bound.done.load(.acquire)) {
+        _ = bindtextdomain("WRaster", std.c.getenv("NLSPATH") orelse config.LOCALEDIR);
+        bound.done.store(true, .release);
+    }
+    return dgettext("WRaster", text);
+}
+
+/// To standard error, with a format of printf() that gets translated.
+pub fn message(format: [*:0]const u8, args: anytype) void {
+    _ = @call(.auto, dprintf, .{ std.posix.STDERR_FILENO, r_translate(format) } ++ args);
+}
+
 export fn RMessageForError(why: Error) [*:0]const u8 {
-    return dgettext("WRaster", switch (why) {
+    return r_translate(switch (why) {
         .none => "no error",
         .open => "could not open file",
         .read => "error reading from file",
@@ -68,10 +87,7 @@ export fn RMessageForError(why: Error) [*:0]const u8 {
     });
 }
 
-extern fn r_destroy_conversion_tables() void;
-
 /// To be called before the program ends.
 export fn RShutdown() void {
     @import("files.zig").releaseCache();
-    r_destroy_conversion_tables();
 }

@@ -159,6 +159,10 @@ pub fn build(b: *Build) void {
     wraster_m.root_source_file = b.path("wrlib/wraster.zig");
     wraster_m.addImport("config", config_c);
     wraster_m.addImport("image", image_m);
+    const wraster_c = b.addTranslateC(.{ .root_source_file = b.path("wrlib/x11_c.h"), .target = target, .optimize = optimize });
+    wraster_c.addIncludePath(b.path("wrlib"));
+    wraster_c.linkSystemLibrary("x11", .{ .use_pkg_config = .force });
+    wraster_m.addImport("x11_c", wraster_c.createModule());
     sources(wraster_m, b, "wrlib", &wraster_sources, &.{});
     inline for (formats, 0..) |f, i| {
         if (enabled[i]) {
@@ -524,9 +528,6 @@ const wmaker_sources = [_][]const u8{
 };
 
 const wraster_sources = [_][]const u8{
-    "xpixmap.c",
-    "convert.c",
-    "context.c",
     "load_jpeg.c",
     "save_jpeg.c",
     "load_png.c",

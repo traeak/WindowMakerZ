@@ -26,8 +26,9 @@
 #define WRASTER_I18N_H
 
 #if defined(HAVE_LIBINTL_H) && defined(I18N)
-# include <libintl.h>
-# define _(text) dgettext("WRaster", (text))
+/* in common.zig */
+const char *r_translate(const char *text);
+# define _(text) r_translate(text)
 #else
 # define _(text) (text)
 #endif

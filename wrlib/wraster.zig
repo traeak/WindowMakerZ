@@ -1,6 +1,5 @@
-//! The parts of wrlib that are in Zig: everything that works on images in
-//! memory, and finding out the format of files. The C files are for the formats
-//! that need other libraries, and talk to the X server.
+//! wrlib: images in memory and in files, and showing them. Only x11.zig knows
+//! about the X server. The C files are for the formats that need other libraries.
 
 comptime {
     _ = @import("common.zig");
@@ -12,4 +11,6 @@ comptime {
     _ = @import("files.zig");
     _ = @import("xpm.zig");
     _ = @import("pnm.zig");
+    _ = @import("pixels.zig");
+    _ = @import("x11.zig");
 }
