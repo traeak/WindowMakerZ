@@ -1045,13 +1045,18 @@ static void showMiniScreenshot(WScreen *scr, RImage *img)
 			img->width, img->height, scr->frame_border_width, 0, 0);
 		scr->mini_screenshot = win;
 	}
-	RConvertImage(scr->rcontext, img, &pix);
+	if (RConvertImage(scr->rcontext, img, &pix)) {
+		XSetWindowBackgroundPixmap(dpy, scr->mini_screenshot, pix);
+		XFreePixmap(dpy, pix);
+	}
 	XMapWindow(dpy, scr->mini_screenshot);
-	XCopyArea(dpy, pix, scr->mini_screenshot, scr->rcontext->copy_gc, 0, 0, img->width, img->height, 0, 0);
+	XClearWindow(dpy, scr->mini_screenshot);
 	XFlush(dpy);
 
+	/* the one of a screenshot shortly before is still waiting */
+	if (!scr->mini_screenshot_timeout)
+		scr->mini_screenshot_timer = WMAddTimerHandler(WORKSPACE_NAME_FADE_DELAY, hideMiniScreenshot, scr);
 	scr->mini_screenshot_timeout = time(NULL) + 2;
-	scr->mini_screenshot_timer = WMAddTimerHandler(WORKSPACE_NAME_FADE_DELAY, hideMiniScreenshot, scr);
 }
 
 void ScreenCapture(WScreen *scr, int mode)
