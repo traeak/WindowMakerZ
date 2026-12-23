@@ -329,8 +329,6 @@ static WOptionEnumeration seDragMaximizedWindow[] = {
  */
 WDefaultEntry staticOptionList[] = {
 
-	{"ColormapSize", "4", NULL,
-	    &wPreferences.cmap_size, getInt, NULL, NULL, NULL},
 	{"DisableDithering", "NO", NULL,
 	    &wPreferences.no_dithering, getBool, NULL, NULL, NULL},
 	{"IconSize", "64", NULL,

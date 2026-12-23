@@ -23,7 +23,7 @@
  *
  * WRASTER_GAMMA <rgamma>/<ggamma>/<bgamma>
  * gamma correction value. Must be  greater than 0
- * Only for PseudoColor visuals.
+ * Only for PNG images, which use the average.
  *
  * Default:
  * WRASTER_GAMMA 1/1/1
@@ -89,9 +89,6 @@ extern "C" {
 /* RBestMatchRendering or RDitheredRendering */
 #define RC_RenderMode 		(1<<0)
 
-/* number of colors per channel for colormap in PseudoColor mode */
-#define RC_ColorsPerChannel	(1<<1)
-
 /* do gamma correction */
 #define RC_GammaCorrection	(1<<2)
 
@@ -104,9 +101,6 @@ extern "C" {
 /* use default instead of best visual */
 #define RC_DefaultVisual	(1<<5)
 
-/* standard colormap usage */
-#define RC_StandardColormap	(1<<7)
-
 
 
 /* image display modes */
@@ -116,31 +110,20 @@ typedef enum {
 } RRenderingMode;
 
 
-/* std colormap usage/creation modes */
-typedef enum {
-	RUseStdColormap,	/* default: fallbacks to RIgnore if there is none defined */
-	RCreateStdColormap,
-	RIgnoreStdColormap
-} RStdColormapMode;
-
-
 typedef struct RContextAttributes {
     int flags;
     RRenderingMode render_mode;
-    int colors_per_channel;	       /* for PseudoColor */
     float rgamma;		       /* gamma correction for red, */
     float ggamma;		       /* green, */
     float bgamma;		       /* and blue */
     VisualID visualid;	       /* visual ID to use */
     int use_shared_memory;	       /* True of False */
-    RStdColormapMode standard_colormap_mode;    /* what to do with std cma */
 } RContextAttributes;
 
 
 /*
- * describes a screen in terms of depth, visual, number of colors
- * we can use, if we should do dithering, and what colors to use for
- * dithering.
+ * describes a screen in terms of depth, visual, and if we should do
+ * dithering. The visual is always TrueColor.
  */
 typedef struct RContext {
     Display *dpy;
@@ -155,23 +138,13 @@ typedef struct RContext {
     int depth;
     Window drawable;               /* window to pass for XCreatePixmap().*/
     /* generally = root */
-    int vclass;
 
     unsigned long black;
     unsigned long white;
 
-    int red_offset;		       /* only used in 24bpp */
+    int red_offset;		       /* lowest bit in a pixel */
     int green_offset;
     int blue_offset;
-
-    /* only used for pseudocolor and grayscale */
-
-    XStandardColormap *std_rgb_map;    /* standard RGB colormap */
-    XStandardColormap *std_gray_map;   /* standard grayscale colormap */
-
-    int ncolors;		       /* total number of colors we can use */
-    XColor *colors;		       /* internal colormap */
-    unsigned long *pixels;	       /* RContext->colors[].pixel */
 
     struct {
         unsigned int use_shared_pixmap;
@@ -279,7 +252,7 @@ typedef enum {
 #define RERR_BADINDEX		8      /* no such image index in file */
 
 #define RERR_BADVISUALID	16     /* invalid visual ID requested for context */
-#define RERR_STDCMAPFAIL	17     /* failed to created std colormap */
+#define RERR_NOTRUECOLOR	17     /* the screen or visual is not TrueColor */
 
 #define RERR_XERROR		127    /* internal X error */
 #define RERR_INTERNAL		128    /* should not happen */

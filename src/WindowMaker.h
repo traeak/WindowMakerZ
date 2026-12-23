@@ -371,7 +371,6 @@ extern struct WPreferences {
 	signed char icon_yard;             /* aka iconbox */
 
 	int raise_delay;                   /* delay for autoraise. 0 is disabled */
-	int cmap_size;                     /* size of dithering colormap in colors per channel */
 
 	int icon_size;                     /* size of the icon */
 	signed char menu_style;            /* menu decoration style */

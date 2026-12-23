@@ -558,7 +558,13 @@ WMScreen *WMCreateSimpleApplicationScreen(Display * display)
 
 WMScreen *WMCreateScreen(Display * display, int screen)
 {
-	return WMCreateScreenWithRContext(display, screen, RCreateContext(display, screen, NULL));
+	RContext *context = RCreateContext(display, screen, NULL);
+
+	if (!context) {
+		wwarning("%s", RMessageForError(RErrorCode));
+		return NULL;
+	}
+	return WMCreateScreenWithRContext(display, screen, context);
 }
 
 WMScreen *WMCreateScreenWithRContext(Display * display, int screen, RContext * context)

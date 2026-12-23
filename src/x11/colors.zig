@@ -9,22 +9,14 @@ const c = common.c;
 /// images are prepared with. Returns False after a message if that isn't possible.
 export fn wInitColors(screen: *c.WScreen) c.Bool {
     var wanted = std.mem.zeroes(c.RContextAttributes);
-    wanted.flags = c.RC_RenderMode | c.RC_ColorsPerChannel | c.RC_StandardColormap;
+    wanted.flags = c.RC_RenderMode;
     wanted.render_mode = if (c.wPreferences.no_dithering != 0) c.RBestMatchRendering else c.RDitheredRendering;
-    // Not used if there is a standard color map
-    wanted.colors_per_channel = @max(2, c.wPreferences.cmap_size);
-    wanted.standard_colormap_mode = c.RUseStdColormap;
     if (c.getWVisualID(screen.screen) >= 0) {
         wanted.flags |= c.RC_VisualID;
         wanted.visualid = @intCast(c.getWVisualID(screen.screen));
     }
 
     screen.rcontext = c.RCreateContext(c.dpy, screen.screen, &wanted);
-    if (screen.rcontext == null and c.RErrorCode == c.RERR_STDCMAPFAIL) {
-        common.warning(@src(), "%s", .{c.RMessageForError(c.RErrorCode)});
-        wanted.flags &= ~@as(c_int, c.RC_StandardColormap);
-        screen.rcontext = c.RCreateContext(c.dpy, screen.screen, &wanted);
-    }
     const context = screen.rcontext orelse {
         common.fatal(@src(), common.tr("can't create Context on screen %d, %s"), .{ screen.screen, c.RMessageForError(c.RErrorCode) });
         return c.False;
@@ -49,9 +41,8 @@ pub fn defaultContext() ?*c.RContext {
 
 /// For people who want to know what our windows have.
 pub fn describe(screen: *const c.WScreen) struct { visual: c_uint, class: [*:0]const u8, depth: c_int } {
-    const classes = [_][*:0]const u8{ "StaticGray", "GrayScale", "StaticColor", "PseudoColor", "TrueColor", "DirectColor" };
     const visual: *const c.Visual = screen.w_visual;
-    return .{ .visual = @truncate(visual.visualid), .class = classes[@intCast(visual.class)], .depth = screen.w_depth };
+    return .{ .visual = @truncate(visual.visualid), .class = "TrueColor", .depth = screen.w_depth };
 }
 
 /// The names of the X server, "#rgb" and "rgb:r/g/b" and so on.
@@ -104,7 +95,7 @@ fn find(look: Look, color: c.RColor) c.XColor {
     result.blue = @as(c_ushort, color.blue) * 0x101;
 
     const masks = [_]c_ulong{ visual.red_mask, visual.green_mask, visual.blue_mask };
-    const has_all = visual.class == c.TrueColor and for (masks) |mask| {
+    const has_all = for (masks) |mask| {
         if (@popCount(mask) < 8) break false;
     } else true;
     if (has_all) {

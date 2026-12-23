@@ -476,6 +476,8 @@ int main(int argc, char **argv)
 	black = BlackPixel(dpy, DefaultScreen(dpy));
 
 	scr = WMCreateScreen(dpy, 0);
+	if (!scr)
+		exit(1);
 
 	cursorColor1 = WMCreateNamedColor(scr, "#ff0000", False);
 	cursorColor2 = WMCreateNamedColor(scr, "#00ff00", False);

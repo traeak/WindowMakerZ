@@ -1812,10 +1812,13 @@ int main(int argc, char **argv)
 	max_width = DisplayWidth(dpy, screen_num);
 	max_height = DisplayHeight(dpy, screen_num);
 
-	attr.flags = RC_RenderMode | RC_ColorsPerChannel;
+	attr.flags = RC_RenderMode;
 	attr.render_mode = RDitheredRendering;
-	attr.colors_per_channel = 4;
 	ctx = RCreateContext(dpy, screen_num, &attr);
+	if (!ctx) {
+		fprintf(stderr, "Error: %s\n", RMessageForError(RErrorCode));
+		return EXIT_FAILURE;
+	}
 
 	if (argc < 2) {
 		argv[1] = ".";

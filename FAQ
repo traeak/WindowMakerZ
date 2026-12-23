@@ -915,11 +915,6 @@ wmsetbg which will detect if dithering is needed and use it.
    <domain> is same as above, but will update the domain
    <domain> instead of the default Window Maker domain.
 
--c
-   <cpc> will set the color per channel to use. Only needed for
-   PseudoColor visuals. Window Maker will automatically pass
-   the value read from the Window Maker domain database.
-
 
 
 The following line is straight from your WindowMaker-0.15.x

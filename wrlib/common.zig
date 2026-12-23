@@ -22,7 +22,7 @@ pub const Error = enum(c_int) {
     bad_format = 7,
     bad_index = 8,
     bad_visual_id = 16,
-    std_colormap_fail = 17,
+    no_true_color = 17,
     x_error = 127,
     internal = 128,
     _,
@@ -62,7 +62,7 @@ export fn RMessageForError(why: Error) [*:0]const u8 {
         .bad_format => "image format is not supported",
         .bad_index => "file does not contain requested image index",
         .bad_visual_id => "request for an invalid Visual ID",
-        .std_colormap_fail => "failed to create X standard colormap",
+        .no_true_color => "only TrueColor displays are supported",
         .x_error => "internal X error",
         .internal, _ => "internal error",
     });

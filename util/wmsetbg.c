@@ -1205,7 +1205,6 @@ static void print_help(void)
 	puts(" -f, --fillscale               scale  image to fill screen and keep aspect ratio");
 	puts(" -u, --update-wmaker           update WindowMaker domain database");
 	puts(" -D, --update-domain <domain>  update <domain> database");
-	puts(" -c, --colors <cpc>            colors per channel to use");
 	puts(" -p, --parse <texture>         proplist style texture specification");
 	puts(" -w, --workspace <workspace>   update background for the specified workspace");
 	puts(" -v, --version                 show version of wmsetbg and exit");
@@ -1263,7 +1262,7 @@ int main(int argc, char **argv)
 	char *back_color = "gray20";
 	char *image_name = NULL;
 	char *domain = "WindowMaker";
-	int update = 0, cpc = 4, obey_user = 0;
+	int update = 0;
 	RRenderingMode render_mode = RDitheredRendering;
 	char *texture = NULL;
 	int workspace = -1;
@@ -1304,10 +1303,8 @@ int main(int argc, char **argv)
 			style = "fpixmap";
 		} else if (strcmp(argv[i], "-d") == 0 || strcmp(argv[i], "--dither") == 0) {
 			render_mode = RDitheredRendering;
-			obey_user++;
 		} else if (strcmp(argv[i], "-m") == 0 || strcmp(argv[i], "--match") == 0) {
 			render_mode = RBestMatchRendering;
-			obey_user++;
 		} else if (strcmp(argv[i], "-S") == 0 || strcmp(argv[i], "--smooth") == 0) {
 			smooth = True;
 #ifdef USE_XINERAMA
@@ -1325,13 +1322,10 @@ int main(int argc, char **argv)
 			}
 			domain = wstrdup(argv[i]);
 		} else if (strcmp(argv[i], "-c") == 0 || strcmp(argv[i], "--colors") == 0) {
+			/* was for screens with a palette; menus may still have it */
 			i++;
 			if (i >= argc) {
 				wfatal("too few arguments for %s", argv[i - 1]);
-				quit(1);
-			}
-			if (sscanf(argv[i], "%i", &cpc) != 1) {
-				wfatal("bad value for colors per channel: \"%s\"", argv[i]);
 				quit(1);
 			}
 		} else if (strcmp(argv[i], "-b") == 0 || strcmp(argv[i], "--back-color") == 0) {
@@ -1411,20 +1405,10 @@ int main(int argc, char **argv)
 
 	initXinerama();
 
-	if (!obey_user && DefaultDepth(dpy, scr) <= 8)
-		render_mode = RDitheredRendering;
-
-	rattr.flags = RC_RenderMode | RC_ColorsPerChannel | RC_StandardColormap | RC_DefaultVisual;
+	rattr.flags = RC_RenderMode | RC_DefaultVisual;
 	rattr.render_mode = render_mode;
-	rattr.colors_per_channel = cpc;
-	rattr.standard_colormap_mode = RCreateStdColormap;
 
 	rc = RCreateContext(dpy, scr, &rattr);
-
-	if (!rc) {
-		rattr.standard_colormap_mode = RIgnoreStdColormap;
-		rc = RCreateContext(dpy, scr, &rattr);
-	}
 
 	if (!rc) {
 		wfatal("could not initialize wrlib: %s", RMessageForError(RErrorCode));
