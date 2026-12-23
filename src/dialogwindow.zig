@@ -40,7 +40,10 @@ pub const Scale = struct {
     }
 };
 
-const events = c.KeyPressMask | c.ButtonPressMask | c.ButtonReleaseMask | c.PointerMotionMask | c.FocusChangeMask;
+/// Of the managed window.
+const outer_events = c.KeyPressMask | c.FocusChangeMask;
+
+const events = c.ButtonPressMask | c.ButtonReleaseMask | c.PointerMotionMask;
 
 pub const DialogWindow = struct {
     /// None if there is no window manager.
@@ -48,6 +51,9 @@ pub const DialogWindow = struct {
     context: *c.RContext,
     panel: ui.Panel,
     window: c.Window = c.None,
+    /// The one that the window manager knows, around the other one. It grabs the
+    /// buttons there to notice clicks, which come to the inner window later.
+    outer: c.Window = c.None,
     picture: ?present.Picture = null,
     managed: ?*c.WWindow = null,
     /// The list of a pop-up button.
@@ -116,21 +122,24 @@ pub const DialogWindow = struct {
         const screen = dialog.screen.?;
         const w: c_int = dialog.panel.image.width;
         const h: c_int = dialog.panel.image.height;
-        dialog.create(0, 0);
-        if (dialog.panel.focus != null) dialog.input = .init(dialog.window);
+        dialog.create(0, 0, 0);
+        dialog.outer = c.XCreateSimpleWindow(c.dpy, screen.root_win, 0, 0, @intCast(w), @intCast(h), 0, 0, 0);
+        _ = c.XReparentWindow(c.dpy, dialog.window, dialog.outer, 0, 0);
+        _ = c.XMapWindow(c.dpy, dialog.window);
+        if (dialog.panel.focus != null) dialog.input = .init(dialog.outer);
 
-        const managed = c.wManageInternalWindow(screen, dialog.window, c.None, title, x, y, w, h);
+        const managed = c.wManageInternalWindow(screen, dialog.outer, c.None, title, x, y, w, h);
         dialog.managed = managed;
         // Selected whenever the window is mapped
-        managed.*.event_mask = events | dialog.input.events();
+        managed.*.event_mask = outer_events | dialog.input.events();
         c.wWindowMap(managed);
         // It could not have the focus before
         c.wSetFocusTo(screen, managed);
     }
 
-    fn create(dialog: *DialogWindow, x: i32, y: i32) void {
+    fn create(dialog: *DialogWindow, x: i32, y: i32, more_events: c_long) void {
         const image = dialog.panel.image;
-        dialog.window = present.createWindow(dialog.context, "dialog", .{ .x = x, .y = y, .w = image.width, .h = image.height }, events);
+        dialog.window = present.createWindow(dialog.context, "dialog", .{ .x = x, .y = y, .w = image.width, .h = image.height }, events | more_events);
         dialog.picture = present.Picture.show(dialog.context, dialog.window, image);
         _ = dialog.panel.takeDamage();
         dialog.setPointer(.normal);
@@ -179,6 +188,8 @@ pub const DialogWindow = struct {
         dialog.picture = null;
         _ = c.XDestroyWindow(c.dpy, dialog.window);
         dialog.window = c.None;
+        if (dialog.outer != c.None) _ = c.XDestroyWindow(c.dpy, dialog.outer);
+        dialog.outer = c.None;
     }
 
     /// Until this is true. The window manager keeps working in the meantime, but
@@ -196,7 +207,7 @@ pub const DialogWindow = struct {
         const screen = dialog.context.screen_number;
         const x = @divTrunc(c.XDisplayWidth(c.dpy, screen) - image.width, 2);
         const y = @divTrunc(c.XDisplayHeight(c.dpy, screen) - image.height, 2);
-        dialog.create(x, y);
+        dialog.create(x, y, outer_events);
         _ = c.XMapRaised(c.dpy, dialog.window);
         _ = c.XSetInputFocus(c.dpy, dialog.window, c.RevertToParent, c.CurrentTime);
         while (!done.*) {
@@ -495,8 +506,10 @@ fn isForOldDialog(event: *const c.XEvent) bool {
 /// it is clear that they are no shortcuts.
 export fn wDialogHandleEvent(event: *const c.XEvent) c.Bool {
     const dialog = for (windows.items) |dialog| {
-        if (dialog.window == event.xany.window) break dialog;
+        if (dialog.window == event.xany.window or dialog.outer == event.xany.window) break dialog;
     } else return c.False;
+    // What the grab catches is for the window manager
+    if (dialog.outer == event.xany.window and event.type != c.FocusIn and event.type != c.FocusOut) return c.False;
     switch (event.type) {
         c.ButtonPress, c.ButtonRelease, c.MotionNotify => if (!dialog.waits()) dialog.handlePointer(event),
         c.FocusIn, c.FocusOut => {
