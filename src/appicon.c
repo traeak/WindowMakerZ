@@ -326,6 +326,9 @@ void wAppIconDestroy(WAppIcon * aicon)
 {
 	WScreen *scr = aicon->icon->core->screen_ptr;
 
+	/* It may still wait to be painted after a launch */
+	WMDeleteTimerWithClientData(aicon);
+
 	RemoveFromStackList(aicon->icon->core);
 	wIconDestroy(aicon->icon);
 	if (aicon->command)
