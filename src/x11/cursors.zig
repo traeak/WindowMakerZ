@@ -82,6 +82,10 @@ export fn wReadCursor(image_file: [*:0]const u8, mask_file: [*:0]const u8, curso
     const mask = readBitmap(mask_file);
     defer if (mask) |bitmap| bitmap.free();
     if (image == null or mask == null) return c.False;
+    if (image.?.width != mask.?.width or image.?.height != mask.?.height) {
+        common.warning(@src(), common.tr("the bitmaps \"%s\" and \"%s\" have different sizes"), .{ image_file, mask_file });
+        return c.False;
+    }
 
     var black = std.mem.zeroes(c.XColor);
     var white = std.mem.zeroes(c.XColor);
@@ -94,14 +98,17 @@ export fn wReadCursor(image_file: [*:0]const u8, mask_file: [*:0]const u8, curso
         mask.?.pixmap,
         &black,
         &white,
-        @bitCast(image.?.hot_x),
-        @bitCast(image.?.hot_y),
+        @intCast(@max(0, image.?.hot_x)),
+        @intCast(@max(0, image.?.hot_y)),
     );
     return c.True;
 }
 
 const Bitmap = struct {
     pixmap: c.Pixmap,
+    width: c_uint,
+    height: c_uint,
+    // -1 if the file doesn't say
     hot_x: c_int,
     hot_y: c_int,
 
@@ -111,11 +118,9 @@ const Bitmap = struct {
 };
 
 fn readBitmap(name: [*:0]const u8) ?Bitmap {
-    var width: c_uint = undefined;
-    var height: c_uint = undefined;
     var bitmap: Bitmap = undefined;
     const root = c.XDefaultRootWindow(c.dpy);
-    switch (c.XReadBitmapFile(c.dpy, root, name, &width, &height, &bitmap.pixmap, &bitmap.hot_x, &bitmap.hot_y)) {
+    switch (c.XReadBitmapFile(c.dpy, root, name, &bitmap.width, &bitmap.height, &bitmap.pixmap, &bitmap.hot_x, &bitmap.hot_y)) {
         c.BitmapSuccess => return bitmap,
         c.BitmapFileInvalid => common.warning(@src(), common.tr("\"%s\" is not a valid bitmap file"), .{name}),
         c.BitmapNoMemory => common.warning(@src(), common.tr("out of memory reading bitmap file \"%s\""), .{name}),
