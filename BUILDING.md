@@ -1,7 +1,7 @@
 # Building Window Maker
 
 You need Zig 0.17.1, pkg-config, gettext (`msgfmt`), and the development
-files of X11, Xext, Xft, Xrandr, Xinerama, Xrender, xkbfile, fontconfig,
+files of X11, Xext, Xft, Xrandr, Xinerama, Xrender, fontconfig,
 freetype, pango, libarchive, libpng and libjpeg. The build supports Linux with glibc.
 
     zig build -Doptimize=safe --prefix ~/.local
@@ -25,6 +25,7 @@ Without `-Doptimize` you get a debug build, and without `--prefix` it goes to
 | --- | --- | --- |
 | `-Djxl`, `-Dwebp` | on | image formats, besides PNG, JPEG, XPM and PNM |
 | `-Dnls` | on | translations |
+| `-Dmodelock` | off | a keyboard layout for each window, see `KbdModeLock` in the configuration |
 | `-Dsanitize-c` | off | stop at undefined behaviour in the C code |
 
 Other features, such as animations, are defined in `build/config-linux.h.in`.
@@ -32,8 +33,8 @@ Other features, such as animations, are defined in `build/config-linux.h.in`.
 ## Where things are drawn
 
 `render` draws into images in memory and knows nothing about X. `src/present.zig`
-puts such an image on a window. The menus work this way; the rest of the window
-manager still draws with Xlib and WINGs.
+puts such an image on a window. The menus and the frames of the windows work this
+way; the rest of the window manager still draws with Xlib and WINGs.
 
 ## Tests
 

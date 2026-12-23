@@ -1034,10 +1034,9 @@ static void handleXkbIndicatorStateNotify(XkbEvent *event)
 				wwin->frame->last_languagemode = wwin->frame->languagemode;
 				wwin->frame->languagemode = staterec.group;
 				wWindowGetLanguageLabel(wwin->frame->languagemode, wwin->frame->language_label);
-				wFrameWindowUpdateLanguageButton(wwin->frame);
 			}
 #ifdef XKB_BUTTON_HINT
-			if (wwin->frame->titlebar) {
+			if (wwin->frame->language_button) {
 				wFrameWindowPaint(wwin->frame);
 			}
 #endif

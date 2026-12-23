@@ -153,7 +153,6 @@ typedef struct _WScreen {
     WMPixel black_pixel;
     WMPixel white_pixel;
     WMPixel light_pixel;
-    WMPixel dark_pixel;
 
     Pixmap stipple_bitmap;
     Pixmap transp_stipple;	       /* for making holes in icon masks for

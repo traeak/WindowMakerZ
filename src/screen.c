@@ -242,78 +242,19 @@ static int alreadyRunningError(Display * dpy, XErrorEvent * error)
  */
 static void allocButtonPixmaps(WScreen * scr)
 {
-	WPixmap *pix;
+	Bool next = wPreferences.new_style == TS_NEXT;
+	int i;
 
-	/* create predefined pixmaps */
-	if (wPreferences.new_style == TS_NEXT) {
-		pix = wPixmapCreateFromXPMData(scr, NEXT_CLOSE_XPM);
-	} else {
-		pix = wPixmapCreateFromXPMData(scr, PRED_CLOSE_XPM);
-	}
-	if (pix)
-		pix->shared = 1;
-	scr->b_pixmaps[WBUT_CLOSE] = pix;
+	scr->b_pixmaps[WBUT_CLOSE] = wPixmapCreateFromXPMData(scr, next ? NEXT_CLOSE_XPM : PRED_CLOSE_XPM);
+	scr->b_pixmaps[WBUT_BROKENCLOSE] =
+	    wPixmapCreateFromXPMData(scr, next ? NEXT_BROKEN_CLOSE_XPM : PRED_BROKEN_CLOSE_XPM);
+	scr->b_pixmaps[WBUT_ICONIFY] = wPixmapCreateFromXPMData(scr, next ? NEXT_ICONIFY_XPM : PRED_ICONIFY_XPM);
+	scr->b_pixmaps[WBUT_KILL] = wPixmapCreateFromXPMData(scr, next ? NEXT_KILL_XPM : PRED_KILL_XPM);
 
-	if (wPreferences.new_style == TS_NEXT) {
-		pix = wPixmapCreateFromXPMData(scr, NEXT_BROKEN_CLOSE_XPM);
-	} else {
-		pix = wPixmapCreateFromXPMData(scr, PRED_BROKEN_CLOSE_XPM);
+	for (i = 0; i < PRED_BPIXMAPS; i++) {
+		if (scr->b_pixmaps[i])
+			scr->b_pixmaps[i]->shared = 1;
 	}
-	if (pix)
-		pix->shared = 1;
-	scr->b_pixmaps[WBUT_BROKENCLOSE] = pix;
-
-	if (wPreferences.new_style == TS_NEXT) {
-		pix = wPixmapCreateFromXPMData(scr, NEXT_ICONIFY_XPM);
-	} else {
-		pix = wPixmapCreateFromXPMData(scr, PRED_ICONIFY_XPM);
-	}
-	if (pix)
-		pix->shared = 1;
-	scr->b_pixmaps[WBUT_ICONIFY] = pix;
-#ifdef XKB_BUTTON_HINT
-	if (wPreferences.new_style == TS_NEXT) {
-		pix = wPixmapCreateFromXPMData(scr, NEXT_XKBGROUP1_XPM);
-	} else {
-		pix = wPixmapCreateFromXPMData(scr, PRED_XKBGROUP1_XPM);
-	}
-	if (pix)
-		pix->shared = 1;
-	scr->b_pixmaps[WBUT_XKBGROUP1] = pix;
-	if (wPreferences.new_style == TS_NEXT) {
-		pix = wPixmapCreateFromXPMData(scr, NEXT_XKBGROUP2_XPM);
-	} else {
-		pix = wPixmapCreateFromXPMData(scr, PRED_XKBGROUP2_XPM);
-	}
-	if (pix)
-		pix->shared = 1;
-	scr->b_pixmaps[WBUT_XKBGROUP2] = pix;
-	if (wPreferences.new_style == TS_NEXT) {
-		pix = wPixmapCreateFromXPMData(scr, NEXT_XKBGROUP3_XPM);
-	} else {
-		pix = wPixmapCreateFromXPMData(scr, PRED_XKBGROUP3_XPM);
-	}
-	if (pix)
-		pix->shared = 1;
-	scr->b_pixmaps[WBUT_XKBGROUP3] = pix;
-	if (wPreferences.new_style == TS_NEXT) {
-		pix = wPixmapCreateFromXPMData(scr, NEXT_XKBGROUP4_XPM);
-	} else {
-		pix = wPixmapCreateFromXPMData(scr, PRED_XKBGROUP4_XPM);
-	}
-	if (pix)
-		pix->shared = 1;
-	scr->b_pixmaps[WBUT_XKBGROUP4] = pix;
-#endif
-
-	if (wPreferences.new_style == TS_NEXT) {
-		pix = wPixmapCreateFromXPMData(scr, NEXT_KILL_XPM);
-	} else {
-		pix = wPixmapCreateFromXPMData(scr, PRED_KILL_XPM);
-	}
-	if (pix)
-		pix->shared = 1;
-	scr->b_pixmaps[WBUT_KILL] = pix;
 }
 
 static int get_dot_mult(void)
@@ -747,7 +688,6 @@ WScreen *wScreenInit(int screen_number)
 	scr->black_pixel = WMColorPixel(scr->black);	/*scr->rcontext->black; */
 	scr->white_pixel = WMColorPixel(scr->white);	/*scr->rcontext->white; */
 	scr->light_pixel = WMColorPixel(scr->gray);
-	scr->dark_pixel = WMColorPixel(scr->darkGray);
 
 	/* create GCs with default values */
 	allocGCs(scr);

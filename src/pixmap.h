@@ -38,6 +38,8 @@ typedef struct WPixmap {
 
 WPixmap *wPixmapCreate(Pixmap image, Pixmap mask);
 
+WPixmap *wPixmapCreateFromClient(WScreen *scr, Pixmap image, Pixmap mask);
+
 WPixmap *wPixmapCreateFromXPMData(WScreen *scr, char **data);
 
 WPixmap *wPixmapCreateFromXBMData(const unsigned char *data, int width, int height);

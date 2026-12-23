@@ -44,7 +44,6 @@
 
 
 static void handleExpose(WObjDescriptor * desc, XEvent * event);
-static void handleButtonExpose(WObjDescriptor * desc, XEvent * event);
 
 static void buttonMouseDown(WObjDescriptor * desc, XEvent * event);
 static void titlebarMouseDown(WObjDescriptor * desc, XEvent * event);
@@ -52,19 +51,21 @@ static void resizebarMouseDown(WObjDescriptor * desc, XEvent * event);
 
 static void checkTitleSize(WFrameWindow * fwin);
 
-static void paintButton(WCoreWindow * button, WTexture * texture,
-			unsigned long color, WPixmap * image, int pushed, int from_xpm);
-
 static void updateTitlebar(WFrameWindow * fwin);
+static void repaint(WFrameWindow *fwin);
 
-static void allocFrameBorderPixel(WFrameWindow *fwin, const char *color_name, unsigned long **pixel);
-
-static void allocFrameBorderPixel(WFrameWindow *fwin, const char *color_name, unsigned long **pixel) {
+static void allocFrameBorderPixel(WFrameWindow *fwin, WMColor *color, unsigned long **pixel)
+{
 	XColor xcol;
+	char *color_name = WMGetColorRGBDescription(color);
+	Bool found = wGetColorForColormap(fwin->screen_ptr, fwin->colormap, color_name, &xcol);
 
+	wfree(color_name);
+	if (*pixel)
+		wfree(*pixel);
 	*pixel = NULL;
 
-	if (! wGetColorForColormap(fwin->screen_ptr, fwin->colormap, color_name, &xcol))
+	if (!found)
 		return;
 
 	*pixel = wmalloc(sizeof(unsigned long));
@@ -126,7 +127,6 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 	int theight;
 	int bsize;
 	int width, height;
-	int i;
 	WScreen *scr = fwin->screen_ptr;
 
 	width = fwin->core->width;
@@ -196,16 +196,6 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 			updateTitlebar(fwin);
 		} else {
 			/* we had a titlebar, but now we don't need it anymore */
-			for (i = 0; i < (fwin->flags.single_texture ? 1 : 3); i++) {
-				FREE_PIXMAP(fwin->title_back[i]);
-				if (wPreferences.new_style == TS_NEW) {
-					FREE_PIXMAP(fwin->lbutton_back[i]);
-					FREE_PIXMAP(fwin->rbutton_back[i]);
-#ifdef XKB_BUTTON_HINT
-					FREE_PIXMAP(fwin->languagebutton_back[i]);
-#endif
-				}
-			}
 			if (fwin->left_button)
 				wCoreDestroy(fwin->left_button);
 			fwin->left_button = NULL;
@@ -248,8 +238,6 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 					fwin->left_button =
 					    wCoreCreate(fwin->titlebar, 3, (theight - bsize) / 2, bsize, bsize);
 
-					XSetWindowBackground(dpy, fwin->left_button->window,
-							     scr->widget_texture->normal.pixel);
 
 					if (width < theight * 3)
 						fwin->flags.lbutton_dont_fit = 1;
@@ -261,8 +249,6 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 					    wCoreCreate(fwin->titlebar, 3, (theight-bsize)/2,
 								    bsize, bsize);
 
-					XSetWindowBackground(dpy, fwin->left_button->window,
-							     scr->widget_texture->dark.pixel);
 
 					if (width < theight * 3)
 						fwin->flags.lbutton_dont_fit = 1;
@@ -286,8 +272,6 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 					    wCoreCreate(fwin->titlebar, bsize + 6, (theight - bsize) / 2,
 							bsize, bsize);
 
-					XSetWindowBackground(dpy, fwin->language_button->window,
-							     scr->widget_texture->normal.pixel);
 
 					if (width < theight * 3)
 						fwin->flags.languagebutton_dont_fit = 1;
@@ -306,14 +290,10 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 					fwin->right_button =
 					    wCoreCreate(fwin->titlebar, width - bsize - 3,
 							(theight - bsize) / 2, bsize, bsize);
-					XSetWindowBackground(dpy, fwin->right_button->window,
-							     scr->widget_texture->normal.pixel);
 				} else {
 					fwin->right_button =
 					    wCoreCreate(fwin->titlebar, width-bsize-3,
 							(theight-bsize)/2, bsize, bsize);
-					XSetWindowBackground(dpy, fwin->right_button->window,
-							     scr->widget_texture->dark.pixel);
 				}
 
 				if (width < theight * 2)
@@ -389,7 +369,7 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 	}
 
 	if (fwin->left_button) {
-		fwin->left_button->descriptor.handle_expose = handleButtonExpose;
+		fwin->left_button->descriptor.handle_expose = handleExpose;
 		fwin->left_button->descriptor.parent = fwin;
 		fwin->left_button->descriptor.parent_type = WCLASS_FRAME;
 		fwin->left_button->descriptor.handle_mousedown = buttonMouseDown;
@@ -397,7 +377,7 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 
 #ifdef XKB_BUTTON_HINT
 	if (fwin->language_button) {
-		fwin->language_button->descriptor.handle_expose = handleButtonExpose;
+		fwin->language_button->descriptor.handle_expose = handleExpose;
 		fwin->language_button->descriptor.parent = fwin;
 		fwin->language_button->descriptor.parent_type = WCLASS_FRAME;
 		fwin->language_button->descriptor.handle_mousedown = buttonMouseDown;
@@ -407,15 +387,15 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 	if (fwin->right_button) {
 		fwin->right_button->descriptor.parent = fwin;
 		fwin->right_button->descriptor.parent_type = WCLASS_FRAME;
-		fwin->right_button->descriptor.handle_expose = handleButtonExpose;
+		fwin->right_button->descriptor.handle_expose = handleExpose;
 		fwin->right_button->descriptor.handle_mousedown = buttonMouseDown;
 	}
 
 	checkTitleSize(fwin);
 
-	allocFrameBorderPixel(fwin, WMGetColorRGBDescription(scr->frame_border_color), &fwin->border_pixel);
-	allocFrameBorderPixel(fwin, WMGetColorRGBDescription(scr->frame_focused_border_color), &fwin->focused_border_pixel);
-	allocFrameBorderPixel(fwin, WMGetColorRGBDescription(scr->frame_selected_border_color), &fwin->selected_border_pixel);
+	allocFrameBorderPixel(fwin, scr->frame_border_color, &fwin->border_pixel);
+	allocFrameBorderPixel(fwin, scr->frame_focused_border_color, &fwin->focused_border_pixel);
+	allocFrameBorderPixel(fwin, scr->frame_selected_border_color, &fwin->selected_border_pixel);
 
 	if (flags & WFF_SELECTED) {
 		if (fwin->selected_border_pixel)
@@ -430,12 +410,12 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 				XSetWindowBorder(dpy, fwin->core->window, *fwin->border_pixel);
 		}
 	}
+
+	repaint(fwin);
 }
 
 void wFrameWindowDestroy(WFrameWindow * fwin)
 {
-	int i;
-
 	if (fwin->left_button)
 		wCoreDestroy(fwin->left_button);
 
@@ -460,16 +440,18 @@ void wFrameWindowDestroy(WFrameWindow * fwin)
 	if (fwin->title)
 		wfree(fwin->title);
 
-	for (i = 0; i < (fwin->flags.single_texture ? 1 : 3); i++) {
-		FREE_PIXMAP(fwin->title_back[i]);
-		if (wPreferences.new_style == TS_NEW) {
-			FREE_PIXMAP(fwin->lbutton_back[i]);
-#ifdef XKB_BUTTON_HINT
-			FREE_PIXMAP(fwin->languagebutton_back[i]);
-#endif
-			FREE_PIXMAP(fwin->rbutton_back[i]);
-		}
-	}
+	/* those of the client */
+	if (fwin->lbutton_image && !fwin->lbutton_image->shared)
+		wPixmapDestroy(fwin->lbutton_image);
+	if (fwin->rbutton_image && !fwin->rbutton_image->shared)
+		wPixmapDestroy(fwin->rbutton_image);
+
+	if (fwin->border_pixel)
+		wfree(fwin->border_pixel);
+	if (fwin->focused_border_pixel)
+		wfree(fwin->focused_border_pixel);
+	if (fwin->selected_border_pixel)
+		wfree(fwin->selected_border_pixel);
 
 	wfree(fwin);
 }
@@ -480,7 +462,6 @@ void wFrameWindowChangeState(WFrameWindow * fwin, int state)
 		return;
 
 	fwin->flags.state = state;
-	fwin->flags.need_texture_change = 1;
 
 	if (fwin->flags.state == WS_FOCUSED) {
 		if (fwin->focused_border_pixel)
@@ -490,6 +471,14 @@ void wFrameWindowChangeState(WFrameWindow * fwin, int state)
 			XSetWindowBorder(dpy, fwin->core->window, *fwin->border_pixel);
 	}
 	wFrameWindowPaint(fwin);
+}
+
+/* After a change of the size. A frame that was never on the screen is painted
+ * when it gets there. */
+static void repaint(WFrameWindow *fwin)
+{
+	if (fwin->flags.painted && fwin->flags.need_texture_remake)
+		wFrameWindowPaint(fwin);
 }
 
 static void updateTitlebar(WFrameWindow * fwin)
@@ -582,16 +571,9 @@ void wFrameWindowHideButton(WFrameWindow * fwin, int flags)
 #endif
 
 	if (fwin->titlebar) {
-		if (wPreferences.new_style == TS_NEW) {
-			updateTitlebar(fwin);
-		} else {
-#ifdef XKB_BUTTON_HINT
-			updateTitlebar(fwin);
-#else
-			XClearWindow(dpy, fwin->titlebar->window);
+		updateTitlebar(fwin);
+		if (fwin->flags.painted)
 			wFrameWindowPaint(fwin);
-#endif
-		}
 		checkTitleSize(fwin);
 	}
 }
@@ -624,488 +606,10 @@ void wFrameWindowShowButton(WFrameWindow * fwin, int flags)
 	}
 
 	if (fwin->titlebar) {
-		if (wPreferences.new_style == TS_NEW) {
-			updateTitlebar(fwin);
-		} else {
-			XClearWindow(dpy, fwin->titlebar->window);
+		updateTitlebar(fwin);
+		if (fwin->flags.painted)
 			wFrameWindowPaint(fwin);
-		}
 		checkTitleSize(fwin);
-	}
-}
-
-static void
-#ifdef XKB_BUTTON_HINT
-renderTexture(WScreen * scr, WTexture * texture, int width, int height,
-	      int bwidth, int bheight, int left, int language, int right,
-	      Pixmap * title, Pixmap * lbutton, Pixmap * languagebutton, Pixmap * rbutton)
-#else
-renderTexture(WScreen * scr, WTexture * texture, int width, int height,
-	      int bwidth, int bheight, int left, int right, Pixmap * title, Pixmap * lbutton, Pixmap * rbutton)
-#endif
-{
-	RImage *img;
-	RImage *limg, *rimg, *mimg;
-#ifdef XKB_BUTTON_HINT
-	RImage *timg;
-#endif
-	int x, w;
-
-	*title = None;
-	*lbutton = None;
-	*rbutton = None;
-#ifdef XKB_BUTTON_HINT
-	*languagebutton = None;
-#endif
-
-	img = wTextureRenderImage(texture, width, height, WREL_FLAT);
-	if (!img) {
-		wwarning(_("could not render texture: %s"), RMessageForError(RErrorCode));
-		return;
-	}
-
-	if (wPreferences.new_style == TS_NEW) {
-		if (left)
-			limg = RGetSubImage(img, 0, 0, bwidth, bheight);
-		else
-			limg = NULL;
-
-		x = 0;
-		w = img->width;
-
-#ifdef XKB_BUTTON_HINT
-		if (language)
-			timg = RGetSubImage(img, bwidth * left, 0, bwidth, bheight);
-		else
-			timg = NULL;
-#endif
-
-		if (limg) {
-			RBevelImage(limg, RBEV_RAISED2);
-			if (!RConvertImage(scr->rcontext, limg, lbutton))
-				wwarning(_("error rendering image:%s"), RMessageForError(RErrorCode));
-
-			x += limg->width;
-			w -= limg->width;
-			RReleaseImage(limg);
-		}
-#ifdef XKB_BUTTON_HINT
-		if (timg) {
-			RBevelImage(timg, RBEV_RAISED2);
-			if (!RConvertImage(scr->rcontext, timg, languagebutton))
-				wwarning(_("error rendering image:%s"), RMessageForError(RErrorCode));
-
-			x += timg->width;
-			w -= timg->width;
-			RReleaseImage(timg);
-		}
-#endif
-
-		if (right)
-			rimg = RGetSubImage(img, width - bwidth, 0, bwidth, bheight);
-		else
-			rimg = NULL;
-
-		if (rimg) {
-			RBevelImage(rimg, RBEV_RAISED2);
-			if (!RConvertImage(scr->rcontext, rimg, rbutton))
-				wwarning(_("error rendering image:%s"), RMessageForError(RErrorCode));
-
-			w -= rimg->width;
-			RReleaseImage(rimg);
-		}
-
-		if (w != width) {
-			mimg = RGetSubImage(img, x, 0, w, img->height);
-			RBevelImage(mimg, RBEV_RAISED2);
-
-			if (!RConvertImage(scr->rcontext, mimg, title))
-				wwarning(_("error rendering image:%s"), RMessageForError(RErrorCode));
-
-			RReleaseImage(mimg);
-		} else {
-			RBevelImage(img, RBEV_RAISED2);
-
-			if (!RConvertImage(scr->rcontext, img, title))
-				wwarning(_("error rendering image:%s"), RMessageForError(RErrorCode));
-		}
-	} else {
-		RBevelImage(img, RBEV_RAISED2);
-
-		if (!RConvertImage(scr->rcontext, img, title))
-			wwarning(_("error rendering image:%s"), RMessageForError(RErrorCode));
-	}
-
-	RReleaseImage(img);
-}
-
-static void
-renderResizebarTexture(WScreen * scr, WTexture * texture, int width, int height, int cwidth, Pixmap * pmap)
-{
-	RImage *img;
-	RColor light;
-	RColor dark;
-
-	*pmap = None;
-
-	img = wTextureRenderImage(texture, width, height, WREL_FLAT);
-	if (!img) {
-		wwarning(_("could not render texture: %s"), RMessageForError(RErrorCode));
-		return;
-	}
-
-	light.alpha = 0;
-	light.red = light.green = light.blue = 80;
-
-	dark.alpha = 0;
-	dark.red = dark.green = dark.blue = 40;
-
-	ROperateLine(img, RSubtractOperation, 0, 0, width - 1, 0, &dark);
-	ROperateLine(img, RAddOperation, 0, 1, width - 1, 1, &light);
-
-	ROperateLine(img, RSubtractOperation, cwidth, 2, cwidth, height - 1, &dark);
-	ROperateLine(img, RAddOperation, cwidth + 1, 2, cwidth + 1, height - 1, &light);
-
-	if (width > 1)
-		ROperateLine(img, RSubtractOperation, width - cwidth - 2, 2,
-			     width - cwidth - 2, height - 1, &dark);
-	ROperateLine(img, RAddOperation, width - cwidth - 1, 2, width - cwidth - 1, height - 1, &light);
-
-#ifdef SHADOW_RESIZEBAR
-	ROperateLine(img, RAddOperation, 0, 1, 0, height - 1, &light);
-	ROperateLine(img, RSubtractOperation, width - 1, 1, width - 1, height - 1, &dark);
-	ROperateLine(img, RSubtractOperation, 0, height - 1, width - 1, height - 1, &dark);
-#endif				/* SHADOW_RESIZEBAR */
-
-	if (!RConvertImage(scr->rcontext, img, pmap))
-		wwarning(_("error rendering image: %s"), RMessageForError(RErrorCode));
-
-	RReleaseImage(img);
-}
-
-static void updateTexture(WFrameWindow * fwin)
-{
-	int i;
-	unsigned long pixel;
-
-	i = fwin->flags.state;
-	if (fwin->titlebar) {
-		if (fwin->title_texture[i]->any.type != WTEX_SOLID) {
-			XSetWindowBackgroundPixmap(dpy, fwin->titlebar->window, fwin->title_back[i]);
-			if (wPreferences.new_style == TS_NEW) {
-				if (fwin->left_button && fwin->lbutton_back[i])
-					XSetWindowBackgroundPixmap(dpy, fwin->left_button->window,
-								   fwin->lbutton_back[i]);
-
-#ifdef XKB_BUTTON_HINT
-				if (fwin->language_button && fwin->languagebutton_back[i])
-					XSetWindowBackgroundPixmap(dpy, fwin->language_button->window,
-								   fwin->languagebutton_back[i]);
-#endif
-
-				if (fwin->right_button && fwin->rbutton_back[i])
-					XSetWindowBackgroundPixmap(dpy, fwin->right_button->window,
-								   fwin->rbutton_back[i]);
-			}
-		} else {
-			pixel = fwin->title_texture[i]->solid.normal.pixel;
-			XSetWindowBackground(dpy, fwin->titlebar->window, pixel);
-			if (wPreferences.new_style == TS_NEW) {
-				if (fwin->left_button)
-					XSetWindowBackground(dpy, fwin->left_button->window, pixel);
-#ifdef XKB_BUTTON_HINT
-				if (fwin->language_button)
-					XSetWindowBackground(dpy, fwin->language_button->window, pixel);
-#endif
-				if (fwin->right_button)
-					XSetWindowBackground(dpy, fwin->right_button->window, pixel);
-			}
-		}
-		XClearWindow(dpy, fwin->titlebar->window);
-
-		if (fwin->left_button) {
-			XClearWindow(dpy, fwin->left_button->window);
-			handleButtonExpose(&fwin->left_button->descriptor, NULL);
-		}
-#ifdef XKB_BUTTON_HINT
-		if (fwin->language_button) {
-			XClearWindow(dpy, fwin->language_button->window);
-			handleButtonExpose(&fwin->language_button->descriptor, NULL);
-		}
-#endif
-		if (fwin->right_button) {
-			XClearWindow(dpy, fwin->right_button->window);
-			handleButtonExpose(&fwin->right_button->descriptor, NULL);
-		}
-	}
-}
-
-static void remakeTexture(WFrameWindow * fwin, int state)
-{
-	Pixmap pmap, lpmap, rpmap;
-#ifdef XKB_BUTTON_HINT
-	Pixmap tpmap;
-#endif
-
-	if (fwin->title_texture[state] && fwin->titlebar) {
-		FREE_PIXMAP(fwin->title_back[state]);
-		if (wPreferences.new_style == TS_NEW) {
-			FREE_PIXMAP(fwin->lbutton_back[state]);
-			FREE_PIXMAP(fwin->rbutton_back[state]);
-#ifdef XKB_BUTTON_HINT
-			FREE_PIXMAP(fwin->languagebutton_back[state]);
-#endif
-		}
-
-		if (fwin->title_texture[state]->any.type != WTEX_SOLID) {
-			int left, right;
-			int width;
-#ifdef XKB_BUTTON_HINT
-			int language;
-#endif
-
-			/* eventually surrounded by if new_style */
-			left = fwin->left_button && !fwin->flags.hide_left_button && !fwin->flags.lbutton_dont_fit;
-#ifdef XKB_BUTTON_HINT
-			language = fwin->language_button && !fwin->flags.hide_language_button
-			    && !fwin->flags.languagebutton_dont_fit;
-#endif
-			right = fwin->right_button && !fwin->flags.hide_right_button
-			    && !fwin->flags.rbutton_dont_fit;
-
-			width = fwin->core->width + 1;
-
-#ifdef XKB_BUTTON_HINT
-			renderTexture(fwin->screen_ptr, fwin->title_texture[state],
-				      width, fwin->titlebar->height,
-				      fwin->titlebar->height, fwin->titlebar->height,
-				      left, language, right, &pmap, &lpmap, &tpmap, &rpmap);
-#else
-			renderTexture(fwin->screen_ptr, fwin->title_texture[state],
-				      width, fwin->titlebar->height,
-				      fwin->titlebar->height, fwin->titlebar->height,
-				      left, right, &pmap, &lpmap, &rpmap);
-#endif
-
-			fwin->title_back[state] = pmap;
-			if (wPreferences.new_style == TS_NEW) {
-				fwin->lbutton_back[state] = lpmap;
-				fwin->rbutton_back[state] = rpmap;
-#ifdef XKB_BUTTON_HINT
-				fwin->languagebutton_back[state] = tpmap;
-#endif
-			}
-		}
-	}
-	if (fwin->resizebar_texture && fwin->resizebar_texture[0]
-	    && fwin->resizebar && state == 0) {
-
-		FREE_PIXMAP(fwin->resizebar_back[0]);
-
-		if (fwin->resizebar_texture[0]->any.type != WTEX_SOLID) {
-
-			renderResizebarTexture(fwin->screen_ptr,
-					       fwin->resizebar_texture[0],
-					       fwin->resizebar->width,
-					       fwin->resizebar->height, fwin->resizebar_corner_width, &pmap);
-
-			fwin->resizebar_back[0] = pmap;
-		}
-
-		/* this part should be in updateTexture() */
-		if (fwin->resizebar_texture[0]->any.type != WTEX_SOLID)
-			XSetWindowBackgroundPixmap(dpy, fwin->resizebar->window, fwin->resizebar_back[0]);
-		else
-			XSetWindowBackground(dpy, fwin->resizebar->window,
-					     fwin->resizebar_texture[0]->solid.normal.pixel);
-
-		XClearWindow(dpy, fwin->resizebar->window);
-	}
-}
-
-void wFrameWindowPaint(WFrameWindow * fwin)
-{
-	WScreen *scr = fwin->screen_ptr;
-	int state;
-
-	state = fwin->flags.state;
-
-	if (fwin->flags.is_client_window_frame)
-		fwin->flags.justification = wPreferences.title_justification;
-
-	if (fwin->flags.need_texture_remake) {
-		int i;
-
-		fwin->flags.need_texture_remake = 0;
-		fwin->flags.need_texture_change = 0;
-
-		if (fwin->flags.single_texture) {
-			remakeTexture(fwin, 0);
-			updateTexture(fwin);
-		} else {
-			/* first render the texture for the current state... */
-			remakeTexture(fwin, state);
-			/* ... and paint it */
-			updateTexture(fwin);
-
-			for (i = 0; i < 3; i++) {
-				if (i != state)
-					remakeTexture(fwin, i);
-			}
-		}
-#ifdef XKB_BUTTON_HINT
-		if (wPreferences.modelock)
-			wFrameWindowUpdateLanguageButton(fwin);
-#endif
-	}
-
-	if (fwin->flags.need_texture_change) {
-		fwin->flags.need_texture_change = 0;
-
-		updateTexture(fwin);
-	}
-
-	if (fwin->titlebar && !fwin->flags.repaint_only_resizebar
-	    && fwin->title_texture[state]->any.type == WTEX_SOLID) {
-		wDrawBevel(fwin->titlebar->window, fwin->titlebar->width,
-			   fwin->titlebar->height, (WTexSolid *) fwin->title_texture[state], WREL_RAISED);
-	}
-
-	if (fwin->resizebar && !fwin->flags.repaint_only_titlebar
-	    && fwin->resizebar_texture[0]->any.type == WTEX_SOLID) {
-		Window win;
-		int w, h;
-		int cw;
-		GC light_gc, dim_gc;
-		WTexSolid *texture = (WTexSolid *) fwin->resizebar_texture[0];
-
-		w = fwin->resizebar->width;
-		h = fwin->resizebar->height;
-		cw = fwin->resizebar_corner_width;
-		light_gc = texture->light_gc;
-		dim_gc = texture->dim_gc;
-		win = fwin->resizebar->window;
-
-		XDrawLine(dpy, win, dim_gc, 0, 0, w, 0);
-		XDrawLine(dpy, win, light_gc, 0, 1, w, 1);
-
-		XDrawLine(dpy, win, dim_gc, cw, 2, cw, h);
-		XDrawLine(dpy, win, light_gc, cw + 1, 2, cw + 1, h);
-
-		XDrawLine(dpy, win, dim_gc, w - cw - 2, 2, w - cw - 2, h);
-		XDrawLine(dpy, win, light_gc, w - cw - 1, 2, w - cw - 1, h);
-
-#ifdef SHADOW_RESIZEBAR
-		XDrawLine(dpy, win, light_gc, 0, 1, 0, h - 1);
-		XDrawLine(dpy, win, dim_gc, w - 1, 2, w - 1, h - 1);
-		XDrawLine(dpy, win, dim_gc, 1, h - 1, cw, h - 1);
-		XDrawLine(dpy, win, dim_gc, cw + 2, h - 1, w - cw - 2, h - 1);
-		XDrawLine(dpy, win, dim_gc, w - cw, h - 1, w - 1, h - 1);
-#endif				/* SHADOW_RESIZEBAR */
-	}
-
-	if (fwin->titlebar && !fwin->flags.repaint_only_resizebar) {
-		int x, y, w, h;
-		int lofs = 6, rofs = 6;
-		int titlelen;
-		int allButtons = 1;
-
-		if (wPreferences.new_style != TS_NEW) {
-			if (fwin->left_button && !fwin->flags.hide_left_button && !fwin->flags.lbutton_dont_fit)
-				lofs += fwin->left_button->width + 3;
-			else
-				allButtons = 0;
-
-#ifdef XKB_BUTTON_HINT
-			if (fwin->language_button && !fwin->flags.hide_language_button
-			    && !fwin->flags.languagebutton_dont_fit)
-				lofs += fwin->language_button->width;
-			else
-				allButtons = 0;
-#endif
-
-			if (fwin->right_button && !fwin->flags.hide_right_button && !fwin->flags.rbutton_dont_fit)
-				rofs += fwin->right_button->width + 3;
-			else
-				allButtons = 0;
-		}
-#ifdef XKB_BUTTON_HINT
-		if (fwin->flags.language_button && !fwin->languagebutton_image[0])
-			wFrameWindowUpdateLanguageButton(fwin);
-#endif
-
-		if (fwin->title) {
-			Drawable buf;
-			char *title;
-
-			title = ShrinkString(*fwin->font, fwin->title, fwin->titlebar->width - lofs - rofs);
-			titlelen = strlen(title);
-			w = WMWidthOfString(*fwin->font, title, titlelen);
-
-			switch (fwin->flags.justification) {
-			case WTJ_LEFT:
-				x = lofs;
-				break;
-
-			case WTJ_RIGHT:
-				x = fwin->titlebar->width - w - rofs;
-				break;
-
-			default:
-				if (!allButtons)
-					x = lofs + (fwin->titlebar->width - w - lofs - rofs) / 2;
-				else
-					x = (fwin->titlebar->width - w) / 2;
-				break;
-			}
-
-			y = *fwin->title_clearance + TITLEBAR_EXTEND_SPACE;
-			h = WMFontHeight(*fwin->font);
-
-			if (y*2 + h > *fwin->title_max_height)
-				y = (*fwin->title_max_height - h) / 2;
-
-			if (y*2 + h < *fwin->title_min_height)
-				y = (*fwin->title_min_height - h) / 2;
-
-			/* We use a w+2 buffer to have an extra pixel on the left and
-			 * another one on the right. This is because for some odd reason,
-			 * sometimes when using AA fonts (when libfreetype2 is compiled
-			 * with bytecode interpreter turned off), some fonts are drawn
-			 * starting from x = -1 not from 0 as requested. Observed with
-			 * capital A letter on the bold 'trebuchet ms' font. -Dan
-			 */
-			buf = XCreatePixmap(dpy, fwin->titlebar->window, w + 2, h, scr->w_depth);
-
-			XSetClipMask(dpy, scr->copy_gc, None);
-
-			if (fwin->title_texture[state]->any.type != WTEX_SOLID) {
-				XCopyArea(dpy, fwin->title_back[state], buf, scr->copy_gc,
-					  x - 1, y, w + 2, h, 0, 0);
-			} else {
-				XSetForeground(dpy, scr->copy_gc, fwin->title_texture[state]->solid.normal.pixel);
-				XFillRectangle(dpy, buf, scr->copy_gc, 0, 0, w + 2, h);
-			}
-
-			/*XDrawRectangle(dpy, buf, WMColorGC(scr->white),1,0,w,h-1); */
-			WMDrawString(scr->wmscreen, buf, fwin->title_color[state],
-				     *fwin->font, 1, 0, title, titlelen);
-
-			XCopyArea(dpy, buf, fwin->titlebar->window, scr->copy_gc, 0, 0, w + 2, h, x - 1, y);
-
-			XFreePixmap(dpy, buf);
-
-			wfree(title);
-		}
-
-		if (fwin->left_button)
-			handleButtonExpose(&fwin->left_button->descriptor, NULL);
-		if (fwin->right_button)
-			handleButtonExpose(&fwin->right_button->descriptor, NULL);
-#ifdef XKB_BUTTON_HINT
-		if (fwin->language_button)
-			handleButtonExpose(&fwin->language_button->descriptor, NULL);
-#endif
 	}
 }
 
@@ -1197,6 +701,8 @@ static void reconfigure(WFrameWindow * fwin, int x, int y, int width, int height
 		if (fwin->core->width < RESIZEBAR_CORNER_WIDTH * 2 + RESIZEBAR_MIN_WIDTH)
 			fwin->resizebar_corner_width = fwin->core->width / 2;
 	}
+
+	repaint(fwin);
 }
 
 void wFrameWindowConfigure(WFrameWindow * fwin, int x, int y, int width, int height)
@@ -1225,172 +731,26 @@ int wFrameWindowChangeTitle(WFrameWindow *fwin, const char *new_title)
 
 	fwin->title = wstrdup(new_title);
 
-	if (fwin->titlebar) {
-		XClearWindow(dpy, fwin->titlebar->window);
-
+	if (fwin->titlebar)
 		wFrameWindowPaint(fwin);
-	}
+
 	checkTitleSize(fwin);
 
 	return 1;
 }
 
-#ifdef XKB_BUTTON_HINT
-
-static int wFrameWindowSetLanguageButtonImages(WFrameWindow *fwin, Pixmap *pixmaps, int count)
-{
-	int i;
-	for (i = 0; i < count; i++) {
-		WPixmap *wp = wPixmapCreate(pixmaps[i], None);
-		if (!wp) {
-			int j;
-			XFreePixmap(dpy, pixmaps[i]);
-			for (j = i + 1; j < count; j++)
-				XFreePixmap(dpy, pixmaps[j]);
-			return 0;
-		}
-		wp->client_owned = 0;
-		wp->client_owned_mask = 0;
-		if (fwin->languagebutton_image[i] && !fwin->languagebutton_image[i]->shared)
-			wPixmapDestroy(fwin->languagebutton_image[i]);
-		fwin->languagebutton_image[i] = wp;
-	}
-	return 1;
-}
-
-void wFrameWindowUpdateLanguageButton(WFrameWindow * fwin)
-{
-	WScreen *scr = fwin->screen_ptr;
-	WCoreWindow *button = fwin->language_button;
-	GC gc = scr->copy_gc;
-	int i, text_width, text_height;
-	int border_thickness = 3;
-	int key_width, key_height;
-	int group_index;
-	Pixmap tmp[2];		/* focused, unfocused */
-
-	if (!fwin->flags.titlebar || fwin->core->descriptor.parent_type != WCLASS_WINDOW)
-		return;
-
-	if (!button || fwin->language_label[0] == '\0')
-		return;
-
-	group_index = fwin->languagemode;
-	if (group_index < 0 || group_index >= 4)
-		return;
-
-	/* Calculate text dimensions */
-	int small_px = WMFontHeight(*fwin->font) * 55 / 100;
-	WMFont *small = WMBoldSystemFontOfSize(scr->wmscreen, small_px);
-	text_width = WMWidthOfString(small, fwin->language_label, strlen(fwin->language_label));
-	text_height = WMFontHeight(small);
-
-	key_width = button->width - border_thickness;
-	key_height = button->height - border_thickness;
-
-	/* Ensure dimensions are valid */
-	if (key_width < 1 || key_height < 1) {
-		WMReleaseFont(small);
-		return;
-	}
-
-	/* Create temporary pixmaps for immediate drawing */
-	tmp[0] = XCreatePixmap(dpy, button->window, 2*key_width, key_height, scr->w_depth);
-	if (tmp[0] == None) {
-		WMReleaseFont(small);
-		return;
-	}
-
-	tmp[1] = None;
-	if (wPreferences.new_style == TS_NEW) {
-		tmp[1] = XCreatePixmap(dpy, button->window, 2*key_width, key_height, scr->w_depth);
-		if (tmp[1] == None) {
-			XFreePixmap(dpy, tmp[0]);
-			WMReleaseFont(small);
-			return;
-		}
-	}
-
-	/* Reset GC to ensure clean state for drawing */
-	XSetClipMask(dpy, gc, None);
-
-	/* Draw the language label centered in the button */
-	int text_x = (key_width - text_width) / 2;
-	int text_y = (key_height - text_height) / 2;
-
-	/* Fill the color pixmap depending on the style  */
-	if (wPreferences.new_style == TS_NEW) {
-		for (i = 0; i < 2; i++) {
-			if (fwin->title_texture[i]->any.type != WTEX_SOLID && fwin->title_back[i] != None) {
-				XCopyArea(dpy, fwin->languagebutton_back[i], tmp[i], scr->copy_gc,
-						  0, 0, button->width, button->height, -1, -1);
-			} else {
-				unsigned long bg_pixel = fwin->title_texture[i]->solid.normal.pixel;
-				XSetForeground(dpy, gc, bg_pixel);
-				XFillRectangle(dpy, tmp[i], gc, 0, 0, key_width, key_height);
-			}
-			WMDrawString(scr->wmscreen, tmp[i], fwin->title_color[i],
-						 small, text_x, text_y, fwin->language_label, strlen(fwin->language_label));
-		}
-	} else if (wPreferences.new_style == TS_OLD) {
-		unsigned long bg_pixel = scr->widget_texture->normal.pixel;
-		XSetForeground(dpy, gc, bg_pixel);
-		XFillRectangle(dpy, tmp[0], gc, 0, 0, key_width, key_height);
-		WMDrawString(scr->wmscreen, tmp[0], WMBlackColor(scr->wmscreen),
-					 small, text_x, text_y, fwin->language_label, strlen(fwin->language_label));
-	} else {
-		unsigned long bg_pixel = scr->widget_texture->dark.pixel;
-		XSetForeground(dpy, gc, bg_pixel);
-		XFillRectangle(dpy, tmp[0], gc, 0, 0, key_width, key_height);
-		WMColor *silver = WMCreateRGBColor(scr->wmscreen, 0xc0c0, 0xc0c0, 0xc0c0, True);
-		WMDrawString(scr->wmscreen, tmp[0], silver,
-					 small, text_x, text_y, fwin->language_label, strlen(fwin->language_label));
-		WMReleaseColor(silver);
-	}
-
-	/* pushed button next to normal for easy access when painting */
-	text_x = key_width + (key_width - text_width) / 2;
-	if (wPreferences.new_style == TS_NEW) {
-		XSetForeground(dpy, gc, scr->white_pixel);
-		for (i = 0; i < 2; i++) {
-			XFillRectangle(dpy, tmp[i], gc, key_width, 0, key_width, key_height);
-			WMDrawString(scr->wmscreen, tmp[i], WMBlackColor(scr->wmscreen),
-						 small, text_x, text_y, fwin->language_label, strlen(fwin->language_label));
-		}
-	} else if (wPreferences.new_style == TS_OLD) {
-		XSetForeground(dpy, gc, scr->white_pixel);
-		XFillRectangle(dpy, tmp[0], gc, key_width, 0, key_width, key_height);
-		WMDrawString(scr->wmscreen, tmp[0], WMDarkGrayColor(scr->wmscreen),
-			small, text_x, text_y, fwin->language_label, strlen(fwin->language_label));
-	} else {
-		unsigned long bg_pixel = scr->widget_texture->dark.pixel;
-		WMColor *silver = WMCreateRGBColor(scr->wmscreen, 0xc0c0, 0xc0c0, 0xc0c0, True);
-		XSetForeground(dpy, gc, bg_pixel);
-		XFillRectangle(dpy, tmp[0], gc, key_width, 0, key_width, key_height);
-		WMDrawString(scr->wmscreen, tmp[0], silver,
-					 small, text_x, text_y, fwin->language_label, strlen(fwin->language_label));
-		WMReleaseColor(silver);
-	}
-
-	WMReleaseFont(small);
-
-	wFrameWindowSetLanguageButtonImages(fwin, tmp, (wPreferences.new_style == TS_NEW) ? 2 : 1);
-}
-#endif				/* XKB_BUTTON_HINT */
-
 /*********************************************************************/
 
+/* The server repaints what it already has. */
 static void handleExpose(WObjDescriptor * desc, XEvent * event)
 {
 	WFrameWindow *fwin = (WFrameWindow *) desc->parent;
 
-	if (fwin->titlebar && fwin->titlebar->window == event->xexpose.window)
-		fwin->flags.repaint_only_titlebar = 1;
-	if (fwin->resizebar && fwin->resizebar->window == event->xexpose.window)
-		fwin->flags.repaint_only_resizebar = 1;
-	wFrameWindowPaint(fwin);
-	fwin->flags.repaint_only_titlebar = 0;
-	fwin->flags.repaint_only_resizebar = 0;
+	/* Parameter not used, but tell the compiler that it is ok */
+	(void) event;
+
+	if (fwin->flags.need_texture_remake)
+		wFrameWindowPaint(fwin);
 }
 
 static void checkTitleSize(WFrameWindow * fwin)
@@ -1429,141 +789,6 @@ static void checkTitleSize(WFrameWindow * fwin)
 		fwin->flags.incomplete_title = 0;
 }
 
-static void paintButton(WCoreWindow * button, WTexture * texture, unsigned long color, WPixmap * image, int pushed, int from_xpm)
-{
-	WScreen *scr = button->screen_ptr;
-	GC copy_gc = scr->copy_gc;
-	int x = 0, y = 0, d = 0;
-	int left = 0, width = 0;
-
-	/* setup stuff according to the state */
-	if (pushed) {
-		if (image) {
-			if (image->width >= image->height * 2) {
-				/* the image contains 2 pictures: the second is for the
-				 * pushed state */
-				width = image->width / 2;
-				left = image->width / 2;
-			} else {
-				width = image->width;
-			}
-		}
-		XSetClipMask(dpy, copy_gc, None);
-		if (wPreferences.new_style == TS_NEXT)
-			XSetForeground(dpy, copy_gc, scr->black_pixel);
-		else
-			XSetForeground(dpy, copy_gc, scr->white_pixel);
-
-		d = 1;
-		if (wPreferences.new_style == TS_NEW) {
-			XFillRectangle(dpy, button->window, copy_gc, 0, 0, button->width - 1, button->height - 1);
-			XSetForeground(dpy, copy_gc, scr->black_pixel);
-			XDrawRectangle(dpy, button->window, copy_gc, 0, 0, button->width - 1, button->height - 1);
-		} else if (wPreferences.new_style == TS_OLD) {
-			XFillRectangle(dpy, button->window, copy_gc, 0, 0, button->width, button->height);
-			XSetForeground(dpy, copy_gc, scr->black_pixel);
-			XDrawRectangle(dpy, button->window, copy_gc, 0, 0, button->width, button->height);
-		} else {
-			XFillRectangle(dpy, button->window, copy_gc, 0, 0, button->width-3, button->height-3);
-			XSetForeground(dpy, copy_gc, scr->black_pixel);
-			XDrawRectangle(dpy, button->window, copy_gc, 0, 0, button->width-3, button->height-3);
-		}
-	} else {
-		XClearWindow(dpy, button->window);
-
-		if (image) {
-			if (image->width >= image->height * 2)
-				width = image->width / 2;
-			else
-				width = image->width;
-		}
-		d = 0;
-
-		if (wPreferences.new_style == TS_NEW) {
-			if (texture->any.type == WTEX_SOLID || pushed)
-				wDrawBevel(button->window, button->width, button->height,
-					   (WTexSolid *) texture, WREL_RAISED);
-		} else {
-			wDrawBevel(button->window, button->width, button->height,
-				   scr->widget_texture, WREL_RAISED);
-		}
-	}
-
-	if (image) {
-		/* display image */
-		XSetClipMask(dpy, copy_gc, image->mask);
-		x = (button->width - width) / 2 + d;
-		y = (button->height - image->height) / 2 + d;
-		XSetClipOrigin(dpy, copy_gc, x - left, y);
-		if (wPreferences.new_style != TS_NEW) {
-			XSetForeground(dpy, copy_gc, scr->black_pixel);
-			if (!pushed) {
-				if (image->depth == 1)
-					XCopyPlane(dpy, image->image, button->window, copy_gc,
-						   left, 0, width, image->height, x, y, 1);
-				else
-					XCopyArea(dpy, image->image, button->window, copy_gc,
-						  left, 0, width, image->height, x, y);
-			} else {
-				if (wPreferences.new_style == TS_OLD) {
-					XSetForeground(dpy, copy_gc, scr->dark_pixel);
-					if (from_xpm)
-						XFillRectangle(dpy, button->window, copy_gc, 0, 0,
-								button->width, button->height);
-					else
-						XCopyArea(dpy, image->image, button->window, copy_gc,
-							left, 0, width, image->height, x, y);
-				} else {
-					XSetForeground(dpy, copy_gc, scr->black_pixel);
-					XCopyArea(dpy, image->image, button->window, copy_gc,
-						  left, 0, width, image->height, x, y);
-				}
-			}
-		} else {
-			if (pushed) {
-				XSetForeground(dpy, copy_gc, scr->black_pixel);
-			} else {
-				XSetForeground(dpy, copy_gc, color);
-				XSetBackground(dpy, copy_gc, texture->any.color.pixel);
-			}
-			if (from_xpm)
-				XFillRectangle(dpy, button->window, copy_gc, 0, 0, button->width, button->height);
-			else
-				XCopyArea(dpy, image->image, button->window, copy_gc,
-					left, 0, width, image->height, x, y);
-		}
-	}
-}
-
-static void handleButtonExpose(WObjDescriptor * desc, XEvent * event)
-{
-	WFrameWindow *fwin = (WFrameWindow *) desc->parent;
-	WCoreWindow *button = (WCoreWindow *) desc->self;
-
-	/* Parameter not used, but tell the compiler that it is ok */
-	(void) event;
-
-#ifdef XKB_BUTTON_HINT
-	if (button == fwin->language_button) {
-		if (!fwin->flags.hide_language_button) {
-			/* map focused and pfocused states to focus language button image */
-			int lb_index = wPreferences.new_style == TS_NEW && (fwin->flags.state == 1) ? 1 : 0;
-
-			paintButton(button, fwin->title_texture[fwin->flags.state],
-				    WMColorPixel(fwin->title_color[fwin->flags.state]),
-				    fwin->languagebutton_image[lb_index],
-				    False, False);
-		}
-	} else
-#endif
-	if (button == fwin->left_button)
-		paintButton(button, fwin->title_texture[fwin->flags.state],
-			    WMColorPixel(fwin->title_color[fwin->flags.state]), fwin->lbutton_image, False, True);
-	else
-		paintButton(button, fwin->title_texture[fwin->flags.state],
-			    WMColorPixel(fwin->title_color[fwin->flags.state]), fwin->rbutton_image, False, True);
-}
-
 static void titlebarMouseDown(WObjDescriptor * desc, XEvent * event)
 {
 	WFrameWindow *fwin = desc->parent;
@@ -1591,11 +816,8 @@ static void buttonMouseDown(WObjDescriptor * desc, XEvent * event)
 {
 	WFrameWindow *fwin = desc->parent;
 	WCoreWindow *button = desc->self;
-	WPixmap *image;
 	XEvent ev;
-	int done = 0, execute = 1, from_xpm = True;
-	WTexture *texture;
-	unsigned long pixel;
+	int done = 0, execute = 1;
 	int clickButton = event->xbutton.button;
 
 	if (IsDoubleClick(fwin->core->screen_ptr, event)) {
@@ -1605,27 +827,12 @@ static void buttonMouseDown(WObjDescriptor * desc, XEvent * event)
 		return;
 	}
 
-	if (button == fwin->left_button)
-		image = fwin->lbutton_image;
-	else
-		image = fwin->rbutton_image;
-
 #ifdef XKB_BUTTON_HINT
-	if (button == fwin->language_button) {
-		if (!wPreferences.modelock)
-			return;
-
-		/* map focused and pfocused states to focus language button image */
-		int lb_index = wPreferences.new_style == TS_NEW && (fwin->flags.state == 1) ? 1 : 0;
-
-		image = fwin->languagebutton_image[lb_index];
-		from_xpm = False;
-	}
+	if (button == fwin->language_button && !wPreferences.modelock)
+		return;
 #endif
 
-	pixel = WMColorPixel(fwin->title_color[fwin->flags.state]);
-	texture = fwin->title_texture[fwin->flags.state];
-	paintButton(button, texture, pixel, image, True, from_xpm);
+	wFrameWindowPaintButton(fwin, button, True);
 
 	while (!done) {
 		WMMaskEvent(dpy, LeaveWindowMask | EnterWindowMask | ButtonReleaseMask
@@ -1633,12 +840,12 @@ static void buttonMouseDown(WObjDescriptor * desc, XEvent * event)
 		switch (ev.type) {
 		case LeaveNotify:
 			execute = 0;
-			paintButton(button, texture, pixel, image, False, from_xpm);
+			wFrameWindowPaintButton(fwin, button, False);
 			break;
 
 		case EnterNotify:
 			execute = 1;
-			paintButton(button, texture, pixel, image, True, from_xpm);
+			wFrameWindowPaintButton(fwin, button, True);
 			break;
 
 		case ButtonPress:
@@ -1653,7 +860,7 @@ static void buttonMouseDown(WObjDescriptor * desc, XEvent * event)
 			WMHandleEvent(&ev);
 		}
 	}
-	paintButton(button, texture, pixel, image, False, from_xpm);
+	wFrameWindowPaintButton(fwin, button, False);
 
 	if (execute) {
 		if (button == fwin->left_button) {

@@ -98,9 +98,6 @@ WTexSolid *wTextureMakeSolid(WScreen * scr, XColor * color)
 	gcv.background = gcv.foreground = texture->dim.pixel;
 	texture->dim_gc = XCreateGC(dpy, scr->w_win, gcm, &gcv);
 
-	gcv.background = gcv.foreground = texture->dark.pixel;
-	texture->dark_gc = XCreateGC(dpy, scr->w_win, gcm, &gcv);
-
 	gcv.background = gcv.foreground = color->pixel;
 	texture->normal_gc = XCreateGC(dpy, scr->w_win, gcm, &gcv);
 
@@ -129,7 +126,6 @@ void wTextureDestroy(WScreen * scr, WTexture * texture)
 	switch (texture->any.type) {
 	case WTEX_SOLID:
 		XFreeGC(dpy, texture->solid.light_gc);
-		XFreeGC(dpy, texture->solid.dark_gc);
 		XFreeGC(dpy, texture->solid.dim_gc);
 		if (CANFREE(texture->solid.light.pixel))
 			colors[count++] = texture->solid.light.pixel;
@@ -525,65 +521,5 @@ static void bevelImage(RImage * image, int relief)
 		RDrawLine(image, 0, height - 1, width - 1, height - 1, &color);
 		 /**/ break;
 
-	}
-}
-
-void wDrawBevel(Drawable d, unsigned width, unsigned height, WTexSolid * texture, int relief)
-{
-	GC light, dim, dark;
-	XSegment segs[4];
-
-	if (relief == WREL_FLAT)
-		return;
-
-	light = texture->light_gc;
-	dim = texture->dim_gc;
-	dark = texture->dark_gc;
-	switch (relief) {
-	case WREL_MENUENTRY:
-	case WREL_RAISED:
-	case WREL_ICON:
-		segs[0].x1 = 1;
-		segs[0].x2 = width - 2;
-		segs[0].y2 = segs[0].y1 = height - 2;
-		segs[1].x1 = width - 2;
-		segs[1].y1 = 1;
-		segs[1].x2 = width - 2;
-		segs[1].y2 = height - 2;
-		if (wPreferences.new_style == TS_NEXT) {
-			XDrawSegments(dpy, d, dark, segs, 2);
-		} else {
-			XDrawSegments(dpy, d, dim, segs, 2);
-		}
-		segs[0].x1 = 0;
-		segs[0].x2 = width - 1;
-		segs[0].y2 = segs[0].y1 = height - 1;
-		segs[1].x1 = segs[1].x2 = width - 1;
-		segs[1].y1 = 0;
-		segs[1].y2 = height - 1;
-		if (wPreferences.new_style == TS_NEXT) {
-			XDrawSegments(dpy, d, light, segs, 2);
-		} else {
-			XDrawSegments(dpy, d, dark, segs, 2);
-		}
-		segs[0].x1 = segs[0].y1 = segs[0].y2 = 0;
-		segs[0].x2 = width - 2;
-		segs[1].x1 = segs[1].y1 = 0;
-		segs[1].x2 = 0;
-		segs[1].y2 = height - 2;
-		if (wPreferences.new_style == TS_NEXT) {
-			XDrawSegments(dpy, d, dark, segs, 2);
-		} else {
-			XDrawSegments(dpy, d, light, segs, 2);
-		}
-		if (relief == WREL_ICON) {
-			segs[0].x1 = segs[0].y1 = segs[0].y2 = 1;
-			segs[0].x2 = width - 2;
-			segs[1].x1 = segs[1].y1 = 1;
-			segs[1].x2 = 1;
-			segs[1].y2 = height - 2;
-			XDrawSegments(dpy, d, light, segs, 2);
-		}
-		break;
 	}
 }

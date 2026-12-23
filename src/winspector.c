@@ -762,7 +762,6 @@ static void applySettings(WMWidget *button, void *client_data)
 	if (WFLAGP(wwin, no_bind_mouse) != old_no_bind_mouse)
 		wWindowResetMouseGrabs(wwin);
 
-	wwin->frame->flags.need_texture_change = 1;
 	wWindowConfigureBorders(wwin);
 	wFrameWindowPaint(wwin->frame);
 	wNETWMUpdateActions(wwin, False);

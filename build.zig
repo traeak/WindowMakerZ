@@ -127,6 +127,9 @@ pub fn build(b: *Build) void {
     const nls = b.option(bool, "nls", "Install translations; needs msgfmt (default: true)") orelse true;
     if (nls) config_tail = b.fmt("{s}#define I18N 1\n", .{config_tail});
 
+    const modelock = b.option(bool, "modelock", "Keyboard layout per window, with a button (default: false)") orelse false;
+    if (modelock) config_tail = b.fmt("{s}#define XKB_MODELOCK 1\n", .{config_tail});
+
     // Generated headers
     const prefix_key = [_][2][]const u8{.{ "@prefix@", "" }};
     const config_run = b.addSystemCommand(&.{ "sh", "-c", "cat \"$1\"; printf %s \"$2\"", "sh" });

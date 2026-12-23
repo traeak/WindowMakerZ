@@ -362,14 +362,8 @@
 
 #ifdef  XKB_MODELOCK
 #define KEEP_XKB_LOCK_STATUS
-/* This is a hidden feature.
- * Choose just one of LANGUAGE_* hints.
- * Icon can be changed in def_pixmaps.h.
- * More icons are welcome.
- */
+/* a button in the title bar that shows the keyboard layout */
 #define XKB_BUTTON_HINT
-#undef  LANGUAGE_TH
-#undef  LANGUAGE_SK
 #endif
 
 #if defined(HAVE_LIBINTL_H) && defined(I18N)

@@ -14,6 +14,7 @@
 #include "dock.h"
 #include "dockedapp.h"
 #include "menu.h"
+#include "misc.h"
 #include "pixmap.h"
 #include "session.h"
 #include "workspace.h"

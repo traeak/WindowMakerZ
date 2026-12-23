@@ -8,6 +8,10 @@ const gpa = common.gpa;
 const fonts = @import("fonts.zig");
 const Picture = @import("present.zig").Picture;
 const render = @import("render");
+const paint = @import("paint.zig");
+const colorOf = paint.colorOf;
+const colorOfX = paint.colorOfX;
+const textOf = paint.textOf;
 const Canvas = render.Canvas;
 const Color = render.Color;
 const Image = render.Image;
@@ -24,26 +28,9 @@ const Surface = struct {
     }
 };
 
-fn textOf(string: [*c]const u8) []const u8 {
-    return if (string == null) "" else std.mem.span(@as([*:0]const u8, string));
-}
-
 fn entriesOf(menu: *const c.WMenu) []const *c.WMenuEntry {
     if (menu.entries == null) return &.{};
     return @as([*]const *c.WMenuEntry, @ptrCast(menu.entries))[0..cast(usize, menu.entry_no)];
-}
-
-fn colorOfX(color: c.XColor) Color {
-    return .{ .red = @truncate(color.red >> 8), .green = @truncate(color.green >> 8), .blue = @truncate(color.blue >> 8), .alpha = 255 };
-}
-
-fn colorOf(color: ?*c.WMColor) Color {
-    return .{
-        .red = @truncate(c.WMRedComponentOfColor(color) >> 8),
-        .green = @truncate(c.WMGreenComponentOfColor(color) >> 8),
-        .blue = @truncate(c.WMBlueComponentOfColor(color) >> 8),
-        .alpha = 255,
-    };
 }
 
 /// Finds out how large the menu has to be.

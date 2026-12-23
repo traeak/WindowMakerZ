@@ -40,11 +40,6 @@
 #include <math.h>
 #include <ctype.h>
 
-#ifdef XKB_BUTTON_HINT
-#include <X11/extensions/XKBfile.h>  // Required for XkbRF_VarDefsRec
-#include <X11/extensions/XKBrules.h> // Required for XkbRF_GetNamesProp
-#endif
-
 /* For getting mouse wheel mappings from WINGs */
 #include <WINGs/WINGs.h>
 
@@ -131,12 +126,8 @@ static void appearanceObserver(void *self, WMNotification * notif)
 	if (flags & WTextureSettings)
 		wwin->frame->flags.need_texture_remake = 1;
 
-	if (flags & (WTextureSettings | WColorSettings)) {
-		if (wwin->frame->titlebar)
-			XClearWindow(dpy, wwin->frame->titlebar->window);
-
+	if (flags & (WTextureSettings | WColorSettings))
 		wFrameWindowPaint(wwin->frame);
-	}
 }
 
 
@@ -2355,92 +2346,62 @@ void wWindowSnapToHead(WWindow *wwin)
 #endif
 }
 
+static void setButtonImage(WPixmap **button, WPixmap *image)
+{
+	if (*button == image)
+		return;
+
+	if (*button && !(*button)->shared)
+		wPixmapDestroy(*button);
+	*button = image;
+}
+
+/* Returns the same image if the client did not change it. */
+static WPixmap *clientButtonImage(WScreen *scr, WPixmap *old, Pixmap pixmap, Pixmap mask)
+{
+	if (old && old->client_owned && old->image == pixmap && old->mask == mask)
+		return old;
+
+	return wPixmapCreateFromClient(scr, pixmap, mask);
+}
+
 void wWindowUpdateButtonImages(WWindow *wwin)
 {
 	WScreen *scr = wwin->screen_ptr;
-	Pixmap pixmap, mask;
 	WFrameWindow *fwin = wwin->frame;
+	GNUstepWMAttributes *attr = wwin->wm_gnustep_attr;
+	WPixmap *image;
 
 	if (!HAS_TITLEBAR(wwin))
 		return;
 
 	/* miniaturize button */
 	if (!WFLAGP(wwin, no_miniaturize_button)) {
-		if (wwin->wm_gnustep_attr && wwin->wm_gnustep_attr->flags & GSMiniaturizePixmapAttr) {
-			pixmap = wwin->wm_gnustep_attr->miniaturize_pixmap;
-
-			if (wwin->wm_gnustep_attr->flags & GSMiniaturizeMaskAttr)
-				mask = wwin->wm_gnustep_attr->miniaturize_mask;
-			else
-				mask = None;
-
-			if (fwin->lbutton_image
-			    && (fwin->lbutton_image->image != pixmap || fwin->lbutton_image->mask != mask)) {
-				wPixmapDestroy(fwin->lbutton_image);
-				fwin->lbutton_image = NULL;
-			}
-
-			if (!fwin->lbutton_image) {
-				fwin->lbutton_image = wPixmapCreate(pixmap, mask);
-				fwin->lbutton_image->client_owned = 1;
-				fwin->lbutton_image->client_owned_mask = 1;
-			}
-		} else {
-			if (fwin->lbutton_image && !fwin->lbutton_image->shared)
-				wPixmapDestroy(fwin->lbutton_image);
-
-			fwin->lbutton_image = scr->b_pixmaps[WBUT_ICONIFY];
-		}
+		image = NULL;
+		if (attr && attr->flags & GSMiniaturizePixmapAttr)
+			image = clientButtonImage(scr, fwin->lbutton_image, attr->miniaturize_pixmap,
+						  attr->flags & GSMiniaturizeMaskAttr ? attr->miniaturize_mask : None);
+		setButtonImage(&fwin->lbutton_image, image ? image : scr->b_pixmaps[WBUT_ICONIFY]);
 	}
 
 	/* close button */
-
-	/* redefine WFLAGP to MGFLAGP to allow broken close operation */
-#define MGFLAGP(wwin, FLAG)	(wwin)->client_flags.FLAG
-
 	if (!WFLAGP(wwin, no_close_button)) {
-		if (wwin->wm_gnustep_attr && wwin->wm_gnustep_attr->flags & GSClosePixmapAttr) {
-			pixmap = wwin->wm_gnustep_attr->close_pixmap;
-
-			if (wwin->wm_gnustep_attr->flags & GSCloseMaskAttr)
-				mask = wwin->wm_gnustep_attr->close_mask;
+		image = NULL;
+		if (attr && attr->flags & GSClosePixmapAttr)
+			image = clientButtonImage(scr, fwin->rbutton_image, attr->close_pixmap,
+						  attr->flags & GSCloseMaskAttr ? attr->close_mask : None);
+		if (!image) {
+			if (WFLAGP(wwin, kill_close))
+				image = scr->b_pixmaps[WBUT_KILL];
+			else if (wwin->client_flags.broken_close)
+				image = scr->b_pixmaps[WBUT_BROKENCLOSE];
 			else
-				mask = None;
-
-			if (fwin->rbutton_image && (fwin->rbutton_image->image != pixmap
-						    || fwin->rbutton_image->mask != mask)) {
-				wPixmapDestroy(fwin->rbutton_image);
-				fwin->rbutton_image = NULL;
-			}
-
-			if (!fwin->rbutton_image) {
-				fwin->rbutton_image = wPixmapCreate(pixmap, mask);
-				fwin->rbutton_image->client_owned = 1;
-				fwin->rbutton_image->client_owned_mask = 1;
-			}
-
-		} else if (WFLAGP(wwin, kill_close)) {
-			if (fwin->rbutton_image && !fwin->rbutton_image->shared)
-				wPixmapDestroy(fwin->rbutton_image);
-
-			fwin->rbutton_image = scr->b_pixmaps[WBUT_KILL];
-
-		} else if (MGFLAGP(wwin, broken_close)) {
-			if (fwin->rbutton_image && !fwin->rbutton_image->shared)
-				wPixmapDestroy(fwin->rbutton_image);
-
-			fwin->rbutton_image = scr->b_pixmaps[WBUT_BROKENCLOSE];
-
-		} else {
-			if (fwin->rbutton_image && !fwin->rbutton_image->shared)
-				wPixmapDestroy(fwin->rbutton_image);
-
-			fwin->rbutton_image = scr->b_pixmaps[WBUT_CLOSE];
+				image = scr->b_pixmaps[WBUT_CLOSE];
 		}
+		setButtonImage(&fwin->rbutton_image, image);
 	}
 
 	/* force buttons to be redrawn */
-	fwin->flags.need_texture_change = 1;
 	wFrameWindowPaint(fwin);
 }
 
@@ -2813,8 +2774,8 @@ void wWindowResetMouseGrabs(WWindow * wwin)
 void wWindowUpdateGNUstepAttr(WWindow * wwin, GNUstepWMAttributes * attr)
 {
 	if (attr->flags & GSExtraFlagsAttr) {
-		if (MGFLAGP(wwin, broken_close) != (attr->extra_flags & GSDocumentEditedFlag)) {
-			wwin->client_flags.broken_close = !MGFLAGP(wwin, broken_close);
+		if (wwin->client_flags.broken_close != (attr->extra_flags & GSDocumentEditedFlag)) {
+			wwin->client_flags.broken_close = !wwin->client_flags.broken_close;
 			wWindowUpdateButtonImages(wwin);
 		}
 	}
@@ -3269,35 +3230,42 @@ static void windowCloseDblClick(WCoreWindow *sender, void *data, XEvent *event)
 }
 
 #ifdef XKB_BUTTON_HINT
-/* Helper function to extract the 2-letter language code for a given XKB group index */
+/* Two letters for a group of the keyboard, or none if it is not known. They
+ * come from a property of the root window: rules, model, layouts, variants and
+ * options, with a null byte after each. */
 void wWindowGetLanguageLabel(int group_index, char *label)
 {
-	XkbRF_VarDefsRec vd;
-	/* Default to empty - will fallback to pixmap if we can't get the label */
+	Atom type;
+	int format, i;
+	unsigned long count, left;
+	unsigned char *data = NULL;
+	const char *text, *end;
+
 	label[0] = '\0';
 
-	if (XkbRF_GetNamesProp(dpy, NULL, &vd) && vd.layout) {
-		int i;
-		char *layout_list = strdup(vd.layout);
-		char *tok = strtok(layout_list, ",");
+	if (XGetWindowProperty(dpy, DefaultRootWindow(dpy), XInternAtom(dpy, "_XKB_RULES_NAMES", False),
+			       0, 1024, False, XA_STRING, &type, &format, &count, &left, &data) != Success || !data)
+		return;
 
-		/* Iterate to the requested group index */
-		for (i = 0; i < group_index && tok != NULL; i++) {
-			tok = strtok(NULL, ",");
-		}
+	/* Xlib adds a null byte to the data */
+	text = (const char *)data;
+	end = text + (format == 8 ? count : 0);
+	for (i = 0; i < 2 && text < end; i++)
+		text += strlen(text) + 1;
 
-		if (tok) {
-			/* Copy exactly the first two bytes, then format: first uppercase, second lowercase */
-			strncpy(label, tok, 2);
-			label[2] = '\0';
-			if (label[0])
-				label[0] = (char) toupper((unsigned char) label[0]);
-			if (label[1])
-				label[1] = (char) tolower((unsigned char) label[1]);
-		}
-
-		free(layout_list);
+	for (i = 0; i < group_index && text && text < end; i++) {
+		text = strchr(text, ',');
+		if (text)
+			text++;
 	}
+
+	if (text && text < end && isalpha((unsigned char)text[0])) {
+		label[0] = (char) toupper((unsigned char) text[0]);
+		label[1] = isalpha((unsigned char)text[1]) ? (char) tolower((unsigned char) text[1]) : '\0';
+		label[2] = '\0';
+	}
+
+	XFree(data);
 }
 
 static void windowLanguageClick(WCoreWindow *sender, void *data, XEvent *event)
@@ -3352,7 +3320,7 @@ static void windowLanguageClick(WCoreWindow *sender, void *data, XEvent *event)
 	wWindowGetLanguageLabel(wwin->frame->languagemode, wwin->frame->language_label);
 
 	wSetFocusTo(scr, wwin);
-	wFrameWindowUpdateLanguageButton(wwin->frame);
+	wFrameWindowPaint(wwin->frame);
 	if (event->xbutton.button == Button3)
 		return;
 	wRaiseFrame(fwin->core);

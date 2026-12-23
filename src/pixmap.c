@@ -39,7 +39,7 @@
  * 	A WPixmap structure or NULL on failure.
  *
  * Notes:
- * 	DEF_XPM_CLOSENESS specifies the XpmCloseness
+ * 	There is only a picture, no Pixmap
  *----------------------------------------------------------------------
  */
 WPixmap *wPixmapCreateFromXPMData(WScreen * scr, char **data)
@@ -53,13 +53,9 @@ WPixmap *wPixmapCreateFromXPMData(WScreen * scr, char **data)
 
 	pix = wmalloc(sizeof(WPixmap));
 
-	RConvertImageMask(scr->rcontext, image, &pix->image, &pix->mask, 128);
-
+	pix->picture = image;
 	pix->width = image->width;
 	pix->height = image->height;
-	pix->depth = scr->w_depth;
-
-	RReleaseImage(image);
 
 	return pix;
 }
@@ -111,6 +107,27 @@ WPixmap *wPixmapCreate(Pixmap image, Pixmap mask)
 	pix->width = width;
 	pix->height = height;
 	pix->depth = depth;
+	return pix;
+}
+
+/* A picture of what a client provides. Its pixmaps remain its own. */
+WPixmap *wPixmapCreateFromClient(WScreen *scr, Pixmap image, Pixmap mask)
+{
+	WPixmap *pix = wPixmapCreate(image, mask);
+
+	if (!pix)
+		return NULL;
+
+	pix->client_owned = 1;
+	pix->client_owned_mask = 1;
+	/* a bitmap only says where there is something */
+	if (mask == None && pix->depth == 1)
+		mask = image;
+	pix->picture = RCreateImageFromDrawable(scr->rcontext, image, mask);
+	if (!pix->picture) {
+		wPixmapDestroy(pix);
+		return NULL;
+	}
 	return pix;
 }
 

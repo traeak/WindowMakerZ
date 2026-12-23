@@ -45,6 +45,15 @@ pub const Picture = struct {
     }
 };
 
+/// For a window that is always painted as a whole. The server keeps the
+/// picture as long as the window shows it.
+pub fn setBackground(screen: *c.WScreen, window: c.Window, image: *Image) void {
+    const pixmap = upload(screen, image) orelse return;
+    _ = c.XSetWindowBackgroundPixmap(c.dpy, window, pixmap);
+    _ = c.XFreePixmap(c.dpy, pixmap);
+    _ = c.XClearWindow(c.dpy, window);
+}
+
 fn upload(screen: *c.WScreen, image: *Image) ?c.Pixmap {
     var pixmap: c.Pixmap = c.None;
     if (c.RConvertImage(screen.rcontext, @ptrCast(image), &pixmap) == 0) {

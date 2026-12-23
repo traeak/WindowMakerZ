@@ -1504,7 +1504,6 @@ static void updateWindowType(WWindow *wwin)
 	if (wwin->frame != NULL) {
 		if (layer != INT_MIN)
 			ChangeStackingLevel(wwin->frame->core, layer);
-		wwin->frame->flags.need_texture_change = 1;
 		wWindowConfigureBorders(wwin);
 		wFrameWindowPaint(wwin->frame);
 		wNETWMUpdateActions(wwin, False);

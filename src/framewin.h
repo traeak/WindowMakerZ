@@ -71,19 +71,8 @@ typedef struct WFrameWindow {
 
     WCoreWindow *resizebar;	       /* bottom resizebar */
 
-    Pixmap title_back[3];	       /* focused, unfocused, pfocused */
-    Pixmap resizebar_back[3];	       /* any, None, None */
-    Pixmap lbutton_back[3];
-    Pixmap rbutton_back[3];
-#ifdef XKB_BUTTON_HINT
-    Pixmap languagebutton_back[3];
-#endif
-
     WPixmap *lbutton_image;
     WPixmap *rbutton_image;
-#ifdef XKB_BUTTON_HINT
-    WPixmap *languagebutton_image[2];    /* focused, unfocused */
-#endif
 
     union WTexture **title_texture;
     union WTexture **resizebar_texture;
@@ -136,16 +125,13 @@ typedef struct WFrameWindow {
         bool hide_language_button;
 #endif
 
-        bool need_texture_change;
+        bool painted;	       /* at least once */
 
         bool lbutton_dont_fit;
         bool rbutton_dont_fit;
 #ifdef XKB_BUTTON_HINT
         bool languagebutton_dont_fit;
 #endif
-
-        bool repaint_only_titlebar;
-        bool repaint_only_resizebar;
 
         bool is_client_window_frame;
 
@@ -187,8 +173,6 @@ void wFrameWindowHideButton(WFrameWindow *fwin, int flags);
 
 int wFrameWindowChangeTitle(WFrameWindow *fwin, const char *new_title);
 
-#ifdef XKB_BUTTON_HINT
-void wFrameWindowUpdateLanguageButton(WFrameWindow *fwin);
-#endif
+void wFrameWindowPaintButton(WFrameWindow *fwin, WCoreWindow *button, int pushed);
 
 #endif
