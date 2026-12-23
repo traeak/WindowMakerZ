@@ -199,6 +199,12 @@ fn readText(window: c.Window, name: c.Atom, kind: c.Atom, take: bool) ?[:0]u8 {
 fn giveNumbers(numbers: ?[]c_long, count: ?*c_int) ?[*]c_long {
     const found = numbers orelse return null;
     if (count) |p| p.* = cast(c_int, found.len);
+    if (found.len == 0) {
+        // There is no memory behind an empty slice, but the caller frees what it gets
+        const memory = gpa.create(c_long) catch common.oom();
+        memory.* = 0;
+        return @ptrCast(memory);
+    }
     return found.ptr;
 }
 
