@@ -153,8 +153,13 @@ const Outputs = struct {
             bottom = @max(bottom, output.y + output.h);
         }
         if (left > 0 and right > 0) {
-            for (outputs.all()) |*output| {
+            for (outputs.all(), 0..) |*output, i| {
                 if (!output.isActive()) continue;
+                // Those that show the same have moved already
+                const moved_before = for (outputs.all()[0..i]) |*other| {
+                    if (other.crtc == output.crtc) break true;
+                } else false;
+                if (moved_before) continue;
                 const crtc: *c.XRRCrtcInfo = c.XRRGetCrtcInfo(c.dpy, resources, output.crtc) orelse continue;
                 defer c.XRRFreeCrtcInfo(crtc);
                 _ = c.XRRSetCrtcConfig(c.dpy, resources, output.crtc, resources.timestamp, output.x - left, output.y, crtc.mode, crtc.rotation, crtc.outputs, crtc.noutput);
