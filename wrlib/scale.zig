@@ -147,7 +147,17 @@ fn turned(source: *const Image, comptime turn: Turn) ?*Image {
     const h = source.h();
     const new = Image.create(if (sideways) h else w, if (sideways) w else h, source.format) catch
         return common.failed(.no_memory);
-    for (0..h) |y| for (0..w) |x| {
+    switch (source.channels()) {
+        inline 3, 4 => |n| turnRows(n, source, new, turn),
+        else => unreachable,
+    }
+    return new;
+}
+
+fn turnRows(comptime n: usize, source: *const Image, new: *Image, comptime turn: Turn) void {
+    const w = source.w();
+    const h = source.h();
+    for (0..h) |y| for (@as([]const [n]u8, @ptrCast(source.row(y))), 0..) |*from, x| {
         const to = switch (turn) {
             .mirror_x => new.pixel(w - 1 - x, y),
             .mirror_y => new.pixel(x, h - 1 - y),
@@ -155,9 +165,8 @@ fn turned(source: *const Image, comptime turn: Turn) ?*Image {
             .half => new.pixel(w - 1 - x, h - 1 - y),
             .left => new.pixel(y, w - 1 - x),
         };
-        @memcpy(to, source.pixel(x, y));
+        to[0..n].* = from.*;
     };
-    return new;
 }
 
 /// Clockwise, and only in steps of 90 degrees. Other angles give a copy.

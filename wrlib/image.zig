@@ -145,24 +145,31 @@ const Area = struct {
 
 /// Without an opacity, pixels that are not transparent are copied as they are.
 fn combine(dest: *const Image, source: *const Image, area: Area, opacity: ?u8) void {
-    const dc = dest.channels();
-    const sc = source.channels();
+    // Not to decide it again for each pixel
+    switch (dest.channels()) {
+        inline 3, 4 => |dc| switch (source.channels()) {
+            inline 3, 4 => |sc| combineRows(dc, sc, dest, source, area, opacity),
+            else => unreachable,
+        },
+        else => unreachable,
+    }
+}
+
+fn combineRows(comptime dc: usize, comptime sc: usize, dest: *const Image, source: *const Image, area: Area, opacity: ?u8) void {
     for (0..area.height) |y| {
-        const to = dest.row(area.y + y)[area.x * dc ..][0 .. area.width * dc];
-        const from = source.row(area.source_y + y)[area.source_x * sc ..][0 .. area.width * sc];
+        const to: [][dc]u8 = @ptrCast(dest.row(area.y + y)[area.x * dc ..][0 .. area.width * dc]);
+        const from: []const [sc]u8 = @ptrCast(source.row(area.source_y + y)[area.source_x * sc ..][0 .. area.width * sc]);
         if (opacity == null and dc == 3 and sc == 3) {
-            @memcpy(to, from);
+            @memcpy(@as([]u8, @ptrCast(to)), @as([]const u8, @ptrCast(from)));
             continue;
         }
-        for (0..area.width) |x| {
-            const s = from[x * sc ..][0..sc];
-            const d = to[x * dc ..][0..dc];
+        for (to, from) |*d, *s| {
             const alpha: u32 = if (sc == 4) s[3] else 255;
             if (dc == 4) {
-                blendAlpha(d[0..4], s[0..3].*, if (opacity) |o| (if (o == 255) alpha else divide255(alpha * o)) else alpha);
+                blendAlpha(d, s[0..3].*, if (opacity) |o| (if (o == 255) alpha else divide255(alpha * o)) else alpha);
             } else {
                 const part = if (sc == 3) opacity.? else if (opacity) |o| alpha * o / 256 else alpha;
-                for (d, s[0..3]) |*b, a| b.* = blend(b.*, a, part);
+                for (d[0..3], s[0..3]) |*b, a| b.* = blend(b.*, a, part);
             }
         }
     }
@@ -305,10 +312,11 @@ export fn RClearImage(image: *Image, color: *const Color) void {
 /// The alpha of the color says how bright: 128 does not change it. The color
 /// itself is added, but only 1/128 of it.
 export fn RLightImage(image: *Image, color: *const Color) void {
-    var i: usize = 0;
-    const all = image.bytes();
-    while (i < all.len) : (i += image.channels()) {
-        for (all[i..][0..3], color.rgb()) |*b, c| b.* = @intCast(@min(255, (@as(u32, b.*) * color.alpha + c) / 128));
+    switch (image.channels()) {
+        inline 3, 4 => |n| for (@as([][n]u8, @ptrCast(image.bytes()))) |*pixel| {
+            for (pixel[0..3], color.rgb()) |*b, c| b.* = @intCast(@min(255, (@as(u32, b.*) * color.alpha + c) / 128));
+        },
+        else => unreachable,
     }
 }
 
