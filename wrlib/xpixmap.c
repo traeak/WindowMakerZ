@@ -79,6 +79,12 @@ RImage *RCreateImageFromXImage(RContext * context, XImage * image, XImage * mask
 		rmask = image->red_mask;
 		gmask = image->green_mask;
 		bmask = image->blue_mask;
+		/* only windows have a visual that says where the colors are */
+		if (!rmask && !gmask && !bmask && image->depth >= 24) {
+			rmask = 0xff0000;
+			gmask = 0xff00;
+			bmask = 0xff;
+		}
 	}
 
 	/* how many bits to shift to normalize the color into 8bpp */
