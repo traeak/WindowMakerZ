@@ -40,10 +40,6 @@
 #include "config.h"
 #include "xdnd.h"
 
-#ifdef HAVE_EXIF
-#include <libexif/exif-data.h>
-#endif
-
 #ifdef HAVE_PTHREAD
 #include <pthread.h>
 #endif
@@ -890,29 +886,22 @@ static void handle_selection_clear(void)
 	}
 }
 
+/* From 1 to 8, or 0 if it is unknown. In orientation.zig */
+int wmivOrientation(const char *path);
+
 /*
-	Load an image and optionally get its orientation if libexif is available
+	Load an image and turn it as its Exif data tells
 	Returns the image on success, NULL on failure
 */
 RImage *load_oriented_image(RContext *context, const char *file, int index)
 {
 	RImage *image;
-#ifdef HAVE_EXIF
-	int orientation = 0;
-#endif
+	int orientation;
+
 	image = RLoadImage(context, file, index);
 	if (!image)
 		return NULL;
-#ifdef HAVE_EXIF
-	ExifData *exifData = exif_data_new_from_file(file);
-	if (exifData) {
-		ExifByteOrder byteOrder = exif_data_get_byte_order(exifData);
-		ExifEntry *exifEntry = exif_data_get_entry(exifData, EXIF_TAG_ORIENTATION);
-		if (exifEntry)
-			orientation = exif_get_short(exifEntry->data, byteOrder);
-
-		exif_data_free(exifData);
-	}
+	orientation = wmivOrientation(file);
 
 /*
 	0th Row      0th Column
@@ -968,7 +957,6 @@ RImage *load_oriented_image(RContext *context, const char *file, int index)
 			image = tmp;
 		}
 	}
-#endif
 	return image;
 }
 

@@ -248,6 +248,7 @@ pub fn build(b: *Build) void {
     // Command line utilities
     for (utilities) |u| {
         const m = cx.module(&.{});
+        if (u.root) |root| m.root_source_file = b.path(root);
         sources(m, b, "util", u.files, &.{});
         pkg(m, u.libs);
         if (u.wings) {
@@ -278,7 +279,8 @@ pub fn build(b: *Build) void {
     pkg(structs_m, &.{ "x11", "pango" });
     const test_step = b.step("test", "Run the unit tests");
     test_step.dependOn(&wmaker.step);
-    for ([_]*Module{ structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m }) |m| {
+    const orientation_m = b.createModule(.{ .root_source_file = b.path("util/orientation.zig"), .target = target, .optimize = optimize, .link_libc = true });
+    for ([_]*Module{ structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, orientation_m }) |m| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 
@@ -446,6 +448,8 @@ const Utility = struct {
     files: []const []const u8,
     libs: []const []const u8 = &.{"x11"},
     wings: bool = false,
+    /// For the parts that are in Zig
+    root: ?[]const u8 = null,
 };
 
 const utilities = [_]Utility{
@@ -462,7 +466,7 @@ const utilities = [_]Utility{
     .{ .name = "wmagnify", .files = &.{"wmagnify.c"}, .libs = &.{ "x11", "pango" }, .wings = true },
     .{ .name = "wmgenmenu", .files = &.{"wmgenmenu.c"} },
     .{ .name = "wmmenugen", .files = &.{ "wmmenugen.c", "wmmenugen_misc.c", "wmmenugen_parse_wmconfig.c", "wmmenugen_parse_xdg.c" } },
-    .{ .name = "wmiv", .files = &.{ "wmiv.c", "xdnd.c" }, .libs = &.{ "x11", "xrandr", "pangoxft", "xft", "libarchive" }, .wings = true },
+    .{ .name = "wmiv", .files = &.{ "wmiv.c", "xdnd.c" }, .libs = &.{ "x11", "xrandr", "pangoxft", "xft", "libarchive" }, .wings = true, .root = "util/wmiv.zig" },
 };
 
 /// convertfonts has no man page.
