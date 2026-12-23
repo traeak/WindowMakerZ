@@ -567,7 +567,6 @@ static void updateIconImage(WWindow *wwin)
 	WApplication *app = wApplicationOf(wwin->main_window);
 	if (app && app->app_icon) {
 		wIconUpdate(app->app_icon->icon);
-		wAppIconPaint(app->app_icon);
 	}
 }
 

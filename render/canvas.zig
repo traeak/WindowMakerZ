@@ -83,6 +83,26 @@ pub const Canvas = struct {
         }
     }
 
+    /// Fills the area between the points. As in X, the pixels on the right and
+    /// the lower edges are not part of it.
+    pub fn convex(canvas: Canvas, points: []const [2]i32, color: Color) void {
+        const clip = canvas.clip;
+        var y = clip.y;
+        while (y < clip.y + clip.h) : (y += 1) {
+            var left: i32 = std.math.maxInt(i32);
+            var right: i32 = std.math.minInt(i32);
+            for (points, 0..) |a, i| {
+                const b = points[(i + 1) % points.len];
+                const top, const bottom = if (a[1] < b[1]) .{ a, b } else .{ b, a };
+                if (y < top[1] or y >= bottom[1]) continue;
+                const x = top[0] + (std.math.divCeil(i32, (y - top[1]) * (bottom[0] - top[0]), bottom[1] - top[1]) catch unreachable);
+                left = @min(left, x);
+                right = @max(right, x);
+            }
+            if (left < right) canvas.fill(.{ .x = left, .y = y, .w = right - left, .h = 1 }, color);
+        }
+    }
+
     /// Puts another image on this one.
     pub fn draw(canvas: Canvas, source: *const Image, x: i32, y: i32) void {
         const r = canvas.clip.intersect(.{ .x = x, .y = y, .w = source.width, .h = source.height });
@@ -173,6 +193,7 @@ test "nothing is drawn outside" {
         while (x < 12) : (x += 1) {
             part.fill(.{ .x = x, .y = y, .w = 4, .h = 3 }, white);
             part.line(x, y, -x, y + 5, white);
+            part.convex(&.{ .{ x, y }, .{ x + 9, y + 2 }, .{ x + 1, y + 7 } }, white);
             part.draw(source, x, y);
             part.copy(source, x, y);
             part.stencil(source, x, y, white);
@@ -205,6 +226,18 @@ test "diagonal lines are those of the X server" {
     // Exactly between two rows at x = 1 and x = 3
     for ([_][2]usize{ .{ 0, 0 }, .{ 1, 1 }, .{ 2, 1 }, .{ 3, 2 }, .{ 4, 2 } }) |p| try testing.expectEqual(255, image.pixel(p[0], p[1])[0]);
     try testing.expectEqual(5, count(image));
+}
+
+test "the right and lower edges are not filled" {
+    const image = try blank(9, 9);
+    defer image.release();
+    const canvas = Canvas.init(image);
+    canvas.convex(&.{ .{ 1, 1 }, .{ 5, 1 }, .{ 1, 5 } }, white);
+    try testing.expectEqual(4 + 3 + 2 + 1, count(image));
+    try testing.expectEqual(255, image.pixel(4, 1)[0]);
+    try testing.expectEqual(255, image.pixel(1, 4)[0]);
+    canvas.convex(&.{ .{ 6, 6 }, .{ 8, 6 }, .{ 8, 8 }, .{ 6, 8 } }, white);
+    try testing.expectEqual(10 + 4, count(image));
 }
 
 test "full alpha replaces, no alpha keeps" {

@@ -65,7 +65,6 @@ static void get_rimage_icon_from_user_icon(WIcon *icon);
 static void get_rimage_icon_from_default_icon(WIcon *icon);
 static void get_rimage_icon_from_x11(WIcon *icon);
 
-static void icon_update_pixmap(WIcon *icon, RImage *image);
 static void unset_icon_image(WIcon *icon);
 
 /****** Notification Observers ******/
@@ -73,19 +72,11 @@ static void unset_icon_image(WIcon *icon);
 static void appearanceObserver(void *self, WMNotification *notif)
 {
 	WIcon *icon = (WIcon *) self;
-	uintptr_t flags = (uintptr_t)WMGetNotificationClientData(notif);
 
-	if ((flags & WTextureSettings) || (flags & WFontSettings)) {
-		/* If the rimage exists, update the icon, else create it */
-		if (icon->file_image)
-			update_icon_pixmap(icon);
-		else
-			wIconPaint(icon);
-	}
+	/* Parameter not used, but tell the compiler that it is ok */
+	(void) notif;
 
-	/* so that the appicon expose handlers will paint the appicon specific
-	 * stuff */
-	XClearArea(dpy, icon->core->window, 0, 0, icon->core->width, icon->core->height, True);
+	wIconPaint(icon);
 }
 
 static void tileObserver(void *self, WMNotification *notif)
@@ -95,9 +86,7 @@ static void tileObserver(void *self, WMNotification *notif)
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) notif;
 
-	update_icon_pixmap(icon);
-
-	XClearArea(dpy, icon->core->window, 0, 0, 1, 1, True);
+	wIconPaint(icon);
 }
 
 /************************************/
@@ -232,9 +221,6 @@ void wIconDestroy(WIcon *icon)
 	if (icon->icon_name)
 		XFree(icon->icon_name);
 
-	if (icon->pixmap)
-		XFreePixmap(dpy, icon->pixmap);
-
 	if (icon->mini_preview)
 		XFreePixmap(dpy, icon->mini_preview);
 
@@ -242,91 +228,6 @@ void wIconDestroy(WIcon *icon)
 
 	wCoreDestroy(icon->core);
 	wfree(icon);
-}
-
-static void drawIconTitleBackground(WScreen *scr, Pixmap pixmap, int height)
-{
-	XFillRectangle(dpy, pixmap, scr->icon_title_texture->normal_gc, 0, 0, wPreferences.icon_size, height + 1);
-	XDrawLine(dpy, pixmap, scr->icon_title_texture->light_gc, 0, 0, wPreferences.icon_size, 0);
-	XDrawLine(dpy, pixmap, scr->icon_title_texture->light_gc, 0, 0, 0, height + 1);
-	XDrawLine(dpy, pixmap, scr->icon_title_texture->dim_gc,
-		  wPreferences.icon_size - 1, 0, wPreferences.icon_size - 1, height + 1);
-}
-
-static void icon_update_pixmap(WIcon *icon, RImage *image)
-{
-	RImage *tile;
-	Pixmap pixmap;
-	int x, y, sx, sy;
-	unsigned w, h;
-	int theight = 0;
-	WScreen *scr = icon->core->screen_ptr;
-
-	switch (icon->tile_type) {
-	case TILE_NORMAL:
-		tile = RCloneImage(scr->icon_tile);
-		break;
-	case TILE_CLIP:
-		tile = RCloneImage(scr->clip_tile);
-		break;
-	case TILE_DRAWER:
-		tile = RCloneImage(scr->drawer_tile);
-		break;
-	default:
-		/*
-		 * The icon has always rigth value, this case is
-		 * only to avoid a compiler warning with "tile"
-		 * "may be used uninitialized"
-		 */
-		wwarning("Unknown tile type: %d.\n", icon->tile_type);
-		tile = RCloneImage(scr->icon_tile);
-	}
-
-	if (image) {
-		w = (image->width > wPreferences.icon_size)
-		    ? wPreferences.icon_size : image->width;
-		x = (wPreferences.icon_size - w) / 2;
-		sx = (image->width - w) / 2;
-
-		if (icon->show_title)
-			theight = WMFontHeight(scr->icon_title_font);
-
-		h = (image->height + theight > wPreferences.icon_size
-		     ? wPreferences.icon_size - theight : image->height);
-		y = theight + (wPreferences.icon_size - theight - h) / 2;
-		sy = (image->height - h) / 2;
-
-		RCombineArea(tile, image, sx, sy, w, h, x, y);
-	}
-
-	if (icon->shadowed) {
-		RColor color;
-
-		color.red = scr->icon_back_texture->light.red >> 8;
-		color.green = scr->icon_back_texture->light.green >> 8;
-		color.blue = scr->icon_back_texture->light.blue >> 8;
-		color.alpha = 150;	/* about 60% */
-		RClearImage(tile, &color);
-	}
-
-	if (icon->highlighted) {
-		RColor color;
-
-		color.red = color.green = color.blue = 0;
-		color.alpha = 160;
-		RLightImage(tile, &color);
-	}
-
-	if (!RConvertImage(scr->rcontext, tile, &pixmap))
-		wwarning(_("error rendering image:%s"), RMessageForError(RErrorCode));
-
-	RReleaseImage(tile);
-
-	/* Draw the icon's title background (without text) */
-	if (icon->show_title)
-		drawIconTitleBackground(scr, pixmap, theight);
-
-	icon->pixmap = pixmap;
 }
 
 void wIconChangeTitle(WIcon *icon, WWindow *wwin)
@@ -401,7 +302,7 @@ int wIconChangeImageFile(WIcon *icon, const char *file)
 	/* Set the new image */
 	set_icon_image_from_image(icon, image);
 	icon->file = wstrdup(path);
-	update_icon_pixmap(icon);
+	wIconPaint(icon);
 
 	wfree(path);
 	return 1;
@@ -565,15 +466,9 @@ void remove_cache_icon(char *filename)
 static void cycleColor(void *data)
 {
 	WIcon *icon = (WIcon *) data;
-	WScreen *scr = icon->core->screen_ptr;
-	XGCValues gcv;
 
 	icon->step = (icon->step - 1) & 7;	/* the dash pattern repeats after 8 pixels */
-	gcv.dash_offset = icon->step;
-	XChangeGC(dpy, scr->icon_select_gc, GCDashOffset, &gcv);
-
-	XDrawRectangle(dpy, icon->core->window, scr->icon_select_gc, 0, 0,
-		       icon->core->width - 1, icon->core->height - 1);
+	wIconPaint(icon);
 	icon->handlerID = WMAddTimerHandler(COLOR_CYCLE_DELAY, cycleColor, icon);
 }
 
@@ -583,28 +478,24 @@ void wIconSetHighlited(WIcon *icon, Bool flag)
 		return;
 
 	icon->highlighted = flag;
-	update_icon_pixmap(icon);
+	wIconPaint(icon);
 }
 
 void wIconSelect(WIcon *icon)
 {
-	WScreen *scr = icon->core->screen_ptr;
 	icon->selected = !icon->selected;
 
 	if (icon->selected) {
 		icon->step = 0;
 		if (!wPreferences.dont_blink)
-			icon->handlerID = WMAddTimerHandler(10, cycleColor, icon);
-		else
-			XDrawRectangle(dpy, icon->core->window, scr->icon_select_gc, 0, 0,
-				       icon->core->width - 1, icon->core->height - 1);
+			icon->handlerID = WMAddTimerHandler(COLOR_CYCLE_DELAY, cycleColor, icon);
 	} else {
 		if (icon->handlerID) {
 			WMDeleteTimerHandler(icon->handlerID);
 			icon->handlerID = NULL;
 		}
-		XClearArea(dpy, icon->core->window, 0, 0, icon->core->width, icon->core->height, True);
 	}
+	wIconPaint(icon);
 }
 
 static void unset_icon_image(WIcon *icon)
@@ -675,32 +566,10 @@ void wIconUpdate(WIcon *icon)
 		get_rimage_icon_from_user_icon(icon);
 	}
 
-	update_icon_pixmap(icon);
-}
-
-void update_icon_pixmap(WIcon *icon)
-{
-	if (icon->pixmap != None)
-		XFreePixmap(dpy, icon->pixmap);
-
-	icon->pixmap = None;
-
-	/* Create the pixmap */
-	if (icon->file_image)
-		icon_update_pixmap(icon, icon->file_image);
-
 	/* If dockapp, put inside the icon */
-	if (icon->icon_win != None) {
-		/* file_image is NULL, because is docked app */
-		icon_update_pixmap(icon, NULL);
+	if (icon->icon_win != None)
 		set_dockapp_in_icon(icon);
-	}
 
-	/* No pixmap, set default background */
-	if (icon->pixmap != None)
-		XSetWindowBackgroundPixmap(dpy, icon->core->window, icon->pixmap);
-
-	/* Paint it */
 	wIconPaint(icon);
 }
 
@@ -755,7 +624,6 @@ static void get_rimage_icon_from_icon_win(WIcon *icon)
 static void set_dockapp_in_icon(WIcon *icon)
 {
 	XWindowAttributes attr;
-	WScreen *scr = icon->core->screen_ptr;
 	unsigned int w, h, d;
 
 	/* Reparent the dock application to the icon */
@@ -766,9 +634,6 @@ static void set_dockapp_in_icon(WIcon *icon)
 		wwarning("Drawable invalid, skip reparenting dock app to icon.");
 		return;
 	}
-
-	/* Set the background pixmap */
-	XSetWindowBackgroundPixmap(dpy, icon->core->window, scr->icon_tile_pixmap);
 
 	/* Set the icon border */
 	XSetWindowBorderWidth(dpy, icon->icon_win, 0);
@@ -820,54 +685,12 @@ RImage *get_rimage_icon_from_wm_hints(WIcon *icon)
 	return image;
 }
 
-/* This function updates in the screen the icon title */
-static void update_icon_title(WIcon *icon)
-{
-	WScreen *scr = icon->core->screen_ptr;
-	int x, l, w;
-	char *tmp;
-
-	/* draw the icon title */
-	if (icon->show_title && icon->icon_name != NULL) {
-		tmp = ShrinkString(scr->icon_title_font, icon->icon_name, wPreferences.icon_size - 4);
-		w = WMWidthOfString(scr->icon_title_font, tmp, l = strlen(tmp));
-
-		if (w > icon->core->width - 4)
-			x = (icon->core->width - 4) - w;
-		else
-			x = (icon->core->width - w) / 2;
-
-		WMDrawString(scr->wmscreen, icon->core->window, scr->icon_title_color,
-			     scr->icon_title_font, x, 1, tmp, l);
-		wfree(tmp);
-	}
-}
-
-
-void wIconPaint(WIcon *icon)
-{
-	if (!icon || !icon->core || !icon->core->screen_ptr)
-		return;
-
-	WScreen *scr = icon->core->screen_ptr;
-
-	XClearWindow(dpy, icon->core->window);
-
-	update_icon_title(icon);
-
-	if (icon->selected)
-		XDrawRectangle(dpy, icon->core->window, scr->icon_select_gc, 0, 0,
-			       icon->core->width - 1, icon->core->height - 1);
-}
-
 /******************************************************************/
 
 static void miniwindowExpose(WObjDescriptor *desc, XEvent *event)
 {
-	/* Parameter not used, but tell the compiler that it is ok */
-	(void) event;
-
-	wIconPaint(desc->parent);
+	if (event->xexpose.count == 0)
+		wIconPaint(desc->parent);
 }
 
 static void miniwindowDblClick(WObjDescriptor *desc, XEvent *event)

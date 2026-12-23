@@ -100,7 +100,6 @@ static void toggleLowered(WDock *dock);
 
 static void toggleCollapsed(WDock *dock);
 
-static void clipIconExpose(WObjDescriptor *desc, XEvent *event);
 
 static void clipLeave(WDock *dock);
 
@@ -116,7 +115,6 @@ static void clipAutoLower(void *cdata);
 static void clipAutoRaise(void *cdata);
 static WAppIcon *mainIconCreate(WScreen *scr, int type, const char *name);
 
-static void drawerIconExpose(WObjDescriptor *desc, XEvent *event);
 static void removeDrawerCallback(WMenu *menu, WMenuEntry *entry);
 static void drawerAppendToChain(WScreen *scr, WDock *drawer);
 static char *findUniqueName(WScreen *scr, const char *instance_basename);
@@ -299,73 +297,6 @@ static WMArray *getSelected(WDock *dock)
 	}
 
 	return ret;
-}
-
-static void paintClipButtons(WAppIcon *clipIcon, Bool lpushed, Bool rpushed)
-{
-	Window win = clipIcon->icon->core->window;
-	WScreen *scr = clipIcon->icon->core->screen_ptr;
-	XPoint p[4];
-	int pt = CLIP_BUTTON_SIZE * ICON_SIZE / 64;
-	int tp = ICON_SIZE - pt;
-	int as = pt - 15;	/* 15 = 5+5+5 */
-	GC gc = scr->draw_gc;	/* maybe use WMColorGC() instead here? */
-	WMColor *color;
-
-	color = scr->clip_title_color[CLIP_NORMAL];
-
-	XSetForeground(dpy, gc, WMColorPixel(color));
-
-	if (rpushed) {
-		p[0].x = tp + 1;
-		p[0].y = 1;
-		p[1].x = ICON_SIZE - 2;
-		p[1].y = 1;
-		p[2].x = ICON_SIZE - 2;
-		p[2].y = pt - 1;
-	} else if (lpushed) {
-		p[0].x = 1;
-		p[0].y = tp;
-		p[1].x = pt;
-		p[1].y = ICON_SIZE - 2;
-		p[2].x = 1;
-		p[2].y = ICON_SIZE - 2;
-	}
-	if (lpushed || rpushed) {
-		XSetForeground(dpy, scr->draw_gc, scr->white_pixel);
-		XFillPolygon(dpy, win, scr->draw_gc, p, 3, Convex, CoordModeOrigin);
-		XSetForeground(dpy, scr->draw_gc, scr->black_pixel);
-	}
-
-	/* top right arrow */
-	p[0].x = p[3].x = ICON_SIZE - 5 - as;
-	p[0].y = p[3].y = 5;
-	p[1].x = ICON_SIZE - 6;
-	p[1].y = 5;
-	p[2].x = ICON_SIZE - 6;
-	p[2].y = 4 + as;
-	if (rpushed) {
-		XFillPolygon(dpy, win, scr->draw_gc, p, 3, Convex, CoordModeOrigin);
-		XDrawLines(dpy, win, scr->draw_gc, p, 4, CoordModeOrigin);
-	} else {
-		XFillPolygon(dpy, win, gc, p, 3, Convex, CoordModeOrigin);
-		XDrawLines(dpy, win, gc, p, 4, CoordModeOrigin);
-	}
-
-	/* bottom left arrow */
-	p[0].x = p[3].x = 5;
-	p[0].y = p[3].y = ICON_SIZE - 5 - as;
-	p[1].x = 5;
-	p[1].y = ICON_SIZE - 6;
-	p[2].x = 4 + as;
-	p[2].y = ICON_SIZE - 6;
-	if (lpushed) {
-		XFillPolygon(dpy, win, scr->draw_gc, p, 3, Convex, CoordModeOrigin);
-		XDrawLines(dpy, win, scr->draw_gc, p, 4, CoordModeOrigin);
-	} else {
-		XFillPolygon(dpy, win, gc, p, 3, Convex, CoordModeOrigin);
-		XDrawLines(dpy, win, gc, p, 4, CoordModeOrigin);
-	}
 }
 
 RImage *wClipMakeTile(RImage *normalTile)
@@ -572,15 +503,7 @@ static void keepIconsCallback(WMenu *menu, WMenuEntry *entry)
 			aicon->attracted = 0;
 			if (aicon->icon->shadowed) {
 				aicon->icon->shadowed = 0;
-
-				/*
-				 * Update icon pixmap, RImage doesn't change,
-				 * so call wIconUpdate is not needed
-				 */
-				update_icon_pixmap(aicon->icon);
-
-				/* Paint it */
-				wAppIconPaint(aicon);
+				wIconPaint(aicon->icon);
 			}
 		}
 		save_appicon(aicon);
@@ -645,7 +568,6 @@ static void attractIconsCallback(WMenu *menu, WMenuEntry *entry)
 	WDock *clip; /* clip... is a WM_CLIP or a WM_DRAWER */
 	WAppIcon *aicon;
 	int x, y, x_pos, y_pos;
-	Bool update_icon = False;
 
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) menu;
@@ -663,11 +585,8 @@ static void attractIconsCallback(WMenu *menu, WMenuEntry *entry)
 				move_window(aicon->icon->core->window, aicon->x_pos, aicon->y_pos, x_pos, y_pos);
 
 			aicon->attracted = 1;
-			if (!aicon->icon->shadowed) {
-				aicon->icon->shadowed = 1;
-				update_icon = True;
-			}
-			wDockAttachIcon(clip, aicon, x, y, update_icon);
+			aicon->icon->shadowed = 1;
+			wDockAttachIcon(clip, aicon, x, y);
 			if (clip->collapsed || !clip->mapped)
 				XUnmapWindow(dpy, aicon->icon->core->window);
 		}
@@ -851,21 +770,17 @@ static WAppIcon *mainIconCreate(WScreen *scr, int type, const char *name)
 			return scr->clip_icon;
 
 		btn = wAppIconCreateForDock(scr, NULL, "Logo", "WMClip", TILE_CLIP);
-		btn->icon->core->descriptor.handle_expose = clipIconExpose;
 		x_pos = 0;
 		break;
 	case WM_DOCK:
 	default: /* to avoid a warning about btn and x_pos, basically */
 		btn = wAppIconCreateForDock(scr, NULL, "Logo", "WMDock", TILE_NORMAL);
-		if (wPreferences.flags.clip_merged_in_dock)
-			btn->icon->core->descriptor.handle_expose = clipIconExpose;
 		x_pos = getDockXPosition(scr, True);
 		break;
 	case WM_DRAWER:
 		if (name == NULL)
 			name = findUniqueName(scr, "Drawer");
 		btn = wAppIconCreateForDock(scr, NULL, name, "WMDrawer", TILE_DRAWER);
-		btn->icon->core->descriptor.handle_expose = drawerIconExpose;
 		x_pos = 0;
 	}
 
@@ -1408,68 +1323,11 @@ void wDockDestroy(WDock *dock)
 	wfree(dock);
 }
 
-void wClipIconPaint(WAppIcon *aicon)
-{
-	WScreen *scr = aicon->icon->core->screen_ptr;
-	WWorkspace *workspace = scr->workspaces[scr->current_workspace];
-	WMColor *color;
-	Window win = aicon->icon->core->window;
-	int length, nlength;
-	char *ws_name, ws_number[sizeof scr->current_workspace * CHAR_BIT / 3 + 1];
-	int ty, tx;
-
-	wIconPaint(aicon->icon);
-
-	length = strlen(workspace->name);
-	ws_name = wmalloc(length + 1);
-	snprintf(ws_name, length + 1, "%s", workspace->name);
-	snprintf(ws_number, sizeof ws_number, "%u", scr->current_workspace + 1);
-	nlength = strlen(ws_number);
-
-	if (wPreferences.flags.noclip || !workspace->clip->collapsed)
-		color = scr->clip_title_color[CLIP_NORMAL];
-	else
-		color = scr->clip_title_color[CLIP_COLLAPSED];
-
-	ty = ICON_SIZE - WMFontHeight(scr->clip_title_font) - 3;
-
-	tx = CLIP_BUTTON_SIZE * ICON_SIZE / 64;
-
-	if(wPreferences.show_clip_title)
-		WMDrawString(scr->wmscreen, win, color, scr->clip_title_font, tx, ty, ws_name, length);
-
-	tx = (ICON_SIZE / 2 - WMWidthOfString(scr->clip_title_font, ws_number, nlength)) / 2;
-
-	WMDrawString(scr->wmscreen, win, color, scr->clip_title_font, tx, 2, ws_number, nlength);
-
-	wfree(ws_name);
-
-	if (aicon->launching)
-		XFillRectangle(dpy, aicon->icon->core->window, scr->stipple_gc,
-			       0, 0, wPreferences.icon_size, wPreferences.icon_size);
-
-	paintClipButtons(aicon, aicon->dock->lclip_button_pushed, aicon->dock->rclip_button_pushed);
-}
-
-static void clipIconExpose(WObjDescriptor *desc, XEvent *event)
-{
-	/* Parameter not used, but tell the compiler that it is ok */
-	(void) desc;
-	(void) event;
-
-	wClipIconPaint(desc->parent);
-}
-
 static void dockIconPaint(WAppIcon *btn)
 {
-	if (btn == btn->icon->core->screen_ptr->clip_icon) {
-		wClipIconPaint(btn);
-	} else if (wIsADrawer(btn)) {
-		wDrawerIconPaint(btn);
-	} else {
-		wAppIconPaint(btn);
+	wIconPaint(btn->icon);
+	if (btn != btn->icon->core->screen_ptr->clip_icon && !wIsADrawer(btn))
 		save_appicon(btn);
-	}
 }
 
 static WMPropList *make_icon_state(WAppIcon *btn)
@@ -2151,17 +2009,13 @@ int wDockReceiveDNDDrop(WScreen *scr, XEvent *event)
 }
 #endif	/* USE_DOCK_XDND */
 
-Bool wDockAttachIcon(WDock *dock, WAppIcon *icon, int x, int y, Bool update_icon)
+Bool wDockAttachIcon(WDock *dock, WAppIcon *icon, int x, int y)
 {
 	WWindow *wwin;
-	Bool lupdate_icon = False;
 	char *command = NULL;
 	int index;
 
 	icon->editing = 0;
-
-	if (update_icon)
-		lupdate_icon = True;
 
 	if (icon->command == NULL) {
 		/* If icon->owner exists, it means the application is running */
@@ -2193,10 +2047,7 @@ Bool wDockAttachIcon(WDock *dock, WAppIcon *icon, int x, int y, Bool update_icon
 					 */
 					if (dock->type == WM_CLIP) {
 						icon->attracted = 1;
-						if (!icon->icon->shadowed) {
-							icon->icon->shadowed = 1;
-							lupdate_icon = True;
-						}
+						icon->icon->shadowed = 1;
 					} else {
 						return False;
 					}
@@ -2237,15 +2088,7 @@ Bool wDockAttachIcon(WDock *dock, WAppIcon *icon, int x, int y, Bool update_icon
 	MoveInStackListUnder(dock->icon_array[index - 1]->icon->core, icon->icon->core);
 	wAppIconMove(icon, icon->x_pos, icon->y_pos);
 
-	/*
-	 * Update icon pixmap, RImage doesn't change,
-	 * so call wIconUpdate is not needed
-	 */
-	if (lupdate_icon)
-		update_icon_pixmap(icon->icon);
-
-	/* Paint it */
-	wAppIconPaint(icon);
+	wIconPaint(icon->icon);
 
 	/* Save it */
 	save_appicon(icon);
@@ -2292,7 +2135,6 @@ Bool wDockMoveIconBetweenDocks(WDock *src, WDock *dest, WAppIcon *icon, int x, i
 	WWindow *wwin;
 	char *command = NULL;
 	int index;
-	Bool update_icon = False;
 
 	if (src == dest)
 		return True;	/* No move needed, we're already there */
@@ -2369,10 +2211,7 @@ Bool wDockMoveIconBetweenDocks(WDock *src, WDock *dest, WAppIcon *icon, int x, i
 	 */
 	if (icon->command && (dest->type == WM_DOCK || dest->type == WM_DRAWER)) {
 		icon->attracted = 0;
-		if (icon->icon->shadowed) {
-			icon->icon->shadowed = 0;
-			update_icon = True;
-		}
+		icon->icon->shadowed = 0;
 	}
 
 	if (src->auto_collapse || src->auto_raise_lower)
@@ -2388,15 +2227,7 @@ Bool wDockMoveIconBetweenDocks(WDock *src, WDock *dest, WAppIcon *icon, int x, i
 
 	MoveInStackListUnder(dest->icon_array[index - 1]->icon->core, icon->icon->core);
 
-	/*
-	 * Update icon pixmap, RImage doesn't change,
-	 * so call wIconUpdate is not needed
-	 */
-	if (update_icon)
-		update_icon_pixmap(icon->icon);
-
-	/* Paint it */
-	wAppIconPaint(icon);
+	wIconPaint(icon->icon);
 
 	return True;
 }
@@ -2404,7 +2235,6 @@ Bool wDockMoveIconBetweenDocks(WDock *src, WDock *dest, WAppIcon *icon, int x, i
 void wDockDetach(WDock *dock, WAppIcon *icon)
 {
 	int index;
-	Bool update_icon = False;
 
 	/* make the settings panel be closed */
 	if (icon->panel)
@@ -2419,10 +2249,7 @@ void wDockDetach(WDock *dock, WAppIcon *icon)
 	icon->dock = NULL;
 	icon->attracted = 0;
 	icon->auto_launch = 0;
-	if (icon->icon->shadowed) {
-		icon->icon->shadowed = 0;
-		update_icon = True;
-	}
+	icon->icon->shadowed = 0;
 
 	/* deselect the icon */
 	if (icon->icon->selected)
@@ -2471,15 +2298,7 @@ void wDockDetach(WDock *dock, WAppIcon *icon)
 
 		ChangeStackingLevel(icon->icon->core, NORMAL_ICON_LEVEL);
 
-		/*
-		 * Update icon pixmap, RImage doesn't change,
-		 * so call wIconUpdate is not needed
-		 */
-		if (update_icon)
-			update_icon_pixmap(icon->icon);
-
-		/* Paint it */
-		wAppIconPaint(icon);
+		wIconPaint(icon->icon);
 
 		if (wPreferences.auto_arrange_icons)
 			wArrangeIcons(dock->screen_ptr, True);
@@ -3336,7 +3155,7 @@ void wDockTrackWindowLaunch(WDock *dock, Window window)
 					wLowerFrame(aicon->icon->core);
 				XMapWindow(dpy, aicon->icon->core->window);
 				aicon->launching = 1;
-				wAppIconPaint(aicon);
+				wIconPaint(aicon->icon);
 				slide_window(aicon->icon->core->window, x0, y0, icon->x_pos, icon->y_pos);
 				XUnmapWindow(dpy, aicon->icon->core->window);
 				wAppIconDestroy(aicon);
@@ -3756,11 +3575,7 @@ static void handleDockMove(WDock *dock, WAppIcon *aicon, XEvent *event)
 		XMoveResizeWindow(dpy, scr->dock_shadow, aicon->x_pos, aicon->y_pos,
 				ICON_SIZE, ICON_SIZE);
 		if (superfluous) {
-			if (icon->pixmap!=None)
-				ghost = MakeGhostIcon(scr, icon->pixmap);
-			else
-				ghost = MakeGhostIcon(scr, icon->core->window);
-
+			ghost = MakeGhostIcon(icon);
 			XSetWindowBackgroundPixmap(dpy, scr->dock_shadow, ghost);
 			XClearWindow(dpy, scr->dock_shadow);
 		}
@@ -3972,7 +3787,7 @@ static void handleClipChangeWorkspace(WScreen *scr, XEvent *event)
 	clip->lclip_button_pushed = direction == CLIP_REWIND;
 	clip->rclip_button_pushed = direction == CLIP_FORWARD;
 
-	wClipIconPaint(scr->clip_icon);
+	wIconPaint(scr->clip_icon->icon);
 	done = 0;
 	while (!done) {
 		WMMaskEvent(dpy, ExposureMask | ButtonMotionMask | ButtonReleaseMask | ButtonPressMask, &ev);
@@ -3987,7 +3802,7 @@ static void handleClipChangeWorkspace(WScreen *scr, XEvent *event)
 				direction = new_dir;
 				clip->lclip_button_pushed = direction == CLIP_REWIND;
 				clip->rclip_button_pushed = direction == CLIP_FORWARD;
-				wClipIconPaint(scr->clip_icon);
+				wIconPaint(scr->clip_icon->icon);
 			}
 			break;
 
@@ -4019,7 +3834,7 @@ static void handleClipChangeWorkspace(WScreen *scr, XEvent *event)
 			wWorkspaceChange(scr, scr->workspace_count - 1);
 	}
 
-	wClipIconPaint(scr->clip_icon);
+	wIconPaint(scr->clip_icon->icon);
 }
 
 static void iconMouseDown(WObjDescriptor *desc, XEvent *event)
@@ -4334,7 +4149,7 @@ int wClipMakeIconOmnipresent(WAppIcon *aicon, int omnipresent)
 		}
 	}
 
-	wAppIconPaint(aicon);
+	wIconPaint(aicon->icon);
 
 	return status;
 }
@@ -4405,15 +4220,6 @@ static char * findUniqueName(WScreen *scr, const char *instance_basename)
 #undef UNIQUE_NAME_WATCHDOG
 
 	return buffer;
-}
-
-
-static void drawerIconExpose(WObjDescriptor *desc, XEvent *event)
-{
-	/* Parameter not used, but tell the compiler that it is ok */
-	(void) event;
-
-	wDrawerIconPaint((WAppIcon *) desc->parent);
 }
 
 
@@ -4572,43 +4378,6 @@ static void removeDrawerCallback(WMenu *menu, WMenuEntry *entry)
 }
 
 
-void wDrawerIconPaint(WAppIcon *dicon)
-{
-	Window win = dicon->icon->core->window;
-	WScreen *scr = dicon->icon->core->screen_ptr;
-	XPoint p[4];
-	GC gc = scr->draw_gc;
-	WMColor *color;
-
-	wIconPaint(dicon->icon);
-
-	if (!dicon->dock->collapsed)
-		color = scr->clip_title_color[CLIP_NORMAL];
-	else
-		color = scr->clip_title_color[CLIP_COLLAPSED];
-	XSetForeground(dpy, gc, WMColorPixel(color));
-
-	if (dicon->dock->on_right_side) {
-		p[0].x = p[3].x = 10;
-		p[0].y = p[3].y = ICON_SIZE / 2 - 5;
-		p[1].x = 10;
-		p[1].y = ICON_SIZE / 2 + 5;
-		p[2].x = 5;
-		p[2].y = ICON_SIZE / 2;
-	}
-	else {
-		p[0].x = p[3].x = ICON_SIZE-1 - 10;
-		p[0].y = p[3].y = ICON_SIZE / 2 - 5;
-		p[1].x = ICON_SIZE-1 - 10;
-		p[1].y = ICON_SIZE / 2 + 5;
-		p[2].x = ICON_SIZE-1 - 5;
-		p[2].y = ICON_SIZE / 2;
-	}
-	XFillPolygon(dpy, win, gc, p,3,Convex,CoordModeOrigin);
-	XDrawLines(dpy, win, gc, p,4,CoordModeOrigin);
-}
-
-
 RImage* wDrawerMakeTile(WScreen *scr, RImage *normalTile)
 {
 	RImage *tile = RCloneImage(normalTile);
@@ -4664,7 +4433,6 @@ static void swapDrawer(WDock *drawer, int new_x)
 		/* Update drawer's tile */
 		if (i == 0) {
 			wIconUpdate(ai->icon);
-			wDrawerIconPaint(ai);
 		}
 		XMoveWindow(dpy, ai->icon->core->window, ai->x_pos, ai->y_pos);
 	}

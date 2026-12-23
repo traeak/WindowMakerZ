@@ -816,7 +816,7 @@ static void applySettings(WMWidget *button, void *client_data)
 				RImage *image = get_rimage_icon_from_wm_hints(wapp->app_icon->icon);
 				if (image) {
 					set_icon_image_from_image(wapp->app_icon->icon, image);
-					update_icon_pixmap(wapp->app_icon->icon);
+					wIconPaint(wapp->app_icon->icon);
 				} else {
 					wIconUpdate(wapp->app_icon->icon);
 				}
@@ -828,7 +828,7 @@ static void applySettings(WMWidget *button, void *client_data)
 				RImage *image = get_rimage_icon_from_wm_hints(wwin->icon);
 				if (image) {
 					set_icon_image_from_image(wwin->icon, image);
-					update_icon_pixmap(wwin->icon);
+					wIconPaint(wwin->icon);
 				} else {
 					wIconUpdate(wwin->icon);
 				}

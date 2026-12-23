@@ -257,72 +257,6 @@ static void allocButtonPixmaps(WScreen * scr)
 	}
 }
 
-static int get_dot_mult(void)
-{
-    int dot_mult;
-    
-    /*
-     * Since it's an int, the multiplier will grow only when
-     * a certain icon size is reached (1 for 64, 2 for 128,
-     * 3 for 192, and so on).
-     */
-    dot_mult = wPreferences.icon_size / 64;
-
-    if (dot_mult < 1)
-        dot_mult = 1;
-    
-    return dot_mult;
-}
-
-static void draw_dot(WScreen * scr, Drawable d, int x, int y, GC gc)
-{
-    int dot_mult;
-
-    dot_mult = get_dot_mult();
-	XSetForeground(dpy, gc, scr->black_pixel);
-	XFillRectangle(dpy, d, gc, x, y, x + (2 * dot_mult), y + (1 * dot_mult));
-	XFillRectangle(dpy, d, gc, x, y + (1 * dot_mult), x + (1 * dot_mult), y + (2 * dot_mult));
-	XSetForeground(dpy, gc, scr->white_pixel);
-	XFillRectangle(dpy, d, gc, x + (2 * dot_mult), y, x + (3 * dot_mult), y + (2 * dot_mult));
-	XFillRectangle(dpy, d, gc, x + (1 * dot_mult), y + (1 * dot_mult), x + (2 * dot_mult), y + (2 * dot_mult));
-}
-
-static WPixmap *make3Dots(WScreen * scr)
-{
-	WPixmap *wpix;
-	GC gc2, gc;
-	XGCValues gcv;
-	Pixmap pix, mask;
-    int dot_mult;
-
-    dot_mult = get_dot_mult();
-	gc = scr->copy_gc;
-	pix = XCreatePixmap(dpy, scr->w_win, wPreferences.icon_size, wPreferences.icon_size, scr->w_depth);
-	XSetForeground(dpy, gc, scr->black_pixel);
-	XFillRectangle(dpy, pix, gc, 0, 0, wPreferences.icon_size, wPreferences.icon_size);
-	XSetForeground(dpy, gc, scr->white_pixel);
-	draw_dot(scr, pix, 4 * dot_mult, wPreferences.icon_size - (6 * dot_mult), gc);
-	draw_dot(scr, pix, 9 * dot_mult, wPreferences.icon_size - (6 * dot_mult), gc);
-	draw_dot(scr, pix, 14 * dot_mult, wPreferences.icon_size - (6 * dot_mult), gc);
-
-	mask = XCreatePixmap(dpy, scr->w_win, wPreferences.icon_size, wPreferences.icon_size, 1);
-	gcv.foreground = 0;
-	gcv.graphics_exposures = False;
-	gc2 = XCreateGC(dpy, mask, GCForeground | GCGraphicsExposures, &gcv);
-	XFillRectangle(dpy, mask, gc2, 0, 0, wPreferences.icon_size, wPreferences.icon_size);
-	XSetForeground(dpy, gc2, 1);
-	XFillRectangle(dpy, mask, gc2, 4 * dot_mult, wPreferences.icon_size - (6 * dot_mult), 3 * dot_mult, 2 * dot_mult);
-	XFillRectangle(dpy, mask, gc2, 9 * dot_mult, wPreferences.icon_size - (6 * dot_mult), 3 * dot_mult, 2 * dot_mult);
-	XFillRectangle(dpy, mask, gc2, 14 * dot_mult, wPreferences.icon_size - (6 * dot_mult), 3 * dot_mult, 2 * dot_mult);
-
-	XFreeGC(dpy, gc2);
-
-	wpix = wPixmapCreate(pix, mask);
-	wpix->shared = 1;
-
-	return wpix;
-}
-
 static void allocGCs(WScreen * scr)
 {
 	XGCValues gcv;
@@ -330,32 +264,6 @@ static void allocGCs(WScreen * scr)
 	int gcm;
 
 	scr->stipple_bitmap = XCreateBitmapFromData(dpy, scr->w_win, STIPPLE_DATA, STIPPLE_WIDTH, STIPPLE_HEIGHT);
-
-	gcv.stipple = scr->stipple_bitmap;
-	gcv.foreground = scr->white_pixel;
-	gcv.fill_style = FillStippled;
-	gcv.graphics_exposures = False;
-	gcm = GCForeground | GCStipple | GCFillStyle | GCGraphicsExposures;
-	scr->stipple_gc = XCreateGC(dpy, scr->w_win, gcm, &gcv);
-
-	/* selected icon border GCs */
-	gcv.function = GXcopy;
-	gcv.foreground = scr->white_pixel;
-	gcv.background = scr->black_pixel;
-	gcv.line_width = 1;
-	gcv.line_style = LineDoubleDash;
-	gcv.fill_style = FillSolid;
-	gcv.dash_offset = 0;
-	gcv.dashes = 4;
-	gcv.graphics_exposures = False;
-
-	gcm = GCFunction | GCGraphicsExposures;
-	gcm |= GCForeground | GCBackground;
-	gcm |= GCLineWidth | GCLineStyle;
-	gcm |= GCFillStyle;
-	gcm |= GCDashOffset | GCDashList;
-
-	scr->icon_select_gc = XCreateGC(dpy, scr->w_win, gcm, &gcv);
 
 	scr->menu_title_color[0] = WMRetainColor(scr->white);
 
@@ -451,7 +359,6 @@ static void createPixmaps(WScreen * scr)
 
 	create_logo_image(scr);
 
-	scr->dock_dots = make3Dots(scr);
 
 	/* titlebar button pixmaps */
 	allocButtonPixmaps(scr);

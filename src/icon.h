@@ -52,7 +52,6 @@ typedef struct WIcon {
 	bool 	mapped;
 	bool	highlighted;
 
-	Pixmap 		pixmap;
 	Pixmap		mini_preview;
 
 	WMHandlerID	handlerID;	/* timer handler ID for cycling select
@@ -65,10 +64,10 @@ WIcon *icon_create_for_wwindow(WWindow *wwin);
 void set_icon_image_from_database(WIcon *icon, const char *wm_instance, const char *wm_class, const char *command);
 void wIconDestroy(WIcon *icon);
 void wIconPaint(WIcon *icon);
+RImage *wIconRenderPicture(WIcon *icon);
 void wIconUpdate(WIcon *icon);
 void wIconSelect(WIcon *icon);
 void wIconChangeTitle(WIcon *icon, WWindow *wwin);
-void update_icon_pixmap(WIcon *icon);
 
 int wIconChangeImageFile(WIcon *icon, const char *file);
 

@@ -135,16 +135,14 @@ void DoKaboom(WScreen * scr, Window win, int x, int y)
 #endif	/* NORMAL_ICON_KABOOM */
 }
 
-Pixmap MakeGhostIcon(WScreen * scr, Drawable drawable)
+Pixmap MakeGhostIcon(WIcon *icon)
 {
+	WScreen *scr = icon->core->screen_ptr;
 	RImage *back;
 	RColor color;
-	Pixmap pixmap;
+	Pixmap pixmap = None;
 
-	if (!drawable)
-		return None;
-
-	back = RCreateImageFromDrawable(scr->rcontext, drawable, None);
+	back = wIconRenderPicture(icon);
 	if (!back)
 		return None;
 

@@ -1401,15 +1401,15 @@ void wDefaultUpdateIcons(WScreen *scr)
 	while (aicon) {
 		/* Get the application icon, default included */
 		wIconChangeImageFile(aicon->icon, NULL);
-		wAppIconPaint(aicon);
+		wIconPaint(aicon->icon);
 		aicon = aicon->next;
 	}
 
 	if (!wPreferences.flags.noclip || wPreferences.flags.clip_merged_in_dock)
-		wClipIconPaint(scr->clip_icon);
+		wIconPaint(scr->clip_icon->icon);
 
 	for (dc = scr->drawers; dc != NULL; dc = dc->next)
-		wDrawerIconPaint(dc->adrawer->icon_array[0]);
+		wIconPaint(dc->adrawer->icon_array[0]->icon);
 
 	while (wwin) {
 		if (wwin->icon && wwin->flags.miniaturized)
@@ -2819,7 +2819,6 @@ static int setStickyIcons(WScreen * scr, WDefaultEntry * entry, void *bar, void 
 
 static int setIconTile(WScreen * scr, WDefaultEntry * entry, void *tdata, void *foo)
 {
-	Pixmap pixmap;
 	RImage *img;
 	WTexture ** texture = tdata;
 	int reset = 0;
@@ -2836,12 +2835,10 @@ static int setIconTile(WScreen * scr, WDefaultEntry * entry, void *tdata, void *
 			wTextureDestroy(scr, *texture);
 		return 0;
 	}
-	RConvertImage(scr->rcontext, img, &pixmap);
 
 	if (scr->icon_tile) {
 		reset = 1;
 		RReleaseImage(scr->icon_tile);
-		XFreePixmap(dpy, scr->icon_tile_pixmap);
 	}
 
 	scr->icon_tile = img;
@@ -2862,8 +2859,6 @@ static int setIconTile(WScreen * scr, WDefaultEntry * entry, void *tdata, void *
 		}
 		scr->drawer_tile = wDrawerMakeTile(scr, img);
 	}
-
-	scr->icon_tile_pixmap = pixmap;
 
 	if (scr->def_icon_rimage) {
 		RReleaseImage(scr->def_icon_rimage);

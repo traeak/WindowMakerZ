@@ -201,7 +201,6 @@ void wApplicationActivate(WApplication *wapp)
 {
 	if (wapp->app_icon) {
 		wIconSetHighlited(wapp->app_icon->icon, True);
-		wAppIconPaint(wapp->app_icon);
 	}
 }
 
@@ -209,6 +208,5 @@ void wApplicationDeactivate(WApplication *wapp)
 {
 	if (wapp->app_icon) {
 		wIconSetHighlited(wapp->app_icon->icon, False);
-		wAppIconPaint(wapp->app_icon);
 	}
 }

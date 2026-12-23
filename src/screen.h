@@ -208,12 +208,10 @@ typedef struct _WScreen {
 
     WMColor *icon_title_color;	       /* icon title color */
 
-    GC icon_select_gc;
 
     GC frame_gc;		       /* gc for resize/move frame (root) */
     GC line_gc;			       /* gc for drawing XORed lines (root) */
     GC copy_gc;			       /* gc for XCopyArea() */
-    GC stipple_gc;		       /* gc for stippled filling */
     GC draw_gc;			       /* gc for drawing misc things */
     GC mono_gc;			       /* gc for 1 bit drawables */
 
@@ -247,7 +245,6 @@ typedef struct _WScreen {
 
     struct WDock *dock;		       /* the application dock */
     struct WMenu *dock_pos_menu;       /* Dock position menu */
-    struct WPixmap *dock_dots;	       /* 3 dots for the Dock */
     Window dock_shadow;		       /* shadow for dock buttons */
     struct WAppIcon *clip_icon;        /* The clip main icon, or the dock's, if they are merged */
     struct WMenu *clip_menu;           /* Menu for clips */
@@ -270,7 +267,6 @@ typedef struct _WScreen {
     struct RImage *icon_tile;
     struct RImage *clip_tile;          /* tile with arrows to change workspace */
     struct RImage *drawer_tile;        /* tile for a drawer (tile + arrow) */
-    Pixmap icon_tile_pixmap;		/* For app supplied icons */
 
     struct RImage *def_icon_rimage;	/* Default RImage icon */
 

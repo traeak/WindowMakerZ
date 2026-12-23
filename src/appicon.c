@@ -205,7 +205,6 @@ void paint_app_icon(WApplication *wapp)
 	WScreen *scr;
 	WDock *attracting_dock;
 	int x = 0, y = 0;
-	Bool update_icon = False;
 
 	if (!wapp || !wapp->app_icon || !wapp->main_window_desc)
 		return;
@@ -224,11 +223,8 @@ void paint_app_icon(WApplication *wapp)
 	if (attracting_dock && attracting_dock->attract_icons &&
 		wDockFindFreeSlot(attracting_dock, &x, &y)) {
 		wapp->app_icon->attracted = 1;
-		if (!icon->shadowed) {
-			icon->shadowed = 1;
-			update_icon = True;
-		}
-		wDockAttachIcon(attracting_dock, wapp->app_icon, x, y, update_icon);
+		icon->shadowed = 1;
+		wDockAttachIcon(attracting_dock, wapp->app_icon, x, y);
 	} else {
 		/* We must know if the icon is painted in the screen,
 		 * because if painted, then PlaceIcon will return the next
@@ -277,9 +273,6 @@ void removeAppIconFor(WApplication *wapp)
 
 		/* Update the icon, because wapp->app_icon->icon could be NULL */
 		wIconUpdate(wapp->app_icon->icon);
-
-		/* Paint it */
-		wAppIconPaint(wapp->app_icon);
 	} else if (wapp->app_icon->docked) {
 		wapp->app_icon->running = 0;
 		if (wapp->app_icon->dock->type == WM_DRAWER) {
@@ -353,88 +346,11 @@ void wAppIconDestroy(WAppIcon * aicon)
 	wrelease(aicon);
 }
 
-static void drawCorner(WIcon * icon)
-{
-	WScreen *scr = icon->core->screen_ptr;
-	XPoint points[3];
-
-	points[0].x = 1;
-	points[0].y = 1;
-	points[1].x = 12;
-	points[1].y = 1;
-	points[2].x = 1;
-	points[2].y = 12;
-	XFillPolygon(dpy, icon->core->window, scr->icon_title_texture->normal_gc,
-		     points, 3, Convex, CoordModeOrigin);
-	XDrawLine(dpy, icon->core->window, scr->icon_title_texture->light_gc, 0, 0, 0, 12);
-	XDrawLine(dpy, icon->core->window, scr->icon_title_texture->light_gc, 0, 0, 12, 0);
-}
-
 void wAppIconMove(WAppIcon * aicon, int x, int y)
 {
 	XMoveWindow(dpy, aicon->icon->core->window, x, y);
 	aicon->x_pos = x;
 	aicon->y_pos = y;
-}
-
-#ifdef WS_INDICATOR
-static void updateDockNumbers(WScreen *scr)
-{
-	int length;
-	char ws_numbers[20];
-	WAppIcon *dicon = scr->dock->icon_array[0];
-
-	snprintf(ws_numbers, sizeof(ws_numbers), "%i [ %i ]", scr->current_workspace + 1, ((scr->current_workspace / 10) + 1));
-	length = strlen(ws_numbers);
-
-	XClearArea(dpy, dicon->icon->core->window, 2, 2, 50, WMFontHeight(scr->icon_title_font) + 1, False);
-
-	WMDrawString(scr->wmscreen, dicon->icon->core->window, scr->black,
-		     scr->icon_title_font, 4, 3, ws_numbers, length);
-
-	WMDrawString(scr->wmscreen, dicon->icon->core->window, scr->white,
-		     scr->icon_title_font, 3, 2, ws_numbers, length);
-}
-#endif				/* WS_INDICATOR */
-
-void wAppIconPaint(WAppIcon *aicon)
-{
-	WApplication *wapp;
-	WScreen *scr = aicon->icon->core->screen_ptr;
-
-	if (aicon->icon->owner)
-		wapp = wApplicationOf(aicon->icon->owner->main_window);
-	else
-		wapp = NULL;
-
-	wIconPaint(aicon->icon);
-
-# ifdef WS_INDICATOR
-	if (aicon->docked && scr->dock && scr->dock == aicon->dock && aicon->yindex == 0)
-		updateDockNumbers(scr);
-# endif
-	if (aicon->docked && !aicon->running && aicon->command != NULL) {
-		XSetClipMask(dpy, scr->copy_gc, scr->dock_dots->mask);
-		XSetClipOrigin(dpy, scr->copy_gc, 0, 0);
-		XCopyArea(dpy, scr->dock_dots->image, aicon->icon->core->window,
-			  scr->copy_gc, 0, 0, scr->dock_dots->width, scr->dock_dots->height, 0, 0);
-	}
-#ifdef HIDDENDOT
-	if (wapp && wapp->flags.hidden) {
-		XSetClipMask(dpy, scr->copy_gc, scr->dock_dots->mask);
-		XSetClipOrigin(dpy, scr->copy_gc, 0, 0);
-		XCopyArea(dpy, scr->dock_dots->image,
-			  aicon->icon->core->window, scr->copy_gc, 0, 0, 7, scr->dock_dots->height, 0, 0);
-	}
-#endif				/* HIDDENDOT */
-
-	if (aicon->omnipresent)
-		drawCorner(aicon->icon);
-
-	XSetClipMask(dpy, scr->copy_gc, None);
-	if (aicon->launching)
-		XFillRectangle(dpy, aicon->icon->core->window, scr->stipple_gc,
-			       0, 0, wPreferences.icon_size, wPreferences.icon_size);
 }
 
 /* Save the application icon, if it's a dockapp then use it with dock = True */
@@ -546,7 +462,7 @@ static void setIconCallback(WMenu *menu, WMenuEntry *entry)
 				               _("OK"), NULL, NULL);
 			} else {
 				wDefaultChangeIcon(icon->wm_instance, icon->wm_class, file);
-				wAppIconPaint(icon);
+				wIconPaint(icon->icon);
 			}
 		}
 		if (file)
@@ -654,10 +570,10 @@ static void openApplicationMenu(WApplication * wapp, int x, int y)
 
 static void iconExpose(WObjDescriptor *desc, XEvent *event)
 {
-	/* Parameter not used, but tell the compiler that it is ok */
-	(void) event;
+	WAppIcon *aicon = desc->parent;
 
-	wAppIconPaint(desc->parent);
+	if (event->xexpose.count == 0)
+		wIconPaint(aicon->icon);
 }
 
 static void iconDblClick(WObjDescriptor *desc, XEvent *event)
@@ -831,10 +747,7 @@ Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
 	XRestackWindows(dpy, wins, 2);
 	XMoveResizeWindow(dpy, scr->dock_shadow, aicon->x_pos, aicon->y_pos, ICON_SIZE, ICON_SIZE);
 	if (superfluous) {
-		if (icon->pixmap != None)
-			ghost = MakeGhostIcon(scr, icon->pixmap);
-		else
-			ghost = MakeGhostIcon(scr, icon->core->window);
+		ghost = MakeGhostIcon(icon);
 		XSetWindowBackgroundPixmap(dpy, scr->dock_shadow, ghost);
 		XClearWindow(dpy, scr->dock_shadow);
 	}
@@ -972,7 +885,7 @@ Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
 				slide_window(icon->core->window, x, y, shad_x, shad_y);
 				XUnmapWindow(dpy, scr->dock_shadow);
 				if (originalDock == NULL) { // docking an undocked appicon
-					docked = wDockAttachIcon(lastDock, aicon, ix, iy, False);
+					docked = wDockAttachIcon(lastDock, aicon, ix, iy);
 					if (!docked) {
 						/* AppIcon got rejected (happens only when we can't get the
 						   command for that appicon, and the user cancels the
@@ -1194,9 +1107,6 @@ static void create_appicon_from_dock(WWindow *wwin, WApplication *wapp, Window m
 
 			/* Update the icon images */
 			wIconUpdate(wapp->app_icon->icon);
-
-			/* Paint it */
-			wAppIconPaint(wapp->app_icon);
 		}
 	}
 }

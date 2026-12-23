@@ -649,7 +649,7 @@ void wWorkspaceForceChange(WScreen * scr, int workspace)
 		wArrangeIcons(scr, False);
 
 	if (scr->dock)
-		wAppIconPaint(scr->dock->icon_array[0]);
+		wIconPaint(scr->dock->icon_array[0]->icon);
 
 	if (!wPreferences.flags.noclip && (scr->workspaces[workspace]->clip->auto_collapse ||
 						scr->workspaces[workspace]->clip->auto_raise_lower)) {
@@ -658,7 +658,7 @@ void wWorkspaceForceChange(WScreen * scr, int workspace)
 		XMapWindow(dpy, scr->clip_icon->icon->core->window);
 	}
 	else if (scr->clip_icon != NULL) {
-		wClipIconPaint(scr->clip_icon);
+		wIconPaint(scr->clip_icon->icon);
 	}
 	wScreenUpdateUsableArea(scr);
 	wNETWMUpdateDesktop(scr);
@@ -743,7 +743,7 @@ void wWorkspaceRename(WScreen *scr, int workspace, const char *name)
 	}
 
 	if (scr->clip_icon)
-		wClipIconPaint(scr->clip_icon);
+		wIconPaint(scr->clip_icon->icon);
 
 	WMPostNotificationName(WMNWorkspaceNameChanged, scr, (void *)(uintptr_t) workspace);
 }
