@@ -123,7 +123,7 @@ RImage *RCreateImageFromXImage(RContext * context, XImage * image, XImage * mask
 		data = img->data + 3;	/* Skip R, G & B */
 		for (y = 0; y < MIN(mask->height, image->height); y++) {
 			for (x = 0; x < MIN(mask->width, image->width); x++) {
-				if (mask->width <= image->width && XGetPixel(mask, x, y)) {
+				if (XGetPixel(mask, x, y)) {
 					*data = 0xff;
 				} else {
 					*data = 0;

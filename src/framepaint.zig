@@ -34,7 +34,7 @@ export fn wFrameWindowPaint(frame: *c.WFrameWindow) void {
 
 /// Paints one of the buttons in the title bar.
 export fn wFrameWindowPaintButton(frame: *c.WFrameWindow, button: *c.WCoreWindow, pushed: c_int) void {
-    const back: Back = .of(frame);
+    const back: Back = if (c.wPreferences.new_style == c.TS_NEW) .of(frame) else .{ .texture = frame.title_texture[frame.flags.state], .image = null };
     defer back.release();
     show(button, renderButton(frame, button, back, pushed != 0));
 }
@@ -131,7 +131,7 @@ fn renderTitle(frame: *const c.WFrameWindow, back: Back) ?*Image {
     var right: c_int = 6;
     if (!new_style) {
         if (shown.left) left += frame.left_button.*.width + 3;
-        if (shown.language) left += languageButton(frame).*.width + 3;
+        if (shown.language) left += languageButton(frame).*.width;
         if (shown.right) right += frame.right_button.*.width + 3;
     }
     const all_buttons = new_style or (shown.left and (shown.language or !has_language) and shown.right);
@@ -144,8 +144,9 @@ fn renderTitle(frame: *const c.WFrameWindow, back: Back) ?*Image {
     const x = switch (frame.flags.justification) {
         c.WTJ_LEFT => left,
         c.WTJ_RIGHT => titlebar.width - w - right,
+        // Not below the buttons on the left if there are more of them
         else => if (all_buttons)
-            @divTrunc(titlebar.width - w, 2)
+            @max(left, @divTrunc(titlebar.width - w, 2))
         else
             left + @divTrunc(titlebar.width - w - left - right, 2),
     };

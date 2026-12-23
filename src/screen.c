@@ -697,12 +697,20 @@ WScreen *wScreenInit(int screen_number)
 
 	{
 		XColor xcol;
-		/* frame boder color */
-		wGetColor(scr, WMGetColorRGBDescription(scr->frame_border_color), &xcol);
+		char *name;
+
+		/* frame border color */
+		name = WMGetColorRGBDescription(scr->frame_border_color);
+		wGetColor(scr, name, &xcol);
+		wfree(name);
 		scr->frame_border_pixel = xcol.pixel;
-		wGetColor(scr, WMGetColorRGBDescription(scr->frame_focused_border_color), &xcol);
+		name = WMGetColorRGBDescription(scr->frame_focused_border_color);
+		wGetColor(scr, name, &xcol);
+		wfree(name);
 		scr->frame_focused_border_pixel = xcol.pixel;
-		wGetColor(scr, WMGetColorRGBDescription(scr->frame_selected_border_color), &xcol);
+		name = WMGetColorRGBDescription(scr->frame_selected_border_color);
+		wGetColor(scr, name, &xcol);
+		wfree(name);
 		scr->frame_selected_border_pixel = xcol.pixel;
 	}
 
