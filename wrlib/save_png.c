@@ -209,7 +209,8 @@ Bool RSavePNG(RImage *img, const char *filename, char *title)
 
 	/* Write PNG data to file */
 	written = fwrite(png_data, 1, png_size, file);
-	fclose(file);
+	if (fclose(file) != 0)
+		written = 0;	/* the end of it is only written now */
 
 	/* Check if all data was written */
 	if (written != png_size) {

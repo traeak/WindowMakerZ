@@ -190,7 +190,8 @@ Bool RSaveJPEG(RImage *img, const char *filename, char *title)
 	}
 
 	written = fwrite(jpeg_data, 1, jpeg_size, file);
-	fclose(file);
+	if (fclose(file) != 0)
+		written = 0;	/* the end of it is only written now */
 	free(jpeg_data);
 
 	if (written != jpeg_size) {
