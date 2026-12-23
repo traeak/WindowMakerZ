@@ -68,12 +68,10 @@ export fn RMessageForError(why: Error) [*:0]const u8 {
     });
 }
 
-extern fn RReleaseMagick() void;
 extern fn r_destroy_conversion_tables() void;
 
 /// To be called before the program ends.
 export fn RShutdown() void {
-    if (@hasDecl(config, "USE_MAGICK")) RReleaseMagick();
     @import("files.zig").releaseCache();
     r_destroy_conversion_tables();
 }

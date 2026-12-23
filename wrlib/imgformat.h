@@ -43,18 +43,8 @@ RImage *RLoadJPEG(const char *file);
 RImage *RLoadJXL(const char *file);
 #endif
 
-#ifdef USE_GIF
-RImage *RLoadGIF(const char *file, int index);
-#endif
-
 #ifdef USE_WEBP
 RImage *RLoadWEBP(const char *file);
-#endif
-
-#ifdef USE_MAGICK
-RImage *RLoadMagick(const char *file_name);
-
-void RReleaseMagick(void);
 #endif
 
 /*

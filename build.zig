@@ -66,16 +66,6 @@ fn words(b: *Build, argv: []const []const u8) []const []const u8 {
     return list.items;
 }
 
-/// MagickWand.pc asks for -fopenmp, which the pkg-config support of Zig does
-/// not accept, and which is of no use to us.
-fn magickFlags(b: *Build) []const []const u8 {
-    var list: std.ArrayList([]const u8) = .empty;
-    for (words(b, &.{ "pkg-config", "--cflags", "MagickWand" })) |flag| {
-        if (!std.mem.eql(u8, flag, "-fopenmp")) list.append(b.allocator, flag) catch @panic("OOM");
-    }
-    return list.items;
-}
-
 /// Runs a template through sed, replacing each key by a path below the prefix.
 fn substitute(b: *Build, input: LazyPath, name: []const u8, keys: []const [2][]const u8) LazyPath {
     const run = b.addSystemCommand(&.{"sed"});
@@ -123,17 +113,15 @@ pub fn build(b: *Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const sanitize = b.option(bool, "sanitize-c", "Trap undefined behaviour in the C code (default: false)") orelse false;
     const formats = .{
-        .{ "gif", "USE_GIF", "1", "load_gif.c", false, "" },
-        .{ "jxl", "USE_JXL", "1", "load_jxl.c", true, "libjxl" },
-        .{ "webp", "USE_WEBP", "1", "load_webp.c", true, "libwebp" },
-        .{ "magick", "USE_MAGICK", "7", "load_magick.c", true, "" },
+        .{ "jxl", "USE_JXL", "load_jxl.c", "libjxl" },
+        .{ "webp", "USE_WEBP", "load_webp.c", "libwebp" },
     };
 
     var config_tail: []const u8 = "";
     var enabled: [formats.len]bool = undefined;
     inline for (formats, 0..) |f, i| {
-        enabled[i] = b.option(bool, f[0], "Support " ++ f[0] ++ " images") orelse f[4];
-        if (enabled[i]) config_tail = b.fmt("{s}#define {s} {s}\n", .{ config_tail, f[1], f[2] });
+        enabled[i] = b.option(bool, f[0], "Support " ++ f[0] ++ " images (default: true)") orelse true;
+        if (enabled[i]) config_tail = b.fmt("{s}#define {s} 1\n", .{ config_tail, f[1] });
     }
 
     const nls = b.option(bool, "nls", "Install translations; needs msgfmt (default: true)") orelse true;
@@ -176,17 +164,8 @@ pub fn build(b: *Build) void {
     sources(wraster_m, b, "wrlib", &wraster_sources, &.{});
     inline for (formats, 0..) |f, i| {
         if (enabled[i]) {
-            if (comptime std.mem.eql(u8, f[0], "magick")) {
-                sources(wraster_m, b, "wrlib", &.{f[3]}, magickFlags(b));
-                for (words(b, &.{ "pkg-config", "--libs-only-l", "MagickWand" })) |lib| {
-                    wraster_m.linkSystemLibrary(lib["-l".len..], .{ .use_pkg_config = .no });
-                }
-            } else {
-                sources(wraster_m, b, "wrlib", &.{f[3]}, &.{});
-                if (comptime std.mem.eql(u8, f[0], "gif")) {
-                    wraster_m.linkSystemLibrary("gif", .{ .use_pkg_config = .no });
-                } else pkg(wraster_m, &.{f[5]});
-            }
+            sources(wraster_m, b, "wrlib", &.{f[2]}, &.{});
+            pkg(wraster_m, &.{f[3]});
         }
     }
     pkg(wraster_m, &.{ "libpng", "libjpeg", "x11", "xext" });

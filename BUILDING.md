@@ -23,8 +23,7 @@ Without `-Doptimize` you get a debug build, and without `--prefix` it goes to
 
 | Option | Default | |
 | --- | --- | --- |
-| `-Djxl`, `-Dwebp`, `-Dmagick` | on | image formats |
-| `-Dgif` | off | image format |
+| `-Djxl`, `-Dwebp` | on | image formats, besides PNG, JPEG, XPM and PNM |
 | `-Dnls` | on | translations |
 | `-Dsanitize-c` | off | stop at undefined behaviour in the C code |
 

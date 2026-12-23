@@ -17,9 +17,7 @@ const Context = opaque {};
 extern fn RLoadPNG(context: *Context, path: [*:0]const u8) ?*Image;
 extern fn RLoadJPEG(path: [*:0]const u8) ?*Image;
 extern fn RLoadJXL(path: [*:0]const u8) ?*Image;
-extern fn RLoadGIF(path: [*:0]const u8, index: c_int) ?*Image;
 extern fn RLoadWEBP(path: [*:0]const u8) ?*Image;
-extern fn RLoadMagick(path: [*:0]const u8) ?*Image;
 
 extern fn RSavePNG(image: *Image, path: [*:0]const u8, title: ?[*:0]const u8) c_int;
 extern fn RSaveJPEG(image: *Image, path: [*:0]const u8, title: ?[*:0]const u8) c_int;
@@ -32,7 +30,6 @@ const Kind = enum {
     png,
     jpeg,
     jxl,
-    gif,
     webp,
 
     fn enabled(comptime kind: Kind) bool {
@@ -58,8 +55,6 @@ const Kind = enum {
             .{ "\xff\xd8", .jpeg },
             .{ "\xff\x0a", .jxl },
             .{ "\x00\x00\x00\x0cJXL \r\n\x87\n", .jxl },
-            .{ "GIF87a", .gif },
-            .{ "GIF89a", .gif },
         };
         for (signatures) |s| if (std.mem.startsWith(u8, start, s[0])) return s[1];
         if (start.len >= 3 and start[0] == 'P' and start[1] >= '1' and start[1] <= '6' and
@@ -93,7 +88,7 @@ export fn RGetImageFileFormat(path: [*:0]const u8) ?[*:0]const u8 {
 /// PNM is what PBM, PGM and PPM have in common.
 const supported: [:null]const ?[*:0]const u8 = list: {
     var names: [:null]const ?[*:0]const u8 = &.{ "XPM", "PNM", "PPM" };
-    for ([_]Kind{ .png, .jpeg, .jxl, .gif, .webp }) |kind| {
+    for ([_]Kind{ .png, .jpeg, .jxl, .webp }) |kind| {
         if (kind.enabled()) names = names ++ .{kind.name()};
     }
     break :list names;
@@ -110,7 +105,7 @@ fn loadText(path: []const u8, comptime parse: fn ([]const u8) error{ OutOfMemory
     return parse(text) catch |e| common.failed(common.code(e));
 }
 
-fn load(context: *Context, path: [:0]const u8, index: c_int) ?*Image {
+fn load(context: *Context, path: [:0]const u8) ?*Image {
     const kind = identify(path) catch |e| return common.failed(common.code(e));
     if (kind) |known| switch (known) {
         inline else => |k| if (comptime k.enabled()) return switch (k) {
@@ -119,11 +114,10 @@ fn load(context: *Context, path: [:0]const u8, index: c_int) ?*Image {
             .png => RLoadPNG(context, path),
             .jpeg => RLoadJPEG(path),
             .jxl => RLoadJXL(path),
-            .gif => RLoadGIF(path, index),
             .webp => RLoadWEBP(path),
         },
     };
-    return if (@hasDecl(config, "USE_MAGICK")) RLoadMagick(path) else common.failed(.bad_format);
+    return common.failed(.bad_format);
 }
 
 /// The images that were loaded last, as they are often needed again.
@@ -136,7 +130,6 @@ const Cache = struct {
 
     const Entry = struct {
         path: []const u8,
-        index: c_int,
         modified: std.Io.Timestamp,
         size: u64,
         image: *Image,
@@ -161,9 +154,9 @@ const Cache = struct {
         };
     }
 
-    fn find(cache: *Cache, path: []const u8, index: c_int, stat: std.Io.File.Stat) ?*Image {
+    fn find(cache: *Cache, path: []const u8, stat: std.Io.File.Stat) ?*Image {
         for (cache.entries.items, 0..) |entry, i| {
-            if (entry.index != index or !std.mem.eql(u8, entry.path, path)) continue;
+            if (!std.mem.eql(u8, entry.path, path)) continue;
             // The one that was used last is at the end
             const found = cache.entries.orderedRemove(i);
             if (found.modified.nanoseconds != stat.mtime.nanoseconds or found.size != stat.size) {
@@ -176,7 +169,7 @@ const Cache = struct {
         return null;
     }
 
-    fn add(cache: *Cache, path: []const u8, index: c_int, stat: std.Io.File.Stat, image: *const Image) error{OutOfMemory}!void {
+    fn add(cache: *Cache, path: []const u8, stat: std.Io.File.Stat, image: *const Image) error{OutOfMemory}!void {
         const max = cache.limit();
         if (max == 0 or (cache.max_size != 0 and image.w() * image.h() > cache.max_size)) return;
         try cache.entries.ensureTotalCapacity(gpa, max);
@@ -184,7 +177,7 @@ const Cache = struct {
         errdefer gpa.free(name);
         const copy = try image.clone();
         if (cache.entries.items.len == max) cache.entries.orderedRemove(0).free();
-        cache.entries.appendAssumeCapacity(.{ .path = name, .index = index, .modified = stat.mtime, .size = stat.size, .image = copy });
+        cache.entries.appendAssumeCapacity(.{ .path = name, .modified = stat.mtime, .size = stat.size, .image = copy });
     }
 
     fn clear(cache: *Cache) void {
@@ -200,14 +193,14 @@ pub fn releaseCache() void {
     loaded.clear();
 }
 
-/// Some formats can have several images in a file, the index is for them.
-export fn RLoadImage(context: *Context, path_c: [*:0]const u8, index: c_int) ?*Image {
+/// The number was for formats with several images in a file. There are none now.
+export fn RLoadImage(context: *Context, path_c: [*:0]const u8, _: c_int) ?*Image {
     const path = std.mem.span(path_c);
     // Before it is read: if it changes meanwhile it is loaded again next time
     const stat = Dir.cwd().statFile(io, path, .{}) catch return common.failed(.open);
-    if (loaded.find(path, index, stat)) |image| return image_zig.RCloneImage(image);
-    const image = load(context, path, index) orelse return null;
-    loaded.add(path, index, stat, image) catch {};
+    if (loaded.find(path, stat)) |image| return image_zig.RCloneImage(image);
+    const image = load(context, path) orelse return null;
+    loaded.add(path, stat, image) catch {};
     return image;
 }
 

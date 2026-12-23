@@ -27,7 +27,7 @@ Summary of Contents:
      2.3 Can I use TIFF images?
      2.4 How do I get libjpeg to work?
      2.5 How do I get libpng to work?
-     2.6 How do I get libgif (or libungif) to work?
+     2.6 Which image formats can I use?
      2.7 Does wmsound work with 0.1x.x?
      2.8 Can I use WindowMaker with KDE or GNOME or CDE?
      2.9 How do I get Window Maker working with xdm in Redhat 5.[01]?
@@ -224,8 +224,8 @@ files now, which Window Maker can always read.
 
 2.3 Can I use TIFF images?
 --------------------------
-Only with a Window Maker that uses ImageMagick (-Dmagick). Names of its own
-icons that end in .tiff still work in old configurations; you get the PNG file.
+No, convert them to PNG. Names of Window Maker's own icons that end in .tiff
+still work in old configurations; you get the PNG file.
 
 
 2.4 How do I get libjpeg to work?
@@ -286,24 +286,11 @@ compile again.
 Also, make sure to use gnu-make for the Window Maker compile.
 
 
-2.6 How do I get libgif (or libungif) to work?
+2.6 Which image formats can I use?
 ----------------------------------
-The newest libgif is available at
-ftp://sunsite.unc.edu/pub/Linux/libs/giflib/.
-
-The newest libungif is available at
-ftp://sunsite.unc.edu/pub/Linux/libs/graphics/.
-
-I had a few problems with libgif... it seems that the install process didn't
-install the header file libgif.h, so although the Window Maker configure found
-the lib (libgif.so.x), when you actually try to compile, it fails when it looks for
-the header to include the make. I simply copied it from the libgif source
-directory to the system include directory. (/usr/local/include/ on my system).
-
-Make sure to rm config.cache and rerun ./configure before attempting to
-compile again.
-
-Also, make sure to use gnu-make for the Window Maker compile.
+PNG, JPEG, XPM and PNM, and also WebP and JPEG XL unless they were turned off
+when Window Maker was built. Files in other formats, such as GIF, have to be
+converted.
 
 
 2.7 Does wmsound work with 0.1x.x?
