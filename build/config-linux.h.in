@@ -25,7 +25,6 @@
 #define USE_XINERAMA 1
 #define USE_XRES 1
 #define USE_XSHAPE 1
-#define USE_XSHM 1
 #define VERSION "0.96.0"
 #define WM_PI (M_PI)
 #include "config-paths.h"

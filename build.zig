@@ -137,7 +137,7 @@ pub fn build(b: *Build) void {
     _ = headers.addCopyFile(substitute(b, b.path("build/config-paths.h.in"), "config-paths.h", &prefix_key), "config-paths.h");
     _ = headers.addCopyFile(b.path("src/wconfig.h.in"), "src/wconfig.h");
     _ = headers.addCopyFile(filterKeywords(b, config_h, &.{"USE_PANGO"}, b.path("WINGs/WINGs/WINGsP.h.in"), "WINGsP.h"), "WINGs/WINGsP.h");
-    _ = headers.addCopyFile(filterKeywords(b, config_h, &.{"USE_XSHM"}, b.path("wrlib/wraster.h.in"), "wraster.h"), "wraster/wraster.h");
+    _ = headers.addCopyFile(b.path("wrlib/wraster.h"), "wraster/wraster.h");
 
     const cx: Context = .{
         .b = b,
@@ -166,7 +166,7 @@ pub fn build(b: *Build) void {
             pkg(wraster_m, &.{f[3]});
         }
     }
-    pkg(wraster_m, &.{ "libpng", "libjpeg", "x11", "xext" });
+    pkg(wraster_m, &.{ "libpng", "libjpeg", "x11" });
     const wraster = cx.library("wraster", wraster_m);
 
     const cast_m = b.createModule(.{ .root_source_file = b.path("lib/cast.zig"), .target = target, .optimize = optimize });
@@ -527,7 +527,6 @@ const wraster_sources = [_][]const u8{
     "xpixmap.c",
     "convert.c",
     "context.c",
-    "xutil.c",
     "load_jpeg.c",
     "save_jpeg.c",
     "load_png.c",

@@ -45,7 +45,6 @@
 
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
-@USE_XSHM@#include <X11/extensions/XShm.h>
 
 
 /*
@@ -95,9 +94,6 @@ extern "C" {
 /* visual id to use */
 #define RC_VisualID		(1<<3)
 
-/* shared memory usage */
-#define RC_UseSharedMemory	(1<<4)
-
 /* use default instead of best visual */
 #define RC_DefaultVisual	(1<<5)
 
@@ -117,7 +113,6 @@ typedef struct RContextAttributes {
     float ggamma;		       /* green, */
     float bgamma;		       /* and blue */
     VisualID visualid;	       /* visual ID to use */
-    int use_shared_memory;	       /* True of False */
 } RContextAttributes;
 
 
@@ -145,10 +140,6 @@ typedef struct RContext {
     int red_offset;		       /* lowest bit in a pixel */
     int green_offset;
     int blue_offset;
-
-    struct {
-        unsigned int use_shared_pixmap;
-    } flags;
 } RContext;
 
 
@@ -184,18 +175,6 @@ typedef struct RImage {
     enum RImageFormat format;
     int refCount;
 } RImage;
-
-
-/*
- * internal wrapper for XImage. Used for shm abstraction
- */
-typedef struct RXImage {
-    XImage *image;
-
-@USE_XSHM@    /* Private data. Do not access */
-@USE_XSHM@    XShmSegmentInfo info;
-@USE_XSHM@    char is_shared;
-} RXImage;
 
 
 /* a color with an alpha of 255 replaces what is there, whatever the operation */
@@ -442,22 +421,6 @@ int RConvertImageMask(RContext *context, RImage *image, Pixmap *pixmap,
 /*
  * misc. utilities
  */
-RXImage *RCreateXImage(RContext *context, int depth,
-                       unsigned width, unsigned height)
-	__wrlib_nonalias __wrlib_useresult __wrlib_nonnull(1);
-
-RXImage *RGetXImage(RContext *context, Drawable d, int x, int y,
-                    unsigned width, unsigned height)
-	__wrlib_nonalias __wrlib_useresult __wrlib_nonnull(1);
-
-void RDestroyXImage(RContext *context, RXImage *ximage)
-	__wrlib_nonnull(1, 2);
-
-void RPutXImage(RContext *context, Drawable d, GC gc, RXImage *ximage,
-                int src_x, int src_y, int dest_x, int dest_y,
-                unsigned width, unsigned height)
-	__wrlib_nonnull(1, 3);
-
 /* do not free the returned string! */
 const char *RMessageForError(int errorCode)
 	__wrlib_useresult;

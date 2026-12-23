@@ -46,13 +46,12 @@ static void __attribute__((constructor)) bind_messages(void)
 static Bool bestContext(Display * dpy, int screen_number, RContext * context);
 
 static const RContextAttributes DEFAULT_CONTEXT_ATTRIBS = {
-	RC_UseSharedMemory | RC_RenderMode,	/* flags */
+	RC_RenderMode,		/* flags */
 	RDitheredRendering,	/* render_mode */
 	0,
 	0,
 	0,
-	0,
-	True			/* use_shared_memory */
+	0
 };
 
 static char *mygetenv(const char *var, int scr)
@@ -229,28 +228,6 @@ RContext *RCreateContext(Display * dpy, int screen_number, const RContextAttribu
 	/* disable dithering on 24 bits visuals */
 	if (context->depth >= 24)
 		context->attribs->render_mode = RBestMatchRendering;
-
-	/* check avaiability of MIT-SHM */
-#ifdef USE_XSHM
-	if (!(context->attribs->flags & RC_UseSharedMemory)) {
-		context->attribs->flags |= RC_UseSharedMemory;
-		context->attribs->use_shared_memory = True;
-	}
-
-	if (context->attribs->use_shared_memory) {
-		int major, minor;
-		Bool sharedPixmaps;
-
-		context->flags.use_shared_pixmap = 0;
-
-		if (!XShmQueryVersion(context->dpy, &major, &minor, &sharedPixmaps)) {
-			context->attribs->use_shared_memory = False;
-		} else {
-			if (XShmPixmapFormat(context->dpy) == ZPixmap)
-				context->flags.use_shared_pixmap = sharedPixmaps;
-		}
-	}
-#endif
 
 	return context;
 }

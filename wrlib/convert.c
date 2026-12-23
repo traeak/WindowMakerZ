@@ -29,7 +29,6 @@
 
 #include "wraster.h"
 #include "convert.h"
-#include "xutil.h"
 #include "wr_i18n.h"
 
 
@@ -86,10 +85,33 @@ static unsigned short *computeTable(unsigned short mask)
 	return tmp->table;
 }
 
+static XImage *create_ximage(RContext *context, int depth, unsigned width, unsigned height)
+{
+	XImage *ximg = XCreateImage(context->dpy, context->visual, depth, ZPixmap, 0, NULL, width, height, 8, 0);
+
+	if (!ximg) {
+		RErrorCode = RERR_XERROR;
+		return NULL;
+	}
+	ximg->data = malloc(ximg->bytes_per_line * height);
+	if (!ximg->data) {
+		XDestroyImage(ximg);
+		RErrorCode = RERR_NOMEMORY;
+		return NULL;
+	}
+	return ximg;
+}
+
+static void put_ximage(RContext *context, Drawable d, GC gc, XImage *ximg)
+{
+	XPutImage(context->dpy, d, gc, ximg, 0, 0, 0, 0, ximg->width, ximg->height);
+	XFlush(context->dpy);
+}
+
 /***************************************************************************/
 
 static void
-convertTrueColor_generic(RXImage * ximg, RImage * image,
+convertTrueColor_generic(XImage * ximg, RImage * image,
 			 signed char *err, signed char *nerr,
 			 const unsigned short *rtable,
 			 const unsigned short *gtable,
@@ -142,7 +164,7 @@ convertTrueColor_generic(RXImage * ximg, RImage * image,
 			ber = pixel - b * db;
 
 			pixel = (r << roffs) | (g << goffs) | (b << boffs);
-			XPutPixel(ximg->image, x, y, pixel);
+			XPutPixel(ximg, x, y, pixel);
 
 			/* distribute error */
 			r = (rer * 3) / 8;
@@ -206,7 +228,7 @@ convertTrueColor_generic(RXImage * ximg, RImage * image,
 		ber = pixel - b * db;
 
 		pixel = (r << roffs) | (g << goffs) | (b << boffs);
-		XPutPixel(ximg->image, x, y, pixel);
+		XPutPixel(ximg, x, y, pixel);
 
 		/* distribute error */
 		r = (rer * 3) / 8;
@@ -227,15 +249,15 @@ convertTrueColor_generic(RXImage * ximg, RImage * image,
 	}
 }
 
-static RXImage *image2TrueColor(RContext * ctx, RImage * image)
+static XImage *image2TrueColor(RContext * ctx, RImage * image)
 {
-	RXImage *ximg;
+	XImage *ximg;
 	unsigned short rmask, gmask, bmask;
 	unsigned short roffs, goffs, boffs;
 	unsigned short *rtable, *gtable, *btable;
 	int channels = (HAS_ALPHA(image) ? 4 : 3);
 
-	ximg = RCreateXImage(ctx, ctx->depth, image->width, image->height);
+	ximg = create_ximage(ctx, ctx->depth, image->width, image->height);
 	if (!ximg) {
 		return NULL;
 	}
@@ -254,7 +276,7 @@ static RXImage *image2TrueColor(RContext * ctx, RImage * image)
 
 	if (rtable == NULL || gtable == NULL || btable == NULL) {
 		RErrorCode = RERR_NOMEMORY;
-		RDestroyXImage(ctx, ximg);
+		XDestroyImage(ximg);
 		return NULL;
 	}
 
@@ -277,7 +299,7 @@ static RXImage *image2TrueColor(RContext * ctx, RImage * image)
 					g = ptr[1];
 					b = ptr[2];
 					pixel = (r << roffs) | (g << goffs) | (b << boffs);
-					XPutPixel(ximg->image, x, y, pixel);
+					XPutPixel(ximg, x, y, pixel);
 				}
 			}
 		} else {
@@ -288,7 +310,7 @@ static RXImage *image2TrueColor(RContext * ctx, RImage * image)
 					g = gtable[ptr[ofs++]];
 					b = btable[ptr[ofs++]];
 					pixel = (r << roffs) | (g << goffs) | (b << boffs);
-					XPutPixel(ximg->image, x, y, pixel);
+					XPutPixel(ximg, x, y, pixel);
 				}
 			}
 		}
@@ -313,7 +335,7 @@ static RXImage *image2TrueColor(RContext * ctx, RImage * image)
 				NFREE(err);
 				NFREE(nerr);
 				RErrorCode = RERR_NOMEMORY;
-				RDestroyXImage(ctx, ximg);
+				XDestroyImage(ximg);
 				return NULL;
 			}
 
@@ -331,13 +353,13 @@ static RXImage *image2TrueColor(RContext * ctx, RImage * image)
 	return ximg;
 }
 
-static RXImage *image2Bitmap(RContext * ctx, RImage * image, int threshold)
+static XImage *image2Bitmap(RContext * ctx, RImage * image, int threshold)
 {
-	RXImage *ximg;
+	XImage *ximg;
 	unsigned char *alpha;
 	int x, y;
 
-	ximg = RCreateXImage(ctx, 1, image->width, image->height);
+	ximg = create_ximage(ctx, 1, image->width, image->height);
 	if (!ximg) {
 		return NULL;
 	}
@@ -345,7 +367,7 @@ static RXImage *image2Bitmap(RContext * ctx, RImage * image, int threshold)
 
 	for (y = 0; y < image->height; y++) {
 		for (x = 0; x < image->width; x++) {
-			XPutPixel(ximg->image, x, y, (*alpha <= threshold ? 0 : 1));
+			XPutPixel(ximg, x, y, (*alpha <= threshold ? 0 : 1));
 			alpha += 4;
 		}
 	}
@@ -355,10 +377,7 @@ static RXImage *image2Bitmap(RContext * ctx, RImage * image, int threshold)
 
 int RConvertImage(RContext * context, RImage * image, Pixmap * pixmap)
 {
-	RXImage *ximg = NULL;
-#ifdef USE_XSHM
-	Pixmap tmp;
-#endif
+	XImage *ximg;
 
 	assert(context != NULL);
 	assert(image != NULL);
@@ -371,32 +390,8 @@ int RConvertImage(RContext * context, RImage * image, Pixmap * pixmap)
 
 	*pixmap = XCreatePixmap(context->dpy, context->drawable, image->width, image->height, context->depth);
 
-#ifdef USE_XSHM
-	if (context->flags.use_shared_pixmap && ximg->is_shared)
-		tmp = R_CreateXImageMappedPixmap(context, ximg);
-	else
-		tmp = None;
-	if (tmp) {
-		/*
-		 * We have to copy the shm Pixmap into a normal Pixmap because
-		 * otherwise, we would have to control when Pixmaps are freed so
-		 * that we can detach their shm segments. This is a problem if the
-		 * program crash, leaving stale shared memory segments in the
-		 * system (lots of them). But with some work, we can optimize
-		 * things and remove this XCopyArea. This will require
-		 * explicitly freeing all pixmaps when exiting or restarting
-		 * wmaker.
-		 */
-		XCopyArea(context->dpy, tmp, *pixmap, context->copy_gc, 0, 0, image->width, image->height, 0, 0);
-		XFreePixmap(context->dpy, tmp);
-	} else {
-		RPutXImage(context, *pixmap, context->copy_gc, ximg, 0, 0, 0, 0, image->width, image->height);
-	}
-#else				/* !USE_XSHM */
-	RPutXImage(context, *pixmap, context->copy_gc, ximg, 0, 0, 0, 0, image->width, image->height);
-#endif				/* !USE_XSHM */
-
-	RDestroyXImage(context, ximg);
+	put_ximage(context, *pixmap, context->copy_gc, ximg);
+	XDestroyImage(ximg);
 
 	return True;
 }
@@ -408,7 +403,7 @@ int RConvertImageMask(RContext * context, RImage * image, Pixmap * pixmap, Pixma
 {
 	GC gc;
 	XGCValues gcv;
-	RXImage *ximg = NULL;
+	XImage *ximg;
 
 	assert(context != NULL);
 	assert(image != NULL);
@@ -433,8 +428,8 @@ int RConvertImageMask(RContext * context, RImage * image, Pixmap * pixmap, Pixma
 	gcv.background = context->white;
 	gcv.graphics_exposures = False;
 	gc = XCreateGC(context->dpy, *mask, GCForeground | GCBackground | GCGraphicsExposures, &gcv);
-	RPutXImage(context, *mask, gc, ximg, 0, 0, 0, 0, image->width, image->height);
-	RDestroyXImage(context, ximg);
+	put_ximage(context, *mask, gc, ximg);
+	XDestroyImage(ximg);
 	XFreeGC(context->dpy, gc);
 
 	return True;
