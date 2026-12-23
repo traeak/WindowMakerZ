@@ -628,11 +628,10 @@ void wClientCheckProperty(WWindow * wwin, XPropertyEvent * event)
 		} else if (event->atom == w_global.atom.gnustep.wm_attr) {
 			GNUstepWMAttributes *attr;
 
-			PropGetGNUstepWMAttr(wwin->client_win, &attr);
-
-			wWindowUpdateGNUstepAttr(wwin, attr);
-
-			XFree(attr);
+			if (PropGetGNUstepWMAttr(wwin->client_win, &attr)) {
+				wWindowUpdateGNUstepAttr(wwin, attr);
+				free(attr);
+			}
 		} else {
 			wNETWMCheckClientHintChange(wwin, event);
 		}
