@@ -152,11 +152,7 @@ typedef struct _WScreen {
     /* shortcuts for the pixels of the above colors. just for convenience */
     WMPixel black_pixel;
     WMPixel white_pixel;
-    WMPixel light_pixel;
 
-    Pixmap stipple_bitmap;
-    Pixmap transp_stipple;	       /* for making holes in icon masks for
-                                        * transparent icon simulation */
     WMFont *title_font;		       /* default font for the titlebars */
     WMFont *menu_title_font;	       /* font for menu titlebars */
     WMFont *menu_entry_font;	       /* font for menu items */
@@ -212,8 +208,6 @@ typedef struct _WScreen {
     GC frame_gc;		       /* gc for resize/move frame (root) */
     GC line_gc;			       /* gc for drawing XORed lines (root) */
     GC copy_gc;			       /* gc for XCopyArea() */
-    GC draw_gc;			       /* gc for drawing misc things */
-    GC mono_gc;			       /* gc for 1 bit drawables */
 
     struct WPixmap *b_pixmaps[PRED_BPIXMAPS]; /* internal pixmaps for buttons*/
     struct WPixmap *menu_radio_indicator;/* left menu indicator */

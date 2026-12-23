@@ -40,8 +40,6 @@ static RImage * get_texture_image(WScreen *scr, const char *pixmap_file);
 WTexSolid *wTextureMakeSolid(WScreen * scr, XColor * color)
 {
 	WTexSolid *texture;
-	int gcm;
-	XGCValues gcv;
 
 	texture = wmalloc(sizeof(WTexture));
 
@@ -89,18 +87,6 @@ WTexSolid *wTextureMakeSolid(WScreen * scr, XColor * color)
 	XAllocColor(dpy, scr->w_colormap, &texture->dim);
 	XAllocColor(dpy, scr->w_colormap, &texture->dark);
 
-	gcm = GCForeground | GCBackground | GCGraphicsExposures;
-	gcv.graphics_exposures = False;
-
-	gcv.background = gcv.foreground = texture->light.pixel;
-	texture->light_gc = XCreateGC(dpy, scr->w_win, gcm, &gcv);
-
-	gcv.background = gcv.foreground = texture->dim.pixel;
-	texture->dim_gc = XCreateGC(dpy, scr->w_win, gcm, &gcv);
-
-	gcv.background = gcv.foreground = color->pixel;
-	texture->normal_gc = XCreateGC(dpy, scr->w_win, gcm, &gcv);
-
 	return texture;
 }
 
@@ -125,8 +111,6 @@ void wTextureDestroy(WScreen * scr, WTexture * texture)
 #define CANFREE(c) (c!=scr->black_pixel && c!=scr->white_pixel && c!=0)
 	switch (texture->any.type) {
 	case WTEX_SOLID:
-		XFreeGC(dpy, texture->solid.light_gc);
-		XFreeGC(dpy, texture->solid.dim_gc);
 		if (CANFREE(texture->solid.light.pixel))
 			colors[count++] = texture->solid.light.pixel;
 		if (CANFREE(texture->solid.dim.pixel))
@@ -168,7 +152,6 @@ void wTextureDestroy(WScreen * scr, WTexture * texture)
 		XSync(dpy, 0);
 		XSetErrorHandler(oldhandler);
 	}
-	XFreeGC(dpy, texture->any.gc);
 	wfree(texture);
 #undef CANFREE
 }
@@ -176,7 +159,6 @@ void wTextureDestroy(WScreen * scr, WTexture * texture)
 WTexGradient *wTextureMakeGradient(WScreen *scr, int style, const RColor *from, const RColor *to)
 {
 	WTexGradient *texture;
-	XGCValues gcv;
 
 	texture = wmalloc(sizeof(WTexture));
 	texture->type = style;
@@ -190,10 +172,6 @@ WTexGradient *wTextureMakeGradient(WScreen *scr, int style, const RColor *from, 
 	texture->normal.blue = (from->blue + to->blue) << 7;
 
 	XAllocColor(dpy, scr->w_colormap, &texture->normal);
-	gcv.background = gcv.foreground = texture->normal.pixel;
-	gcv.graphics_exposures = False;
-	texture->normal_gc = XCreateGC(dpy, scr->w_win, GCForeground | GCBackground | GCGraphicsExposures, &gcv);
-
 	return texture;
 }
 
@@ -201,7 +179,6 @@ WTexIGradient *wTextureMakeIGradient(WScreen *scr, int thickness1, const RColor 
 				     int thickness2, const RColor colors2[2])
 {
 	WTexIGradient *texture;
-	XGCValues gcv;
 	int i;
 
 	texture = wmalloc(sizeof(WTexture));
@@ -222,17 +199,12 @@ WTexIGradient *wTextureMakeIGradient(WScreen *scr, int thickness1, const RColor 
 		texture->normal.blue = (colors2[0].blue + colors2[1].blue) << 7;
 	}
 	XAllocColor(dpy, scr->w_colormap, &texture->normal);
-	gcv.background = gcv.foreground = texture->normal.pixel;
-	gcv.graphics_exposures = False;
-	texture->normal_gc = XCreateGC(dpy, scr->w_win, GCForeground | GCBackground | GCGraphicsExposures, &gcv);
-
 	return texture;
 }
 
 WTexMGradient *wTextureMakeMGradient(WScreen * scr, int style, RColor ** colors)
 {
 	WTexMGradient *texture;
-	XGCValues gcv;
 	int i;
 
 	texture = wmalloc(sizeof(WTexture));
@@ -250,17 +222,12 @@ WTexMGradient *wTextureMakeMGradient(WScreen * scr, int style, RColor ** colors)
 	texture->colors = colors;
 
 	XAllocColor(dpy, scr->w_colormap, &texture->normal);
-	gcv.background = gcv.foreground = texture->normal.pixel;
-	gcv.graphics_exposures = False;
-	texture->normal_gc = XCreateGC(dpy, scr->w_win, GCForeground | GCBackground | GCGraphicsExposures, &gcv);
-
 	return texture;
 }
 
 WTexPixmap *wTextureMakePixmap(WScreen *scr, int style, const char *pixmap_file, XColor *color)
 {
 	WTexPixmap *texture;
-	XGCValues gcv;
 	RImage *image;
 
 	image = get_texture_image(scr, pixmap_file);
@@ -274,10 +241,6 @@ WTexPixmap *wTextureMakePixmap(WScreen *scr, int style, const char *pixmap_file,
 	texture->normal = *color;
 
 	XAllocColor(dpy, scr->w_colormap, &texture->normal);
-	gcv.background = gcv.foreground = texture->normal.pixel;
-	gcv.graphics_exposures = False;
-	texture->normal_gc = XCreateGC(dpy, scr->w_win, GCForeground | GCBackground | GCGraphicsExposures, &gcv);
-
 	texture->pixmap = image;
 
 	return texture;
@@ -287,7 +250,6 @@ WTexTGradient *wTextureMakeTGradient(WScreen *scr, int style, const RColor *from
 				     const char *pixmap_file, int opacity)
 {
 	WTexTGradient *texture;
-	XGCValues gcv;
 	RImage *image;
 
 	image = get_texture_image(scr, pixmap_file);
@@ -307,10 +269,6 @@ WTexTGradient *wTextureMakeTGradient(WScreen *scr, int style, const RColor *from
 	texture->normal.blue = (from->blue + to->blue) << 7;
 
 	XAllocColor(dpy, scr->w_colormap, &texture->normal);
-	gcv.background = gcv.foreground = texture->normal.pixel;
-	gcv.graphics_exposures = False;
-	texture->normal_gc = XCreateGC(dpy, scr->w_win, GCForeground | GCBackground | GCGraphicsExposures, &gcv);
-
 	texture->pixmap = image;
 
 	return texture;

@@ -74,9 +74,6 @@
 #define REPLACE_WM_TIMEOUT 15
 #endif
 
-#define STIPPLE_WIDTH 2
-#define STIPPLE_HEIGHT 2
-static char STIPPLE_DATA[] = { 0x02, 0x01 };
 
 static int CantManageScreen = 0;
 
@@ -264,8 +261,6 @@ static void allocGCs(WScreen * scr)
 	XColor color;
 	int gcm;
 
-	scr->stipple_bitmap = XCreateBitmapFromData(dpy, scr->w_win, STIPPLE_DATA, STIPPLE_WIDTH, STIPPLE_HEIGHT);
-
 	scr->menu_title_color[0] = WMRetainColor(scr->white);
 
 	/* don't retain scr->black here because we may alter its alpha */
@@ -314,16 +309,6 @@ static void allocGCs(WScreen * scr)
 	gcv.background = scr->black_pixel;
 	gcv.graphics_exposures = False;
 	scr->copy_gc = XCreateGC(dpy, scr->w_win, GCForeground | GCBackground | GCGraphicsExposures, &gcv);
-
-	/* misc drawing GC */
-	gcv.graphics_exposures = False;
-	gcm = GCGraphicsExposures;
-	scr->draw_gc = XCreateGC(dpy, scr->w_win, gcm, &gcv);
-
-	assert(scr->stipple_bitmap != None);
-
-	/* mono GC */
-	scr->mono_gc = XCreateGC(dpy, scr->stipple_bitmap, gcm, &gcv);
 }
 
 static void createPixmaps(WScreen * scr)
@@ -595,7 +580,6 @@ WScreen *wScreenInit(int screen_number)
 
 	scr->black_pixel = WMColorPixel(scr->black);	/*scr->rcontext->black; */
 	scr->white_pixel = WMColorPixel(scr->white);	/*scr->rcontext->white; */
-	scr->light_pixel = WMColorPixel(scr->gray);
 
 	/* create GCs with default values */
 	allocGCs(scr);
