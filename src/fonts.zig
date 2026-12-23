@@ -13,6 +13,25 @@ pub fn get(font: ?*c.WMFont) *render.Font {
     return byName(std.mem.span(@as([*:0]const u8, c.WMGetFontName(font))));
 }
 
+pub const Weight = enum { normal, bold };
+
+/// Size 0 is the usual one.
+pub fn system(screen: *c.WScreen, weight: Weight, size: c_int) *render.Font {
+    const font = switch (weight) {
+        .normal => c.WMSystemFontOfSize(screen.wmscreen, size),
+        .bold => c.WMBoldSystemFontOfSize(screen.wmscreen, size),
+    };
+    defer c.WMReleaseFont(font);
+    return get(font);
+}
+
+/// The usual one if there is none like that.
+pub fn named(screen: *c.WScreen, name: [*:0]const u8) *render.Font {
+    const font = c.WMCreateFont(screen.wmscreen, name) orelse return system(screen, .normal, 0);
+    defer c.WMReleaseFont(font);
+    return get(font);
+}
+
 fn byName(name: [:0]const u8) *render.Font {
     if (opened.get(name)) |font| return font;
     if (opened.count() == 0) render.setFontSettings(settings());

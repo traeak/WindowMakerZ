@@ -4,47 +4,13 @@ const common = @import("common.zig");
 const commandline = @import("commandline.zig");
 const c = common.c;
 const tr = common.tr;
-const DialogWindow = @import("dialogwindow.zig").DialogWindow;
+const dialogwindow = @import("dialogwindow.zig");
+const DialogWindow = dialogwindow.DialogWindow;
+const Scale = dialogwindow.Scale;
 const fonts = @import("fonts.zig");
 const paint = @import("paint.zig");
 const render = @import("render");
 const ui = @import("ui");
-
-/// Sizes grow with the font of the system.
-const Scale = struct {
-    width: c_int,
-    height: c_int,
-
-    fn of(screen: *c.WScreen) Scale {
-        var scale: Scale = undefined;
-        c.WMGetScaleBaseFromSystemFont(screen.wmscreen, &scale.width, &scale.height);
-        return scale;
-    }
-
-    fn x(scale: Scale, value: i32) i32 {
-        return scaled(value, 177, scale.width);
-    }
-
-    fn y(scale: Scale, value: i32) i32 {
-        return scaled(value, 15, scale.height);
-    }
-
-    fn scaled(value: i32, base: f64, now: c_int) i32 {
-        return @trunc(@as(f64, @floatFromInt(value)) / base * @as(f64, @floatFromInt(now)) + 0.5);
-    }
-};
-
-const Weight = enum { normal, bold };
-
-/// Size 0 is the usual one.
-fn systemFont(screen: *c.WScreen, weight: Weight, size: c_int) *render.Font {
-    const font = switch (weight) {
-        .normal => c.WMSystemFontOfSize(screen.wmscreen, size),
-        .bold => c.WMBoldSystemFontOfSize(screen.wmscreen, size),
-    };
-    defer c.WMReleaseFont(font);
-    return fonts.get(font);
-}
 
 /// A question with up to three buttons.
 const Alert = struct {
@@ -55,7 +21,7 @@ const Alert = struct {
 
     fn init(alert: *Alert, screen: *c.WScreen, title: [*c]const u8, message: [*c]const u8, names: [3][*c]const u8) error{OutOfMemory}!void {
         const scale: Scale = .of(screen);
-        const font = systemFont(screen, .normal, 0);
+        const font = fonts.system(screen, .normal, 0);
         const margin = scale.y(5);
         const top_h = 64 + 2 * margin;
         const bottom_h = scale.y(44);
@@ -73,7 +39,7 @@ const Alert = struct {
         const title_x = edge + 64 + 10;
         if (title != null) _ = try panel.addLabel(
             .{ .x = title_x, .y = edge, .w = w - edge - title_x, .h = inner_h },
-            .{ .text = paint.textOf(title), .font = systemFont(screen, .bold, 24) },
+            .{ .text = paint.textOf(title), .font = fonts.system(screen, .bold, 24) },
         );
         const line_y = top_h + margin;
         _ = try panel.addLine(.{ .x = 0, .y = line_y, .w = w, .h = 2 }, .groove);
@@ -145,7 +111,7 @@ export fn wExitDialog(screen: *c.WScreen, title: [*c]const u8, message: [*c]cons
         .{
             .kind = .@"switch",
             .text = paint.textOf(tr("Save workspace state")),
-            .font = systemFont(screen, .normal, 0),
+            .font = fonts.system(screen, .normal, 0),
             .selected = c.wPreferences.save_session_on_exit != 0,
         },
         .init(&alert, toggleSaveSession),
@@ -170,14 +136,14 @@ const Input = struct {
 
     fn init(input: *Input, screen: *c.WScreen, title: [*c]const u8, message: [*c]const u8, text: [*c]const u8) error{OutOfMemory}!void {
         const scale: Scale = .of(screen);
-        const font = systemFont(screen, .normal, 0);
+        const font = fonts.system(screen, .normal, 0);
         input.* = .{ .dialog = undefined, .field = undefined, .ok = undefined };
         input.dialog.init(screen, scale.x(320), scale.y(160));
         const panel = &input.dialog.panel;
         const x = scale.x(20);
         const w = scale.x(320) - 2 * x;
         if (title != null) {
-            const large = systemFont(screen, .bold, scale.y(24));
+            const large = fonts.system(screen, .bold, scale.y(24));
             _ = try panel.addLabel(.{ .x = x, .y = scale.y(16), .w = w, .h = large.height + scale.y(4) }, .{ .text = paint.textOf(title), .font = large });
         }
         if (message != null) _ = try panel.addLabel(

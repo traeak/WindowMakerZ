@@ -84,7 +84,7 @@ pub const Widget = struct {
     action: ?Action = null,
     key_filter: ?KeyFilter = null,
 
-    const Kind = union(enum) { label: Label, button: Button, line: Relief, field: Field };
+    const Kind = union(enum) { label: Label, button: Button, line: Relief, bar: render.Color, field: Field };
 
     pub fn setEnabled(widget: *Widget, enabled: bool) void {
         widget.enabled = enabled;
@@ -124,6 +124,7 @@ pub const Widget = struct {
             .label => |label| label.paint(canvas, widget.place),
             .button => |button| button.paint(canvas, widget.place, widget.enabled),
             .line => |relief| draw.drawRelief(canvas, widget.place, relief),
+            .bar => |color| canvas.fill(widget.place, color),
             .field => |*field| field.paint(canvas, widget.place),
         }
         widget.panel.damage(widget.place);
@@ -267,6 +268,10 @@ pub const Panel = struct {
         return panel.add(place, .{ .line = relief });
     }
 
+    pub fn addBar(panel: *Panel, place: Rect, color: render.Color) error{OutOfMemory}!*Widget {
+        return panel.add(place, .{ .bar = color });
+    }
+
     /// The first one that can be changed gets the keys.
     pub fn addField(panel: *Panel, place: Rect, font: *Font, text: []const u8, editable: bool) error{OutOfMemory}!*Widget {
         const widget = try panel.add(place, .{ .field = .{ .font = font, .editable = editable } });
@@ -351,7 +356,7 @@ pub const Panel = struct {
                         field.click(widget.place, point.x, point.clicks);
                         widget.paint();
                     },
-                    .label, .line => return,
+                    .label, .line, .bar => return,
                 }
                 panel.held = widget;
             },
@@ -361,7 +366,7 @@ pub const Panel = struct {
                     field.drag(widget.place, point.x);
                     widget.paint();
                 },
-                .label, .line => unreachable,
+                .label, .line, .bar => unreachable,
             },
             .release => {
                 const widget = panel.held orelse return;

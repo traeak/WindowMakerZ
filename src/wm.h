@@ -1,6 +1,11 @@
 /* The headers of the window manager, as the Zig code sees them. */
 #include "config.h"
 #include "wconfig.h"
+#include <stdio.h>
+#include <time.h>
+#ifdef HAVE_MALLINFO2
+#include <malloc.h>
+#endif
 #include <X11/Xatom.h>
 #include <X11/keysym.h>
 #include <X11/extensions/Xrender.h>
@@ -32,3 +37,4 @@
 #include "keytree.h"
 #include "main.h"
 #include "shutdown.h"
+#include "stacking.h"

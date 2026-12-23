@@ -16,6 +16,30 @@ var windows: std.ArrayList(*DialogWindow) = .empty;
 /// While it is there, the others do not get anything.
 var modal: ?*DialogWindow = null;
 
+/// Sizes grow with the font of the system.
+pub const Scale = struct {
+    width: c_int,
+    height: c_int,
+
+    pub fn of(screen: *c.WScreen) Scale {
+        var scale: Scale = undefined;
+        c.WMGetScaleBaseFromSystemFont(screen.wmscreen, &scale.width, &scale.height);
+        return scale;
+    }
+
+    pub fn x(scale: Scale, value: i32) i32 {
+        return scaled(value, 177, scale.width);
+    }
+
+    pub fn y(scale: Scale, value: i32) i32 {
+        return scaled(value, 15, scale.height);
+    }
+
+    fn scaled(value: i32, base: f64, now: c_int) i32 {
+        return @trunc(@as(f64, @floatFromInt(value)) / base * @as(f64, @floatFromInt(now)) + 0.5);
+    }
+};
+
 const events = c.KeyPressMask | c.ButtonPressMask | c.ButtonReleaseMask | c.PointerMotionMask | c.FocusChangeMask;
 
 pub const DialogWindow = struct {
@@ -29,7 +53,12 @@ pub const DialogWindow = struct {
     pointer: Pointer = .normal,
     last_press: struct { time: c.Time = 0, x: i32 = 0, y: i32 = 0, clicks: u32 = 0 } = .{},
 
+    /// What the button for it in the title bar does.
+    on_close: ?Close = null,
+
     const Pointer = enum { normal, text, hidden };
+
+    const Close = struct { context: *anyopaque, call: *const fn (context: *anyopaque) void };
 
     pub fn init(dialog: *DialogWindow, screen: *c.WScreen, w: i32, h: i32) void {
         dialog.* = .{ .screen = screen, .panel = undefined };
@@ -61,6 +90,38 @@ pub const DialogWindow = struct {
         c.wWindowMap(managed);
         // It could not have the focus before
         c.wSetFocusTo(screen, managed);
+    }
+
+    /// Of a dialog that is visible. The function may destroy it.
+    pub fn setClose(dialog: *DialogWindow, context: anytype, comptime function: fn (@TypeOf(context)) void) void {
+        dialog.on_close = .{ .context = @ptrCast(context), .call = struct {
+            fn call(data: *anyopaque) void {
+                function(@ptrCast(@alignCast(data)));
+            }
+        }.call };
+        const managed = dialog.managed.?;
+        managed.user_flags.no_closable = false;
+        managed.defined_user_flags.no_closable = true;
+        managed.user_flags.no_close_button = false;
+        managed.defined_user_flags.no_close_button = true;
+        if (@hasDecl(c, "XKB_BUTTON_HINT")) c.wFrameWindowHideButton(managed.frame, c.WFF_LANGUAGE_BUTTON);
+        c.wWindowUpdateButtonImages(managed);
+        c.wFrameWindowShowButton(managed.frame, c.WFF_RIGHT_BUTTON);
+        managed.frame.*.on_click_right = clickClose;
+    }
+
+    fn clickClose(_: ?*c.WCoreWindow, data: ?*anyopaque, _: ?*c.XEvent) callconv(.c) void {
+        for (windows.items) |dialog| if (@as(?*anyopaque, @ptrCast(dialog.managed)) == data) {
+            if (dialog.on_close) |close| close.call(close.context);
+            return;
+        };
+    }
+
+    /// Brings one that is visible to the front.
+    pub fn raise(dialog: *DialogWindow) void {
+        const managed = dialog.managed orelse return;
+        c.wRaiseFrame(managed.frame.*.core);
+        c.wSetFocusTo(dialog.screen, managed);
     }
 
     pub fn hide(dialog: *DialogWindow) void {

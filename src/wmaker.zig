@@ -4,6 +4,7 @@
 pub extern fn main(argc: c_int, argv: [*:null]?[*:0]u8) c_int;
 
 comptime {
+    _ = @import("aboutpanels.zig");
     _ = @import("balloonpaint.zig");
     _ = @import("dialogs.zig");
     _ = @import("dialogwindow.zig");
