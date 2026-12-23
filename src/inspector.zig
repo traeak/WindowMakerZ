@@ -675,7 +675,7 @@ const Inspector = struct {
         const has_no_keys = common.hasAttribute(window, "no_bind_keys");
         if (has_no_keys != had_no_keys) {
             if (has_no_keys)
-                _ = c.XUngrabKey(c.dpy, c.AnyKey, c.AnyModifier, frame.*.core.*.window)
+                c.wUngrabKeys(frame.*.core.*.window)
             else
                 c.wWindowSetKeyGrabs(window);
         }

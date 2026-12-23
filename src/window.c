@@ -2516,20 +2516,7 @@ void wWindowSetKeyGrabs(WWindow * wwin)
 		if (i == WKBD_KEYCHAIN_CANCEL)
 			continue;
 
-		if (key->modifier != AnyModifier) {
-			XGrabKey(dpy, key->keycode, key->modifier | LockMask,
-				 wwin->frame->core->window, True, GrabModeAsync, GrabModeAsync);
-#ifdef NUMLOCK_HACK
-			/* Also grab all modifier combinations possible that include,
-			 * LockMask, ScrollLockMask and NumLockMask, so that keygrabs
-			 * work even if the NumLock/ScrollLock key is on.
-			 */
-			wHackedGrabKey(key->keycode, key->modifier,
-				       wwin->frame->core->window, True, GrabModeAsync, GrabModeAsync);
-#endif
-		}
-		XGrabKey(dpy, key->keycode, key->modifier,
-			 wwin->frame->core->window, True, GrabModeAsync, GrabModeAsync);
+		wGrabKey(wwin->frame->core->window, key->keycode, key->modifier);
 	}
 
 	wRootMenuBindShortcuts(wwin->frame->core->window);
@@ -2545,32 +2532,22 @@ void wWindowResetMouseGrabs(WWindow * wwin)
 	 * of the button itself. Must figure a way to fix that.
 	 */
 
-	XUngrabButton(dpy, AnyButton, AnyModifier, wwin->client_win);
+	wUngrabButtons(wwin->client_win);
 
 	if (!WFLAGP(wwin, no_bind_mouse)) {
 		/* grabs for Meta+drag */
-		wHackedGrabButton(AnyButton, MOD_MASK, wwin->client_win,
-				  True, ButtonPressMask | ButtonReleaseMask,
-				  GrabModeSync, GrabModeAsync, None, None);
+		wGrabButton(wwin->client_win, AnyButton, MOD_MASK, ButtonPressMask | ButtonReleaseMask, WCUR_NORMAL);
 
 		/* for CTRL+Wheel to Scroll Horiz, we have to grab CTRL as well
 		 * but we only grab it for Button4 and Button 5 since a lot of apps
 		 * use CTRL+Button1-3 for app related functionality
 		 */
 		if (wPreferences.resize_increment > 0) {
-			wHackedGrabButton(Button4, ControlMask, wwin->client_win,
-							  True, ButtonPressMask | ButtonReleaseMask,
-							  GrabModeSync, GrabModeAsync, None, None);
-			wHackedGrabButton(Button5, ControlMask, wwin->client_win,
-							  True, ButtonPressMask | ButtonReleaseMask,
-							  GrabModeSync, GrabModeAsync, None, None);
+			wGrabButton(wwin->client_win, Button4, ControlMask, ButtonPressMask | ButtonReleaseMask, WCUR_NORMAL);
+			wGrabButton(wwin->client_win, Button5, ControlMask, ButtonPressMask | ButtonReleaseMask, WCUR_NORMAL);
 
-			wHackedGrabButton(Button4, MOD_MASK | ControlMask, wwin->client_win,
-							  True, ButtonPressMask | ButtonReleaseMask,
-							  GrabModeSync, GrabModeAsync, None, None);
-			wHackedGrabButton(Button5, MOD_MASK | ControlMask, wwin->client_win,
-							  True, ButtonPressMask | ButtonReleaseMask,
-							  GrabModeSync, GrabModeAsync, None, None);
+			wGrabButton(wwin->client_win, Button4, MOD_MASK | ControlMask, ButtonPressMask | ButtonReleaseMask, WCUR_NORMAL);
+			wGrabButton(wwin->client_win, Button5, MOD_MASK | ControlMask, ButtonPressMask | ButtonReleaseMask, WCUR_NORMAL);
 		}
 	}
 
@@ -2578,8 +2555,7 @@ void wWindowResetMouseGrabs(WWindow * wwin)
 	    && !wwin->flags.is_gnustep) {
 		/* the passive grabs to focus the window */
 		/* if (wPreferences.focus_mode == WKF_CLICK) */
-		XGrabButton(dpy, AnyButton, AnyModifier, wwin->client_win,
-			    True, ButtonPressMask | ButtonReleaseMask, GrabModeSync, GrabModeAsync, None, None);
+		wGrabButton(wwin->client_win, AnyButton, AnyModifier, ButtonPressMask | ButtonReleaseMask, WCUR_NORMAL);
 	}
 	XFlush(dpy);
 }

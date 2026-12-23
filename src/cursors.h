@@ -32,6 +32,5 @@ Bool wReadCursor(const char *image_file, const char *mask_file, WCursor *cursor)
 
 void wUseCursor(const WScreen *scr, w_cursor which, WCursor cursor);
 void wShowCursor(Window window, w_cursor which);
-WCursor wCursorOf(w_cursor which);
 
 #endif

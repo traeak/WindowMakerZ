@@ -51,7 +51,6 @@
 #include "window.h"
 #include "framewin.h"
 #include "dialog.h"
-#include "xutil.h"
 #include "xmodifier.h"
 #include "main.h"
 #include "event.h"

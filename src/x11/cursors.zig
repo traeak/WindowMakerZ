@@ -142,6 +142,6 @@ export fn wShowCursor(window: c.Window, which: c.w_cursor) void {
 }
 
 /// For calls of X.
-pub export fn wCursorOf(which: c.w_cursor) c.WCursor {
+pub fn wCursorOf(which: c.w_cursor) c.WCursor {
     return cursors[which];
 }

@@ -69,17 +69,10 @@
 
 #include "defaults.h"
 
-#define EVENT_MASK (LeaveWindowMask|EnterWindowMask|PropertyChangeMask\
-    |SubstructureNotifyMask|PointerMotionMask \
-    |SubstructureRedirectMask|ButtonPressMask|ButtonReleaseMask\
-    |KeyPressMask|KeyReleaseMask)
-
 #ifdef USE_ICCCM_WMREPLACE
 #define REPLACE_WM_TIMEOUT 15
 #endif
 
-
-static int CantManageScreen = 0;
 
 static WMPropList *dApplications = NULL;
 static WMPropList *dWorkspace;
@@ -205,30 +198,6 @@ static Bool replace_existing_wm(WScreen *scr)
 
 /*
  *----------------------------------------------------------------------
- * alreadyRunningError--
- * 	X error handler used to catch errors when trying to do
- * XSelectInput() on the root window. These errors probably mean that
- * there already is some other window manager running.
- *
- * Returns:
- * 	Nothing, unless something really evil happens...
- *
- * Side effects:
- * 	CantManageScreen is set to 1;
- *----------------------------------------------------------------------
- */
-static int alreadyRunningError(Display * dpy, XErrorEvent * error)
-{
-	/* Parameter not used, but tell the compiler that it is ok */
-	(void) dpy;
-	(void) error;
-
-	CantManageScreen = 1;
-	return -1;
-}
-
-/*
- *----------------------------------------------------------------------
  * allocButtonPixmaps--
  * 	Allocate pixmaps used on window operation buttons (those in the
  * titlebar). The pixmaps are linked to the program. If XPM is supported
@@ -340,8 +309,6 @@ WScreen *wScreenInit(int screen_number)
 {
 	WScreen *scr;
 	XIconSize icon_size[1];
-	long event_mask;
-	XErrorHandler oldHandler;
 	int i;
 
 	scr = wmalloc(sizeof(WScreen));
@@ -375,8 +342,8 @@ WScreen *wScreenInit(int screen_number)
 
 	scr->fakeGroupLeaders = WMCreateArray(16);
 
-	CantManageScreen = 0;
-	oldHandler = XSetErrorHandler(alreadyRunningError);
+	/* there may be another window manager already */
+	wExpectErrors();
 
 	/* Do we need to replace an existing window manager? */
 	if (!replace_existing_wm(scr)) {
@@ -385,31 +352,9 @@ WScreen *wScreenInit(int screen_number)
 		return NULL;
 	}
 
-	event_mask = EVENT_MASK;
-	XSelectInput(dpy, scr->root_win, event_mask);
+	wListenToRoot(scr);
 
-#ifdef KEEP_XKB_LOCK_STATUS
-	if (w_global.xext.xkb.supported)
-		XkbSelectEvents(dpy, XkbUseCoreKbd,
-						XkbIndicatorStateNotifyMask | XkbStateNotifyMask | XkbNewKeyboardNotifyMask,
-						XkbIndicatorStateNotifyMask | XkbStateNotifyMask | XkbNewKeyboardNotifyMask);
-#else
-	if (w_global.xext.xkb.supported)
-		XkbSelectEvents(dpy, XkbUseCoreKbd, XkbNewKeyboardNotifyMask, XkbNewKeyboardNotifyMask);
-#endif				/* KEEP_XKB_LOCK_STATUS */
-
-#ifdef USE_RANDR
-	if (w_global.xext.randr.supported)
-		XRRSelectInput(dpy, scr->root_win,
-		               RRScreenChangeNotifyMask |
-		               RRCrtcChangeNotifyMask   |
-		               RROutputChangeNotifyMask);
-#endif
-
-	XSync(dpy, False);
-	XSetErrorHandler(oldHandler);
-
-	if (CantManageScreen) {
+	if (wHaveErrors()) {
 		wfree(scr);
 		return NULL;
 	}

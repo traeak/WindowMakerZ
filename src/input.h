@@ -45,4 +45,25 @@ Bool wQueryPointer(const WScreen *scr, Window *child, int *x, int *y, unsigned *
 void wWarpPointer(const WScreen *scr, int x, int y);
 void wWarpPointerBy(int x, int y);
 
+/* These also work while CapsLock, NumLock or ScrollLock is on */
+unsigned wFindLockModifiers(void);
+void wGrabKey(Window window, int keycode, unsigned modifiers);
+void wUngrabKeys(Window window);
+void wGrabButton(Window window, unsigned button, unsigned modifiers, unsigned events, w_cursor cursor);
+void wUngrabButtons(Window window);
+
+/* After a click that was grabbed with wGrabButton() */
+void wReleasePointer(void);
+void wReleasePointerForOneClick(void);
+void wPassClickOn(void);
+void wReleaseKeyboard(void);
+
+void wListenToRoot(const WScreen *scr);
+
+/* See x11/errors.zig */
+void wHandleLostServer(void);
+void wReportErrors(void);
+void wExpectErrors(void);
+Bool wHaveErrors(void);
+
 #endif  /* WMINPUT_H */

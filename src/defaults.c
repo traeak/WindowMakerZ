@@ -64,6 +64,7 @@
 #include "misc.h"
 #include "winmenu.h"
 #include "rootmenu.h"
+#include "input.h"
 
 typedef struct _WDefaultEntry  WDefaultEntry;
 typedef int (WDECallbackConvert) (WScreen *scr, WDefaultEntry *entry, WMPropList *plvalue, void *addr, void **tdata);
@@ -3196,7 +3197,7 @@ static int setKeyGrab(WScreen * scr, WDefaultEntry * entry, void *tdata, void *e
 	wwin = scr->focused_window;
 
 	while (wwin != NULL) {
-		XUngrabKey(dpy, AnyKey, AnyModifier, wwin->frame->core->window);
+		wUngrabKeys(wwin->frame->core->window);
 
 		if (!WFLAGP(wwin, no_bind_keys)) {
 			wWindowSetKeyGrabs(wwin);

@@ -552,7 +552,7 @@ static int keyboardMenu(WMenu * menu)
 	move_menus(menu, new_x, new_y);
 
 	while (!done && menu->flags.mapped) {
-		XAllowEvents(dpy, AsyncKeyboard, CurrentTime);
+		wReleaseKeyboard();
 		wWaitForEvent(ExposureMask | ButtonMotionMask | ButtonPressMask
 			    | ButtonReleaseMask | KeyPressMask | KeyReleaseMask | SubstructureNotifyMask, &event);
 
@@ -1477,7 +1477,7 @@ static void menuMouseDown(WObjDescriptor * desc, XEvent * event)
 	while (!done) {
 		int x, y;
 
-		XAllowEvents(dpy, AsyncPointer | SyncPointer, CurrentTime);
+		wReleasePointerForOneClick();
 
 		wWaitForEvent(ExposureMask | ButtonMotionMask | ButtonReleaseMask | ButtonPressMask, &ev);
 		switch (ev.type) {

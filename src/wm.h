@@ -11,8 +11,12 @@
 #include <X11/Xatom.h>
 #include <X11/Xlib-xcb.h>
 #include <X11/keysym.h>
+#include <X11/XKBlib.h>
 #include <X11/cursorfont.h>
 #include <X11/extensions/Xrender.h>
+#ifdef USE_RANDR
+#include <X11/extensions/Xrandr.h>
+#endif
 #ifdef USE_XSHAPE
 #include <X11/extensions/shape.h>
 #endif

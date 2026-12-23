@@ -606,13 +606,13 @@ static void handleButtonPress(XEvent * event)
 		XSync(dpy, 0);
 
 		if (event->xbutton.state & ( MOD_MASK | ControlMask )) {
-			XAllowEvents(dpy, AsyncPointer, CurrentTime);
+			wReleasePointer();
 		} else {
 			/*      if (wPreferences.focus_mode == WKF_CLICK) { */
 			if (wPreferences.ignore_focus_click) {
-				XAllowEvents(dpy, AsyncPointer, CurrentTime);
+				wReleasePointer();
 			}
-			XAllowEvents(dpy, ReplayPointer, CurrentTime);
+			wPassClickOn();
 			/*      } */
 		}
 		XSync(dpy, 0);
@@ -620,7 +620,7 @@ static void handleButtonPress(XEvent * event)
 		   || desc->parent_type == WCLASS_MINIWINDOW || desc->parent_type == WCLASS_DOCK_ICON) {
 		if (event->xbutton.state & MOD_MASK) {
 			XSync(dpy, 0);
-			XAllowEvents(dpy, AsyncPointer, CurrentTime);
+			wReleasePointer();
 			XSync(dpy, 0);
 		}
 	}

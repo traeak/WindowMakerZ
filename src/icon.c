@@ -630,9 +630,7 @@ static void set_dockapp_in_icon(WIcon *icon)
 
 	/* Needed to move the icon clicking on the application part */
 	if (wIconWindowWantsClicks(icon))
-		wHackedGrabButton(Button1, MOD_MASK, icon->core->window, True,
-				  ButtonPressMask, GrabModeSync, GrabModeAsync,
-				  None, wCursorOf(WCUR_ARROW));
+		wGrabButton(icon->core->window, Button1, MOD_MASK, ButtonPressMask, WCUR_ARROW);
 }
 
 /* Get the RImage from the XWindow wm_hints */

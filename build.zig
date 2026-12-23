@@ -522,7 +522,6 @@ const wmaker_sources = [_][]const u8{
     "texture.c",
     "usermenu.c",
     "xinerama.c",
-    "xutil.c",
     "wdefaults.c",
     "window.c",
     "winmenu.c",

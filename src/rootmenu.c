@@ -58,6 +58,7 @@
 #include "rootmenu.h"
 #include "startup.h"
 #include "switchmenu.h"
+#include "input.h"
 
 #include <WINGs/WUtil.h>
 
@@ -370,14 +371,7 @@ void wRootMenuBindShortcuts(Window window)
 
 	ptr = shortcutList;
 	while (ptr) {
-		if (ptr->modifier != AnyModifier) {
-			XGrabKey(dpy, ptr->keycode, ptr->modifier | LockMask,
-				 window, True, GrabModeAsync, GrabModeAsync);
-#ifdef NUMLOCK_HACK
-			wHackedGrabKey(ptr->keycode, ptr->modifier, window, True, GrabModeAsync, GrabModeAsync);
-#endif
-		}
-		XGrabKey(dpy, ptr->keycode, ptr->modifier, window, True, GrabModeAsync, GrabModeAsync);
+		wGrabKey(window, ptr->keycode, ptr->modifier);
 		ptr = ptr->next;
 	}
 }
@@ -389,7 +383,7 @@ static void rebindKeygrabs(WScreen * scr)
 	wwin = scr->focused_window;
 
 	while (wwin != NULL) {
-		XUngrabKey(dpy, AnyKey, AnyModifier, wwin->frame->core->window);
+		wUngrabKeys(wwin->frame->core->window);
 
 		if (!WFLAGP(wwin, no_bind_keys)) {
 			wWindowSetKeyGrabs(wwin);

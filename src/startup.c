@@ -64,167 +64,10 @@
 #include "xdnd.h"
 #endif
 
-#include "xutil.h"
 
 /***** Local *****/
 static WScreen **wScreen = NULL;
-static unsigned int _NumLockMask = 0;
-static unsigned int _ScrollLockMask = 0;
 static void manageAllWindows(WScreen * scr, int crashed);
-
-static int catchXError(Display * dpy, XErrorEvent * error)
-{
-	char buffer[MAXLINE];
-
-	/* ignore some errors */
-	if (error->resourceid != None
-	    && ((error->error_code == BadDrawable && error->request_code == X_GetGeometry)
-		|| (error->error_code == BadMatch && (error->request_code == X_SetInputFocus))
-		|| (error->error_code == BadWindow)
-		/*
-		   && (error->request_code == X_GetWindowAttributes
-		   || error->request_code == X_SetInputFocus
-		   || error->request_code == X_ChangeWindowAttributes
-		   || error->request_code == X_GetProperty
-		   || error->request_code == X_ChangeProperty
-		   || error->request_code == X_QueryTree
-		   || error->request_code == X_GrabButton
-		   || error->request_code == X_UngrabButton
-		   || error->request_code == X_SendEvent
-		   || error->request_code == X_ConfigureWindow))
-		 */
-		|| (error->request_code == X_InstallColormap))) {
-		return 0;
-	}
-	FormatXError(dpy, error, buffer, MAXLINE);
-	wwarning(_("internal X error: %s"), buffer);
-	return -1;
-}
-
-/*
- *----------------------------------------------------------------------
- * handleXIO-
- * 	Handle X shutdowns and other stuff.
- *----------------------------------------------------------------------
- */
-static int handleXIO(Display * xio_dpy)
-{
-	/* Parameter not used, but tell the compiler that it is ok */
-	(void) xio_dpy;
-
-	dpy = NULL;
-	Exit(0);
-	return 0;
-}
-
-static void getOffendingModifiers(void)
-{
-	int i;
-	XModifierKeymap *modmap;
-	KeyCode nlock, slock;
-	static int mask_table[8] = {
-		ShiftMask, LockMask, ControlMask, Mod1Mask,
-		Mod2Mask, Mod3Mask, Mod4Mask, Mod5Mask
-	};
-
-	nlock = XKeysymToKeycode(dpy, XK_Num_Lock);
-	slock = XKeysymToKeycode(dpy, XK_Scroll_Lock);
-
-	/*
-	 * Find out the masks for the NumLock and ScrollLock modifiers,
-	 * so that we can bind the grabs for when they are enabled too.
-	 */
-	modmap = XGetModifierMapping(dpy);
-
-	if (modmap != NULL && modmap->max_keypermod > 0) {
-		for (i = 0; i < 8 * modmap->max_keypermod; i++) {
-			if (modmap->modifiermap[i] == nlock && nlock != 0)
-				_NumLockMask = mask_table[i / modmap->max_keypermod];
-			else if (modmap->modifiermap[i] == slock && slock != 0)
-				_ScrollLockMask = mask_table[i / modmap->max_keypermod];
-		}
-	}
-
-	if (modmap)
-		XFreeModifiermap(modmap);
-}
-
-#ifdef NUMLOCK_HACK
-void
-wHackedGrabKey(int keycode, unsigned int modifiers,
-	       Window grab_window, Bool owner_events, int pointer_mode, int keyboard_mode)
-{
-	if (modifiers == AnyModifier)
-		return;
-
-	/* grab all combinations of the modifier with CapsLock, NumLock and
-	 * ScrollLock. How much memory/CPU does such a monstrosity consume
-	 * in the server?
-	 */
-	if (_NumLockMask)
-		XGrabKey(dpy, keycode, modifiers | _NumLockMask,
-			 grab_window, owner_events, pointer_mode, keyboard_mode);
-	if (_ScrollLockMask)
-		XGrabKey(dpy, keycode, modifiers | _ScrollLockMask,
-			 grab_window, owner_events, pointer_mode, keyboard_mode);
-	if (_NumLockMask && _ScrollLockMask)
-		XGrabKey(dpy, keycode, modifiers | _NumLockMask | _ScrollLockMask,
-			 grab_window, owner_events, pointer_mode, keyboard_mode);
-	if (_NumLockMask)
-		XGrabKey(dpy, keycode, modifiers | _NumLockMask | LockMask,
-			 grab_window, owner_events, pointer_mode, keyboard_mode);
-	if (_ScrollLockMask)
-		XGrabKey(dpy, keycode, modifiers | _ScrollLockMask | LockMask,
-			 grab_window, owner_events, pointer_mode, keyboard_mode);
-	if (_NumLockMask && _ScrollLockMask)
-		XGrabKey(dpy, keycode, modifiers | _NumLockMask | _ScrollLockMask | LockMask,
-			 grab_window, owner_events, pointer_mode, keyboard_mode);
-	/* phew, I guess that's all, right? */
-}
-#endif
-
-void
-wHackedGrabButton(unsigned int button, unsigned int modifiers,
-		  Window grab_window, Bool owner_events,
-		  unsigned int event_mask, int pointer_mode, int keyboard_mode, Window confine_to, Cursor cursor)
-{
-	XGrabButton(dpy, button, modifiers, grab_window, owner_events,
-		    event_mask, pointer_mode, keyboard_mode, confine_to, cursor);
-
-	if (modifiers == AnyModifier)
-		return;
-
-	XGrabButton(dpy, button, modifiers | LockMask, grab_window, owner_events,
-		    event_mask, pointer_mode, keyboard_mode, confine_to, cursor);
-
-#ifdef NUMLOCK_HACK
-	/* same as above, but for mouse buttons */
-	if (_NumLockMask)
-		XGrabButton(dpy, button, modifiers | _NumLockMask,
-			    grab_window, owner_events, event_mask, pointer_mode,
-			    keyboard_mode, confine_to, cursor);
-	if (_ScrollLockMask)
-		XGrabButton(dpy, button, modifiers | _ScrollLockMask,
-			    grab_window, owner_events, event_mask, pointer_mode,
-			    keyboard_mode, confine_to, cursor);
-	if (_NumLockMask && _ScrollLockMask)
-		XGrabButton(dpy, button, modifiers | _ScrollLockMask | _NumLockMask,
-			    grab_window, owner_events, event_mask, pointer_mode,
-			    keyboard_mode, confine_to, cursor);
-	if (_NumLockMask)
-		XGrabButton(dpy, button, modifiers | _NumLockMask | LockMask,
-			    grab_window, owner_events, event_mask, pointer_mode,
-			    keyboard_mode, confine_to, cursor);
-	if (_ScrollLockMask)
-		XGrabButton(dpy, button, modifiers | _ScrollLockMask | LockMask,
-			    grab_window, owner_events, event_mask, pointer_mode,
-			    keyboard_mode, confine_to, cursor);
-	if (_NumLockMask && _ScrollLockMask)
-		XGrabButton(dpy, button, modifiers | _ScrollLockMask | _NumLockMask | LockMask,
-			    grab_window, owner_events, event_mask, pointer_mode,
-			    keyboard_mode, confine_to, cursor);
-#endif				/* NUMLOCK_HACK */
-}
 
 WScreen *wScreenWithNumber(int i)
 {
@@ -314,11 +157,10 @@ void StartUp(Bool defaultScreenOnly)
 	 */
 	w_global.shortcut.modifiers_mask = 0xff & ~LockMask;
 
-	getOffendingModifiers();
 	/*
 	 * Ignore NumLock and ScrollLock too
 	 */
-	w_global.shortcut.modifiers_mask &= ~(_NumLockMask | _ScrollLockMask);
+	w_global.shortcut.modifiers_mask &= ~wFindLockModifiers();
 
 	/* No active key chain at startup */
 	w_global.shortcut.curpos = NULL;
@@ -366,7 +208,7 @@ void StartUp(Bool defaultScreenOnly)
 	wLoopHandleSignals();
 
 	/* handle X shutdowns a such */
-	XSetIOErrorHandler(handleXIO);
+	wHandleLostServer();
 
 	/* initialize defaults stuff */
 	w_global.domain.wmaker = wDefaultsInitDomain("WindowMaker", True);
@@ -395,7 +237,7 @@ void StartUp(Bool defaultScreenOnly)
 	if (!w_global.domain.window_attr->dictionary)
 		wwarning(_("could not read domain \"%s\" from defaults database"), "WMWindowAttributes");
 
-	XSetErrorHandler((XErrorHandler) catchXError);
+	wReportErrors();
 
 #ifdef USE_XSHAPE
 	/* ignore j */
