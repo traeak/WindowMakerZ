@@ -989,20 +989,21 @@ static void updateCurrentWorkspace(WScreen *scr)
 
 static void updateWorkspaceNames(WScreen *scr)
 {
-	char buf[MAX_WORKSPACES * (MAX_WORKSPACENAME_WIDTH + 1)], *pos;
-	unsigned int i, len, curr_size;
+	char *names, *pos;
+	size_t len = 0;
+	int i;
 
-	pos = buf;
-	len = 0;
-	for (i = 0; i < scr->workspace_count; i++) {
-		curr_size = strlen(scr->workspaces[i]->name);
-		strncpy(pos, scr->workspaces[i]->name, sizeof(pos) - 1);
-		pos += (curr_size + 1);
-		len += (curr_size + 1);
-	}
+	for (i = 0; i < scr->workspace_count; i++)
+		len += strlen(scr->workspaces[i]->name) + 1;
+
+	/* Each of them ends with a null byte */
+	names = pos = wmalloc(len + 1);
+	for (i = 0; i < scr->workspace_count; i++)
+		pos = stpcpy(pos, scr->workspaces[i]->name) + 1;
 
 	XChangeProperty(dpy, scr->root_win, net_desktop_names, utf8_string, 8,
-			PropModeReplace, (unsigned char *)buf, len);
+			PropModeReplace, (unsigned char *)names, len);
+	wfree(names);
 }
 
 static void updateFocusHint(WScreen *scr)
