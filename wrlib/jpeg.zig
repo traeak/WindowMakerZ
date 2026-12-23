@@ -80,36 +80,56 @@ pub fn load(file: []const u8) error{ OutOfMemory, BadImage }!*Image {
     return loader.image.?;
 }
 
+const Saver = struct {
+    image: *const Image,
+    title: ?[*:0]const u8,
+    row: []u8,
+    library: c.jpeg_compress_struct,
+    /// Allocated by libjpeg.
+    file: [*c]u8 = null,
+    len: c_ulong = 0,
+    has_file: bool = false,
+
+    fn run(saver: *Saver) void {
+        const library = &saver.library;
+        const image = saver.image;
+        c.jpeg_CreateCompress(library, c.JPEG_LIB_VERSION, @sizeOf(c.jpeg_compress_struct));
+        c.jpeg_mem_dest(library, &saver.file, &saver.len);
+        saver.has_file = true;
+
+        library.image_width = @intCast(image.width);
+        library.image_height = @intCast(image.height);
+        library.input_components = 3;
+        library.in_color_space = c.JCS_RGB;
+        c.jpeg_set_defaults(library);
+        c.jpeg_set_quality(library, 85, 1);
+        c.jpeg_start_compress(library, 1);
+        if (saver.title) |title| c.jpeg_write_marker(library, c.JPEG_COM, title, @intCast(std.mem.len(title)));
+        for (0..image.h()) |y| {
+            convertRow(image, y, saver.row);
+            var rows = [1]c.JSAMPROW{saver.row.ptr};
+            _ = c.jpeg_write_scanlines(library, &rows, 1);
+        }
+        c.jpeg_finish_compress(library);
+    }
+};
+
 /// Returns what would be in the file.
-pub fn save(image: *const Image, title: ?[*:0]const u8) error{OutOfMemory}![]u8 {
+pub fn save(image: *const Image, title: ?[*:0]const u8) error{ OutOfMemory, Library }![]u8 {
     const row = try gpa.alloc(u8, image.w() * 3);
     defer gpa.free(row);
 
-    var manager: c.jpeg_error_mgr = undefined;
-    var library = std.mem.zeroes(c.jpeg_compress_struct);
-    library.err = c.jpeg_std_error(&manager);
-    c.jpeg_CreateCompress(&library, c.JPEG_LIB_VERSION, @sizeOf(c.jpeg_compress_struct));
-    defer c.jpeg_destroy_compress(&library);
-    var file: [*c]u8 = null;
-    defer c.free(file);
-    var len: c_ulong = 0;
-    c.jpeg_mem_dest(&library, &file, &len);
-
-    library.image_width = @intCast(image.width);
-    library.image_height = @intCast(image.height);
-    library.input_components = 3;
-    library.in_color_space = c.JCS_RGB;
-    c.jpeg_set_defaults(&library);
-    c.jpeg_set_quality(&library, 85, 1);
-    c.jpeg_start_compress(&library, 1);
-    if (title) |t| c.jpeg_write_marker(&library, c.JPEG_COM, t, @intCast(std.mem.len(t)));
-    for (0..image.h()) |y| {
-        convertRow(image, y, row);
-        var rows = [1]c.JSAMPROW{row.ptr};
-        _ = c.jpeg_write_scanlines(&library, &rows, 1);
+    var errors: Errors = undefined;
+    var saver: Saver = .{ .image = image, .title = title, .row = row, .library = std.mem.zeroes(c.jpeg_compress_struct) };
+    saver.library.err = errors.init();
+    defer c.jpeg_destroy_compress(&saver.library);
+    defer c.free(saver.file);
+    if (!guard.run(&errors.jump, &saver, Saver.run)) {
+        // This tells where the memory is now
+        if (saver.has_file) saver.library.dest.*.term_destination.?(&saver.library);
+        return error.Library;
     }
-    c.jpeg_finish_compress(&library);
-    return gpa.dupe(u8, file[0..len]);
+    return gpa.dupe(u8, saver.file[0..saver.len]);
 }
 
 /// There is no transparency in these files: what cannot be seen at all becomes white.
@@ -137,6 +157,9 @@ test "save and load" {
     }
     try std.testing.expect(again.pixel(3, 9)[2] > 150);
 
+    const empty = try Image.create(0, 0, .rgb);
+    defer empty.release();
+    try std.testing.expectError(error.Library, save(empty, null));
     try std.testing.expectError(error.BadImage, load(""));
     try std.testing.expectError(error.BadImage, load(file[0..30]));
 }
