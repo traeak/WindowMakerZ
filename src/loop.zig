@@ -285,6 +285,16 @@ fn rereadConfiguration() void {
 
 // The loop
 
+/// For what waits while the window manager keeps working. The configuration is
+/// not read again there: menus that are still in use could disappear.
+pub fn nextEvent() c.XEvent {
+    leaveIfAsked();
+    var event: c.XEvent = undefined;
+    c.WMNextEvent(c.dpy, &event);
+    leaveIfAsked();
+    return event;
+}
+
 export fn EventLoop() noreturn {
     watchConfiguration();
     const connection = c.XConnectionNumber(c.dpy);

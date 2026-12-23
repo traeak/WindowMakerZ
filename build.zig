@@ -209,6 +209,10 @@ pub fn build(b: *Build) void {
     render_m.addImport("text_c", text_c.createModule());
     render_m.addImport("image", image_m);
 
+    // The same goes for the widgets of the dialogs
+    const ui_m = b.createModule(.{ .root_source_file = b.path("ui/ui.zig"), .target = target, .optimize = optimize, .link_libc = true });
+    ui_m.addImport("render", render_m);
+
     // The window manager
     const wm_headers = b.addTranslateC(.{
         .root_source_file = b.path("src/wm.h"),
@@ -228,6 +232,7 @@ pub fn build(b: *Build) void {
     wmaker_m.addImport("c", wm_c);
     wmaker_m.addImport("cast", cast_m);
     wmaker_m.addImport("render", render_m);
+    wmaker_m.addImport("ui", ui_m);
     sources(wmaker_m, b, "src", &wmaker_sources, &.{});
     wmaker_m.addCSourceFile(.{
         .file = unnest(b, "src/misc.c", "misc.hack_nf.c", &.{ "append_string", "append_modifier" }),
@@ -286,7 +291,7 @@ pub fn build(b: *Build) void {
     pkg(structs_m, &.{ "x11", "pango" });
     const test_step = b.step("test", "Run the unit tests");
     test_step.dependOn(&wmaker.step);
-    for ([_]*Module{ structs_m, wutil_m, wraster_m, cast_m, image_m, render_m }) |m| {
+    for ([_]*Module{ structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m }) |m| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 

@@ -55,6 +55,7 @@
 #include "application.h"
 #include "stacking.h"
 #include "defaults.h"
+#include "dialog.h"
 #include "workspace.h"
 #include "dock.h"
 #include "framewin.h"
@@ -110,6 +111,9 @@ static void handleXkbIndicatorStateNotify(XkbEvent *event);
 void DispatchEvent(XEvent * event)
 {
 	saveTimestamp(event);
+	if (wDialogHandleEvent(event))
+		return;
+
 	switch (event->type) {
 	case MapRequest:
 		handleMapRequest(event);
@@ -1972,7 +1976,9 @@ static void handleKeyPress(XEvent * event)
 				return;
 			}
 			dontLoop++;
-			if (wwin && wwin->flags.internal_window &&
+			if (wwin && wwin->flags.internal_window && wDialogHandleKey(wwin, &event->xkey)) {
+				/* was for one of the dialogs */
+			} else if (wwin && wwin->flags.internal_window &&
 				wwin->client_leader != None) {
 				event->xany.window = wwin->client_leader;
 				WMHandleEvent(event);
