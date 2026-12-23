@@ -1812,7 +1812,7 @@ int main(int argc, char **argv)
 	max_width = DisplayWidth(dpy, screen_num);
 	max_height = DisplayHeight(dpy, screen_num);
 
-	attr.flags = RC_RenderMode;
+	attr.flags = RC_RenderMode | RC_DefaultVisual;	/* like the window */
 	attr.render_mode = RDitheredRendering;
 	ctx = RCreateContext(dpy, screen_num, &attr);
 	if (!ctx) {
