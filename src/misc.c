@@ -687,6 +687,7 @@ char *ExpandOptions(WScreen *scr, const char *cmdline)
 					out = nout;
 					strcat(out, user_input);
 					optr += slen;
+					wfree(user_input);
 				} else {
 					/* Not an error, but user has Canceled the dialog box.
 					 * This will make the command to not be performed. */
