@@ -103,6 +103,26 @@ pub const Canvas = struct {
         }
     }
 
+    pub const Quarter = enum { top_left, top_right, bottom_left, bottom_right };
+
+    /// Fills a quarter of the circle that fits in the square. As in X, a pixel
+    /// belongs to it if its corner is inside; what is exactly on the border
+    /// counts on the left side and at the top.
+    pub fn quarter(canvas: Canvas, which: Quarter, x: i32, y: i32, size: i32, color: Color) void {
+        const area = canvas.clip.intersect(.{ .x = x, .y = y, .w = size, .h = size });
+        for (0..@intCast(area.h)) |i| for (0..@intCast(area.w)) |k| {
+            const px = area.x + @as(i32, @intCast(k));
+            const py = area.y + @as(i32, @intCast(i));
+            // Twice the distance, so that the center is a whole number
+            const dx = 2 * (px - x) - size;
+            const dy = 2 * (py - y) - size;
+            if ((dx < 0) != (which == .top_left or which == .bottom_left)) continue;
+            if ((dy < 0) != (which == .top_left or which == .top_right)) continue;
+            const beyond = dx * dx + dy * dy - size * size;
+            if (beyond < 0 or beyond == 0 and (dx < 0 or dx == 0 and dy < 0)) canvas.put(px, py, color.rgb(), color.alpha);
+        };
+    }
+
     /// Puts another image on this one.
     pub fn draw(canvas: Canvas, source: *const Image, x: i32, y: i32) void {
         const r = canvas.clip.intersect(.{ .x = x, .y = y, .w = source.width, .h = source.height });
@@ -194,6 +214,8 @@ test "nothing is drawn outside" {
             part.fill(.{ .x = x, .y = y, .w = 4, .h = 3 }, white);
             part.line(x, y, -x, y + 5, white);
             part.convex(&.{ .{ x, y }, .{ x + 9, y + 2 }, .{ x + 1, y + 7 } }, white);
+            part.quarter(.top_left, x, y, 9, white);
+            part.quarter(.bottom_right, x, y, 6, white);
             part.draw(source, x, y);
             part.copy(source, x, y);
             part.stencil(source, x, y, white);
@@ -238,6 +260,29 @@ test "the right and lower edges are not filled" {
     try testing.expectEqual(255, image.pixel(1, 4)[0]);
     canvas.convex(&.{ .{ 6, 6 }, .{ 8, 6 }, .{ 8, 8 }, .{ 6, 8 } }, white);
     try testing.expectEqual(10 + 4, count(image));
+}
+
+test "quarters of a circle are those of the X server" {
+    // What XFillArc() draws in a square of 10 pixels: the first and the last
+    // pixel of each row
+    const expected = [_]struct { Canvas.Quarter, usize, []const [2]usize }{
+        .{ .top_left, 1, &.{ .{ 2, 4 }, .{ 1, 4 }, .{ 1, 4 }, .{ 1, 4 } } },
+        .{ .bottom_left, 5, &.{ .{ 0, 4 }, .{ 1, 4 }, .{ 1, 4 }, .{ 1, 4 }, .{ 2, 4 } } },
+        .{ .top_right, 0, &.{ .{ 5, 5 }, .{ 5, 7 }, .{ 5, 8 }, .{ 5, 9 }, .{ 5, 9 } } },
+        .{ .bottom_right, 5, &.{ .{ 5, 9 }, .{ 5, 9 }, .{ 5, 9 }, .{ 5, 8 }, .{ 5, 7 } } },
+    };
+    for (expected) |e| {
+        const which, const first, const rows = e;
+        const image = try blank(12, 12);
+        defer image.release();
+        Canvas.init(image).quarter(which, 0, 0, 10, white);
+        var total: usize = 0;
+        for (rows, first..) |row, y| {
+            for (row[0]..row[1] + 1) |x| try testing.expectEqual(255, image.pixel(x, y)[0]);
+            total += row[1] + 1 - row[0];
+        }
+        try testing.expectEqual(total, count(image));
+    }
 }
 
 test "full alpha replaces, no alpha keeps" {

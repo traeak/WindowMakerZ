@@ -52,7 +52,7 @@ typedef struct WIcon {
 	bool 	mapped;
 	bool	highlighted;
 
-	Pixmap		mini_preview;
+	RImage		*mini_preview;	/* what the window contained */
 
 	WMHandlerID	handlerID;	/* timer handler ID for cycling select
 					 * color */

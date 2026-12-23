@@ -26,4 +26,8 @@ void wBalloonEnteredObject(WScreen *scr, WObjDescriptor *object);
 
 void wBalloonHide(WScreen *scr);
 
+/* In balloonpaint.zig */
+void wBalloonShowText(WScreen *scr, Window window, int x, int y, int w, int h, const char *text);
+void wBalloonShowPreview(WScreen *scr, Window window, int x, int y, const char *title, const RImage *preview);
+
 #endif

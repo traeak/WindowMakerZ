@@ -54,6 +54,25 @@ pub fn setBackground(screen: *c.WScreen, window: c.Window, image: *Image) void {
     _ = c.XClearWindow(c.dpy, window);
 }
 
+/// The window gets the shape of what is not transparent: where the alpha is above
+/// the threshold. Without an image it is a rectangle again.
+pub fn setShape(window: c.Window, image: ?*const Image, threshold: u8) void {
+    if (!@hasDecl(c, "USE_XSHAPE")) return;
+    if (c.w_global.xext.shape.supported == 0) return;
+    const from = image orelse return c.XShapeCombineMask(c.dpy, window, c.ShapeBounding, 0, 0, c.None, c.ShapeSet);
+    const stride = (from.w() + 7) / 8;
+    const bits = common.gpa.alloc(u8, stride * from.h()) catch common.oom();
+    defer common.gpa.free(bits);
+    @memset(bits, 0);
+    for (0..from.h()) |y| for (0..from.w()) |x| {
+        const pixel = from.pixel(x, y);
+        if (pixel.len < 4 or pixel[3] > threshold) bits[y * stride + x / 8] |= @as(u8, 1) << @intCast(x % 8);
+    };
+    const mask = c.XCreateBitmapFromData(c.dpy, window, bits.ptr, @intCast(from.w()), @intCast(from.h()));
+    defer _ = c.XFreePixmap(c.dpy, mask);
+    c.XShapeCombineMask(c.dpy, window, c.ShapeBounding, 0, 0, mask, c.ShapeSet);
+}
+
 fn upload(screen: *c.WScreen, image: *Image) ?c.Pixmap {
     var pixmap: c.Pixmap = c.None;
     if (c.RConvertImage(screen.rcontext, @ptrCast(image), &pixmap) == 0) {

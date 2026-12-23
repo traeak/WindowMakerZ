@@ -2,6 +2,9 @@
 #include "config.h"
 #include "wconfig.h"
 #include <X11/extensions/Xrender.h>
+#ifdef USE_XSHAPE
+#include <X11/extensions/shape.h>
+#endif
 #include <fontconfig/fontconfig.h>
 #include <wraster.h>
 #include "WindowMaker.h"
