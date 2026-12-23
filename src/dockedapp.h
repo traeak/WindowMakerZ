@@ -21,45 +21,10 @@
 #ifndef WMDOCKEDAPP_H_
 #define WMDOCKEDAPP_H_
 
-#include <stdbool.h>
+#include "appicon.h"
 
-
-typedef struct _AppSettingsPanel {
-	WMWindow *win;
-	WAppIcon *editedIcon;
-
-	WWindow *wwin;
-
-	WMLabel *iconLabel;
-	WMLabel *nameLabel;
-
-	WMFrame *commandFrame;
-	WMTextField *commandField;
-
-	WMFrame *dndCommandFrame;
-	WMTextField *dndCommandField;
-	WMLabel *dndCommandLabel;
-
-	WMFrame *pasteCommandFrame;
-	WMTextField *pasteCommandField;
-	WMLabel *pasteCommandLabel;
-
-	WMFrame *iconFrame;
-	WMTextField *iconField;
-	WMButton *browseBtn;
-
-	WMButton *autoLaunchBtn;
-	WMButton *lockBtn;
-
-	WMButton *okBtn;
-	WMButton *cancelBtn;
-
-	Window parent;
-
-	/* kluge */
-	bool destroyed;
-	bool choosingIcon;
-} AppSettingsPanel;
+/* See docksettings.zig */
+typedef struct _AppSettingsPanel AppSettingsPanel;
 
 void DestroyDockAppSettingsPanel(AppSettingsPanel *panel);
 void ShowDockAppSettingsPanel(WAppIcon *aicon);

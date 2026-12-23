@@ -11,7 +11,7 @@ test "core structs are not opaque" {
         "WFrameWindow",   "WCoreWindow",      "WIcon",             "WAppIcon",
         "WApplication",   "WDock",            "WMenu",             "WMenuEntry",
         "WPixmap",        "WWorkspace",       "WWindowState",      "WSavedState",
-        "WObjDescriptor", "AppSettingsPanel",
+        "WObjDescriptor",
     }) |name| {
         if (@typeInfo(@field(c, name)) == .@"opaque") {
             std.debug.print("{s} is opaque\n", .{name});

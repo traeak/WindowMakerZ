@@ -9,6 +9,7 @@ comptime {
     _ = @import("crashdialog.zig");
     _ = @import("dialogs.zig");
     _ = @import("dialogwindow.zig");
+    _ = @import("docksettings.zig");
     _ = @import("framepaint.zig");
     _ = @import("iconchooser.zig");
     _ = @import("iconpaint.zig");

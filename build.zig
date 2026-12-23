@@ -501,7 +501,6 @@ const wmaker_sources = [_][]const u8{
     "cycling.c",
     "defaults.c",
     "dock.c",
-    "dockedapp.c",
     "event.c",
     "framewin.c",
     "geomview.c",

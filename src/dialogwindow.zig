@@ -107,13 +107,19 @@ pub const DialogWindow = struct {
     /// In the middle of the screen where the pointer is.
     pub fn show(dialog: *DialogWindow, title: ?[*:0]const u8) void {
         const screen = dialog.screen.?;
+        const image = dialog.panel.image;
+        const place = c.wGetPointToCenterRectInHead(screen, c.wGetHeadForPointerLocation(screen), image.width, image.height);
+        dialog.showAt(title, place.x, place.y);
+    }
+
+    pub fn showAt(dialog: *DialogWindow, title: ?[*:0]const u8, x: c_int, y: c_int) void {
+        const screen = dialog.screen.?;
         const w: c_int = dialog.panel.image.width;
         const h: c_int = dialog.panel.image.height;
         dialog.create(0, 0);
         if (dialog.panel.focus != null) dialog.input = .init(dialog.window);
 
-        const place = c.wGetPointToCenterRectInHead(screen, c.wGetHeadForPointerLocation(screen), w, h);
-        const managed = c.wManageInternalWindow(screen, dialog.window, c.None, title, place.x, place.y, w, h);
+        const managed = c.wManageInternalWindow(screen, dialog.window, c.None, title, x, y, w, h);
         dialog.managed = managed;
         // Selected whenever the window is mapped
         managed.*.event_mask = events | dialog.input.events();

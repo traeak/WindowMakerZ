@@ -218,6 +218,7 @@ fn inside(r: Rect, has_edge: bool) Rect {
 pub const Frame = struct {
     title: []const u8,
     font: *Font,
+    color: render.Color = colors.black,
 
     fn paint(frame: Frame, canvas: Canvas, r: Rect) void {
         const h = if (frame.title.len > 0) frame.font.height else 0;
@@ -227,7 +228,7 @@ pub const Frame = struct {
         const w = frame.font.width(frame.title);
         const x = r.x + @divTrunc(r.w - w, 2);
         canvas.fill(.{ .x = x, .y = r.y, .w = w, .h = h }, colors.gray);
-        canvas.text(frame.font, x, r.y, frame.title, colors.black);
+        canvas.text(frame.font, x, r.y, frame.title, frame.color);
     }
 };
 
@@ -387,6 +388,19 @@ pub const Panel = struct {
         panel.focus = widget;
         if (old != widget) if (old) |other| panel.updateFocus(other);
         panel.updateFocus(widget);
+    }
+
+    /// The field after this one that can be changed.
+    fn focusNext(panel: *Panel, backwards: bool) void {
+        const focus = panel.focus orelse return;
+        const widgets = panel.widgets.items;
+        var i = std.mem.findScalar(*Widget, widgets, focus).?;
+        while (true) {
+            i = if (backwards) (i + widgets.len - 1) % widgets.len else (i + 1) % widgets.len;
+            const widget = widgets[i];
+            if (widget == focus) return;
+            if (widget.kind == .field and widget.kind.field.editable) return panel.setFocus(widget);
+        }
     }
 
     fn updateFocus(panel: *Panel, widget: *Widget) void {
@@ -576,6 +590,7 @@ pub const Panel = struct {
                 };
                 if (panel.key_filter) |filter| if (filter.call(filter.context, key)) return;
                 switch (key.symbol) {
+                    .tab => panel.focusNext(key.shift),
                     .enter => if (panel.on_enter) |widget| widget.click(),
                     .escape => if (panel.on_escape) |widget| widget.click(),
                     .up, .down => if (panel.on_arrows) |widget| widget.chooseNeighbour(key.symbol == .up),
@@ -782,6 +797,11 @@ test "fields" {
     try testing.expectEqual(1, board.requested);
     try panel.handle(.{ .paste = "yz" });
     try testing.expectEqual(3, second.text().len);
+
+    try panel.handle(.{ .key = .{ .symbol = .tab, .text = "\t" } });
+    try testing.expectEqual(first, panel.focus);
+    try panel.handle(.{ .key = .{ .symbol = .tab, .shift = true } });
+    try testing.expectEqual(second, panel.focus);
 
     second.key_filter = .{ .context = &board, .call = Pasteboard.noTab };
     try panel.handle(.{ .key = .{ .symbol = .tab, .text = "\t" } });
