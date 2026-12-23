@@ -6,6 +6,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 const render = @import("render");
 const draw = @import("draw.zig");
+const field_zig = @import("field.zig");
 const pictures = @import("pictures.zig");
 const Canvas = render.Canvas;
 const Font = render.Font;
@@ -13,6 +14,8 @@ const Image = render.Image;
 const Rect = render.Rect;
 
 pub const Align = draw.Align;
+pub const Field = field_zig.Field;
+pub const Key = field_zig.Key;
 pub const Relief = draw.Relief;
 pub const Picture = pictures.Picture;
 pub const colors = draw.colors;
@@ -26,10 +29,37 @@ pub const Event = union(enum) {
     press: Point,
     release: Point,
     motion: Point,
+    /// Of the second button.
+    middle: Point,
     key: Key,
+    /// Whether the keys go to the window now.
+    focus: bool,
+    paste: []const u8,
+    /// Something is selected in another program.
+    selection_lost,
 
-    pub const Point = struct { x: i32, y: i32 };
-    pub const Key = enum { enter, escape, other };
+    pub const Point = struct {
+        x: i32,
+        y: i32,
+        /// How many there were in a short time.
+        clicks: u32 = 1,
+    };
+};
+
+/// What the panel asks from its window.
+pub const Host = struct {
+    context: *anyopaque,
+    /// Other programs may ask for the selection then.
+    ownSelection: *const fn (context: *anyopaque) void,
+    /// There will be a `paste` event with that of another program.
+    requestSelection: *const fn (context: *anyopaque) void,
+};
+
+/// Gets the keys before the field does. Those for which it returns true do not
+/// reach it.
+pub const KeyFilter = struct {
+    context: *anyopaque,
+    call: *const fn (context: *anyopaque, widget: *Widget, key: Key) bool,
 };
 
 pub const Action = struct {
@@ -52,8 +82,9 @@ pub const Widget = struct {
     kind: Kind,
     enabled: bool = true,
     action: ?Action = null,
+    key_filter: ?KeyFilter = null,
 
-    const Kind = union(enum) { label: Label, button: Button, line: Relief };
+    const Kind = union(enum) { label: Label, button: Button, line: Relief, field: Field };
 
     pub fn setEnabled(widget: *Widget, enabled: bool) void {
         widget.enabled = enabled;
@@ -63,6 +94,21 @@ pub const Widget = struct {
     /// For buttons.
     pub fn isSelected(widget: *const Widget) bool {
         return widget.kind.button.selected;
+    }
+
+    /// For fields. Valid until it changes.
+    pub fn text(widget: *const Widget) []const u8 {
+        return widget.kind.field.text.items;
+    }
+
+    pub fn setText(widget: *Widget, new: []const u8) error{OutOfMemory}!void {
+        try widget.kind.field.setText(widget.place, new);
+        widget.paint();
+    }
+
+    pub fn setCursor(widget: *Widget, place: usize) void {
+        widget.kind.field.setCursor(widget.place, place);
+        widget.paint();
     }
 
     /// Does what a click on it does.
@@ -78,6 +124,7 @@ pub const Widget = struct {
             .label => |label| label.paint(canvas, widget.place),
             .button => |button| button.paint(canvas, widget.place, widget.enabled),
             .line => |relief| draw.drawRelief(canvas, widget.place, relief),
+            .field => |*field| field.paint(canvas, widget.place),
         }
         widget.panel.damage(widget.place);
     }
@@ -96,8 +143,8 @@ pub const Label = struct {
         if (label.image) |image| {
             canvas.draw(image, r.x + @divTrunc(r.w - image.width, 2), r.y + @divTrunc(r.h - image.height, 2));
         } else {
-            const text: draw.Text = .{ .string = label.text, .font = label.font, .alignment = label.alignment, .wrap = label.wrap };
-            text.draw(canvas, inside(r, label.relief != .flat));
+            const drawn: draw.Text = .{ .string = label.text, .font = label.font, .alignment = label.alignment, .wrap = label.wrap };
+            drawn.draw(canvas, inside(r, label.relief != .flat));
         }
         draw.drawRelief(canvas, r, label.relief);
     }
@@ -161,8 +208,13 @@ pub const Panel = struct {
     image: *Image,
     arena: std.heap.ArenaAllocator,
     widgets: std.ArrayList(*Widget) = .empty,
-    /// The button that the mouse holds, even when it is not above it.
+    /// What the mouse holds, even when it is not above it.
     held: ?*Widget = null,
+    /// The field that gets the keys.
+    focus: ?*Widget = null,
+    /// Whether the window has them.
+    has_keys: bool = false,
+    host: ?Host = null,
     /// What has changed since somebody has asked.
     damaged: Rect = empty,
     /// The buttons that these keys press.
@@ -181,6 +233,7 @@ pub const Panel = struct {
     pub fn deinit(panel: *Panel) void {
         for (panel.widgets.items) |widget| switch (widget.kind) {
             .label => |label| if (label.image) |image| image.release(),
+            .field => |*field| field.deinit(),
             else => {},
         };
         panel.image.release();
@@ -214,6 +267,53 @@ pub const Panel = struct {
         return panel.add(place, .{ .line = relief });
     }
 
+    /// The first one that can be changed gets the keys.
+    pub fn addField(panel: *Panel, place: Rect, font: *Font, text: []const u8, editable: bool) error{OutOfMemory}!*Widget {
+        const widget = try panel.add(place, .{ .field = .{ .font = font, .editable = editable } });
+        try widget.setText(text);
+        if (panel.focus == null and editable) panel.setFocus(widget);
+        return widget;
+    }
+
+    pub fn setFocus(panel: *Panel, widget: *Widget) void {
+        const old = panel.focus;
+        panel.focus = widget;
+        if (old != widget) if (old) |other| panel.updateFocus(other);
+        panel.updateFocus(widget);
+    }
+
+    fn updateFocus(panel: *Panel, widget: *Widget) void {
+        const field = &widget.kind.field;
+        field.focused = panel.has_keys and panel.focus == widget;
+        field.cursor_on = true;
+        widget.paint();
+    }
+
+    pub const blink_on_ms = 600;
+    const blink_off_ms = 300;
+
+    /// Has to be called again after the time that it returns, as long as the
+    /// window has the keys.
+    pub fn blink(panel: *Panel) c_int {
+        const widget = panel.focus orelse return blink_on_ms;
+        const field = &widget.kind.field;
+        field.cursor_on = !field.cursor_on;
+        widget.paint();
+        return if (field.cursor_on) blink_on_ms else blink_off_ms;
+    }
+
+    pub const Pointer = enum { normal, text };
+
+    pub fn pointerAt(panel: *const Panel, point: Event.Point) Pointer {
+        const widget = panel.held orelse panel.at(point) orelse return .normal;
+        return if (widget.kind == .field) .text else .normal;
+    }
+
+    pub fn selectedText(panel: *const Panel) []const u8 {
+        const widget = panel.focus orelse return "";
+        return widget.kind.field.selected();
+    }
+
     fn damage(panel: *Panel, r: Rect) void {
         const old = panel.damaged;
         if (old.isEmpty()) {
@@ -238,29 +338,84 @@ pub const Panel = struct {
     }
 
     /// An action may destroy the panel only after this has returned.
-    pub fn handle(panel: *Panel, event: Event) void {
+    pub fn handle(panel: *Panel, event: Event) error{OutOfMemory}!void {
         switch (event) {
             .press => |point| {
                 const widget = panel.at(point) orelse return;
-                if (widget.kind != .button or !widget.enabled) return;
+                if (!widget.enabled) return;
+                switch (widget.kind) {
+                    .button => panel.push(widget, true),
+                    .field => |*field| {
+                        if (!field.editable) return;
+                        panel.setFocus(widget);
+                        field.click(widget.place, point.x, point.clicks);
+                        widget.paint();
+                    },
+                    .label, .line => return,
+                }
                 panel.held = widget;
-                panel.push(widget, true);
             },
-            .motion => |point| if (panel.held) |widget| panel.push(widget, widget.place.contains(point.x, point.y)),
+            .motion => |point| if (panel.held) |widget| switch (widget.kind) {
+                .button => panel.push(widget, widget.place.contains(point.x, point.y)),
+                .field => |*field| if (point.clicks == 1) {
+                    field.drag(widget.place, point.x);
+                    widget.paint();
+                },
+                .label, .line => unreachable,
+            },
             .release => {
                 const widget = panel.held orelse return;
                 panel.held = null;
+                if (widget.kind == .field) return panel.offerSelection();
                 if (!widget.kind.button.pushed) return;
                 widget.kind.button.pushed = false;
                 widget.paint();
                 widget.click();
             },
-            .key => |key| switch (key) {
-                .enter => if (panel.on_enter) |widget| widget.click(),
-                .escape => if (panel.on_escape) |widget| widget.click(),
-                .other => {},
+            .middle => |point| {
+                const widget = panel.at(point) orelse return;
+                if (widget.kind != .field or !widget.kind.field.editable) return;
+                panel.setFocus(widget);
+                if (panel.host) |host| host.requestSelection(host.context);
+            },
+            .paste => |text| {
+                const widget = panel.focus orelse return;
+                const field = &widget.kind.field;
+                field.unselect();
+                try field.insert(widget.place, text);
+                widget.paint();
+            },
+            .selection_lost => {
+                const widget = panel.focus orelse return;
+                widget.kind.field.unselect();
+                widget.paint();
+            },
+            .focus => |has_keys| {
+                panel.has_keys = has_keys;
+                if (panel.focus) |widget| panel.updateFocus(widget);
+            },
+            .key => |key| {
+                if (panel.focus) |widget| {
+                    if (widget.key_filter) |filter| if (filter.call(filter.context, widget, key)) return;
+                    const field = &widget.kind.field;
+                    if (try field.press(widget.place, key)) {
+                        field.cursor_on = true;
+                        widget.paint();
+                        return panel.offerSelection();
+                    }
+                }
+                switch (key.symbol) {
+                    .enter => if (panel.on_enter) |widget| widget.click(),
+                    .escape => if (panel.on_escape) |widget| widget.click(),
+                    else => {},
+                }
             },
         }
+    }
+
+    fn offerSelection(panel: *Panel) void {
+        if (panel.selectedText().len == 0) return;
+        if (panel.host) |host| host.ownSelection(host.context);
     }
 
     fn push(panel: *Panel, widget: *Widget, pushed: bool) void {
@@ -297,40 +452,102 @@ test "buttons" {
     try testing.expect(panel.takeDamage() != null);
     try testing.expectEqual(null, panel.takeDamage());
 
-    panel.handle(.{ .press = .{ .x = 20, .y = 20 } });
+    try panel.handle(.{ .press = .{ .x = 20, .y = 20 } });
     try testing.expectEqual(command.place, panel.takeDamage().?);
     try testing.expectEqual(0, clicks.count);
-    panel.handle(.{ .release = .{ .x = 20, .y = 20 } });
+    try panel.handle(.{ .release = .{ .x = 20, .y = 20 } });
     try testing.expectEqual(1, clicks.count);
 
     // Not when the mouse leaves it
-    panel.handle(.{ .press = .{ .x = 20, .y = 60 } });
+    try panel.handle(.{ .press = .{ .x = 20, .y = 60 } });
     try testing.expect(box.isSelected());
-    panel.handle(.{ .motion = .{ .x = 150, .y = 60 } });
+    try panel.handle(.{ .motion = .{ .x = 150, .y = 60 } });
     try testing.expect(!box.isSelected());
-    panel.handle(.{ .release = .{ .x = 150, .y = 60 } });
+    try panel.handle(.{ .release = .{ .x = 150, .y = 60 } });
     try testing.expectEqual(1, clicks.count);
     try testing.expect(!box.isSelected());
 
     // But when it comes back
-    panel.handle(.{ .press = .{ .x = 20, .y = 60 } });
-    panel.handle(.{ .motion = .{ .x = 150, .y = 60 } });
-    panel.handle(.{ .motion = .{ .x = 20, .y = 60 } });
-    panel.handle(.{ .release = .{ .x = 20, .y = 60 } });
+    try panel.handle(.{ .press = .{ .x = 20, .y = 60 } });
+    try panel.handle(.{ .motion = .{ .x = 150, .y = 60 } });
+    try panel.handle(.{ .motion = .{ .x = 20, .y = 60 } });
+    try panel.handle(.{ .release = .{ .x = 20, .y = 60 } });
     try testing.expectEqual(2, clicks.count);
     try testing.expect(box.isSelected());
 
     command.setEnabled(false);
     panel.on_enter = command;
-    panel.handle(.{ .press = .{ .x = 20, .y = 20 } });
-    panel.handle(.{ .release = .{ .x = 20, .y = 20 } });
-    panel.handle(.{ .key = .enter });
+    try panel.handle(.{ .press = .{ .x = 20, .y = 20 } });
+    try panel.handle(.{ .release = .{ .x = 20, .y = 20 } });
+    try panel.handle(.{ .key = .{ .symbol = .enter } });
     try testing.expectEqual(2, clicks.count);
     command.setEnabled(true);
-    panel.handle(.{ .key = .enter });
+    try panel.handle(.{ .key = .{ .symbol = .enter } });
     try testing.expectEqual(3, clicks.count);
+}
+
+const Pasteboard = struct {
+    owned: usize = 0,
+    requested: usize = 0,
+
+    fn own(context: *anyopaque) void {
+        const board: *Pasteboard = @ptrCast(@alignCast(context));
+        board.owned += 1;
+    }
+
+    fn request(context: *anyopaque) void {
+        const board: *Pasteboard = @ptrCast(@alignCast(context));
+        board.requested += 1;
+    }
+
+    fn noTab(_: *anyopaque, _: *Widget, key: Key) bool {
+        return key.symbol == .tab;
+    }
+};
+
+test "fields" {
+    const font = try Font.open("sans serif:pixelsize=12");
+    defer font.close();
+    var panel: Panel = undefined;
+    try panel.init(200, 100);
+    defer panel.deinit();
+    var board: Pasteboard = .{};
+    panel.host = .{ .context = &board, .ownSelection = Pasteboard.own, .requestSelection = Pasteboard.request };
+    const fixed = try panel.addField(.{ .x = 10, .y = 10, .w = 80, .h = 20 }, font, "fixed", false);
+    const first = try panel.addField(.{ .x = 10, .y = 40, .w = 80, .h = 20 }, font, "first", true);
+    const second = try panel.addField(.{ .x = 10, .y = 70, .w = 80, .h = 20 }, font, "", true);
+    try testing.expectEqual(first, panel.focus);
+    try testing.expect(!first.kind.field.focused);
+    try panel.handle(.{ .focus = true });
+    try testing.expect(first.kind.field.focused);
+
+    try panel.handle(.{ .press = .{ .x = 20, .y = 80 } });
+    try panel.handle(.{ .release = .{ .x = 20, .y = 80 } });
+    try testing.expect(second.kind.field.focused and !first.kind.field.focused);
+    try panel.handle(.{ .key = .{ .text = "x" } });
+    try testing.expectEqualStrings("x", second.text());
+    try panel.handle(.{ .press = .{ .x = 20, .y = 20 } });
+    try testing.expectEqual(second, panel.focus);
+    try testing.expectEqualStrings("fixed", fixed.text());
+
+    try testing.expectEqual(0, board.owned);
+    try panel.handle(.{ .press = .{ .x = 20, .y = 80, .clicks = 2 } });
+    try panel.handle(.{ .release = .{ .x = 20, .y = 80 } });
+    try testing.expectEqual(1, board.owned);
+    try testing.expectEqualStrings("x", panel.selectedText());
+    try panel.handle(.selection_lost);
+    try testing.expectEqualStrings("", panel.selectedText());
+    try panel.handle(.{ .middle = .{ .x = 20, .y = 80 } });
+    try testing.expectEqual(1, board.requested);
+    try panel.handle(.{ .paste = "yz" });
+    try testing.expectEqual(3, second.text().len);
+
+    second.key_filter = .{ .context = &board, .call = Pasteboard.noTab };
+    try panel.handle(.{ .key = .{ .symbol = .tab, .text = "\t" } });
+    try testing.expectEqual(3, second.text().len);
 }
 
 test {
     _ = draw;
+    _ = field_zig;
 }

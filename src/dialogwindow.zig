@@ -4,6 +4,8 @@
 const std = @import("std");
 const common = @import("common.zig");
 const c = common.c;
+const gpa = common.gpa;
+const inputmethod = @import("inputmethod.zig");
 const loop = @import("loop.zig");
 const present = @import("present.zig");
 const render = @import("render");
@@ -14,16 +16,25 @@ var windows: std.ArrayList(*DialogWindow) = .empty;
 /// While it is there, the others do not get anything.
 var modal: ?*DialogWindow = null;
 
+const events = c.KeyPressMask | c.ButtonPressMask | c.ButtonReleaseMask | c.PointerMotionMask | c.FocusChangeMask;
+
 pub const DialogWindow = struct {
     screen: *c.WScreen,
     panel: ui.Panel,
     window: c.Window = c.None,
     picture: ?present.Picture = null,
     managed: ?*c.WWindow = null,
+    input: inputmethod.Context = .{},
+    blink_timer: c.WMHandlerID = null,
+    pointer: Pointer = .normal,
+    last_press: struct { time: c.Time = 0, x: i32 = 0, y: i32 = 0, clicks: u32 = 0 } = .{},
+
+    const Pointer = enum { normal, text, hidden };
 
     pub fn init(dialog: *DialogWindow, screen: *c.WScreen, w: i32, h: i32) void {
         dialog.* = .{ .screen = screen, .panel = undefined };
         dialog.panel.init(w, h) catch common.oom();
+        dialog.panel.host = .{ .context = @ptrCast(dialog), .ownSelection = ownSelection, .requestSelection = requestSelection };
     }
 
     pub fn deinit(dialog: *DialogWindow) void {
@@ -38,19 +49,25 @@ pub const DialogWindow = struct {
         dialog.window = c.XCreateSimpleWindow(c.dpy, screen.root_win, 0, 0, @intCast(w), @intCast(h), 0, 0, screen.black_pixel);
         dialog.picture = present.Picture.show(screen, dialog.window, dialog.panel.image);
         _ = dialog.panel.takeDamage();
-        windows.append(common.gpa, dialog) catch common.oom();
+        dialog.setPointer(.normal);
+        if (dialog.panel.focus != null) dialog.input = .init(dialog.window);
+        windows.append(gpa, dialog) catch common.oom();
 
         const place = c.wGetPointToCenterRectInHead(screen, c.wGetHeadForPointerLocation(screen), w, h);
         const managed = c.wManageInternalWindow(screen, dialog.window, c.None, title, place.x, place.y, w, h);
         dialog.managed = managed;
         // Selected whenever the window is mapped
-        managed.*.event_mask = c.KeyPressMask | c.ButtonPressMask | c.ButtonReleaseMask | c.Button1MotionMask;
+        managed.*.event_mask = events | dialog.input.events();
         c.wWindowMap(managed);
+        // It could not have the focus before
+        c.wSetFocusTo(screen, managed);
     }
 
     pub fn hide(dialog: *DialogWindow) void {
         const index = std.mem.findScalar(*DialogWindow, windows.items, dialog) orelse return;
         _ = windows.swapRemove(index);
+        dialog.stopBlinking();
+        dialog.input.deinit();
         c.wUnmanageWindow(dialog.managed, c.False, c.False);
         dialog.managed = null;
         if (dialog.picture) |picture| picture.release();
@@ -70,13 +87,197 @@ pub const DialogWindow = struct {
         }
     }
 
+    fn waits(dialog: *const DialogWindow) bool {
+        return modal != null and modal != dialog;
+    }
+
     fn handle(dialog: *DialogWindow, event: ui.Event) void {
-        if (modal != null and modal != dialog) return;
-        dialog.panel.handle(event);
+        dialog.panel.handle(event) catch common.oom();
+        dialog.update();
+    }
+
+    fn update(dialog: *DialogWindow) void {
         const part = dialog.panel.takeDamage() orelse return;
         if (dialog.picture) |picture| picture.update(dialog.panel.image, part);
     }
+
+    fn setPointer(dialog: *DialogWindow, pointer: Pointer) void {
+        dialog.pointer = pointer;
+        const cursor = c.wPreferences.cursor[
+            switch (pointer) {
+                .normal => c.WCUR_NORMAL,
+                .text => c.WCUR_TEXT,
+                .hidden => c.WCUR_EMPTY,
+            }
+        ];
+        _ = c.XDefineCursor(c.dpy, dialog.window, cursor);
+    }
+
+    /// How many there were at the same place without a pause.
+    fn countClicks(dialog: *DialogWindow, event: *const c.XButtonEvent) u32 {
+        const last = dialog.last_press;
+        const soon = event.time -% last.time <= @as(c.Time, @intCast(c.wPreferences.dblclick_time));
+        const near = @abs(event.x - last.x) < 4 and @abs(event.y - last.y) < 4;
+        const clicks = if (soon and near) last.clicks + 1 else 1;
+        dialog.last_press = .{ .time = event.time, .x = event.x, .y = event.y, .clicks = clicks };
+        return clicks;
+    }
+
+    fn handlePointer(dialog: *DialogWindow, event: *const c.XEvent) void {
+        const button = event.xbutton;
+        switch (event.type) {
+            c.ButtonPress => switch (button.button) {
+                c.Button1 => dialog.handle(.{ .press = .{ .x = button.x, .y = button.y, .clicks = dialog.countClicks(&button) } }),
+                c.Button2 => dialog.handle(.{ .middle = .{ .x = button.x, .y = button.y } }),
+                else => {},
+            },
+            c.ButtonRelease => if (button.button == c.Button1) dialog.handle(.{ .release = .{ .x = button.x, .y = button.y } }),
+            c.MotionNotify => {
+                const point: ui.Event.Point = .{ .x = event.xmotion.x, .y = event.xmotion.y, .clicks = dialog.last_press.clicks };
+                const pointer: Pointer = switch (dialog.panel.pointerAt(point)) {
+                    .normal => .normal,
+                    .text => .text,
+                };
+                if (pointer != dialog.pointer) dialog.setPointer(pointer);
+                dialog.handle(.{ .motion = point });
+            },
+            else => unreachable,
+        }
+    }
+
+    fn handleKey(dialog: *DialogWindow, event: *c.XKeyEvent) void {
+        var symbol: c.KeySym = c.NoSymbol;
+        var buffer: [64]u8 = undefined;
+        const text = dialog.input.lookup(event, &symbol, &buffer);
+        defer inputmethod.Context.free(text, &buffer);
+        const plain = c.XLookupKeysym(event, 0);
+        const key: ui.Key = .{
+            .symbol = switch (symbol) {
+                c.XK_Return, c.XK_KP_Enter => .enter,
+                c.XK_Escape => .escape,
+                c.XK_Tab, c.XK_ISO_Left_Tab => .tab,
+                c.XK_Left, c.XK_KP_Left => .left,
+                c.XK_Right, c.XK_KP_Right => .right,
+                c.XK_Up, c.XK_KP_Up => .up,
+                c.XK_Down, c.XK_KP_Down => .down,
+                c.XK_Home, c.XK_KP_Home => .home,
+                c.XK_End, c.XK_KP_End => .end,
+                c.XK_Page_Up, c.XK_KP_Page_Up => .page_up,
+                c.XK_Page_Down, c.XK_KP_Page_Down => .page_down,
+                c.XK_BackSpace => .backspace,
+                c.XK_Delete, c.XK_KP_Delete => .delete,
+                else => .other,
+            },
+            .shift = event.state & c.ShiftMask != 0,
+            .control = event.state & c.ControlMask != 0,
+            .letter = if (plain >= 'a' and plain <= 'z') @intCast(plain) else null,
+            .text = text,
+        };
+        if (dialog.panel.focus != null and dialog.pointer == .text) dialog.setPointer(.hidden);
+        if (dialog.blink_timer != null) dialog.startBlinking();
+        dialog.handle(.{ .key = key });
+    }
+
+    // Focus
+
+    fn handleFocus(dialog: *DialogWindow, has_keys: bool) void {
+        dialog.input.setFocus(has_keys);
+        if (has_keys) dialog.startBlinking() else dialog.stopBlinking();
+        dialog.handle(.{ .focus = has_keys });
+    }
+
+    /// It is visible at first.
+    fn startBlinking(dialog: *DialogWindow) void {
+        dialog.stopBlinking();
+        if (dialog.panel.focus != null) dialog.blink_timer = c.WMAddTimerHandler(ui.Panel.blink_on_ms, blink, dialog);
+    }
+
+    fn stopBlinking(dialog: *DialogWindow) void {
+        if (dialog.blink_timer != null) c.WMDeleteTimerHandler(dialog.blink_timer);
+        dialog.blink_timer = null;
+    }
+
+    fn blink(data: ?*anyopaque) callconv(.c) void {
+        const dialog: *DialogWindow = @ptrCast(@alignCast(data));
+        dialog.blink_timer = c.WMAddTimerHandler(dialog.panel.blink(), blink, dialog);
+        dialog.update();
+    }
+
+    // The selection
+
+    fn ownSelection(context: *anyopaque) void {
+        const dialog: *DialogWindow = @ptrCast(@alignCast(context));
+        _ = c.XSetSelectionOwner(c.dpy, c.XA_PRIMARY, dialog.window, c.w_global.timestamp.last_event);
+    }
+
+    fn requestSelection(context: *anyopaque) void {
+        const dialog: *DialogWindow = @ptrCast(@alignCast(context));
+        dialog.requestAs(atom("UTF8_STRING"));
+    }
+
+    fn requestAs(dialog: *DialogWindow, target: c.Atom) void {
+        _ = c.XConvertSelection(c.dpy, c.XA_PRIMARY, target, atom("WM_DIALOG_SELECTION"), dialog.window, c.w_global.timestamp.last_event);
+    }
+
+    fn receiveSelection(dialog: *DialogWindow, event: *const c.XSelectionEvent) void {
+        if (event.property == c.None) {
+            // Old programs know only this one
+            if (event.target != c.XA_STRING) dialog.requestAs(c.XA_STRING);
+            return;
+        }
+        var kind: c.Atom = c.None;
+        var format: c_int = 0;
+        var length: c_ulong = 0;
+        var left: c_ulong = 0;
+        var data: [*c]u8 = null;
+        const longest = 16 * 1024;
+        if (c.XGetWindowProperty(c.dpy, dialog.window, event.property, 0, longest / 4, c.True, c.AnyPropertyType, &kind, &format, &length, &left, &data) != c.Success) return;
+        if (data == null) return;
+        defer _ = c.XFree(data);
+        if (format != 8) return;
+        if (kind == c.XA_STRING) {
+            var buffer: [2 * longest]u8 = undefined;
+            dialog.handle(.{ .paste = inputmethod.fromLatin1(data[0..length], &buffer) });
+        } else {
+            dialog.handle(.{ .paste = data[0..length] });
+        }
+    }
+
+    fn sendSelection(dialog: *DialogWindow, request: *const c.XSelectionRequestEvent) void {
+        const utf8 = atom("UTF8_STRING");
+        const targets = atom("TARGETS");
+        // Without one, it is an old program
+        const property = if (request.property != c.None) request.property else request.target;
+        var answer = std.mem.zeroes(c.XEvent);
+        answer.xselection = .{
+            .type = c.SelectionNotify,
+            .requestor = request.requestor,
+            .selection = request.selection,
+            .target = request.target,
+            .property = property,
+            .time = request.time,
+        };
+        const text = dialog.panel.selectedText();
+        if (request.target == targets) {
+            const known = [_]c.Atom{ targets, utf8, c.XA_STRING };
+            _ = c.XChangeProperty(c.dpy, request.requestor, property, c.XA_ATOM, 32, c.PropModeReplace, @ptrCast(&known), known.len);
+        } else if (request.target == utf8) {
+            _ = c.XChangeProperty(c.dpy, request.requestor, property, utf8, 8, c.PropModeReplace, text.ptr, @intCast(text.len));
+        } else if (request.target == c.XA_STRING) {
+            const buffer = gpa.alloc(u8, text.len) catch common.oom();
+            defer gpa.free(buffer);
+            const latin = inputmethod.toLatin1(text, buffer);
+            _ = c.XChangeProperty(c.dpy, request.requestor, property, c.XA_STRING, 8, c.PropModeReplace, latin.ptr, @intCast(latin.len));
+        } else {
+            answer.xselection.property = c.None;
+        }
+        _ = c.XSendEvent(c.dpy, request.requestor, c.False, 0, &answer);
+    }
 };
+
+fn atom(name: [*:0]const u8) c.Atom {
+    return c.XInternAtom(c.dpy, name, c.False);
+}
 
 extern fn W_GetViewForXWindow(display: *c.Display, window: c.Window) ?*anyopaque;
 
@@ -88,32 +289,30 @@ fn isForOldDialog(event: *const c.XEvent) bool {
     };
 }
 
-/// Whether the event was for a dialog. Keys come later, when it is clear that
-/// they are no shortcuts.
+/// Whether the event was for a dialog and for nobody else. Keys come later, when
+/// it is clear that they are no shortcuts.
 export fn wDialogHandleEvent(event: *const c.XEvent) c.Bool {
-    const translated: ui.Event = switch (event.type) {
-        c.ButtonPress => .{ .press = .{ .x = event.xbutton.x, .y = event.xbutton.y } },
-        c.ButtonRelease => .{ .release = .{ .x = event.xbutton.x, .y = event.xbutton.y } },
-        c.MotionNotify => .{ .motion = .{ .x = event.xmotion.x, .y = event.xmotion.y } },
+    const dialog = for (windows.items) |dialog| {
+        if (dialog.window == event.xany.window) break dialog;
+    } else return c.False;
+    switch (event.type) {
+        c.ButtonPress, c.ButtonRelease, c.MotionNotify => if (!dialog.waits()) dialog.handlePointer(event),
+        c.FocusIn, c.FocusOut => {
+            dialog.handleFocus(event.type == c.FocusIn);
+            return c.False;
+        },
+        c.SelectionNotify => dialog.receiveSelection(&event.xselection),
+        c.SelectionRequest => dialog.sendSelection(&event.xselectionrequest),
+        c.SelectionClear => dialog.handle(.selection_lost),
         else => return c.False,
-    };
-    for (windows.items) |dialog| if (dialog.window == event.xany.window) {
-        if (event.type == c.MotionNotify or event.xbutton.button == c.Button1) dialog.handle(translated);
-        return c.True;
-    };
-    return c.False;
+    }
+    return c.True;
 }
 
 /// Whether the window is one of a dialog.
 export fn wDialogHandleKey(window: *const c.WWindow, event: *c.XKeyEvent) c.Bool {
     for (windows.items) |dialog| if (dialog.managed == window) {
-        var symbol: c.KeySym = c.NoSymbol;
-        _ = c.XLookupString(event, null, 0, &symbol, null);
-        dialog.handle(.{ .key = switch (symbol) {
-            c.XK_Return, c.XK_KP_Enter => .enter,
-            c.XK_Escape => .escape,
-            else => .other,
-        } });
+        if (!dialog.waits()) dialog.handleKey(event);
         return c.True;
     };
     return c.False;

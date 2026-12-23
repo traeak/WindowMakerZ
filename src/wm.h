@@ -1,6 +1,7 @@
 /* The headers of the window manager, as the Zig code sees them. */
 #include "config.h"
 #include "wconfig.h"
+#include <X11/Xatom.h>
 #include <X11/keysym.h>
 #include <X11/extensions/Xrender.h>
 #ifdef USE_XSHAPE

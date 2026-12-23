@@ -1105,6 +1105,7 @@ static void handleFocusIn(XEvent * event)
 	 */
 	while (XCheckTypedEvent(dpy, FocusIn, event)) ;
 	saveTimestamp(event);
+	wDialogHandleEvent(event);
 	if (event->xfocus.mode == NotifyUngrab
 	    || event->xfocus.mode == NotifyGrab || event->xfocus.detail > NotifyNonlinearVirtual) {
 		return;
