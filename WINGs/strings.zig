@@ -64,13 +64,13 @@ export fn wtrimspace(text: ?[*:0]const u8) ?[*:0]u8 {
 const Words = struct {
     rest: []const u8,
 
-    /// The word is written to the buffer. An empty one ends the command, also
-    /// if it is quoted.
+    /// The word is written to the buffer. It is only empty if it is quoted.
     fn next(words: *Words, buffer: *std.ArrayList(u8)) ?[]const u8 {
         buffer.clearRetainingCapacity();
         const line = std.mem.trimStart(u8, words.rest, " \t");
         words.rest = "";
         var quote: ?u8 = null;
+        var quoted = false;
         var i: usize = 0;
         while (i < line.len) : (i += 1) {
             switch (line[i]) {
@@ -80,6 +80,7 @@ const Words = struct {
                 },
                 '"', '\'' => |c| if (quote == null) {
                     quote = c;
+                    quoted = true;
                     continue;
                 } else if (quote == c) {
                     quote = null;
@@ -93,7 +94,7 @@ const Words = struct {
             }
             buffer.append(gpa, line[i]) catch oom();
         }
-        return if (buffer.items.len > 0) buffer.items else null;
+        return if (buffer.items.len > 0 or quoted) buffer.items else null;
     }
 };
 
@@ -152,7 +153,7 @@ test "commands" {
     try expectWords("'it\\'s' \"\\\"\" \\\\", &.{ "it's", "\"", "\\" });
     try expectWords("open \"never closed", &.{ "open", "never closed" });
     try expectWords("end\\", &.{"end"});
-    try expectWords("a '' b", &.{"a"});
+    try expectWords("a '' b \"\"", &.{ "a", "", "b", "" });
 }
 
 test "join" {
