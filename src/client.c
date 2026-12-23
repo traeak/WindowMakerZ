@@ -30,6 +30,7 @@
 #include <string.h>
 
 #include "WindowMaker.h"
+#include "objects.h"
 #include "framewin.h"
 #include "window.h"
 #include "properties.h"
@@ -182,7 +183,7 @@ void wClientConfigure(WWindow * wwin, XConfigureRequestEvent * xcre)
 		WWindow *sibling;
 
 		if ((xcre->value_mask & CWSibling) &&
-		    (XFindContext(dpy, xcre->above, w_global.context.client_win, (XPointer *) & desc) == XCSUCCESS)
+		    ((desc = wObjectOf(xcre->above)))
 		    && (desc->parent_type == WCLASS_WINDOW)) {
 			sibling = desc->parent;
 			xwc.sibling = sibling->frame->core->window;

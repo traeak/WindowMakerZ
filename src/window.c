@@ -44,6 +44,7 @@
 #include <WINGs/WINGs.h>
 
 #include "WindowMaker.h"
+#include "objects.h"
 #include "GNUstep.h"
 #include "wcore.h"
 #include "framewin.h"
@@ -139,7 +140,7 @@ WWindow *wWindowFor(Window window)
 	if (window == None)
 		return NULL;
 
-	if (XFindContext(dpy, window, w_global.context.client_win, (XPointer *) & desc) == XCNOENT)
+	if (!(desc = wObjectOf(window)))
 		return NULL;
 
 	if (desc->parent_type == WCLASS_WINDOW)
@@ -223,7 +224,7 @@ void wWindowDestroy(WWindow *wwin)
 	if (wwin->cmap_windows)
 		XFree(wwin->cmap_windows);
 
-	XDeleteContext(dpy, wwin->client_win, w_global.context.client_win);
+	wObjectRemove(wwin->client_win);
 
 	if (wwin->frame)
 		wFrameWindowDestroy(wwin->frame);
@@ -728,7 +729,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 	else if (!wFetchName(dpy, window, &title))
 		title = NULL;
 
-	XSaveContext(dpy, window, w_global.context.client_win, (XPointer) & wwin->client_descriptor);
+	wObjectAdd(window, &wwin->client_descriptor);
 
 #ifdef USE_XSHAPE
 	if (w_global.xext.shape.supported) {
@@ -1509,7 +1510,7 @@ WWindow *wManageInternalWindow(WScreen *scr, Window window, Window owner,
 					 scr->resizebar_texture, scr->window_title_color, &scr->title_font,
 					 scr->w_depth, scr->w_visual, scr->w_colormap);
 
-	XSaveContext(dpy, window, w_global.context.client_win, (XPointer) & wwin->client_descriptor);
+	wObjectAdd(window, &wwin->client_descriptor);
 
 	wwin->frame->flags.is_client_window_frame = 1;
 	wwin->frame->flags.justification = wPreferences.title_justification;

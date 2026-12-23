@@ -38,6 +38,7 @@
 #endif
 
 #include "WindowMaker.h"
+#include "objects.h"
 #include "wcore.h"
 #include "window.h"
 #include "icon.h"
@@ -3980,9 +3981,8 @@ static void clipLeave(WDock *dock)
 		return;
 
 	if (XCheckTypedEvent(dpy, EnterNotify, &event) != False) {
-		if (XFindContext(dpy, event.xcrossing.window, w_global.context.client_win,
-				 (XPointer *) & desc) != XCNOENT
-		    && desc && desc->parent_type == WCLASS_DOCK_ICON
+		if ((desc = wObjectOf(event.xcrossing.window))
+		    && desc->parent_type == WCLASS_DOCK_ICON
 		    && ((WAppIcon *) desc->parent)->dock == dock) {
 			/* We haven't left the dock/clip/drawer yet */
 			XPutBackEvent(dpy, &event);

@@ -46,6 +46,7 @@
 #include <X11/XKBlib.h>
 
 #include "WindowMaker.h"
+#include "objects.h"
 #include "window.h"
 #include "actions.h"
 #include "client.h"
@@ -466,7 +467,7 @@ static void handleExpose(XEvent * event)
 
 	while (XCheckTypedWindowEvent(dpy, event->xexpose.window, Expose, &ev)) ;
 
-	if (XFindContext(dpy, event->xexpose.window, w_global.context.client_win, (XPointer *) & desc) == XCNOENT) {
+	if (!(desc = wObjectOf(event->xexpose.window))) {
 		return;
 	}
 
@@ -595,8 +596,8 @@ static void handleButtonPress(XEvent * event)
 	}
 
 	desc = NULL;
-	if (XFindContext(dpy, event->xbutton.subwindow, w_global.context.client_win, (XPointer *) & desc) == XCNOENT) {
-		if (XFindContext(dpy, event->xbutton.window, w_global.context.client_win, (XPointer *) & desc) == XCNOENT) {
+	if (!(desc = wObjectOf(event->xbutton.subwindow))) {
+		if (!(desc = wObjectOf(event->xbutton.window))) {
 			return;
 		}
 	}
@@ -861,7 +862,7 @@ static void handleClientMessage(XEvent * event)
 		 * For when the icon frame gets a ClientMessage
 		 * that should have gone to the icon_window.
 		 */
-		if (XFindContext(dpy, event->xbutton.window, w_global.context.client_win, (XPointer *) & desc) != XCNOENT) {
+		if ((desc = wObjectOf(event->xbutton.window))) {
 			struct WIcon *icon = NULL;
 
 			if (desc->parent_type == WCLASS_MINIWINDOW) {
@@ -911,7 +912,7 @@ static void handleEnterNotify(XEvent * event)
 		}
 	}
 
-	if (XFindContext(dpy, event->xcrossing.window, w_global.context.client_win, (XPointer *) & desc) != XCNOENT) {
+	if ((desc = wObjectOf(event->xcrossing.window))) {
 		if (desc->handle_enternotify)
 			(*desc->handle_enternotify) (desc, event);
 	}
@@ -975,7 +976,7 @@ static void handleLeaveNotify(XEvent * event)
 {
 	WObjDescriptor *desc = NULL;
 
-	if (XFindContext(dpy, event->xcrossing.window, w_global.context.client_win, (XPointer *) & desc) != XCNOENT) {
+	if ((desc = wObjectOf(event->xcrossing.window))) {
 		if (desc->handle_leavenotify)
 			(*desc->handle_leavenotify) (desc, event);
 	}

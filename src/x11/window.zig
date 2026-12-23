@@ -85,13 +85,13 @@ fn create(screen: *c.WScreen, window: c.Window, width: c_int, height: c_int) *Co
     core.height = height;
     core.screen_ptr = screen;
     core.descriptor.self = core;
-    _ = c.XSaveContext(c.dpy, window, c.w_global.context.client_win, @ptrCast(&core.descriptor));
+    c.wObjectAdd(window, &core.descriptor);
     return core;
 }
 
 export fn wCoreDestroy(core: *Core) void {
     if (core.stacking != null) c.wfree(core.stacking);
-    _ = c.XDeleteContext(c.dpy, core.window, c.w_global.context.client_win);
+    c.wObjectRemove(core.window);
     _ = c.XDestroyWindow(c.dpy, core.window);
     c.wfree(core);
 }

@@ -325,10 +325,6 @@ void StartUp(Bool defaultScreenOnly)
 
 	memset(&wKeyBindings, 0, sizeof(wKeyBindings));
 
-	w_global.context.client_win = XUniqueContext();
-	w_global.context.app_win = XUniqueContext();
-	w_global.context.stack = XUniqueContext();
-
 	/*    _XA_VERSION = XInternAtom(dpy, "VERSION", False); */
 
 #ifdef HAVE_XINTERNATOMS

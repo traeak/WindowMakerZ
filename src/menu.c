@@ -32,6 +32,7 @@
 #include <ctype.h>
 
 #include "WindowMaker.h"
+#include "objects.h"
 #include "wcore.h"
 #include "framewin.h"
 #include "menu.h"
@@ -936,7 +937,7 @@ static WMenu *findMenu(WScreen * scr, int *x_ret, int *y_ret)
 	if (win == None)
 		return NULL;
 
-	if (XFindContext(dpy, win, w_global.context.client_win, (XPointer *) & desc) == XCNOENT)
+	if (!(desc = wObjectOf(win)))
 		return NULL;
 
 	if (desc->parent_type == WCLASS_MENU) {
@@ -1058,7 +1059,7 @@ WMenu *wMenuUnderPointer(WScreen * screen)
 	if (win == None)
 		return NULL;
 
-	if (XFindContext(dpy, win, w_global.context.client_win, (XPointer *) & desc) == XCNOENT)
+	if (!(desc = wObjectOf(win)))
 		return NULL;
 
 	if (desc->parent_type == WCLASS_MENU)

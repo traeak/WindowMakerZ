@@ -27,6 +27,7 @@
 #include <X11/Xutil.h>
 
 #include "WindowMaker.h"
+#include "objects.h"
 #include "screen.h"
 #include "window.h"
 #include "actions.h"
@@ -74,10 +75,7 @@ void RemakeStackList(WScreen * scr)
 		/* verify list integrity */
 		c = 0;
 		for (i = 0; i < nwindows; i++) {
-			if (XFindContext(dpy, windows[i], w_global.context.stack, (XPointer *) & frame)
-			    == XCNOENT) {
-				continue;
-			}
+			frame = wStackedOf(windows[i]);
 			if (!frame)
 				continue;
 			c++;
@@ -397,7 +395,7 @@ void AddToStackList(WCoreWindow * frame)
 	WCoreWindow *trans = NULL;
 
 	frame->screen_ptr->window_count++;
-	XSaveContext(dpy, frame->window, w_global.context.stack, (XPointer) frame);
+	wStackedAdd(frame);
 	curtop = WMGetFromBag(scr->stacking_list, index);
 
 	/* first window in this level */
@@ -553,7 +551,7 @@ void RemoveFromStackList(WCoreWindow * frame)
 {
 	int index = frame->stacking->window_level;
 
-	if (XDeleteContext(dpy, frame->window, w_global.context.stack) == XCNOENT) {
+	if (!wStackedRemove(frame)) {
 		wwarning("RemoveFromStackingList(): window not in list ");
 		return;
 	}

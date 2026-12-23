@@ -42,3 +42,4 @@
 #include "client.h"
 #include "switchmenu.h"
 #include "wmspec.h"
+#include "objects.h"

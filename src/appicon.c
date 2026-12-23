@@ -31,6 +31,7 @@
 #include <errno.h>
 
 #include "WindowMaker.h"
+#include "objects.h"
 #include "window.h"
 #include "icon.h"
 #include "application.h"
@@ -1151,7 +1152,7 @@ WAppIcon *wAppIconFor(Window window)
 	if (window == None)
 		return NULL;
 
-	if (XFindContext(dpy, window, w_global.context.client_win, (XPointer *) & desc) == XCNOENT)
+	if (!(desc = wObjectOf(window)))
 		return NULL;
 
 	if (desc->parent_type == WCLASS_APPICON || desc->parent_type == WCLASS_DOCK_ICON)

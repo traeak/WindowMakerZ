@@ -586,13 +586,6 @@ extern struct wmaker_global_variables {
 
 	} atom;
 
-	/* X Contexts */
-	struct {
-		XContext client_win;
-		XContext app_win;
-		XContext stack;
-	} context;
-
 	/* X Extensions */
 	struct {
 #ifdef USE_XSHAPE

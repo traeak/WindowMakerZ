@@ -23,6 +23,7 @@
 #include <string.h>
 
 #include "WindowMaker.h"
+#include "objects.h"
 #include "menu.h"
 #include "window.h"
 #ifdef USER_MENU
@@ -60,17 +61,6 @@ static WWindow *makeMainWindow(WScreen * scr, Window window)
 
 	XSelectInput(dpy, window, attr.your_event_mask | PropertyChangeMask | StructureNotifyMask);
 	return wwin;
-}
-
-WApplication *wApplicationOf(Window window)
-{
-	WApplication *wapp;
-
-	if (window == None)
-		return NULL;
-	if (XFindContext(dpy, window, w_global.context.app_win, (XPointer *) & wapp) != XCSUCCESS)
-		return NULL;
-	return wapp;
 }
 
 WApplication *wApplicationCreate(WWindow * wwin)
@@ -137,7 +127,7 @@ WApplication *wApplicationCreate(WWindow * wwin)
 	wapp->flags.emulated = WFLAGP(wapp->main_window_desc, emulate_appicon);
 
 	/* application descriptor */
-	XSaveContext(dpy, main_window, w_global.context.app_win, (XPointer) wapp);
+	wApplicationAdd(main_window, wapp);
 
 	create_appicon_for_application(wapp, wwin);
 
@@ -180,7 +170,7 @@ void wApplicationDestroy(WApplication *wapp)
 			wapp->prev->next = wapp->next;
 	}
 
-	XDeleteContext(dpy, wapp->main_window, w_global.context.app_win);
+	wApplicationRemove(wapp->main_window);
 	wAppMenuDestroy(wapp->menu);
 
 	/* Remove application icon */
@@ -192,7 +182,7 @@ void wApplicationDestroy(WApplication *wapp)
 	if (wwin) {
 		/* undelete client window context that was deleted in
 		 * wWindowDestroy */
-		XSaveContext(dpy, wwin->client_win, w_global.context.client_win, (XPointer) & wwin->client_descriptor);
+		wObjectAdd(wwin->client_win, &wwin->client_descriptor);
 	}
 	wfree(wapp);
 }
