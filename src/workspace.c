@@ -296,7 +296,7 @@ void wWorkspaceForceChange(WScreen * scr, int workspace)
 				/* also unmap miniwindows not on this workspace */
 				if (!wPreferences.sticky_icons && tmp->flags.miniaturized &&
 				    tmp->icon && !IS_OMNIPRESENT(tmp)) {
-					XUnmapWindow(dpy, tmp->icon->core->window);
+					wCoreUnmap(tmp->icon->core);
 					tmp->icon->mapped = 0;
 				}
 				/* update current workspace of omnipresent windows */
@@ -332,7 +332,7 @@ void wWorkspaceForceChange(WScreen * scr, int workspace)
 						if (!wPreferences.sticky_icons &&
 						    tmp->flags.miniaturized && !IS_OMNIPRESENT(tmp) && tmp->icon) {
 							tmp->icon->mapped = 1;
-							XMapWindow(dpy, tmp->icon->core->window);
+							wCoreMap(tmp->icon->core);
 						}
 					}
 				}
@@ -422,8 +422,8 @@ void wWorkspaceForceChange(WScreen * scr, int workspace)
 	if (!wPreferences.flags.noclip && (scr->workspaces[workspace]->clip->auto_collapse ||
 						scr->workspaces[workspace]->clip->auto_raise_lower)) {
 		/* to handle enter notify. This will also */
-		XUnmapWindow(dpy, scr->clip_icon->icon->core->window);
-		XMapWindow(dpy, scr->clip_icon->icon->core->window);
+		wCoreUnmap(scr->clip_icon->icon->core);
+		wCoreMap(scr->clip_icon->icon->core);
 	}
 	else if (scr->clip_icon != NULL) {
 		wIconPaint(scr->clip_icon->icon);

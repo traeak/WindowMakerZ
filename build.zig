@@ -526,7 +526,6 @@ const wmaker_sources = [_][]const u8{
     "usermenu.c",
     "xinerama.c",
     "xutil.c",
-    "wcore.c",
     "wdefaults.c",
     "window.c",
     "winmenu.c",

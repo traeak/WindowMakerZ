@@ -23,6 +23,8 @@
 
 #include "screen.h"
 
+/* See x11/window.zig */
+
 typedef struct WStacking {
 	struct _WCoreWindow *above;
 	struct _WCoreWindow *under;
@@ -51,4 +53,21 @@ WCoreWindow *wCoreCreate(WCoreWindow *parent, int x, int y,
 void wCoreDestroy(WCoreWindow *core);
 void wCoreConfigure(WCoreWindow *core, int req_x, int req_y,
 		    int req_w, int req_h);
+
+void wCoreMap(const WCoreWindow *core);
+void wCoreMapRaised(const WCoreWindow *core);
+void wCoreMapChildren(const WCoreWindow *core);
+void wCoreUnmap(const WCoreWindow *core);
+
+void wCoreMove(const WCoreWindow *core, int x, int y);
+void wCoreResize(const WCoreWindow *core, unsigned width, unsigned height);
+void wCoreMoveResize(const WCoreWindow *core, int x, int y, unsigned width, unsigned height);
+
+void wCoreSetBorder(const WCoreWindow *core, unsigned long pixel);
+void wCoreSetBorderWidth(const WCoreWindow *core, unsigned width);
+
+void wCoreRaise(const WCoreWindow *core);
+void wCoreLower(const WCoreWindow *core);
+void wCorePlaceUnder(const WCoreWindow *core, const WCoreWindow *above);
+void wCoreRestack(WCoreWindow *const *cores, int count);
 #endif

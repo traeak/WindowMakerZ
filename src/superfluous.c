@@ -198,7 +198,7 @@ static void doAppBounce(void *arg)
 reinit:
 	if (data->wapp->refcount > 1) {
 		if (wPreferences.raise_appicons_when_bouncing)
-			XRaiseWindow(dpy, aicon->icon->core->window);
+			wCoreRaise(aicon->icon->core);
 
 		const double ticks = BOUNCE_HZ * BOUNCE_LENGTH;
 		const double s = sqrt(BOUNCE_HEIGHT)/(ticks/2);
@@ -215,19 +215,19 @@ reinit:
 
 			switch (data->dir) {
 			case 0: /* left, bounce to right */
-				XMoveWindow(dpy, aicon->icon->core->window,
+				wCoreMove(aicon->icon->core,
 					    aicon->x_pos + (int)offset, aicon->y_pos);
 				break;
 			case 1: /* right, bounce to left */
-				XMoveWindow(dpy, aicon->icon->core->window,
+				wCoreMove(aicon->icon->core,
 					    aicon->x_pos - (int)offset, aicon->y_pos);
 				break;
 			case 2: /* top, bounce down */
-				XMoveWindow(dpy, aicon->icon->core->window,
+				wCoreMove(aicon->icon->core,
 					    aicon->x_pos, aicon->y_pos + (int)offset);
 				break;
 			case 3: /* bottom, bounce up */
-				XMoveWindow(dpy, aicon->icon->core->window,
+				wCoreMove(aicon->icon->core,
 					    aicon->x_pos, aicon->y_pos - (int)offset);
 				break;
 			}
@@ -235,7 +235,7 @@ reinit:
 		}
 	}
 
-	XMoveWindow(dpy, aicon->icon->core->window,
+	wCoreMove(aicon->icon->core,
 			aicon->x_pos, aicon->y_pos);
 	CommitStackingForWindow(aicon->icon->core);
 	data->wapp->flags.bouncing = 0;

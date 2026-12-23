@@ -111,20 +111,20 @@ void CommitStacking(WScreen * scr)
 {
 	WCoreWindow *tmp;
 	int nwindows, i;
-	Window *windows;
+	WCoreWindow **windows;
 	WMBagIterator iter;
 
 	nwindows = scr->window_count;
-	windows = wmalloc(sizeof(Window) * nwindows);
+	windows = wmalloc(sizeof(WCoreWindow *) * nwindows);
 
 	i = 0;
 	WM_ETARETI_BAG(scr->stacking_list, tmp, iter) {
 		while (tmp) {
-			windows[i++] = tmp->window;
+			windows[i++] = tmp;
 			tmp = tmp->stacking->under;
 		}
 	}
-	XRestackWindows(dpy, windows, i);
+	wCoreRestack(windows, i);
 	wfree(windows);
 	WMPostNotificationName(WMNResetStacking, scr, NULL);
 }
@@ -143,11 +143,7 @@ void CommitStacking(WScreen * scr)
  */
 static void moveFrameToUnder(WCoreWindow * under, WCoreWindow * frame)
 {
-	Window wins[2];
-
-	wins[0] = under->window;
-	wins[1] = frame->window;
-	XRestackWindows(dpy, wins, 2);
+	wCorePlaceUnder(frame, under);
 }
 
 /*
@@ -183,7 +179,7 @@ void CommitStackingForWindow(WCoreWindow * frame)
 			moveFrameToUnder(above, frame);
 		} else {
 			/* no window above us */
-			XRaiseWindow(dpy, frame->window);
+			wCoreRaise(frame);
 		}
 	} else {
 		moveFrameToUnder(frame->stacking->above, frame);
@@ -261,7 +257,7 @@ void wRaiseFrame(WCoreWindow * frame)
 		} else {
 			/* no window above us */
 			above = NULL;
-			XRaiseWindow(dpy, frame->window);
+			wCoreRaise(frame);
 		}
 	} else {
 		moveFrameToUnder(frame->stacking->above, frame);
@@ -371,7 +367,7 @@ void wLowerFrame(WCoreWindow * frame)
 			moveFrameToUnder(above, frame);
 		} else {
 			/* no window below us */
-			XLowerWindow(dpy, frame->window);
+			wCoreLower(frame);
 		}
 	} else {
 		moveFrameToUnder(frame->stacking->above, frame);
@@ -498,7 +494,7 @@ void MoveInStackListAbove(WCoreWindow * next, WCoreWindow * frame)
 			break;
 		}
 		if (above == NULL) {
-			XRaiseWindow(dpy, frame->window);
+			wCoreRaise(frame);
 		} else {
 			moveFrameToUnder(above, frame);
 		}

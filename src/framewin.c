@@ -232,7 +232,7 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 					if (width < theight * 4)
 						fwin->flags.lbutton_dont_fit = 1;
 					else
-						XMapRaised(dpy, fwin->left_button->window);
+						wCoreMapRaised(fwin->left_button);
 
 				} else if (wPreferences.new_style == TS_OLD) {
 					fwin->left_button =
@@ -242,7 +242,7 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 					if (width < theight * 3)
 						fwin->flags.lbutton_dont_fit = 1;
 					else
-						XMapRaised(dpy, fwin->left_button->window);
+						wCoreMapRaised(fwin->left_button);
 
 				} else {
 					fwin->left_button =
@@ -253,7 +253,7 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 					if (width < theight * 3)
 						fwin->flags.lbutton_dont_fit = 1;
 					else
-						XMapRaised(dpy, fwin->left_button->window);
+						wCoreMapRaised(fwin->left_button);
 
 				}
 			}
@@ -266,7 +266,7 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 					if (width < theight * 4)
 						fwin->flags.languagebutton_dont_fit = 1;
 					else
-						XMapRaised(dpy, fwin->language_button->window);
+						wCoreMapRaised(fwin->language_button);
 				} else {
 					fwin->language_button =
 					    wCoreCreate(fwin->titlebar, bsize + 6, (theight - bsize) / 2,
@@ -276,7 +276,7 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 					if (width < theight * 3)
 						fwin->flags.languagebutton_dont_fit = 1;
 					else
-						XMapRaised(dpy, fwin->language_button->window);
+						wCoreMapRaised(fwin->language_button);
 				}
 			}
 #endif
@@ -299,13 +299,13 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 				if (width < theight * 2)
 					fwin->flags.rbutton_dont_fit = 1;
 				else
-					XMapRaised(dpy, fwin->right_button->window);
+					wCoreMapRaised(fwin->right_button);
 			}
 
 			if (wPreferences.new_style == TS_NEW)
 				updateTitlebar(fwin);
 
-			XMapRaised(dpy, fwin->titlebar->window);
+			wCoreMapRaised(fwin->titlebar);
 
 			fwin->flags.need_texture_remake = 1;
 		}
@@ -326,8 +326,8 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 					fwin->resizebar_corner_width = 0;
 			}
 
-			XMapWindow(dpy, fwin->resizebar->window);
-			XLowerWindow(dpy, fwin->resizebar->window);
+			wCoreMap(fwin->resizebar);
+			wCoreLower(fwin->resizebar);
 
 			fwin->flags.need_texture_remake = 1;
 		} else {
@@ -349,9 +349,9 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 		wFrameWindowResize(fwin, width, height + fwin->top_width + fwin->bottom_width);
 
 	if (flags & WFF_BORDER)
-		XSetWindowBorderWidth(dpy, fwin->core->window, scr->frame_border_width);
+		wCoreSetBorderWidth(fwin->core, scr->frame_border_width);
 	else
-		XSetWindowBorderWidth(dpy, fwin->core->window, 0);
+		wCoreSetBorderWidth(fwin->core, 0);
 
 	/* setup object descriptors */
 	if (fwin->titlebar) {
@@ -399,15 +399,15 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 
 	if (flags & WFF_SELECTED) {
 		if (fwin->selected_border_pixel)
-			XSetWindowBorder(dpy, fwin->core->window, *fwin->selected_border_pixel);
+			wCoreSetBorder(fwin->core, *fwin->selected_border_pixel);
 	}
 	else {
 		if (fwin->flags.state == WS_FOCUSED) {
 			if (fwin->focused_border_pixel)
-				XSetWindowBorder(dpy, fwin->core->window, *fwin->focused_border_pixel);
+				wCoreSetBorder(fwin->core, *fwin->focused_border_pixel);
 		} else {
 			if (fwin->border_pixel)
-				XSetWindowBorder(dpy, fwin->core->window, *fwin->border_pixel);
+				wCoreSetBorder(fwin->core, *fwin->border_pixel);
 		}
 	}
 
@@ -465,10 +465,10 @@ void wFrameWindowChangeState(WFrameWindow * fwin, int state)
 
 	if (fwin->flags.state == WS_FOCUSED) {
 		if (fwin->focused_border_pixel)
-			XSetWindowBorder(dpy, fwin->core->window, *fwin->focused_border_pixel);
+			wCoreSetBorder(fwin->core, *fwin->focused_border_pixel);
 	} else {
 		if (fwin->border_pixel)
-			XSetWindowBorder(dpy, fwin->core->window, *fwin->border_pixel);
+			wCoreSetBorder(fwin->core, *fwin->border_pixel);
 	}
 	wFrameWindowPaint(fwin);
 }
@@ -555,17 +555,17 @@ static void updateTitlebar(WFrameWindow * fwin)
 void wFrameWindowHideButton(WFrameWindow * fwin, int flags)
 {
 	if ((flags & WFF_RIGHT_BUTTON) && fwin->right_button) {
-		XUnmapWindow(dpy, fwin->right_button->window);
+		wCoreUnmap(fwin->right_button);
 		fwin->flags.hide_right_button = 1;
 	}
 
 	if ((flags & WFF_LEFT_BUTTON) && fwin->left_button) {
-		XUnmapWindow(dpy, fwin->left_button->window);
+		wCoreUnmap(fwin->left_button);
 		fwin->flags.hide_left_button = 1;
 	}
 #ifdef XKB_BUTTON_HINT
 	if ((flags & WFF_LANGUAGE_BUTTON) && fwin->language_button) {
-		XUnmapWindow(dpy, fwin->language_button->window);
+		wCoreUnmap(fwin->language_button);
 		fwin->flags.hide_language_button = 1;
 	}
 #endif
@@ -583,7 +583,7 @@ void wFrameWindowShowButton(WFrameWindow * fwin, int flags)
 	if ((flags & WFF_RIGHT_BUTTON) && fwin->right_button && fwin->flags.hide_right_button) {
 
 		if (!fwin->flags.rbutton_dont_fit)
-			XMapWindow(dpy, fwin->right_button->window);
+			wCoreMap(fwin->right_button);
 
 		fwin->flags.hide_right_button = 0;
 	}
@@ -591,7 +591,7 @@ void wFrameWindowShowButton(WFrameWindow * fwin, int flags)
 	if ((flags & WFF_LANGUAGE_BUTTON) && fwin->language_button && fwin->flags.hide_language_button) {
 
 		if (!fwin->flags.languagebutton_dont_fit)
-			XMapWindow(dpy, fwin->language_button->window);
+			wCoreMap(fwin->language_button);
 
 		fwin->flags.hide_language_button = 0;
 	}
@@ -600,7 +600,7 @@ void wFrameWindowShowButton(WFrameWindow * fwin, int flags)
 	if ((flags & WFF_LEFT_BUTTON) && fwin->left_button && fwin->flags.hide_left_button) {
 
 		if (!fwin->flags.lbutton_dont_fit)
-			XMapWindow(dpy, fwin->left_button->window);
+			wCoreMap(fwin->left_button);
 
 		fwin->flags.hide_left_button = 0;
 	}
@@ -619,9 +619,9 @@ static void reconfigure(WFrameWindow * fwin, int x, int y, int width, int height
 	int resizedHorizontally = 0;
 
 	if (dontMove)
-		XResizeWindow(dpy, fwin->core->window, width, height);
+		wCoreResize(fwin->core, width, height);
 	else
-		XMoveResizeWindow(dpy, fwin->core->window, x, y, width, height);
+		wCoreMoveResize(fwin->core, x, y, width, height);
 
 	if (fwin->core->width != width) {
 		fwin->flags.need_texture_remake = 1;
@@ -638,12 +638,12 @@ static void reconfigure(WFrameWindow * fwin, int x, int y, int width, int height
 		if (fwin->left_button) {
 			if (width < fwin->top_width * k && !fwin->flags.lbutton_dont_fit) {
 				if (!fwin->flags.hide_left_button)
-					XUnmapWindow(dpy, fwin->left_button->window);
+					wCoreUnmap(fwin->left_button);
 
 				fwin->flags.lbutton_dont_fit = 1;
 			} else if (width >= fwin->top_width * k && fwin->flags.lbutton_dont_fit) {
 				if (!fwin->flags.hide_left_button)
-					XMapWindow(dpy, fwin->left_button->window);
+					wCoreMap(fwin->left_button);
 
 				fwin->flags.lbutton_dont_fit = 0;
 			}
@@ -652,12 +652,12 @@ static void reconfigure(WFrameWindow * fwin, int x, int y, int width, int height
 		if (fwin->language_button) {
 			if (width < fwin->top_width * k && !fwin->flags.languagebutton_dont_fit) {
 				if (!fwin->flags.hide_language_button)
-					XUnmapWindow(dpy, fwin->language_button->window);
+					wCoreUnmap(fwin->language_button);
 
 				fwin->flags.languagebutton_dont_fit = 1;
 			} else if (width >= fwin->top_width * k && fwin->flags.languagebutton_dont_fit) {
 				if (!fwin->flags.hide_language_button)
-					XMapWindow(dpy, fwin->language_button->window);
+					wCoreMap(fwin->language_button);
 
 				fwin->flags.languagebutton_dont_fit = 0;
 			}
@@ -667,12 +667,12 @@ static void reconfigure(WFrameWindow * fwin, int x, int y, int width, int height
 		if (fwin->right_button) {
 			if (width < fwin->top_width * 2 && !fwin->flags.rbutton_dont_fit) {
 				if (!fwin->flags.hide_right_button)
-					XUnmapWindow(dpy, fwin->right_button->window);
+					wCoreUnmap(fwin->right_button);
 
 				fwin->flags.rbutton_dont_fit = 1;
 			} else if (width >= fwin->top_width * 2 && fwin->flags.rbutton_dont_fit) {
 				if (!fwin->flags.hide_right_button)
-					XMapWindow(dpy, fwin->right_button->window);
+					wCoreMap(fwin->right_button);
 
 				fwin->flags.rbutton_dont_fit = 0;
 			}
@@ -680,11 +680,11 @@ static void reconfigure(WFrameWindow * fwin, int x, int y, int width, int height
 
 		if (wPreferences.new_style == TS_NEW) {
 			if (fwin->right_button)
-				XMoveWindow(dpy, fwin->right_button->window,
+				wCoreMove(fwin->right_button,
 					    width - fwin->right_button->width + 1, 0);
 		} else {
 			if (fwin->right_button)
-				XMoveWindow(dpy, fwin->right_button->window,
+				wCoreMove(fwin->right_button,
 					    width - fwin->right_button->width - 3,
 					    (fwin->titlebar->height - fwin->right_button->height) / 2);
 		}

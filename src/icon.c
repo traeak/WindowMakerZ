@@ -773,7 +773,7 @@ static void miniwindowMouseDown(WObjDescriptor *desc, XEvent *event)
 			}
 			x = ev.xmotion.x_root - dx;
 			y = ev.xmotion.y_root - dy;
-			XMoveWindow(dpy, icon->core->window, x, y);
+			wCoreMove(icon->core, x, y);
 			break;
 
 		case ButtonPress:
@@ -786,7 +786,7 @@ static void miniwindowMouseDown(WObjDescriptor *desc, XEvent *event)
 			if (wwin->icon_x != x || wwin->icon_y != y)
 				wwin->flags.icon_moved = 1;
 
-			XMoveWindow(dpy, icon->core->window, x, y);
+			wCoreMove(icon->core, x, y);
 
 			wwin->icon_x = x;
 			wwin->icon_y = y;

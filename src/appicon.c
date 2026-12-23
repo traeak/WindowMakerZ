@@ -188,7 +188,7 @@ void unpaint_app_icon(WApplication *wapp)
 	clip = scr->workspaces[scr->current_workspace]->clip;
 
 	if (!clip || !aicon->attracted || !clip->collapsed)
-		XUnmapWindow(dpy, aicon->icon->core->window);
+		wCoreUnmap(aicon->icon->core);
 
 	/* We want to avoid having it on the list  because otherwise
 	 * there will be a hole when the icons are arranged with
@@ -244,7 +244,7 @@ void paint_app_icon(WApplication *wapp)
 		add_to_appicon_list(scr, wapp->app_icon);
 
 	if (!attracting_dock || !wapp->app_icon->attracted || !attracting_dock->collapsed)
-		XMapWindow(dpy, icon->core->window);
+		wCoreMap(icon->core);
 
 	if (wPreferences.auto_arrange_icons && !wapp->app_icon->attracted)
 		wArrangeIcons(scr, True);
@@ -351,7 +351,7 @@ void wAppIconDestroy(WAppIcon * aicon)
 
 void wAppIconMove(WAppIcon * aicon, int x, int y)
 {
-	XMoveWindow(dpy, aicon->icon->core->window, x, y);
+	wCoreMove(aicon->icon->core, x, y);
 	aicon->x_pos = x;
 	aicon->y_pos = y;
 }

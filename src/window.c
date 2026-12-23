@@ -1545,7 +1545,7 @@ WWindow *wManageInternalWindow(WScreen *scr, Window window, Window owner,
 	wwin->frame->core->descriptor.parent_type = WCLASS_WINDOW;
 
 	XLowerWindow(dpy, window);
-	XMapSubwindows(dpy, wwin->frame->core->window);
+	wCoreMapChildren(wwin->frame->core);
 
 	/* setup stacking descriptor */
 	if (wwin->transient_for != None && wwin->transient_for != scr->root_win) {
@@ -1634,7 +1634,7 @@ void wUnmanageWindow(WWindow *wwin, Bool restore, Bool destroyed)
 		XUngrabKey(dpy, AnyKey, AnyModifier, wwin->client_win);
 	}
 
-	XUnmapWindow(dpy, frame->window);
+	wCoreUnmap(frame);
 
 	XUnmapWindow(dpy, wwin->client_win);
 
@@ -1763,7 +1763,7 @@ void wUnmanageWindow(WWindow *wwin, Bool restore, Bool destroyed)
 
 void wWindowMap(WWindow *wwin)
 {
-	XMapWindow(dpy, wwin->frame->core->window);
+	wCoreMap(wwin->frame->core);
 	if (!wwin->flags.shaded) {
 		/* window will be remapped when getting MapNotify */
 		XSelectInput(dpy, wwin->client_win, wwin->event_mask & ~StructureNotifyMask);
@@ -1783,7 +1783,7 @@ void wWindowUnmap(WWindow *wwin)
 	XUnmapWindow(dpy, wwin->client_win);
 	XSelectInput(dpy, wwin->client_win, wwin->event_mask);
 
-	XUnmapWindow(dpy, wwin->frame->core->window);
+	wCoreUnmap(wwin->frame->core);
 }
 
 void wWindowSingleFocus(WWindow *wwin)
@@ -2114,7 +2114,7 @@ void wWindowChangeWorkspace(WWindow *wwin, int workspace)
 
 			if (wwin->flags.miniaturized) {
 				if (wwin->icon) {
-					XUnmapWindow(dpy, wwin->icon->core->window);
+					wCoreUnmap(wwin->icon->core);
 					wwin->icon->mapped = 0;
 				}
 			} else {
@@ -2126,7 +2126,7 @@ void wWindowChangeWorkspace(WWindow *wwin, int workspace)
 		/* brought to current workspace. Map window */
 		if (wwin->flags.miniaturized && !wPreferences.sticky_icons) {
 			if (wwin->icon) {
-				XMapWindow(dpy, wwin->icon->core->window);
+				wCoreMap(wwin->icon->core);
 				wwin->icon->mapped = 1;
 			}
 		} else if (!wwin->flags.mapped && !(wwin->flags.miniaturized || wwin->flags.hidden)) {
@@ -2268,7 +2268,7 @@ void wWindowConfigure(WWindow *wwin, int req_x, int req_y, int req_width, int re
 		if (req_x != wwin->frame_x || req_y != wwin->frame_y) {
 			wwin->client.x = req_x;
 			wwin->client.y = req_y + wwin->frame->top_width;
-			XMoveWindow(dpy, wwin->frame->core->window, req_x, req_y);
+			wCoreMove(wwin->frame->core, req_x, req_y);
 		}
 		/*
 		 * if the window is being moved but not resized
@@ -2321,7 +2321,7 @@ void wWindowMove(WWindow *wwin, int req_x, int req_y)
 		wwin->client.y += wwin->screen_ptr->frame_border_width;
 	}
 
-	XMoveWindow(dpy, wwin->frame->core->window, req_x, req_y);
+	wCoreMove(wwin->frame->core, req_x, req_y);
 
 	wwin->frame_x = req_x;
 	wwin->frame_y = req_y;

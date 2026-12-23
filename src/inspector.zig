@@ -912,7 +912,7 @@ export fn wUnhideInspectorForWindow(window: *c.WWindow) void {
     managed.flags.hidden = false;
     managed.flags.mapped = true;
     _ = c.XMapWindow(c.dpy, managed.client_win);
-    _ = c.XMapWindow(c.dpy, managed.frame.*.core.*.window);
+    c.wCoreMap(managed.frame.*.core);
     c.wClientSetState(managed, c.NormalState, c.None);
 }
 

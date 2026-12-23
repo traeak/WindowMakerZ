@@ -20,4 +20,5 @@ comptime {
     _ = @import("switchpanel.zig");
     _ = @import("workspacemap.zig");
     _ = @import("workspacename.zig");
+    _ = @import("x11/window.zig");
 }

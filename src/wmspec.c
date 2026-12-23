@@ -1325,7 +1325,7 @@ static void removeIcon(WWindow *wwin)
 	if (wwin->icon == NULL)
 		return;
 	if (wwin->flags.miniaturized && wwin->icon->mapped) {
-		XUnmapWindow(dpy, wwin->icon->core->window);
+		wCoreUnmap(wwin->icon->core);
 		RemoveFromStackList(wwin->icon->core);
 		wIconDestroy(wwin->icon);
 		wwin->icon = NULL;

@@ -404,9 +404,9 @@ static void removeIcons(WMArray *icons, WDock *dock)
 			/* XXX: can: aicon->icon == NULL ? */
 			PlaceIcon(dock->screen_ptr, &aicon->x_pos, &aicon->y_pos,
 				wGetHeadForWindow(aicon->icon->owner));
-			XMoveWindow(dpy, aicon->icon->core->window, aicon->x_pos, aicon->y_pos);
+			wCoreMove(aicon->icon->core, aicon->x_pos, aicon->y_pos);
 			if (!dock->mapped || dock->collapsed)
-				XMapWindow(dpy, aicon->icon->core->window);
+				wCoreMap(aicon->icon->core);
 		}
 	}
 	WMFreeArray(icons);
@@ -588,7 +588,7 @@ static void attractIconsCallback(WMenu *menu, WMenuEntry *entry)
 			aicon->icon->shadowed = 1;
 			wDockAttachIcon(clip, aicon, x, y);
 			if (clip->collapsed || !clip->mapped)
-				XUnmapWindow(dpy, aicon->icon->core->window);
+				wCoreUnmap(aicon->icon->core);
 		}
 		aicon = aicon->next;
 	}
@@ -792,7 +792,7 @@ static WAppIcon *mainIconCreate(WScreen *scr, int type, const char *name)
 	btn->icon->core->descriptor.handle_leavenotify = clipLeaveNotify;
 	btn->icon->core->descriptor.parent_type = WCLASS_DOCK_ICON;
 	btn->icon->core->descriptor.parent = btn;
-	XMapWindow(dpy, btn->icon->core->window);
+	wCoreMap(btn->icon->core);
 	btn->x_pos = x_pos;
 	btn->y_pos = 0;
 	btn->docked = 1;
@@ -828,13 +828,13 @@ static void switchWSCommand(WMenu *menu, WMenuEntry *entry)
 		WM_ITERATE_ARRAY(selectedIcons, btn, iter) {
 			if (wDockFindFreeSlot(dest, &x, &y)) {
 				wDockMoveIconBetweenDocks(src, dest, btn, x, y);
-				XUnmapWindow(dpy, btn->icon->core->window);
+				wCoreUnmap(btn->icon->core);
 			}
 		}
 	} else if (icon != scr->clip_icon) {
 		if (wDockFindFreeSlot(dest, &x, &y)) {
 			wDockMoveIconBetweenDocks(src, dest, icon, x, y);
-			XUnmapWindow(dpy, icon->icon->core->window);
+			wCoreUnmap(icon->icon->core);
 		}
 	}
 	WMFreeArray(selectedIcons);
@@ -1280,7 +1280,7 @@ WDock *wDockCreate(WScreen *scr, int type, const char *name)
 	dock->lowered = 1;
 	dock->icon_array[0] = btn;
 	wRaiseFrame(btn->icon->core);
-	XMoveWindow(dpy, btn->icon->core->window, btn->x_pos, btn->y_pos);
+	wCoreMove(btn->icon->core, btn->x_pos, btn->y_pos);
 
 	/* create dock menu */
 	dock->menu = dockMenuCreate(scr, type);
@@ -1307,9 +1307,9 @@ void wDockDestroy(WDock *dock)
 				/* XXX: can: aicon->icon == NULL ? */
 				PlaceIcon(dock->screen_ptr, &aicon->x_pos, &aicon->y_pos,
 					  wGetHeadForWindow(aicon->icon->owner));
-				XMoveWindow(dpy, aicon->icon->core->window, aicon->x_pos, aicon->y_pos);
+				wCoreMove(aicon->icon->core, aicon->x_pos, aicon->y_pos);
 				if (!dock->mapped || dock->collapsed)
-					XMapWindow(dpy, aicon->icon->core->window);
+					wCoreMap(aicon->icon->core);
 			}
 		}
 	}
@@ -1847,7 +1847,7 @@ WDock *wDockRestoreState(WScreen *scr, WMPropList *dock_state, int type)
 
 			wCoreConfigure(aicon->icon->core, aicon->x_pos, aicon->y_pos, 0, 0);
 			if (!dock->collapsed)
-				XMapWindow(dpy, aicon->icon->core->window);
+				wCoreMap(aicon->icon->core);
 
 			wRaiseFrame(aicon->icon->core);
 
@@ -1868,7 +1868,7 @@ WDock *wDockRestoreState(WScreen *scr, WMPropList *dock_state, int type)
 			ChangeStackingLevel(old_top->icon->core, WMDockLevel);
 
 		dock->icon_array[0] = old_top;
-		XMoveWindow(dpy, old_top->icon->core->window, dock->x_pos, dock->y_pos);
+		wCoreMove(old_top->icon->core, dock->x_pos, dock->y_pos);
 		/* we don't need to increment dock->icon_count here because it was
 		 * incremented in the loop above.
 		 */
@@ -2846,7 +2846,7 @@ static void moveDock(WDock *dock, int new_x, int new_y)
 		if (btn) {
 			btn->x_pos = new_x + btn->xindex * ICON_SIZE;
 			btn->y_pos = new_y + btn->yindex * ICON_SIZE;
-			XMoveWindow(dpy, btn->icon->core->window, btn->x_pos, btn->y_pos);
+			wCoreMove(btn->icon->core, btn->x_pos, btn->y_pos);
 		}
 	}
 }
@@ -2865,7 +2865,7 @@ void wDockSwap(WDock *dock)
 		btn = dock->icon_array[i];
 		if (btn) {
 			btn->x_pos = x;
-			XMoveWindow(dpy, btn->icon->core->window, btn->x_pos, btn->y_pos);
+			wCoreMove(btn->icon->core, btn->x_pos, btn->y_pos);
 		}
 	}
 
@@ -2990,7 +2990,7 @@ void wDockHideIcons(WDock *dock)
 
 	for (i = 1; i < dock->max_icons; i++) {
 		if (dock->icon_array[i])
-			XUnmapWindow(dpy, dock->icon_array[i]->icon->core->window);
+			wCoreUnmap(dock->icon_array[i]->icon->core);
 	}
 	dock->mapped = 0;
 
@@ -3014,7 +3014,7 @@ void wDockShowIcons(WDock *dock)
 	if (!dock->collapsed) {
 		for (i = 1; i < dock->max_icons; i++) {
 			if (dock->icon_array[i])
-				XMapWindow(dpy, dock->icon_array[i]->icon->core->window);
+				wCoreMap(dock->icon_array[i]->icon->core);
 		}
 	}
 	dock->mapped = 1;
@@ -3153,11 +3153,11 @@ void wDockTrackWindowLaunch(WDock *dock, Window window)
 				/* Should this always be lowered? -Dan */
 				if (dock->lowered)
 					wLowerFrame(aicon->icon->core);
-				XMapWindow(dpy, aicon->icon->core->window);
+				wCoreMap(aicon->icon->core);
 				aicon->launching = 1;
 				wIconPaint(aicon->icon);
 				slide_window(aicon->icon->core->window, x0, y0, icon->x_pos, icon->y_pos);
-				XUnmapWindow(dpy, aicon->icon->core->window);
+				wCoreUnmap(aicon->icon->core);
 				wAppIconDestroy(aicon);
 			}
 			wDockFinishLaunch(icon);
@@ -3192,7 +3192,7 @@ void wClipUpdateForWorkspaceChange(WScreen *scr, int workspace)
 						     scr->workspaces[workspace]->clip,
 						     chain->aicon, chain->aicon->xindex, chain->aicon->yindex);
 				if (scr->workspaces[workspace]->clip->collapsed)
-					XUnmapWindow(dpy, chain->aicon->icon->core->window);
+					wCoreUnmap(chain->aicon->icon->core);
 				chain = chain->next;
 			}
 
@@ -4278,7 +4278,7 @@ static int addADrawer(WScreen *scr)
 	drawer->icon_array[0]->yindex = 0;
 	drawer->icon_array[0]->x_pos = drawer->x_pos;
 	drawer->icon_array[0]->y_pos = drawer->y_pos;
-	XMoveWindow(dpy, drawer->icon_array[0]->icon->core->window,
+	wCoreMove(drawer->icon_array[0]->icon->core,
 		drawer->icon_array[0]->x_pos, drawer->icon_array[0]->y_pos);
 
 	return 0;
@@ -4323,8 +4323,8 @@ static void drawerDestroy(WDock *drawer)
 
 		wDockMoveIconBetweenDocks(drawer, scr->dock, aicon,
 					0, (drawer->y_pos - scr->dock->y_pos) / ICON_SIZE);
-		XMoveWindow(dpy, aicon->icon->core->window, drawer->x_pos, drawer->y_pos);
-		XMapWindow(dpy, aicon->icon->core->window);
+		wCoreMove(aicon->icon->core, drawer->x_pos, drawer->y_pos);
+		wCoreMap(aicon->icon->core);
 	} else if (drawer->icon_count > 2) {
 		icons = WMCreateArray(drawer->icon_count - 1);
 		for (i = 1; i < drawer->max_icons; i++) {
@@ -4434,7 +4434,7 @@ static void swapDrawer(WDock *drawer, int new_x)
 		if (i == 0) {
 			wIconUpdate(ai->icon);
 		}
-		XMoveWindow(dpy, ai->icon->core->window, ai->x_pos, ai->y_pos);
+		wCoreMove(ai->icon->core, ai->x_pos, ai->y_pos);
 	}
 }
 
@@ -4749,7 +4749,7 @@ static WDock * drawerRestoreState(WScreen *scr, WMPropList *drawer_state)
 			wCoreConfigure(aicon->icon->core, aicon->x_pos, aicon->y_pos, 0, 0);
 
 			if (!drawer->collapsed)
-				XMapWindow(dpy, aicon->icon->core->window);
+				wCoreMap(aicon->icon->core);
 			wRaiseFrame(aicon->icon->core);
 
 			drawer->icon_count++;

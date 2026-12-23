@@ -1393,7 +1393,7 @@ static void unmapTransientsFor(WWindow *wwin)
 			if (!tmp->flags.shaded)
 				wWindowUnmap(tmp);
 			else
-				XUnmapWindow(dpy, tmp->frame->core->window);
+				wCoreUnmap(tmp->frame->core);
 			/*
 			   if (!tmp->flags.shaded)
 			 */
@@ -1419,7 +1419,7 @@ static void mapTransientsFor(WWindow *wwin)
 			if (!tmp->flags.shaded)
 				wWindowMap(tmp);
 			else
-				XMapWindow(dpy, tmp->frame->core->window);
+				wCoreMap(tmp->frame->core);
 			tmp->flags.semi_focused = 0;
 			/*
 			   if (!tmp->flags.shaded)
@@ -1527,7 +1527,7 @@ void wIconifyWindow(WWindow *wwin)
 			int x, y;
 			Window baz;
 
-			XRaiseWindow(dpy, wwin->frame->core->window);
+			wCoreRaise(wwin->frame->core);
 			XTranslateCoordinates(dpy, wwin->client_win, wwin->screen_ptr->root_win, 0, 0, &x, &y, &baz);
 
 			w = attribs.width;
@@ -1597,7 +1597,7 @@ void wIconifyWindow(WWindow *wwin)
 	if (!wPreferences.disable_miniwindows && !wwin->flags.net_handle_icon) {
 		if (wwin->screen_ptr->current_workspace == wwin->frame->workspace ||
 		    IS_OMNIPRESENT(wwin) || wPreferences.sticky_icons)
-			XMapWindow(dpy, wwin->icon->core->window);
+			wCoreMap(wwin->icon->core);
 
 		AddToStackList(wwin->icon->core);
 		wLowerFrame(wwin->icon->core);
@@ -1697,7 +1697,7 @@ void wDeiconifyWindow(WWindow *wwin)
 			if (wwin->icon->selected)
 				wIconSelect(wwin->icon);
 
-			XUnmapWindow(dpy, wwin->icon->core->window);
+			wCoreUnmap(wwin->icon->core);
 		}
 	}
 
@@ -1718,7 +1718,7 @@ void wDeiconifyWindow(WWindow *wwin)
 		if (!wwin->flags.shaded)
 			XMapWindow(dpy, wwin->client_win);
 
-		XMapWindow(dpy, wwin->frame->core->window);
+		wCoreMap(wwin->frame->core);
 		wRaiseFrame(wwin->frame->core);
 		if (!wwin->flags.shaded)
 			wClientSetState(wwin, NormalState, None);
@@ -1771,7 +1771,7 @@ static void hideWindow(WIcon *icon, int icon_x, int icon_y, WWindow *wwin, int a
 {
 	if (wwin->flags.miniaturized) {
 		if (wwin->icon) {
-			XUnmapWindow(dpy, wwin->icon->core->window);
+			wCoreUnmap(wwin->icon->core);
 			wwin->icon->mapped = 0;
 		}
 		wwin->flags.hidden = 1;
@@ -1992,7 +1992,7 @@ static void unhideWindow(WIcon *icon, int icon_x, int icon_y, WWindow *wwin, int
 	wwin->flags.skip_next_animation = 0;
 	if (wwin->screen_ptr->current_workspace == wwin->frame->workspace) {
 		XMapWindow(dpy, wwin->client_win);
-		XMapWindow(dpy, wwin->frame->core->window);
+		wCoreMap(wwin->frame->core);
 		wClientSetState(wwin, NormalState, None);
 		wwin->flags.mapped = 1;
 		wRaiseFrame(wwin->frame->core);
@@ -2041,10 +2041,10 @@ void wUnhideApplication(WApplication *wapp, Bool miniwindows, Bool bringToCurren
 
 						PlaceIcon(scr, &x, &y, wGetHeadForWindow(wlist));
 						if (wlist->icon_x != x || wlist->icon_y != y)
-							XMoveWindow(dpy, wlist->icon->core->window, x, y);
+							wCoreMove(wlist->icon->core, x, y);
 						wlist->icon_x = x;
 						wlist->icon_y = y;
-						XMapWindow(dpy, wlist->icon->core->window);
+						wCoreMap(wlist->icon->core);
 						wlist->icon->mapped = 1;
 					}
 					wRaiseFrame(wlist->icon->core);
@@ -2061,7 +2061,7 @@ void wUnhideApplication(WApplication *wapp, Bool miniwindows, Bool bringToCurren
 				wlist->flags.hidden = 0;
 				wRaiseFrame(wlist->frame->core);
 				if (wlist->frame->workspace == scr->current_workspace) {
-					XMapWindow(dpy, wlist->frame->core->window);
+					wCoreMap(wlist->frame->core);
 					if (miniwindows)
 						wUnshadeWindow(wlist);
 				}
@@ -2296,12 +2296,12 @@ void wSelectWindow(WWindow *wwin, Bool flag)
 	if (flag) {
 		wwin->flags.selected = 1;
 		if (wwin->frame->selected_border_pixel)
-			XSetWindowBorder(dpy, wwin->frame->core->window, *wwin->frame->selected_border_pixel);
+			wCoreSetBorder(wwin->frame->core, *wwin->frame->selected_border_pixel);
 		else
-			XSetWindowBorder(dpy, wwin->frame->core->window, scr->white_pixel);
+			wCoreSetBorder(wwin->frame->core, scr->white_pixel);
 
 		if (!HAS_BORDER(wwin))
-			XSetWindowBorderWidth(dpy, wwin->frame->core->window, wwin->screen_ptr->frame_border_width);
+			wCoreSetBorderWidth(wwin->frame->core, wwin->screen_ptr->frame_border_width);
 
 		if (!scr->selected_windows)
 			scr->selected_windows = WMCreateArray(4);
@@ -2310,18 +2310,18 @@ void wSelectWindow(WWindow *wwin, Bool flag)
 		wwin->flags.selected = 0;
 		if (wwin->flags.focused) {
 			if (wwin->frame->focused_border_pixel)
-				XSetWindowBorder(dpy, wwin->frame->core->window, *wwin->frame->focused_border_pixel);
+				wCoreSetBorder(wwin->frame->core, *wwin->frame->focused_border_pixel);
 			else
-				XSetWindowBorder(dpy, wwin->frame->core->window, scr->frame_focused_border_pixel);
+				wCoreSetBorder(wwin->frame->core, scr->frame_focused_border_pixel);
 		} else {
 			if (wwin->frame->border_pixel)
-				XSetWindowBorder(dpy, wwin->frame->core->window, *wwin->frame->border_pixel);
+				wCoreSetBorder(wwin->frame->core, *wwin->frame->border_pixel);
 			else
-				XSetWindowBorder(dpy, wwin->frame->core->window, scr->frame_border_pixel);
+				wCoreSetBorder(wwin->frame->core, scr->frame_border_pixel);
 		}
 
 		if (!HAS_BORDER(wwin))
-			XSetWindowBorderWidth(dpy, wwin->frame->core->window, 0);
+			wCoreSetBorderWidth(wwin->frame->core, 0);
 
 		if (scr->selected_windows)
 			WMRemoveFromArray(scr->selected_windows, wwin);
@@ -2392,7 +2392,7 @@ static void shade_animate(WWindow *wwin, Bool what)
 			y = wwin->frame->top_width;
 			while (h > wwin->frame->top_width + 1) {
 				XMoveWindow(dpy, wwin->client_win, 0, y);
-				XResizeWindow(dpy, wwin->frame->core->window, w, h);
+				wCoreResize(wwin->frame->core, w, h);
 				XFlush(dpy);
 
 				if (time(NULL) - time0 > MAX_ANIMATION_TIME)
@@ -2419,7 +2419,7 @@ static void shade_animate(WWindow *wwin, Bool what)
 		XMoveWindow(dpy, wwin->client_win, 0, y);
 		if (s > 0) {
 			while (h < wwin->client.height + wwin->frame->top_width + wwin->frame->bottom_width) {
-				XResizeWindow(dpy, wwin->frame->core->window, w, h);
+				wCoreResize(wwin->frame->core, w, h);
 				XMoveWindow(dpy, wwin->client_win, 0, y);
 				XFlush(dpy);
 				if (SHADE_DELAY > 0)

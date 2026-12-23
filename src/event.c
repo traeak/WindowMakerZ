@@ -680,7 +680,7 @@ static void handleUnmapNotify(XEvent * event)
 		return;
 
 	XGrabServer(dpy);
-	XUnmapWindow(dpy, wwin->frame->core->window);
+	wCoreUnmap(wwin->frame->core);
 	wwin->flags.mapped = 0;
 	XSync(dpy, 0);
 	/* check if the window was destroyed */

@@ -51,7 +51,7 @@ static void raiseWindow(WSwitchPanel * swpanel, WWindow * wwin)
 
 			XRestackWindows(dpy, win, 2);
 		} else
-			XRaiseWindow(dpy, wwin->frame->core->window);
+			wCoreRaise(wwin->frame->core);
 	}
 }
 

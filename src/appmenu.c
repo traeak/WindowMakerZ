@@ -241,9 +241,9 @@ static void mapmenus(WMenu * menu)
 	int i;
 
 	if (menu->flags.mapped)
-		XMapWindow(dpy, menu->frame->core->window);
+		wCoreMap(menu->frame->core);
 	if (menu->brother->flags.mapped)
-		XMapWindow(dpy, menu->brother->frame->core->window);
+		wCoreMap(menu->brother->frame->core);
 	for (i = 0; i < menu->cascade_no; i++) {
 		if (menu->cascades[i])
 			mapmenus(menu->cascades[i]);
@@ -279,9 +279,9 @@ static void unmapmenus(WMenu * menu)
 	int i;
 
 	if (menu->flags.mapped)
-		XUnmapWindow(dpy, menu->frame->core->window);
+		wCoreUnmap(menu->frame->core);
 	if (menu->brother->flags.mapped)
-		XUnmapWindow(dpy, menu->brother->frame->core->window);
+		wCoreUnmap(menu->brother->frame->core);
 	for (i = 0; i < menu->cascade_no; i++) {
 		if (menu->cascades[i])
 			unmapmenus(menu->cascades[i]);

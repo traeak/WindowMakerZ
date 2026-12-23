@@ -192,7 +192,7 @@ WMenu *wMenuCreate(WScreen *screen, const char *title, int main_menu)
 	menu->menu->descriptor.parent_type = WCLASS_MENU;
 	menu->menu->descriptor.handle_mousedown = menuMouseDown;
 
-	XMapWindow(dpy, menu->menu->window);
+	wCoreMap(menu->menu);
 
 	XFlush(dpy);
 
@@ -744,12 +744,12 @@ void wMenuMapAt(WMenu * menu, int x, int y, int keyboard)
 				y = rect.pos.y + rect.size.height - MENUH(menu);
 		}
 
-		XMoveWindow(dpy, menu->frame->core->window, x, y);
+		wCoreMove(menu->frame->core, x, y);
 		menu->frame_x = x;
 		menu->frame_y = y;
 		menu->flags.mapped = 1;
 		wMenuPaint(menu);
-		XMapWindow(dpy, menu->frame->core->window);
+		wCoreMap(menu->frame->core);
 		wRaiseFrame(menu->frame->core);
 	} else {
 		selectEntry(menu, 0);
@@ -768,11 +768,11 @@ void wMenuMap(WMenu * menu)
 	if (menu->flags.app_menu && menu->parent == NULL) {
 		menu->frame_x = menu->frame->screen_ptr->app_menu_x;
 		menu->frame_y = menu->frame->screen_ptr->app_menu_y;
-		XMoveWindow(dpy, menu->frame->core->window, menu->frame_x, menu->frame_y);
+		wCoreMove(menu->frame->core, menu->frame_x, menu->frame_y);
 	}
 	menu->flags.mapped = 1;
 	wMenuPaint(menu);
-	XMapWindow(dpy, menu->frame->core->window);
+	wCoreMap(menu->frame->core);
 	wRaiseFrame(menu->frame->core);
 }
 
@@ -780,7 +780,7 @@ void wMenuUnmap(WMenu * menu)
 {
 	int i;
 
-	XUnmapWindow(dpy, menu->frame->core->window);
+	wCoreUnmap(menu->frame->core);
 	if (menu->flags.titled && menu->flags.buttoned) {
 		wFrameWindowHideButton(menu->frame, WFF_RIGHT_BUTTON);
 	}
@@ -1701,7 +1701,7 @@ void wMenuMove(WMenu * menu, int x, int y, int submenus)
 
 	menu->frame_x = x;
 	menu->frame_y = y;
-	XMoveWindow(dpy, menu->frame->core->window, x, y);
+	wCoreMove(menu->frame->core, x, y);
 
 	if (submenus > 0 && menu->selected_entry >= 0) {
 		i = menu->entries[menu->selected_entry]->cascade;
