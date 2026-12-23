@@ -516,7 +516,6 @@ const wmaker_sources = [_][]const u8{
     "screen.c",
     "session.c",
     "shutdown.c",
-    "switchpanel.c",
     "stacking.c",
     "startup.c",
     "superfluous.c",

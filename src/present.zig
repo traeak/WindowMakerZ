@@ -1,6 +1,7 @@
 //! Puts images on X windows. The renderer knows nothing about X, and what draws
 //! with it does not need to.
 
+const std = @import("std");
 const common = @import("common.zig");
 const c = common.c;
 const render = @import("render");
@@ -71,6 +72,45 @@ pub fn setShape(window: c.Window, image: ?*const Image, threshold: u8) void {
     const mask = c.XCreateBitmapFromData(c.dpy, window, bits.ptr, @intCast(from.w()), @intCast(from.h()));
     defer _ = c.XFreePixmap(c.dpy, mask);
     c.XShapeCombineMask(c.dpy, window, c.ShapeBounding, 0, 0, mask, c.ShapeSet);
+}
+
+/// A window above all others that nobody manages. It is not visible yet.
+pub fn createWindow(screen: *c.WScreen, name: [*:0]const u8, place: render.Rect, events: c_long) c.Window {
+    var attributes: c.XSetWindowAttributes = undefined;
+    attributes.override_redirect = c.True;
+    attributes.event_mask = events;
+    attributes.colormap = screen.w_colormap;
+    attributes.background_pixel = screen.black_pixel;
+    attributes.border_pixel = screen.black_pixel;
+    const window = c.XCreateWindow(
+        c.dpy,
+        screen.root_win,
+        place.x,
+        place.y,
+        @intCast(place.w),
+        @intCast(place.h),
+        0,
+        screen.w_depth,
+        c.InputOutput,
+        screen.w_visual,
+        c.CWOverrideRedirect | c.CWEventMask | c.CWColormap | c.CWBackPixel | c.CWBorderPixel,
+        &attributes,
+    );
+    // Compositors have rules for it
+    var class: c.XClassHint = .{ .res_name = @constCast(name), .res_class = c.WMGetApplicationName() };
+    _ = c.XSetClassHint(c.dpy, window, &class);
+    return window;
+}
+
+/// For windows that disappear under the pointer. We tell it ourselves with an
+/// event, so that it holds for those that the server sends in between.
+pub fn ignoreFocusEvents(screen: *c.WScreen, ignore: bool) void {
+    var event = std.mem.zeroes(c.XEvent);
+    event.xclient.type = c.ClientMessage;
+    event.xclient.message_type = c.w_global.atom.wm.ignore_focus_events;
+    event.xclient.format = 32;
+    event.xclient.data.l[0] = @intFromBool(ignore);
+    _ = c.XSendEvent(c.dpy, screen.info_window, c.True, c.EnterWindowMask, &event);
 }
 
 fn upload(screen: *c.WScreen, image: *Image) ?c.Pixmap {
