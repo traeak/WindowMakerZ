@@ -52,6 +52,7 @@ export fn wGrabServer() void {
 }
 
 export fn wUngrabServer() void {
+    c.wForgetProperties();
     _ = c.XUngrabServer(c.dpy);
 }
 

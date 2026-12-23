@@ -224,7 +224,7 @@ pub fn build(b: *Build) void {
     }
     wm_headers.defineCMacro("HAVE_CONFIG_H", "1");
     wm_headers.defineCMacro("_GNU_SOURCE", "1");
-    for ([_][]const u8{ "pango", "xrender", "fontconfig" }) |name| wm_headers.linkSystemLibrary(name, .{ .use_pkg_config = .force });
+    for ([_][]const u8{ "pango", "x11-xcb", "xrender", "fontconfig" }) |name| wm_headers.linkSystemLibrary(name, .{ .use_pkg_config = .force });
     const wm_c = wm_headers.createModule();
 
     const wmaker_m = cx.module(&.{ cx.gen.path(b, "src"), b.path("src") });
@@ -242,7 +242,7 @@ pub fn build(b: *Build) void {
         .file = unnest(b, "src/xmodifier.c", "xmodifier.hack_nf.c", &.{ "modwarn", "modbarf", "check_modifier", "store_modifier" }),
         .flags = &base_flags,
     });
-    pkg(wmaker_m, &.{ "x11", "xext", "xrandr", "xinerama", "xrender", "fontconfig", "pango" });
+    pkg(wmaker_m, &.{ "x11", "x11-xcb", "xcb", "xext", "xrandr", "xinerama", "xrender", "fontconfig", "pango" });
     wmaker_m.linkLibrary(wings);
     wmaker_m.linkLibrary(wutil);
     wmaker_m.linkLibrary(wraster);

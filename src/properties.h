@@ -39,6 +39,10 @@ void wSetNumber(Window window, Atom name, Atom type, long number);
 void wSetText(Window window, Atom name, Atom type, const void *text, int length);
 void wDeleteProperty(Window window, Atom name);
 
+/* All that we want to know about a new window, at once */
+void wAskForProperties(Window window);
+void wForgetProperties(void);
+
 Atom wAtom(const char *name);
 void wAtoms(const char *const *names, int count, Atom *atoms);
 

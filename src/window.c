@@ -676,7 +676,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 
 	/* mutex. */
 	wGrabServer();
-	XSync(dpy, False);
+	wAskForProperties(window);
 
 	/* make sure the window is still there */
 	if (!XGetWindowAttributes(dpy, window, &wattribs)) {

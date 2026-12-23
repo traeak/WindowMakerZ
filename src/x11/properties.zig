@@ -31,8 +31,126 @@ const Property = struct {
 /// The most that Xlib asks for, in units of 32 bits.
 const everything = std.math.maxInt(c_int) / 4;
 
+/// What we want to know about every new window.
+const names_of_new_windows = [_][*:0]const u8{
+    "WM_STATE",                     "WM_NAME",               "WM_ICON_NAME",           "WM_CLASS",
+    "WM_HINTS",                     "WM_NORMAL_HINTS",       "WM_PROTOCOLS",           "WM_TRANSIENT_FOR",
+    "WM_CLIENT_LEADER",             "WM_COLORMAP_WINDOWS",   "WM_COMMAND",             "_NET_WM_NAME",
+    "_NET_WM_ICON_NAME",            "_NET_WM_PID",           "_NET_WM_DESKTOP",        "_NET_WM_STATE",
+    "_NET_WM_WINDOW_TYPE",          "_NET_WM_STRUT",         "_NET_WM_STRUT_PARTIAL",  "_NET_WM_HANDLED_ICONS",
+    "_NET_WM_ICON",                 "_NET_WM_ICON_GEOMETRY", "_NET_WM_WINDOW_OPACITY", "_MOTIF_WM_HINTS",
+    "_GNUSTEP_WM_ATTR",             "_WINDOWMAKER_STATE",    "_WINDOWMAKER_MARK_KEY",  "_WINDOWMAKER_MENU",
+    "_GTK_APPLICATION_OBJECT_PATH",
+};
+
+/// The properties of one window, asked for all at once. Xlib can only ask for one and
+/// wait, so this is done with xcb, over the same connection. It is only right as long
+/// as no other program can change them: see wUngrabServer().
+const Batch = struct {
+    window: c.Window,
+    names: [names_of_new_windows.len]c.Atom,
+    questions: [names_of_new_windows.len]c.xcb_get_property_cookie_t,
+    answers: [names_of_new_windows.len]Answer = @splat(.waiting),
+
+    const Answer = union(enum) {
+        waiting,
+        /// We changed it since then
+        outdated,
+        missing,
+        found: *c.xcb_get_property_reply_t,
+    };
+
+    fn indexOf(self: *const Batch, window: c.Window, name: c.Atom) ?usize {
+        if (window != self.window) return null;
+        return std.mem.findScalar(c.Atom, &self.names, name);
+    }
+
+    fn answer(self: *Batch, index: usize) Answer {
+        if (self.answers[index] == .waiting) {
+            // Without the error, if there is one, it would be handed to Xlib
+            var failure: ?*c.xcb_generic_error_t = null;
+            const reply: ?*c.xcb_get_property_reply_t = c.xcb_get_property_reply(c.XGetXCBConnection(c.dpy), self.questions[index], @ptrCast(&failure));
+            if (failure) |f| std.c.free(f);
+            self.answers[index] = if (reply) |found| .{ .found = found } else .missing;
+        }
+        return self.answers[index];
+    }
+};
+
+var batch: ?Batch = null;
+
+/// Ask for all that we want to know about a new window. Nobody else may change it until
+/// wForgetProperties(), so the server has to be grabbed.
+export fn wAskForProperties(window: c.Window) void {
+    wForgetProperties();
+    batch = .{ .window = window, .names = undefined, .questions = undefined };
+    const new = &batch.?;
+    // Xlib remembers them, so only the first time takes a question to the server
+    wAtoms(&names_of_new_windows, names_of_new_windows.len, &new.names);
+    const connection = c.XGetXCBConnection(c.dpy);
+    for (new.names, &new.questions) |name, *question| {
+        question.* = c.xcb_get_property(connection, 0, @intCast(window), @intCast(name), c.XCB_ATOM_ANY, 0, everything);
+    }
+}
+
+export fn wForgetProperties() void {
+    const old = if (batch) |*b| b else return;
+    for (0..old.answers.len) |i| {
+        switch (old.answers[i]) {
+            .waiting => c.xcb_discard_reply(c.XGetXCBConnection(c.dpy), old.questions[i].sequence),
+            .found => |reply| std.c.free(reply),
+            .outdated, .missing => {},
+        }
+    }
+    batch = null;
+}
+
+/// We are about to change it ourselves.
+fn changed(window: c.Window, name: c.Atom) void {
+    const current = if (batch) |*b| b else return;
+    const index = current.indexOf(window, name) orelse return;
+    const answer = current.answer(index);
+    if (answer == .found) std.c.free(answer.found);
+    current.answers[index] = .outdated;
+}
+
 /// With `take`, the property is gone afterwards.
 fn read(window: c.Window, name: c.Atom, wanted: c.Atom, take: bool) ?Property {
+    if (batch) |*current| if (current.indexOf(window, name)) |index| {
+        switch (current.answer(index)) {
+            .waiting => unreachable,
+            .outdated => {},
+            .missing => return null,
+            .found => |reply| {
+                const property = decode(reply, wanted) orelse return null;
+                if (take) wDeleteProperty(window, name);
+                return property;
+            },
+        }
+    };
+    return readNow(window, name, wanted, take);
+}
+
+fn decode(reply: *const c.xcb_get_property_reply_t, wanted: c.Atom) ?Property {
+    if (reply.type == c.None or (wanted != c.AnyPropertyType and wanted != reply.type)) return null;
+    const count: usize = reply.value_len;
+    const bytes: [*]const u8 = @ptrCast(c.xcb_get_property_value(reply));
+    return .{
+        .kind = reply.type,
+        .value = switch (reply.format) {
+            8 => .{ .text = gpa.dupeSentinel(u8, bytes[0..count], 0) catch common.oom() },
+            32 => numbers: {
+                const numbers = gpa.alloc(c_long, count) catch common.oom();
+                // With their sign, like Xlib
+                for (numbers, 0..) |*number, i| number.* = std.mem.readInt(i32, bytes[i * 4 ..][0..4], @import("builtin").cpu.arch.endian());
+                break :numbers .{ .numbers = numbers };
+            },
+            else => .other,
+        },
+    };
+}
+
+fn readNow(window: c.Window, name: c.Atom, wanted: c.Atom, take: bool) ?Property {
     var kind: c.Atom = undefined;
     var format: c_int = undefined;
     var count: c_ulong = undefined;
@@ -117,6 +235,7 @@ export fn wHasProperty(window: c.Window, name: c.Atom) c.Bool {
 
 /// They are `long`, Atom or Window.
 export fn wSetNumbers(window: c.Window, name: c.Atom, kind: c.Atom, numbers: ?*const anyopaque, count: c_int) void {
+    changed(window, name);
     _ = c.XChangeProperty(c.dpy, window, name, kind, 32, c.PropModeReplace, @ptrCast(numbers), count);
 }
 
@@ -125,10 +244,12 @@ export fn wSetNumber(window: c.Window, name: c.Atom, kind: c.Atom, number: c_lon
 }
 
 export fn wSetText(window: c.Window, name: c.Atom, kind: c.Atom, text: ?*const anyopaque, length: c_int) void {
+    changed(window, name);
     _ = c.XChangeProperty(c.dpy, window, name, kind, 8, c.PropModeReplace, @ptrCast(text), length);
 }
 
 export fn wDeleteProperty(window: c.Window, name: c.Atom) void {
+    changed(window, name);
     _ = c.XDeleteProperty(c.dpy, window, name);
 }
 
@@ -161,6 +282,7 @@ export fn wGetCommand(window: c.Window, list: *[*c][*c]u8, count: *c_int) c.Bool
 }
 
 export fn wSetCommand(window: c.Window, list: [*c][*c]u8, count: c_int) void {
+    changed(window, c.XA_WM_COMMAND);
     _ = c.XSetCommand(c.dpy, window, list, count);
 }
 
@@ -227,6 +349,7 @@ export fn PropGetWMClass(window: c.Window, class: *[*c]u8, instance: *[*c]u8) c.
 }
 
 export fn wSetClass(window: c.Window, instance: [*c]u8, class: [*c]u8) void {
+    changed(window, c.XA_WM_CLASS);
     var hint: c.XClassHint = .{ .res_name = instance, .res_class = class };
     _ = c.XSetClassHint(c.dpy, window, &hint);
 }
@@ -252,6 +375,7 @@ export fn wGetHints(window: c.Window) ?*c.XWMHints {
 }
 
 export fn wSetHints(window: c.Window, hints: *c.XWMHints) void {
+    changed(window, c.XA_WM_HINTS);
     _ = c.XSetWMHints(c.dpy, window, hints);
 }
 
