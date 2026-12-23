@@ -238,7 +238,7 @@ pub const DialogWindow = struct {
 
     fn handleNext() void {
         var event = loop.nextEvent();
-        if (modal == null or !isForOldDialog(&event)) _ = c.WMHandleEvent(&event);
+        _ = c.WMHandleEvent(&event);
     }
 
     fn waits(dialog: *const DialogWindow) bool {
@@ -557,16 +557,6 @@ pub const DialogWindow = struct {
 
 fn atom(name: [*:0]const u8) c.Atom {
     return c.XInternAtom(c.dpy, name, c.False);
-}
-
-extern fn W_GetViewForXWindow(display: *c.Display, window: c.Window) ?*anyopaque;
-
-/// For the dialogs that are still those of WINGs.
-fn isForOldDialog(event: *const c.XEvent) bool {
-    return switch (event.type) {
-        c.KeyPress, c.KeyRelease, c.ButtonPress, c.ButtonRelease, c.MotionNotify => W_GetViewForXWindow(c.dpy.?, event.xany.window) != null,
-        else => false,
-    };
 }
 
 /// Whether the event was for a dialog and for nobody else. Keys come later, when

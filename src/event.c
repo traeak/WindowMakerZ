@@ -1977,13 +1977,8 @@ static void handleKeyPress(XEvent * event)
 				return;
 			}
 			dontLoop++;
-			if (wwin && wwin->flags.internal_window && wDialogHandleKey(wwin, &event->xkey)) {
-				/* was for one of the dialogs */
-			} else if (wwin && wwin->flags.internal_window &&
-				wwin->client_leader != None) {
-				event->xany.window = wwin->client_leader;
-				WMHandleEvent(event);
-			}
+			if (wwin && wwin->flags.internal_window)
+				wDialogHandleKey(wwin, &event->xkey);
 			dontLoop--;
 
 			return;
