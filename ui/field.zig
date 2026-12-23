@@ -21,6 +21,8 @@ pub const Key = struct {
     letter: ?u8 = null,
     /// What it writes, in UTF-8.
     text: []const u8 = "",
+    /// In ms.
+    time: u32 = 0,
 
     pub const Symbol = enum { enter, escape, tab, left, right, up, down, home, end, page_up, page_down, backspace, delete, other };
 };

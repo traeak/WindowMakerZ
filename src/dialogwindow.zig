@@ -54,15 +54,32 @@ pub const DialogWindow = struct {
     menu: ?present.Picture = null,
     input: inputmethod.Context = .{},
     blink_timer: c.WMHandlerID = null,
+    /// For what is repeated while the mouse holds something.
+    tick_timer: c.WMHandlerID = null,
+    tick_delay: c_int = 0,
     pointer: Pointer = .normal,
     last_press: struct { time: c.Time = 0, x: i32 = 0, y: i32 = 0, clicks: u32 = 0 } = .{},
 
     /// What the button for it in the title bar does.
-    on_close: ?Close = null,
+    on_close: ?Call = null,
+    /// How many calls are still handling events of it.
+    busy: u32 = 0,
+    destroyer: ?Call = null,
 
     const Pointer = enum { normal, text, hidden };
 
-    const Close = struct { context: *anyopaque, call: *const fn (context: *anyopaque) void };
+    const Call = struct {
+        context: *anyopaque,
+        call: *const fn (context: *anyopaque) void,
+
+        fn init(context: anytype, comptime function: fn (@TypeOf(context)) void) Call {
+            return .{ .context = @ptrCast(context), .call = struct {
+                fn call(data: *anyopaque) void {
+                    function(@ptrCast(@alignCast(data)));
+                }
+            }.call };
+        }
+    };
 
     pub fn init(dialog: *DialogWindow, screen: *c.WScreen, w: i32, h: i32) void {
         dialog.initAlone(screen.rcontext.?, w, h);
@@ -116,11 +133,7 @@ pub const DialogWindow = struct {
 
     /// Of a dialog that is visible. The function may destroy it.
     pub fn setClose(dialog: *DialogWindow, context: anytype, comptime function: fn (@TypeOf(context)) void) void {
-        dialog.on_close = .{ .context = @ptrCast(context), .call = struct {
-            fn call(data: *anyopaque) void {
-                function(@ptrCast(@alignCast(data)));
-            }
-        }.call };
+        dialog.on_close = .init(context, function);
         const managed = dialog.managed.?;
         managed.user_flags.no_closable = false;
         managed.defined_user_flags.no_closable = true;
@@ -134,7 +147,8 @@ pub const DialogWindow = struct {
 
     fn clickClose(_: ?*c.WCoreWindow, data: ?*anyopaque, _: ?*c.XEvent) callconv(.c) void {
         for (windows.items) |dialog| if (@as(?*anyopaque, @ptrCast(dialog.managed)) == data) {
-            if (dialog.on_close) |close| close.call(close.context);
+            if (dialog.waits()) return;
+            if (dialog.on_close) |on_close| on_close.call(on_close.context);
             return;
         };
     }
@@ -150,6 +164,7 @@ pub const DialogWindow = struct {
         const index = std.mem.findScalar(*DialogWindow, windows.items, dialog) orelse return;
         _ = windows.swapRemove(index);
         dialog.stopBlinking();
+        dialog.setTick(null);
         dialog.input.deinit();
         closeMenu(dialog);
         if (dialog.managed) |managed| c.wUnmanageWindow(managed, c.False, c.False);
@@ -157,6 +172,7 @@ pub const DialogWindow = struct {
         if (dialog.picture) |picture| picture.release();
         dialog.picture = null;
         _ = c.XDestroyWindow(c.dpy, dialog.window);
+        dialog.window = c.None;
     }
 
     /// Until this is true. The window manager keeps working in the meantime, but
@@ -165,10 +181,7 @@ pub const DialogWindow = struct {
         const before = modal;
         modal = dialog;
         defer modal = before;
-        while (!done.*) {
-            var event = loop.nextEvent();
-            if (!isForOldDialog(&event)) _ = c.WMHandleEvent(&event);
-        }
+        while (!done.*) handleNext();
     }
 
     /// Shows it in the middle of the first screen until this is true.
@@ -188,16 +201,59 @@ pub const DialogWindow = struct {
         dialog.hide();
     }
 
+    /// Like `runUntil`, but the other dialogs can be used.
+    pub fn runAmongOthers(done: *const bool) void {
+        while (!done.*) handleNext();
+    }
+
+    fn handleNext() void {
+        var event = loop.nextEvent();
+        if (modal == null or !isForOldDialog(&event)) _ = c.WMHandleEvent(&event);
+    }
+
     fn waits(dialog: *const DialogWindow) bool {
         return modal != null and modal != dialog;
     }
 
     fn handle(dialog: *DialogWindow, event: ui.Event) void {
+        dialog.busy += 1;
         dialog.panel.handle(event) catch common.oom();
         dialog.update();
+        dialog.setTick(dialog.panel.delay());
+        dialog.busy -= 1;
+        if (dialog.busy > 0) return;
+        const destroy = dialog.destroyer orelse return;
+        destroy.call(destroy.context);
     }
 
-    fn update(dialog: *DialogWindow) void {
+    /// Hides it and calls the function to destroy it as soon as nothing uses it
+    /// any more: it may be an action of a widget that wants this.
+    pub fn close(dialog: *DialogWindow, context: anytype, comptime function: fn (@TypeOf(context)) void) void {
+        dialog.hide();
+        if (dialog.busy == 0) return function(context);
+        dialog.destroyer = .init(context, function);
+    }
+
+    fn setTick(dialog: *DialogWindow, delay: ?c_int) void {
+        if (dialog.window == c.None and delay != null) return;
+        if (dialog.tick_timer != null) {
+            // Not from the beginning whenever the mouse moves
+            if (dialog.tick_delay == delay) return;
+            c.WMDeleteTimerHandler(dialog.tick_timer);
+        }
+        dialog.tick_timer = null;
+        dialog.tick_delay = delay orelse return;
+        dialog.tick_timer = c.WMAddTimerHandler(dialog.tick_delay, tick, dialog);
+    }
+
+    fn tick(data: ?*anyopaque) callconv(.c) void {
+        const dialog: *DialogWindow = @ptrCast(@alignCast(data));
+        dialog.tick_timer = null;
+        dialog.handle(.tick);
+    }
+
+    /// Shows what has changed.
+    pub fn update(dialog: *DialogWindow) void {
         const part = dialog.panel.takeDamage() orelse return;
         if (dialog.picture) |picture| picture.update(dialog.panel.image, part);
     }
@@ -230,7 +286,12 @@ pub const DialogWindow = struct {
             c.ButtonPress => switch (button.button) {
                 c.Button1 => dialog.handle(.{ .press = .{ .x = button.x, .y = button.y, .clicks = dialog.countClicks(&button) } }),
                 c.Button2 => dialog.handle(.{ .middle = .{ .x = button.x, .y = button.y } }),
-                c.Button4, c.Button5 => dialog.handle(.{ .wheel = .{ .x = button.x, .y = button.y, .up = button.button == c.Button4 } }),
+                c.Button4, c.Button5 => dialog.handle(.{ .wheel = .{
+                    .x = button.x,
+                    .y = button.y,
+                    .up = button.button == c.Button4,
+                    .step = if (button.state & c.ControlMask != 0) .page else if (button.state & c.ShiftMask != 0) .line else .some,
+                } }),
                 else => {},
             },
             c.ButtonRelease => if (button.button == c.Button1) dialog.handle(.{ .release = .{ .x = button.x, .y = button.y } }),
@@ -274,6 +335,7 @@ pub const DialogWindow = struct {
             .control = event.state & c.ControlMask != 0,
             .letter = if (plain >= 'a' and plain <= 'z') @intCast(plain) else null,
             .text = text,
+            .time = @truncate(event.time),
         };
         if (dialog.panel.focus != null and dialog.pointer == .text) dialog.setPointer(.hidden);
         if (dialog.blink_timer != null) dialog.startBlinking();

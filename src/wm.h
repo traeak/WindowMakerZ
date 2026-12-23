@@ -2,6 +2,7 @@
 #include "config.h"
 #include "wconfig.h"
 #include <stdio.h>
+#include <string.h>
 #include <time.h>
 #ifdef HAVE_MALLINFO2
 #include <malloc.h>

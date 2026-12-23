@@ -10,6 +10,7 @@ const dialogwindow = @import("dialogwindow.zig");
 const DialogWindow = dialogwindow.DialogWindow;
 const Scale = dialogwindow.Scale;
 const fonts = @import("fonts.zig");
+const iconfile = @import("iconfile.zig");
 const paint = @import("paint.zig");
 const render = @import("render");
 const ui = @import("ui");
@@ -79,10 +80,7 @@ const CrashDialog = struct {
 fn loadLogo(context: *c.RContext) ?*render.Image {
     const path = c.get_icon_filename("Logo", "WMPanel", null, c.False) orelse return null;
     defer c.wfree(path);
-    const image = c.RLoadImage(context, path, 0) orelse return null;
-    const gray: c.RColor = .{ .red = 0xae, .green = 0xaa, .blue = 0xae, .alpha = 0 };
-    c.RCombineImageWithColor(image, &gray);
-    return @ptrCast(image);
+    return iconfile.load(context, path, ui.colors.gray, 64, 64);
 }
 
 export fn wShowCrashingDialogPanel(signal: c_int) c_int {

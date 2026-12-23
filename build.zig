@@ -500,7 +500,6 @@ const wmaker_sources = [_][]const u8{
     "colormap.c",
     "cycling.c",
     "defaults.c",
-    "dialog.c",
     "dock.c",
     "dockedapp.c",
     "event.c",

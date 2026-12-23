@@ -10,6 +10,7 @@ comptime {
     _ = @import("dialogs.zig");
     _ = @import("dialogwindow.zig");
     _ = @import("framepaint.zig");
+    _ = @import("iconchooser.zig");
     _ = @import("iconpaint.zig");
     _ = @import("loop.zig");
     _ = @import("menupaint.zig");
