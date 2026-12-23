@@ -104,6 +104,23 @@ export fn wClientLower(window: *const Window) void {
     _ = c.XLowerWindow(c.dpy, window.client_win);
 }
 
+comptime {
+    if (@hasDecl(c, "USE_XRES")) @export(&processOf, .{ .name = "wClientPid" });
+}
+
+/// Of the program that the window belongs to, if it runs on this computer.
+fn processOf(client: c.Window) callconv(.c) c.pid_t {
+    var wanted: c.XResClientIdSpec = .{ .client = client, .mask = c.XRES_CLIENT_ID_PID_MASK };
+    var count: c_long = 0;
+    var answers: [*c]c.XResClientIdValue = null;
+    if (c.XResQueryClientIds(c.dpy, 1, &wanted, &count, &answers) != c.Success) return -1;
+    defer c.XResClientIdsDestroy(count, answers);
+    for (0..@intCast(count)) |i| {
+        if (answers[i].spec.mask == c.XRES_CLIENT_ID_PID_MASK) return c.XResGetClientPid(&answers[i]);
+    }
+    return -1;
+}
+
 /// Where the window is on the screen.
 export fn wClientOrigin(window: *const Window, x: *c_int, y: *c_int) void {
     const screen: *const c.WScreen = window.screen_ptr;

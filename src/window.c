@@ -30,9 +30,6 @@
 #ifdef KEEP_XKB_LOCK_STATUS
 #include <X11/XKBlib.h>
 #endif	  /* KEEP_XKB_LOCK_STATUS */
-#ifdef USE_XRES
-#include <X11/extensions/XRes.h>
-#endif
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -503,34 +500,11 @@ Bool wWindowObscuresWindow(WWindow *wwin, WWindow *obscured)
 /* Get the corresponding Process Identification Number of the active window */
 static pid_t getWindowPid(Window win)
 {
-	pid_t pid = -1;
+	pid_t pid = wNETWMGetPidForWindow(win);
 
-	pid = wNETWMGetPidForWindow(win);
 #ifdef USE_XRES
-	if (pid > 0)
-		return pid;
-	else {
-		XResClientIdSpec spec;
-		int status;
-		long i, num_ids = 0;
-		XResClientIdValue *client_ids = NULL;
-
-		spec.client = win;
-		spec.mask = XRES_CLIENT_ID_PID_MASK;
-
-		status = XResQueryClientIds(dpy, 1, &spec, &num_ids, &client_ids);
-
-		if (status != Success)
-			return -1;
-
-		for (i = 0; i < num_ids; i++) {
-			if (client_ids[i].spec.mask == XRES_CLIENT_ID_PID_MASK) {
-				pid = XResGetClientPid(&client_ids[i]);
-				break;
-			}
-		}
-		XResClientIdsDestroy(num_ids, client_ids);
-	}
+	if (pid <= 0)
+		pid = wClientPid(win);
 #endif
 	return pid;
 }

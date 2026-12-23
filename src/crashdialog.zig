@@ -5,6 +5,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const c = common.c;
+const colors = @import("x11/colors.zig");
 const tr = common.tr;
 const dialogwindow = @import("dialogwindow.zig");
 const DialogWindow = dialogwindow.DialogWindow;
@@ -84,7 +85,7 @@ fn loadLogo(context: *c.RContext) ?*render.Image {
 }
 
 export fn wShowCrashingDialogPanel(signal: c_int) c_int {
-    const context = c.RCreateContext(c.dpy, c.XDefaultScreen(c.dpy), null) orelse {
+    const context = colors.defaultContext() orelse {
         common.err(@src(), tr("cannot open connection for crashing dialog panel. Aborting."), .{});
         return c.WMAbort;
     };

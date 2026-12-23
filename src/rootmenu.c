@@ -59,6 +59,7 @@
 #include "startup.h"
 #include "switchmenu.h"
 #include "input.h"
+#include "display.h"
 
 #include <WINGs/WUtil.h>
 
@@ -1205,6 +1206,7 @@ static int myCompare(const void *d1, const void *d2)
 static void menu_parser_register_macros(WMenuParser parser)
 {
 	int id, class;
+	int width, height, depth;
 	char buf[32];
 
 	// Used to return CPP verion, now returns wmaker's version
@@ -1215,16 +1217,17 @@ static void menu_parser_register_macros(WMenuParser parser)
 	snprintf(buf, sizeof(buf), "%d", class);
 	WMenuParserRegisterSimpleMacro(parser, "VISUAL", buf);
 
-	snprintf(buf, sizeof(buf), "%d", DefaultDepth(dpy, DefaultScreen(dpy)) );
+	wGetScreenSize(wDefaultScreen(), &width, &height, &depth);
+	snprintf(buf, sizeof(buf), "%d", depth);
 	WMenuParserRegisterSimpleMacro(parser, "DEPTH", buf);
 
-	snprintf(buf, sizeof(buf), "%d", WidthOfScreen(DefaultScreenOfDisplay(dpy)) );
+	snprintf(buf, sizeof(buf), "%d", width);
 	WMenuParserRegisterSimpleMacro(parser, "SCR_WIDTH", buf);
 
-	snprintf(buf, sizeof(buf), "%d", HeightOfScreen(DefaultScreenOfDisplay(dpy)) );
+	snprintf(buf, sizeof(buf), "%d", height);
 	WMenuParserRegisterSimpleMacro(parser, "SCR_HEIGHT", buf);
 
-	WMenuParserRegisterSimpleMacro(parser, "DISPLAY", XDisplayName(DisplayString(dpy)) );
+	WMenuParserRegisterSimpleMacro(parser, "DISPLAY", wOpenDisplayName());
 
 	WMenuParserRegisterSimpleMacro(parser, "WM_VERSION", "\"" VERSION "\"");
 }

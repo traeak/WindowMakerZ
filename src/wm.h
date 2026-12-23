@@ -20,6 +20,9 @@
 #ifdef USE_XSHAPE
 #include <X11/extensions/shape.h>
 #endif
+#ifdef USE_XRES
+#include <X11/extensions/XRes.h>
+#endif
 #include <fontconfig/fontconfig.h>
 #include <wraster.h>
 #include "WindowMaker.h"
@@ -59,3 +62,7 @@
 #include "cursors.h"
 #include "present.h"
 #include "outline.h"
+#include "display.h"
+
+/* Only for x11/. See x11/display.zig */
+extern Display *dpy;

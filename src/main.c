@@ -51,6 +51,7 @@
 #include "dialog.h"
 #include "main.h"
 #include "colors.h"
+#include "display.h"
 #include "monitor.h"
 #include "misc.h"
 
@@ -60,8 +61,6 @@
 struct wmaker_global_variables w_global;
 
 /* general info */
-
-Display *dpy;
 
 char *ProgName;
 
@@ -87,7 +86,7 @@ const char WMNResetStacking[] = "WMNResetStacking";
 
 /******** End Global Variables *****/
 
-static char *DisplayName = NULL;
+static const char *DisplayName = NULL;
 
 static char **Arguments;
 
@@ -191,8 +190,7 @@ static int initWVisualID(const char *user_str)
 
 noreturn void Exit(int status)
 {
-	if (dpy)
-		XCloseDisplay(dpy);
+	wCloseDisplay();
 
 	RShutdown(); /* wrlib clean exit */
 
@@ -214,10 +212,7 @@ void Restart(char *manager, Bool abortOnFailure)
 			}
 		}
 	}
-	if (dpy) {
-		XCloseDisplay(dpy);
-		dpy = NULL;
-	}
+	wCloseDisplay();
 	if (!prog) {
 		execvp(Arguments[0], Arguments);
 		wfatal(_("failed to restart Window Maker."));
@@ -237,7 +232,7 @@ void SetupEnvironment(WScreen * scr)
 	if (multiHead) {
 		int len = strlen(DisplayName) + 64;
 		tmp = wmalloc(len);
-		snprintf(tmp, len, "DISPLAY=%s", XDisplayName(DisplayName));
+		snprintf(tmp, len, "DISPLAY=%s", wDisplayName(DisplayName));
 
 		/* Search from the end to be compatible with ipv6 address */
 		ptr = strrchr(tmp, ':');
@@ -246,7 +241,7 @@ void SetupEnvironment(WScreen * scr)
 
 			if (!message_already_displayed)
 				wwarning(_("the display name has an unexpected syntax: \"%s\""),
-				         XDisplayName(DisplayName));
+				         wDisplayName(DisplayName));
 			message_already_displayed = True;
 		} else {
 			/* If found, remove the screen specification from the display variable */
@@ -524,7 +519,7 @@ int main(int argc, char **argv)
 		}
 	}
 
-	DisplayName = XDisplayName(DisplayName);
+	DisplayName = wDisplayName(DisplayName);
 	len = strlen(DisplayName) + 64;
 	str = wmalloc(len);
 	snprintf(str, len, "DISPLAY=%s", DisplayName);
@@ -676,13 +671,7 @@ static int real_main(int argc, char **argv)
 #endif
 	textdomain("WindowMaker");
 
-	if (!XSupportsLocale()) {
-		wwarning(_("X server does not support locale"));
-	}
-
-	if (XSetLocaleModifiers("") == NULL) {
-		wwarning(_("cannot set locale modifiers"));
-	}
+	wUseLocaleForInput();
 #endif
 
 	if (w_global.locale) {
@@ -695,17 +684,10 @@ static int real_main(int argc, char **argv)
 	}
 
 	/* open display */
-	dpy = XOpenDisplay(DisplayName);
-	if (dpy == NULL) {
-		wfatal(_("could not open display \"%s\""), XDisplayName(DisplayName));
+	if (!wOpenDisplay(DisplayName)) {
+		wfatal(_("could not open display \"%s\""), wDisplayName(DisplayName));
 		exit(1);
 	}
-
-	if (fcntl(ConnectionNumber(dpy), F_SETFD, FD_CLOEXEC) < 0) {
-		werror("error setting close-on-exec flag for X connection");
-		exit(1);
-	}
-
 
 	if (getWVisualID(0) < 0) {
 		/*
@@ -731,7 +713,7 @@ static int real_main(int argc, char **argv)
 	if (pos && sscanf(pos, ":%i.%i", &d, &s) == 2)
 		multiHead = False;
 
-	DisplayName = XDisplayName(DisplayName);
+	DisplayName = wDisplayName(DisplayName);
 	setenv("DISPLAY", DisplayName, 1);
 
 	wReadModifiers();

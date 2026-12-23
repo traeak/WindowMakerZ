@@ -491,8 +491,6 @@ extern struct WPreferences {
 } wPreferences;
 
 /****** Global Variables  ******/
-extern Display	*dpy;
-
 extern struct wmaker_global_variables {
 	/* Tracking of the state of the program */
 	struct {

@@ -275,6 +275,21 @@ pub export fn wAtom(name: [*:0]const u8) c.Atom {
 }
 
 /// With one question to the server.
+export fn wAtomName(atom: c.Atom) [*:0]const u8 {
+    const names = struct {
+        var kept: [2][64]u8 = undefined;
+        var next: u1 = 0;
+    };
+    const buffer = &names.kept[names.next];
+    names.next +%= 1;
+    const name: ?[*:0]u8 = c.XGetAtomName(c.dpy, atom);
+    defer if (name) |known| {
+        _ = c.XFree(known);
+    };
+    _ = c.snprintf(buffer, buffer.len, "%s", name orelse "?");
+    return @ptrCast(buffer);
+}
+
 export fn wAtoms(names: [*]const [*:0]const u8, count: c_int, atoms: [*]c.Atom) void {
     _ = c.XInternAtoms(c.dpy, @ptrCast(@constCast(names)), count, c.False, atoms);
 }

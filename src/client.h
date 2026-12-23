@@ -65,6 +65,10 @@ void wClientOrigin(const WWindow *wwin, int *x, int *y);
 void wClientKill(const WWindow *wwin);
 void wClientSendProtocol(const WWindow *wwin, Atom protocol, Time time);
 Bool wClientIsShaped(Window client);
+#ifdef USE_XRES
+/* -1 if the server does not know it */
+pid_t wClientPid(Window client);
+#endif
 
 void wMapWindowAgain(Window window);
 void wSendMenuMessage(Window window, int what, int tag);

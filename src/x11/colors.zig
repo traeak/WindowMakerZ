@@ -42,6 +42,11 @@ export fn wDefaultVisual(id: *c_int, class: *c_int) void {
     class.* = visual.class;
 }
 
+/// For the default screen, when nobody manages it.
+pub fn defaultContext() ?*c.RContext {
+    return c.RCreateContext(c.dpy, c.XDefaultScreen(c.dpy), null);
+}
+
 /// For people who want to know what our windows have.
 pub fn describe(screen: *const c.WScreen) struct { visual: c_uint, class: [*:0]const u8, depth: c_int } {
     const classes = [_][*:0]const u8{ "StaticGray", "GrayScale", "StaticColor", "PseudoColor", "TrueColor", "DirectColor" };

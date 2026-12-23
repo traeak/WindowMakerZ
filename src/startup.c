@@ -56,6 +56,7 @@
 #include "session.h"
 #include "defaults.h"
 #include "properties.h"
+#include "display.h"
 #include "dialog.h"
 #include "wmspec.h"
 #include "event.h"
@@ -235,32 +236,7 @@ void StartUp(Bool defaultScreenOnly)
 
 	wReportErrors();
 
-#ifdef USE_XSHAPE
-	/* ignore j */
-	w_global.xext.shape.supported = XShapeQueryExtension(dpy, &w_global.xext.shape.event_base, &j);
-#endif
-
-#ifdef USE_RANDR
-	{
-		int rr_major = 0, rr_minor = 0;
-		Bool rr_ext = XRRQueryExtension(dpy, &w_global.xext.randr.event_base, &j);
-		Bool rr_ver = rr_ext && XRRQueryVersion(dpy, &rr_major, &rr_minor);
-
-		if (rr_ver && (rr_major > 1 || (rr_major == 1 && rr_minor >= 3))) {
-			w_global.xext.randr.supported = 1;
-		} else {
-			w_global.xext.randr.supported = 0;
-			if (!rr_ext)
-				wwarning(_("RandR extension is not available"));
-			else if (!rr_ver)
-				wwarning(_("RandR version check failed, RandR disabled"));
-			else
-				wwarning(_("RandR version %d.%d found but RandR version >=1.3 required"), rr_major, rr_minor);
-		}
-	}
-#endif
-
-	w_global.xext.xkb.supported = XkbQueryExtension(dpy, NULL, &w_global.xext.xkb.event_base, NULL, NULL, NULL);
+	wFindExtensions();
 #ifdef KEEP_XKB_LOCK_STATUS
 	if (wPreferences.modelock && !w_global.xext.xkb.supported) {
 		wwarning(_("XKB is not supported. KbdModeLock is automatically disabled."));
@@ -274,7 +250,7 @@ void StartUp(Bool defaultScreenOnly)
 	if (defaultScreenOnly)
 		max = 1;
 	else
-		max = ScreenCount(dpy);
+		max = wScreenCount();
 
 	wScreen = wmalloc(sizeof(WScreen *) * max);
 
@@ -283,7 +259,7 @@ void StartUp(Bool defaultScreenOnly)
 	/* manage the screens */
 	for (j = 0; j < max; j++) {
 		if (defaultScreenOnly || max == 1) {
-			wScreen[w_global.screen_count] = wScreenInit(DefaultScreen(dpy));
+			wScreen[w_global.screen_count] = wScreenInit(wDefaultScreen());
 			if (!wScreen[w_global.screen_count]) {
 				wfatal(_("it seems that there is already a window manager running"));
 				Exit(1);

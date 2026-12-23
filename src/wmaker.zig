@@ -25,6 +25,7 @@ comptime {
     _ = @import("x11/colors.zig");
     _ = @import("x11/cursors.zig");
     _ = @import("x11/dispatch.zig");
+    _ = @import("x11/display.zig");
     _ = @import("x11/errors.zig");
     _ = @import("x11/events.zig");
     _ = @import("x11/explosion.zig");

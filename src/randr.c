@@ -34,6 +34,8 @@
 #include "workspace.h"
 #include "actions.h"
 
+extern Display *dpy;
+
 #define RANDR_MAX_OUTPUTS     32
 #define RANDR_DEBOUNCE_DELAY  100   /* milliseconds */
 

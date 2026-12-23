@@ -45,6 +45,8 @@ void wAskForProperties(Window window);
 void wForgetProperties(void);
 
 Atom wAtom(const char *name);
+/* For messages; the names of the last two calls stay */
+const char *wAtomName(Atom atom);
 void wAtoms(const char *const *names, int count, Atom *atoms);
 
 char *wGetName(Window window);

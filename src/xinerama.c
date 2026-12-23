@@ -30,6 +30,8 @@
 #include "placement.h"
 #include "dock.h"
 
+extern Display *dpy;
+
 #ifdef USE_XINERAMA
 # ifdef SOLARIS_XINERAMA	/* sucks */
 #  include <X11/extensions/xinerama.h>

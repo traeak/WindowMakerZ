@@ -1250,7 +1250,7 @@ static void doStateAtom(WWindow *wwin, Atom state, int set, Bool init)
 
 	} else {
 #ifdef DEBUG_WMSPEC
-		wmessage("doStateAtom unknown atom %s set %d", XGetAtomName(dpy, state), set);
+		wmessage("doStateAtom unknown atom %s set %d", wAtomName(state), set);
 #endif
 	}
 }
@@ -1571,7 +1571,7 @@ Bool wNETWMProcessClientMessage(WEvent *event)
 	WWindow *wwin;
 
 #ifdef DEBUG_WMSPEC
-	wmessage("processClientMessage type %s", XGetAtomName(dpy, event->message_type));
+	wmessage("processClientMessage type %s", wAtomName(event->message_type));
 #endif
 
 	scr = wScreenForWindow(event->window);
@@ -1649,7 +1649,7 @@ Bool wNETWMProcessClientMessage(WEvent *event)
 
 #ifdef DEBUG_WMSPEC
 		wmessage("net_wm_state set %ld a1 %s a2 %s", set,
-		       XGetAtomName(dpy, event->data.l[1]), XGetAtomName(dpy, event->data.l[2]));
+		       wAtomName(event->data.l[1]), wAtomName(event->data.l[2]));
 #endif
 
 		doStateAtom(wwin, (Atom) event->data.l[1], set, False);
@@ -1770,7 +1770,7 @@ Bool wNETWMProcessClientMessage(WEvent *event)
 #endif
 
 #ifdef DEBUG_WMSPEC
-	wmessage("processClientMessage unsupported type %s", XGetAtomName(dpy, event->message_type));
+	wmessage("processClientMessage unsupported type %s", wAtomName(event->message_type));
 #endif
 	return False;
 }
@@ -1778,7 +1778,7 @@ Bool wNETWMProcessClientMessage(WEvent *event)
 void wNETWMCheckClientHintChange(WWindow *wwin, Atom property)
 {
 #ifdef DEBUG_WMSPEC
-	wmessage("clientHintChange type %s", XGetAtomName(dpy, property));
+	wmessage("clientHintChange type %s", wAtomName(property));
 #endif
 
 	if (property == net_wm_strut || property == net_wm_strut_partial) {

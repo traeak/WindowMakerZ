@@ -774,7 +774,7 @@ static void wCancelChainTimer(void)
 #define ISMAPPED(w) ((w) && !(w)->flags.miniaturized && ((w)->flags.mapped || (w)->flags.shaded))
 #define ISFOCUSED(w) ((w) && (w)->flags.focused)
 
-static void startMarkCapture(WScreen *scr, Display *dpy, WMarkCaptureMode mode)
+static void startMarkCapture(WScreen *scr, WMarkCaptureMode mode)
 {
 	scr->flags.mark_capture_mode = mode;
 	wGrabKeyboard(scr->root_win, False);
@@ -1337,7 +1337,7 @@ static void dispatchWKBDCommand(int command, WScreen *scr, WWindow *wwin, WEvent
 
 	case WKBD_MARK_SET:
 		if (ISMAPPED(wwin) && ISFOCUSED(wwin))
-			startMarkCapture(scr, dpy, MARK_CAPTURE_SET);
+			startMarkCapture(scr, MARK_CAPTURE_SET);
 		break;
 
 	case WKBD_MARK_UNSET:
@@ -1346,16 +1346,16 @@ static void dispatchWKBDCommand(int command, WScreen *scr, WWindow *wwin, WEvent
 		break;
 
 	case WKBD_MARK_BRING:
-		startMarkCapture(scr, dpy, MARK_CAPTURE_BRING);
+		startMarkCapture(scr, MARK_CAPTURE_BRING);
 		break;
 
 	case WKBD_MARK_JUMP:
-		startMarkCapture(scr, dpy, MARK_CAPTURE_JUMP);
+		startMarkCapture(scr, MARK_CAPTURE_JUMP);
 		break;
 
 	case WKBD_MARK_SWAP:
 		if (ISMAPPED(wwin) && ISFOCUSED(wwin))
-			startMarkCapture(scr, dpy, MARK_CAPTURE_SWAP);
+			startMarkCapture(scr, MARK_CAPTURE_SWAP);
 		break;
 	}
 }

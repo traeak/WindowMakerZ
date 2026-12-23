@@ -38,20 +38,19 @@
 #include "window.h"
 #include "dialog.h"
 #include "main.h"
+#include "display.h"
 
 
 static int showCrashDialog(int sig)
 {
 	int crashAction;
 
-	dpy = XOpenDisplay(NULL);
-	if (dpy) {
+	if (wOpenDisplay(NULL)) {
 /* XXX TODO make sure that window states are saved and restored via netwm */
 
 		wGrabServer();
 		crashAction = wShowCrashingDialogPanel(sig);
-		XCloseDisplay(dpy);
-		dpy = NULL;
+		wCloseDisplay();
 	} else {
 		werror(_("cannot open connection for crashing dialog panel. Aborting."));
 		crashAction = WMAbort;

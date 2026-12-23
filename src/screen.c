@@ -52,6 +52,7 @@
 #include "colors.h"
 #include "cursors.h"
 #include "present.h"
+#include "display.h"
 #include "outline.h"
 #include "workspace.h"
 #include "session.h"
@@ -208,11 +209,8 @@ WScreen *wScreenInit(int screen_number)
 
 	/* initialize globals */
 	scr->screen = screen_number;
-	scr->root_win = RootWindow(dpy, screen_number);
-	scr->depth = DefaultDepth(dpy, screen_number);
-
-	scr->scr_width = WidthOfScreen(ScreenOfDisplay(dpy, screen_number));
-	scr->scr_height = HeightOfScreen(ScreenOfDisplay(dpy, screen_number));
+	scr->root_win = wGetRootWindow(screen_number);
+	wGetScreenSize(screen_number, &scr->scr_width, &scr->scr_height, &scr->depth);
 
 	wInitXinerama(scr);
 
@@ -255,7 +253,7 @@ WScreen *wScreenInit(int screen_number)
 		goto abort_no_context;
 
 	/* create screen descriptor for WINGs */
-	scr->wmscreen = WMCreateScreenWithRContext(dpy, screen_number, scr->rcontext);
+	scr->wmscreen = wCreateToolkitScreen(scr);
 
 	if (!scr->wmscreen) {
 		wfatal(_("could not initialize WINGs widget set"));

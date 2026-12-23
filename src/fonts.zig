@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const c = common.c;
+const display = @import("x11/display.zig");
 const gpa = common.gpa;
 const render = @import("render");
 
@@ -92,23 +93,19 @@ fn byName(name: [:0]const u8) *render.Font {
 
 /// The X resources that Xft looks at.
 fn settings() render.FontSettings {
-    const screen = c.XDefaultScreen(c.dpy);
-    const height: f64 = @floatFromInt(c.XDisplayHeight(c.dpy, screen));
-    const mm: f64 = @floatFromInt(@max(1, c.XDisplayHeightMM(c.dpy, screen)));
     return .{
-        .dpi = number(f64, "dpi") orelse height * 25.4 / mm,
+        .dpi = number(f64, "dpi") orelse display.dotsPerInch(),
         .antialias = boolean("antialias"),
         .hinting = boolean("hinting"),
         .autohint = boolean("autohint"),
         .hint_style = constant("hintstyle"),
-        // The numbers of XRender are those of fontconfig
-        .rgba = constant("rgba") orelse c.XRenderQuerySubpixelOrder(c.dpy, screen),
+        .rgba = constant("rgba") orelse display.subpixelOrder(),
         .lcd_filter = constant("lcdfilter"),
     };
 }
 
 fn resource(name: [*:0]const u8) ?[:0]const u8 {
-    return std.mem.span(@as([*:0]const u8, c.XGetDefault(c.dpy, "Xft", name) orelse return null));
+    return display.resource("Xft", name);
 }
 
 fn number(comptime T: type, name: [*:0]const u8) ?T {
