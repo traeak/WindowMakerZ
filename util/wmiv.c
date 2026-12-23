@@ -53,11 +53,8 @@
 #include <X11/extensions/Xrandr.h>
 #endif
 
-#ifdef USE_XPM
-extern int XpmCreatePixmapFromData(Display *, Drawable, char **, Pixmap *, Pixmap *, void *);
 /*	This is the icon from the eog project git.gnome.org/browse/eog */
 #include "wmiv.h"
-#endif
 
 #ifdef DEBUG
 #define WMIV_DEBUG 1
@@ -961,6 +958,29 @@ RImage *load_oriented_image(RContext *context, const char *file, int index)
 }
 
 /*
+	Tell the window manager our icon: width, height, and the pixels as ARGB
+*/
+static void set_net_wm_icon(Display *dpy, Window win, const RImage *icon)
+{
+	int channels = icon->format == RRGBAFormat ? 4 : 3;
+	int count = icon->width * icon->height;
+	const unsigned char *pixel = icon->data;
+	unsigned long *data = malloc(sizeof(*data) * (2 + count));
+
+	if (!data)
+		return;
+	data[0] = icon->width;
+	data[1] = icon->height;
+	for (int i = 0; i < count; i++, pixel += channels) {
+		unsigned long alpha = channels == 4 ? pixel[3] : 255;
+		data[2 + i] = alpha << 24 | (unsigned long)pixel[0] << 16 | pixel[1] << 8 | pixel[2];
+	}
+	XChangeProperty(dpy, win, XInternAtom(dpy, "_NET_WM_ICON", False), XA_CARDINAL, 32,
+			PropModeReplace, (unsigned char *)data, 2 + count);
+	free(data);
+}
+
+/*
 	Change window title
 	Returns EXIT_SUCCESS on success, EXIT_FAILURE on failure
 */
@@ -1702,9 +1722,8 @@ int main(int argc, char **argv)
 	Atom xdnd_aware;
 	Atom xdnd_version = XDND_VERSION;
 
-#ifdef USE_XPM
-	Pixmap icon_pixmap, icon_shape;
-#endif
+	Pixmap icon_pixmap = None, icon_shape = None;
+	RImage *icon;
 
 	class_hints = XAllocClassHint();
 	if (!class_hints) {
@@ -1867,61 +1886,19 @@ int main(int argc, char **argv)
 	if (win_hints) {
 		win_hints->flags = StateHint|InputHint|WindowGroupHint;
 
-#ifdef USE_XPM
-		if ((XpmCreatePixmapFromData(dpy, win, wmiv_xpm, &icon_pixmap, &icon_shape, NULL)) == 0) {
-			win_hints->flags |= IconPixmapHint|IconMaskHint;
-			win_hints->icon_pixmap = icon_pixmap;
-			win_hints->icon_mask = icon_shape;
-
-			Atom net_wm_icon = XInternAtom(dpy, "_NET_WM_ICON", False);
-			if (net_wm_icon != None) {
-				int icon_width, icon_height;
-				if (sscanf(wmiv_xpm[0], "%d %d", &icon_width, &icon_height) == 2) {
-					/* Convert XPM pixmap to ARGB32 format */
-					XImage *icon_image = XGetImage(dpy, icon_pixmap, 0, 0, icon_width, icon_height, AllPlanes, ZPixmap);
-					if (icon_image) {
-						XImage *mask_image = NULL;
-						if (icon_shape != None) {
-							mask_image = XGetImage(dpy, icon_shape, 0, 0, icon_width, icon_height, AllPlanes, ZPixmap);
-						}
-
-						/* Create ARGB32 data: width, height, followed by ARGB pixel data */
-						unsigned long *icon_data = malloc(sizeof(unsigned long) * (2 + icon_width * icon_height));
-						if (icon_data) {
-							icon_data[0] = icon_width;
-							icon_data[1] = icon_height;
-
-							for (int y = 0; y < icon_height; y++) {
-								for (int x = 0; x < icon_width; x++) {
-									unsigned long pixel = XGetPixel(icon_image, x, y);
-									unsigned long alpha = 0xFF000000; /* default opaque */
-
-									/* Check mask for transparency */
-									if (mask_image) {
-										unsigned long mask_pixel = XGetPixel(mask_image, x, y);
-										if (mask_pixel == 0) {
-											alpha = 0x00000000; /* transparent */
-										}
-									}
-
-									icon_data[2 + y * icon_width + x] = alpha | (pixel & 0x00FFFFFF);
-								}
-							}
-
-							XChangeProperty(dpy, win, net_wm_icon, XA_CARDINAL, 32, PropModeReplace,
-								(unsigned char *)icon_data, 2 + icon_width * icon_height);
-							free(icon_data);
-						}
-
-						XDestroyImage(icon_image);
-						if (mask_image) {
-							XDestroyImage(mask_image);
-						}
-					}
+		icon = RGetImageFromXPMData(ctx, wmiv_xpm);
+		if (icon) {
+			if (RConvertImageMask(ctx, icon, &icon_pixmap, &icon_shape, 128)) {
+				win_hints->flags |= IconPixmapHint;
+				win_hints->icon_pixmap = icon_pixmap;
+				if (icon_shape != None) {
+					win_hints->flags |= IconMaskHint;
+					win_hints->icon_mask = icon_shape;
 				}
 			}
+			set_net_wm_icon(dpy, win, icon);
+			RReleaseImage(icon);
 		}
-#endif
 		win_hints->initial_state = NormalState;
 		win_hints->input = True;
 		win_hints->window_group = win;
@@ -2254,12 +2231,10 @@ int main(int argc, char **argv)
 		RReleaseImage(img);
 	if (pix)
 		XFreePixmap(dpy, pix);
-#ifdef USE_XPM
 	if (icon_pixmap)
 		XFreePixmap(dpy, icon_pixmap);
 	if (icon_shape)
 		XFreePixmap(dpy, icon_shape);
-#endif
 	linked_list_free(&list);
 	RDestroyContext(ctx);
 	RShutdown();
