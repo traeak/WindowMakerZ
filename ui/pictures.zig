@@ -17,6 +17,7 @@ pub const Picture = struct {
     pub fn draw(picture: Picture, canvas: render.Canvas, x: i32, y: i32) void {
         for (picture.rows, 0..) |row, j| for (row, 0..) |character, i| {
             const color = switch (character) {
+                '=' => continue,
                 ' ' => colors.white,
                 '.' => colors.gray,
                 '%' => colors.dark_gray,
@@ -27,6 +28,17 @@ pub const Picture = struct {
         };
     }
 };
+
+pub const pop_up: Picture = .{ .rows = &.{
+    "        #==",
+    " ......%#==",
+    " ......%#%%",
+    " ......%#%%",
+    " %%%%%%%#%%",
+    "#########%%",
+    "==%%%%%%%%%",
+    "==%%%%%%%%%",
+} };
 
 pub const switch_off: Picture = .{ .rows = &.{
     "               %",

@@ -8,6 +8,7 @@ const render = @import("render");
 const draw = @import("draw.zig");
 const field_zig = @import("field.zig");
 const pictures = @import("pictures.zig");
+const popup_zig = @import("popup.zig");
 const Canvas = render.Canvas;
 const Font = render.Font;
 const Image = render.Image;
@@ -16,6 +17,7 @@ const Rect = render.Rect;
 pub const Align = draw.Align;
 pub const Field = field_zig.Field;
 pub const Key = field_zig.Key;
+pub const PopUp = popup_zig.PopUp;
 pub const Relief = draw.Relief;
 pub const Picture = pictures.Picture;
 pub const colors = draw.colors;
@@ -31,6 +33,7 @@ pub const Event = union(enum) {
     motion: Point,
     /// Of the second button.
     middle: Point,
+    wheel: struct { x: i32, y: i32, up: bool },
     key: Key,
     /// Whether the keys go to the window now.
     focus: bool,
@@ -53,6 +56,11 @@ pub const Host = struct {
     ownSelection: *const fn (context: *anyopaque) void,
     /// There will be a `paste` event with that of another program.
     requestSelection: *const fn (context: *anyopaque) void,
+    /// Shows an image above everything. The place is relative to the panel; the
+    /// result is where there was space for it.
+    openMenu: *const fn (context: *anyopaque, image: *Image, place: Rect) Rect,
+    updateMenu: *const fn (context: *anyopaque, image: *Image, part: Rect) void,
+    closeMenu: *const fn (context: *anyopaque) void,
 };
 
 /// Gets the keys before the field does. Those for which it returns true do not
@@ -84,7 +92,7 @@ pub const Widget = struct {
     action: ?Action = null,
     key_filter: ?KeyFilter = null,
 
-    const Kind = union(enum) { label: Label, button: Button, line: Relief, bar: render.Color, field: Field };
+    const Kind = union(enum) { label: Label, button: Button, line: Relief, bar: render.Color, frame: Frame, field: Field, popup: PopUp };
 
     pub fn setEnabled(widget: *Widget, enabled: bool) void {
         widget.enabled = enabled;
@@ -111,6 +119,22 @@ pub const Widget = struct {
         widget.paint();
     }
 
+    /// For pop-up buttons.
+    pub fn choice(widget: *const Widget) usize {
+        return widget.kind.popup.selected;
+    }
+
+    pub fn choose(widget: *Widget, index: usize) void {
+        widget.kind.popup.selected = index;
+        widget.paint();
+    }
+
+    fn chooseNeighbour(widget: *Widget, up: bool) void {
+        if (!widget.enabled) return;
+        widget.choose(widget.kind.popup.neighbour(up) orelse return);
+        widget.click();
+    }
+
     /// Does what a click on it does.
     pub fn click(widget: *Widget) void {
         if (!widget.enabled) return;
@@ -125,7 +149,9 @@ pub const Widget = struct {
             .button => |button| button.paint(canvas, widget.place, widget.enabled),
             .line => |relief| draw.drawRelief(canvas, widget.place, relief),
             .bar => |color| canvas.fill(widget.place, color),
+            .frame => |frame| frame.paint(canvas, widget.place),
             .field => |*field| field.paint(canvas, widget.place),
+            .popup => |popup| popup.paint(canvas, widget.place, widget.enabled),
         }
         widget.panel.damage(widget.place);
     }
@@ -158,6 +184,23 @@ fn inside(r: Rect, has_edge: bool) Rect {
     else
         .{ .x = r.x + 4, .y = r.y, .w = r.w - 8, .h = r.h };
 }
+
+/// Around other widgets, which have to come after it.
+pub const Frame = struct {
+    title: []const u8,
+    font: *Font,
+
+    fn paint(frame: Frame, canvas: Canvas, r: Rect) void {
+        const h = if (frame.title.len > 0) frame.font.height else 0;
+        const top = @divTrunc(h, 2);
+        draw.drawRelief(canvas, .{ .x = r.x, .y = r.y + top, .w = r.w, .h = r.h - top }, .groove);
+        if (frame.title.len == 0) return;
+        const w = frame.font.width(frame.title);
+        const x = r.x + @divTrunc(r.w - w, 2);
+        canvas.fill(.{ .x = x, .y = r.y, .w = w, .h = h }, colors.gray);
+        canvas.text(frame.font, x, r.y, frame.title, colors.black);
+    }
+};
 
 pub const Button = struct {
     kind: enum { command, @"switch" } = .command,
@@ -213,6 +256,8 @@ pub const Panel = struct {
     held: ?*Widget = null,
     /// The field that gets the keys.
     focus: ?*Widget = null,
+    /// Of the pop-up button that the mouse holds.
+    menu: ?popup_zig.Menu = null,
     /// Whether the window has them.
     has_keys: bool = false,
     host: ?Host = null,
@@ -221,6 +266,8 @@ pub const Panel = struct {
     /// The buttons that these keys press.
     on_enter: ?*Widget = null,
     on_escape: ?*Widget = null,
+    /// The pop-up button that the arrows change.
+    on_arrows: ?*Widget = null,
 
     const empty: Rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 };
 
@@ -232,6 +279,7 @@ pub const Panel = struct {
     }
 
     pub fn deinit(panel: *Panel) void {
+        panel.closeMenu();
         for (panel.widgets.items) |widget| switch (widget.kind) {
             .label => |label| if (label.image) |image| image.release(),
             .field => |*field| field.deinit(),
@@ -270,6 +318,19 @@ pub const Panel = struct {
 
     pub fn addBar(panel: *Panel, place: Rect, color: render.Color) error{OutOfMemory}!*Widget {
         return panel.add(place, .{ .bar = color });
+    }
+
+    pub fn addFrame(panel: *Panel, place: Rect, title: []const u8, font: *Font) error{OutOfMemory}!*Widget {
+        return panel.add(place, .{ .frame = .{ .title = try panel.arena.allocator().dupe(u8, title), .font = font } });
+    }
+
+    pub fn addPopUp(panel: *Panel, place: Rect, popup: PopUp, action: ?Action) error{OutOfMemory}!*Widget {
+        var own = popup;
+        own.items = try panel.arena.allocator().dupe(PopUp.Item, popup.items);
+        for (own.items) |*item| item.text = try panel.arena.allocator().dupe(u8, item.text);
+        const widget = try panel.add(place, .{ .popup = own });
+        widget.action = action;
+        return widget;
     }
 
     /// The first one that can be changed gets the keys.
@@ -338,7 +399,9 @@ pub const Panel = struct {
     }
 
     fn at(panel: *const Panel, point: Event.Point) ?*Widget {
-        for (panel.widgets.items) |widget| if (widget.place.contains(point.x, point.y)) return widget;
+        for (panel.widgets.items) |widget| {
+            if (widget.kind != .frame and widget.place.contains(point.x, point.y)) return widget;
+        }
         return null;
     }
 
@@ -356,7 +419,12 @@ pub const Panel = struct {
                         field.click(widget.place, point.x, point.clicks);
                         widget.paint();
                     },
-                    .label, .line, .bar => return,
+                    .popup => |*popup| {
+                        var menu: popup_zig.Menu = try .open(popup, widget.place);
+                        if (panel.host) |host| menu.place = host.openMenu(host.context, menu.image, menu.place);
+                        panel.menu = menu;
+                    },
+                    .label, .line, .bar, .frame => return,
                 }
                 panel.held = widget;
             },
@@ -366,15 +434,32 @@ pub const Panel = struct {
                     field.drag(widget.place, point.x);
                     widget.paint();
                 },
-                .label, .line, .bar => unreachable,
+                .popup => if (panel.menu) |*menu| for (menu.move(point.x, point.y)) |changed| {
+                    const part = changed orelse continue;
+                    if (panel.host) |host| host.updateMenu(host.context, menu.image, part);
+                },
+                .label, .line, .bar, .frame => unreachable,
             },
             .release => {
                 const widget = panel.held orelse return;
                 panel.held = null;
-                if (widget.kind == .field) return panel.offerSelection();
-                if (!widget.kind.button.pushed) return;
-                widget.kind.button.pushed = false;
-                widget.paint();
+                switch (widget.kind) {
+                    .field => return panel.offerSelection(),
+                    .button => |*button| {
+                        if (!button.pushed) return;
+                        button.pushed = false;
+                        widget.paint();
+                    },
+                    .popup => |popup| {
+                        const menu = panel.menu orelse return;
+                        const chosen = menu.highlighted;
+                        panel.closeMenu();
+                        const index = chosen orelse return;
+                        if (!popup.items[index].enabled) return;
+                        widget.choose(index);
+                    },
+                    .label, .line, .bar, .frame => unreachable,
+                }
                 widget.click();
             },
             .middle => |point| {
@@ -382,6 +467,11 @@ pub const Panel = struct {
                 if (widget.kind != .field or !widget.kind.field.editable) return;
                 panel.setFocus(widget);
                 if (panel.host) |host| host.requestSelection(host.context);
+            },
+            .wheel => |wheel| {
+                if (panel.held != null) return;
+                const widget = panel.at(.{ .x = wheel.x, .y = wheel.y }) orelse return;
+                if (widget.kind == .popup) widget.chooseNeighbour(wheel.up);
             },
             .paste => |text| {
                 const widget = panel.focus orelse return;
@@ -400,6 +490,7 @@ pub const Panel = struct {
                 if (panel.focus) |widget| panel.updateFocus(widget);
             },
             .key => |key| {
+                if (panel.menu != null) return;
                 if (panel.focus) |widget| {
                     if (widget.key_filter) |filter| if (filter.call(filter.context, widget, key)) return;
                     const field = &widget.kind.field;
@@ -412,10 +503,18 @@ pub const Panel = struct {
                 switch (key.symbol) {
                     .enter => if (panel.on_enter) |widget| widget.click(),
                     .escape => if (panel.on_escape) |widget| widget.click(),
+                    .up, .down => if (panel.on_arrows) |widget| widget.chooseNeighbour(key.symbol == .up),
                     else => {},
                 }
             },
         }
+    }
+
+    fn closeMenu(panel: *Panel) void {
+        const menu = panel.menu orelse return;
+        panel.menu = null;
+        if (panel.host) |host| host.closeMenu(host.context);
+        menu.close();
     }
 
     fn offerSelection(panel: *Panel) void {
@@ -491,9 +590,58 @@ test "buttons" {
     try testing.expectEqual(3, clicks.count);
 }
 
+test "pop-up buttons" {
+    const font = try Font.open("sans serif:pixelsize=12");
+    defer font.close();
+    var panel: Panel = undefined;
+    try panel.init(200, 100);
+    defer panel.deinit();
+    var clicks: Clicks = .{};
+    var items = [_]PopUp.Item{ .{ .text = "one" }, .{ .text = "two", .enabled = false }, .{ .text = "three" } };
+    const place: Rect = .{ .x = 10, .y = 40, .w = 100, .h = 20 };
+    _ = try panel.addFrame(.{ .x = 0, .y = 20, .w = 200, .h = 50 }, "Number", font);
+    const popup = try panel.addPopUp(place, .{ .font = font, .items = &items }, .init(&clicks, Clicks.note));
+    panel.on_arrows = popup;
+
+    // Those that cannot be chosen are left out
+    try panel.handle(.{ .key = .{ .symbol = .down } });
+    try testing.expectEqual(2, popup.choice());
+    try panel.handle(.{ .key = .{ .symbol = .down } });
+    try testing.expectEqual(1, clicks.count);
+    try panel.handle(.{ .wheel = .{ .x = 20, .y = 50, .up = true } });
+    try testing.expectEqual(0, popup.choice());
+
+    // The list starts at the button
+    try panel.handle(.{ .press = .{ .x = 20, .y = 50 } });
+    try testing.expectEqual(40, panel.menu.?.place.y);
+    try panel.handle(.{ .motion = .{ .x = 20, .y = 70 } });
+    try testing.expectEqual(1, panel.menu.?.highlighted);
+    try panel.handle(.{ .release = .{ .x = 20, .y = 70 } });
+    try testing.expectEqual(0, popup.choice());
+    try testing.expectEqual(null, panel.menu);
+    try panel.handle(.{ .press = .{ .x = 20, .y = 50 } });
+    try panel.handle(.{ .motion = .{ .x = 20, .y = 90 } });
+    try panel.handle(.{ .release = .{ .x = 20, .y = 90 } });
+    try testing.expectEqual(2, popup.choice());
+    try testing.expectEqual(3, clicks.count);
+    try panel.handle(.{ .press = .{ .x = 20, .y = 50 } });
+    try testing.expectEqual(0, panel.menu.?.place.y);
+    try panel.handle(.{ .motion = .{ .x = 150, .y = 50 } });
+    try panel.handle(.{ .release = .{ .x = 150, .y = 50 } });
+    try testing.expectEqual(3, clicks.count);
+}
+
 const Pasteboard = struct {
     owned: usize = 0,
     requested: usize = 0,
+
+    fn openMenu(_: *anyopaque, _: *Image, place: Rect) Rect {
+        return place;
+    }
+
+    fn updateMenu(_: *anyopaque, _: *Image, _: Rect) void {}
+
+    fn closeMenu(_: *anyopaque) void {}
 
     fn own(context: *anyopaque) void {
         const board: *Pasteboard = @ptrCast(@alignCast(context));
@@ -517,7 +665,14 @@ test "fields" {
     try panel.init(200, 100);
     defer panel.deinit();
     var board: Pasteboard = .{};
-    panel.host = .{ .context = &board, .ownSelection = Pasteboard.own, .requestSelection = Pasteboard.request };
+    panel.host = .{
+        .context = &board,
+        .ownSelection = Pasteboard.own,
+        .requestSelection = Pasteboard.request,
+        .openMenu = Pasteboard.openMenu,
+        .updateMenu = Pasteboard.updateMenu,
+        .closeMenu = Pasteboard.closeMenu,
+    };
     const fixed = try panel.addField(.{ .x = 10, .y = 10, .w = 80, .h = 20 }, font, "fixed", false);
     const first = try panel.addField(.{ .x = 10, .y = 40, .w = 80, .h = 20 }, font, "first", true);
     const second = try panel.addField(.{ .x = 10, .y = 70, .w = 80, .h = 20 }, font, "", true);
@@ -555,4 +710,5 @@ test "fields" {
 test {
     _ = draw;
     _ = field_zig;
+    _ = popup_zig;
 }

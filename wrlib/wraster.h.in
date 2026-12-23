@@ -174,7 +174,7 @@ typedef struct RContext {
     unsigned long *pixels;	       /* RContext->colors[].pixel */
 
     struct {
-        unsigned int use_shared_pixmap:1;
+        unsigned int use_shared_pixmap;
     } flags;
 } RContext;
 

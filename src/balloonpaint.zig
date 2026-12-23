@@ -85,7 +85,7 @@ fn showBubble(screen: *c.WScreen, window: c.Window, object: render.Rect, string:
     }
 
     drawText(canvas, font, 8, body.y + 2, string, paint.black);
-    present.setBackground(screen, window, image);
+    present.setBackground(screen.rcontext.?, window, image);
     showAt(window, x, y, w, h + tip);
 }
 
@@ -125,7 +125,7 @@ fn showBox(screen: *c.WScreen, window: c.Window, object: render.Rect, string: []
     defer image.release();
     image.fill(boxColor(screen));
     drawText(.init(image), font, 4, 2, string, paint.colorOf(screen.window_title_color[0]));
-    present.setBackground(screen, window, image);
+    present.setBackground(screen.rcontext.?, window, image);
     showAt(window, x, y, w, h);
 }
 
@@ -154,7 +154,7 @@ export fn wBalloonShowPreview(screen: *c.WScreen, window: c.Window, object_x: c_
         .copy(@ptrCast(preview), border, border + title_h);
 
     present.setShape(window, null, 0);
-    present.setBackground(screen, window, image);
+    present.setBackground(screen.rcontext.?, window, image);
     showAt(window, x, y, w, h);
 }
 

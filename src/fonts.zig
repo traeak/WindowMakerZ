@@ -15,21 +15,63 @@ pub fn get(font: ?*c.WMFont) *render.Font {
 
 pub const Weight = enum { normal, bold };
 
-/// Size 0 is the usual one.
-pub fn system(screen: *c.WScreen, weight: Weight, size: c_int) *render.Font {
-    const font = switch (weight) {
-        .normal => c.WMSystemFontOfSize(screen.wmscreen, size),
-        .bold => c.WMBoldSystemFontOfSize(screen.wmscreen, size),
+/// The fonts for text in dialogs. Size 0 is the usual one.
+pub fn system(weight: Weight, size: c_int) *render.Font {
+    const names = &(system_fonts orelse readNames());
+    const name = switch (weight) {
+        .normal => names.normal,
+        .bold => names.bold,
     };
-    defer c.WMReleaseFont(font);
-    return get(font);
+    // Names of X start like this
+    const pattern = (if (name[0] == '-') XftXlfdParse(name, c.False, c.False) else c.FcNameParse(name)) orelse
+        c.FcNameParse("sans serif") orelse common.oom();
+    defer c.FcPatternDestroy(pattern);
+    if (size > 0) {
+        _ = c.FcPatternDel(pattern, "pixelsize");
+        _ = c.FcPatternAddDouble(pattern, "pixelsize", @floatFromInt(size));
+    } else if (!has(pattern, "size") and !has(pattern, "pixelsize")) {
+        _ = c.FcPatternAddDouble(pattern, "pixelsize", @floatFromInt(names.size));
+    }
+    const complete = c.FcNameUnparse(pattern) orelse common.oom();
+    defer c.FcStrFree(complete);
+    return named(std.mem.span(@as([*:0]const u8, complete)));
 }
 
-/// The usual one if there is none like that.
-pub fn named(screen: *c.WScreen, name: [*:0]const u8) *render.Font {
-    const font = c.WMCreateFont(screen.wmscreen, name) orelse return system(screen, .normal, 0);
-    defer c.WMReleaseFont(font);
-    return get(font);
+extern "c" fn XftXlfdParse(name: [*:0]const u8, ignore_scalable: c_int, complete: c_int) ?*c.FcPattern;
+
+fn has(pattern: ?*c.FcPattern, name: [*:0]const u8) bool {
+    var value: c.FcValue = undefined;
+    return c.FcPatternGet(pattern, name, 0, &value) == c.FcResultMatch;
+}
+
+const Names = struct { normal: [*:0]const u8, bold: [*:0]const u8, size: c_int, antialias: bool };
+
+/// Read only once: the dialogs have to fit to those that WINGs still has.
+var system_fonts: ?Names = null;
+
+fn readNames() Names {
+    const defaults = c.WMGetStandardUserDefaults();
+    const size = c.WMGetUDIntegerForKey(defaults, "DefaultFontSize");
+    const names: Names = .{
+        .normal = nonEmpty(c.WMGetUDStringForKey(defaults, "SystemFont")) orelse "sans serif",
+        .bold = nonEmpty(c.WMGetUDStringForKey(defaults, "BoldSystemFont")) orelse "sans serif:bold",
+        .size = if (size > 0) size else 12,
+        .antialias = c.WMGetUDObjectForKey(defaults, "AntialiasedText") == null or c.WMGetUDBoolForKey(defaults, "AntialiasedText") != 0,
+    };
+    system_fonts = names;
+    return names;
+}
+
+fn nonEmpty(name: [*c]const u8) ?[*:0]const u8 {
+    return if (name == null or name[0] == 0) null else name;
+}
+
+pub fn named(name: [:0]const u8) *render.Font {
+    const names = system_fonts orelse readNames();
+    if (names.antialias or std.mem.find(u8, name, ":antialias=") != null) return byName(name);
+    const complete = std.fmt.allocPrintSentinel(gpa, "{s}:antialias=false", .{name}, 0) catch common.oom();
+    defer gpa.free(complete);
+    return byName(complete);
 }
 
 fn byName(name: [:0]const u8) *render.Font {

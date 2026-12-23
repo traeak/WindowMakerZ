@@ -88,7 +88,7 @@ export fn StartWorkspaceMap(screen: *c.WScreen) void {
     const h = line_h + nameHeight(screen) + rows * (@divTrunc(screen.scr_height, ratio) + 2 * separator);
     var map: Map = .{ .screen = screen, .w = screen.scr_width, .h = h };
     map.window = present.createWindow(
-        screen,
+        screen.rcontext.?,
         "wsmap",
         .{ .x = 0, .y = screen.scr_height, .w = map.w, .h = h },
         c.KeyPressMask | c.ButtonPressMask | c.ButtonReleaseMask,
@@ -196,7 +196,7 @@ fn draw(map: *const Map) void {
         drawTexture(image, screen.window_title_texture[state], label);
         canvas.clipped(label).text(font, label.x + 4, label.y, paint.textOf(workspace.name), paint.colorOf(screen.window_title_color[state]));
     }
-    present.setBackground(screen, map.window, image);
+    present.setBackground(screen.rcontext.?, map.window, image);
 }
 
 fn drawTexture(image: *Image, texture: ?*c.WTexture, place: Rect) void {

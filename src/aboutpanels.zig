@@ -60,12 +60,12 @@ export fn wShowLegalPanel(screen: *c.WScreen) void {
 }
 
 fn fillInfo(dialog: *DialogWindow, screen: *c.WScreen) error{OutOfMemory}!void {
-    const scale: Scale = .of(screen);
+    const scale: Scale = .current();
     dialog.init(screen, scale.x(392), scale.y(270));
     const panel = &dialog.panel;
     const allocator = panel.arena.allocator();
-    const font = fonts.system(screen, .normal, 0);
-    const small = fonts.system(screen, .normal, scale.y(11));
+    const font = fonts.system(.normal, 0);
+    const small = fonts.system(.normal, scale.y(11));
 
     if (c.WMGetApplicationIconImage(screen.wmscreen)) |image| {
         const logo: *render.Image = @ptrCast(c.RCloneImage(image) orelse return error.OutOfMemory);
@@ -76,14 +76,14 @@ fn fillInfo(dialog: *DialogWindow, screen: *c.WScreen) error{OutOfMemory}!void {
     const w = scale.x(240);
     const line_h = scale.y(3);
     const name = "Window Maker";
-    const large = fonts.named(screen, try std.fmt.allocPrintSentinel(allocator, "Lucida Sans,Comic Sans MS,URW Gothic L,Trebuchet MS:italic:pixelsize={d}:antialias=true", .{scale.y(24)}, 0));
+    const large = fonts.named(try std.fmt.allocPrintSentinel(allocator, "Lucida Sans,Comic Sans MS,URW Gothic L,Trebuchet MS:italic:pixelsize={d}:antialias=true", .{scale.y(24)}, 0));
     _ = try panel.addLabel(
         .{ .x = x, .y = scale.y(30) - scale.y(2) - line_h, .w = w, .h = scale.y(30) + scale.y(2) },
         .{ .text = name, .font = large, .alignment = .center },
     );
     const name_w = large.width(name);
     _ = try panel.addBar(.{ .x = x + @divTrunc(w - name_w, 2), .y = scale.y(60) - line_h, .w = name_w, .h = line_h }, ui.colors.black);
-    const medium = fonts.named(screen, try std.fmt.allocPrintSentinel(allocator, "URW Gothic L,Nimbus Sans L:pixelsize={d}:antialias=true", .{scale.y(16)}, 0));
+    const medium = fonts.named(try std.fmt.allocPrintSentinel(allocator, "URW Gothic L,Nimbus Sans L:pixelsize={d}:antialias=true", .{scale.y(16)}, 0));
     _ = try panel.addLabel(
         .{ .x = x, .y = scale.y(60), .w = w, .h = scale.y(24) },
         .{ .text = paint.textOf(tr("Window Manager for X")), .font = medium, .alignment = .center },
@@ -230,7 +230,7 @@ test prettyName {
 }
 
 fn fillLegal(dialog: *DialogWindow, screen: *c.WScreen) error{OutOfMemory}!void {
-    const scale: Scale = .of(screen);
+    const scale: Scale = .current();
     const w = scale.x(440);
     const h = scale.y(270);
     dialog.init(screen, w, h);
@@ -249,7 +249,7 @@ fn fillLegal(dialog: *DialogWindow, screen: *c.WScreen) error{OutOfMemory}!void 
             "    You should have received a copy of the GNU General Public " ++
             "License along with this program; if not, see " ++
             "<https://www.gnu.org/licenses/>.")),
-        .font = fonts.system(screen, .normal, 0),
+        .font = fonts.system(.normal, 0),
         .wrap = true,
     });
 }

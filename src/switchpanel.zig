@@ -100,7 +100,7 @@ export fn wInitSwitchPanel(screen: *c.WScreen, current: *c.WWindow, class_only: 
 
     const place = c.wGetPointToCenterRectInHead(screen, head, w, panel.look.h);
     panel.window = present.createWindow(
-        screen,
+        screen.rcontext.?,
         "",
         .{ .x = place.x, .y = place.y, .w = w, .h = panel.look.h },
         c.ButtonPressMask | c.ButtonReleaseMask | c.PointerMotionMask,
@@ -289,7 +289,7 @@ fn draw(panel: *const Panel) void {
     }
 
     drawTitle(panel, .init(image));
-    present.setBackground(screen, panel.window, image);
+    present.setBackground(screen.rcontext.?, panel.window, image);
 }
 
 fn drawTitle(panel: *const Panel, canvas: Canvas) void {

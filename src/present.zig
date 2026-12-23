@@ -10,15 +10,15 @@ const Image = render.Image;
 /// What a window shows. The server has a copy, so it can repaint the window
 /// without asking.
 pub const Picture = struct {
-    screen: *c.WScreen,
+    context: *c.RContext,
     window: c.Window,
     pixmap: c.Pixmap,
 
-    pub fn show(screen: *c.WScreen, window: c.Window, image: *Image) ?Picture {
-        const pixmap = upload(screen, image) orelse return null;
+    pub fn show(context: *c.RContext, window: c.Window, image: *Image) ?Picture {
+        const pixmap = upload(context, image) orelse return null;
         _ = c.XSetWindowBackgroundPixmap(c.dpy, window, pixmap);
         _ = c.XClearWindow(c.dpy, window);
-        return .{ .screen = screen, .window = window, .pixmap = pixmap };
+        return .{ .context = context, .window = window, .pixmap = pixmap };
     }
 
     /// After a part of the image has changed.
@@ -29,9 +29,9 @@ pub const Picture = struct {
         const h: c_uint = @intCast(r.h);
         const copy = c.RGetSubImage(@ptrCast(image), r.x, r.y, w, h) orelse return;
         defer c.RReleaseImage(copy);
-        const pixmap = upload(picture.screen, @ptrCast(copy)) orelse return;
+        const pixmap = upload(picture.context, @ptrCast(copy)) orelse return;
         defer _ = c.XFreePixmap(c.dpy, pixmap);
-        const gc = picture.screen.copy_gc;
+        const gc = picture.context.copy_gc;
         _ = c.XSetClipMask(c.dpy, gc, c.None);
         _ = c.XCopyArea(c.dpy, pixmap, picture.pixmap, gc, 0, 0, w, h, r.x, r.y);
         // Setting it again makes the server notice that it is different
@@ -41,15 +41,15 @@ pub const Picture = struct {
 
     pub fn release(picture: Picture) void {
         // The window would keep the pixmap alive
-        _ = c.XSetWindowBackground(c.dpy, picture.window, picture.screen.black_pixel);
+        _ = c.XSetWindowBackground(c.dpy, picture.window, picture.context.black);
         _ = c.XFreePixmap(c.dpy, picture.pixmap);
     }
 };
 
 /// For a window that is always painted as a whole. The server keeps the
 /// picture as long as the window shows it.
-pub fn setBackground(screen: *c.WScreen, window: c.Window, image: *Image) void {
-    const pixmap = upload(screen, image) orelse return;
+pub fn setBackground(context: *c.RContext, window: c.Window, image: *Image) void {
+    const pixmap = upload(context, image) orelse return;
     _ = c.XSetWindowBackgroundPixmap(c.dpy, window, pixmap);
     _ = c.XFreePixmap(c.dpy, pixmap);
     _ = c.XClearWindow(c.dpy, window);
@@ -75,24 +75,24 @@ pub fn setShape(window: c.Window, image: ?*const Image, threshold: u8) void {
 }
 
 /// A window above all others that nobody manages. It is not visible yet.
-pub fn createWindow(screen: *c.WScreen, name: [*:0]const u8, place: render.Rect, events: c_long) c.Window {
+pub fn createWindow(context: *c.RContext, name: [*:0]const u8, place: render.Rect, events: c_long) c.Window {
     var attributes: c.XSetWindowAttributes = undefined;
     attributes.override_redirect = c.True;
     attributes.event_mask = events;
-    attributes.colormap = screen.w_colormap;
-    attributes.background_pixel = screen.black_pixel;
-    attributes.border_pixel = screen.black_pixel;
+    attributes.colormap = context.cmap;
+    attributes.background_pixel = context.black;
+    attributes.border_pixel = context.black;
     const window = c.XCreateWindow(
         c.dpy,
-        screen.root_win,
+        c.XRootWindow(c.dpy, context.screen_number),
         place.x,
         place.y,
         @intCast(place.w),
         @intCast(place.h),
         0,
-        screen.w_depth,
+        context.depth,
         c.InputOutput,
-        screen.w_visual,
+        context.visual,
         c.CWOverrideRedirect | c.CWEventMask | c.CWColormap | c.CWBackPixel | c.CWBorderPixel,
         &attributes,
     );
@@ -113,9 +113,9 @@ pub fn ignoreFocusEvents(screen: *c.WScreen, ignore: bool) void {
     _ = c.XSendEvent(c.dpy, screen.info_window, c.True, c.EnterWindowMask, &event);
 }
 
-fn upload(screen: *c.WScreen, image: *Image) ?c.Pixmap {
+fn upload(context: *c.RContext, image: *Image) ?c.Pixmap {
     var pixmap: c.Pixmap = c.None;
-    if (c.RConvertImage(screen.rcontext, @ptrCast(image), &pixmap) == 0) {
+    if (c.RConvertImage(context, @ptrCast(image), &pixmap) == 0) {
         common.warning(@src(), common.tr("error rendering image:%s"), .{c.RMessageForError(c.RErrorCode)});
         return null;
     }

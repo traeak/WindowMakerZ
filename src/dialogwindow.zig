@@ -5,6 +5,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const c = common.c;
 const gpa = common.gpa;
+const fonts = @import("fonts.zig");
 const inputmethod = @import("inputmethod.zig");
 const loop = @import("loop.zig");
 const present = @import("present.zig");
@@ -21,10 +22,9 @@ pub const Scale = struct {
     width: c_int,
     height: c_int,
 
-    pub fn of(screen: *c.WScreen) Scale {
-        var scale: Scale = undefined;
-        c.WMGetScaleBaseFromSystemFont(screen.wmscreen, &scale.width, &scale.height);
-        return scale;
+    pub fn current() Scale {
+        const font = fonts.system(.normal, 0);
+        return .{ .width = font.width("abcdefghijklmnopqrstuvwxyz"), .height = font.height };
     }
 
     pub fn x(scale: Scale, value: i32) i32 {
@@ -43,11 +43,15 @@ pub const Scale = struct {
 const events = c.KeyPressMask | c.ButtonPressMask | c.ButtonReleaseMask | c.PointerMotionMask | c.FocusChangeMask;
 
 pub const DialogWindow = struct {
-    screen: *c.WScreen,
+    /// None if there is no window manager.
+    screen: ?*c.WScreen,
+    context: *c.RContext,
     panel: ui.Panel,
     window: c.Window = c.None,
     picture: ?present.Picture = null,
     managed: ?*c.WWindow = null,
+    /// The list of a pop-up button.
+    menu: ?present.Picture = null,
     input: inputmethod.Context = .{},
     blink_timer: c.WMHandlerID = null,
     pointer: Pointer = .normal,
@@ -61,9 +65,22 @@ pub const DialogWindow = struct {
     const Close = struct { context: *anyopaque, call: *const fn (context: *anyopaque) void };
 
     pub fn init(dialog: *DialogWindow, screen: *c.WScreen, w: i32, h: i32) void {
-        dialog.* = .{ .screen = screen, .panel = undefined };
+        dialog.initAlone(screen.rcontext.?, w, h);
+        dialog.screen = screen;
+    }
+
+    /// For one that nobody manages, see `runAlone`.
+    pub fn initAlone(dialog: *DialogWindow, context: *c.RContext, w: i32, h: i32) void {
+        dialog.* = .{ .screen = null, .context = context, .panel = undefined };
         dialog.panel.init(w, h) catch common.oom();
-        dialog.panel.host = .{ .context = @ptrCast(dialog), .ownSelection = ownSelection, .requestSelection = requestSelection };
+        dialog.panel.host = .{
+            .context = @ptrCast(dialog),
+            .ownSelection = ownSelection,
+            .requestSelection = requestSelection,
+            .openMenu = openMenu,
+            .updateMenu = updateMenu,
+            .closeMenu = closeMenu,
+        };
     }
 
     pub fn deinit(dialog: *DialogWindow) void {
@@ -72,15 +89,11 @@ pub const DialogWindow = struct {
 
     /// In the middle of the screen where the pointer is.
     pub fn show(dialog: *DialogWindow, title: ?[*:0]const u8) void {
-        const screen = dialog.screen;
+        const screen = dialog.screen.?;
         const w: c_int = dialog.panel.image.width;
         const h: c_int = dialog.panel.image.height;
-        dialog.window = c.XCreateSimpleWindow(c.dpy, screen.root_win, 0, 0, @intCast(w), @intCast(h), 0, 0, screen.black_pixel);
-        dialog.picture = present.Picture.show(screen, dialog.window, dialog.panel.image);
-        _ = dialog.panel.takeDamage();
-        dialog.setPointer(.normal);
+        dialog.create(0, 0);
         if (dialog.panel.focus != null) dialog.input = .init(dialog.window);
-        windows.append(gpa, dialog) catch common.oom();
 
         const place = c.wGetPointToCenterRectInHead(screen, c.wGetHeadForPointerLocation(screen), w, h);
         const managed = c.wManageInternalWindow(screen, dialog.window, c.None, title, place.x, place.y, w, h);
@@ -90,6 +103,15 @@ pub const DialogWindow = struct {
         c.wWindowMap(managed);
         // It could not have the focus before
         c.wSetFocusTo(screen, managed);
+    }
+
+    fn create(dialog: *DialogWindow, x: i32, y: i32) void {
+        const image = dialog.panel.image;
+        dialog.window = present.createWindow(dialog.context, "dialog", .{ .x = x, .y = y, .w = image.width, .h = image.height }, events);
+        dialog.picture = present.Picture.show(dialog.context, dialog.window, image);
+        _ = dialog.panel.takeDamage();
+        dialog.setPointer(.normal);
+        windows.append(gpa, dialog) catch common.oom();
     }
 
     /// Of a dialog that is visible. The function may destroy it.
@@ -121,7 +143,7 @@ pub const DialogWindow = struct {
     pub fn raise(dialog: *DialogWindow) void {
         const managed = dialog.managed orelse return;
         c.wRaiseFrame(managed.frame.*.core);
-        c.wSetFocusTo(dialog.screen, managed);
+        c.wSetFocusTo(dialog.screen.?, managed);
     }
 
     pub fn hide(dialog: *DialogWindow) void {
@@ -129,7 +151,8 @@ pub const DialogWindow = struct {
         _ = windows.swapRemove(index);
         dialog.stopBlinking();
         dialog.input.deinit();
-        c.wUnmanageWindow(dialog.managed, c.False, c.False);
+        closeMenu(dialog);
+        if (dialog.managed) |managed| c.wUnmanageWindow(managed, c.False, c.False);
         dialog.managed = null;
         if (dialog.picture) |picture| picture.release();
         dialog.picture = null;
@@ -146,6 +169,23 @@ pub const DialogWindow = struct {
             var event = loop.nextEvent();
             if (!isForOldDialog(&event)) _ = c.WMHandleEvent(&event);
         }
+    }
+
+    /// Shows it in the middle of the first screen until this is true.
+    pub fn runAlone(dialog: *DialogWindow, done: *const bool) void {
+        const image = dialog.panel.image;
+        const screen = dialog.context.screen_number;
+        const x = @divTrunc(c.XDisplayWidth(c.dpy, screen) - image.width, 2);
+        const y = @divTrunc(c.XDisplayHeight(c.dpy, screen) - image.height, 2);
+        dialog.create(x, y);
+        _ = c.XMapRaised(c.dpy, dialog.window);
+        _ = c.XSetInputFocus(c.dpy, dialog.window, c.RevertToParent, c.CurrentTime);
+        while (!done.*) {
+            var event: c.XEvent = undefined;
+            _ = c.XNextEvent(c.dpy, &event);
+            if (event.type == c.KeyPress) dialog.handleKey(&event.xkey) else _ = wDialogHandleEvent(&event);
+        }
+        dialog.hide();
     }
 
     fn waits(dialog: *const DialogWindow) bool {
@@ -190,6 +230,7 @@ pub const DialogWindow = struct {
             c.ButtonPress => switch (button.button) {
                 c.Button1 => dialog.handle(.{ .press = .{ .x = button.x, .y = button.y, .clicks = dialog.countClicks(&button) } }),
                 c.Button2 => dialog.handle(.{ .middle = .{ .x = button.x, .y = button.y } }),
+                c.Button4, c.Button5 => dialog.handle(.{ .wheel = .{ .x = button.x, .y = button.y, .up = button.button == c.Button4 } }),
                 else => {},
             },
             c.ButtonRelease => if (button.button == c.Button1) dialog.handle(.{ .release = .{ .x = button.x, .y = button.y } }),
@@ -262,6 +303,38 @@ pub const DialogWindow = struct {
         const dialog: *DialogWindow = @ptrCast(@alignCast(data));
         dialog.blink_timer = c.WMAddTimerHandler(dialog.panel.blink(), blink, dialog);
         dialog.update();
+    }
+
+    // The list of a pop-up button. The dialog keeps getting the events of the
+    // mouse, because the button was pressed in its window.
+
+    fn openMenu(context: *anyopaque, image: *render.Image, wanted: render.Rect) render.Rect {
+        const dialog: *DialogWindow = @ptrCast(@alignCast(context));
+        const number = dialog.context.screen_number;
+        var x: c_int = 0;
+        var y: c_int = 0;
+        var child: c.Window = c.None;
+        _ = c.XTranslateCoordinates(c.dpy, dialog.window, c.XRootWindow(c.dpy, number), 0, 0, &x, &y, &child);
+        var place = wanted;
+        // All of it has to be visible
+        place.y = @max(0, @min(y + wanted.y, c.XDisplayHeight(c.dpy, number) - wanted.h)) - y;
+        const window = present.createWindow(dialog.context, "menu", .{ .x = x + place.x, .y = y + place.y, .w = place.w, .h = place.h }, 0);
+        dialog.menu = present.Picture.show(dialog.context, window, image);
+        _ = c.XMapRaised(c.dpy, window);
+        return place;
+    }
+
+    fn updateMenu(context: *anyopaque, image: *render.Image, part: render.Rect) void {
+        const dialog: *DialogWindow = @ptrCast(@alignCast(context));
+        if (dialog.menu) |menu| menu.update(image, part);
+    }
+
+    fn closeMenu(context: *anyopaque) void {
+        const dialog: *DialogWindow = @ptrCast(@alignCast(context));
+        const menu = dialog.menu orelse return;
+        dialog.menu = null;
+        menu.release();
+        _ = c.XDestroyWindow(c.dpy, menu.window);
     }
 
     // The selection

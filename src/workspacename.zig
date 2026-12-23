@@ -67,7 +67,7 @@ export fn wWorkspaceNameShow(screen: *c.WScreen, workspace: c_int) void {
     const x, const y = placeFor(screen, w, h);
     _ = c.XMoveResizeWindow(c.dpy, window, x, y, @intCast(w), @intCast(h));
     present.setShape(window, shape, 127);
-    present.setBackground(screen, window, text);
+    present.setBackground(screen.rcontext.?, window, text);
     const back = grab(screen, x, y, text);
     _ = c.XMapRaised(c.dpy, window);
     _ = c.XFlush(c.dpy);
@@ -137,7 +137,7 @@ fn fade(data: ?*anyopaque) callconv(.c) void {
     const image = current.back.clone() catch return;
     defer image.release();
     c.RCombineImagesWithOpaqueness(@ptrCast(image), @ptrCast(current.text), @divTrunc(current.steps_left * 255, fade_steps));
-    present.setBackground(screen, screen.workspace_name, image);
+    present.setBackground(screen.rcontext.?, screen.workspace_name, image);
     _ = c.XFlush(c.dpy);
     current.steps_left -= 1;
 }

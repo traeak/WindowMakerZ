@@ -30,7 +30,7 @@ export fn wIconPaint(icon: ?*c.WIcon) void {
     }
     if (painted.selected) drawSelection(canvas, painted.step);
 
-    present.setBackground(core.screen_ptr, core.window, image);
+    present.setBackground(core.screen_ptr.*.rcontext.?, core.window, image);
 }
 
 /// Only the tile and the picture on it. The caller has to release it.

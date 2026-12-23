@@ -20,8 +20,8 @@ const Alert = struct {
     done: bool = false,
 
     fn init(alert: *Alert, screen: *c.WScreen, title: [*c]const u8, message: [*c]const u8, names: [3][*c]const u8) error{OutOfMemory}!void {
-        const scale: Scale = .of(screen);
-        const font = fonts.system(screen, .normal, 0);
+        const scale: Scale = .current();
+        const font = fonts.system(.normal, 0);
         const margin = scale.y(5);
         const top_h = 64 + 2 * margin;
         const bottom_h = scale.y(44);
@@ -39,7 +39,7 @@ const Alert = struct {
         const title_x = edge + 64 + 10;
         if (title != null) _ = try panel.addLabel(
             .{ .x = title_x, .y = edge, .w = w - edge - title_x, .h = inner_h },
-            .{ .text = paint.textOf(title), .font = fonts.system(screen, .bold, 24) },
+            .{ .text = paint.textOf(title), .font = fonts.system(.bold, 24) },
         );
         const line_y = top_h + margin;
         _ = try panel.addLine(.{ .x = 0, .y = line_y, .w = w, .h = 2 }, .groove);
@@ -102,7 +102,7 @@ export fn wMessageDialog(screen: *c.WScreen, title: [*c]const u8, message: [*c]c
 export fn wExitDialog(screen: *c.WScreen, title: [*c]const u8, message: [*c]const u8, default: [*c]const u8, alternate: [*c]const u8, other: [*c]const u8) c_int {
     var alert: Alert = undefined;
     alert.init(screen, title, message, .{ default, alternate, other }) catch common.oom();
-    const scale: Scale = .of(screen);
+    const scale: Scale = .current();
     const panel = &alert.dialog.panel;
     const space = scale.x(10);
     const h = scale.y(44);
@@ -111,7 +111,7 @@ export fn wExitDialog(screen: *c.WScreen, title: [*c]const u8, message: [*c]cons
         .{
             .kind = .@"switch",
             .text = paint.textOf(tr("Save workspace state")),
-            .font = fonts.system(screen, .normal, 0),
+            .font = fonts.system(.normal, 0),
             .selected = c.wPreferences.save_session_on_exit != 0,
         },
         .init(&alert, toggleSaveSession),
@@ -135,15 +135,15 @@ const Input = struct {
     completion: ?commandline.Completion = null,
 
     fn init(input: *Input, screen: *c.WScreen, title: [*c]const u8, message: [*c]const u8, text: [*c]const u8) error{OutOfMemory}!void {
-        const scale: Scale = .of(screen);
-        const font = fonts.system(screen, .normal, 0);
+        const scale: Scale = .current();
+        const font = fonts.system(.normal, 0);
         input.* = .{ .dialog = undefined, .field = undefined, .ok = undefined };
         input.dialog.init(screen, scale.x(320), scale.y(160));
         const panel = &input.dialog.panel;
         const x = scale.x(20);
         const w = scale.x(320) - 2 * x;
         if (title != null) {
-            const large = fonts.system(screen, .bold, scale.y(24));
+            const large = fonts.system(.bold, scale.y(24));
             _ = try panel.addLabel(.{ .x = x, .y = scale.y(16), .w = w, .h = large.height + scale.y(4) }, .{ .text = paint.textOf(title), .font = large });
         }
         if (message != null) _ = try panel.addLabel(

@@ -90,7 +90,7 @@ export fn wMenuPaint(menu: *c.WMenu) void {
     const background = renderBackground(menu, width, height) orelse return;
     const image = background.clone() catch common.oom();
     for (0..entriesOf(menu).len) |i| drawEntry(menu, image, i, i == menu.selected_entry);
-    const picture = Picture.show(menu.menu.*.screen_ptr, menu.menu.*.window, image) orelse {
+    const picture = Picture.show(menu.menu.*.screen_ptr.*.rcontext.?, menu.menu.*.window, image) orelse {
         background.release();
         image.release();
         return;

@@ -42,7 +42,7 @@ export fn wFrameWindowPaintButton(frame: *c.WFrameWindow, button: *c.WCoreWindow
 fn show(window: *c.WCoreWindow, image: ?*Image) void {
     const rendered = image orelse return;
     defer rendered.release();
-    present.setBackground(window.screen_ptr, window.window, rendered);
+    present.setBackground(window.screen_ptr.*.rcontext.?, window.window, rendered);
 }
 
 fn blank(width: c_int, height: c_int, color: Color) ?*Image {
