@@ -122,9 +122,9 @@ export fn wSwitchPanelDestroy(panel: *Panel) void {
     if (panel.window != c.None) {
         // The pointer enters what is below. That must not change the focus.
         present.ignoreFocusEvents(panel.screen, true);
-        _ = c.XUnmapWindow(c.dpy, panel.window);
+        present.wHidePopup(panel.window);
         present.ignoreFocusEvents(panel.screen, false);
-        _ = c.XDestroyWindow(c.dpy, panel.window);
+        present.wDestroyPopup(panel.window);
 
         for (panel.entries) |entry| c.RReleaseImage(entry.icon);
         if (panel.look.back) |image| image.release();
@@ -188,7 +188,7 @@ fn select(panel: *Panel) *c.WWindow {
     panel.first_visible = std.math.clamp(panel.first_visible, panel.current - panel.visible_count + 1, panel.current);
     if (panel.window != c.None) {
         draw(panel);
-        _ = c.XMapWindow(c.dpy, panel.window);
+        present.map(panel.window);
     }
     return panel.at(panel.current).window;
 }

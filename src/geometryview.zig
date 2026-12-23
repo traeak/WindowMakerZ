@@ -57,13 +57,13 @@ export fn WGetGeometryViewSize(view: *const GeometryView, width: *c_uint, height
 }
 
 export fn WMoveGeometryView(view: *GeometryView, x: c_int, y: c_int) void {
-    _ = c.XMoveWindow(c.dpy, view.window, x, y);
+    present.wMoveWindow(view.window, x, y);
 }
 
 export fn WMapGeometryView(view: *GeometryView) void {
-    _ = c.XMapRaised(c.dpy, view.window);
+    present.raise(view.window);
 }
 
 export fn WUnmapGeometryView(view: *GeometryView) void {
-    _ = c.XUnmapWindow(c.dpy, view.window);
+    present.wHidePopup(view.window);
 }

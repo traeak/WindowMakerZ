@@ -293,6 +293,10 @@ export fn wGetStrings(window: c.Window, name: c.Atom, list: *[*c][*c]u8, count: 
     return readStrings(window, name, false, list, count);
 }
 
+export fn wFreeStrings(list: [*c][*c]u8) void {
+    c.XFreeStringList(list);
+}
+
 /// The command and its arguments.
 export fn wGetCommand(window: c.Window, list: *[*c][*c]u8, count: *c_int) c.Bool {
     return readStrings(window, c.XA_WM_COMMAND, true, list, count);
@@ -426,6 +430,24 @@ export fn PropGetNormalHints(window: c.Window, hints: *c.XSizeHints, old: *c_int
     }
     old.* = @intFromBool(!complete);
     return c.True;
+}
+
+pub fn setTransientFor(window: c.Window, owner: c.Window) void {
+    changed(window, c.XA_WM_TRANSIENT_FOR);
+    _ = c.XSetTransientForHint(c.dpy, window, owner);
+}
+
+/// Those that programs should use for their icons.
+export fn wSetIconSizes(root: c.Window, smallest: c_int, largest: c_int) void {
+    var sizes: c.XIconSize = .{
+        .min_width = smallest,
+        .min_height = smallest,
+        .max_width = largest,
+        .max_height = largest,
+        .width_inc = 1,
+        .height_inc = 1,
+    };
+    _ = c.XSetIconSizes(c.dpy, root, &sizes, 1);
 }
 
 /// False if there is none.

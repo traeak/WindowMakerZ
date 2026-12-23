@@ -163,16 +163,64 @@ export fn wConfigureUnmanaged(request: *const c.WConfigureRequest) void {
     _ = c.XConfigureWindow(c.dpy, request.window, @intCast(request.value_mask), &changes);
 }
 
-/// Whether anybody still has the window.
-export fn wWindowExists(window: c.Window) c.Bool {
-    var root: c.Window = undefined;
-    var x: c_int = undefined;
-    var y: c_int = undefined;
-    var width: c_uint = undefined;
-    var height: c_uint = undefined;
+const Geometry = struct { root: c.Window, x: c_int, y: c_int, width: c_uint, height: c_uint };
+
+fn geometryOf(window: c.Window) ?Geometry {
+    var place: Geometry = undefined;
     var border: c_uint = undefined;
     var depth: c_uint = undefined;
-    return c.XGetGeometry(c.dpy, window, &root, &x, &y, &width, &height, &border, &depth);
+    const found = c.XGetGeometry(c.dpy, window, &place.root, &place.x, &place.y, &place.width, &place.height, &border, &depth);
+    return if (found != 0) place else null;
+}
+
+/// Whether anybody still has the window.
+export fn wWindowExists(window: c.Window) c.Bool {
+    return @intFromBool(geometryOf(window) != null);
+}
+
+/// The window can also be a pixmap.
+export fn wGetPlace(window: c.Window, x: *c_int, y: *c_int, width: *c_uint, height: *c_uint) c.Bool {
+    const place = geometryOf(window) orelse return c.False;
+    x.* = place.x;
+    y.* = place.y;
+    width.* = place.width;
+    height.* = place.height;
+    return c.True;
+}
+
+export fn wRootOf(window: c.Window) c.Window {
+    return if (geometryOf(window)) |place| place.root else c.None;
+}
+
+export fn wGetWindowInfo(window: c.Window, info: *c.WWindowInfo) c.Bool {
+    var attributes: c.XWindowAttributes = undefined;
+    if (c.XGetWindowAttributes(c.dpy, window, &attributes) == 0) return c.False;
+    info.* = .{
+        .x = attributes.x,
+        .y = attributes.y,
+        .width = attributes.width,
+        .height = attributes.height,
+        .border_width = attributes.border_width,
+        .unmanaged = attributes.override_redirect,
+        .mapped = @intFromBool(attributes.map_state != c.IsUnmapped),
+        .visual = attributes.visual,
+        .depth = attributes.depth,
+        .colormap = attributes.colormap,
+    };
+    return c.True;
+}
+
+/// NULL if the window is gone. Not all of them have to be ours.
+export fn wChildrenOf(window: c.Window, count: *c_uint) ?[*]c.Window {
+    var root: c.Window = undefined;
+    var parent: c.Window = undefined;
+    var children: [*c]c.Window = null;
+    count.* = 0;
+    if (c.XQueryTree(c.dpy, window, &root, &parent, &children, count) == 0) return null;
+    defer _ = c.XFree(children);
+    const list: [*]c.Window = @ptrCast(@alignCast(c.wmalloc(@max(1, count.*) * @sizeOf(c.Window))));
+    if (count.* > 0) @memcpy(list, children[0..count.*]);
+    return list;
 }
 
 /// Tell us when the window that leads others goes away or changes, too. Returns

@@ -6,6 +6,7 @@ const common = @import("common.zig");
 const c = common.c;
 const fonts = @import("fonts.zig");
 const paint = @import("paint.zig");
+const input = @import("x11/input.zig");
 const present = @import("x11/present.zig");
 const render = @import("render");
 const Canvas = render.Canvas;
@@ -92,7 +93,7 @@ export fn StartWorkspaceMap(screen: *c.WScreen) void {
         c.KeyPressMask | c.ButtonPressMask | c.ButtonReleaseMask,
     );
     draw(&map);
-    _ = c.XMapRaised(c.dpy, map.window);
+    present.raise(map.window);
     slide(&map, screen.scr_height, screen.scr_height - h);
 
     choose(&map);
@@ -100,9 +101,9 @@ export fn StartWorkspaceMap(screen: *c.WScreen) void {
     slide(&map, screen.scr_height - h, screen.scr_height);
     // The pointer enters what is below. That must not change the focus.
     present.ignoreFocusEvents(screen, true);
-    _ = c.XUnmapWindow(c.dpy, map.window);
+    present.wHidePopup(map.window);
     present.ignoreFocusEvents(screen, false);
-    _ = c.XDestroyWindow(c.dpy, map.window);
+    present.wDestroyPopup(map.window);
 }
 
 fn slide(map: *Map, from: i32, to: i32) void {
@@ -112,7 +113,7 @@ fn slide(map: *Map, from: i32, to: i32) void {
 /// Returns when the user has chosen a workspace or does not want to.
 fn choose(map: *Map) void {
     c.wGrabKeyboard(map.window, c.False);
-    _ = c.XGrabPointer(c.dpy, map.window, c.True, c.ButtonMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, c.GrabModeAsync, c.GrabModeAsync, map.window, c.None, c.CurrentTime);
+    input.grabPointerInside(map.window);
     defer {
         c.wUngrabPointer();
         c.wUngrabKeyboard();

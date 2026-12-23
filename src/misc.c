@@ -48,6 +48,7 @@
 #include "GNUstep.h"
 #include "screen.h"
 #include "wcore.h"
+#include "present.h"
 #include "window.h"
 #include "framewin.h"
 #include "dialog.h"
@@ -121,11 +122,11 @@ void move_window(Window win, int from_x, int from_y, int to_x, int to_y)
 {
 #ifdef USE_ANIMATIONS
 	if (wPreferences.no_animations)
-		XMoveWindow(dpy, win, to_x, to_y);
+		wMoveWindow(win, to_x, to_y);
 	else
 		slide_window(win, from_x, from_y, to_x, to_y);
 #else
-	XMoveWindow(dpy, win, to_x, to_y);
+	wMoveWindow(win, to_x, to_y);
 
 	/* Tell the compiler it is normal that those parameters are not used in this case */
 	(void) from_x;
@@ -215,7 +216,7 @@ void slide_windows(Window wins[], int n, int from_x, int from_y, int to_x, int t
 		}
 
 		for (i = 0; i < n; i++) {
-			XMoveWindow(dpy, wins[i], (int)x + i * ICON_SIZE, (int)y);
+			wMoveWindow(wins[i], (int)x + i * ICON_SIZE, (int)y);
 		}
 		wSendRequests();
 		if (slide_delay > 0) {
@@ -227,7 +228,7 @@ void slide_windows(Window wins[], int n, int from_x, int from_y, int to_x, int t
 			break;
 	}
 	for (i = 0; i < n; i++) {
-		XMoveWindow(dpy, wins[i], to_x + i * ICON_SIZE, to_y);
+		wMoveWindow(wins[i], to_x + i * ICON_SIZE, to_y);
 	}
 
 	wWaitForServer();
@@ -1141,7 +1142,7 @@ static char *getCommandForWindow(Window win, int elements)
 			}
 		}
 		if (argv) {
-			XFreeStringList(argv);
+			wFreeStrings(argv);
 		}
 	}
 

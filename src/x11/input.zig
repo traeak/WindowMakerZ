@@ -19,6 +19,11 @@ export fn wChangeGrabCursor(cursor: c.w_cursor) void {
     _ = c.XChangeActivePointerGrab(c.dpy, c.DRAG_EVENTS, cursors.wCursorOf(cursor), c.CurrentTime);
 }
 
+/// For a loop of its own. The pointer cannot leave the window.
+pub fn grabPointerInside(window: c.Window) void {
+    _ = c.XGrabPointer(c.dpy, window, c.True, c.DRAG_EVENTS, c.GrabModeAsync, c.GrabModeAsync, window, c.None, c.CurrentTime);
+}
+
 export fn wUngrabPointer() void {
     _ = c.XUngrabPointer(c.dpy, c.CurrentTime);
 }
@@ -68,7 +73,7 @@ export fn wFocusPointer() void {
     focus(c.PointerRoot);
 }
 
-fn focus(window: c.Window) void {
+pub fn focus(window: c.Window) void {
     _ = c.XSetInputFocus(c.dpy, window, c.RevertToParent, c.CurrentTime);
 }
 

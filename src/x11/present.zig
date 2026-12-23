@@ -162,8 +162,47 @@ export fn wCreatePopup(screen: *const c.WScreen, border_width: c_int, background
 
 /// Above the others.
 pub export fn wShowPopup(window: c.Window, x: c_int, y: c_int, width: c_int, height: c_int) void {
-    _ = c.XMoveResizeWindow(c.dpy, window, x, y, @intCast(width), @intCast(height));
+    putAt(window, .{ .x = x, .y = y, .w = width, .h = height });
+    raise(window);
+}
+
+pub export fn wMoveWindow(window: c.Window, x: c_int, y: c_int) void {
+    _ = c.XMoveWindow(c.dpy, window, x, y);
+}
+
+pub fn putAt(window: c.Window, where: render.Rect) void {
+    _ = c.XMoveResizeWindow(c.dpy, window, where.x, where.y, @intCast(where.w), @intCast(where.h));
+}
+
+/// Shows it above the others.
+pub fn raise(window: c.Window) void {
     _ = c.XMapRaised(c.dpy, window);
+}
+
+/// Shows it without a change of the order.
+pub fn map(window: c.Window) void {
+    _ = c.XMapWindow(c.dpy, window);
+}
+
+/// A window around this one, which is visible as soon as that one is.
+pub fn wrap(screen: *const c.WScreen, window: c.Window, width: c_int, height: c_int) c.Window {
+    const outer = c.XCreateSimpleWindow(c.dpy, screen.root_win, 0, 0, @intCast(width), @intCast(height), 0, 0, 0);
+    _ = c.XReparentWindow(c.dpy, window, outer, 0, 0);
+    map(window);
+    return outer;
+}
+
+/// Where the window is on its screen.
+pub fn origin(context: *const c.RContext, window: c.Window) struct { c_int, c_int } {
+    var x: c_int = 0;
+    var y: c_int = 0;
+    var child: c.Window = c.None;
+    _ = c.XTranslateCoordinates(c.dpy, window, c.XRootWindow(c.dpy, context.screen_number), 0, 0, &x, &y, &child);
+    return .{ x, y };
+}
+
+pub fn screenSize(context: *const c.RContext) struct { c_int, c_int } {
+    return .{ c.XDisplayWidth(c.dpy, context.screen_number), c.XDisplayHeight(c.dpy, context.screen_number) };
 }
 
 pub export fn wHidePopup(window: c.Window) void {

@@ -225,7 +225,7 @@ void wClientConfigure(WWindow * wwin, const WConfigureRequest *xcre)
  */
 void wClientCheckProperty(WWindow *wwin, Atom property)
 {
-	XWindowAttributes attribs;
+	WWindowInfo info;
 	XWMHints *new_hints;
 	int i, g1, g2;
 	char *tmp;
@@ -414,8 +414,8 @@ void wClientCheckProperty(WWindow *wwin, Atom property)
 			int foo;
 			unsigned bar;
 
-			if (XGetWindowAttributes(dpy, wwin->client_win, &attribs) != 0)
-				wClientGetNormalHints(wwin, &attribs, False, &foo, &foo, &bar, &bar);
+			if (wGetWindowInfo(wwin->client_win, &info))
+				wClientGetNormalHints(wwin, &info, False, &foo, &foo, &bar, &bar);
 			/* TODO: should we check for consistency of the current
 			 * size against the new geometry hints? */
 		}
@@ -567,7 +567,7 @@ void wClientCheckProperty(WWindow *wwin, Atom property)
  *----------------------------------------------------------------------
  */
 void
-wClientGetNormalHints(WWindow * wwin, XWindowAttributes * wattribs, Bool geometry,
+wClientGetNormalHints(WWindow * wwin, const WWindowInfo *info, Bool geometry,
 		      int *x, int *y, unsigned *width, unsigned *height)
 {
 	int pre_icccm = 0;	/* not used */
@@ -579,11 +579,11 @@ wClientGetNormalHints(WWindow * wwin, XWindowAttributes * wattribs, Bool geometr
 	if (!PropGetNormalHints(wwin->client_win, wwin->normal_hints, &pre_icccm)) {
 		wwin->normal_hints->flags = 0;
 	}
-	*x = wattribs->x;
-	*y = wattribs->y;
+	*x = info->x;
+	*y = info->y;
 
-	*width = wattribs->width;
-	*height = wattribs->height;
+	*width = info->width;
+	*height = info->height;
 
 	if (!(wwin->normal_hints->flags & PWinGravity)) {
 		wwin->normal_hints->win_gravity = NorthWestGravity;

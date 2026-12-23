@@ -214,10 +214,10 @@ void wWindowDestroy(WWindow *wwin)
 		wfree(wwin->wm_hints);
 
 	if (wwin->wm_instance)
-		XFree(wwin->wm_instance);
+		wfree(wwin->wm_instance);
 
 	if (wwin->wm_class)
-		XFree(wwin->wm_class);
+		wfree(wwin->wm_class);
 
 	if (wwin->wm_gnustep_attr)
 		wfree(wwin->wm_gnustep_attr);
@@ -538,7 +538,6 @@ static pid_t getWindowPid(Window win)
 static void fixLeaderProperties(WWindow *wwin)
 {
 	XWMHints *hints, *clientHints;
-	XWindowAttributes attr;
 	Window leaders[2], window;
 	char **argv, *command, *class;
 	int argc, i, pid;
@@ -622,7 +621,7 @@ static Window createFakeWindowGroupLeader(WScreen *scr, Window win, char *instan
 
 	if (wGetCommand(win, &argv, &argc) != 0 && argc > 0) {
 		wSetCommand(leader, argv, argc);
-		XFreeStringList(argv);
+		wFreeStrings(argv);
 	}
 
 	return leader;
@@ -663,7 +662,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 	WWindow *wwin;
 	int x, y;
 	unsigned width, height;
-	XWindowAttributes wattribs;
+	WWindowInfo info;
 	WWindowState *win_state;
 	WWindow *transientOwner = NULL;
 	int window_level;
@@ -679,13 +678,13 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 	wAskForProperties(window);
 
 	/* make sure the window is still there */
-	if (!XGetWindowAttributes(dpy, window, &wattribs)) {
+	if (!wGetWindowInfo(window, &info)) {
 		wUngrabServer();
 		return NULL;
 	}
 
 	/* if it's an override-redirect, ignore it */
-	if (wattribs.override_redirect) {
+	if (info.unmanaged) {
 		wUngrabServer();
 		return NULL;
 	}
@@ -693,7 +692,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 	wm_state = PropGetWindowState(window);
 
 	/* if it's startup and the window is unmapped, don't manage it */
-	if (scr->flags.startup && wm_state < 0 && wattribs.map_state == IsUnmapped) {
+	if (scr->flags.startup && wm_state < 0 && !info.mapped) {
 		wUngrabServer();
 		return NULL;
 	}
@@ -716,7 +715,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 	/* setup descriptor */
 	wwin->client_win = window;
 	wwin->screen_ptr = scr;
-	wwin->old_border_width = wattribs.border_width;
+	wwin->old_border_width = info.border_width;
 	wClientTakeOver(wwin);
 
 	if (wwin->wm_class != NULL && strcmp(wwin->wm_class, "DockApp") != 0)
@@ -784,7 +783,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 	wwin->focus_mode = getFocusMode(wwin);
 
 	/* get geometry stuff */
-	wClientGetNormalHints(wwin, &wattribs, True, &x, &y, &width, &height);
+	wClientGetNormalHints(wwin, &info, True, &x, &y, &width, &height);
 
 	/* get colormap windows */
 	GetColormapWindows(wwin);
@@ -1189,7 +1188,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 					 foo,
 					 scr->window_title_texture,
 					 scr->resizebar_texture, scr->window_title_color, &scr->title_font,
-					 &wattribs);
+					 &info);
 
 	wwin->frame->flags.is_client_window_frame = 1;
 	wwin->frame->flags.justification = wPreferences.title_justification;

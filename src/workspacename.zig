@@ -44,7 +44,7 @@ export fn wWorkspaceNameShow(screen: *c.WScreen, workspace: c_int) void {
     if (screen.workspace_name_timer != null) {
         c.WMDeleteTimerHandler(screen.workspace_name_timer);
         screen.workspace_name_timer = null;
-        _ = c.XUnmapWindow(c.dpy, window);
+        present.wHidePopup(window);
         c.wSendRequests();
     }
     Fading.end(screen);
@@ -65,11 +65,11 @@ export fn wWorkspaceNameShow(screen: *c.WScreen, workspace: c_int) void {
     Canvas.init(text).text(font, outline, outline, name, paint.white);
 
     const x, const y = placeFor(screen, w, h);
-    _ = c.XMoveResizeWindow(c.dpy, window, x, y, @intCast(w), @intCast(h));
+    present.putAt(window, .{ .x = x, .y = y, .w = w, .h = h });
     present.setShape(window, shape, 127);
     present.setBackground(screen.rcontext.?, window, text);
     const back = grab(screen, x, y, text);
-    _ = c.XMapRaised(c.dpy, window);
+    present.raise(window);
     c.wSendRequests();
 
     if (back) |image| {
@@ -127,7 +127,7 @@ fn fade(data: ?*anyopaque) callconv(.c) void {
     screen.workspace_name_timer = null;
     const fading = Fading.of(screen);
     if (fading == null or fading.?.steps_left == 0 or seconds() > fading.?.timeout) {
-        _ = c.XUnmapWindow(c.dpy, screen.workspace_name);
+        present.wHidePopup(screen.workspace_name);
         return Fading.end(screen);
     }
     const current = fading.?;

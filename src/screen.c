@@ -200,7 +200,6 @@ static void createInternalWindows(WScreen *scr)
 WScreen *wScreenInit(int screen_number)
 {
 	WScreen *scr;
-	XIconSize icon_size[1];
 	int i;
 
 	scr = wmalloc(sizeof(WScreen));
@@ -238,7 +237,7 @@ WScreen *wScreenInit(int screen_number)
 	wExpectErrors();
 
 	if (!wBecomeManager(scr)) {
-		XDestroyWindow(dpy, scr->info_window);
+		wDestroyPopup(scr->info_window);
 		wfree(scr);
 		return NULL;
 	}
@@ -286,13 +285,7 @@ WScreen *wScreenInit(int screen_number)
 	createPixmaps(scr);
 
 	/* set icon sizes we can accept from clients */
-	icon_size[0].min_width = 8;
-	icon_size[0].min_height = 8;
-	icon_size[0].max_width = wPreferences.icon_size - 4;
-	icon_size[0].max_height = wPreferences.icon_size - 4;
-	icon_size[0].width_inc = 1;
-	icon_size[0].height_inc = 1;
-	XSetIconSizes(dpy, scr->root_win, icon_size, 1);
+	wSetIconSizes(scr->root_win, 8, wPreferences.icon_size - 4);
 
 	/* setup WindowMaker protocols property in the root window */
 	PropSetWMakerProtocols(scr->root_win);

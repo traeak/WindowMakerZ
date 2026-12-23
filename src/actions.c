@@ -1481,10 +1481,11 @@ static int getAnimationGeometry(WWindow *wwin, int *ix, int *iy, int *iw, int *i
 
 void wIconifyWindow(WWindow *wwin)
 {
-	XWindowAttributes attribs;
+	int old_x, old_y;
+	unsigned width, height;
 	int present;
 
-	if (!XGetWindowAttributes(dpy, wwin->client_win, &attribs))
+	if (!wGetPlace(wwin->client_win, &old_x, &old_y, &width, &height))
 		return; /* the window doesn't exist anymore */
 
 	if (wwin->flags.miniaturized)
@@ -1521,14 +1522,14 @@ void wIconifyWindow(WWindow *wwin)
 			wCoreRaise(wwin->frame->core);
 			wClientOrigin(wwin, &x, &y);
 
-			w = attribs.width;
-			h = attribs.height;
+			w = width;
+			h = height;
 
-			if (x - attribs.x + attribs.width > wwin->screen_ptr->scr_width)
-				w = wwin->screen_ptr->scr_width - x + attribs.x;
+			if (x - old_x + (int)width > wwin->screen_ptr->scr_width)
+				w = wwin->screen_ptr->scr_width - x + old_x;
 
-			if (y - attribs.y + attribs.height > wwin->screen_ptr->scr_height)
-				h = wwin->screen_ptr->scr_height - y + attribs.y;
+			if (y - old_y + (int)height > wwin->screen_ptr->scr_height)
+				h = wwin->screen_ptr->scr_height - y + old_y;
 
 			mini_preview = wGrabArea(wwin->screen_ptr, wwin->client_win, 0, 0, w, h);
 			if (mini_preview) {

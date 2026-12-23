@@ -38,7 +38,7 @@ void wClientGetGravityOffsets(WWindow *wwin, int *ofs_x, int *ofs_y);
 void wClientCheckProperty(WWindow *wwin, Atom property);
 
 
-void wClientGetNormalHints(WWindow *wwin, XWindowAttributes *wattribs,
+void wClientGetNormalHints(WWindow *wwin, const WWindowInfo *info,
                            Bool geometry, int *x, int *y, unsigned *width,
                            unsigned *height);
 void GetColormapWindows(WWindow *wwin);

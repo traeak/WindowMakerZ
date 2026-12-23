@@ -32,6 +32,20 @@ typedef struct WStacking {
 	struct _WCoreWindow *child_of;	/* owner for transient window */
 } WStacking;
 
+/* A window of a program, before we manage it */
+typedef struct WWindowInfo {
+	int x, y;
+	int width, height;
+	int border_width;
+	Bool unmanaged;			/* nobody should manage it */
+	Bool mapped;
+
+	/* Only for x11/ */
+	Visual *visual;
+	int depth;
+	Colormap colormap;
+} WWindowInfo;
+
 typedef struct _WCoreWindow {
 	Window window;
 	int width;			/* size of the window */
@@ -48,7 +62,7 @@ typedef struct _WCoreWindow {
 } WCoreWindow;
 
 WCoreWindow *wCoreCreateTopLevel(WScreen *screen, int x, int y, int width,
-				 int height, int bwidth, const XWindowAttributes *like);
+				 int height, int bwidth, const WWindowInfo *like);
 
 WCoreWindow *wCoreCreate(WCoreWindow *parent, int x, int y,
 			 int width, int height);
@@ -81,4 +95,13 @@ void wCoreStack(const WCoreWindow *core, unsigned mask, Window sibling, int mode
 void wCoreSaveUnder(const WCoreWindow *core, Bool save);
 void wCoreFromScreen(const WCoreWindow *core, int x, int y, int *x_ret, int *y_ret);
 void wCoreRestack(WCoreWindow *const *cores, int count);
+
+/* For any window; False if it is gone. See x11/client.zig */
+Bool wGetWindowInfo(Window window, WWindowInfo *info);
+Bool wGetPlace(Window window, int *x, int *y, unsigned *width, unsigned *height);
+/* The lowest one is the first. Free them with wfree(). */
+Window *wChildrenOf(Window window, unsigned *count);
+/* None if it is gone */
+Window wRootOf(Window window);
+
 #endif

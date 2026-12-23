@@ -9,7 +9,9 @@ const gpa = common.gpa;
 const fonts = @import("fonts.zig");
 const inputmethod = @import("inputmethod.zig");
 const loop = @import("loop.zig");
+const input = @import("x11/input.zig");
 const present = @import("x11/present.zig");
+const properties = @import("x11/properties.zig");
 const balloonpaint = @import("balloonpaint.zig");
 const render = @import("render");
 const ui = @import("ui");
@@ -135,11 +137,9 @@ pub const DialogWindow = struct {
         const w: c_int = dialog.panel.image.width;
         const h: c_int = dialog.panel.image.height;
         dialog.create(0, 0, 0);
-        dialog.outer = c.XCreateSimpleWindow(c.dpy, screen.root_win, 0, 0, @intCast(w), @intCast(h), 0, 0, 0);
-        _ = c.XReparentWindow(c.dpy, dialog.window, dialog.outer, 0, 0);
-        _ = c.XMapWindow(c.dpy, dialog.window);
+        dialog.outer = present.wrap(screen, dialog.window, w, h);
         if (dialog.panel.hasFields()) dialog.input = .init(dialog.outer);
-        if (dialog.owner != c.None) _ = c.XSetTransientForHint(c.dpy, dialog.outer, dialog.owner);
+        if (dialog.owner != c.None) properties.setTransientFor(dialog.outer, dialog.owner);
 
         const managed = c.wManageInternalWindow(screen, dialog.outer, dialog.owner, title, x, y, w, h);
         dialog.managed = managed;
@@ -200,9 +200,9 @@ pub const DialogWindow = struct {
         dialog.managed = null;
         if (dialog.picture) |picture| picture.release();
         dialog.picture = null;
-        _ = c.XDestroyWindow(c.dpy, dialog.window);
+        present.wDestroyPopup(dialog.window);
         dialog.window = c.None;
-        if (dialog.outer != c.None) _ = c.XDestroyWindow(c.dpy, dialog.outer);
+        if (dialog.outer != c.None) present.wDestroyPopup(dialog.outer);
         dialog.outer = c.None;
     }
 
@@ -218,12 +218,10 @@ pub const DialogWindow = struct {
     /// Shows it in the middle of the first screen until this is true.
     pub fn runAlone(dialog: *DialogWindow, done: *const bool) void {
         const image = dialog.panel.image;
-        const screen = dialog.context.screen_number;
-        const x = @divTrunc(c.XDisplayWidth(c.dpy, screen) - image.width, 2);
-        const y = @divTrunc(c.XDisplayHeight(c.dpy, screen) - image.height, 2);
-        dialog.create(x, y, outer_events);
-        _ = c.XMapRaised(c.dpy, dialog.window);
-        _ = c.XSetInputFocus(c.dpy, dialog.window, c.RevertToParent, c.CurrentTime);
+        const w, const h = present.screenSize(dialog.context);
+        dialog.create(@divTrunc(w - image.width, 2), @divTrunc(h - image.height, 2), outer_events);
+        present.raise(dialog.window);
+        input.focus(dialog.window);
         while (!done.*) {
             var event: c.WEvent = undefined;
             x11.next(&event);
@@ -306,7 +304,7 @@ pub const DialogWindow = struct {
         if (dialog.hint_timer != null) c.WMDeleteTimerHandler(dialog.hint_timer);
         dialog.hint_timer = null;
         if (dialog.hint_window != c.None) {
-            _ = c.XDestroyWindow(c.dpy, dialog.hint_window);
+            present.wDestroyPopup(dialog.hint_window);
             dialog.hint_window = c.None;
             dialog.last_hint = time;
         }
@@ -326,10 +324,7 @@ pub const DialogWindow = struct {
     fn showHint(dialog: *DialogWindow) void {
         const hint = dialog.hint.?;
         var place = hint.place;
-        var x: c_int = 0;
-        var y: c_int = 0;
-        var child: c.Window = c.None;
-        _ = c.XTranslateCoordinates(c.dpy, dialog.window, c.XRootWindow(c.dpy, dialog.context.screen_number), 0, 0, &x, &y, &child);
+        const x, const y = present.origin(dialog.context, dialog.window);
         place.x += x;
         place.y += y;
         dialog.hint_window = present.createWindow(dialog.context, "hint", .{ .x = x, .y = y, .w = 1, .h = 1 }, 0);
@@ -453,17 +448,14 @@ pub const DialogWindow = struct {
 
     fn openMenu(context: *anyopaque, image: *render.Image, wanted: render.Rect) render.Rect {
         const dialog: *DialogWindow = @ptrCast(@alignCast(context));
-        const number = dialog.context.screen_number;
-        var x: c_int = 0;
-        var y: c_int = 0;
-        var child: c.Window = c.None;
-        _ = c.XTranslateCoordinates(c.dpy, dialog.window, c.XRootWindow(c.dpy, number), 0, 0, &x, &y, &child);
+        const x, const y = present.origin(dialog.context, dialog.window);
+        _, const screen_h = present.screenSize(dialog.context);
         var place = wanted;
         // All of it has to be visible
-        place.y = @max(0, @min(y + wanted.y, c.XDisplayHeight(c.dpy, number) - wanted.h)) - y;
+        place.y = @max(0, @min(y + wanted.y, screen_h - wanted.h)) - y;
         const window = present.createWindow(dialog.context, "menu", .{ .x = x + place.x, .y = y + place.y, .w = place.w, .h = place.h }, 0);
         dialog.menu = present.Picture.show(dialog.context, window, image);
-        _ = c.XMapRaised(c.dpy, window);
+        present.raise(window);
         return place;
     }
 
@@ -477,7 +469,7 @@ pub const DialogWindow = struct {
         const menu = dialog.menu orelse return;
         dialog.menu = null;
         menu.release();
-        _ = c.XDestroyWindow(c.dpy, menu.window);
+        present.wDestroyPopup(menu.window);
     }
 
     // The selection

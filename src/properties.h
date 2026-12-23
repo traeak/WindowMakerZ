@@ -24,13 +24,14 @@
 #include "GNUstep.h"
 
 /* See x11/properties.zig. Free the results with wfree(), and lists of strings
- * with XFreeStringList(). A property that has the wrong type counts as missing. */
+ * with wFreeStrings(). A property that has the wrong type counts as missing. */
 
 long *wGetNumbers(Window window, Atom name, Atom type, int min, int *count);
 long *wTakeNumbers(Window window, Atom name, Atom type, int min, int *count);
 char *wGetText(Window window, Atom name, Atom type, int *length);
 char *wTakeText(Window window, Atom name, Atom type, int *length);
 Bool wGetStrings(Window window, Atom name, char ***list, int *count);
+void wFreeStrings(char **list);
 Bool wHasProperty(Window window, Atom name);
 
 /* The numbers are long, Atom or Window */
@@ -54,6 +55,7 @@ XWMHints *wGetHints(Window window);
 void wSetHints(Window window, XWMHints *hints);
 void wSetClass(Window window, char *instance, char *class);
 Bool wGetTransientFor(Window window, Window *owner);
+void wSetIconSizes(Window root, int smallest, int largest);
 
 int PropGetWindowState(Window window);
 

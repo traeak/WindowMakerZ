@@ -21,7 +21,7 @@ export fn wCoreCreateTopLevel(
     width: c_int,
     height: c_int,
     border_width: c_int,
-    like: ?*const c.XWindowAttributes,
+    like: ?*const c.WWindowInfo,
 ) *Core {
     const look: colors.Look = if (like) |other|
         .{ .visual = other.visual, .depth = other.depth, .colormap = other.colormap }

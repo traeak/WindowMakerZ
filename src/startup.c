@@ -95,15 +95,11 @@ WScreen *wScreenForRootWindow(Window window)
 
 WScreen *wScreenForWindow(Window window)
 {
-	XWindowAttributes attr;
-
 	if (w_global.screen_count == 1)
 		return wScreen[0];
 
-	if (XGetWindowAttributes(dpy, window, &attr))
-		return wScreenForRootWindow(attr.root);
-
-	return NULL;
+	window = wRootOf(window);
+	return window != None ? wScreenForRootWindow(window) : NULL;
 }
 
 static const char *const atomNames[] = {
@@ -391,14 +387,13 @@ static Bool windowInList(Window window, Window * list, int count)
  */
 static void manageAllWindows(WScreen * scr, int crashRecovery)
 {
-	Window root, parent;
 	Window *children;
 	unsigned int nchildren;
 	unsigned int i, j;
 	WWindow *wwin;
 
 	wGrabServer();
-	XQueryTree(dpy, scr->root_win, &root, &parent, &children, &nchildren);
+	children = wChildrenOf(scr->root_win, &nchildren);
 
 	scr->flags.startup = 1;
 
@@ -477,7 +472,7 @@ static void manageAllWindows(WScreen * scr, int crashRecovery)
 		wwin = wwin->prev;
 	}
 
-	XFree(children);
+	wfree(children);
 	scr->flags.startup = 0;
 	scr->flags.startup2 = 1;
 

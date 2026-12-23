@@ -63,13 +63,12 @@ typedef struct _WBalloon {
 static void showBalloon(WScreen *scr)
 {
 	int x, y;
-	Window foow;
-	unsigned foo, w;
+	unsigned w, h;
 
 	scr->balloon->timer = NULL;
 	scr->balloon->ignoreTimer = 1;
 
-	if (!XGetGeometry(dpy, scr->balloon->objectWindow, &foow, &x, &y, &w, &foo, &foo, &foo)) {
+	if (!wGetPlace(scr->balloon->objectWindow, &x, &y, &w, &h)) {
 		scr->balloon->prevType = 0;
 		return;
 	}

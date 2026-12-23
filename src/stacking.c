@@ -60,13 +60,13 @@ void RemakeStackList(WScreen * scr)
 {
 	Window *windows;
 	unsigned int nwindows;
-	Window junkr, junkp;
 	WCoreWindow *frame;
 	WCoreWindow *tmp;
 	int level;
 	int i, c;
 
-	if (!XQueryTree(dpy, scr->root_win, &junkr, &junkp, &windows, &nwindows)) {
+	windows = wChildrenOf(scr->root_win, &nwindows);
+	if (!windows) {
 		wwarning(_("could not get window list!!"));
 		return;
 	} else {
@@ -87,7 +87,7 @@ void RemakeStackList(WScreen * scr)
 			frame->stacking->above = NULL;
 			WMSetInBag(scr->stacking_list, level, frame);
 		}
-		XFree(windows);
+		wfree(windows);
 		scr->window_count = c;
 	}
 

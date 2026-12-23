@@ -193,12 +193,12 @@ WMenu *wAppMenuGet(WScreen * scr, Window window)
 	if (!wGetStrings(window, w_global.atom.wmaker.menu, &slist, &count))
 		return NULL;
 	if (count < 1) {
-		XFreeStringList(slist);
+		wFreeStrings(slist);
 		return NULL;
 	}
 	if (strcmp(slist[0], "WMMenu 0") != 0) {
 		wwarning(_("appmenu: unknown version of WMMenu in window %lx: %s"), window, slist[0]);
-		XFreeStringList(slist);
+		wFreeStrings(slist);
 		return NULL;
 	}
 
@@ -207,7 +207,7 @@ WMenu *wAppMenuGet(WScreen * scr, Window window)
 	if (menu)
 		menu->parent = NULL;
 
-	XFreeStringList(slist);
+	wFreeStrings(slist);
 
 	return menu;
 }

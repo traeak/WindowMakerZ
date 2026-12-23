@@ -34,6 +34,7 @@ Bool wIsBitmap(Drawable drawable);
 /* Windows that nobody manages */
 Window wCreatePopup(const WScreen *scr, int border_width, RColor background);
 void wShowPopup(Window window, int x, int y, int width, int height);
+void wMoveWindow(Window window, int x, int y);
 void wHidePopup(Window window);
 void wDestroyPopup(Window window);
 

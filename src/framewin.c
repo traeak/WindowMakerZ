@@ -60,7 +60,7 @@ WFrameWindow *wFrameWindowCreate(WScreen * scr, int wlevel, int x, int y,
 				 int *title_min, int *title_max, int flags,
 				 WTexture ** title_texture, WTexture ** resize_texture,
 				 RColor * color, WMFont ** font,
-				 const XWindowAttributes *like)
+				 const WWindowInfo *like)
 {
 	WFrameWindow *fwin;
 

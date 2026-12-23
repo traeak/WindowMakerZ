@@ -96,25 +96,6 @@ static void tileObserver(void *self, WMNotification *notif)
 
 /************************************/
 
-static int getSize(Drawable d, unsigned int *w, unsigned int *h, unsigned int *dep)
-{
-	if (d == None) {
-		if (w)
-			*w = 0;
-		if (h)
-			*h = 0;
-		if (dep)
-			*dep = 0;
-		return 0;
-	}
-
-	Window rjunk;
-	int xjunk, yjunk;
-	unsigned int bjunk;
-
-	return XGetGeometry(dpy, d, &rjunk, &xjunk, &yjunk, w, h, &bjunk, dep);
-}
-
 WIcon *icon_create_for_wwindow(WWindow *wwin)
 {
 	WScreen *scr = wwin->screen_ptr;
@@ -637,7 +618,6 @@ static void set_dockapp_in_icon(WIcon *icon)
 RImage *get_rimage_icon_from_wm_hints(WIcon *icon)
 {
 	RImage *image = NULL;
-	unsigned int w, h, d;
 	WWindow *wwin;
 
 	if ((!icon) || (!icon->owner))
@@ -648,7 +628,7 @@ RImage *get_rimage_icon_from_wm_hints(WIcon *icon)
 	if (!wwin->wm_hints)
 		return NULL;
 
-	if (!getSize(wwin->wm_hints->icon_pixmap, &w, &h, &d)) {
+	if (wwin->wm_hints->icon_pixmap == None || !wWindowExists(wwin->wm_hints->icon_pixmap)) {
 		icon->owner->wm_hints->flags &= ~IconPixmapHint;
 		return NULL;
 	}

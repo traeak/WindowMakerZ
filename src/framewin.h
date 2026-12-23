@@ -148,7 +148,7 @@ wFrameWindowCreate(WScreen *scr, int wlevel, int x, int y,
                    union WTexture **title_texture,
                    union WTexture **resize_texture,
                    RColor *color, WMFont **font,
-                   const XWindowAttributes *like);
+                   const WWindowInfo *like);
 
 void wFrameWindowUpdateBorders(WFrameWindow *fwin, int flags);
 
