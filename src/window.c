@@ -302,17 +302,17 @@ static void discard_hints_from_gtk(WWindow *wwin)
 	int format;
 	unsigned long nb_item, nb_remain;
 	unsigned char *result;
-	int status;
 
-	status = XGetWindowProperty(dpy, wwin->client_win, w_global.atom.desktop.gtk_object_path, 0, 16, False,
-	                            AnyPropertyType, &type, &format, &nb_item, &nb_remain, &result);
-	if (status != Success)
+	if (XGetWindowProperty(dpy, wwin->client_win, w_global.atom.desktop.gtk_object_path, 0, 16, False,
+	                       AnyPropertyType, &type, &format, &nb_item, &nb_remain, &result) != Success)
 		return;
-
-	/* If we're here, that means the Property exists. We don't care what is inside, it means it is a GTK-based application */
 
 	if (result != NULL)
 		XFree(result);
+
+	/* We don't care what is inside. If the property exists, it is a GTK-based application */
+	if (type == None)
+		return;
 
 	/* GTK is asking to remove these decorations: */
 	wwin->client_flags.no_titlebar = 0;
