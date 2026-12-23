@@ -72,7 +72,7 @@
 #include "menu.h"
 #include "actions.h"
 #include "keybind.h"
-#include "xmodifier.h"
+#include "keyboard.h"
 #include "misc.h"
 
 #include "framewin.h"
@@ -161,7 +161,7 @@ static WUserMenuData *convertShortcuts(WScreen *scr, WMPropList *shortcut)
 
 		while ((k = strchr(b, '+')) != NULL) {
 			*k = 0;
-			mod = wXModifierFromKey(b);
+			mod = wModifierNamed(b);
 			if (mod < 0)
 				break;
 
@@ -169,11 +169,11 @@ static WUserMenuData *convertShortcuts(WScreen *scr, WMPropList *shortcut)
 			b = k + 1;
 		}
 
-		ksym = XStringToKeysym(b);
+		ksym = wKeysymNamed(b);
 		if (ksym == NoSymbol)
 			continue;
 
-		data->key[j].keycode = XKeysymToKeycode(dpy, ksym);
+		data->key[j].keycode = wKeycodeOf(ksym);
 		if (data->key[j].keycode)
 			j++;
 	}

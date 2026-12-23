@@ -417,7 +417,6 @@ void wWindowSetMark(WWindow *wwin, const char *label);
 void wWindowUnsetMark(WWindow *wwin);
 
 #ifdef XKB_BUTTON_HINT
-void wWindowGetLanguageLabel(int group_index, char *label);
 #endif
 
 #endif

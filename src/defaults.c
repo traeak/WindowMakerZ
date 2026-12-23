@@ -54,7 +54,7 @@
 #include "cursors.h"
 #include "defaults.h"
 #include "keybind.h"
-#include "xmodifier.h"
+#include "keyboard.h"
 #include "icon.h"
 #include "main.h"
 #include "actions.h"
@@ -2282,7 +2282,7 @@ static Bool parseOneKey(WDefaultEntry *entry, const char *token,
 	while ((k = strchr(b, '+')) != NULL) {
 		int mod;
 		*k = 0;
-		mod = wXModifierFromKey(b);
+		mod = wModifierNamed(b);
 		if (mod < 0) {
 			wwarning(_("%s: invalid key modifier \"%s\""), entry->key, b);
 			return False;
@@ -2291,13 +2291,13 @@ static Bool parseOneKey(WDefaultEntry *entry, const char *token,
 		b = k + 1;
 	}
 
-	ksym = XStringToKeysym(b);
+	ksym = wKeysymNamed(b);
 	if (ksym == NoSymbol) {
 		wwarning(_("%s: invalid kbd shortcut specification \"%s\""), entry->key, token);
 		return False;
 	}
 
-	*out_code = XKeysymToKeycode(dpy, ksym);
+	*out_code = wKeycodeOf(ksym);
 	if (*out_code == 0) {
 		wwarning(_("%s: invalid key in shortcut \"%s\""), entry->key, token);
 		return False;
@@ -2382,7 +2382,7 @@ static int getModMask(WScreen * scr, WDefaultEntry * entry, WMPropList * value, 
 	if (!str)
 		return False;
 
-	mask = wXModifierFromKey(str);
+	mask = wModifierNamed(str);
 	if (mask < 0) {
 		wwarning(_("%s: modifier key %s is not valid"), entry->key, str);
 		mask = 0;

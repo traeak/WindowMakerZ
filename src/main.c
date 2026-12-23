@@ -45,7 +45,7 @@
 #include "startup.h"
 #include "menu.h"
 #include "keybind.h"
-#include "xmodifier.h"
+#include "keyboard.h"
 #include "session.h"
 #include "shutdown.h"
 #include "dialog.h"
@@ -734,7 +734,7 @@ static int real_main(int argc, char **argv)
 	DisplayName = XDisplayName(DisplayName);
 	setenv("DISPLAY", DisplayName, 1);
 
-	wXModifierInitialize();
+	wReadModifiers();
 	StartUp(!multiHead);
 
 	if (w_global.screen_count == 1)

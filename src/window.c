@@ -1783,7 +1783,7 @@ void wWindowFocus(WWindow *wwin, WWindow *owin)
 
 #ifdef KEEP_XKB_LOCK_STATUS
 	if (wPreferences.modelock)
-		XkbLockGroup(dpy, XkbUseCoreKbd, wwin->frame->languagemode);
+		wUseLanguage(wwin->frame->languagemode);
 #endif /* KEEP_XKB_LOCK_STATUS */
 
 	wwin->flags.semi_focused = 0;
@@ -3011,44 +3011,6 @@ static void windowCloseDblClick(WCoreWindow *sender, void *data, XEvent *event)
 }
 
 #ifdef XKB_BUTTON_HINT
-/* Two letters for a group of the keyboard, or none if it is not known. They
- * come from a property of the root window: rules, model, layouts, variants and
- * options, with a null byte after each. */
-void wWindowGetLanguageLabel(int group_index, char *label)
-{
-	Atom type;
-	int format, i;
-	unsigned long count, left;
-	unsigned char *data = NULL;
-	const char *text, *end;
-
-	label[0] = '\0';
-
-	if (XGetWindowProperty(dpy, DefaultRootWindow(dpy), XInternAtom(dpy, "_XKB_RULES_NAMES", False),
-			       0, 1024, False, XA_STRING, &type, &format, &count, &left, &data) != Success || !data)
-		return;
-
-	/* Xlib adds a null byte to the data */
-	text = (const char *)data;
-	end = text + (format == 8 ? count : 0);
-	for (i = 0; i < 2 && text < end; i++)
-		text += strlen(text) + 1;
-
-	for (i = 0; i < group_index && text && text < end; i++) {
-		text = strchr(text, ',');
-		if (text)
-			text++;
-	}
-
-	if (text && text < end && isalpha((unsigned char)text[0])) {
-		label[0] = (char) toupper((unsigned char) text[0]);
-		label[1] = isalpha((unsigned char)text[1]) ? (char) tolower((unsigned char) text[1]) : '\0';
-		label[2] = '\0';
-	}
-
-	XFree(data);
-}
-
 static void windowLanguageClick(WCoreWindow *sender, void *data, XEvent *event)
 {
 	WWindow *wwin = data;
@@ -3064,43 +3026,21 @@ static void windowLanguageClick(WCoreWindow *sender, void *data, XEvent *event)
 	tl = wwin->frame->languagemode;
 
 	/* Try to advance to the next available XKB group */
-	XkbDescPtr desc = XkbGetKeyboard(dpy, XkbAllComponentsMask, XkbUseCoreKbd);
-	int newgroup = -1;
-	if (desc && desc->names) {
-		int i;
-		const int MAX_GROUPS = 4; /* typical XKB max groups */
-		for (i = 1; i <= MAX_GROUPS; i++) {
-			int cand = (tl + i) % MAX_GROUPS;
-			Atom a = desc->names->groups[cand];
-			if (a != None) {
-				/* Use XGetAtomName to ensure the atom actually has a name */
-				char *nm = XGetAtomName(dpy, a);
-				if (nm && nm[0] != '\0') {
-					newgroup = cand;
-					XFree(nm);
-					break;
-				}
-				if (nm)
-					XFree(nm);
-			}
-		}
-	}
-	if (desc)
-		XkbFreeKeyboard(desc, XkbAllComponentsMask, True);
+	int newgroup = wNextLanguage(tl);
 
 	if (newgroup >= 0) {
 		wwin->frame->last_languagemode = tl;
 		wwin->frame->languagemode = newgroup;
-		XkbLockGroup(dpy, XkbUseCoreKbd, wwin->frame->languagemode);
+		wUseLanguage(wwin->frame->languagemode);
 	} else {
 		/* fallback to previous toggle behaviour for setups with only two
 		 * groups or when group info is not available */
 		wwin->frame->languagemode = wwin->frame->last_languagemode;
 		wwin->frame->last_languagemode = tl;
-		XkbLockGroup(dpy, XkbUseCoreKbd, wwin->frame->languagemode);
+		wUseLanguage(wwin->frame->languagemode);
 	}
 	/* Update label */
-	wWindowGetLanguageLabel(wwin->frame->languagemode, wwin->frame->language_label);
+	wLanguageLabel(wwin->frame->languagemode, wwin->frame->language_label);
 
 	wSetFocusTo(scr, wwin);
 	wFrameWindowPaint(wwin->frame);

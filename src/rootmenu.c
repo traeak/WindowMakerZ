@@ -54,7 +54,7 @@
 #include "framewin.h"
 #include "session.h"
 #include "shutdown.h"
-#include "xmodifier.h"
+#include "keyboard.h"
 #include "rootmenu.h"
 #include "startup.h"
 #include "switchmenu.h"
@@ -451,7 +451,7 @@ static Bool addShortcut(const char *file, const char *shortcutDefinition, WMenu 
 		while ((k = strchr(b, '+')) != NULL) {
 			int m;
 			*k = 0;
-			m = wXModifierFromKey(b);
+			m = wModifierNamed(b);
 			if (m < 0) {
 				wwarning(_("%s: invalid key modifier \"%s\""), file, b);
 				freeShortcut(ptr);
@@ -461,7 +461,7 @@ static Bool addShortcut(const char *file, const char *shortcutDefinition, WMenu 
 			b = k + 1;
 		}
 
-		ksym = XStringToKeysym(b);
+		ksym = wKeysymNamed(b);
 		if (ksym == NoSymbol) {
 			wwarning(_("%s: invalid kbd shortcut specification \"%s\" for entry %s"),
 					 file, shortcutDefinition, entry->text);
@@ -469,7 +469,7 @@ static Bool addShortcut(const char *file, const char *shortcutDefinition, WMenu 
 			return False;
 		}
 
-		kcode = XKeysymToKeycode(dpy, ksym);
+		kcode = wKeycodeOf(ksym);
 		if (kcode == 0) {
 			wwarning(_("%s: invalid key in shortcut \"%s\" for entry %s"),
 					 file, shortcutDefinition, entry->text);

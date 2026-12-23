@@ -148,7 +148,7 @@ fn choose(map: *Map) void {
 }
 
 fn closes(key: *c.XKeyEvent) bool {
-    if (key.keycode == c.XKeysymToKeycode(c.dpy, c.XK_Escape)) return true;
+    if (key.keycode == c.wKeycodeOf(c.XK_Escape)) return true;
     const binding = c.wKeyBindings[c.WKBD_WORKSPACEMAP];
     return binding.keycode != 0 and binding.keycode == key.keycode and binding.modifier == key.state & c.w_global.shortcut.modifiers_mask;
 }

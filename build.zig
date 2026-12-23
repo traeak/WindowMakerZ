@@ -238,10 +238,6 @@ pub fn build(b: *Build) void {
         .file = unnest(b, "src/misc.c", "misc.hack_nf.c", &.{ "append_string", "append_modifier" }),
         .flags = &base_flags,
     });
-    wmaker_m.addCSourceFile(.{
-        .file = unnest(b, "src/xmodifier.c", "xmodifier.hack_nf.c", &.{ "modwarn", "modbarf", "check_modifier", "store_modifier" }),
-        .flags = &base_flags,
-    });
     pkg(wmaker_m, &.{ "x11", "x11-xcb", "xcb", "xext", "xrandr", "xinerama", "xrender", "fontconfig", "pango" });
     wmaker_m.linkLibrary(wings);
     wmaker_m.linkLibrary(wutil);

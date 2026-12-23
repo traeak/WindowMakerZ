@@ -38,6 +38,7 @@
 #include "wcore.h"
 #include "window.h"
 #include "framewin.h"
+#include "keyboard.h"
 #include "stacking.h"
 #include "misc.h"
 #include "event.h"
@@ -79,7 +80,7 @@ WFrameWindow *wFrameWindowCreate(WScreen * scr, int wlevel, int x, int y,
 #ifdef KEEP_XKB_LOCK_STATUS
 	fwin->languagemode = XkbGroup1Index;
 	fwin->last_languagemode = XkbGroup2Index;
-	wWindowGetLanguageLabel(fwin->languagemode, fwin->language_label);
+	wLanguageLabel(fwin->languagemode, fwin->language_label);
 #endif
 
 	fwin->core = wCoreCreateTopLevel(scr, x, y, width, height, (flags & WFF_BORDER)

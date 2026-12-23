@@ -504,7 +504,7 @@ static int check_key(WMenu * menu, XKeyEvent * event)
 	int i, ch, s;
 	char buffer[32];
 
-	if (XLookupString(event, buffer, 32, NULL, NULL) < 1)
+	if (wTextOfKey(event, buffer, sizeof(buffer)) < 1)
 		return -1;
 
 	ch = toupper(buffer[0]);
@@ -558,7 +558,7 @@ static int keyboardMenu(WMenu * menu)
 
 		switch (event.type) {
 		case KeyPress:
-			ksym = XLookupKeysym(&event.xkey, 0);
+			ksym = wKeysymOfEvent(&event.xkey);
 			if (wPreferences.vi_key_menus) {
 				switch (ksym) {
 				case XK_h:

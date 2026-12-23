@@ -21,6 +21,8 @@
 #include "screen.h"
 #include "window.h"
 
+#include "keyboard.h"
+
 /* See x11/input.zig */
 
 /* What a loop wants to know while something is dragged */

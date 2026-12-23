@@ -1022,19 +1022,18 @@ static void handleXkbIndicatorStateNotify(XkbEvent *event)
 {
 	WWindow *wwin;
 	WScreen *scr;
-	XkbStateRec staterec;
-	int i;
+	int i, language;
 	(void) event;
 
 	for (i = 0; i < w_global.screen_count; i++) {
 		scr = wScreenWithNumber(i);
 		wwin = scr->focused_window;
 		if (wwin && wwin->flags.focused) {
-			XkbGetState(dpy, XkbUseCoreKbd, &staterec);
-			if (wwin->frame->languagemode != staterec.group) {
+			language = wLanguage();
+			if (wwin->frame->languagemode != language) {
 				wwin->frame->last_languagemode = wwin->frame->languagemode;
-				wwin->frame->languagemode = staterec.group;
-				wWindowGetLanguageLabel(wwin->frame->languagemode, wwin->frame->language_label);
+				wwin->frame->languagemode = language;
+				wLanguageLabel(wwin->frame->languagemode, wwin->frame->language_label);
 			}
 #ifdef XKB_BUTTON_HINT
 			if (wwin->frame->language_button) {
@@ -1198,9 +1197,6 @@ static void dispatchWKBDCommand(int command, WScreen *scr, WWindow *wwin, XEvent
 {
 	short widx;
 	int i;
-#ifdef KEEP_XKB_LOCK_STATUS
-	XkbStateRec staterec;
-#endif				/*KEEP_XKB_LOCK_STATUS */
 
 	switch (command) {
 
@@ -1684,13 +1680,13 @@ static void dispatchWKBDCommand(int command, WScreen *scr, WWindow *wwin, XEvent
 			if (wwin && wwin->flags.mapped
 			    && wwin->frame->workspace == wwin->screen_ptr->current_workspace
 			    && !wwin->flags.miniaturized && !wwin->flags.hidden) {
-				XkbGetState(dpy, XkbUseCoreKbd, &staterec);
+				int language = wLanguage();
 
 				wwin->frame->languagemode = wwin->frame->last_languagemode;
-				wwin->frame->last_languagemode = staterec.group;
-				XkbLockGroup(dpy, XkbUseCoreKbd, wwin->frame->languagemode);
+				wwin->frame->last_languagemode = language;
+				wUseLanguage(wwin->frame->languagemode);
 				/* Update the language label text */
-				wWindowGetLanguageLabel(wwin->frame->languagemode, wwin->frame->language_label);
+				wLanguageLabel(wwin->frame->languagemode, wwin->frame->language_label);
 			}
 		}
 		break;
@@ -1745,7 +1741,7 @@ static void handleKeyPress(XEvent * event)
 		char label[MAX_SHORTCUT_LENGTH];
 
 		/* Skip modifier-only keypresses */
-		cap_ksym = XLookupKeysym(&event->xkey, 0);
+		cap_ksym = wKeysymOfEvent(&event->xkey);
 		if (cap_ksym == NoSymbol || IsModifierKey(cap_ksym))
 			return;
 

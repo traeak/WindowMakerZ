@@ -1225,8 +1225,8 @@ int wKeyboardMoveResizeWindow(WWindow * wwin)
 		    ? wGetHeadForWindow(wwin)
 		    : scr->xine_info.primary_head);
 
-	shiftl = XKeysymToKeycode(dpy, XK_Shift_L);
-	shiftr = XKeysymToKeycode(dpy, XK_Shift_R);
+	shiftl = wKeycodeOf(XK_Shift_L);
+	shiftr = wKeycodeOf(XK_Shift_R);
 	ctrlmode = done = off_x = off_y = 0;
 
 	if (modes == RESIZABLE_BIT) {
@@ -1321,7 +1321,7 @@ int wKeyboardMoveResizeWindow(WWindow * wwin)
 					cyclePositionDisplay(wwin, src_x + off_x, src_y + off_y, ww, wh);
 			} else {
 
-				keysym = XLookupKeysym(&event.xkey, 0);
+				keysym = wKeysymOfEvent(&event.xkey);
 				switch (keysym) {
 				case XK_Return:
 #ifdef XK_KP_Enter
@@ -1594,8 +1594,8 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 		/* this window is not selected, unselect others and move only wwin */
 		wUnselectWindows(scr);
 	}
-	shiftl = XKeysymToKeycode(dpy, XK_Shift_L);
-	shiftr = XKeysymToKeycode(dpy, XK_Shift_R);
+	shiftl = wKeycodeOf(XK_Shift_L);
+	shiftr = wKeycodeOf(XK_Shift_R);
 	while (!done) {
 		if (warped) {
 
@@ -1959,8 +1959,8 @@ void wMouseResizeWindow(WWindow * wwin, XEvent * ev)
 	rx2 = fx + fw - 1;
 	ry1 = fy;
 	ry2 = fy + fh - 1;
-	shiftl = XKeysymToKeycode(dpy, XK_Shift_L);
-	shiftr = XKeysymToKeycode(dpy, XK_Shift_R);
+	shiftl = wKeycodeOf(XK_Shift_L);
+	shiftr = wKeycodeOf(XK_Shift_R);
 
 	if (wwin->moveresize.active) {
 		int direction = wwin->moveresize.resize_edge;
@@ -2300,8 +2300,8 @@ void InteractivePlaceWindow(WWindow * wwin, int *x_ret, int *y_ret, unsigned wid
 
 	drawTransparentFrame(wwin, x - width / 2, y - h / 2, width, height);
 
-	shiftl = XKeysymToKeycode(dpy, XK_Shift_L);
-	shiftr = XKeysymToKeycode(dpy, XK_Shift_R);
+	shiftl = wKeycodeOf(XK_Shift_L);
+	shiftr = wKeycodeOf(XK_Shift_R);
 	while (1) {
 		wWaitForEvent(PointerMotionMask | ButtonPressMask | ExposureMask | KeyPressMask, &event);
 

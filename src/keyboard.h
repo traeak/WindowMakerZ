@@ -1,6 +1,4 @@
-/* xmodifier.h
- *
- *  Sudish Joseph <sj@vild.mindspring.com>, Sept. 1997
+/* keyboard.h
  *
  *  This program is free software; you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -16,11 +14,28 @@
  *  with this program; if not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef _XMODIFIER_H_INCLUDED
-#define _XMODIFIER_H_INCLUDED
+#ifndef WMKEYBOARD_H
+#define WMKEYBOARD_H
 
-void wXModifierInitialize(void);
-int  wXModifierFromKey(const char *key);
-const char *wXModifierToShortcutLabel(int mask);
+/* See x11/keyboard.zig */
 
-#endif /* _XMODIFIER_H_INCLUDED */
+KeySym wKeysymNamed(const char *name);
+const char *wKeysymName(KeySym symbol);
+KeyCode wKeycodeOf(KeySym symbol);
+/* Without modifiers */
+KeySym wKeysymOf(KeyCode key);
+KeySym wKeysymOfEvent(XKeyEvent *event);
+int wTextOfKey(XKeyEvent *event, char *buffer, int size);
+
+void wReadModifiers(void);
+/* -1 if there is none */
+int wModifierNamed(const char *name);
+const char *wModifierLabel(int mask);
+
+int wLanguage(void);
+void wUseLanguage(int group);
+/* -1 if it is not known */
+int wNextLanguage(int group);
+void wLanguageLabel(int group, char *label);
+
+#endif

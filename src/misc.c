@@ -51,7 +51,7 @@
 #include "window.h"
 #include "framewin.h"
 #include "dialog.h"
-#include "xmodifier.h"
+#include "keyboard.h"
 #include "main.h"
 #include "event.h"
 #include "shutdown.h"
@@ -758,31 +758,6 @@ void ParseWindowName(WMPropList *value, char **winstance, char **wclass, const c
 	UnescapeWM_CLASS(name, winstance, wclass);
 }
 
-#if 0
-static char *keysymToString(KeySym keysym, unsigned int state)
-{
-	XKeyEvent kev;
-	char *buf = wmalloc(20);
-	int count;
-
-	kev.display = dpy;
-	kev.type = KeyPress;
-	kev.send_event = False;
-	kev.window = DefaultRootWindow(dpy);
-	kev.root = DefaultRootWindow(dpy);
-	kev.same_screen = True;
-	kev.subwindow = kev.root;
-	kev.serial = 0x12344321;
-	kev.time = CurrentTime;
-	kev.state = state;
-	kev.keycode = XKeysymToKeycode(dpy, keysym);
-	count = XLookupString(&kev, buf, 19, NULL, NULL);
-	buf[count] = 0;
-
-	return buf;
-}
-#endif
-
 Bool GetCanonicalShortcutLabel(unsigned int modifiers, KeySym ksym, char *buf, size_t bufsz)
 {
 	static const struct { unsigned int mask; const char *name; } mt[] = {
@@ -795,7 +770,7 @@ Bool GetCanonicalShortcutLabel(unsigned int modifiers, KeySym ksym, char *buf, s
 		{ Mod5Mask,    "Mod5+"    },
 		{ 0, NULL }
 	};
-	const char *kname = XKeysymToString(ksym);
+	const char *kname = wKeysymName(ksym);
 	size_t i;
 
 	if (!kname)
@@ -824,12 +799,12 @@ char *GetShortcutString(const char *shortcut)
 		const char *lbl;
 
 		*k = 0;
-		mod = wXModifierFromKey(text);
+		mod = wModifierNamed(text);
 		if (mod < 0) {
 			wfree(buffer);
 			return wstrdup("bug");
 		}
-		lbl = wXModifierToShortcutLabel(mod);
+		lbl = wModifierLabel(mod);
 		if (lbl)
 			buffer = wstrappend(buffer, lbl);
 		else
@@ -850,7 +825,7 @@ char *GetShortcutKey(WShortKey key)
 	int step;
 
 	if (!GetCanonicalShortcutLabel(key.modifier,
-				       W_KeycodeToKeysym(dpy, key.keycode, 0),
+				       wKeysymOf(key.keycode),
 				       buf, sizeof(buf)))
 		return NULL;
 
@@ -865,7 +840,7 @@ char *GetShortcutKey(WShortKey key)
 			break;
 
 		if (!GetCanonicalShortcutLabel(key.chain_modifiers[step],
-					       W_KeycodeToKeysym(dpy, key.chain_keycodes[step], 0),
+					       wKeysymOf(key.chain_keycodes[step]),
 					       buf, sizeof(buf)))
 			break;
 

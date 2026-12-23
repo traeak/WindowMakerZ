@@ -798,7 +798,7 @@ static RImage *imageCaptureArea(WScreen *scr)
 			wToggleRectangle(scr, x, y, w, h);
 			break;
 		case KeyPress:
-			if (W_KeycodeToKeysym(dpy, event.xkey.keycode, 0) == XK_Escape) {
+			if (wKeysymOf(event.xkey.keycode) == XK_Escape) {
 				if (w > 0 && h > 0)
 					wToggleRectangle(scr, x, y, w, h);
 				quit = 1;
