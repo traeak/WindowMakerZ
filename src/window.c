@@ -3085,6 +3085,8 @@ static void windowLanguageClick(WCoreWindow *sender, void *data, XEvent *event)
 			}
 		}
 	}
+	if (desc)
+		XkbFreeKeyboard(desc, XkbAllComponentsMask, True);
 
 	if (newgroup >= 0) {
 		wwin->frame->last_languagemode = tl;
