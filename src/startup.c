@@ -263,7 +263,7 @@ WScreen *wScreenForWindow(Window window)
 	return NULL;
 }
 
-static char *atomNames[] = {
+static const char *const atomNames[] = {
 	"WM_STATE",
 	"WM_CHANGE_STATE",
 	"WM_PROTOCOLS",
@@ -326,18 +326,7 @@ void StartUp(Bool defaultScreenOnly)
 
 	memset(&wKeyBindings, 0, sizeof(wKeyBindings));
 
-	/*    _XA_VERSION = XInternAtom(dpy, "VERSION", False); */
-
-#ifdef HAVE_XINTERNATOMS
-	XInternAtoms(dpy, atomNames, wlengthof(atomNames), False, atom);
-#else
-
-	{
-		int i;
-		for (i = 0; i < wlengthof(atomNames); i++)
-			atom[i] = XInternAtom(dpy, atomNames[i], False);
-	}
-#endif
+	wAtoms(atomNames, wlengthof(atomNames), atom);
 
 	w_global.atom.wm.state = atom[0];
 	w_global.atom.wm.change_state = atom[1];
@@ -607,11 +596,11 @@ static void manageAllWindows(WScreen * scr, int crashRecovery)
 		if (children[i] == None)
 			continue;
 
-		wmhints = XGetWMHints(dpy, children[i]);
+		wmhints = wGetHints(children[i]);
 		if (wmhints && (wmhints->flags & IconWindowHint)) {
 			for (j = 0; j < nchildren; j++) {
 				if (children[j] == wmhints->icon_window) {
-					XFree(wmhints);
+					wfree(wmhints);
 					wmhints = NULL;
 					children[j] = None;
 					break;
@@ -619,7 +608,7 @@ static void manageAllWindows(WScreen * scr, int crashRecovery)
 			}
 		}
 		if (wmhints) {
-			XFree(wmhints);
+			wfree(wmhints);
 		}
 	}
 

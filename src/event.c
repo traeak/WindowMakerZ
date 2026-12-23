@@ -2157,7 +2157,7 @@ static void handle_selection_request(XSelectionRequestEvent *event)
 		goto not_our_selection;
 
 	if (atom_version == None)
-		atom_version = XInternAtom(dpy, "VERSION", False);
+		atom_version = wAtom("VERSION");
 
 	if (event->target == atom_version) {
 		static const long icccm_version[] = { 2, 0 };
@@ -2175,9 +2175,7 @@ static void handle_selection_request(XSelectionRequestEvent *event)
 		 */
 		notify.property = (event->property == None)?(event->target):(event->property);
 
-		XChangeProperty(dpy, event->requestor, notify.property,
-		                XA_INTEGER, 32, PropModeReplace,
-		                (unsigned char *) icccm_version, wlengthof(icccm_version));
+		wSetNumbers(event->requestor, notify.property, XA_INTEGER, icccm_version, wlengthof(icccm_version));
 	}
 
  not_our_selection:

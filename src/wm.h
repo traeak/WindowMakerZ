@@ -44,3 +44,4 @@
 #include "wmspec.h"
 #include "objects.h"
 #include "input.h"
+#include "properties.h"

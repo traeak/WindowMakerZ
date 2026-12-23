@@ -33,6 +33,7 @@
 
 #include "WindowMaker.h"
 #include "input.h"
+#include "properties.h"
 #include "client.h"
 #include "wcore.h"
 #include "texture.h"
@@ -220,7 +221,7 @@ void wIconDestroy(WIcon *icon)
 		wIconReturnWindow(icon, x, y);
 	}
 	if (icon->icon_name)
-		XFree(icon->icon_name);
+		wfree(icon->icon_name);
 
 	if (icon->mini_preview)
 		RReleaseImage(icon->mini_preview);
@@ -238,7 +239,7 @@ void wIconChangeTitle(WIcon *icon, WWindow *wwin)
 
 	/* Remove the previous icon title */
 	if (icon->icon_name != NULL)
-		XFree(icon->icon_name);
+		wfree(icon->icon_name);
 
 	/* Set the new one, using two methods to identify
 	the icon name or switch back to window name */
@@ -246,17 +247,19 @@ void wIconChangeTitle(WIcon *icon, WWindow *wwin)
 	if (icon->icon_name) {
 		/* treat empty string as unset */
 		if (icon->icon_name[0] == '\0') {
-			XFree(icon->icon_name);
+			wfree(icon->icon_name);
 			icon->icon_name = NULL;
 		}
 	}
 
 	if (!icon->icon_name)
-		if (!wGetIconName(dpy, wwin->client_win, &icon->icon_name))
-			icon->icon_name = wNETWMGetWindowName(wwin->client_win);
+		icon->icon_name = wGetIconName(wwin->client_win);
 
 	if (!icon->icon_name)
-		wFetchName(dpy, wwin->client_win, &icon->icon_name);
+		icon->icon_name = wNETWMGetWindowName(wwin->client_win);
+
+	if (!icon->icon_name)
+		icon->icon_name = wGetName(wwin->client_win);
 }
 
 RImage *wIconValidateIconSize(RImage *icon, int max_size)

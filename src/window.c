@@ -208,10 +208,10 @@ void wWindowDestroy(WWindow *wwin)
 	}
 
 	if (wwin->normal_hints)
-		XFree(wwin->normal_hints);
+		wfree(wwin->normal_hints);
 
 	if (wwin->wm_hints)
-		XFree(wwin->wm_hints);
+		wfree(wwin->wm_hints);
 
 	if (wwin->wm_instance)
 		XFree(wwin->wm_instance);
@@ -223,7 +223,7 @@ void wWindowDestroy(WWindow *wwin)
 		wfree(wwin->wm_gnustep_attr);
 
 	if (wwin->cmap_windows)
-		XFree(wwin->cmap_windows);
+		wfree(wwin->cmap_windows);
 
 	wObjectRemove(wwin->client_win);
 
@@ -298,20 +298,8 @@ static void setupGNUstepHints(WWindow *wwin, GNUstepWMAttributes *gs_hints)
 
 static void discard_hints_from_gtk(WWindow *wwin)
 {
-	Atom type;
-	int format;
-	unsigned long nb_item, nb_remain;
-	unsigned char *result;
-
-	if (XGetWindowProperty(dpy, wwin->client_win, w_global.atom.desktop.gtk_object_path, 0, 16, False,
-	                       AnyPropertyType, &type, &format, &nb_item, &nb_remain, &result) != Success)
-		return;
-
-	if (result != NULL)
-		XFree(result);
-
 	/* We don't care what is inside. If the property exists, it is a GTK-based application */
-	if (type == None)
+	if (!wHasProperty(wwin->client_win, w_global.atom.desktop.gtk_object_path))
 		return;
 
 	/* GTK is asking to remove these decorations: */
@@ -549,16 +537,14 @@ static pid_t getWindowPid(Window win)
 
 static void fixLeaderProperties(WWindow *wwin)
 {
-	XClassHint *classHint;
 	XWMHints *hints, *clientHints;
 	XWindowAttributes attr;
 	Window leaders[2], window;
-	char **argv, *command;
+	char **argv, *command, *class;
 	int argc, i, pid;
 	Bool haveCommand;
 
-	classHint = XAllocClassHint();
-	clientHints = XGetWMHints(dpy, wwin->client_win);
+	clientHints = wGetHints(wwin->client_win);
 	pid = getWindowPid(wwin->client_win);
 	if (pid > 0)
 		haveCommand = GetCommandForPid(pid, &argv, &argc);
@@ -573,25 +559,25 @@ static void fixLeaderProperties(WWindow *wwin)
 		if (command)
 			wfree(command); /* command already set. nothing to do. */
 		else
-			XSetCommand(dpy, wwin->client_win, argv, argc);
+			wSetCommand(wwin->client_win, argv, argc);
 	}
 
 	for (i = 0; i < 2; i++) {
 		window = leaders[i];
 		if (window) {
-			if (XGetClassHint(dpy, window, classHint) == 0) {
-				classHint->res_name = wwin->wm_instance;
-				classHint->res_class = wwin->wm_class;
-				XSetClassHint(dpy, window, classHint);
-			}
-			hints = XGetWMHints(dpy, window);
+			class = wGetText(window, XA_WM_CLASS, XA_STRING, NULL);
+			if (class)
+				wfree(class);
+			else
+				wSetClass(window, wwin->wm_instance, wwin->wm_class);
+			hints = wGetHints(window);
 			if (hints) {
-				XFree(hints);
+				wfree(hints);
 			} else if (clientHints) {
 				/* set window group leader to self */
 				clientHints->window_group = window;
 				clientHints->flags |= WindowGroupHint;
-				XSetWMHints(dpy, window, clientHints);
+				wSetHints(window, clientHints);
 			}
 
 			if (haveCommand) {
@@ -599,7 +585,7 @@ static void fixLeaderProperties(WWindow *wwin)
 				if (command)
 					wfree(command); /* command already set. nothing to do. */
 				else
-					XSetCommand(dpy, window, argv, argc);
+					wSetCommand(window, argv, argc);
 			}
 
 			/* Make sure we get notification when this window is destroyed */
@@ -607,16 +593,14 @@ static void fixLeaderProperties(WWindow *wwin)
 		}
 	}
 
-	XFree(classHint);
 	if (clientHints)
-		XFree(clientHints);
+		wfree(clientHints);
 	if (haveCommand)
 		wfree(argv);
 }
 
 static Window createFakeWindowGroupLeader(WScreen *scr, Window win, char *instance, char *class)
 {
-	XClassHint *classHint;
 	XWMHints *hints;
 	Window leader;
 	int argc;
@@ -624,26 +608,20 @@ static Window createFakeWindowGroupLeader(WScreen *scr, Window win, char *instan
 
 	leader = wCreateFakeLeader(scr);
 	/* set class hint */
-	classHint = XAllocClassHint();
-	classHint->res_name = instance;
-	classHint->res_class = class;
-	XSetClassHint(dpy, leader, classHint);
-	XFree(classHint);
+	wSetClass(leader, instance, class);
 
 	/* inherit these from the original leader if available */
-	hints = XGetWMHints(dpy, win);
-	if (!hints) {
-		hints = XAllocWMHints();
-		hints->flags = 0;
-	}
+	hints = wGetHints(win);
+	if (!hints)
+		hints = wmalloc(sizeof(XWMHints));
 	/* set window group leader to self */
 	hints->window_group = leader;
 	hints->flags |= WindowGroupHint;
-	XSetWMHints(dpy, leader, hints);
-	XFree(hints);
+	wSetHints(leader, hints);
+	wfree(hints);
 
-	if (XGetCommand(dpy, win, &argv, &argc) != 0 && argc > 0) {
-		XSetCommand(dpy, leader, argv, argc);
+	if (wGetCommand(win, &argv, &argc) != 0 && argc > 0) {
+		wSetCommand(leader, argv, argc);
 		XFreeStringList(argv);
 	}
 
@@ -725,8 +703,8 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 	title = wNETWMGetWindowName(window);
 	if (title)
 		wwin->flags.net_has_title = 1;
-	else if (!wFetchName(dpy, window, &title))
-		title = NULL;
+	else
+		title = wGetName(window);
 
 	wObjectAdd(window, &wwin->client_descriptor);
 
@@ -760,7 +738,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 	if (wwin->client_leader != None)
 		wwin->main_window = wwin->client_leader;
 
-	wwin->wm_hints = XGetWMHints(dpy, window);
+	wwin->wm_hints = wGetHints(window);
 
 	if (wwin->wm_hints) {
 		if (wwin->wm_hints->flags & StateHint) {
@@ -790,7 +768,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 
 	PropGetProtocols(window, &wwin->protocols);
 
-	if (!XGetTransientForHint(dpy, window, &wwin->transient_for)) {
+	if (!wGetTransientFor(window, &wwin->transient_for)) {
 		wwin->transient_for = None;
 	} else {
 		if (wwin->transient_for == None || wwin->transient_for == window) {
@@ -829,12 +807,8 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 		wwin->client_flags.shared_appicon = 0;
 
 	if (wwin->main_window) {
-		XTextProperty text_prop;
-
-		if (XGetTextProperty(dpy, wwin->main_window, &text_prop, w_global.atom.wmaker.menu)) {
+		if (wHasProperty(wwin->main_window, w_global.atom.wmaker.menu))
 			wwin->client_flags.shared_appicon = 0;
-			XFree(text_prop.value);
-		}
 	}
 
 	if (wwin->flags.is_dockapp)
@@ -1389,7 +1363,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 	/* Update name must come after WApplication stuff is done */
 	wWindowUpdateName(wwin, title);
 	if (title)
-		XFree(title);
+		wfree(title);
 
 	wUngrabServer();
 
@@ -2462,37 +2436,22 @@ void wWindowSaveState(WWindow *wwin)
 			data[9] |= 1 << i;
 	}
 
-	XChangeProperty(dpy, wwin->client_win, w_global.atom.wmaker.state,
-			w_global.atom.wmaker.state, 32, PropModeReplace, (unsigned char *)data, 10);
+	wSetNumbers(wwin->client_win, w_global.atom.wmaker.state, w_global.atom.wmaker.state, data, 10);
 
 	if (wwin->mark_key_label != NULL)
-		XChangeProperty(dpy, wwin->client_win, w_global.atom.wmaker.mark_key,
-					XA_STRING, 8, PropModeReplace,
-					(unsigned char *)wwin->mark_key_label,
-					strlen(wwin->mark_key_label));
+		wSetText(wwin->client_win, w_global.atom.wmaker.mark_key, XA_STRING,
+			 wwin->mark_key_label, strlen(wwin->mark_key_label));
 	else
-		XDeleteProperty(dpy, wwin->client_win, w_global.atom.wmaker.mark_key);
+		wDeleteProperty(wwin->client_win, w_global.atom.wmaker.mark_key);
 }
 
 static int getSavedState(Window window, WSavedState ** state)
 {
-	Atom type_ret;
-	int fmt_ret;
-	unsigned long nitems_ret;
-	unsigned long bytes_after_ret;
 	long *data;
-	unsigned char *mk_data = NULL;
 
-	if (XGetWindowProperty(dpy, window, w_global.atom.wmaker.state, 0, 10,
-			       True, w_global.atom.wmaker.state,
-			       &type_ret, &fmt_ret, &nitems_ret, &bytes_after_ret,
-			       (unsigned char **)&data) != Success || !data || nitems_ret < 10)
+	data = wTakeNumbers(window, w_global.atom.wmaker.state, w_global.atom.wmaker.state, 10, NULL);
+	if (!data)
 		return 0;
-
-	if (type_ret != w_global.atom.wmaker.state) {
-		XFree(data);
-		return 0;
-	}
 
 	*state = wmalloc(sizeof(WSavedState));
 
@@ -2507,16 +2466,13 @@ static int getSavedState(Window window, WSavedState ** state)
 	(*state)->h = data[8];
 	(*state)->window_shortcuts = data[9];
 
-	XFree(data);
+	wfree(data);
 
-	(*state)->mark_key = NULL;
-	if (XGetWindowProperty(dpy, window, w_global.atom.wmaker.mark_key, 0, 256,
-							True, XA_STRING, &type_ret, &fmt_ret, &nitems_ret, &bytes_after_ret,
-							&mk_data) == Success && mk_data && nitems_ret > 0 && type_ret == XA_STRING)
-		(*state)->mark_key = wstrdup((char *)mk_data);
-
-	if (mk_data)
-		XFree(mk_data);
+	(*state)->mark_key = wTakeText(window, w_global.atom.wmaker.mark_key, XA_STRING, NULL);
+	if ((*state)->mark_key && (*state)->mark_key[0] == '\0') {
+		wfree((*state)->mark_key);
+		(*state)->mark_key = NULL;
+	}
 
 	return 1;
 }

@@ -129,7 +129,7 @@ static Bool replace_existing_wm(WScreen *scr)
 		return False;
 	}
 
-	scr->sn_atom = XInternAtom(dpy, atomName, False);
+	scr->sn_atom = wAtom(atomName);
 	if (! scr->sn_atom)
 		return False;
 
@@ -645,10 +645,8 @@ WScreen *wScreenInit(int screen_number)
 	PropSetWMakerProtocols(scr->root_win);
 
 	/* setup our noticeboard */
-	XChangeProperty(dpy, scr->info_window, w_global.atom.wmaker.noticeboard,
-			XA_WINDOW, 32, PropModeReplace, (unsigned char *)&scr->info_window, 1);
-	XChangeProperty(dpy, scr->root_win, w_global.atom.wmaker.noticeboard,
-			XA_WINDOW, 32, PropModeReplace, (unsigned char *)&scr->info_window, 1);
+	wSetNumber(scr->info_window, w_global.atom.wmaker.noticeboard, XA_WINDOW, scr->info_window);
+	wSetNumber(scr->root_win, w_global.atom.wmaker.noticeboard, XA_WINDOW, scr->info_window);
 
 #ifdef BALLOON_TEXT
 	/* initialize balloon text stuff */

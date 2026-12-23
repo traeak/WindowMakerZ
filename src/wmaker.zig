@@ -23,5 +23,6 @@ comptime {
     _ = @import("x11/client.zig");
     _ = @import("x11/input.zig");
     _ = @import("x11/objects.zig");
+    _ = @import("x11/properties.zig");
     _ = @import("x11/window.zig");
 }

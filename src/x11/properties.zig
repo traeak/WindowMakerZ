@@ -1,0 +1,375 @@
+//! The properties of windows: what programs tell about their windows, and what we
+//! tell them. A property that has the wrong type or is too short counts as missing.
+//!
+//! Numbers, atoms and windows are `long` for the C code, however many bits they have
+//! on the way to the server. Free what the functions return with wfree().
+
+const std = @import("std");
+const common = @import("../common.zig");
+const c = common.c;
+const gpa = common.gpa;
+const cast = common.cast;
+
+const Property = struct {
+    kind: c.Atom,
+    value: union(enum) {
+        text: [:0]u8,
+        numbers: []c_long,
+        /// 16 bits. Nothing that we need has them.
+        other,
+    },
+
+    fn free(property: Property) void {
+        switch (property.value) {
+            .text => |text| gpa.free(text),
+            .numbers => |numbers| gpa.free(numbers),
+            .other => {},
+        }
+    }
+};
+
+/// The most that Xlib asks for, in units of 32 bits.
+const everything = std.math.maxInt(c_int) / 4;
+
+/// With `take`, the property is gone afterwards.
+fn read(window: c.Window, name: c.Atom, wanted: c.Atom, take: bool) ?Property {
+    var kind: c.Atom = undefined;
+    var format: c_int = undefined;
+    var count: c_ulong = undefined;
+    var rest: c_ulong = undefined;
+    var data: ?[*]u8 = null;
+    if (c.XGetWindowProperty(
+        c.dpy,
+        window,
+        name,
+        0,
+        everything,
+        @intFromBool(take),
+        wanted,
+        &kind,
+        &format,
+        &count,
+        &rest,
+        @ptrCast(&data),
+    ) != c.Success) return null;
+    defer if (data) |bytes| {
+        _ = c.XFree(bytes);
+    };
+    if (kind == c.None or (wanted != c.AnyPropertyType and wanted != kind)) return null;
+    const bytes = data orelse return null;
+    return .{ .kind = kind, .value = switch (format) {
+        8 => .{ .text = gpa.dupeSentinel(u8, bytes[0..count], 0) catch common.oom() },
+        32 => .{ .numbers = gpa.dupe(c_long, @as([*]const c_long, @ptrCast(@alignCast(bytes)))[0..count]) catch common.oom() },
+        else => .other,
+    } };
+}
+
+fn readNumbers(window: c.Window, name: c.Atom, kind: c.Atom, min: usize, take: bool) ?[]c_long {
+    const property = read(window, name, kind, take) orelse return null;
+    if (property.value == .numbers and property.value.numbers.len >= min) return property.value.numbers;
+    property.free();
+    return null;
+}
+
+fn readText(window: c.Window, name: c.Atom, kind: c.Atom, take: bool) ?[:0]u8 {
+    const property = read(window, name, kind, take) orelse return null;
+    if (property.value == .text) return property.value.text;
+    property.free();
+    return null;
+}
+
+fn giveNumbers(numbers: ?[]c_long, count: ?*c_int) ?[*]c_long {
+    const found = numbers orelse return null;
+    if (count) |p| p.* = cast(c_int, found.len);
+    return found.ptr;
+}
+
+fn giveText(text: ?[:0]u8, length: ?*c_int) ?[*:0]u8 {
+    const found = text orelse return null;
+    if (length) |p| p.* = cast(c_int, found.len);
+    return found.ptr;
+}
+
+/// NULL if there are less than `min`. `count` may be NULL.
+export fn wGetNumbers(window: c.Window, name: c.Atom, kind: c.Atom, min: c_int, count: ?*c_int) ?[*]c_long {
+    return giveNumbers(readNumbers(window, name, kind, cast(usize, min), false), count);
+}
+
+/// The same, and the property is gone afterwards.
+export fn wTakeNumbers(window: c.Window, name: c.Atom, kind: c.Atom, min: c_int, count: ?*c_int) ?[*]c_long {
+    return giveNumbers(readNumbers(window, name, kind, cast(usize, min), true), count);
+}
+
+/// There is a null byte after the end. `length` may be NULL.
+export fn wGetText(window: c.Window, name: c.Atom, kind: c.Atom, length: ?*c_int) ?[*:0]u8 {
+    return giveText(readText(window, name, kind, false), length);
+}
+
+export fn wTakeText(window: c.Window, name: c.Atom, kind: c.Atom, length: ?*c_int) ?[*:0]u8 {
+    return giveText(readText(window, name, kind, true), length);
+}
+
+export fn wHasProperty(window: c.Window, name: c.Atom) c.Bool {
+    const property = read(window, name, c.AnyPropertyType, false) orelse return c.False;
+    property.free();
+    return c.True;
+}
+
+/// They are `long`, Atom or Window.
+export fn wSetNumbers(window: c.Window, name: c.Atom, kind: c.Atom, numbers: ?*const anyopaque, count: c_int) void {
+    _ = c.XChangeProperty(c.dpy, window, name, kind, 32, c.PropModeReplace, @ptrCast(numbers), count);
+}
+
+export fn wSetNumber(window: c.Window, name: c.Atom, kind: c.Atom, number: c_long) void {
+    wSetNumbers(window, name, kind, &number, 1);
+}
+
+export fn wSetText(window: c.Window, name: c.Atom, kind: c.Atom, text: ?*const anyopaque, length: c_int) void {
+    _ = c.XChangeProperty(c.dpy, window, name, kind, 8, c.PropModeReplace, @ptrCast(text), length);
+}
+
+export fn wDeleteProperty(window: c.Window, name: c.Atom) void {
+    _ = c.XDeleteProperty(c.dpy, window, name);
+}
+
+export fn wAtom(name: [*:0]const u8) c.Atom {
+    return c.XInternAtom(c.dpy, name, c.False);
+}
+
+/// With one question to the server.
+export fn wAtoms(names: [*]const [*:0]const u8, count: c_int, atoms: [*]c.Atom) void {
+    _ = c.XInternAtoms(c.dpy, @ptrCast(@constCast(names)), count, c.False, atoms);
+}
+
+/// A list of strings, each with a null byte at the end. Free it with XFreeStringList().
+fn readStrings(window: c.Window, name: c.Atom, drop_last: bool, list: *[*c][*c]u8, count: *c_int) c.Bool {
+    const text = readText(window, name, c.XA_STRING, false) orelse return c.False;
+    defer gpa.free(text);
+    var length = text.len;
+    if (drop_last and length > 0 and text[length - 1] == 0) length -= 1;
+    var property: c.XTextProperty = .{ .value = text.ptr, .encoding = c.XA_STRING, .format = 8, .nitems = length };
+    return c.XTextPropertyToStringList(&property, list, count);
+}
+
+export fn wGetStrings(window: c.Window, name: c.Atom, list: *[*c][*c]u8, count: *c_int) c.Bool {
+    return readStrings(window, name, false, list, count);
+}
+
+/// The command and its arguments.
+export fn wGetCommand(window: c.Window, list: *[*c][*c]u8, count: *c_int) c.Bool {
+    return readStrings(window, c.XA_WM_COMMAND, true, list, count);
+}
+
+export fn wSetCommand(window: c.Window, list: [*c][*c]u8, count: c_int) void {
+    _ = c.XSetCommand(c.dpy, window, list, count);
+}
+
+/// The title of a window as it was before _NET_WM_NAME, or NULL.
+export fn wGetName(window: c.Window) ?[*:0]u8 {
+    return readName(window, c.XA_WM_NAME);
+}
+
+/// NULL if it is empty, too.
+export fn wGetIconName(window: c.Window) ?[*:0]u8 {
+    const name = readName(window, c.XA_WM_ICON_NAME) orelse return null;
+    if (name[0] != 0) return name;
+    c.wfree(name);
+    return null;
+}
+
+fn readName(window: c.Window, name: c.Atom) ?[*:0]u8 {
+    const property = read(window, name, c.AnyPropertyType, false) orelse return null;
+    if (property.value != .text) {
+        property.free();
+        return null;
+    }
+    const text = property.value.text;
+    if (property.kind == c.XA_STRING) return text.ptr;
+    // It may be in COMPOUND_TEXT
+    var value: c.XTextProperty = .{ .value = text.ptr, .encoding = property.kind, .format = 8, .nitems = std.mem.len(text.ptr) };
+    var list: [*c][*c]u8 = null;
+    var count: c_int = 0;
+    if (c.XmbTextPropertyToTextList(c.dpy, &value, &list, &count) < c.Success or list == null) return text.ptr;
+    defer c.XFreeStringList(list);
+    if (count < 1 or list[0] == null) return text.ptr;
+    defer gpa.free(text);
+    return c.wstrdup(list[0]);
+}
+
+/// "default" for both, and False, if the window has none. Free them in any case.
+export fn PropGetWMClass(window: c.Window, class: *[*c]u8, instance: *[*c]u8) c.Bool {
+    const text = readText(window, c.XA_WM_CLASS, c.XA_STRING, false) orelse {
+        instance.* = c.wstrdup("default");
+        class.* = c.wstrdup("default");
+        return c.False;
+    };
+    defer gpa.free(text);
+    const first = std.mem.span(text.ptr);
+    const second: [*:0]const u8 = if (first.len < text.len) text.ptr + first.len + 1 else "";
+    instance.* = c.wstrdup(first.ptr);
+    class.* = c.wstrdup(second);
+    return c.True;
+}
+
+export fn wSetClass(window: c.Window, instance: [*c]u8, class: [*c]u8) void {
+    var hint: c.XClassHint = .{ .res_name = instance, .res_class = class };
+    _ = c.XSetClassHint(c.dpy, window, &hint);
+}
+
+/// WM_HINTS, or NULL.
+export fn wGetHints(window: c.Window) ?*c.XWMHints {
+    const numbers = readNumbers(window, c.XA_WM_HINTS, c.XA_WM_HINTS, 8, false) orelse return null;
+    defer gpa.free(numbers);
+    const hints = gpa.create(c.XWMHints) catch common.oom();
+    hints.* = .{
+        .flags = numbers[0],
+        .input = @intFromBool(numbers[1] != 0),
+        .initial_state = @truncate(numbers[2]),
+        .icon_pixmap = @bitCast(numbers[3]),
+        .icon_window = @bitCast(numbers[4]),
+        .icon_x = @truncate(numbers[5]),
+        .icon_y = @truncate(numbers[6]),
+        .icon_mask = @bitCast(numbers[7]),
+        // Very old programs do not send it
+        .window_group = if (numbers.len > 8) @bitCast(numbers[8]) else c.None,
+    };
+    return hints;
+}
+
+export fn wSetHints(window: c.Window, hints: *c.XWMHints) void {
+    _ = c.XSetWMHints(c.dpy, window, hints);
+}
+
+/// WM_NORMAL_HINTS. `old` tells if they are from before the ICCCM, with other rules
+/// for the position and the size.
+export fn PropGetNormalHints(window: c.Window, hints: *c.XSizeHints, old: *c_int) c.Bool {
+    const numbers = readNumbers(window, c.XA_WM_NORMAL_HINTS, c.XA_WM_SIZE_HINTS, 15, false) orelse return c.False;
+    defer gpa.free(numbers);
+    const complete = numbers.len >= 18;
+    var known: c_long = c.USPosition | c.USSize | c.PPosition | c.PSize | c.PMinSize | c.PMaxSize | c.PResizeInc | c.PAspect;
+    if (complete) known |= c.PBaseSize | c.PWinGravity;
+    hints.flags = numbers[0] & known;
+    hints.x = @truncate(numbers[1]);
+    hints.y = @truncate(numbers[2]);
+    hints.width = @truncate(numbers[3]);
+    hints.height = @truncate(numbers[4]);
+    hints.min_width = @truncate(numbers[5]);
+    hints.min_height = @truncate(numbers[6]);
+    hints.max_width = @truncate(numbers[7]);
+    hints.max_height = @truncate(numbers[8]);
+    hints.width_inc = @truncate(numbers[9]);
+    hints.height_inc = @truncate(numbers[10]);
+    hints.min_aspect.x = @truncate(numbers[11]);
+    hints.min_aspect.y = @truncate(numbers[12]);
+    hints.max_aspect.x = @truncate(numbers[13]);
+    hints.max_aspect.y = @truncate(numbers[14]);
+    if (complete) {
+        hints.base_width = @truncate(numbers[15]);
+        hints.base_height = @truncate(numbers[16]);
+        hints.win_gravity = @truncate(numbers[17]);
+    }
+    old.* = @intFromBool(!complete);
+    return c.True;
+}
+
+/// False if there is none.
+export fn wGetTransientFor(window: c.Window, owner: *c.Window) c.Bool {
+    owner.* = readWindow(window, c.XA_WM_TRANSIENT_FOR) orelse return c.False;
+    return c.True;
+}
+
+export fn PropGetClientLeader(window: c.Window) c.Window {
+    return readWindow(window, c.w_global.atom.wm.client_leader) orelse c.None;
+}
+
+fn readWindow(window: c.Window, name: c.Atom) ?c.Window {
+    const numbers = readNumbers(window, name, c.XA_WINDOW, 1, false) orelse return null;
+    defer gpa.free(numbers);
+    return @bitCast(numbers[0]);
+}
+
+export fn PropGetProtocols(window: c.Window, protocols: *c.WProtocols) void {
+    protocols.* = std.mem.zeroes(c.WProtocols);
+    const numbers = readNumbers(window, c.w_global.atom.wm.protocols, c.XA_ATOM, 0, false) orelse return;
+    defer gpa.free(numbers);
+    const atoms = &c.w_global.atom;
+    for (numbers) |number| {
+        const protocol: c.Atom = @bitCast(number);
+        if (protocol == atoms.wm.take_focus) {
+            protocols.TAKE_FOCUS = true;
+        } else if (protocol == atoms.wm.delete_window) {
+            protocols.DELETE_WINDOW = true;
+        } else if (protocol == atoms.wm.save_yourself) {
+            protocols.SAVE_YOURSELF = true;
+        } else if (protocol == atoms.gnustep.wm_miniaturize_window) {
+            protocols.MINIATURIZE_WINDOW = true;
+        }
+    }
+}
+
+export fn PropGetGNUstepWMAttr(window: c.Window, result: *[*c]c.GNUstepWMAttributes) c.Bool {
+    const name = c.w_global.atom.gnustep.wm_attr;
+    const numbers = readNumbers(window, name, name, 9, false) orelse return c.False;
+    defer gpa.free(numbers);
+    const attributes = gpa.create(c.GNUstepWMAttributes) catch common.oom();
+    attributes.* = .{
+        .flags = bits(numbers[0]),
+        .window_style = bits(numbers[1]),
+        .window_level = bits(numbers[2]),
+        .reserved = bits(numbers[3]),
+        .miniaturize_pixmap = @bitCast(numbers[4]),
+        .close_pixmap = @bitCast(numbers[5]),
+        .miniaturize_mask = @bitCast(numbers[6]),
+        .close_mask = @bitCast(numbers[7]),
+        .extra_flags = bits(numbers[8]),
+    };
+    result.* = attributes;
+    return c.True;
+}
+
+fn bits(number: c_long) c.CARD32 {
+    return @truncate(@as(c_ulong, @bitCast(number)));
+}
+
+/// WM_STATE, or -1.
+export fn PropGetWindowState(window: c.Window) c_int {
+    const name = c.w_global.atom.wm.state;
+    const numbers = readNumbers(window, name, name, 1, false) orelse return -1;
+    defer gpa.free(numbers);
+    return @truncate(numbers[0]);
+}
+
+/// What we understand, for programs that ask.
+export fn PropSetWMakerProtocols(root: c.Window) void {
+    const atoms = &c.w_global.atom.wmaker;
+    const protocols = [_]c.Atom{ atoms.menu, atoms.wm_function, atoms.noticeboard };
+    wSetNumbers(root, atoms.wm_protocols, c.XA_ATOM, &protocols, protocols.len);
+}
+
+export fn PropCleanUp(root: c.Window) void {
+    wDeleteProperty(root, c.w_global.atom.wmaker.wm_protocols);
+    wDeleteProperty(root, c.w_global.atom.wmaker.noticeboard);
+    wDeleteProperty(root, c.XA_WM_ICON_SIZE);
+}
+
+/// The background of an icon, for programs that draw their own: the width and the
+/// height with 16 bits each, the high byte first, and then R, G, B and A.
+export fn PropSetIconTileHint(screen: *const c.WScreen, image: *const c.RImage) void {
+    if (screen.info_window == c.None) return;
+    const width: usize = @intCast(image.width);
+    const height: usize = @intCast(image.height);
+    const data = gpa.alloc(u8, 4 + width * height * 4) catch common.oom();
+    defer gpa.free(data);
+    std.mem.writeInt(u16, data[0..2], @truncate(width), .big);
+    std.mem.writeInt(u16, data[2..4], @truncate(height), .big);
+    const pixels = data[4..];
+    if (image.format == c.RRGBAFormat) {
+        @memcpy(pixels, image.data[0..pixels.len]);
+    } else {
+        for (0..width * height) |i| {
+            pixels[i * 4 ..][0..3].* = image.data[i * 3 ..][0..3].*;
+            pixels[i * 4 + 3] = 255;
+        }
+    }
+    wSetText(screen.info_window, c.w_global.atom.wmaker.icon_tile, wAtom("_RGBA_IMAGE"), data.ptr, cast(c_int, data.len));
+}

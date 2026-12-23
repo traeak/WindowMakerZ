@@ -18,15 +18,6 @@
  *  with this program; if not, see <https://www.gnu.org/licenses/>.
  */
 
-/*
- * TODO
- * ----
- *
- * This file needs to be checked for all calls to XGetWindowProperty() and
- * proper checks need to be made on the returned values. Only checking for
- * return to be Success is not enough. -Dan
- */
-
 #include "wconfig.h"
 
 #include <X11/Xlib.h>
@@ -247,9 +238,7 @@ static void setSupportedHints(WScreen *scr)
 {
 	Atom atom[wlengthof(atomNames)];
 	int i = 0;
-	long pid = 0;
 	char wm_name[64] = "";
-	XClassHint *class_hint;
 
 	/* set supported hints list */
 	/* XXX: extend this !!! */
@@ -323,33 +312,22 @@ static void setSupportedHints(WScreen *scr)
 	atom[i++] = net_wm_name;
 	atom[i++] = net_wm_icon_name;
 
-	XChangeProperty(dpy, scr->root_win, net_supported, XA_ATOM, 32, PropModeReplace, (unsigned char *)atom, i);
+	wSetNumbers(scr->root_win, net_supported, XA_ATOM, atom, i);
 
 	/* set supporting wm hint */
-	XChangeProperty(dpy, scr->root_win, net_supporting_wm_check, XA_WINDOW, 32,
-			PropModeReplace, (unsigned char *)&scr->info_window, 1);
+	wSetNumber(scr->root_win, net_supporting_wm_check, XA_WINDOW, scr->info_window);
 
-	XChangeProperty(dpy, scr->info_window, net_supporting_wm_check, XA_WINDOW,
-			32, PropModeReplace, (unsigned char *)&scr->info_window, 1);
+	wSetNumber(scr->info_window, net_supporting_wm_check, XA_WINDOW, scr->info_window);
 
 	/* set _NET_WM_NAME on supporting window */
 	snprintf(wm_name, sizeof(wm_name), "WindowMaker %s", VERSION);
-	XChangeProperty(dpy, scr->info_window, net_wm_name, utf8_string, 8,
-					PropModeReplace, (unsigned char *)wm_name, strlen(wm_name));
+	wSetText(scr->info_window, net_wm_name, utf8_string, wm_name, strlen(wm_name));
 
 	/* set _NET_WM_PID on supporting window */
-	pid = getpid();
-	XChangeProperty(dpy, scr->info_window, net_wm_pid, XA_CARDINAL, 32,
-					PropModeReplace, (unsigned char *)&pid, 1);
+	wSetNumber(scr->info_window, net_wm_pid, XA_CARDINAL, getpid());
 
 	/* set WM_CLASS on supporting window */
-	class_hint = XAllocClassHint();
-	if (class_hint) {
-			class_hint->res_name = "wmaker";
-			class_hint->res_class = "WindowMaker";
-			XSetClassHint(dpy, scr->info_window, class_hint);
-			XFree(class_hint);
-	}
+	wSetClass(scr->info_window, "wmaker", "WindowMaker");
 }
 
 void wNETWMUpdateDesktop(WScreen *scr)
@@ -370,41 +348,21 @@ void wNETWMUpdateDesktop(WScreen *scr)
 		views[2 * i + 1] = 0;
 	}
 
-	XChangeProperty(dpy, scr->root_win, net_desktop_geometry, XA_CARDINAL, 32,
-			PropModeReplace, (unsigned char *)sizes, 2);
+	wSetNumbers(scr->root_win, net_desktop_geometry, XA_CARDINAL, sizes, 2);
 
-	XChangeProperty(dpy, scr->root_win, net_desktop_viewport, XA_CARDINAL, 32,
-			PropModeReplace, (unsigned char *)views, count);
+	wSetNumbers(scr->root_win, net_desktop_viewport, XA_CARDINAL, views, count);
 
 	wfree(views);
 }
 
-/* The numbers, atoms or windows of a property, if it has the right type and at
- * least `min` of them, or NULL. Free them with XFree(). `count` may be NULL. */
-static long *getNumbers(Window window, Atom property, Atom type, int min, int *count)
-{
-	int have;
-	long *data;
-
-	data = (long *)PropGetCheckProperty(window, property, type, 32, 0, &have);
-	if (data && have < min) {
-		XFree(data);
-		return NULL;
-	}
-	if (data && count)
-		*count = have;
-	return data;
-}
-
 int wNETWMGetCurrentDesktopFromHint(WScreen *scr)
 {
-	int count;
-	unsigned char *prop;
+	long *prop;
 
-	prop = PropGetCheckProperty(scr->root_win, net_current_desktop, XA_CARDINAL, 0, 1, &count);
+	prop = wGetNumbers(scr->root_win, net_current_desktop, XA_CARDINAL, 1, NULL);
 	if (prop) {
-		int desktop = *(long *)prop;
-		XFree(prop);
+		int desktop = *prop;
+		wfree(prop);
 		return desktop;
 	}
 	return -1;
@@ -540,25 +498,17 @@ static RImage *findBestIcon(unsigned long *data, unsigned long items)
 RImage *get_window_image_from_x11(Window window)
 {
 	RImage *image;
-	Atom type;
-	int format;
-	unsigned long items, rest;
-	unsigned long *property;
+	int items;
+	long *property;
 
 	/* Get the icon from X11 Window */
-	if (XGetWindowProperty(dpy, window, net_wm_icon, 0L, LONG_MAX,
-			       False, XA_CARDINAL, &type, &format, &items, &rest,
-			       (unsigned char **)&property) != Success || !property)
+	property = wGetNumbers(window, net_wm_icon, XA_CARDINAL, 2, &items);
+	if (!property)
 		return NULL;
-
-	if (type != XA_CARDINAL || format != 32 || items < 2) {
-		XFree(property);
-		return NULL;
-	}
 
 	/* Find the best icon */
-	image = findBestIcon(property, items);
-	XFree(property);
+	image = findBestIcon((unsigned long *)property, items);
+	wfree(property);
 	if (!image)
 		return NULL;
 
@@ -590,30 +540,20 @@ static void updateIconImage(WWindow *wwin)
 
 static void updateWindowOpacity(WWindow *wwin)
 {
-	Atom type;
-	int format;
-	unsigned long items, rest;
-	unsigned long *property;
+	long *opacity;
 
 	if (!wwin->frame)
 		return;
 
 	/* We don't care about this ourselves, but other programs need us to copy
 	 * this to the frame window. */
-	if (XGetWindowProperty(dpy, wwin->client_win, net_wm_window_opacity, 0L, 1L,
-				False, XA_CARDINAL, &type, &format, &items, &rest,
-				(unsigned char **)&property) != Success)
-		return;
-
-	if (type == None) {
-		XDeleteProperty(dpy, wwin->frame->core->window, net_wm_window_opacity);
-	} else if (type == XA_CARDINAL && format == 32 && items == 1 && property) {
-		XChangeProperty(dpy, wwin->frame->core->window, net_wm_window_opacity,
-				XA_CARDINAL, 32, PropModeReplace, (unsigned char *)property, 1L);
+	opacity = wGetNumbers(wwin->client_win, net_wm_window_opacity, XA_CARDINAL, 1, NULL);
+	if (opacity) {
+		wSetNumber(wwin->frame->core->window, net_wm_window_opacity, XA_CARDINAL, opacity[0]);
+		wfree(opacity);
+	} else {
+		wDeleteProperty(wwin->frame->core->window, net_wm_window_opacity);
 	}
-
-	if (property)
-		XFree(property);
 }
 
 static void updateShowDesktop(WScreen *scr, Bool show)
@@ -621,8 +561,7 @@ static void updateShowDesktop(WScreen *scr, Bool show)
 	long foo;
 
 	foo = (show == True);
-	XChangeProperty(dpy, scr->root_win, net_showing_desktop, XA_CARDINAL, 32,
-			PropModeReplace, (unsigned char *)&foo, 1);
+	wSetNumber(scr->root_win, net_showing_desktop, XA_CARDINAL, foo);
 }
 
 static void wNETWMShowingDesktop(WScreen *scr, Bool show)
@@ -674,23 +613,17 @@ void wNETWMInitStuff(WScreen *scr)
 	wmessage("wNETWMInitStuff");
 #endif
 
-#ifdef HAVE_XINTERNATOMS
 	{
 		Atom atoms[wlengthof(atomNames)];
-		char *names[wlengthof(atomNames)];
+		const char *names[wlengthof(atomNames)];
 
 		for (i = 0; i < wlengthof(atomNames); ++i)
 			names[i] = atomNames[i].name;
 
-		XInternAtoms(dpy, &names[0], wlengthof(atomNames), False, atoms);
+		wAtoms(names, wlengthof(atomNames), atoms);
 		for (i = 0; i < wlengthof(atomNames); ++i)
 			*atomNames[i].atom = atoms[i];
-
 	}
-#else
-	for (i = 0; i < wlengthof(atomNames); i++)
-		*atomNames[i].atom = XInternAtom(dpy, atomNames[i].name, False);
-#endif
 
 	data = wmalloc(sizeof(NetData));
 	data->scr = scr;
@@ -728,7 +661,7 @@ void wNETWMCleanup(WScreen *scr)
 	int i;
 
 	for (i = 0; i < wlengthof(atomNames); i++)
-		XDeleteProperty(dpy, scr->root_win, *atomNames[i].atom);
+		wDeleteProperty(scr->root_win, *atomNames[i].atom);
 }
 
 void wNETWMUpdateActions(WWindow *wwin, Bool del)
@@ -737,7 +670,7 @@ void wNETWMUpdateActions(WWindow *wwin, Bool del)
 	int i = 0;
 
 	if (del) {
-		XDeleteProperty(dpy, wwin->client_win, net_wm_allowed_actions);
+		wDeleteProperty(wwin->client_win, net_wm_allowed_actions);
 		return;
 	}
 
@@ -773,8 +706,7 @@ void wNETWMUpdateActions(WWindow *wwin, Bool del)
 	if (!WFLAGP(wwin, no_closable))
 		action[i++] = net_wm_action_close;
 
-	XChangeProperty(dpy, wwin->client_win, net_wm_allowed_actions,
-			XA_ATOM, 32, PropModeReplace, (unsigned char *)action, i);
+	wSetNumbers(wwin->client_win, net_wm_allowed_actions, XA_ATOM, action, i);
 }
 
 void wNETWMUpdateWorkarea(WScreen *scr)
@@ -837,8 +769,7 @@ void wNETWMUpdateWorkarea(WScreen *scr)
 			property_value[4 * i + 3] = total_usable.y2 - total_usable.y1;
 		}
 
-		XChangeProperty(dpy, scr->root_win, net_workarea, XA_CARDINAL, 32, PropModeReplace,
-		                (unsigned char *) property_value, nb_workspace * 4);
+		wSetNumbers(scr->root_win, net_workarea, XA_CARDINAL, property_value, nb_workspace * 4);
 	}
 }
 
@@ -939,8 +870,7 @@ static void updateClientList(WScreen *scr)
 		windows[count++] = wwin->client_win;
 		wwin = wwin->prev;
 	}
-	XChangeProperty(dpy, scr->root_win, net_client_list, XA_WINDOW, 32,
-			PropModeReplace, (unsigned char *)windows, count);
+	wSetNumbers(scr->root_win, net_client_list, XA_WINDOW, windows, count);
 
 	wfree(windows);
 	XFlush(dpy);
@@ -976,8 +906,7 @@ static void updateClientListStacking(WScreen *scr, WWindow *wwin_excl)
 		client_list_reverse[i] = w;
 	}
 
-	XChangeProperty(dpy, scr->root_win, net_client_list_stacking, XA_WINDOW, 32,
-			PropModeReplace, (unsigned char *)client_list_reverse, client_count);
+	wSetNumbers(scr->root_win, net_client_list_stacking, XA_WINDOW, client_list_reverse, client_count);
 
 	wfree(client_list);
 	wfree(client_list_reverse);
@@ -991,8 +920,7 @@ static void updateWorkspaceCount(WScreen *scr)
 
 	count = scr->workspace_count;
 
-	XChangeProperty(dpy, scr->root_win, net_number_of_desktops, XA_CARDINAL,
-			32, PropModeReplace, (unsigned char *)&count, 1);
+	wSetNumber(scr->root_win, net_number_of_desktops, XA_CARDINAL, count);
 }
 
 static void updateCurrentWorkspace(WScreen *scr)
@@ -1001,8 +929,7 @@ static void updateCurrentWorkspace(WScreen *scr)
 
 	count = scr->current_workspace;
 
-	XChangeProperty(dpy, scr->root_win, net_current_desktop, XA_CARDINAL, 32,
-			PropModeReplace, (unsigned char *)&count, 1);
+	wSetNumber(scr->root_win, net_current_desktop, XA_CARDINAL, count);
 }
 
 static void updateWorkspaceNames(WScreen *scr)
@@ -1019,8 +946,7 @@ static void updateWorkspaceNames(WScreen *scr)
 	for (i = 0; i < scr->workspace_count; i++)
 		pos = stpcpy(pos, scr->workspaces[i]->name) + 1;
 
-	XChangeProperty(dpy, scr->root_win, net_desktop_names, utf8_string, 8,
-			PropModeReplace, (unsigned char *)names, len);
+	wSetText(scr->root_win, net_desktop_names, utf8_string, names, len);
 	wfree(names);
 }
 
@@ -1033,8 +959,7 @@ static void updateFocusHint(WScreen *scr)
 	else
 		window = scr->focused_window->client_win;
 
-	XChangeProperty(dpy, scr->root_win, net_active_window, XA_WINDOW, 32,
-			PropModeReplace, (unsigned char *)&window, 1);
+	wSetNumber(scr->root_win, net_active_window, XA_WINDOW, window);
 }
 
 static void updateWorkspaceHint(WWindow *wwin, Bool fake, Bool del)
@@ -1042,20 +967,19 @@ static void updateWorkspaceHint(WWindow *wwin, Bool fake, Bool del)
 	long l;
 
 	if (del) {
-		XDeleteProperty(dpy, wwin->client_win, net_wm_desktop);
+		wDeleteProperty(wwin->client_win, net_wm_desktop);
 	} else {
 		l = ((fake || IS_OMNIPRESENT(wwin)) ? -1 : wwin->frame->workspace);
-		XChangeProperty(dpy, wwin->client_win, net_wm_desktop, XA_CARDINAL,
-				32, PropModeReplace, (unsigned char *)&l, 1);
+		wSetNumber(wwin->client_win, net_wm_desktop, XA_CARDINAL, l);
 	}
 }
 
 static void updateStateHint(WWindow *wwin, Bool changedWorkspace, Bool del)
 {				/* changeable */
 	if (del) {
-		XDeleteProperty(dpy, wwin->client_win, net_wm_state);
+		wDeleteProperty(wwin->client_win, net_wm_state);
 #ifdef USE_XINERAMA
-		XDeleteProperty(dpy, wwin->client_win, net_wm_fullscreen_monitors);
+		wDeleteProperty(wwin->client_win, net_wm_fullscreen_monitors);
 #endif
 	} else {
 		Atom state[15];	/* nr of defined state atoms */
@@ -1095,8 +1019,7 @@ static void updateStateHint(WWindow *wwin, Bool changedWorkspace, Bool del)
 		if (wwin->flags.focused)
 			state[i++] = net_wm_state_focused; 
 
-		XChangeProperty(dpy, wwin->client_win, net_wm_state, XA_ATOM, 32,
-				PropModeReplace, (unsigned char *)state, i);
+		wSetNumbers(wwin->client_win, net_wm_state, XA_ATOM, state, i);
 
 #ifdef USE_XINERAMA
 		if (wwin->flags.fullscreen && (wwin->flags.fullscreen_monitors[0] != -1)) {
@@ -1107,8 +1030,7 @@ static void updateStateHint(WWindow *wwin, Bool changedWorkspace, Bool del)
 			data[2] = wwin->flags.fullscreen_monitors[2];
 			data[3] = wwin->flags.fullscreen_monitors[3];
 
-			XChangeProperty(dpy, wwin->client_win, net_wm_fullscreen_monitors, XA_CARDINAL, 32,
-				PropModeReplace, (unsigned char *)data, 4);
+			wSetNumbers(wwin->client_win, net_wm_fullscreen_monitors, XA_CARDINAL, data, 4);
 		}
 #endif
 	}
@@ -1122,9 +1044,9 @@ static Bool updateStrut(WScreen *scr, Window w, Bool adding)
 	if (adding) {
 		long *data;
 
-		data = getNumbers(w, net_wm_strut, XA_CARDINAL, 4, NULL);
+		data = wGetNumbers(w, net_wm_strut, XA_CARDINAL, 4, NULL);
 		if (!data)
-			data = getNumbers(w, net_wm_strut_partial, XA_CARDINAL, 4, NULL);
+			data = wGetNumbers(w, net_wm_strut_partial, XA_CARDINAL, 4, NULL);
 		if (data) {
 
 			/* XXX: This is strictly incorrect in the case of net_wm_strut_partial...
@@ -1145,7 +1067,7 @@ static Bool updateStrut(WScreen *scr, Window w, Bool adding)
 			area->next = scr->netdata->strut;
 			scr->netdata->strut = area;
 
-			XFree(data);
+			wfree(data);
 			hasState = True;
 		}
 	} else {
@@ -1498,10 +1420,10 @@ static void updateWindowType(WWindow *wwin)
 	int layer = INT_MIN; //illegal level
 	long *data;
 
-	data = getNumbers(wwin->client_win, net_wm_window_type, XA_ATOM, 1, NULL);
+	data = wGetNumbers(wwin->client_win, net_wm_window_type, XA_ATOM, 1, NULL);
 	if (data) {
 		handleWindowType(wwin, data[0], &layer);
-		XFree(data);
+		wfree(data);
 	}
 
 	if (wwin->frame != NULL) {
@@ -1518,10 +1440,10 @@ void wNETWMCheckClientHints(WWindow *wwin, int *layer, int *workspace)
 	int count, i;
 	long *data;
 
-	data = getNumbers(wwin->client_win, net_wm_desktop, XA_CARDINAL, 1, NULL);
+	data = wGetNumbers(wwin->client_win, net_wm_desktop, XA_CARDINAL, 1, NULL);
 	if (data) {
 		long desktop = *data;
-		XFree(data);
+		wfree(data);
 
 		if (desktop == -1)
 			wwin->client_flags.omnipresent = 1;
@@ -1529,21 +1451,21 @@ void wNETWMCheckClientHints(WWindow *wwin, int *layer, int *workspace)
 			*workspace = desktop;
 	}
 
-	data = getNumbers(wwin->client_win, net_wm_state, XA_ATOM, 1, &count);
+	data = wGetNumbers(wwin->client_win, net_wm_state, XA_ATOM, 1, &count);
 	if (data) {
 		for (i = 0; i < count; ++i)
 			doStateAtom(wwin, data[i], _NET_WM_STATE_ADD, True);
 
-		XFree(data);
+		wfree(data);
 	}
 
-	data = getNumbers(wwin->client_win, net_wm_window_type, XA_ATOM, 1, &count);
+	data = wGetNumbers(wwin->client_win, net_wm_window_type, XA_ATOM, 1, &count);
 	if (data) {
 		for (i = 0; i < count; ++i) {
 			if (handleWindowType(wwin, data[i], layer))
 				break;
 		}
-		XFree(data);
+		wfree(data);
 	}
 
 	wNETWMUpdateActions(wwin, False);
@@ -1559,18 +1481,18 @@ static Bool updateNetIconInfo(WWindow *wwin)
 	Bool hasState = False;
 	Bool old_state = wwin->flags.net_handle_icon;
 
-	data = getNumbers(wwin->client_win, net_wm_handled_icons, XA_CARDINAL, 1, NULL);
+	data = wGetNumbers(wwin->client_win, net_wm_handled_icons, XA_CARDINAL, 1, NULL);
 	if (data) {
 		long handled = *data;
 		wwin->flags.net_handle_icon = (handled != 0);
-		XFree(data);
+		wfree(data);
 		hasState = True;
 
 	} else {
 		wwin->flags.net_handle_icon = False;
 	}
 
-	data = getNumbers(wwin->client_win, net_wm_icon_geometry, XA_CARDINAL, 4, NULL);
+	data = wGetNumbers(wwin->client_win, net_wm_icon_geometry, XA_CARDINAL, 4, NULL);
 	if (data) {
 
 #ifdef NETWM_PROPER
@@ -1585,7 +1507,7 @@ static Bool updateNetIconInfo(WWindow *wwin)
 			wwin->icon_h = data[3];
 		}
 
-		XFree(data);
+		wfree(data);
 		hasState = True;
 
 	} else {
@@ -1632,15 +1554,15 @@ static void handleDesktopNames(WScreen *scr)
 	char *names, *name;
 	int size, i;
 
-	names = (char *)PropGetCheckProperty(scr->root_win, net_desktop_names, utf8_string, 8, 0, &size);
+	names = wGetText(scr->root_win, net_desktop_names, utf8_string, &size);
 	if (!names)
 		return;
 
-	/* Each of them ends with a null byte, but the last one may lack it. Xlib adds one. */
+	/* Each of them ends with a null byte, but the last one may lack it. wGetText() adds one. */
 	for (i = 0, name = names; i < scr->workspace_count && name < names + size; i++, name += strlen(name) + 1)
 		wWorkspaceRename(scr, i, name);
 
-	XFree(names);
+	wfree(names);
 }
 
 Bool wNETWMProcessClientMessage(XClientMessageEvent *event)
@@ -1896,10 +1818,10 @@ int wNETWMGetPidForWindow(Window window)
 	long *data;
 	int pid;
 
-	data = getNumbers(window, net_wm_pid, XA_CARDINAL, 1, NULL);
+	data = wGetNumbers(window, net_wm_pid, XA_CARDINAL, 1, NULL);
 	if (data) {
 		pid = *data;
-		XFree(data);
+		wfree(data);
 	} else {
 		pid = 0;
 	}
@@ -1909,36 +1831,12 @@ int wNETWMGetPidForWindow(Window window)
 
 char *wNETWMGetWindowName(Window window)
 {
-	char *name;
-	char *ret;
-	int size;
-
-	name = (char *)PropGetCheckProperty(window, net_wm_name, utf8_string, 0, 0, &size);
-	if (name) {
-		ret = wstrndup(name, size);
-		XFree(name);
-	} else {
-		ret = NULL;
-	}
-
-	return ret;
+	return wGetText(window, net_wm_name, utf8_string, NULL);
 }
 
 char *wNETWMGetIconName(Window window)
 {
-	char *name;
-	char *ret;
-	int size;
-
-	name = (char *)PropGetCheckProperty(window, net_wm_icon_name, utf8_string, 0, 0, &size);
-	if (name) {
-		ret = wstrndup(name, size);
-		XFree(name);
-	} else {
-		ret = NULL;
-	}
-
-	return ret;
+	return wGetText(window, net_wm_icon_name, utf8_string, NULL);
 }
 
 static void observer(void *self, WMNotification *notif)
@@ -2029,10 +1927,10 @@ void wNETFrameExtents(WWindow *wwin)
 		extents[3] += wwin->screen_ptr->frame_border_width;
 	}
 
-	XChangeProperty(dpy, wwin->client_win, net_frame_extents, XA_CARDINAL, 32, PropModeReplace, (unsigned char *) extents, 4);
+	wSetNumbers(wwin->client_win, net_frame_extents, XA_CARDINAL, extents, 4);
 }
 
 void wNETCleanupFrameExtents(WWindow *wwin)
 {
-	XDeleteProperty(dpy, wwin->client_win, net_frame_extents);
+	wDeleteProperty(wwin->client_win, net_frame_extents);
 }

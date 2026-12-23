@@ -511,7 +511,6 @@ const wmaker_sources = [_][]const u8{
     "moveres.c",
     "pixmap.c",
     "placement.c",
-    "properties.c",
     "randr.c",
     "resources.c",
     "rootmenu.c",

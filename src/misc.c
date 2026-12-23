@@ -44,6 +44,7 @@
 #include "misc.h"
 #include "WindowMaker.h"
 #include "input.h"
+#include "properties.h"
 #include "GNUstep.h"
 #include "screen.h"
 #include "wcore.h"
@@ -61,68 +62,6 @@
 
 /**** Local prototypes *****/
 static void UnescapeWM_CLASS(const char *str, char **name, char **class);
-
-/* XFetchName Wrapper */
-Bool wFetchName(Display *dpy, Window win, char **winname)
-{
-	XTextProperty text_prop;
-	char **list;
-	int num;
-
-	if (XGetWMName(dpy, win, &text_prop)) {
-		if (text_prop.value && text_prop.nitems > 0) {
-			if (text_prop.encoding == XA_STRING) {
-				*winname = wstrdup((char *)text_prop.value);
-				XFree(text_prop.value);
-			} else {
-				text_prop.nitems = strlen((char *)text_prop.value);
-				if (XmbTextPropertyToTextList(dpy, &text_prop, &list, &num) >=
-				    Success && num > 0 && *list) {
-					XFree(text_prop.value);
-					*winname = wstrdup(*list);
-					XFreeStringList(list);
-				} else {
-					*winname = wstrdup((char *)text_prop.value);
-					XFree(text_prop.value);
-				}
-			}
-		} else {
-			/* the title is set, but it was set to none */
-			*winname = wstrdup("");
-		}
-		return True;
-	} else {
-		/* the hint is probably not set */
-		*winname = NULL;
-
-		return False;
-	}
-}
-
-/* XGetIconName Wrapper */
-Bool wGetIconName(Display *dpy, Window win, char **iconname)
-{
-	XTextProperty text_prop;
-	char **list;
-	int num;
-
-	if (XGetWMIconName(dpy, win, &text_prop) != 0 && text_prop.value && text_prop.nitems > 0) {
-		if (text_prop.encoding == XA_STRING)
-			*iconname = (char *)text_prop.value;
-		else {
-			text_prop.nitems = strlen((char *)text_prop.value);
-			if (XmbTextPropertyToTextList(dpy, &text_prop, &list, &num) >= Success && num > 0 && *list) {
-				XFree(text_prop.value);
-				*iconname = wstrdup(*list);
-				XFreeStringList(list);
-			} else
-				*iconname = (char *)text_prop.value;
-		}
-		return True;
-	}
-	*iconname = NULL;
-	return False;
-}
 
 int WMStrEqual(const char *x, const char *y)
 {
@@ -1229,7 +1168,7 @@ static char *getCommandForWindow(Window win, int elements)
 	char **argv, *command = NULL;
 	int argc;
 
-	if (XGetCommand(dpy, win, &argv, &argc)) {
+	if (wGetCommand(win, &argv, &argc)) {
 		if (argc > 0 && argv != NULL) {
 			if (elements == 0)
 				elements = argc;

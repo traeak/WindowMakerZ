@@ -62,12 +62,10 @@ void wClientSetState(WWindow * wwin, int state, Window icon_win)
 
 	wwin->state = state;
 
-	data[0] = (unsigned long)state;
-	data[1] = (unsigned long)icon_win;
+	data[0] = state;
+	data[1] = icon_win;
 
-	XChangeProperty(dpy, wwin->client_win, w_global.atom.wm.state,
-			w_global.atom.wm.state, 32, PropModeReplace,
-			(unsigned char *)data, 2);
+	wSetNumbers(wwin->client_win, w_global.atom.wm.state, w_global.atom.wm.state, data, 2);
 }
 
 void wClientGetGravityOffsets(WWindow * wwin, int *ofs_x, int *ofs_y)
@@ -230,19 +228,16 @@ void wClientCheckProperty(WWindow * wwin, XPropertyEvent * event)
 	XWindowAttributes attribs;
 	XWMHints *new_hints;
 	int i, g1, g2;
-	char *tmp = NULL;
+	char *tmp;
 
 	switch (event->atom) {
 	case XA_WM_NAME:
 		if (!wwin->flags.net_has_title) {
 			/* window title was changed */
-			if (!wFetchName(dpy, wwin->client_win, &tmp)) {
-				wWindowUpdateName(wwin, NULL);
-			} else {
-				wWindowUpdateName(wwin, tmp);
-			}
+			tmp = wGetName(wwin->client_win);
+			wWindowUpdateName(wwin, tmp);
 			if (tmp)
-				XFree(tmp);
+				wfree(tmp);
 		}
 		break;
 
@@ -274,7 +269,7 @@ void wClientCheckProperty(WWindow * wwin, XPropertyEvent * event)
 	case XA_WM_HINTS:
 		/* WM_HINTS */
 
-		new_hints = XGetWMHints(dpy, wwin->client_win);
+		new_hints = wGetHints(wwin->client_win);
 
 		/* group leader update
 		 *
@@ -343,7 +338,7 @@ void wClientCheckProperty(WWindow * wwin, XPropertyEvent * event)
 		}
 
 		if (wwin->wm_hints)
-			XFree(wwin->wm_hints);
+			wfree(wwin->wm_hints);
 
 		wwin->wm_hints = new_hints;
 
@@ -431,7 +426,7 @@ void wClientCheckProperty(WWindow * wwin, XPropertyEvent * event)
 			Window new_owner;
 			WWindow *owner;
 
-			if (!XGetTransientForHint(dpy, wwin->client_win, &new_owner)) {
+			if (!wGetTransientFor(wwin->client_win, &new_owner)) {
 				new_owner = None;
 			} else {
 				if (new_owner == 0 || new_owner == wwin->client_win) {
@@ -579,7 +574,7 @@ wClientGetNormalHints(WWindow * wwin, XWindowAttributes * wattribs, Bool geometr
 
 	/* find a position for the window */
 	if (!wwin->normal_hints)
-		wwin->normal_hints = XAllocSizeHints();
+		wwin->normal_hints = wmalloc(sizeof(XSizeHints));
 
 	if (!PropGetNormalHints(wwin->client_win, wwin->normal_hints, &pre_icccm)) {
 		wwin->normal_hints->flags = 0;
@@ -666,17 +661,11 @@ wClientGetNormalHints(WWindow * wwin, XWindowAttributes * wattribs, Bool geometr
 void GetColormapWindows(WWindow * wwin)
 {
 #ifndef NO_CRASHES
-	if (wwin->cmap_windows) {
-		XFree(wwin->cmap_windows);
-	}
+	if (wwin->cmap_windows)
+		wfree(wwin->cmap_windows);
 
-	wwin->cmap_windows = NULL;
 	wwin->cmap_window_no = 0;
-
-	if (!XGetWMColormapWindows(dpy, wwin->client_win, &(wwin->cmap_windows), &(wwin->cmap_window_no))
-	    || !wwin->cmap_windows) {
-		wwin->cmap_window_no = 0;
-		wwin->cmap_windows = NULL;
-	}
+	wwin->cmap_windows = (Window *)wGetNumbers(wwin->client_win, w_global.atom.wm.colormap_windows,
+						   XA_WINDOW, 0, &wwin->cmap_window_no);
 #endif
 }

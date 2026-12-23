@@ -34,6 +34,7 @@
 #include "actions.h"
 #include "appmenu.h"
 #include "client.h"
+#include "properties.h"
 #include "framewin.h"
 
 
@@ -185,19 +186,16 @@ static WMenu *parseMenuCommand(WScreen * scr, Window win, char **slist, int coun
 
 WMenu *wAppMenuGet(WScreen * scr, Window window)
 {
-	XTextProperty text_prop;
 	int count, i;
 	char **slist;
 	WMenu *menu;
 
-	if (!XGetTextProperty(dpy, window, &text_prop, w_global.atom.wmaker.menu)) {
+	if (!wGetStrings(window, w_global.atom.wmaker.menu, &slist, &count))
+		return NULL;
+	if (count < 1) {
+		XFreeStringList(slist);
 		return NULL;
 	}
-	if (!XTextPropertyToStringList(&text_prop, &slist, &count) || count < 1) {
-		XFree(text_prop.value);
-		return NULL;
-	}
-	XFree(text_prop.value);
 	if (strcmp(slist[0], "WMMenu 0") != 0) {
 		wwarning(_("appmenu: unknown version of WMMenu in window %lx: %s"), window, slist[0]);
 		XFreeStringList(slist);

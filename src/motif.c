@@ -160,14 +160,13 @@ static void setupMWMHints(WWindow *wwin, MWMHints *mwm_hints)
 
 static int getMWMHints(Window window, MWMHints *mwmhints)
 {
-	unsigned long *data;
+	long *data;
 	int count;
 
 	if (!_XA_MOTIF_WM_HINTS)
-		_XA_MOTIF_WM_HINTS = XInternAtom(dpy, "_MOTIF_WM_HINTS", False);
+		_XA_MOTIF_WM_HINTS = wAtom("_MOTIF_WM_HINTS");
 
-	data = (unsigned long *)PropGetCheckProperty(window, _XA_MOTIF_WM_HINTS,
-						     _XA_MOTIF_WM_HINTS, 32, 0, &count);
+	data = wGetNumbers(window, _XA_MOTIF_WM_HINTS, _XA_MOTIF_WM_HINTS, 0, &count);
 
 	if (!data)
 		return 0;
@@ -181,7 +180,7 @@ static int getMWMHints(Window window, MWMHints *mwmhints)
 		if (count > 5)
 			mwmhints->status = data[4];
 	}
-	XFree(data);
+	wfree(data);
 
 	return 1;
 }
