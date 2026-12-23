@@ -1,6 +1,7 @@
 //! Taking the pointer, the keyboard or the whole server for ourselves, and asking
 //! where the pointer is. Also which keys, clicks and other events we get at all.
 
+const std = @import("std");
 const common = @import("../common.zig");
 const c = common.c;
 const cursors = @import("cursors.zig");
@@ -213,4 +214,35 @@ export fn wListenToRoot(screen: *const c.WScreen) void {
         if (c.w_global.xext.randr.supported != 0)
             c.XRRSelectInput(c.dpy, screen.root_win, c.RRScreenChangeNotifyMask | c.RRCrtcChangeNotifyMask | c.RROutputChangeNotifyMask);
     }
+}
+
+/// Types the key in the window, as if the user did. Some programs ignore this.
+export fn wSendKey(window: c.Window, keycode: c.KeyCode, modifiers: c_uint) void {
+    var event = std.mem.zeroes(c.XEvent);
+    event.xkey = .{
+        .type = c.KeyPress,
+        .display = c.dpy,
+        .window = window,
+        .root = c.XDefaultRootWindow(c.dpy),
+        .time = c.CurrentTime,
+        .state = modifiers,
+        .keycode = keycode,
+        .same_screen = c.True,
+    };
+    _ = c.XSendEvent(c.dpy, window, c.False, c.KeyPressMask, &event);
+    event.type = c.KeyRelease;
+    _ = c.XSendEvent(c.dpy, window, c.True, c.KeyReleaseMask, &event);
+}
+
+/// Lets a window of ours believe that the button is no longer pressed.
+export fn wSendButtonRelease(window: c.Window, button: c_uint, x_root: c_int, y_root: c_int) void {
+    var event = std.mem.zeroes(c.XEvent);
+    event.xbutton = .{
+        .type = c.ButtonRelease,
+        .window = window,
+        .x_root = x_root,
+        .y_root = y_root,
+        .button = button,
+    };
+    _ = c.XSendEvent(c.dpy, window, c.False, c.ButtonReleaseMask, &event);
 }

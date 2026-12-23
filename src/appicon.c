@@ -54,7 +54,7 @@
 #include "misc.h"
 #include "event.h"
 #ifdef USE_DOCK_XDND
-#include "xdnd.h"
+#include "dragdrop.h"
 #endif
 
 /*
@@ -131,7 +131,7 @@ WAppIcon *wAppIconCreateForDock(WScreen *scr, const char *command, const char *w
 	aicon->icon = icon_create_for_dock(scr, command, wm_instance, wm_class, tile);
 
 #ifdef USE_DOCK_XDND
-	wXDNDMakeAwareness(aicon->icon->core->window);
+	wAllowDrops(aicon->icon->core->window);
 #endif
 
 	/* will be overriden by dock */
@@ -311,7 +311,7 @@ static WAppIcon *wAppIconCreate(WWindow *leader_win)
 
 	aicon->icon = icon_create_for_wwindow(leader_win);
 #ifdef USE_DOCK_XDND
-	wXDNDMakeAwareness(aicon->icon->core->window);
+	wAllowDrops(aicon->icon->core->window);
 #endif
 
 	/* will be overriden if docked */

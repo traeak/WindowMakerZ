@@ -1926,7 +1926,7 @@ void wDockDoAutoLaunch(WDock *dock, int workspace)
 }
 
 #ifdef USE_DOCK_XDND
-static WDock *findDock(WScreen *scr, XEvent *event, int *icon_pos)
+static WDock *findDock(WScreen *scr, Window window, int *icon_pos)
 {
 	WDock *dock;
 	int i;
@@ -1935,7 +1935,7 @@ static WDock *findDock(WScreen *scr, XEvent *event, int *icon_pos)
 	if (dock != NULL) {
 		for (i = 0; i < dock->max_icons; i++) {
 			if (dock->icon_array[i] &&
-			    dock->icon_array[i]->icon->core->window == event->xclient.window) {
+			    dock->icon_array[i]->icon->core->window == window) {
 				*icon_pos = i;
 				return dock;
 			}
@@ -1946,7 +1946,7 @@ static WDock *findDock(WScreen *scr, XEvent *event, int *icon_pos)
 	if (dock != NULL) {
 		for (i = 0; i < dock->max_icons; i++) {
 			if (dock->icon_array[i] &&
-			    dock->icon_array[i]->icon->core->window == event->xclient.window) {
+			    dock->icon_array[i]->icon->core->window == window) {
 				*icon_pos = i;
 				return dock;
 			}
@@ -1957,23 +1957,28 @@ static WDock *findDock(WScreen *scr, XEvent *event, int *icon_pos)
 	return NULL;
 }
 
-int wDockReceiveDNDDrop(WScreen *scr, XEvent *event)
+/* In the dock, or in the clip of this workspace */
+WAppIcon *wDockIconWith(WScreen *scr, Window window)
+{
+	int icon_pos;
+	WDock *dock = findDock(scr, window, &icon_pos);
+
+	return dock ? dock->icon_array[icon_pos] : NULL;
+}
+
+void wDockReceiveDNDDrop(WScreen *scr, Window window)
 {
 	WDock *dock;
 	WAppIcon *btn;
 	int icon_pos;
 
-	dock = findDock(scr, event, &icon_pos);
+	dock = findDock(scr, window, &icon_pos);
 	if (!dock)
-		return False;
+		return;
 
-	/*
-	 * Return True if the drop was on an application icon window.
-	 * In this case, let the ClientMessage handler redirect the
-	 * message to the app.
-	 */
+	/* Then the program in the icon should get it */
 	if (dock->icon_array[icon_pos]->icon->icon_win != None)
-		return True;
+		return;
 
 	if (dock->icon_array[icon_pos]->dnd_command != NULL) {
 		scr->flags.dnd_data_convertion_status = 0;
@@ -2007,7 +2012,6 @@ int wDockReceiveDNDDrop(WScreen *scr, XEvent *event)
 				btn->running = 0;
 		}
 	}
-	return False;
 }
 #endif	/* USE_DOCK_XDND */
 

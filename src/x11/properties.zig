@@ -193,14 +193,14 @@ fn readNow(window: c.Window, name: c.Atom, wanted: c.Atom, take: bool) ?Property
     } };
 }
 
-fn readNumbers(window: c.Window, name: c.Atom, kind: c.Atom, min: usize, take: bool) ?[]c_long {
+pub fn readNumbers(window: c.Window, name: c.Atom, kind: c.Atom, min: usize, take: bool) ?[]c_long {
     const property = read(window, name, kind, take) orelse return null;
     if (property.value == .numbers and property.value.numbers.len >= min) return property.value.numbers;
     property.free();
     return null;
 }
 
-fn readText(window: c.Window, name: c.Atom, kind: c.Atom, take: bool) ?[:0]u8 {
+pub fn readText(window: c.Window, name: c.Atom, kind: c.Atom, take: bool) ?[:0]u8 {
     const property = read(window, name, kind, take) orelse return null;
     if (property.value == .text) return property.value.text;
     property.free();
@@ -251,7 +251,7 @@ export fn wHasProperty(window: c.Window, name: c.Atom) c.Bool {
 }
 
 /// They are `long`, Atom or Window.
-export fn wSetNumbers(window: c.Window, name: c.Atom, kind: c.Atom, numbers: ?*const anyopaque, count: c_int) void {
+pub export fn wSetNumbers(window: c.Window, name: c.Atom, kind: c.Atom, numbers: ?*const anyopaque, count: c_int) void {
     changed(window, name);
     _ = c.XChangeProperty(c.dpy, window, name, kind, 32, c.PropModeReplace, @ptrCast(numbers), count);
 }

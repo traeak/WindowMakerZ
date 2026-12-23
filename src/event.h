@@ -31,8 +31,31 @@ typedef void (WDeathHandler)(pid_t pid, unsigned int status, void *cdata);
 
 #include "eventqueue.h"
 
-void DispatchEvent(XEvent *event);
-void ProcessPendingEvents(void);
+/* What x11/dispatch.zig tells us */
+void wMapRequested(Window parent, Window window);
+void wWindowMapped(Window window);
+void wWindowUnmapped(XUnmapEvent *event);
+void wWindowDestroyed(Window parent, Window window);
+void wPropertyChanged(XPropertyEvent *event);
+void wMessageReceived(XEvent *event);
+void wKeyPressed(XEvent *event);
+void wButtonPressed(XEvent *event);
+void wPointerMoved(XEvent *event);
+void wPointerEntered(XEvent *event);
+void wFocusReceived(Window window);
+void wKeyboardChanged(void);
+#ifdef KEEP_XKB_LOCK_STATUS
+void wLanguageChanged(void);
+#endif
+
+/* What it knows about a window that is not shown anymore */
+typedef enum {
+	WFATE_WITHDRAWN,
+	WFATE_DESTROYED,
+	WFATE_TAKEN
+} w_fate;
+w_fate wFateOf(Window window);
+
 Bool IsDoubleClick(WScreen *scr, XEvent *event);
 
 /* ---[ loop.zig ]--- */

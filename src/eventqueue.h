@@ -31,5 +31,7 @@ Bool wTakeEventOf(long mask, Window window, XEvent *event);
 
 void wPutBackEvent(XEvent *event);
 void wHandleEvent(XEvent *event);
+void wHandlePendingEvents(void);
+void wPassMessageOn(XEvent *event, Window window);
 
 #endif

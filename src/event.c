@@ -1,4 +1,4 @@
-/* event.c- event loop and handling
+/* event.c - what happens after an event; x11/dispatch.zig calls these
  *
  *  Window Maker window manager
  *
@@ -25,25 +25,13 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <string.h>
-#include <strings.h>
-#include <time.h>
-#include <errno.h>
 
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <X11/Xatom.h>
-#ifdef USE_XSHAPE
-# include <X11/extensions/shape.h>
-#endif
 #ifdef USE_DOCK_XDND
-#include "xdnd.h"
+#include "dragdrop.h"
 #endif
-
-#ifdef USE_RANDR
-#include "randr.h"
-#endif
-
-#include <X11/XKBlib.h>
 
 #include "WindowMaker.h"
 #include "input.h"
@@ -68,171 +56,13 @@
 #include "rootmenu.h"
 #include "colormap.h"
 #include "screen.h"
-#include "shutdown.h"
 #include "misc.h"
 #include "event.h"
 #include "winmenu.h"
 #include "switchmenu.h"
 #include "wsmap.h"
 
-
 #define MOD_MASK wPreferences.modifier_mask
-
-/************ Local stuff ***********/
-
-static void saveTimestamp(XEvent *event);
-static void handleMapNotify(XEvent *event);
-static void handleUnmapNotify(XEvent *event);
-static void handleButtonPress(XEvent *event);
-static void handleExpose(XEvent *event);
-static void handleDestroyNotify(XEvent *event);
-static void handleConfigureRequest(XEvent *event);
-static void handleMapRequest(XEvent *event);
-static void handlePropertyNotify(XEvent *event);
-static void handleEnterNotify(XEvent *event);
-static void handleLeaveNotify(XEvent *event);
-static void handleExtensions(XEvent *event);
-static void handleClientMessage(XEvent *event);
-static void handleKeyPress(XEvent *event);
-static void handleFocusIn(XEvent *event);
-static void handleMotionNotify(XEvent *event);
-static void handleVisibilityNotify(XEvent *event);
-static void handle_selection_request(XSelectionRequestEvent *event);
-static void handle_selection_clear(XSelectionClearEvent *event);
-
-
-#ifdef USE_XSHAPE
-static void handleShapeNotify(XEvent *event);
-#endif
-
-#ifdef KEEP_XKB_LOCK_STATUS
-static void handleXkbIndicatorStateNotify(XkbEvent *event);
-#endif
-
-void DispatchEvent(XEvent * event)
-{
-	saveTimestamp(event);
-	if (wDialogHandleEvent(event))
-		return;
-
-	switch (event->type) {
-	case MapRequest:
-		handleMapRequest(event);
-		break;
-
-	case KeyPress:
-		handleKeyPress(event);
-		break;
-
-	case MotionNotify:
-		handleMotionNotify(event);
-		break;
-
-	case ConfigureRequest:
-		handleConfigureRequest(event);
-		break;
-
-	case DestroyNotify:
-		handleDestroyNotify(event);
-		break;
-
-	case MapNotify:
-		handleMapNotify(event);
-		break;
-
-	case UnmapNotify:
-		handleUnmapNotify(event);
-		break;
-
-	case ButtonPress:
-		handleButtonPress(event);
-		break;
-
-	case Expose:
-		handleExpose(event);
-		break;
-
-	case PropertyNotify:
-		handlePropertyNotify(event);
-		break;
-
-	case EnterNotify:
-		handleEnterNotify(event);
-		break;
-
-	case LeaveNotify:
-		handleLeaveNotify(event);
-		break;
-
-	case ClientMessage:
-		handleClientMessage(event);
-		break;
-
-	case ColormapNotify:
-		wColormapChanged(event);
-		break;
-
-	case MappingNotify:
-		if (event->xmapping.request == MappingKeyboard || event->xmapping.request == MappingModifier)
-			XRefreshKeyboardMapping(&event->xmapping);
-		break;
-
-	case FocusIn:
-		handleFocusIn(event);
-		break;
-
-	case VisibilityNotify:
-		handleVisibilityNotify(event);
-		break;
-
-	case ConfigureNotify:
-		break;
-
-	case SelectionRequest:
-		handle_selection_request(&event->xselectionrequest);
-		break;
-
-	case SelectionClear:
-		handle_selection_clear(&event->xselectionclear);
-		break;
-
-	default:
-		handleExtensions(event);
-		break;
-	}
-}
-
-/*
- *----------------------------------------------------------------------
- * ProcessPendingEvents --
- * 	Processes the events that are currently pending (at the time
- *      this function is called) in the display's queue.
- *
- * Returns:
- *      After the pending events that were present at the function call
- *      are processed.
- *
- * Side effects:
- * 	Many -- whatever handling events may involve.
- *
- *----------------------------------------------------------------------
- */
-void ProcessPendingEvents(void)
-{
-	XEvent event;
-	int count;
-
-	XSync(dpy, False);
-
-	/* Take a snapshot of the event count in the queue */
-	count = wPendingEvents();
-
-	while (count > 0 && wPendingEvents()) {
-		wNextEvent(&event);
-		wHandleEvent(&event);
-		count--;
-	}
-}
 
 Bool IsDoubleClick(WScreen * scr, XEvent * event)
 {
@@ -250,101 +80,15 @@ Bool IsDoubleClick(WScreen * scr, XEvent * event)
 	return False;
 }
 
-static void saveTimestamp(XEvent * event)
-{
-	/*
-	 * Never save CurrentTime as LastTimestamp because CurrentTime
-	 * it's not a real timestamp (it's the 0L constant)
-	 */
-
-	switch (event->type) {
-	case ButtonRelease:
-	case ButtonPress:
-		w_global.timestamp.last_event = event->xbutton.time;
-		break;
-	case KeyPress:
-	case KeyRelease:
-		w_global.timestamp.last_event = event->xkey.time;
-		break;
-	case MotionNotify:
-		w_global.timestamp.last_event = event->xmotion.time;
-		break;
-	case PropertyNotify:
-		w_global.timestamp.last_event = event->xproperty.time;
-		break;
-	case EnterNotify:
-	case LeaveNotify:
-		w_global.timestamp.last_event = event->xcrossing.time;
-		break;
-	case SelectionClear:
-		w_global.timestamp.last_event = event->xselectionclear.time;
-		break;
-	case SelectionRequest:
-		w_global.timestamp.last_event = event->xselectionrequest.time;
-		break;
-	case SelectionNotify:
-		w_global.timestamp.last_event = event->xselection.time;
-#ifdef USE_DOCK_XDND
-		wXDNDProcessSelection(event);
-#endif
-		break;
-	}
-}
-
 static int matchWindow(const void *item, const void *cdata)
 {
 	return (((WFakeGroupLeader *) item)->origLeader == (Window) cdata);
 }
 
-static void handleExtensions(XEvent * event)
-{
-#ifdef USE_XSHAPE
-	if (w_global.xext.shape.supported && event->type == (w_global.xext.shape.event_base + ShapeNotify)) {
-		handleShapeNotify(event);
-	}
-#endif
-	if (w_global.xext.xkb.supported && event->type >= w_global.xext.xkb.event_base
-		&& event->type <= w_global.xext.xkb.event_base + 255) {
-		XkbEvent *xkbevent = (XkbEvent *) event;
-		int xkb_type = xkbevent->any.xkb_type;
-
-		if (xkb_type == XkbNewKeyboardNotify) {
-			int j;
-			WScreen *scr;
-
-			for (j = 0; j < w_global.screen_count; j++) {
-				scr = wScreenWithNumber(j);
-				wReadKeybindings(scr, w_global.domain.wmaker->dictionary);
-			}
-		}
-#ifdef KEEP_XKB_LOCK_STATUS
-		else {
-			/* Listen not only for IndicatorStateNotify but also for StateNotify
-			 * which is commonly emitted on group (layout) changes. */
-			if (wPreferences.modelock && (xkb_type == XkbIndicatorStateNotify || xkb_type == XkbStateNotify)) {
-				handleXkbIndicatorStateNotify(xkbevent);
-			}
-		}
-#endif /*KEEP_XKB_LOCK_STATUS */
-	}
-#ifdef USE_RANDR
-	if (w_global.xext.randr.supported &&
-	    (event->type == (w_global.xext.randr.event_base + RRScreenChangeNotify) ||
-	     event->type == (w_global.xext.randr.event_base + RRNotify))) {
-		WScreen *randr_scr;
-
-		randr_scr = wScreenForRootWindow(event->xany.window);
-		if (randr_scr)
-			wRandRHandleNotify(randr_scr, event);
-	}
-#endif
-}
-
-static void handleMapRequest(XEvent * ev)
+void wMapRequested(Window parent, Window window)
 {
 	WWindow *wwin;
 	WScreen *scr = NULL;
-	Window window = ev->xmaprequest.window;
 
 	wwin = wWindowFor(window);
 	if (wwin != NULL) {
@@ -365,7 +109,7 @@ static void handleMapRequest(XEvent * ev)
 		return;
 	}
 
-	scr = wScreenForRootWindow(ev->xmaprequest.parent);
+	scr = wScreenForRootWindow(parent);
 
 	wwin = wManageWindow(scr, window);
 
@@ -414,12 +158,11 @@ static void handleMapRequest(XEvent * ev)
 	}
 }
 
-static void handleDestroyNotify(XEvent * event)
+void wWindowDestroyed(Window parent, Window window)
 {
 	WWindow *wwin;
 	WApplication *app;
-	Window window = event->xdestroywindow.window;
-	WScreen *scr = wScreenForRootWindow(event->xdestroywindow.event);
+	WScreen *scr = wScreenForRootWindow(parent);
 	int widx;
 
 	wwin = wWindowFor(window);
@@ -457,22 +200,6 @@ static void handleDestroyNotify(XEvent * event)
 			}
 		}
 		wApplicationDestroy(app);
-	}
-}
-
-static void handleExpose(XEvent * event)
-{
-	WObjDescriptor *desc;
-	XEvent ev;
-
-	while (wTakeEvent(Expose, event->xexpose.window, &ev)) ;
-
-	if (!(desc = wObjectOf(event->xexpose.window))) {
-		return;
-	}
-
-	if (desc->handle_expose) {
-		(*desc->handle_expose) (desc, event);
 	}
 }
 
@@ -562,7 +289,7 @@ static void executeButtonAction(WScreen *scr, XEvent *event, int action)
 }
 
 /* bindable */
-static void handleButtonPress(XEvent * event)
+void wButtonPressed(XEvent *event)
 {
 	WObjDescriptor *desc;
 	WScreen *scr;
@@ -639,12 +366,12 @@ static void handleButtonPress(XEvent * event)
 	}
 }
 
-static void handleMapNotify(XEvent * event)
+void wWindowMapped(Window window)
 {
 	WWindow *wwin;
 
-	wwin = wWindowFor(event->xmap.event);
-	if (wwin && wwin->client_win == event->xmap.event) {
+	wwin = wWindowFor(window);
+	if (wwin && wwin->client_win == window) {
 		if (wwin->flags.miniaturized) {
 			wDeiconifyWindow(wwin);
 		} else {
@@ -656,23 +383,22 @@ static void handleMapNotify(XEvent * event)
 	}
 }
 
-static void handleUnmapNotify(XEvent * event)
+void wWindowUnmapped(XUnmapEvent *event)
 {
 	WWindow *wwin;
-	XEvent ev;
 	Bool withdraw = False;
 
 	/* only process windows with StructureNotify selected
 	 * (ignore SubstructureNotify) */
-	wwin = wWindowFor(event->xunmap.window);
+	wwin = wWindowFor(event->window);
 	if (!wwin)
 		return;
 
 	/* whether the event is a Withdrawal request */
-	if (event->xunmap.event == wwin->screen_ptr->root_win && event->xunmap.send_event)
+	if (event->event == wwin->screen_ptr->root_win && event->send_event)
 		withdraw = True;
 
-	if (wwin->client_win != event->xunmap.event && !withdraw)
+	if (wwin->client_win != event->event && !withdraw)
 		return;
 
 	if (!wwin->flags.mapped && !withdraw
@@ -683,61 +409,40 @@ static void handleUnmapNotify(XEvent * event)
 	wGrabServer();
 	wCoreUnmap(wwin->frame->core);
 	wwin->flags.mapped = 0;
-	XSync(dpy, 0);
-	/* check if the window was destroyed */
-	if (wTakeEvent(DestroyNotify, wwin->client_win, &ev)) {
-		DispatchEvent(&ev);
-	} else {
-		Bool reparented = False;
-
-		if (wTakeEvent(ReparentNotify, wwin->client_win, &ev))
-			reparented = True;
-
-		/* withdraw window */
-		wwin->flags.mapped = 0;
-		if (!reparented)
-			wClientSetState(wwin, WithdrawnState, None);
-
-		/* if the window was reparented, do not reparent it back to the
+	switch (wFateOf(wwin->client_win)) {
+	case WFATE_DESTROYED:
+		break;
+	case WFATE_TAKEN:
+		/* Somebody else has reparented it, so it must not go back to the
 		 * root window */
-		wUnmanageWindow(wwin, !reparented, False);
+		wUnmanageWindow(wwin, False, False);
+		break;
+	case WFATE_WITHDRAWN:
+		wClientSetState(wwin, WithdrawnState, None);
+		wUnmanageWindow(wwin, True, False);
+		break;
 	}
 	wUngrabServer();
 }
 
-static void handleConfigureRequest(XEvent * event)
-{
-	WWindow *wwin;
-
-	wwin = wWindowFor(event->xconfigurerequest.window);
-	if (wwin == NULL) {
-		/*
-		 * Configure request for unmapped window
-		 */
-		wClientConfigure(NULL, &(event->xconfigurerequest));
-	} else {
-		wClientConfigure(wwin, &(event->xconfigurerequest));
-	}
-}
-
-static void handlePropertyNotify(XEvent * event)
+void wPropertyChanged(XPropertyEvent *event)
 {
 	WWindow *wwin;
 	WApplication *wapp;
 
-	wwin = wWindowFor(event->xproperty.window);
+	wwin = wWindowFor(event->window);
 	if (wwin) {
 		if (!wWindowExists(wwin->client_win))
 			return;
-		wClientCheckProperty(wwin, &event->xproperty);
+		wClientCheckProperty(wwin, event);
 	}
-	wapp = wApplicationOf(event->xproperty.window);
+	wapp = wApplicationOf(event->window);
 	if (wapp) {
-		wClientCheckProperty(wapp->main_window_desc, &event->xproperty);
+		wClientCheckProperty(wapp->main_window_desc, event);
 	}
 }
 
-static void handleClientMessage(XEvent * event)
+void wMessageReceived(XEvent *event)
 {
 	WWindow *wwin;
 	WObjDescriptor *desc;
@@ -849,7 +554,7 @@ static void handleClientMessage(XEvent * event)
 	} else if (wNETWMProcessClientMessage(&event->xclient)) {
 		/* do nothing */
 #ifdef USE_DOCK_XDND
-	} else if (wXDNDProcessClientMessage(&event->xclient)) {
+	} else if (wHandleDragMessage(&event->xclient)) {
 		/* do nothing */
 #endif	/* USE_DOCK_XDND */
 	} else {
@@ -858,7 +563,7 @@ static void handleClientMessage(XEvent * event)
 		 * For when the icon frame gets a ClientMessage
 		 * that should have gone to the icon_window.
 		 */
-		if ((desc = wObjectOf(event->xbutton.window))) {
+		if ((desc = wObjectOf(event->xclient.window))) {
 			struct WIcon *icon = NULL;
 
 			if (desc->parent_type == WCLASS_MINIWINDOW) {
@@ -868,8 +573,7 @@ static void handleClientMessage(XEvent * event)
 			}
 			if (icon && (wwin = icon->owner)) {
 				if (wwin->client_win != event->xclient.window) {
-					event->xclient.window = wwin->client_win;
-					XSendEvent(dpy, wwin->client_win, False, NoEventMask, event);
+					wPassMessageOn(event, wwin->client_win);
 				}
 			}
 		}
@@ -893,20 +597,11 @@ static void raiseWindow(WScreen * scr)
 	}
 }
 
-static void handleEnterNotify(XEvent * event)
+void wPointerEntered(XEvent *event)
 {
 	WWindow *wwin;
 	WObjDescriptor *desc = NULL;
-	XEvent ev;
 	WScreen *scr = wScreenForRootWindow(event->xcrossing.root);
-
-	if (wTakeEvent(LeaveNotify, event->xcrossing.window, &ev)) {
-		/* already left the window... */
-		saveTimestamp(&ev);
-		if (ev.xcrossing.mode == event->xcrossing.mode && ev.xcrossing.detail == event->xcrossing.detail) {
-			return;
-		}
-	}
 
 	if ((desc = wObjectOf(event->xcrossing.window))) {
 		if (desc->handle_enternotify)
@@ -968,62 +663,21 @@ static void handleEnterNotify(XEvent * event)
 #endif
 }
 
-static void handleLeaveNotify(XEvent * event)
+/* The keys may have other codes now */
+void wKeyboardChanged(void)
 {
-	WObjDescriptor *desc = NULL;
+	int i;
 
-	if ((desc = wObjectOf(event->xcrossing.window))) {
-		if (desc->handle_leavenotify)
-			(*desc->handle_leavenotify) (desc, event);
-	}
+	for (i = 0; i < w_global.screen_count; i++)
+		wReadKeybindings(wScreenWithNumber(i), w_global.domain.wmaker->dictionary);
 }
-
-#ifdef USE_XSHAPE
-static void handleShapeNotify(XEvent * event)
-{
-	XShapeEvent *shev = (XShapeEvent *) event;
-	WWindow *wwin;
-	union {
-		XEvent xevent;
-		XShapeEvent xshape;
-	} ev;
-
-	while (wTakeEvent(event->type, shev->window, &ev.xevent)) {
-		if (ev.xshape.kind == ShapeBounding) {
-			if (ev.xshape.shaped == shev->shaped) {
-				*shev = ev.xshape;
-			} else {
-				wPutBackEvent(&ev.xevent);
-				break;
-			}
-		}
-	}
-
-	wwin = wWindowFor(shev->window);
-	if (!wwin || shev->kind != ShapeBounding)
-		return;
-
-	if (!shev->shaped && wwin->flags.shaped) {
-
-		wwin->flags.shaped = 0;
-		wWindowClearShape(wwin);
-
-	} else if (shev->shaped) {
-
-		wwin->flags.shaped = 1;
-		wWindowSetShape(wwin);
-	}
-}
-#endif				/* USE_XSHAPE */
 
 #ifdef KEEP_XKB_LOCK_STATUS
-/* please help ]d if you know what to do */
-static void handleXkbIndicatorStateNotify(XkbEvent *event)
+void wLanguageChanged(void)
 {
 	WWindow *wwin;
 	WScreen *scr;
 	int i, language;
-	(void) event;
 
 	for (i = 0; i < w_global.screen_count; i++) {
 		scr = wScreenWithNumber(i);
@@ -1045,29 +699,18 @@ static void handleXkbIndicatorStateNotify(XkbEvent *event)
 }
 #endif				/*KEEP_XKB_LOCK_STATUS */
 
-static void handleFocusIn(XEvent * event)
+void wFocusReceived(Window window)
 {
 	WWindow *wwin;
 
-	/*
-	 * For applications that like stealing the focus.
-	 */
-	while (wTakeEvent(FocusIn, None, event)) ;
-	saveTimestamp(event);
-	wDialogHandleEvent(event);
-	if (event->xfocus.mode == NotifyUngrab
-	    || event->xfocus.mode == NotifyGrab || event->xfocus.detail > NotifyNonlinearVirtual) {
-		return;
-	}
-
-	wwin = wWindowFor(event->xfocus.window);
+	wwin = wWindowFor(window);
 	if (wwin && !wwin->flags.focused) {
 		if (wwin->flags.mapped)
 			wSetFocusTo(wwin->screen_ptr, wwin);
 		else
 			wSetFocusTo(wwin->screen_ptr, NULL);
 	} else if (!wwin) {
-		WScreen *scr = wScreenForWindow(event->xfocus.window);
+		WScreen *scr = wScreenForWindow(window);
 		if (scr)
 			wSetFocusTo(scr, NULL);
 	}
@@ -1717,7 +1360,7 @@ static void dispatchWKBDCommand(int command, WScreen *scr, WWindow *wwin, XEvent
 	}
 }
 
-static void handleKeyPress(XEvent * event)
+void wKeyPressed(XEvent *event)
 {
 	WScreen *scr = wScreenForRootWindow(event->xkey.root);
 	WWindow *wwin = scr->focused_window;
@@ -1994,7 +1637,7 @@ static void hotCornerDelay(void *data)
 	scr->hot_corner_timer = NULL;
 }
 
-static void handleMotionNotify(XEvent *event)
+void wPointerMoved(XEvent *event)
 {
 	if (wPreferences.scrollable_menus || wPreferences.hot_corners) {
 		WScreen *scr = wScreenForRootWindow(event->xmotion.root);
@@ -2063,106 +1706,3 @@ static void handleMotionNotify(XEvent *event)
 #undef CORNER_TOPRIGHT
 #undef CORNER_BOTTOMLEFT
 #undef CORNER_BOTTOMRIGHT
-
-static void handleVisibilityNotify(XEvent * event)
-{
-	WWindow *wwin;
-
-	wwin = wWindowFor(event->xvisibility.window);
-	if (!wwin)
-		return;
-	wwin->flags.obscured = (event->xvisibility.state == VisibilityFullyObscured);
-}
-
-static void handle_selection_request(XSelectionRequestEvent *event)
-{
-#ifdef USE_ICCCM_WMREPLACE
-	static Atom atom_version = None;
-	WScreen *scr;
-	XSelectionEvent notify;
-
-	/*
-	 * This event must be sent to the slection requester to not block him
-	 *
-	 * We create it with the answer 'there is no selection' by default
-	 */
-	notify.type = SelectionNotify;
-	notify.display = dpy;
-	notify.requestor = event->requestor;
-	notify.selection = event->selection;
-	notify.target = event->target;
-	notify.property = None; /* This says that there is no selection */
-	notify.time = event->time;
-
-	scr = wScreenForWindow(event->owner);
-	if (!scr)
-		goto not_our_selection;
-
-	if (event->owner != scr->info_window)
-		goto not_our_selection;
-
-	if (event->selection != scr->sn_atom)
-		goto not_our_selection;
-
-	if (atom_version == None)
-		atom_version = wAtom("VERSION");
-
-	if (event->target == atom_version) {
-		static const long icccm_version[] = { 2, 0 };
-
-		/*
-		 * This protocol is defined in ICCCM 2.0:
-		 * http://www.x.org/releases/X11R7.7/doc/xorg-docs/icccm/icccm.html
-		 *  "Communication with the Window Manager by Means of Selections"
-		 */
-
-		/*
-		 * Setting the property means the content of the selection is available
-		 * According to the ICCCM spec, we need to support being asked for a property
-		 * set to 'None' for compatibility with old clients
-		 */
-		notify.property = (event->property == None)?(event->target):(event->property);
-
-		wSetNumbers(event->requestor, notify.property, XA_INTEGER, icccm_version, wlengthof(icccm_version));
-	}
-
- not_our_selection:
-	if (notify.property == None)
-		wwarning("received SelectionRequest(%s) for target=\"%s\" from requestor 0x%lX but we have no answer",
-		         XGetAtomName(dpy, event->selection), XGetAtomName(dpy, event->target), (long) event->requestor);
-
-	/* Send the answer to the requestor */
-	XSendEvent(dpy, event->requestor, False, 0L, (XEvent *) &notify);
-
-#else
-	/*
-	 * If the support for ICCCM window manager replacement was not enabled, we should not receive
-	 * this kind of event, so we just ignore it (Conceptually, we should reply with 'SelectionNotify'
-	 * event with property set to 'None' to tell that we don't have this selection, but that is a bit
-	 * costly for an event that shall never happen).
-	 */
-	(void) event;
-#endif
-}
-
-static void handle_selection_clear(XSelectionClearEvent *event)
-{
-#ifdef USE_ICCCM_WMREPLACE
-	WScreen *scr = wScreenForWindow(event->window);
-
-	if (!scr)
-		return;
-
-	if (event->selection != scr->sn_atom)
-		return;
-
-	wmessage(_("another window manager is replacing us!"));
-	Shutdown(WSExitMode);
-#else
-	/*
-	 * If the support for ICCCM window manager replacement was not enabled, we should not receive
-	 * this kind of event, so we simply do nothing.
-	 */
-	(void) event;
-#endif
-}

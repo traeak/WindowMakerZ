@@ -366,7 +366,7 @@ void wShadeWindow(WWindow *wwin)
 #ifdef USE_ANIMATIONS
 	if (!wwin->screen_ptr->flags.startup) {
 		/* Catch up with events not processed while animation was running */
-		ProcessPendingEvents();
+		wHandlePendingEvents();
 	}
 #endif
 }
@@ -1618,9 +1618,9 @@ void wIconifyWindow(WWindow *wwin)
 			/* Catch up with events not processed while animation was running */
 			Window clientwin = wwin->client_win;
 
-			ProcessPendingEvents();
+			wHandlePendingEvents();
 
-			/* the window can disappear while ProcessPendingEvents() runs */
+			/* the window can disappear while wHandlePendingEvents() runs */
 			if (!wWindowFor(clientwin))
 				return;
 		}
@@ -1730,9 +1730,9 @@ void wDeiconifyWindow(WWindow *wwin)
 			/* Catch up with events not processed while animation was running */
 			Window clientwin = wwin->client_win;
 
-			ProcessPendingEvents();
+			wHandlePendingEvents();
 
-			/* the window can disappear while ProcessPendingEvents() runs */
+			/* the window can disappear while wHandlePendingEvents() runs */
 			if (!wWindowFor(clientwin)) {
 				w_global.ignore_workspace_change = False;
 				return;

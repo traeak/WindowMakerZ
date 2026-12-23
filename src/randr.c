@@ -608,14 +608,8 @@ void wRandRTeardown(WScreen *scr)
     scr->randr_state = NULL;
 }
 
-void wRandRHandleNotify(WScreen *scr, XEvent *event)
+void wMonitorsChanged(WScreen *scr)
 {
-    if (!scr || !scr->randr_state)
-        return;
-
-    if (event->type == (w_global.xext.randr.event_base + RRScreenChangeNotify))
-        XRRUpdateConfiguration(event);
-
     /* Debounce: cancel any pending timer, then restart it */
     if (scr->randr_debounce_timer) {
         WMDeleteTimerHandler(scr->randr_debounce_timer);

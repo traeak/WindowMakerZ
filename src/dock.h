@@ -96,7 +96,8 @@ void wDockSwap(WDock *dock);
 void wClipSnapToHead(WDock *clip);
 
 #ifdef USE_DOCK_XDND
-int wDockReceiveDNDDrop(WScreen *scr, XEvent *event);
+WAppIcon *wDockIconWith(WScreen *scr, Window window);
+void wDockReceiveDNDDrop(WScreen *scr, Window window);
 #endif
 
 void wClipSaveState(WScreen *scr);

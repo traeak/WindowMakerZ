@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const c = common.c;
+const x11 = @import("x11/events.zig");
 const gpa = common.gpa;
 const fonts = @import("fonts.zig");
 const inputmethod = @import("inputmethod.zig");
@@ -525,19 +526,11 @@ pub const DialogWindow = struct {
         const targets = atom("TARGETS");
         // Without one, it is an old program
         const property = if (request.property != c.None) request.property else request.target;
-        var answer = std.mem.zeroes(c.XEvent);
-        answer.xselection = .{
-            .type = c.SelectionNotify,
-            .requestor = request.requestor,
-            .selection = request.selection,
-            .target = request.target,
-            .property = property,
-            .time = request.time,
-        };
+        var known = true;
         const text = dialog.panel.selectedText();
         if (request.target == targets) {
-            const known = [_]c.Atom{ targets, utf8, c.XA_STRING };
-            _ = c.XChangeProperty(c.dpy, request.requestor, property, c.XA_ATOM, 32, c.PropModeReplace, @ptrCast(&known), known.len);
+            const types = [_]c.Atom{ targets, utf8, c.XA_STRING };
+            _ = c.XChangeProperty(c.dpy, request.requestor, property, c.XA_ATOM, 32, c.PropModeReplace, @ptrCast(&types), types.len);
         } else if (request.target == utf8) {
             _ = c.XChangeProperty(c.dpy, request.requestor, property, utf8, 8, c.PropModeReplace, text.ptr, @intCast(text.len));
         } else if (request.target == c.XA_STRING) {
@@ -546,9 +539,9 @@ pub const DialogWindow = struct {
             const latin = inputmethod.toLatin1(text, buffer);
             _ = c.XChangeProperty(c.dpy, request.requestor, property, c.XA_STRING, 8, c.PropModeReplace, latin.ptr, @intCast(latin.len));
         } else {
-            answer.xselection.property = c.None;
+            known = false;
         }
-        _ = c.XSendEvent(c.dpy, request.requestor, c.False, 0, &answer);
+        x11.answerSelection(request, if (known) property else c.None);
     }
 };
 

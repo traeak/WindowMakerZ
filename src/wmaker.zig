@@ -24,13 +24,16 @@ comptime {
     _ = @import("x11/colormap.zig");
     _ = @import("x11/colors.zig");
     _ = @import("x11/cursors.zig");
+    _ = @import("x11/dispatch.zig");
     _ = @import("x11/errors.zig");
     _ = @import("x11/events.zig");
     _ = @import("x11/explosion.zig");
     _ = @import("x11/input.zig");
     _ = @import("x11/keyboard.zig");
+    _ = @import("x11/manager.zig");
     _ = @import("x11/objects.zig");
     _ = @import("x11/outline.zig");
     _ = @import("x11/properties.zig");
     _ = @import("x11/window.zig");
+    if (@hasDecl(@import("common.zig").c, "USE_DOCK_XDND")) _ = @import("x11/dragdrop.zig");
 }

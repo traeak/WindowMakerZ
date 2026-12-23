@@ -1693,15 +1693,8 @@ Bool wNETWMProcessClientMessage(XClientMessageEvent *event)
 		unsigned int mask;
 
 		if (direction == _NET_WM_MOVERESIZE_CANCEL) {
-			if (wwin->moveresize.active) {
-				memset(&fake_event, 0, sizeof(XEvent));
-				fake_event.type = ButtonRelease;
-				fake_event.xbutton.window = wwin->frame->core->window;
-				fake_event.xbutton.x_root = x_root;
-				fake_event.xbutton.y_root = y_root;
-				fake_event.xbutton.button = event->data.l[3];
-				XSendEvent(dpy, wwin->frame->core->window, False, ButtonReleaseMask, &fake_event);
-			}
+			if (wwin->moveresize.active)
+				wSendButtonRelease(wwin->frame->core->window, event->data.l[3], x_root, y_root);
 			return True;
 		}
 

@@ -61,7 +61,7 @@
 #include "event.h"
 #include "switchmenu.h"
 #ifdef USE_DOCK_XDND
-#include "xdnd.h"
+#include "dragdrop.h"
 #endif
 
 
@@ -199,7 +199,7 @@ void StartUp(Bool defaultScreenOnly)
 	w_global.atom.wmaker.mark_key  = atom[22];
 
 #ifdef USE_DOCK_XDND
-	wXDNDInitializeAtoms();
+	wPrepareDrops();
 #endif
 
 	wInitCursors();

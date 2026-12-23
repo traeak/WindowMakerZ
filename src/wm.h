@@ -51,6 +51,8 @@
 #include "wmspec.h"
 #include "objects.h"
 #include "input.h"
+#include "dragdrop.h"
+#include "randr.h"
 #include "properties.h"
 #include "colors.h"
 #include "colormap.h"

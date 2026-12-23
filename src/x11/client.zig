@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("../common.zig");
 const c = common.c;
+const events = @import("events.zig");
 const Window = c.WWindow;
 
 const has_shape = @hasDecl(c, "USE_XSHAPE");
@@ -29,8 +30,8 @@ export fn wClientKeepAlive(window: *const Window) void {
 /// when it goes away or changes.
 export fn wClientLetGo(window: *const Window, leads: c.Bool) void {
     if (!window.flags.internal_window) _ = c.XRemoveFromSaveSet(c.dpy, window.client_win);
-    const events: c_long = if (leads != 0) c.StructureNotifyMask | c.PropertyChangeMask else c.NoEventMask;
-    _ = c.XSelectInput(c.dpy, window.client_win, events);
+    const wanted: c_long = if (leads != 0) c.StructureNotifyMask | c.PropertyChangeMask else c.NoEventMask;
+    _ = c.XSelectInput(c.dpy, window.client_win, wanted);
     _ = c.XUngrabButton(c.dpy, c.AnyButton, c.AnyModifier, window.client_win);
     _ = c.XUngrabKey(c.dpy, c.AnyKey, c.AnyModifier, window.client_win);
 }
@@ -138,27 +139,14 @@ export fn wWindowSynthConfigureNotify(window: *const Window) void {
 
 /// A message of WM_PROTOCOLS.
 export fn wClientSendProtocol(window: *const Window, protocol: c.Atom, time: c.Time) void {
-    send(window.client_win, c.w_global.atom.wm.protocols, .{ @bitCast(protocol), @bitCast(time), 0, 0, 0 });
+    events.sendMessage(window.client_win, c.w_global.atom.wm.protocols, .{ @bitCast(protocol), @bitCast(time), 0, 0, 0 });
     _ = c.XSync(c.dpy, c.False);
 }
 
 /// A message of the menu of a program.
 export fn wSendMenuMessage(window: c.Window, what: c_int, tag: c_int) void {
-    send(window, c.w_global.atom.wmaker.menu, .{ @bitCast(c.w_global.timestamp.last_event), what, tag, 0, 0 });
+    events.sendMessage(window, c.w_global.atom.wmaker.menu, .{ @bitCast(c.w_global.timestamp.last_event), what, tag, 0, 0 });
     _ = c.XFlush(c.dpy);
-}
-
-fn send(window: c.Window, message: c.Atom, data: [5]c_long) void {
-    var event = std.mem.zeroes(c.XEvent);
-    event.xclient = .{
-        .type = c.ClientMessage,
-        .display = c.dpy,
-        .window = window,
-        .message_type = message,
-        .format = 32,
-        .data = .{ .l = data },
-    };
-    _ = c.XSendEvent(c.dpy, window, c.False, c.NoEventMask, &event);
 }
 
 /// What the program asks for a window that we do not manage.

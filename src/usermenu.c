@@ -72,7 +72,7 @@
 #include "menu.h"
 #include "actions.h"
 #include "keybind.h"
-#include "keyboard.h"
+#include "input.h"
 #include "misc.h"
 
 #include "framewin.h"
@@ -85,7 +85,6 @@ typedef struct {
 
 static void notifyClient(WMenu *menu, WMenuEntry *entry)
 {
-	XEvent event;
 	WUserMenuData *data = entry->clientdata;
 	WScreen *scr = data->screen;
 	Window window;
@@ -95,27 +94,10 @@ static void notifyClient(WMenu *menu, WMenuEntry *entry)
 
 	window = scr->focused_window->client_win;
 
-	for (i = 0; i < data->key_no; i++) {
-		event.xkey.type = KeyPress;
-		event.xkey.display = dpy;
-		event.xkey.window = window;
-		event.xkey.root = DefaultRootWindow(dpy);
-		event.xkey.subwindow = (Window) None;
-		event.xkey.x = 0x0;
-		event.xkey.y = 0x0;
-		event.xkey.x_root = 0x0;
-		event.xkey.y_root = 0x0;
-		event.xkey.keycode = data->key[i].keycode;
-		event.xkey.state = data->key[i].modifier;
-		event.xkey.same_screen = True;
-		event.xkey.time = CurrentTime;
-		if (XSendEvent(dpy, window, False, KeyPressMask, &event)) {
-			event.xkey.type = KeyRelease;
-			event.xkey.time = CurrentTime;
-			XSendEvent(dpy, window, True, KeyReleaseMask, &event);
-		}
-	}
+	for (i = 0; i < data->key_no; i++)
+		wSendKey(window, data->key[i].keycode, data->key[i].modifier);
 }
+
 
 static void removeUserMenudata(void *menudata)
 {

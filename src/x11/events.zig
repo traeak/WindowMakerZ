@@ -7,6 +7,7 @@
 const std = @import("std");
 const common = @import("../common.zig");
 const c = common.c;
+const dispatch = @import("dispatch.zig").dispatch;
 
 extern fn W_WaitForInput(wait: c_int, fd: c_int) c_int;
 extern fn W_CheckIdleHandlers() c_int;
@@ -71,7 +72,7 @@ pub export fn wTakeEvent(kind: c_int, window: c.Window, event: *c.XEvent) c.Bool
 }
 
 /// The same with a mask.
-export fn wTakeEventOf(mask: c_long, window: c.Window, event: *c.XEvent) c.Bool {
+pub export fn wTakeEventOf(mask: c_long, window: c.Window, event: *c.XEvent) c.Bool {
     if (window == c.None) return c.XCheckMaskEvent(c.dpy, mask, event);
     return c.XCheckWindowEvent(c.dpy, window, mask, event);
 }
@@ -109,5 +110,64 @@ pub export fn wHandleEvent(event: *c.XEvent) void {
     }
     // Input methods want some of the keys
     if (c.XFilterEvent(event, c.None) != 0) return;
-    c.DispatchEvent(event);
+    dispatch(event);
+}
+
+/// Those that have arrived until now, but not what comes meanwhile.
+export fn wHandlePendingEvents() void {
+    _ = c.XSync(c.dpy, c.False);
+    var count = wPendingEvents();
+    while (count > 0 and wPendingEvents() != 0) : (count -= 1) {
+        var event: c.XEvent = undefined;
+        wNextEvent(&event);
+        wHandleEvent(&event);
+    }
+}
+
+// Events for others
+
+fn message(window: c.Window, kind: c.Atom, data: [5]c_long) c.XEvent {
+    var event = std.mem.zeroes(c.XEvent);
+    event.xclient = .{
+        .type = c.ClientMessage,
+        .display = c.dpy,
+        .window = window,
+        .message_type = kind,
+        .format = 32,
+        .data = .{ .l = data },
+    };
+    return event;
+}
+
+/// To the program that owns the window.
+pub fn sendMessage(window: c.Window, kind: c.Atom, data: [5]c_long) void {
+    var event = message(window, kind, data);
+    _ = c.XSendEvent(c.dpy, window, c.False, c.NoEventMask, &event);
+}
+
+/// To everybody who watches the root window.
+pub fn announce(root: c.Window, kind: c.Atom, data: [5]c_long) void {
+    var event = message(root, kind, data);
+    _ = c.XSendEvent(c.dpy, root, c.False, c.StructureNotifyMask, &event);
+}
+
+/// For a message that has come to a window of ours, but is for this one.
+export fn wPassMessageOn(event: *c.XEvent, window: c.Window) void {
+    event.xclient.window = window;
+    _ = c.XSendEvent(c.dpy, window, c.False, c.NoEventMask, event);
+}
+
+/// The data has to be in the property already. None means that there is none.
+pub fn answerSelection(request: *const c.XSelectionRequestEvent, property: c.Atom) void {
+    var event = std.mem.zeroes(c.XEvent);
+    event.xselection = .{
+        .type = c.SelectionNotify,
+        .display = c.dpy,
+        .requestor = request.requestor,
+        .selection = request.selection,
+        .target = request.target,
+        .property = property,
+        .time = request.time,
+    };
+    _ = c.XSendEvent(c.dpy, request.requestor, c.False, c.NoEventMask, &event);
 }

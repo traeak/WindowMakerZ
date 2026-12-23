@@ -62,6 +62,13 @@ void wReleaseKeyboard(void);
 
 void wListenToRoot(const WScreen *scr);
 
+/* As if the user did it */
+void wSendKey(Window window, KeyCode keycode, unsigned modifiers);
+void wSendButtonRelease(Window window, unsigned button, int x_root, int y_root);
+
+/* See x11/manager.zig */
+Bool wBecomeManager(WScreen *scr);
+
 /* See x11/errors.zig */
 void wHandleLostServer(void);
 void wReportErrors(void);

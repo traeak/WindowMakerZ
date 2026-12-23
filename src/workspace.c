@@ -354,7 +354,7 @@ void wWorkspaceForceChange(WScreen * scr, int workspace)
 		 * flicker.
 		 */
 		scr->flags.ignore_focus_events = 1;
-		ProcessPendingEvents();
+		wHandlePendingEvents();
 		scr->flags.ignore_focus_events = 0;
 
 		if (!foc)
@@ -363,7 +363,7 @@ void wWorkspaceForceChange(WScreen * scr, int workspace)
 		/*
 		 * Check that the window we want to focus still exists, because the application owning it
 		 * could decide to unmap/destroy it in response to unmap any of its other window following
-		 * the workspace change, this happening during our 'ProcessPendingEvents' loop.
+		 * the workspace change, this happening during our 'wHandlePendingEvents' loop.
 		 */
 		if (foc != NULL) {
 			WWindow *parse;
