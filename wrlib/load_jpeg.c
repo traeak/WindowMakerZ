@@ -189,6 +189,7 @@ RImage *RLoadJPEG(const char *file_name)
 		 * We need to clean up the JPEG object, close the input file, and return.
 		 */
 		jpeg_destroy_decompress(&cinfo);
+		RErrorCode = RERR_BADIMAGEFILE;
 		return NULL;
 	}
 	return do_read_jpeg_file(&cinfo, file_name);
