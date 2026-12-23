@@ -238,7 +238,7 @@ pub const DialogWindow = struct {
 
     fn handleNext() void {
         var event = loop.nextEvent();
-        _ = c.WMHandleEvent(&event);
+        c.wHandleEvent(&event);
     }
 
     fn waits(dialog: *const DialogWindow) bool {

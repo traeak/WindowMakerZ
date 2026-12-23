@@ -797,7 +797,7 @@ static void buttonMouseDown(WObjDescriptor * desc, XEvent * event)
 	wFrameWindowPaintButton(fwin, button, True);
 
 	while (!done) {
-		WMMaskEvent(dpy, LeaveWindowMask | EnterWindowMask | ButtonReleaseMask
+		wWaitForEvent(LeaveWindowMask | EnterWindowMask | ButtonReleaseMask
 			    | ButtonPressMask | ExposureMask, &ev);
 		switch (ev.type) {
 		case LeaveNotify:
@@ -819,7 +819,7 @@ static void buttonMouseDown(WObjDescriptor * desc, XEvent * event)
 			break;
 
 		default:
-			WMHandleEvent(&ev);
+			wHandleEvent(&ev);
 		}
 	}
 	wFrameWindowPaintButton(fwin, button, False);

@@ -45,6 +45,7 @@
 #include "dialog.h"
 #include "rootmenu.h"
 #include "switchmenu.h"
+#include "event.h"
 
 
 #define MOD_MASK wPreferences.modifier_mask
@@ -552,7 +553,7 @@ static int keyboardMenu(WMenu * menu)
 
 	while (!done && menu->flags.mapped) {
 		XAllowEvents(dpy, AsyncKeyboard, CurrentTime);
-		WMMaskEvent(dpy, ExposureMask | ButtonMotionMask | ButtonPressMask
+		wWaitForEvent(ExposureMask | ButtonMotionMask | ButtonPressMask
 			    | ButtonReleaseMask | KeyPressMask | KeyReleaseMask | SubstructureNotifyMask, &event);
 
 		switch (event.type) {
@@ -675,7 +676,7 @@ static int keyboardMenu(WMenu * menu)
 			if (event.type == ButtonPress)
 				done = 1;
 
-			WMHandleEvent(&event);
+			wHandleEvent(&event);
 		}
 	}
 
@@ -1241,10 +1242,10 @@ void wMenuScroll(WMenu *menu)
 		int x, y, on_border, on_x_edge, on_y_edge, on_title;
 		WMRect rect;
 
-		WMNextEvent(dpy, &ev);
+		wNextEvent(&ev);
 		switch (ev.type) {
 		case EnterNotify:
-			WMHandleEvent(&ev);
+			wHandleEvent(&ev);
 			/* Fall through. */
 		case MotionNotify:
 			x = (ev.type == MotionNotify) ? ev.xmotion.x_root : ev.xcrossing.x_root;
@@ -1288,7 +1289,7 @@ void wMenuScroll(WMenu *menu)
 			    ev.xbutton.x_root <= omenu->frame_x + MENUW(omenu) &&
 			    ev.xbutton.y_root >= omenu->frame_y &&
 			    ev.xbutton.y_root <= omenu->frame_y + omenu->frame->top_width;
-			WMHandleEvent(&ev);
+			wHandleEvent(&ev);
 			smenu = wMenuUnderPointer(scr);
 			if (smenu == NULL || (smenu && smenu->flags.buttoned && smenu != omenu))
 				done = 1;
@@ -1301,7 +1302,7 @@ void wMenuScroll(WMenu *menu)
 			done = 1;
 			/* Fall through. */
 		default:
-			WMHandleEvent(&ev);
+			wHandleEvent(&ev);
 			break;
 		}
 	}
@@ -1478,7 +1479,7 @@ static void menuMouseDown(WObjDescriptor * desc, XEvent * event)
 
 		XAllowEvents(dpy, AsyncPointer | SyncPointer, CurrentTime);
 
-		WMMaskEvent(dpy, ExposureMask | ButtonMotionMask | ButtonReleaseMask | ButtonPressMask, &ev);
+		wWaitForEvent(ExposureMask | ButtonMotionMask | ButtonReleaseMask | ButtonPressMask, &ev);
 		switch (ev.type) {
 		case MotionNotify:
 			smenu = findMenu(scr, &x, &y);
@@ -1609,7 +1610,7 @@ static void menuMouseDown(WObjDescriptor * desc, XEvent * event)
 			break;
 
 		case Expose:
-			WMHandleEvent(&ev);
+			wHandleEvent(&ev);
 			break;
 		}
 	}
@@ -1652,7 +1653,7 @@ static void menuMouseDown(WObjDescriptor * desc, XEvent * event)
 			 * be executed twice, which is not good for things like
 			 * the root menu. So, ignore any clicks that were generated
 			 * while the entry was being executed */
-			while (XCheckTypedWindowEvent(dpy, menu->menu->window, ButtonPress, &ev)) ;
+			while (wTakeEvent(ButtonPress, menu->menu->window, &ev)) ;
 		} else if (entry->callback != NULL && entry->cascade < 0) {
 			selectEntry(menu, -1);
 		} else {
@@ -1835,7 +1836,7 @@ static void menuTitleMouseDown(WCoreWindow * sender, void *data, XEvent * event)
 
 	started = False;
 	while (1) {
-		WMMaskEvent(dpy, ButtonMotionMask | ButtonReleaseMask | ButtonPressMask | ExposureMask, &ev);
+		wWaitForEvent(ButtonMotionMask | ButtonReleaseMask | ButtonPressMask | ExposureMask, &ev);
 		switch (ev.type) {
 		case MotionNotify:
 			if (started) {
@@ -1863,7 +1864,7 @@ static void menuTitleMouseDown(WCoreWindow * sender, void *data, XEvent * event)
 			return;
 
 		default:
-			WMHandleEvent(&ev);
+			wHandleEvent(&ev);
 			break;
 		}
 	}

@@ -533,7 +533,7 @@ const Inspector = struct {
         inspector.explanation.setLabel(paint.textOf(tr("Click in the window you wish to inspect.")));
         inspector.dialog.update();
         var event: c.XEvent = undefined;
-        c.WMMaskEvent(c.dpy, c.ButtonPressMask, &event);
+        c.wWaitForEvent(c.ButtonPressMask, &event);
         c.wUngrabPointer();
         // It can have gone away in the meantime
         if (inspector.closed) return;

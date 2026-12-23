@@ -59,8 +59,8 @@ export fn wExplode(core: *const c.WCoreWindow, x: c_int, y: c_int) void {
     var left = pieces.len;
     while (left > 0) {
         var event: c.XEvent = undefined;
-        if (c.XCheckTypedEvent(c.dpy, c.ButtonPress, &event) != 0) {
-            _ = c.XPutBackEvent(c.dpy, &event);
+        if (c.wTakeEvent(c.ButtonPress, c.None, &event) != 0) {
+            c.wPutBackEvent(&event);
             _ = c.XClearWindow(c.dpy, root);
             break;
         }

@@ -60,6 +60,7 @@
 #include "wmspec.h"
 #include "rootmenu.h"
 #include "misc.h"
+#include "event.h"
 
 #include "xinerama.h"
 
@@ -168,7 +169,7 @@ static Bool replace_existing_wm(WScreen *scr)
 			if (!(wait % 1000000))
 				wmessage(_("waiting %lus for other window manager to exit"), (timeout - wait) / 1000000L);
 
-			if (XCheckWindowEvent(dpy, wm, StructureNotifyMask, &event))
+			if (wTakeEventOf(StructureNotifyMask, wm, &event))
 				if (event.type == DestroyNotify)
 					break;
 
@@ -808,7 +809,7 @@ static RImage *imageCaptureArea(WScreen *scr)
 	wGrabServer();
 
 	while (!quit) {
-		WMMaskEvent(dpy, ButtonReleaseMask | PointerMotionMask | ButtonPressMask | KeyPressMask, &event);
+		wWaitForEvent(ButtonReleaseMask | PointerMotionMask | ButtonPressMask | KeyPressMask, &event);
 
 		switch (event.type) {
 		case ButtonPress:
@@ -859,7 +860,7 @@ static RImage *imageCaptureArea(WScreen *scr)
 			}
 			break;
 		default:
-			WMHandleEvent(&event);
+			wHandleEvent(&event);
 			break;
 		}
 	}

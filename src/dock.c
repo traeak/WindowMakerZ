@@ -3580,11 +3580,11 @@ static void handleDockMove(WDock *dock, WAppIcon *aicon, XEvent *event)
 	previous_x_pos = dock->x_pos;
 	done = 0;
 	while (!done) {
-		WMMaskEvent(dpy, PointerMotionMask | ButtonReleaseMask | ButtonPressMask
+		wWaitForEvent(PointerMotionMask | ButtonReleaseMask | ButtonPressMask
 			    | ButtonMotionMask | ExposureMask | EnterWindowMask, &ev);
 		switch (ev.type) {
 		case Expose:
-			WMHandleEvent(&ev);
+			wHandleEvent(&ev);
 			break;
 
                 case EnterNotify:
@@ -3779,10 +3779,10 @@ static void handleClipChangeWorkspace(WScreen *scr, XEvent *event)
 	wIconPaint(scr->clip_icon->icon);
 	done = 0;
 	while (!done) {
-		WMMaskEvent(dpy, ExposureMask | ButtonMotionMask | ButtonReleaseMask | ButtonPressMask, &ev);
+		wWaitForEvent(ExposureMask | ButtonMotionMask | ButtonReleaseMask | ButtonPressMask, &ev);
 		switch (ev.type) {
 		case Expose:
-			WMHandleEvent(&ev);
+			wHandleEvent(&ev);
 			break;
 
 		case MotionNotify:
@@ -3966,16 +3966,16 @@ static void clipLeave(WDock *dock)
 	if (dock == NULL)
 		return;
 
-	if (XCheckTypedEvent(dpy, EnterNotify, &event) != False) {
+	if (wTakeEvent(EnterNotify, None, &event) != False) {
 		if ((desc = wObjectOf(event.xcrossing.window))
 		    && desc->parent_type == WCLASS_DOCK_ICON
 		    && ((WAppIcon *) desc->parent)->dock == dock) {
 			/* We haven't left the dock/clip/drawer yet */
-			XPutBackEvent(dpy, &event);
+			wPutBackEvent(&event);
 			return;
 		}
 
-		XPutBackEvent(dpy, &event);
+		wPutBackEvent(&event);
 	} else {
 		/* We entered a withdrawn window, so we're still in Clip */
 		return;

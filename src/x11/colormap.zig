@@ -50,7 +50,7 @@ export fn wColormapChanged(event: *c.XEvent) void {
                 reinstall = false;
             }
         }
-        if (c.XCheckTypedEvent(c.dpy, c.ColormapNotify, event) == 0) break;
+        if (c.wTakeEvent(c.ColormapNotify, c.None, event) == 0) break;
         changed = c.wWindowFor(event.xcolormap.window);
     }
     if (reinstall and screen.current_colormap != c.None and !screen.flags.colormap_stuff_blocked) install(screen);

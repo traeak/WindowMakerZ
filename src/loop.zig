@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const events = @import("x11/events.zig");
 const c = common.c;
 const tr = common.tr;
 const linux = std.os.linux;
@@ -16,7 +17,6 @@ const SIG = std.posix.SIG;
 const InputCallback = fn (fd: c_int) callconv(.c) void;
 extern fn W_AddInputHandler(fd: c_int, callback: *const InputCallback) void;
 extern fn W_DeleteInputHandler(fd: c_int) void;
-extern fn W_WaitForInput(wait: c_int, fd: c_int) c_int;
 extern fn W_CheckIdleHandlers() c_int;
 extern fn W_CheckTimerHandlers() void;
 
@@ -290,14 +290,13 @@ fn rereadConfiguration() void {
 pub fn nextEvent() c.XEvent {
     leaveIfAsked();
     var event: c.XEvent = undefined;
-    c.WMNextEvent(c.dpy, &event);
+    events.wNextEvent(&event);
     leaveIfAsked();
     return event;
 }
 
 export fn EventLoop() noreturn {
     watchConfiguration();
-    const connection = c.XConnectionNumber(c.dpy);
     while (true) {
         leaveIfAsked();
         buryChildren();
@@ -306,13 +305,13 @@ export fn EventLoop() noreturn {
 
         // Idle handlers and timers may have caused events that Xlib has read
         // already: look again before waiting
-        if (c.XPending(c.dpy) == 0 and W_CheckIdleHandlers() != 0) continue;
-        if (c.XPending(c.dpy) == 0) {
-            _ = W_WaitForInput(1, connection);
+        if (events.wPendingEvents() == 0 and W_CheckIdleHandlers() != 0) continue;
+        if (events.wPendingEvents() == 0) {
+            _ = events.waitForInput(true);
             continue;
         }
         var event: c.XEvent = undefined;
-        _ = c.XNextEvent(c.dpy, &event);
-        _ = c.WMHandleEvent(&event);
+        events.next(&event);
+        events.wHandleEvent(&event);
     }
 }

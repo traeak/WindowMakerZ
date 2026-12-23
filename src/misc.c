@@ -32,7 +32,6 @@
 #include <pwd.h>
 #include <math.h>
 #include <time.h>
-#include <poll.h>
 #include <errno.h>
 
 #include <X11/XKBlib.h>
@@ -108,14 +107,14 @@ static void eatExpose(void)
 
 	/* compress all expose events into a single one */
 
-	if (XCheckMaskEvent(dpy, ExposureMask, &event)) {
+	if (wTakeEventOf(ExposureMask, None, &event)) {
 		/* ignore other exposure events for this window */
-		while (XCheckWindowEvent(dpy, event.xexpose.window, ExposureMask, &foo)) ;
+		while (wTakeEventOf(ExposureMask, event.xexpose.window, &foo)) ;
 		/* eat exposes for other windows */
 		eatExpose();
 
 		event.xexpose.count = 0;
-		XPutBackEvent(dpy, &event);
+		wPutBackEvent(&event);
 	}
 }
 
@@ -390,9 +389,6 @@ static char *getTextSelection(WScreen * screen, Atom selection)
 		Atom rtype;
 		unsigned long len, bytes;
 		XEvent ev;
-		struct pollfd connection = { .fd = ConnectionNumber(dpy), .events = POLLIN };
-		struct timespec now;
-		long left, end;
 		static Atom clipboard = 0;
 
 		if (!clipboard)
@@ -403,16 +399,9 @@ static char *getTextSelection(WScreen * screen, Atom selection)
 		XConvertSelection(dpy, selection, XA_STRING, clipboard, screen->info_window, CurrentTime);
 
 		/* the owner may never answer */
-		clock_gettime(CLOCK_MONOTONIC, &now);
-		end = now.tv_sec * 1000 + now.tv_nsec / 1000000 + 1000;
-		while (!XCheckTypedWindowEvent(dpy, screen->info_window, SelectionNotify, &ev)) {
-			clock_gettime(CLOCK_MONOTONIC, &now);
-			left = end - (now.tv_sec * 1000 + now.tv_nsec / 1000000);
-			if (left <= 0) {
-				wwarning("selection retrieval timed out");
-				return NULL;
-			}
-			poll(&connection, 1, left);
+		if (!wTakeEventWithin(1000, SelectionNotify, screen->info_window, &ev)) {
+			wwarning("selection retrieval timed out");
+			return NULL;
 		}
 
 		/* nobody owns the selection or the current owner has

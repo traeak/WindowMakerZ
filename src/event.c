@@ -225,11 +225,11 @@ void ProcessPendingEvents(void)
 	XSync(dpy, False);
 
 	/* Take a snapshot of the event count in the queue */
-	count = XPending(dpy);
+	count = wPendingEvents();
 
-	while (count > 0 && XPending(dpy)) {
-		WMNextEvent(dpy, &event);
-		WMHandleEvent(&event);
+	while (count > 0 && wPendingEvents()) {
+		wNextEvent(&event);
+		wHandleEvent(&event);
 		count--;
 	}
 }
@@ -465,7 +465,7 @@ static void handleExpose(XEvent * event)
 	WObjDescriptor *desc;
 	XEvent ev;
 
-	while (XCheckTypedWindowEvent(dpy, event->xexpose.window, Expose, &ev)) ;
+	while (wTakeEvent(Expose, event->xexpose.window, &ev)) ;
 
 	if (!(desc = wObjectOf(event->xexpose.window))) {
 		return;
@@ -685,12 +685,12 @@ static void handleUnmapNotify(XEvent * event)
 	wwin->flags.mapped = 0;
 	XSync(dpy, 0);
 	/* check if the window was destroyed */
-	if (XCheckTypedWindowEvent(dpy, wwin->client_win, DestroyNotify, &ev)) {
+	if (wTakeEvent(DestroyNotify, wwin->client_win, &ev)) {
 		DispatchEvent(&ev);
 	} else {
 		Bool reparented = False;
 
-		if (XCheckTypedWindowEvent(dpy, wwin->client_win, ReparentNotify, &ev))
+		if (wTakeEvent(ReparentNotify, wwin->client_win, &ev))
 			reparented = True;
 
 		/* withdraw window */
@@ -900,7 +900,7 @@ static void handleEnterNotify(XEvent * event)
 	XEvent ev;
 	WScreen *scr = wScreenForRootWindow(event->xcrossing.root);
 
-	if (XCheckTypedWindowEvent(dpy, event->xcrossing.window, LeaveNotify, &ev)) {
+	if (wTakeEvent(LeaveNotify, event->xcrossing.window, &ev)) {
 		/* already left the window... */
 		saveTimestamp(&ev);
 		if (ev.xcrossing.mode == event->xcrossing.mode && ev.xcrossing.detail == event->xcrossing.detail) {
@@ -988,12 +988,12 @@ static void handleShapeNotify(XEvent * event)
 		XShapeEvent xshape;
 	} ev;
 
-	while (XCheckTypedWindowEvent(dpy, shev->window, event->type, &ev.xevent)) {
+	while (wTakeEvent(event->type, shev->window, &ev.xevent)) {
 		if (ev.xshape.kind == ShapeBounding) {
 			if (ev.xshape.shaped == shev->shaped) {
 				*shev = ev.xshape;
 			} else {
-				XPutBackEvent(dpy, &ev.xevent);
+				wPutBackEvent(&ev.xevent);
 				break;
 			}
 		}
@@ -1053,7 +1053,7 @@ static void handleFocusIn(XEvent * event)
 	/*
 	 * For applications that like stealing the focus.
 	 */
-	while (XCheckTypedEvent(dpy, FocusIn, event)) ;
+	while (wTakeEvent(FocusIn, None, event)) ;
 	saveTimestamp(event);
 	wDialogHandleEvent(event);
 	if (event->xfocus.mode == NotifyUngrab

@@ -37,6 +37,7 @@
 #include "cycling.h"
 #include "xinerama.h"
 #include "switchpanel.h"
+#include "event.h"
 
 
 static void raiseWindow(WSwitchPanel * swpanel, WWindow * wwin)
@@ -137,7 +138,7 @@ void StartWindozeCycle(WWindow *wwin, XEvent *event, Bool next, Bool class_only)
 	}
 
 	while (hasModifier && !done) {
-		WMMaskEvent(dpy, KeyPressMask | KeyReleaseMask | ExposureMask
+		wWaitForEvent(KeyPressMask | KeyReleaseMask | ExposureMask
 			    | PointerMotionMask | ButtonReleaseMask | EnterWindowMask, &ev);
 
 		/* ignore CapsLock */
@@ -228,7 +229,7 @@ void StartWindozeCycle(WWindow *wwin, XEvent *event, Bool next, Bool class_only)
 			break;
 
 		default:
-			WMHandleEvent(&ev);
+			wHandleEvent(&ev);
 			break;
 		}
 	}
@@ -250,5 +251,5 @@ void StartWindozeCycle(WWindow *wwin, XEvent *event, Bool next, Bool class_only)
 	scr->flags.doing_alt_tab = 0;
 
 	if (somethingElse)
-		WMHandleEvent(&ev);
+		wHandleEvent(&ev);
 }

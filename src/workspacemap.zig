@@ -123,7 +123,7 @@ fn choose(map: *Map) void {
     defer c.w_global.process_workspacemap_event = c.False;
     while (true) {
         var event: c.XEvent = undefined;
-        c.WMMaskEvent(c.dpy, c.KeyPressMask | c.KeyReleaseMask | c.ExposureMask | c.PointerMotionMask |
+        c.wWaitForEvent(c.KeyPressMask | c.KeyReleaseMask | c.ExposureMask | c.PointerMotionMask |
             c.ButtonPressMask | c.ButtonReleaseMask | c.EnterWindowMask | c.FocusChangeMask, &event);
         if (event.type == c.KeyPress) {
             if (closes(&event.xkey)) return;
@@ -142,7 +142,7 @@ fn choose(map: *Map) void {
             if (map.workspaceAt(event.xbutton.x, event.xbutton.y) != pressed) continue;
             return c.wWorkspaceChange(map.screen, pressed);
         } else {
-            _ = c.WMHandleEvent(&event);
+            c.wHandleEvent(&event);
         }
     }
 }

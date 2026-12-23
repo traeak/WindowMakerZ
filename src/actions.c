@@ -1369,8 +1369,8 @@ static void flushExpose(void)
 {
 	XEvent tmpev;
 
-	while (XCheckTypedEvent(dpy, Expose, &tmpev))
-		WMHandleEvent(&tmpev);
+	while (wTakeEvent(Expose, None, &tmpev))
+		wHandleEvent(&tmpev);
 	XSync(dpy, 0);
 }
 

@@ -29,6 +29,8 @@
 
 typedef void (WDeathHandler)(pid_t pid, unsigned int status, void *cdata);
 
+#include "eventqueue.h"
+
 void DispatchEvent(XEvent *event);
 void ProcessPendingEvents(void);
 Bool IsDoubleClick(WScreen *scr, XEvent *event);

@@ -729,11 +729,11 @@ static void miniwindowMouseDown(WObjDescriptor *desc, XEvent *event)
 	if (!wGrabPointer(icon->core->window, False, DRAG_EVENTS, WCUR_NORMAL)) {
 	}
 	while (1) {
-		WMMaskEvent(dpy, PointerMotionMask | ButtonReleaseMask | ButtonPressMask
+		wWaitForEvent(PointerMotionMask | ButtonReleaseMask | ButtonPressMask
 			    | ButtonMotionMask | ExposureMask, &ev);
 		switch (ev.type) {
 		case Expose:
-			WMHandleEvent(&ev);
+			wHandleEvent(&ev);
 			break;
 
 		case MotionNotify:

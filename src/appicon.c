@@ -751,11 +751,11 @@ Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
 		wCoreMap(scr->dock_shadow);
 
 	while (1) {
-		WMMaskEvent(dpy, PointerMotionMask | ButtonReleaseMask | ButtonPressMask
+		wWaitForEvent(PointerMotionMask | ButtonReleaseMask | ButtonPressMask
 			    | ButtonMotionMask | ExposureMask | EnterWindowMask, &ev);
 		switch (ev.type) {
 		case Expose:
-			WMHandleEvent(&ev);
+			wHandleEvent(&ev);
 			break;
 
 		case EnterNotify:

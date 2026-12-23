@@ -39,6 +39,7 @@
 #include "actions.h"
 #include "workspace.h"
 #include "placement.h"
+#include "event.h"
 
 #include "geomview.h"
 #include "screen.h"
@@ -391,7 +392,7 @@ static void flushMotion(void)
 	XEvent ev;
 
 	XSync(dpy, False);
-	while (XCheckMaskEvent(dpy, ButtonMotionMask, &ev)) ;
+	while (wTakeEventOf(ButtonMotionMask, None, &ev)) ;
 }
 
 static void crossWorkspace(WScreen * scr, WWindow * wwin, int opaque_move, int new_workspace, int rewind)
@@ -1266,10 +1267,10 @@ int wKeyboardMoveResizeWindow(WWindow * wwin)
 		   looper.oy=off_y;
 		 */
 		do {
-			WMMaskEvent(dpy, KeyPressMask | ButtonReleaseMask
+			wWaitForEvent(KeyPressMask | ButtonReleaseMask
 				    | ButtonPressMask | ExposureMask, &event);
 			if (event.type == Expose) {
-				WMHandleEvent(&event);
+				wHandleEvent(&event);
 			}
 		} while (event.type == Expose);
 
@@ -1430,14 +1431,14 @@ int wKeyboardMoveResizeWindow(WWindow * wwin)
 			done = 1;
 			break;
 		case Expose:
-			WMHandleEvent(&event);
-			while (XCheckTypedEvent(dpy, Expose, &event)) {
-				WMHandleEvent(&event);
+			wHandleEvent(&event);
+			while (wTakeEvent(Expose, None, &event)) {
+				wHandleEvent(&event);
 			}
 			break;
 
 		default:
-			WMHandleEvent(&event);
+			wHandleEvent(&event);
 			break;
 		}
 
@@ -1602,13 +1603,13 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 			 * we've got to simulate them */
 			wQueryPointer(scr, NULL, &event.xmotion.x_root, &event.xmotion.y_root, NULL);
 		} else {
-			WMMaskEvent(dpy, KeyPressMask | ButtonMotionMask
+			wWaitForEvent(KeyPressMask | ButtonMotionMask
 				    | PointerMotionHintMask
 				    | ButtonReleaseMask | ButtonPressMask | ExposureMask, &event);
 
 			if (event.type == MotionNotify) {
 				/* compress MotionNotify events */
-				while (XCheckMaskEvent(dpy, ButtonMotionMask, &event)) ;
+				while (wTakeEventOf(ButtonMotionMask, None, &event)) ;
 				if (!checkMouseSamplingRate(&event))
 					continue;
 			}
@@ -1640,7 +1641,7 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 						   moveData.realX - wwin->frame_x, moveData.realY - wwin->frame_y);
 				}
 				/*} else {
-				   WMHandleEvent(&event); this causes problems needs fixing */
+				   wHandleEvent(&event); this causes problems needs fixing */
 			}
 			break;
 
@@ -1790,15 +1791,15 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 
 				/* discard all enter/leave events that happened until
 				 * the time the button was released */
-				while (XCheckTypedEvent(dpy, EnterNotify, &e)) {
+				while (wTakeEvent(EnterNotify, None, &e)) {
 					if (e.xcrossing.time > event.xbutton.time) {
-						XPutBackEvent(dpy, &e);
+						wPutBackEvent(&e);
 						break;
 					}
 				}
-				while (XCheckTypedEvent(dpy, LeaveNotify, &e)) {
+				while (wTakeEvent(LeaveNotify, None, &e)) {
 					if (e.xcrossing.time > event.xbutton.time) {
-						XPutBackEvent(dpy, &e);
+						wPutBackEvent(&e);
 						break;
 					}
 				}
@@ -1820,13 +1821,13 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 				drawFrames(wwin, scr->selected_windows,
 					   moveData.realX - wwin->frame_x, moveData.realY - wwin->frame_y);
 				wUngrabServer();
-				WMHandleEvent(&event);
+				wHandleEvent(&event);
 				XSync(dpy, False);
 				wGrabServer();
 				drawFrames(wwin, scr->selected_windows,
 					   moveData.realX - wwin->frame_x, moveData.realY - wwin->frame_y);
 			} else {
-				WMHandleEvent(&event);
+				wHandleEvent(&event);
 			}
 			break;
 		}
@@ -1985,7 +1986,7 @@ void wMouseResizeWindow(WWindow * wwin, XEvent * ev)
 	}
 
 	while (1) {
-		WMMaskEvent(dpy, KeyPressMask | ButtonMotionMask
+		wWaitForEvent(KeyPressMask | ButtonMotionMask
 			    | ButtonReleaseMask | PointerMotionHintMask | ButtonPressMask | ExposureMask, &event);
 		if (!checkMouseSamplingRate(&event))
 			continue;
@@ -2006,7 +2007,7 @@ void wMouseResizeWindow(WWindow * wwin, XEvent * ev)
 
 		case MotionNotify:
 			if (started) {
-				while (XCheckMaskEvent(dpy, ButtonMotionMask, &event)) ;
+				while (wTakeEventOf(ButtonMotionMask, None, &event)) ;
 
 				dw = 0;
 				dh = 0;
@@ -2154,7 +2155,7 @@ void wMouseResizeWindow(WWindow * wwin, XEvent * ev)
 			return;
 
 		default:
-			WMHandleEvent(&event);
+			wHandleEvent(&event);
 		}
 	}
 
@@ -2223,7 +2224,7 @@ void wSelectWindows(WScreen * scr, XEvent * ev)
 
 	wToggleRectangle(scr, xp, yp, w, h);
 	while (1) {
-		WMMaskEvent(dpy, ButtonReleaseMask | PointerMotionMask | ButtonPressMask, &event);
+		wWaitForEvent(ButtonReleaseMask | PointerMotionMask | ButtonPressMask, &event);
 
 		switch (event.type) {
 		case MotionNotify:
@@ -2259,7 +2260,7 @@ void wSelectWindows(WScreen * scr, XEvent * ev)
 			return;
 
 		default:
-			WMHandleEvent(&event);
+			wHandleEvent(&event);
 			break;
 		}
 	}
@@ -2302,7 +2303,7 @@ void InteractivePlaceWindow(WWindow * wwin, int *x_ret, int *y_ret, unsigned wid
 	shiftl = XKeysymToKeycode(dpy, XK_Shift_L);
 	shiftr = XKeysymToKeycode(dpy, XK_Shift_R);
 	while (1) {
-		WMMaskEvent(dpy, PointerMotionMask | ButtonPressMask | ExposureMask | KeyPressMask, &event);
+		wWaitForEvent(PointerMotionMask | ButtonPressMask | ExposureMask | KeyPressMask, &event);
 
 		if (!checkMouseSamplingRate(&event))
 			continue;
@@ -2344,7 +2345,7 @@ void InteractivePlaceWindow(WWindow * wwin, int *x_ret, int *y_ret, unsigned wid
 			return;
 
 		default:
-			WMHandleEvent(&event);
+			wHandleEvent(&event);
 			break;
 		}
 	}

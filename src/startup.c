@@ -368,9 +368,6 @@ void StartUp(Bool defaultScreenOnly)
 	/* handle X shutdowns a such */
 	XSetIOErrorHandler(handleXIO);
 
-	/* set hook for out event dispatcher in WINGs event dispatcher */
-	WMHookEventHandler(DispatchEvent);
-
 	/* initialize defaults stuff */
 	w_global.domain.wmaker = wDefaultsInitDomain("WindowMaker", True);
 	if (!w_global.domain.wmaker->dictionary)
@@ -642,10 +639,10 @@ static void manageAllWindows(WScreen * scr, int crashRecovery)
 	scr->flags.startup = 0;
 	scr->flags.startup2 = 1;
 
-	while (XPending(dpy)) {
+	while (wPendingEvents()) {
 		XEvent ev;
-		WMNextEvent(dpy, &ev);
-		WMHandleEvent(&ev);
+		wNextEvent(&ev);
+		wHandleEvent(&ev);
 	}
 	scr->last_workspace = 0;
 	wWorkspaceForceChange(scr, 0);
