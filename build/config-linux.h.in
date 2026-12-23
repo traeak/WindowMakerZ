@@ -23,6 +23,7 @@
 #define USE_PNG 1
 #define USE_RANDR 1
 #define USE_XINERAMA 1
+#define USE_XRES 1
 #define USE_XSHAPE 1
 #define USE_XSHM 1
 #define VERSION "0.96.0"

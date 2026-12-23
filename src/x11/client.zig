@@ -110,13 +110,24 @@ comptime {
 
 /// Of the program that the window belongs to, if it runs on this computer.
 fn processOf(client: c.Window) callconv(.c) c.pid_t {
-    var wanted: c.XResClientIdSpec = .{ .client = client, .mask = c.XRES_CLIENT_ID_PID_MASK };
-    var count: c_long = 0;
-    var answers: [*c]c.XResClientIdValue = null;
-    if (c.XResQueryClientIds(c.dpy, 1, &wanted, &count, &answers) != c.Success) return -1;
-    defer c.XResClientIdsDestroy(count, answers);
-    for (0..@intCast(count)) |i| {
-        if (answers[i].spec.mask == c.XRES_CLIENT_ID_PID_MASK) return c.XResGetClientPid(&answers[i]);
+    const connection = c.XGetXCBConnection(c.dpy);
+    // To ask a server without the extension would end the connection
+    const extension: ?*const c.xcb_query_extension_reply_t = c.xcb_get_extension_data(connection, &c.xcb_res_id);
+    if (extension == null or extension.?.present == 0) return -1;
+
+    const wanted: c.xcb_res_client_id_spec_t = .{ .client = @intCast(client), .mask = c.XCB_RES_CLIENT_ID_MASK_LOCAL_CLIENT_PID };
+    var failure: ?*c.xcb_generic_error_t = null;
+    const answer: ?*c.xcb_res_query_client_ids_reply_t = c.xcb_res_query_client_ids_reply(connection, c.xcb_res_query_client_ids(connection, 1, &wanted), @ptrCast(&failure));
+    // The window may be gone
+    defer std.c.free(failure);
+    defer std.c.free(answer);
+
+    var ids = c.xcb_res_query_client_ids_ids_iterator(answer orelse return -1);
+    while (ids.rem > 0) : (c.xcb_res_client_id_value_next(&ids)) {
+        const id: *const c.xcb_res_client_id_value_t = ids.data;
+        if (id.spec.mask & c.XCB_RES_CLIENT_ID_MASK_LOCAL_CLIENT_PID == 0) continue;
+        if (c.xcb_res_client_id_value_value_length(id) == 0) continue;
+        return @bitCast(c.xcb_res_client_id_value_value(id)[0]);
     }
     return -1;
 }

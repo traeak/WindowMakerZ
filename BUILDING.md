@@ -1,7 +1,7 @@
 # Building Window Maker
 
 You need Zig 0.17.1, pkg-config, gettext (`msgfmt`), and the development
-files of X11 (with X11-xcb), xcb, Xext, Xft, Xrandr, Xinerama, Xrender, fontconfig,
+files of X11 (with X11-xcb), xcb (with xcb-res), Xext, Xft, Xrandr, Xinerama, Xrender, fontconfig,
 freetype, pango, libarchive, libpng and libjpeg. The build supports Linux with glibc.
 
     zig build -Doptimize=safe --prefix ~/.local

@@ -24,7 +24,7 @@
 #include <X11/extensions/shape.h>
 #endif
 #ifdef USE_XRES
-#include <X11/extensions/XRes.h>
+#include <xcb/res.h>
 #endif
 #include <fontconfig/fontconfig.h>
 #include <wraster.h>

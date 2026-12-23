@@ -229,7 +229,7 @@ pub fn build(b: *Build) void {
     wmaker_m.addImport("render", render_m);
     wmaker_m.addImport("ui", ui_m);
     sources(wmaker_m, b, "src", &wmaker_sources, &.{});
-    pkg(wmaker_m, &.{ "x11", "x11-xcb", "xcb", "xext", "xrandr", "xinerama", "xrender", "fontconfig", "pango" });
+    pkg(wmaker_m, &.{ "x11", "x11-xcb", "xcb", "xcb-res", "xext", "xrandr", "xinerama", "xrender", "fontconfig", "pango" });
     wmaker_m.linkLibrary(wings);
     wmaker_m.linkLibrary(wutil);
     wmaker_m.linkLibrary(wraster);
