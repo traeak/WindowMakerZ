@@ -30,61 +30,10 @@
 #include "placement.h"
 #include "dock.h"
 
-extern Display *dpy;
-
-#ifdef USE_XINERAMA
-# ifdef SOLARIS_XINERAMA	/* sucks */
-#  include <X11/extensions/xinerama.h>
-# else
-#  include <X11/extensions/Xinerama.h>
-# endif
-#endif
-
 void wInitXinerama(WScreen * scr)
 {
 	scr->xine_info.primary_head = 0;
-	scr->xine_info.screens = NULL;
-	scr->xine_info.count = 0;
-#ifdef USE_XINERAMA
-# ifdef SOLARIS_XINERAMA
-	if (XineramaGetState(dpy, scr->screen)) {
-		WXineramaInfo *info = &scr->xine_info;
-		XRectangle head[MAXFRAMEBUFFERS];
-		unsigned char hints[MAXFRAMEBUFFERS];
-		int i;
-
-		if (XineramaGetInfo(dpy, scr->screen, head, hints, &info->count)) {
-
-			info->screens = wmalloc(sizeof(WMRect) * (info->count + 1));
-
-			for (i = 0; i < info->count; i++) {
-				info->screens[i].pos.x = head[i].x;
-				info->screens[i].pos.y = head[i].y;
-				info->screens[i].size.width = head[i].width;
-				info->screens[i].size.height = head[i].height;
-			}
-		}
-	}
-# else				/* !SOLARIS_XINERAMA */
-	if (XineramaIsActive(dpy)) {
-		XineramaScreenInfo *xine_screens;
-		WXineramaInfo *info = &scr->xine_info;
-		int i;
-
-		xine_screens = XineramaQueryScreens(dpy, &info->count);
-
-		info->screens = wmalloc(sizeof(WMRect) * (info->count + 1));
-
-		for (i = 0; i < info->count; i++) {
-			info->screens[i].pos.x = xine_screens[i].x_org;
-			info->screens[i].pos.y = xine_screens[i].y_org;
-			info->screens[i].size.width = xine_screens[i].width;
-			info->screens[i].size.height = xine_screens[i].height;
-		}
-		XFree(xine_screens);
-	}
-# endif				/* !SOLARIS_XINERAMA */
-#endif				/* USE_XINERAMA */
+	scr->xine_info.screens = wGetHeads(&scr->xine_info.count);
 }
 
 int wGetRectPlacementInfo(WScreen * scr, WMRect rect, int *flags)

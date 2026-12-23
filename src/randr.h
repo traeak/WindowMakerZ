@@ -23,12 +23,19 @@
 
 #ifdef USE_RANDR
 
-#include <X11/extensions/Xrandr.h>
 #include "screen.h"
+
+#define MAX_MONITORS 32
 
 void wRandRInit(WScreen *scr);
 void wRandRTeardown(WScreen *scr);
 void wMonitorsChanged(WScreen *scr);
+
+/* See x11/monitors.zig */
+Bool wWatchMonitors(WScreen *scr);
+void wForgetMonitors(WScreen *scr);
+Bool wUpdateMonitors(WScreen *scr);
+int wListMonitors(const WScreen *scr, WMRect *places, int *primary);
 
 #endif /* USE_RANDR */
 

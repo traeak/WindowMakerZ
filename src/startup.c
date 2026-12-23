@@ -34,9 +34,6 @@
 #include <X11/extensions/shape.h>
 #endif
 #include <X11/XKBlib.h>
-#ifdef USE_RANDR
-#include <X11/extensions/Xrandr.h>
-#endif
 
 #include "WindowMaker.h"
 #include "input.h"

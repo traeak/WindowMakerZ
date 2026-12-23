@@ -32,6 +32,7 @@ comptime {
     _ = @import("x11/input.zig");
     _ = @import("x11/keyboard.zig");
     _ = @import("x11/manager.zig");
+    _ = @import("x11/monitors.zig");
     _ = @import("x11/objects.zig");
     _ = @import("x11/outline.zig");
     _ = @import("x11/properties.zig");

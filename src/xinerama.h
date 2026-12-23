@@ -26,6 +26,8 @@
 #include <WINGs/WINGs.h>
 
 void wInitXinerama(WScreen *scr);
+/* See x11/monitors.zig */
+WMRect *wGetHeads(int *count);
 
 #define wXineramaHeads(scr) ((scr)->xine_info.count ? (scr)->xine_info.count : 1)
 

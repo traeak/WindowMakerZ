@@ -17,6 +17,9 @@
 #ifdef USE_RANDR
 #include <X11/extensions/Xrandr.h>
 #endif
+#ifdef USE_XINERAMA
+#include <X11/extensions/Xinerama.h>
+#endif
 #ifdef USE_XSHAPE
 #include <X11/extensions/shape.h>
 #endif
