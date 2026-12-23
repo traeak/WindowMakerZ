@@ -1939,6 +1939,12 @@ void wWindowUpdateName(WWindow *wwin, const char *newTitle)
 
 	if (wFrameWindowChangeTitle(wwin->frame, title))
 		WMPostNotificationName(WMNChangedName, wwin, NULL);
+
+	/* A miniwindow shows it if there is no other name for the icon */
+	if (wwin->icon) {
+		wIconChangeTitle(wwin->icon, wwin);
+		wIconPaint(wwin->icon);
+	}
 }
 
 /*
