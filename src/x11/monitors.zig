@@ -125,7 +125,7 @@ const Outputs = struct {
     fn turnOff(outputs: *Outputs, screen: *const c.WScreen, resources: *c.XRRScreenResources) bool {
         var changed = false;
         for (outputs.all()) |*output| {
-            if (output.connected or output.crtc == c.None or output.stale) continue;
+            if (output.connected or output.crtc == c.None) continue;
             const result = c.XRRSetCrtcConfig(c.dpy, resources, output.crtc, resources.timestamp, 0, 0, c.None, c.RR_Rotate_0, null, 0);
             if (result != c.RRSetConfigSuccess) {
                 common.warning(@src(), "RandR: failed to release CRTC for output %s", .{&output.name});
@@ -275,12 +275,12 @@ fn update(screen: *c.WScreen) callconv(.c) c.Bool {
     };
     defer c.XRRFreeScreenResources(resources);
     outputs.read(resources);
+    outputs.removeStale();
     if (c.wPreferences.hotplug_monitor != 0) {
         const off = outputs.turnOff(screen, resources);
         const on = outputs.turnOn(screen, resources);
         if (off or on) return c.False;
     }
-    outputs.removeStale();
     return c.True;
 }
 
