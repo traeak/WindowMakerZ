@@ -5,23 +5,22 @@ const std = @import("std");
 const common = @import("common.zig");
 const config = @import("config");
 const image_zig = @import("image.zig");
+const png = @import("png.zig");
 const pnm = @import("pnm.zig");
+const x11 = @import("x11.zig");
 const xpm = @import("xpm.zig");
 const Image = image_zig.Image;
 const Dir = std.Io.Dir;
 const gpa = common.gpa;
 const io = common.io;
 
-const Context = opaque {};
+const Context = x11.Context;
 
-extern fn RLoadPNG(context: *Context, path: [*:0]const u8) ?*Image;
 extern fn RLoadJPEG(path: [*:0]const u8) ?*Image;
 extern fn RLoadJXL(path: [*:0]const u8) ?*Image;
 extern fn RLoadWEBP(path: [*:0]const u8) ?*Image;
 
-extern fn RSavePNG(image: *Image, path: [*:0]const u8, title: ?[*:0]const u8) c_int;
 extern fn RSaveJPEG(image: *Image, path: [*:0]const u8, title: ?[*:0]const u8) c_int;
-extern fn RSaveRawPNG(image: *Image, title: ?[*:0]const u8, out: *[*]u8, len: *usize) c_int;
 extern fn RSaveRawJPEG(image: *Image, title: ?[*:0]const u8, out: *[*]u8, len: *usize) c_int;
 
 const Kind = enum {
@@ -98,11 +97,29 @@ export fn RSupportedFileFormats() [*:null]const ?[*:0]const u8 {
     return supported.ptr;
 }
 
+fn readFile(path: []const u8) ?[]u8 {
+    return Dir.cwd().readFileAlloc(io, path, gpa, .unlimited) catch |e| {
+        common.RErrorCode = if (e == error.OutOfMemory) .no_memory else .read;
+        return null;
+    };
+}
+
 fn loadText(path: []const u8, comptime parse: fn ([]const u8) error{ OutOfMemory, BadImage }!*Image) ?*Image {
-    const text = Dir.cwd().readFileAlloc(io, path, gpa, .unlimited) catch |e|
-        return common.failed(if (e == error.OutOfMemory) .no_memory else .read);
+    const text = readFile(path) orelse return null;
     defer gpa.free(text);
     return parse(text) catch |e| common.failed(common.code(e));
+}
+
+extern "c" fn atof(text: [*:0]const u8) f64;
+
+fn loadPng(context: *const Context, path: []const u8) ?*Image {
+    const file = readFile(path) orelse return null;
+    defer gpa.free(file);
+    const gamma = x11.screenGamma(context) orelse if (std.c.getenv("DISPLAY_GAMMA")) |text| gamma: {
+        const value = atof(text);
+        break :gamma if (value < 1.0e-3) 1 else value;
+    } else 2.2;
+    return png.load(file, gamma) catch |e| common.failed(common.code(e));
 }
 
 fn load(context: *Context, path: [:0]const u8) ?*Image {
@@ -111,7 +128,7 @@ fn load(context: *Context, path: [:0]const u8) ?*Image {
         inline else => |k| if (comptime k.enabled()) return switch (k) {
             .xpm => loadText(path, xpm.load),
             .ppm => loadText(path, pnm.load),
-            .png => RLoadPNG(context, path),
+            .png => loadPng(context, path),
             .jpeg => RLoadJPEG(path),
             .jxl => RLoadJXL(path),
             .webp => RLoadWEBP(path),
@@ -215,6 +232,17 @@ fn saveXpm(image: *const Image, path: []const u8) !void {
     file.replace(io) catch return error.WriteFailed;
 }
 
+fn writeFile(path: []const u8, contents: []const u8) !void {
+    const file = Dir.cwd().createFile(io, path, .{}) catch return error.Open;
+    defer file.close(io);
+    file.writeStreamingAll(io, contents) catch return error.WriteFailed;
+}
+
+fn failed(e: anyerror) c_int {
+    common.RErrorCode = common.code(e);
+    return 0;
+}
+
 const SaveFormat = enum { png, jpg, jpeg, xpm };
 
 fn saveFormat(name: [*:0]const u8) ?SaveFormat {
@@ -231,14 +259,16 @@ export fn RSaveTitledImage(image: *Image, path: [*:0]const u8, format: [*:0]cons
         common.RErrorCode = .bad_format;
         return 0;
     }) {
-        .png => return RSavePNG(image, path, title),
+        .png => {
+            const file = png.save(image, title) catch |e| return failed(e);
+            defer gpa.free(file);
+            writeFile(std.mem.span(path), file) catch |e| return failed(e);
+            return 1;
+        },
         .jpg, .jpeg => return RSaveJPEG(image, path, title),
         .xpm => {},
     }
-    saveXpm(image, std.mem.span(path)) catch |e| {
-        common.RErrorCode = common.code(e);
-        return 0;
-    };
+    saveXpm(image, std.mem.span(path)) catch |e| return failed(e);
     return 1;
 }
 
@@ -249,7 +279,12 @@ export fn RSaveImage(image: *Image, path: [*:0]const u8, format: [*:0]const u8) 
 /// What would be in the file. To be released with free().
 export fn RSaveRawImage(image: *Image, format: [*:0]const u8, out: *[*]u8, len: *usize) c_int {
     switch (saveFormat(format) orelse .xpm) {
-        .png => return RSaveRawPNG(image, null, out, len),
+        .png => {
+            const file = png.save(image, null) catch |e| return failed(e);
+            out.* = file.ptr;
+            len.* = file.len;
+            return 1;
+        },
         .jpg, .jpeg => return RSaveRawJPEG(image, null, out, len),
         .xpm => {},
     }

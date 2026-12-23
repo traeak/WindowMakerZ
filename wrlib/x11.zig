@@ -19,6 +19,8 @@ fn failed(e: Error) void {
     };
 }
 
+pub const Context = c.RContext;
+
 // The context
 
 export fn RCreateContext(dpy: *c.Display, screen: c_int, attributes: ?*const c.RContextAttributes) ?*c.RContext {
@@ -173,6 +175,13 @@ fn allocate(context: *c.RContext, gray: c_ushort) c_ulong {
     color.blue = gray;
     _ = c.XAllocColor(context.dpy, context.cmap, &color);
     return color.pixel;
+}
+
+/// What the user told about the screen.
+pub fn screenGamma(context: *const Context) ?f64 {
+    const attribs: *const c.RContextAttributes = context.attribs;
+    if (attribs.flags & c.RC_GammaCorrection == 0 or context.depth == 8) return null;
+    return (attribs.rgamma + attribs.ggamma + attribs.bgamma) / 3;
 }
 
 // Colors and images

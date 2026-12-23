@@ -10,6 +10,7 @@ comptime {
     _ = @import("scale.zig");
     _ = @import("files.zig");
     _ = @import("xpm.zig");
+    _ = @import("png.zig");
     _ = @import("pnm.zig");
     _ = @import("pixels.zig");
     _ = @import("x11.zig");
