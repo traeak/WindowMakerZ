@@ -166,6 +166,5 @@ fn boxColor(screen: *const c.WScreen) Color {
 }
 
 fn showAt(window: c.Window, x: i32, y: i32, w: i32, h: i32) void {
-    _ = c.XMoveResizeWindow(c.dpy, window, x, y, @intCast(w), @intCast(h));
-    _ = c.XMapRaised(c.dpy, window);
+    present.wShowPopup(window, x, y, w, h);
 }

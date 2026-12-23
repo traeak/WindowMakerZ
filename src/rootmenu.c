@@ -44,6 +44,8 @@
 #include "menu.h"
 #include "misc.h"
 #include "main.h"
+#include "colors.h"
+#include "present.h"
 #include "dialog.h"
 #include "keybind.h"
 #include "stacking.h"
@@ -217,7 +219,7 @@ static void refreshCommand(WMenu * menu, WMenuEntry * entry)
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) entry;
 
-	wRefreshDesktop(menu->frame->screen_ptr);
+	wRepaintScreen(menu->frame->screen_ptr);
 }
 
 static void arrangeIconsCommand(WMenu * menu, WMenuEntry * entry)
@@ -1208,15 +1210,15 @@ static int myCompare(const void *d1, const void *d2)
 /***** Preset some macro for file parser *****/
 static void menu_parser_register_macros(WMenuParser parser)
 {
-	Visual *visual;
+	int id, class;
 	char buf[32];
 
 	// Used to return CPP verion, now returns wmaker's version
 	WMenuParserRegisterSimpleMacro(parser, "__VERSION__", VERSION);
 
 	// All macros below were historically defined by WindowMaker
-	visual = DefaultVisual(dpy, DefaultScreen(dpy));
-	snprintf(buf, sizeof(buf), "%d", visual->class);
+	wDefaultVisual(&id, &class);
+	snprintf(buf, sizeof(buf), "%d", class);
 	WMenuParserRegisterSimpleMacro(parser, "VISUAL", buf);
 
 	snprintf(buf, sizeof(buf), "%d", DefaultDepth(dpy, DefaultScreen(dpy)) );

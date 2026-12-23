@@ -31,6 +31,14 @@ RImage *wGrabArea(const WScreen *scr, Window window, int x, int y, int width, in
 RImage *wGrabAll(const WScreen *scr, Drawable drawable, Pixmap mask);
 Bool wIsBitmap(Drawable drawable);
 
+/* Windows that nobody manages */
+Window wCreatePopup(const WScreen *scr, int border_width, RColor background);
+void wShowPopup(Window window, int x, int y, int width, int height);
+void wHidePopup(Window window);
+void wDestroyPopup(Window window);
+
+void wRepaintScreen(const WScreen *scr);
+
 /* See x11/explosion.zig */
 void wExplode(const WCoreWindow *core, int x, int y);
 

@@ -34,7 +34,7 @@
 #include "WindowMaker.h"
 #include "screen.h"
 #include "texture.h"
-#include "colors.h"
+#include "present.h"
 #include "framewin.h"
 #include "icon.h"
 #include "appicon.h"
@@ -120,7 +120,7 @@ static void miniwindowBalloon(WObjDescriptor *object)
 
 	if ((scr->balloon->prevType == object->parent_type || scr->balloon->prevType == WCLASS_APPICON)
 	    && scr->balloon->ignoreTimer) {
-		XUnmapWindow(dpy, scr->balloon->window);
+		wHidePopup(scr->balloon->window);
 		showBalloon(scr);
 	} else {
 		scr->balloon->timer = WMAddTimerHandler(BALLOON_DELAY, (WMCallback *) showBalloon, scr);
@@ -194,7 +194,7 @@ static void appiconBalloon(WObjDescriptor *object)
 	scr->balloon->objectWindow = aicon->icon->core->window;
 	if ((scr->balloon->prevType == object->parent_type || scr->balloon->prevType == WCLASS_MINIWINDOW)
 	    && scr->balloon->ignoreTimer) {
-		XUnmapWindow(dpy, scr->balloon->window);
+		wHidePopup(scr->balloon->window);
 		showBalloon(scr);
 	} else {
 		scr->balloon->timer = WMAddTimerHandler(BALLOON_DELAY, (WMCallback *) showBalloon, scr);
@@ -204,27 +204,12 @@ static void appiconBalloon(WObjDescriptor *object)
 void wBalloonInitialize(WScreen *scr)
 {
 	WBalloon *bal;
-	XSetWindowAttributes attribs;
-	unsigned long vmask;
 
 	bal = wmalloc(sizeof(WBalloon));
 
 	scr->balloon = bal;
 
-	vmask = CWSaveUnder | CWOverrideRedirect | CWColormap | CWBackPixel | CWBorderPixel;
-	attribs.save_under = True;
-	attribs.override_redirect = True;
-	attribs.colormap = scr->w_colormap;
-	attribs.background_pixel = wPixelOf(scr, scr->icon_back_texture->normal);
-	attribs.border_pixel = 0;	/* do not care */
-
-	bal->window = XCreateWindow(dpy, scr->root_win, 1, 1, 10, 10, 1,
-				    scr->w_depth, CopyFromParent, scr->w_visual, vmask, &attribs);
-#if 0
-	/* select EnterNotify to so that the balloon will be unmapped
-	 * when the pointer is moved over it */
-	XSelectInput(dpy, bal->window, EnterWindowMask);
-#endif
+	bal->window = wCreatePopup(scr, 1, scr->icon_back_texture->normal);
 }
 
 void wBalloonEnteredObject(WScreen *scr, WObjDescriptor *object)
@@ -279,7 +264,7 @@ void wBalloonHide(WScreen *scr)
 {
 	if (scr) {
 		if (scr->balloon->mapped) {
-			XUnmapWindow(dpy, scr->balloon->window);
+			wHidePopup(scr->balloon->window);
 			scr->balloon->mapped = 0;
 		} else if (scr->balloon->timer) {
 			WMDeleteTimerHandler(scr->balloon->timer);

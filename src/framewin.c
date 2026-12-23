@@ -59,7 +59,7 @@ WFrameWindow *wFrameWindowCreate(WScreen * scr, int wlevel, int x, int y,
 				 int *title_min, int *title_max, int flags,
 				 WTexture ** title_texture, WTexture ** resize_texture,
 				 RColor * color, WMFont ** font,
-				 int depth, Visual *visual, Colormap colormap)
+				 const XWindowAttributes *like)
 {
 	WFrameWindow *fwin;
 
@@ -82,12 +82,8 @@ WFrameWindow *wFrameWindowCreate(WScreen * scr, int wlevel, int x, int y,
 	wWindowGetLanguageLabel(fwin->languagemode, fwin->language_label);
 #endif
 
-	fwin->depth = depth;
-	fwin->visual = visual;
-	fwin->colormap = colormap;
-
 	fwin->core = wCoreCreateTopLevel(scr, x, y, width, height, (flags & WFF_BORDER)
-					 ? scr->frame_border_width : 0, fwin->depth, fwin->visual, fwin->colormap, 0);
+					 ? scr->frame_border_width : 0, like);
 
 	/* setup stacking information */
 	fwin->core->stacking = wmalloc(sizeof(WStacking));

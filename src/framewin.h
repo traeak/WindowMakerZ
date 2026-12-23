@@ -137,12 +137,10 @@ typedef struct WFrameWindow {
 
         bool incomplete_title;
     } flags;
-    int depth;
-    Visual *visual;
-    Colormap colormap;
 } WFrameWindow;
 
 
+/* The windows of a client can be like others that are not like ours, or NULL */
 WFrameWindow*
 wFrameWindowCreate(WScreen *scr, int wlevel, int x, int y,
                    int width, int height, int *clearance,
@@ -150,7 +148,7 @@ wFrameWindowCreate(WScreen *scr, int wlevel, int x, int y,
                    union WTexture **title_texture,
                    union WTexture **resize_texture,
                    RColor *color, WMFont **font,
-                   int depth, Visual *visual, Colormap colormap);
+                   const XWindowAttributes *like);
 
 void wFrameWindowUpdateBorders(WFrameWindow *fwin, int flags);
 

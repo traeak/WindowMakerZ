@@ -84,19 +84,14 @@ typedef struct _WScreen {
     int scr_height;
 
     Window root_win;		       /* root window of screen */
-    int  depth;			       /* depth of the default visual */
-    Colormap colormap;		       /* root colormap */
-    int root_colormap_install_count;
-    struct WWindow *original_cmap_window; /* colormap before installing
-                                           * root colormap temporarily */
-    struct WWindow *cmap_window;
-    Colormap current_colormap;
+    struct WWindow *cmap_window;       /* whose colormap is installed */
 
-    Window w_win;		       /* window to use as drawable
-                                        * for new GCs, pixmaps etc. */
+    /* Only for x11/. Our windows can have another visual than the root window. */
+    int  depth;			       /* depth of the default visual */
+    Colormap current_colormap;
     Visual *w_visual;
     int  w_depth;
-    Colormap w_colormap;	       /* our colormap */
+    Colormap w_colormap;
 
     WXineramaInfo xine_info;
 
@@ -145,8 +140,6 @@ typedef struct _WScreen {
     WArea *totalUsableArea;	       /* same as above, but including
                                         * the dock and other stuff */
 
-    WMPixel black_pixel;
-    WMPixel white_pixel;
 
     WMFont *title_font;		       /* default font for the titlebars */
     WMFont *menu_title_font;	       /* font for menu titlebars */
@@ -222,7 +215,7 @@ typedef struct _WScreen {
 
     struct WDock *dock;		       /* the application dock */
     struct WMenu *dock_pos_menu;       /* Dock position menu */
-    Window dock_shadow;		       /* shadow for dock buttons */
+    struct _WCoreWindow *dock_shadow;      /* shadow for dock buttons */
     struct WAppIcon *clip_icon;        /* The clip main icon, or the dock's, if they are merged */
     struct WMenu *clip_menu;           /* Menu for clips */
     struct WMenu *clip_submenu;        /* Workspace list for clips */

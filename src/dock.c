@@ -3567,16 +3567,13 @@ static void handleDockMove(WDock *dock, WAppIcon *aicon, XEvent *event)
 		wwarning("pointer grab failed for dock move");
 
 	if (dock->type == WM_DRAWER) {
-		Window wins[2];
-		wins[0] = icon->core->window;
-		wins[1] = scr->dock_shadow;
-		XRestackWindows(dpy, wins, 2);
-		XMoveResizeWindow(dpy, scr->dock_shadow, aicon->x_pos, aicon->y_pos,
+		wCorePlaceUnder(scr->dock_shadow, icon->core);
+		wCoreMoveResize(scr->dock_shadow, aicon->x_pos, aicon->y_pos,
 				ICON_SIZE, ICON_SIZE);
 		if (superfluous) {
-			wShowGhostIcon(icon, scr->dock_shadow);
+			wShowGhostIcon(icon, scr->dock_shadow->window);
 		}
-		XMapWindow(dpy, scr->dock_shadow);
+		wCoreMap(scr->dock_shadow);
 	}
 
 	previously_on_right = now_on_right = dock->on_right_side;
@@ -3698,7 +3695,7 @@ static void handleDockMove(WDock *dock, WAppIcon *aicon, XEvent *event)
 				if (snapped) {
 					shad_x = real_dock->x_pos + ix * wPreferences.icon_size;
 					shad_y = real_dock->y_pos + iy * wPreferences.icon_size;
-					XMoveWindow(dpy, scr->dock_shadow, shad_x, shad_y);
+					wCoreMove(scr->dock_shadow, shad_x, shad_y);
 				}
 				moveDock(dock, x, y);
 				break;
@@ -3739,16 +3736,16 @@ static void handleDockMove(WDock *dock, WAppIcon *aicon, XEvent *event)
 					y,
 					(dock->on_right_side ? shad_x - (dock->icon_count - 1) * ICON_SIZE : shad_x),
 					shad_y);
-				XUnmapWindow(dpy, scr->dock_shadow);
+				wCoreUnmap(scr->dock_shadow);
 				moveDock(dock, shad_x, shad_y);
-				XResizeWindow(dpy, scr->dock_shadow, ICON_SIZE, ICON_SIZE);
+				wCoreResize(scr->dock_shadow, ICON_SIZE, ICON_SIZE);
 			}
 			done = 1;
 			break;
 		}
 	}
 	if (superfluous)
-		XSetWindowBackground(dpy, scr->dock_shadow, scr->white_pixel);
+		wCoreSetBackground(scr->dock_shadow, (RColor) { 255, 255, 255, 255 });
 }
 
 

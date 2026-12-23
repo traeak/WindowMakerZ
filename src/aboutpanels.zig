@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const c = common.c;
+const colors = @import("x11/colors.zig");
 const gpa = common.gpa;
 const tr = common.tr;
 const dialogwindow = @import("dialogwindow.zig");
@@ -122,14 +123,9 @@ fn description(allocator: std.mem.Allocator, screen: *c.WScreen) error{OutOfMemo
     const name = try systemName(allocator) orelse try allocator.dupeSentinel(u8, std.mem.sliceTo(&system.sysname, 0), 0);
     try print(allocator, &text, tr("Running on: %s (%s)\n"), .{ name.ptr, @as([*:0]const u8, @ptrCast(&system.machine)) });
 
-    const classes = [_][*:0]const u8{ "StaticGray", "GrayScale", "StaticColor", "PseudoColor", "TrueColor", "DirectColor" };
-    const visual = screen.w_visual.*;
-    try print(allocator, &text, tr("Using visual 0x%x: %s %ibpp "), .{
-        @as(c_uint, @truncate(visual.visualid)),
-        classes[@intCast(visual.class)],
-        @as(c_int, screen.w_depth),
-    });
-    switch (screen.w_depth) {
+    const kind = colors.describe(screen);
+    try print(allocator, &text, tr("Using visual 0x%x: %s %ibpp "), .{ kind.visual, kind.class, kind.depth });
+    switch (kind.depth) {
         15 => try add(allocator, &text, tr("(32 thousand colors)\n")),
         16 => try add(allocator, &text, tr("(64 thousand colors)\n")),
         24, 32 => try add(allocator, &text, tr("(16 million colors)\n")),

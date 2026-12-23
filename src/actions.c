@@ -2112,21 +2112,6 @@ void wShowAllWindows(WScreen *scr)
 	/*wRaiseFrame(old_foc->frame->core); */
 }
 
-void wRefreshDesktop(WScreen *scr)
-{
-	Window win;
-	XSetWindowAttributes attr;
-
-	attr.backing_store = NotUseful;
-	attr.save_under = False;
-	win = XCreateWindow(dpy, scr->root_win, 0, 0, scr->scr_width,
-			    scr->scr_height, 0, CopyFromParent, CopyFromParent,
-			    (Visual *) CopyFromParent, CWBackingStore | CWSaveUnder, &attr);
-	XMapRaised(dpy, win);
-	XDestroyWindow(dpy, win);
-	XFlush(dpy);
-}
-
 void wArrangeIcons(WScreen *scr, Bool arrangeAll)
 {
 	WWindow *wwin;

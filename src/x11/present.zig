@@ -133,6 +133,59 @@ pub fn createWindow(context: *c.RContext, name: [*:0]const u8, place: render.Rec
     return window;
 }
 
+/// Like above, for what is written in C. Something that comes and goes often, so the
+/// server should keep what it covers. It has no size yet, and no events.
+export fn wCreatePopup(screen: *const c.WScreen, border_width: c_int, background: c.RColor) c.Window {
+    var attributes: c.XSetWindowAttributes = undefined;
+    attributes.save_under = c.True;
+    attributes.override_redirect = c.True;
+    attributes.colormap = screen.w_colormap;
+    attributes.background_pixel = c.wPixelOf(screen, background);
+    attributes.border_pixel = 0;
+    return c.XCreateWindow(
+        c.dpy,
+        screen.root_win,
+        0,
+        0,
+        10,
+        10,
+        @intCast(border_width),
+        screen.w_depth,
+        c.CopyFromParent,
+        screen.w_visual,
+        c.CWSaveUnder | c.CWOverrideRedirect | c.CWColormap | c.CWBackPixel | c.CWBorderPixel,
+        &attributes,
+    );
+}
+
+/// Above the others.
+pub export fn wShowPopup(window: c.Window, x: c_int, y: c_int, width: c_int, height: c_int) void {
+    _ = c.XMoveResizeWindow(c.dpy, window, x, y, @intCast(width), @intCast(height));
+    _ = c.XMapRaised(c.dpy, window);
+}
+
+pub export fn wHidePopup(window: c.Window) void {
+    _ = c.XUnmapWindow(c.dpy, window);
+}
+
+pub export fn wDestroyPopup(window: c.Window) void {
+    _ = c.XDestroyWindow(c.dpy, window);
+}
+
+/// Everything has to be painted again after something has covered it.
+export fn wRepaintScreen(screen: *const c.WScreen) void {
+    var attributes: c.XSetWindowAttributes = undefined;
+    attributes.backing_store = c.NotUseful;
+    attributes.save_under = c.False;
+    const width: c_uint = @intCast(screen.scr_width);
+    const height: c_uint = @intCast(screen.scr_height);
+    const mask = c.CWBackingStore | c.CWSaveUnder;
+    const window = c.XCreateWindow(c.dpy, screen.root_win, 0, 0, width, height, 0, c.CopyFromParent, c.CopyFromParent, null, mask, &attributes);
+    _ = c.XMapRaised(c.dpy, window);
+    _ = c.XDestroyWindow(c.dpy, window);
+    _ = c.XFlush(c.dpy);
+}
+
 /// For windows that disappear under the pointer. We tell it ourselves with an
 /// event, so that it holds for those that the server sends in between.
 pub fn ignoreFocusEvents(screen: *c.WScreen, ignore: bool) void {

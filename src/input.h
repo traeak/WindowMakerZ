@@ -33,6 +33,7 @@ void wUngrabPointer(void);
 void wGrabKeyboard(Window window, Bool by_window);
 void wUngrabKeyboard(void);
 
+void wInitFocus(WScreen *scr);
 void wFocusClient(const WWindow *wwin);
 void wFocusNothing(const WScreen *scr);
 void wFocusPointer(void);

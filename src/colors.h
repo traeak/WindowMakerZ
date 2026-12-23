@@ -20,6 +20,12 @@
 #ifndef WMCOLORS_H_
 #define WMCOLORS_H_
 
+/* See x11/colors.zig */
+
+/* What our windows look like: the visual, depth and context of the screen */
+Bool wInitColors(WScreen *scr);
+void wDefaultVisual(int *id, int *class);
+
 /* False if there is no such color */
 Bool wParseColor(const char *name, RColor *color);
 WMPixel wPixelOf(const WScreen *scr, RColor color);

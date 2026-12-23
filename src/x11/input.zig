@@ -35,6 +35,29 @@ export fn wFocusClient(window: *const c.WWindow) void {
     focus(window.client_win);
 }
 
+/// Has the focus when no program can have it.
+export fn wInitFocus(screen: *c.WScreen) void {
+    var attributes: c.XSetWindowAttributes = undefined;
+    attributes.event_mask = c.KeyPressMask | c.KeyReleaseMask;
+    attributes.override_redirect = c.True;
+    screen.no_focus_win = c.XCreateWindow(
+        c.dpy,
+        screen.root_win,
+        -10,
+        -10,
+        4,
+        4,
+        0,
+        0,
+        c.InputOnly,
+        null,
+        c.CWEventMask | c.CWOverrideRedirect,
+        &attributes,
+    );
+    _ = c.XMapWindow(c.dpy, screen.no_focus_win);
+    wFocusNothing(screen);
+}
+
 export fn wFocusNothing(screen: *const c.WScreen) void {
     focus(screen.no_focus_win);
 }

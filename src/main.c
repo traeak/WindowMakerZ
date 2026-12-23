@@ -50,6 +50,7 @@
 #include "shutdown.h"
 #include "dialog.h"
 #include "main.h"
+#include "colors.h"
 #include "monitor.h"
 #include "misc.h"
 
@@ -714,8 +715,11 @@ static int real_main(int argc, char **argv)
 		 *   This is required to avoid all sort of corruptions when
 		 * composite is enabled, and at a depth other than 24.
 		 */
-		setWVisualID(0, (int)DefaultVisual(dpy, DefaultScreen(dpy))->visualid);
-        }
+		int id, class;
+
+		wDefaultVisual(&id, &class);
+		setWVisualID(0, id);
+	}
 
 	/* check if the user specified a complete display name (with screen).
 	 * If so, only manage the specified screen */

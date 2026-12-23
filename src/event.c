@@ -81,7 +81,6 @@
 /************ Local stuff ***********/
 
 static void saveTimestamp(XEvent *event);
-static void handleColormapNotify(XEvent *event);
 static void handleMapNotify(XEvent *event);
 static void handleUnmapNotify(XEvent *event);
 static void handleButtonPress(XEvent *event);
@@ -170,7 +169,7 @@ void DispatchEvent(XEvent * event)
 		break;
 
 	case ColormapNotify:
-		handleColormapNotify(event);
+		wColormapChanged(event);
 		break;
 
 	case MappingNotify:
@@ -1046,53 +1045,6 @@ static void handleXkbIndicatorStateNotify(XkbEvent *event)
 	}
 }
 #endif				/*KEEP_XKB_LOCK_STATUS */
-
-static void handleColormapNotify(XEvent * event)
-{
-	WWindow *wwin;
-	WScreen *scr;
-	Bool reinstall = False;
-
-	wwin = wWindowFor(event->xcolormap.window);
-	if (!wwin)
-		return;
-
-	scr = wwin->screen_ptr;
-
-	do {
-		if (wwin) {
-			if (event->xcolormap.new) {
-				XWindowAttributes attr;
-
-				XGetWindowAttributes(dpy, wwin->client_win, &attr);
-
-				if (wwin == scr->cmap_window && wwin->cmap_window_no == 0)
-					scr->current_colormap = attr.colormap;
-
-				reinstall = True;
-			} else if (event->xcolormap.state == ColormapUninstalled &&
-				   scr->current_colormap == event->xcolormap.colormap) {
-
-				/* some bastard app (like XV) removed our colormap */
-				/*
-				 * can't enforce or things like xscreensaver won't work
-				 * reinstall = True;
-				 */
-			} else if (event->xcolormap.state == ColormapInstalled &&
-				   scr->current_colormap == event->xcolormap.colormap) {
-
-				/* someone has put our colormap back */
-				reinstall = False;
-			}
-		}
-	} while (XCheckTypedEvent(dpy, ColormapNotify, event)
-		 && ((wwin = wWindowFor(event->xcolormap.window)) || 1));
-
-	if (reinstall && scr->current_colormap != None) {
-		if (!scr->flags.colormap_stuff_blocked)
-			XInstallColormap(dpy, scr->current_colormap);
-	}
-}
 
 static void handleFocusIn(XEvent * event)
 {

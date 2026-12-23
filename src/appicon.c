@@ -679,7 +679,6 @@ Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
 	Bool showed_all_clips = False;
 
 	int clickButton = event->xbutton.button;
-	Window wins[2]; /* Managing shadow window */
 	XEvent ev;
 
 	int x = aicon->x_pos, y = aicon->y_pos;
@@ -743,15 +742,13 @@ Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
 	for ( ; i < scr->drawer_count + 2; i++) /* In case the clip, the dock, or both, are disabled */
 		allDocks[ i ] = NULL;
 
-	wins[0] = icon->core->window;
-	wins[1] = scr->dock_shadow;
-	XRestackWindows(dpy, wins, 2);
-	XMoveResizeWindow(dpy, scr->dock_shadow, aicon->x_pos, aicon->y_pos, ICON_SIZE, ICON_SIZE);
+	wCorePlaceUnder(scr->dock_shadow, icon->core);
+	wCoreMoveResize(scr->dock_shadow, aicon->x_pos, aicon->y_pos, ICON_SIZE, ICON_SIZE);
 	if (superfluous) {
-		wShowGhostIcon(icon, scr->dock_shadow);
+		wShowGhostIcon(icon, scr->dock_shadow->window);
 	}
 	if (ondock)
-		XMapWindow(dpy, scr->dock_shadow);
+		wCoreMap(scr->dock_shadow);
 
 	while (1) {
 		WMMaskEvent(dpy, PointerMotionMask | ButtonReleaseMask | ButtonPressMask
@@ -846,16 +843,16 @@ Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
 				shad_x = lastDock->x_pos + ix*wPreferences.icon_size;
 				shad_y = lastDock->y_pos + iy*wPreferences.icon_size;
 
-				XMoveWindow(dpy, scr->dock_shadow, shad_x, shad_y);
+				wCoreMove(scr->dock_shadow, shad_x, shad_y);
 
 				if (!ondock) {
-					XMapWindow(dpy, scr->dock_shadow);
+					wCoreMap(scr->dock_shadow);
 				}
 				ondock = 1;
 			} else {
 				lastDock = theNewDock; // i.e., NULL
 				if (ondock) {
-					XUnmapWindow(dpy, scr->dock_shadow);
+					wCoreUnmap(scr->dock_shadow);
 					/*
 					 * Leaving that weird comment for now.
 					 * But if we see no gap, there is no need to fill one!
@@ -880,7 +877,7 @@ Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
 			Bool docked = False;
 			if (ondock) {
 				slide_window(icon->core->window, x, y, shad_x, shad_y);
-				XUnmapWindow(dpy, scr->dock_shadow);
+				wCoreUnmap(scr->dock_shadow);
 				if (originalDock == NULL) { // docking an undocked appicon
 					docked = wDockAttachIcon(lastDock, aicon, ix, iy);
 					if (!docked) {
@@ -982,7 +979,7 @@ Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
 			}
 			*/
 			if (superfluous)
-				XSetWindowBackground(dpy, scr->dock_shadow, scr->white_pixel);
+				wCoreSetBackground(scr->dock_shadow, (RColor) { 255, 255, 255, 255 });
 			if (showed_all_clips) {
 				int i;
 				for (i = 0; i < scr->workspace_count; i++) {

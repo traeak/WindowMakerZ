@@ -20,18 +20,17 @@ export fn wCoreCreateTopLevel(
     width: c_int,
     height: c_int,
     border_width: c_int,
-    depth: c_int,
-    visual: ?*c.Visual,
-    colormap: c.Colormap,
-    border_pixel: c.WMPixel,
+    like: ?*const c.XWindowAttributes,
 ) *Core {
+    const depth = if (like) |other| other.depth else screen.w_depth;
+    const visual: ?*c.Visual = if (like) |other| other.visual else screen.w_visual;
     var mask: c_ulong = c.CWBorderPixel | c.CWCursor | c.CWEventMask | c.CWOverrideRedirect | c.CWColormap;
     var attributes: c.XSetWindowAttributes = undefined;
     attributes.override_redirect = c.True;
     attributes.cursor = cursors.wCursorOf(c.WCUR_NORMAL);
-    attributes.border_pixel = border_pixel;
+    attributes.border_pixel = 0;
     attributes.event_mask = c.SubstructureRedirectMask | pointer_events;
-    attributes.colormap = colormap;
+    attributes.colormap = if (like) |other| other.colormap else screen.w_colormap;
     if (c.wPreferences.use_saveunders != 0) {
         mask |= c.CWSaveUnder;
         attributes.save_under = c.True;
@@ -58,7 +57,7 @@ export fn wCoreCreateTopLevel(
 export fn wCoreCreate(parent: *Core, x: c_int, y: c_int, width: c_int, height: c_int) *Core {
     const screen: *c.WScreen = parent.screen_ptr;
     var attributes: c.XSetWindowAttributes = undefined;
-    attributes.border_pixel = screen.black_pixel;
+    attributes.border_pixel = 0;
     attributes.cursor = cursors.wCursorOf(c.WCUR_NORMAL);
     attributes.event_mask = c.KeyPressMask | c.KeyReleaseMask | pointer_events;
     attributes.colormap = screen.w_colormap;
@@ -77,6 +76,34 @@ export fn wCoreCreate(parent: *Core, x: c_int, y: c_int, width: c_int, height: c
         &attributes,
     );
     return create(screen, window, width, height);
+}
+
+/// Shows where an icon will be, below the icon that is dragged. There are no events
+/// for it.
+export fn wCoreCreateShadow(screen: *c.WScreen, size: c_int) *Core {
+    const white: c.RColor = .{ .red = 255, .green = 255, .blue = 255, .alpha = 255 };
+    var attributes: c.XSetWindowAttributes = undefined;
+    attributes.border_pixel = 0;
+    attributes.save_under = c.True;
+    attributes.override_redirect = c.True;
+    attributes.background_pixel = c.wPixelOf(screen, white);
+    attributes.cursor = cursors.wCursorOf(c.WCUR_NORMAL);
+    attributes.colormap = screen.w_colormap;
+    const window = c.XCreateWindow(
+        c.dpy,
+        screen.root_win,
+        0,
+        0,
+        @intCast(size),
+        @intCast(size),
+        0,
+        screen.w_depth,
+        c.CopyFromParent,
+        screen.w_visual,
+        c.CWBorderPixel | c.CWBackPixel | c.CWCursor | c.CWSaveUnder | c.CWOverrideRedirect | c.CWColormap,
+        &attributes,
+    );
+    return create(screen, window, size, size);
 }
 
 fn create(screen: *c.WScreen, window: c.Window, width: c_int, height: c_int) *Core {
@@ -180,6 +207,11 @@ export fn wCoreStack(core: *const Core, mask: c_uint, sibling: c.Window, mode: c
     changes.sibling = sibling;
     changes.stack_mode = mode;
     _ = c.XConfigureWindow(c.dpy, core.window, mask, &changes);
+}
+
+/// Instead of an image.
+export fn wCoreSetBackground(core: *const Core, color: c.RColor) void {
+    _ = c.XSetWindowBackground(c.dpy, core.window, c.wPixelOf(core.screen_ptr, color));
 }
 
 /// Whether the server should keep what the window covers.

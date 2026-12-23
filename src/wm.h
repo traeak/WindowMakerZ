@@ -49,6 +49,7 @@
 #include "input.h"
 #include "properties.h"
 #include "colors.h"
+#include "colormap.h"
 #include "cursors.h"
 #include "present.h"
 #include "outline.h"

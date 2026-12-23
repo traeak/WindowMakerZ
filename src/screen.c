@@ -309,61 +309,11 @@ void create_logo_image(WScreen *scr)
 	}
 }
 
-/*
- *----------------------------------------------------------------------
- * createInternalWindows--
- * 	Creates some windows used internally by the program. One to
- * receive input focus when no other window can get it and another
- * to display window geometry information during window resize/move.
- *
- * Returns:
- * 	Nothing
- *
- * Side effects:
- * 	Windows are created and some colors are allocated for the
- * window background.
- *----------------------------------------------------------------------
- */
-static void createInternalWindows(WScreen * scr)
+static void createInternalWindows(WScreen *scr)
 {
-	int vmask;
-	XSetWindowAttributes attribs;
-
-	/* InputOnly window to get the focus when no other window can get it */
-	vmask = CWEventMask | CWOverrideRedirect;
-	attribs.event_mask = KeyPressMask | FocusChangeMask;
-	attribs.override_redirect = True;
-	scr->no_focus_win = XCreateWindow(dpy, scr->root_win, -10, -10, 4, 4, 0, 0,
-					  InputOnly, CopyFromParent, vmask, &attribs);
-	XSelectInput(dpy, scr->no_focus_win, KeyPressMask | KeyReleaseMask);
-	XMapWindow(dpy, scr->no_focus_win);
-
-	wFocusNothing(scr);
-
-	/* shadow window for dock buttons */
-	vmask = CWBorderPixel | CWBackPixmap | CWBackPixel | CWCursor | CWSaveUnder | CWOverrideRedirect;
-	attribs.border_pixel = scr->black_pixel;
-	attribs.save_under = True;
-	attribs.override_redirect = True;
-	attribs.background_pixmap = None;
-	attribs.background_pixel = scr->white_pixel;
-	attribs.cursor = wCursorOf(WCUR_NORMAL);
-	vmask |= CWColormap;
-	attribs.colormap = scr->w_colormap;
-	scr->dock_shadow =
-	    XCreateWindow(dpy, scr->root_win, 0, 0, wPreferences.icon_size,
-			  wPreferences.icon_size, 0, scr->w_depth, CopyFromParent, scr->w_visual, vmask, &attribs);
-
-	/* workspace name */
-	vmask = CWBackPixel | CWSaveUnder | CWOverrideRedirect | CWColormap | CWBorderPixel;
-	attribs.save_under = True;
-	attribs.override_redirect = True;
-	attribs.colormap = scr->w_colormap;
-	attribs.background_pixel = wPixelOf(scr, scr->icon_back_texture->normal);
-	attribs.border_pixel = 0;	/* do not care */
-	scr->workspace_name =
-	    XCreateWindow(dpy, scr->root_win, 0, 0, 10, 10, 0, scr->w_depth,
-			  CopyFromParent, scr->w_visual, vmask, &attribs);
+	wInitFocus(scr);
+	scr->dock_shadow = wCoreCreateShadow(scr, wPreferences.icon_size);
+	scr->workspace_name = wCreatePopup(scr, 0, scr->icon_back_texture->normal);
 	scr->mini_screenshot_timeout = 0;
 }
 
@@ -389,7 +339,6 @@ WScreen *wScreenInit(int screen_number)
 {
 	WScreen *scr;
 	XIconSize icon_size[1];
-	RContextAttributes rattr = {};
 	long event_mask;
 	XErrorHandler oldHandler;
 	int i;
@@ -402,7 +351,6 @@ WScreen *wScreenInit(int screen_number)
 	scr->screen = screen_number;
 	scr->root_win = RootWindow(dpy, screen_number);
 	scr->depth = DefaultDepth(dpy, screen_number);
-	scr->colormap = DefaultColormap(dpy, screen_number);
 
 	scr->scr_width = WidthOfScreen(ScreenOfDisplay(dpy, screen_number));
 	scr->scr_height = HeightOfScreen(ScreenOfDisplay(dpy, screen_number));
@@ -467,43 +415,8 @@ WScreen *wScreenInit(int screen_number)
 
 	wShowCursor(scr->root_win, WCUR_ROOT);
 
-	/* screen descriptor for raster graphic library */
-	rattr.flags = RC_RenderMode | RC_ColorsPerChannel | RC_StandardColormap;
-	rattr.render_mode = wPreferences.no_dithering ? RBestMatchRendering : RDitheredRendering;
-
-	/* if the std colormap stuff works ok, this will be ignored */
-	rattr.colors_per_channel = wPreferences.cmap_size;
-	if (rattr.colors_per_channel < 2)
-		rattr.colors_per_channel = 2;
-
-	/* Use standard colormap */
-	rattr.standard_colormap_mode = RUseStdColormap;
-
-	if (getWVisualID(screen_number) >= 0) {
-		rattr.flags |= RC_VisualID;
-		rattr.visualid = getWVisualID(screen_number);
-	}
-
-	scr->rcontext = RCreateContext(dpy, screen_number, &rattr);
-
-	if (!scr->rcontext && RErrorCode == RERR_STDCMAPFAIL) {
-		wwarning("%s", RMessageForError(RErrorCode));
-
-		rattr.flags &= ~RC_StandardColormap;
-		rattr.standard_colormap_mode = RUseStdColormap;
-
-		scr->rcontext = RCreateContext(dpy, screen_number, &rattr);
-	}
-	if (scr->rcontext == NULL) {
-		wfatal(_("can't create Context on screen %d, %s"),
-		       screen_number, RMessageForError(RErrorCode));
+	if (!wInitColors(scr))
 		goto abort_no_context;
-	}
-
-	scr->w_win = scr->rcontext->drawable;
-	scr->w_visual = scr->rcontext->visual;
-	scr->w_depth = scr->rcontext->depth;
-	scr->w_colormap = scr->rcontext->cmap;
 
 	/* create screen descriptor for WINGs */
 	scr->wmscreen = WMCreateScreenWithRContext(dpy, screen_number, scr->rcontext);
@@ -519,9 +432,6 @@ WScreen *wScreenInit(int screen_number)
 		wfree(scr);
 		return NULL;
 	}
-
-	scr->black_pixel = wPixelOf(scr, (RColor) { 0, 0, 0, 255 });
-	scr->white_pixel = wPixelOf(scr, (RColor) { 255, 255, 255, 255 });
 
 	wInitOutline(scr);
 
@@ -960,6 +870,18 @@ static RImage *imageCaptureArea(WScreen *scr)
 	return NULL;
 }
 
+/* In the lower right corner */
+static WMRect miniScreenshotPlace(WScreen *scr)
+{
+	WMRect place;
+
+	place.size.width = scr->scr_width / 10;
+	place.size.height = scr->scr_height / 10;
+	place.pos.x = scr->scr_width - place.size.width - 20;
+	place.pos.y = scr->scr_height - place.size.height - 20;
+	return place;
+}
+
 static void hideMiniScreenshot(void *data)
 {
 	WScreen *scr = (WScreen *) data;
@@ -967,31 +889,25 @@ static void hideMiniScreenshot(void *data)
 	if (time(NULL) < scr->mini_screenshot_timeout) {
 		scr->mini_screenshot_timer = WMAddTimerHandler(WORKSPACE_NAME_FADE_DELAY, hideMiniScreenshot, scr);
 	} else {
-		XWindowAttributes attr;
+		WMRect place = miniScreenshotPlace(scr);
 
 		WMDeleteTimerHandler(scr->mini_screenshot_timer);
-		if (XGetWindowAttributes(dpy, scr->mini_screenshot, &attr))
-			slide_window(scr->mini_screenshot, attr.x, attr.y, attr.x + attr.width, attr.y);
-		XUnmapWindow(dpy, scr->mini_screenshot);
-		XDestroyWindow(dpy, scr->mini_screenshot);
+		slide_window(scr->mini_screenshot, place.pos.x, place.pos.y,
+			     place.pos.x + place.size.width, place.pos.y);
+		wHidePopup(scr->mini_screenshot);
+		wDestroyPopup(scr->mini_screenshot);
 		scr->mini_screenshot_timeout = 0;
 	}
 }
 
 static void showMiniScreenshot(WScreen *scr, RImage *img)
 {
-	int x = scr->scr_width - img->width - 20;
-	int y = scr->scr_height - img->height - 20;
+	WMRect place = miniScreenshotPlace(scr);
 
-	if (!scr->mini_screenshot_timeout) {
-		Window win;
-
-		win = XCreateSimpleWindow(dpy, scr->root_win, x, y,
-			img->width, img->height, scr->frame_border_width, 0, 0);
-		scr->mini_screenshot = win;
-	}
+	if (!scr->mini_screenshot_timeout)
+		scr->mini_screenshot = wCreatePopup(scr, scr->frame_border_width, (RColor) { 0, 0, 0, 255 });
 	wShowImage(scr, scr->mini_screenshot, img);
-	XMapWindow(dpy, scr->mini_screenshot);
+	wShowPopup(scr->mini_screenshot, place.pos.x, place.pos.y, place.size.width, place.size.height);
 	XFlush(dpy);
 
 	/* the one of a screenshot shortly before is still waiting */

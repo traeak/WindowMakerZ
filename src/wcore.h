@@ -43,12 +43,12 @@ typedef struct _WCoreWindow {
 } WCoreWindow;
 
 WCoreWindow *wCoreCreateTopLevel(WScreen *screen, int x, int y, int width,
-				 int height, int bwidth,
-				 int depth, Visual *visual, Colormap colormap,
-				 WMPixel border_pixel);
+				 int height, int bwidth, const XWindowAttributes *like);
 
 WCoreWindow *wCoreCreate(WCoreWindow *parent, int x, int y,
 			 int width, int height);
+
+WCoreWindow *wCoreCreateShadow(WScreen *screen, int size);
 
 void wCoreDestroy(WCoreWindow *core);
 void wCoreConfigure(WCoreWindow *core, int req_x, int req_y,
@@ -65,6 +65,8 @@ void wCoreMoveResize(const WCoreWindow *core, int x, int y, unsigned width, unsi
 
 void wCoreSetBorder(const WCoreWindow *core, unsigned long pixel);
 void wCoreSetBorderWidth(const WCoreWindow *core, unsigned width);
+
+void wCoreSetBackground(const WCoreWindow *core, RColor color);
 
 void wCoreRaise(const WCoreWindow *core);
 void wCoreLower(const WCoreWindow *core);

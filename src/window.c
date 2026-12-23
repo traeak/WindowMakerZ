@@ -1189,7 +1189,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 					 foo,
 					 scr->window_title_texture,
 					 scr->resizebar_texture, scr->window_title_color, &scr->title_font,
-					 wattribs.depth, wattribs.visual, wattribs.colormap);
+					 &wattribs);
 
 	wwin->frame->flags.is_client_window_frame = 1;
 	wwin->frame->flags.justification = wPreferences.title_justification;
@@ -1459,7 +1459,7 @@ WWindow *wManageInternalWindow(WScreen *scr, Window window, Window owner,
 					 foo,
 					 scr->window_title_texture,
 					 scr->resizebar_texture, scr->window_title_color, &scr->title_font,
-					 scr->w_depth, scr->w_visual, scr->w_colormap);
+					 NULL);
 
 	wObjectAdd(window, &wwin->client_descriptor);
 
