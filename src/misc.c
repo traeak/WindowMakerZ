@@ -32,6 +32,7 @@
 #include <pwd.h>
 #include <math.h>
 #include <time.h>
+#include <poll.h>
 #include <errno.h>
 
 #include <X11/XKBlib.h>
@@ -346,11 +347,6 @@ char *FindImage(const char *paths, const char *file)
 	return path;
 }
 
-static void timeoutHandler(void *data)
-{
-	*(int *)data = 1;
-}
-
 static char *getTextSelection(WScreen * screen, Atom selection)
 {
 	int buffer = -1;
@@ -393,9 +389,10 @@ static char *getTextSelection(WScreen * screen, Atom selection)
 		int bits;
 		Atom rtype;
 		unsigned long len, bytes;
-		WMHandlerID timer;
-		int timeout = 0;
 		XEvent ev;
+		struct pollfd connection = { .fd = ConnectionNumber(dpy), .events = POLLIN };
+		struct timespec now;
+		long left, end;
 		static Atom clipboard = 0;
 
 		if (!clipboard)
@@ -405,15 +402,17 @@ static char *getTextSelection(WScreen * screen, Atom selection)
 
 		XConvertSelection(dpy, selection, XA_STRING, clipboard, screen->info_window, CurrentTime);
 
-		timer = WMAddTimerHandler(1000, timeoutHandler, &timeout);
-
-		while (!XCheckTypedWindowEvent(dpy, screen->info_window, SelectionNotify, &ev) && !timeout) ;
-
-		if (!timeout) {
-			WMDeleteTimerHandler(timer);
-		} else {
-			wwarning("selection retrieval timed out");
-			return NULL;
+		/* the owner may never answer */
+		clock_gettime(CLOCK_MONOTONIC, &now);
+		end = now.tv_sec * 1000 + now.tv_nsec / 1000000 + 1000;
+		while (!XCheckTypedWindowEvent(dpy, screen->info_window, SelectionNotify, &ev)) {
+			clock_gettime(CLOCK_MONOTONIC, &now);
+			left = end - (now.tv_sec * 1000 + now.tv_nsec / 1000000);
+			if (left <= 0) {
+				wwarning("selection retrieval timed out");
+				return NULL;
+			}
+			poll(&connection, 1, left);
 		}
 
 		/* nobody owns the selection or the current owner has
