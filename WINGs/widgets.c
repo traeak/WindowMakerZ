@@ -423,8 +423,7 @@ static WMPixmap *makePixmap(W_Screen * sPtr, char **data, int width, int height,
 	return WMCreatePixmapFromXPixmaps(sPtr, pixmap, mask, width, height, sPtr->depth);
 }
 
-#define T_WINGS_IMAGES_FILE  RESOURCE_PATH"/Images.tiff"
-#define X_WINGS_IMAGES_FILE  RESOURCE_PATH"/Images.xpm"
+#define WINGS_IMAGES_FILE  RESOURCE_PATH"/Images.png"
 
 static Bool loadPixmaps(WMScreen * scr)
 {
@@ -440,9 +439,7 @@ static Bool loadPixmaps(WMScreen * scr)
 	white.green = 0xff;
 	white.blue = 0xff;
 
-	image = RLoadImage(scr->rcontext, T_WINGS_IMAGES_FILE, 0);
-	if (!image)
-		image = RLoadImage(scr->rcontext, X_WINGS_IMAGES_FILE, 0);
+	image = RLoadImage(scr->rcontext, WINGS_IMAGES_FILE, 0);
 	if (!image) {
 		wwarning(_("WINGs: could not load widget images file: %s"), RMessageForError(RErrorCode));
 		return False;

@@ -292,7 +292,7 @@ void RShutdown(void);
 
 /*
  * Returns a NULL terminated array of strings containing the
- * supported formats, such as: TIFF, XPM, PNG, JPEG, PPM, GIF
+ * supported formats, such as: XPM, PNG, JPEG, PPM, GIF
  * Do not free the returned data.
  */
 char **RSupportedFileFormats(void)

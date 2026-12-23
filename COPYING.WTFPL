@@ -1,33 +1,25 @@
 
 The following artwork were created by Banlu Kemiyatorn and
 are distributed through the license in this file:
-GNUstepGlow.tiff
+GNUstepGlow.png
 GNUstepGlow.xpm
-Magnify.tiff
+Magnify.png
 Magnify.xpm
-Terminal.tiff
+Terminal.png
 Terminal.xpm
-TerminalGNUstep.tiff
+TerminalGNUstep.png
 TerminalGNUstep.xpm
-TerminalLinux.tiff
+TerminalLinux.png
 TerminalLinux.xpm
-tiff/msty1.tiff
-tiff/msty2.tiff
-tiff/msty3.tiff
-xpm/msty1.xpm
-xpm/msty2.xpm
-xpm/msty3.xpm
-WPrefs.tiff
-WPrefs.xpm
-tiff/tdel.tiff
-tiff/tedit.tiff
-tiff/textr.tiff
-tiff/tnew.tiff
-xpm/tdel.xpm
-xpm/tedit.xpm
-xpm/textr.xpm
-xpm/tnew.xpm
-inside Resources/Images.tiff "the little house", "the trash can",
+images/msty1.png
+images/msty2.png
+images/msty3.png
+WPrefs.png
+images/tdel.png
+images/tedit.png
+images/textr.png
+images/tnew.png
+inside Resources/Images.png "the little house", "the trash can",
 "the folder", "the floppies"
 Ear.png
 Ftp.png

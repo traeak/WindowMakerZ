@@ -71,7 +71,7 @@ static void remove_from_appicon_list(WScreen *scr, WAppIcon *appicon);
 static void create_appicon_from_dock(WWindow *wwin, WApplication *wapp, Window main_window);
 
 /* This function is used if the application is a .app. It checks if it has an icon in it
- * like for example /usr/local/GNUstep/Applications/WPrefs.app/WPrefs.tiff
+ * like for example /usr/local/GNUstep/Applications/WPrefs.app/WPrefs.png
  */
 void wApplicationExtractDirPackIcon(const char *path, const char *wm_instance, const char *wm_class)
 {
@@ -81,12 +81,10 @@ void wApplicationExtractDirPackIcon(const char *path, const char *wm_instance, c
 	if (strstr(path, ".app")) {
 		tmp = wmalloc(strlen(path) + 16);
 
-		if (wPreferences.supports_tiff) {
-			strcpy(tmp, path);
-			strcat(tmp, ".tiff");
-			if (access(tmp, R_OK) == 0)
-				iconPath = tmp;
-		}
+		strcpy(tmp, path);
+		strcat(tmp, ".png");
+		if (access(tmp, R_OK) == 0)
+			iconPath = tmp;
 
 		if (!iconPath) {
 			strcpy(tmp, path);

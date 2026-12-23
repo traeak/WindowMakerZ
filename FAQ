@@ -24,7 +24,7 @@ Summary of Contents:
      2.1 Where can I get proplist.h?
      2.2 Why do no icons show up after installing Window Maker 0.15.0
          when I've followed all the directions?
-     2.3 How do I get libtiff to work?
+     2.3 Can I use TIFF images?
      2.4 How do I get libjpeg to work?
      2.5 How do I get libpng to work?
      2.6 How do I get libgif (or libungif) to work?
@@ -218,33 +218,14 @@ It was obsoleted by adding property list handling code to the WINGs library.
 2.2 Why do no icons show up after installing Window Maker >= 0.15.x
     when I've followed all the directions?
 -------------------------------------------------------------------
-Under normal circumstances, this should not happen because Window Maker
-should detect if libtiff is going to be compiled in and then it will make the
-default theme use .tiff or .xpm icons, depending if TIFF support is compiled
-in or not.
-
-As of Window Maker version 0.15.0, the default setup includes .tiff icons
-which require you to have compiled Window Maker with libtiff support, if you
-want them to be used. If you are happy with the .xpm icons, then you don't
-need libtiff. Window Maker will detect that TIFF support is not available and
-use .xpm icons instead. For some help on compiling with libtiff, look at the
-libtiff section of this FAQ.
+This was a problem of versions that used TIFF files. The icons are PNG and XPM
+files now, which Window Maker can always read.
 
 
-2.3 How do I get libtiff to work?
-----------------------------------
-The whole key to getting libtiff working for me was to upgrade to >=
-tiff-v3.4beta037-tar.gz available at ftp.sgi.com.
-
-Rerun ./configure and make and it should work. I had previously been using
-tiff-v3.4-tar.gz instead so the library was there just not working. A note to
-keep in mind, is that the tiff libs are versioned rather oddly, version
-tiff-v3.4beta037 is actually newer than tiff-v3.4.
-
-Make sure to rm config.cache and rerun ./configure before attempting to
-compile again.
-
-Also, make sure to use gnu-make for the Window Maker compile.
+2.3 Can I use TIFF images?
+--------------------------
+Only with a Window Maker that uses ImageMagick (-Dmagick). Names of its own
+icons that end in .tiff still work in old configurations; you get the PNG file.
 
 
 2.4 How do I get libjpeg to work?
@@ -1000,8 +981,8 @@ menu.
 
 Would have the effect of stretching a pixmap to fit the title bar of the active
 window.
-You can use png, gif, ppm, tiff, jpeg and xpm images interchangeably in
-Window Maker if you have compiled in support for those formats.
+You can use png, ppm, jpeg and xpm images interchangeably in
+Window Maker, and others if you have compiled in support for them.
 
 
 4.11 How do I get my Minimize Icon to look like the triangle I see in

@@ -93,11 +93,11 @@ int main(int argc, char **argv)
 	WMInitializeApplication("WPrefs", &argc, argv);
 
 	WMSetResourcePath(RESOURCE_PATH);
-	path = WMPathForResourceOfType("WPrefs.tiff", NULL);
+	path = WMPathForResourceOfType("WPrefs.png", NULL);
 	if (!path) {
 		/* maybe it is run directly from the source directory */
 		WMSetResourcePath(".");
-		path = WMPathForResourceOfType("WPrefs.tiff", NULL);
+		path = WMPathForResourceOfType("WPrefs.png", NULL);
 		if (!path) {
 			WMSetResourcePath("..");
 		}

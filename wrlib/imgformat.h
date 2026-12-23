@@ -31,10 +31,6 @@
 /*
  * Function for Loading in a specific format
  */
-#ifdef USE_TIFF
-RImage *RLoadTIFF(const char *file, int index);
-#endif
-
 #ifdef USE_PNG
 RImage *RLoadPNG(RContext *context, const char *file);
 #endif

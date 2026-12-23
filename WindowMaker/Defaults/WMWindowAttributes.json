@@ -1,0 +1,18 @@
+{
+  "Logo.WMDock": {
+    "Icon": "GNUstepGlow.png"
+  },
+  "Logo.WMPanel": {
+    "Icon": "GNUstep.png"
+  },
+  "Logo.WMClip": {
+    "Icon": "clip.png"
+  },
+  "WMDrawer": {
+    "Icon": "Drawer.png"
+  },
+  "*": {
+    "Icon": "defaultAppIcon.png",
+    "SharedAppIcon": true
+  }
+}

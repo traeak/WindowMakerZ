@@ -14,7 +14,6 @@ const io = common.io;
 
 const Context = opaque {};
 
-extern fn RLoadTIFF(path: [*:0]const u8, index: c_int) ?*Image;
 extern fn RLoadPNG(context: *Context, path: [*:0]const u8) ?*Image;
 extern fn RLoadJPEG(path: [*:0]const u8) ?*Image;
 extern fn RLoadJXL(path: [*:0]const u8) ?*Image;
@@ -30,7 +29,6 @@ extern fn RSaveRawJPEG(image: *Image, title: ?[*:0]const u8, out: *[*]u8, len: *
 const Kind = enum {
     xpm,
     ppm,
-    tiff,
     png,
     jpeg,
     jxl,
@@ -56,8 +54,6 @@ const Kind = enum {
     fn of(start: []const u8) ?Kind {
         const signatures = [_]struct { []const u8, Kind }{
             .{ "/* XPM */", .xpm },
-            .{ "II*\x00", .tiff },
-            .{ "MM\x00*", .tiff },
             .{ "\x89PNG\r\n\x1a\n", .png },
             .{ "\xff\xd8", .jpeg },
             .{ "\xff\x0a", .jxl },
@@ -97,7 +93,7 @@ export fn RGetImageFileFormat(path: [*:0]const u8) ?[*:0]const u8 {
 /// PNM is what PBM, PGM and PPM have in common.
 const supported: [:null]const ?[*:0]const u8 = list: {
     var names: [:null]const ?[*:0]const u8 = &.{ "XPM", "PNM", "PPM" };
-    for ([_]Kind{ .tiff, .png, .jpeg, .jxl, .gif, .webp }) |kind| {
+    for ([_]Kind{ .png, .jpeg, .jxl, .gif, .webp }) |kind| {
         if (kind.enabled()) names = names ++ .{kind.name()};
     }
     break :list names;
@@ -120,7 +116,6 @@ fn load(context: *Context, path: [:0]const u8, index: c_int) ?*Image {
         inline else => |k| if (comptime k.enabled()) return switch (k) {
             .xpm => loadText(path, xpm.load),
             .ppm => loadText(path, pnm.load),
-            .tiff => RLoadTIFF(path, index),
             .png => RLoadPNG(context, path),
             .jpeg => RLoadJPEG(path),
             .jxl => RLoadJXL(path),

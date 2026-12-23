@@ -393,6 +393,16 @@ char *FindImage(const char *paths, const char *file)
 	if (!tmp || !path)
 		path = wfindfile(paths, file);
 
+	/* The icons of Window Maker were TIFF files, and old configurations ask for them */
+	tmp = strrchr(file, '.');
+	if (!path && tmp && strcmp(tmp, ".tiff") == 0) {
+		char *png = wstrdup(file);
+
+		strcpy(png + (tmp - file), ".png");
+		path = wfindfile(paths, png);
+		wfree(png);
+	}
+
 	return path;
 }
 

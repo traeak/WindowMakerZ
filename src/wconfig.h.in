@@ -121,12 +121,6 @@
 #define DEF_INIT_SCRIPT "autostart"
 #define DEF_EXIT_SCRIPT "exitscript"
 
-#ifdef USE_TIFF
-#define DEF_BUTTON_IMAGES PKGDATADIR"/buttons.tiff"
-#else
-#define DEF_BUTTON_IMAGES PKGDATADIR"/buttons.xpm"
-#endif
-
 /* the file of the system wide submenu to be forced into the main menu */
 #define GLOBAL_PREAMBLE_MENU_FILE "GlobalMenu.pre"
 #define GLOBAL_EPILOGUE_MENU_FILE "GlobalMenu.post"

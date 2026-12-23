@@ -306,7 +306,6 @@ static char *atomNames[] = {
 void StartUp(Bool defaultScreenOnly)
 {
 	int i, j, max;
-	char **formats;
 	Atom atom[wlengthof(atomNames)];
 
 	/*
@@ -485,17 +484,6 @@ void StartUp(Bool defaultScreenOnly)
 	wScreen = wmalloc(sizeof(WScreen *) * max);
 
 	w_global.screen_count = 0;
-
-	/* Check if TIFF images are supported */
-	formats = RSupportedFileFormats();
-	if (formats) {
-		for (i = 0; formats[i] != NULL; i++) {
-			if (strcmp(formats[i], "TIFF") == 0) {
-				wPreferences.supports_tiff = 1;
-				break;
-			}
-		}
-	}
 
 	/* manage the screens */
 	for (j = 0; j < max; j++) {

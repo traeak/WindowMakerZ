@@ -63,7 +63,6 @@ static WMPropList *GlobalDB = NULL;
 static WMPropList *WindowMakerDB = NULL;
 static char *WindowMakerDBPath = NULL;
 
-static Bool TIFFOK = False;
 
 #define INITIALIZED_PANEL	(1<<0)
 
@@ -371,13 +370,8 @@ char *LocateImage(const char *name)
 	char *path;
 	char *tmp = wmalloc(strlen(name) + 8);
 
-	if (TIFFOK) {
-		sprintf(tmp, "%s.tiff", name);
-		path = WMPathForResourceOfType(tmp, "tiff");
-	} else {
-		sprintf(tmp, "%s.xpm", name);
-		path = WMPathForResourceOfType(tmp, "xpm");
-	}
+	sprintf(tmp, "%s.png", name);
+	path = WMPathForResourceOfType(tmp, "images");
 	wfree(tmp);
 	if (!path) {
 		wwarning(_("could not locate image file %s"), name);
@@ -513,25 +507,12 @@ void AddSection(Panel * panel, const char *iconFile)
 
 void Initialize(WMScreen * scr)
 {
-	char **list;
-	int i;
 	char *path;
 	long pid;
 	Atom net_wm_pid;
 	Display *dpy = WMScreenDisplay(scr);
 
-	list = RSupportedFileFormats();
-	for (i = 0; list[i] != NULL; i++) {
-		if (strcmp(list[i], "TIFF") == 0) {
-			TIFFOK = True;
-			break;
-		}
-	}
-
-	if (TIFFOK)
-		path = WMPathForResourceOfType("WPrefs.tiff", NULL);
-	else
-		path = WMPathForResourceOfType("WPrefs.xpm", NULL);
+	path = WMPathForResourceOfType("WPrefs.png", NULL);
 	if (path) {
 		RImage *tmp;
 

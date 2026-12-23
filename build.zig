@@ -125,7 +125,6 @@ pub fn build(b: *Build) void {
     const formats = .{
         .{ "gif", "USE_GIF", "1", "load_gif.c", false, "" },
         .{ "jxl", "USE_JXL", "1", "load_jxl.c", true, "libjxl" },
-        .{ "tiff", "USE_TIFF", "1", "load_tiff.c", true, "libtiff-4" },
         .{ "webp", "USE_WEBP", "1", "load_webp.c", true, "libwebp" },
         .{ "magick", "USE_MAGICK", "7", "load_magick.c", true, "" },
     };
@@ -411,17 +410,15 @@ fn installData(b: *Build) void {
             .exclude_extensions = &.{"Makefile.am"},
         });
     }
-    inline for (.{ "tiff", "xpm" }) |dir| {
-        b.installFile("WPrefs.app/WPrefs." ++ dir, "share/WPrefs/WPrefs." ++ dir);
-        b.installFile("WINGs/Resources/Images." ++ dir, "share/WINGs/Images." ++ dir);
-        b.installFile("WINGs/Resources/defaultIcon." ++ dir, "share/WINGs/defaultIcon." ++ dir);
-    }
+    b.installFile("WPrefs.app/WPrefs.png", "share/WPrefs/WPrefs.png");
+    b.installFile("WINGs/Resources/Images.png", "share/WINGs/Images.png");
+    b.installFile("WINGs/Resources/defaultIcon.png", "share/WINGs/defaultIcon.png");
 
     b.installDirectory(.{
-        .source_dir = b.path("WPrefs.app/tiff"),
+        .source_dir = b.path("WPrefs.app/images"),
         .install_dir = .prefix,
-        .install_subdir = "share/WPrefs/tiff",
-        .include_extensions = &.{".tiff"},
+        .install_subdir = "share/WPrefs/images",
+        .include_extensions = &.{".png"},
     });
     const desktop = substitute(b, b.path("WPrefs.app/WPrefs.desktop.in"), "WPrefs.desktop", &.{
         .{ "#wprefs_bindir#", "bin" },
@@ -466,11 +463,8 @@ fn installData(b: *Build) void {
 
     b.installFile("WindowMaker/wmaker.desktop", "share/xsessions/wmaker.desktop");
 
-    const attrs_run = b.addSystemCommand(&.{ "sed", "-e", "s:#extension#:tiff:" });
-    attrs_run.addFileArg(b.path("WindowMaker/Defaults/WMWindowAttributes.json.in"));
-    const attrs = attrs_run.captureStdOut(.{ .basename = "WMWindowAttributes.json" });
-    install.dependOn(&b.addInstallFile(attrs, conf ++ "WMWindowAttributes.json").step);
-    install.dependOn(&b.addInstallFile(attrs, data ++ "IconSets/Default.iconset").step);
+    b.installFile("WindowMaker/Defaults/WMWindowAttributes.json", conf ++ "WMWindowAttributes.json");
+    b.installFile("WindowMaker/Defaults/WMWindowAttributes.json", data ++ "IconSets/Default.iconset");
 }
 
 const Utility = struct {
