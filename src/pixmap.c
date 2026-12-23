@@ -90,6 +90,9 @@ WPixmap *wPixmapCreateFromClient(WScreen *scr, Pixmap image, Pixmap mask)
 	WPixmap *pix;
 	RImage *picture;
 
+	if (image == None)
+		return NULL;
+
 	/* a bitmap only says where there is something */
 	picture = wGrabAll(scr, image, mask == None && wIsBitmap(image) ? image : mask);
 	if (!picture)

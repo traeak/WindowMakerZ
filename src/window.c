@@ -2276,7 +2276,7 @@ static void setButtonImage(WPixmap **button, WPixmap *image)
 /* Returns the same image if the client did not change it. */
 static WPixmap *clientButtonImage(WScreen *scr, WPixmap *old, Pixmap pixmap, Pixmap mask)
 {
-	if (old && old->client_image == pixmap && old->client_mask == mask)
+	if (old && pixmap != None && old->client_image == pixmap && old->client_mask == mask)
 		return old;
 
 	return wPixmapCreateFromClient(scr, pixmap, mask);

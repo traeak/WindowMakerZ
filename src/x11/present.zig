@@ -71,6 +71,7 @@ pub export fn wGrabArea(screen: *const c.WScreen, window: c.Window, x: c_int, y:
 
 /// All of a pixmap or window, where the mask has bits if there is one.
 export fn wGrabAll(screen: *const c.WScreen, drawable: c.Drawable, mask: c.Pixmap) ?*c.RImage {
+    if (drawable == c.None) return null;
     return c.RCreateImageFromDrawable(screen.rcontext, drawable, mask);
 }
 
