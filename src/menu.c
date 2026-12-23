@@ -1848,7 +1848,7 @@ static void menuTitleMouseDown(WCoreWindow * sender, void *data, XEvent * event)
 				if (abs(ev.xmotion.x_root - dx) > MOVE_THRESHOLD
 				    || abs(ev.xmotion.y_root - dy) > MOVE_THRESHOLD) {
 					started = True;
-					wGrabPointer(menu->frame->titlebar->window, False, DRAG_EVENTS, wPreferences.cursor[WCUR_MOVE]);
+					wGrabPointer(menu->frame->titlebar->window, False, DRAG_EVENTS, WCUR_MOVE);
 				}
 			}
 			break;

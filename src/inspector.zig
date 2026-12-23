@@ -526,7 +526,7 @@ const Inspector = struct {
     fn selectWindow(inspector: *Inspector, _: *ui.Widget) void {
         const window = inspector.window;
         const root = window.screen_ptr.*.root_win;
-        if (c.wGrabPointer(root, c.True, c.ButtonPressMask, c.wPreferences.cursor[c.WCUR_SELECT]) == 0) {
+        if (c.wGrabPointer(root, c.True, c.ButtonPressMask, c.WCUR_SELECT) == 0) {
             common.warning(@src(), "could not grab mouse pointer", .{});
             return;
         }

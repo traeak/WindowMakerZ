@@ -4,6 +4,7 @@
 
 const common = @import("../common.zig");
 const c = common.c;
+const cursors = @import("cursors.zig");
 const gpa = common.gpa;
 const Core = c.WCoreWindow;
 
@@ -27,7 +28,7 @@ export fn wCoreCreateTopLevel(
     var mask: c_ulong = c.CWBorderPixel | c.CWCursor | c.CWEventMask | c.CWOverrideRedirect | c.CWColormap;
     var attributes: c.XSetWindowAttributes = undefined;
     attributes.override_redirect = c.True;
-    attributes.cursor = c.wPreferences.cursor[c.WCUR_NORMAL];
+    attributes.cursor = cursors.wCursorOf(c.WCUR_NORMAL);
     attributes.border_pixel = border_pixel;
     attributes.event_mask = c.SubstructureRedirectMask | pointer_events;
     attributes.colormap = colormap;
@@ -58,7 +59,7 @@ export fn wCoreCreate(parent: *Core, x: c_int, y: c_int, width: c_int, height: c
     const screen: *c.WScreen = parent.screen_ptr;
     var attributes: c.XSetWindowAttributes = undefined;
     attributes.border_pixel = screen.black_pixel;
-    attributes.cursor = c.wPreferences.cursor[c.WCUR_NORMAL];
+    attributes.cursor = cursors.wCursorOf(c.WCUR_NORMAL);
     attributes.event_mask = c.KeyPressMask | c.KeyReleaseMask | pointer_events;
     attributes.colormap = screen.w_colormap;
     const window = c.XCreateWindow(

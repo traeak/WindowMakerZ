@@ -26,7 +26,7 @@
 /* What a loop wants to know while something is dragged */
 #define DRAG_EVENTS (ButtonMotionMask | ButtonReleaseMask | ButtonPressMask)
 
-Bool wGrabPointer(Window window, Bool by_window, unsigned events, Cursor cursor);
+Bool wGrabPointer(Window window, Bool by_window, unsigned events, w_cursor cursor);
 void wChangeGrabCursor(w_cursor cursor);
 void wUngrabPointer(void);
 

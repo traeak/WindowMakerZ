@@ -50,6 +50,7 @@
 #include "properties.h"
 #include "dock.h"
 #include "colors.h"
+#include "cursors.h"
 #include "workspace.h"
 #include "session.h"
 #include "balloon.h"
@@ -395,7 +396,7 @@ static void createInternalWindows(WScreen * scr)
 	attribs.override_redirect = True;
 	attribs.background_pixmap = None;
 	attribs.background_pixel = scr->white_pixel;
-	attribs.cursor = wPreferences.cursor[WCUR_NORMAL];
+	attribs.cursor = wCursorOf(WCUR_NORMAL);
 	vmask |= CWColormap;
 	attribs.colormap = scr->w_colormap;
 	scr->dock_shadow =
@@ -513,7 +514,7 @@ WScreen *wScreenInit(int screen_number)
 		return NULL;
 	}
 
-	XDefineCursor(dpy, scr->root_win, wPreferences.cursor[WCUR_ROOT]);
+	wShowCursor(scr->root_win, WCUR_ROOT);
 
 	/* screen descriptor for raster graphic library */
 	rattr.flags = RC_RenderMode | RC_ColorsPerChannel | RC_StandardColormap;
@@ -943,7 +944,7 @@ static XImage *imageCaptureArea(WScreen *scr)
 	int w = 0, h = 0;
 	int x = xp, y = yp;
 
-	if (!wGrabPointer(scr->root_win, False, DRAG_EVENTS, wPreferences.cursor[WCUR_CAPTURE])) {
+	if (!wGrabPointer(scr->root_win, False, DRAG_EVENTS, WCUR_CAPTURE)) {
 		return NULL;
 	}
 	wGrabKeyboard(scr->root_win, False);

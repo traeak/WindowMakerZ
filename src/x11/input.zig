@@ -3,17 +3,19 @@
 
 const common = @import("../common.zig");
 const c = common.c;
+const cursors = @import("cursors.zig");
 
 /// Until wUngrabPointer(). With `by_window`, windows of ours get their events as
-/// usual. A cursor of None keeps the one that is shown.
-export fn wGrabPointer(window: c.Window, by_window: c.Bool, events: c_uint, cursor: c.Cursor) c.Bool {
-    const result = c.XGrabPointer(c.dpy, window, by_window, events, c.GrabModeAsync, c.GrabModeAsync, c.None, cursor, c.CurrentTime);
+/// usual. A cursor that is None in the configuration keeps the
+/// one that is shown.
+export fn wGrabPointer(window: c.Window, by_window: c.Bool, events: c_uint, cursor: c.w_cursor) c.Bool {
+    const result = c.XGrabPointer(c.dpy, window, by_window, events, c.GrabModeAsync, c.GrabModeAsync, c.None, cursors.wCursorOf(cursor), c.CurrentTime);
     return @intFromBool(result == c.GrabSuccess);
 }
 
 /// While something is dragged with a pointer that we have already.
 export fn wChangeGrabCursor(cursor: c.w_cursor) void {
-    _ = c.XChangeActivePointerGrab(c.dpy, c.DRAG_EVENTS, c.wPreferences.cursor[cursor], c.CurrentTime);
+    _ = c.XChangeActivePointerGrab(c.dpy, c.DRAG_EVENTS, cursors.wCursorOf(cursor), c.CurrentTime);
 }
 
 export fn wUngrabPointer() void {

@@ -558,7 +558,7 @@ static void crossWorkspace(WScreen * scr, WWindow * wwin, int opaque_move, int n
 	flushMotion();
 
 	if (!opaque_move) {
-		wGrabPointer(scr->root_win, True, PointerMotionMask | ButtonReleaseMask | ButtonPressMask, wPreferences.cursor[WCUR_MOVE]);
+		wGrabPointer(scr->root_win, True, PointerMotionMask | ButtonReleaseMask | ButtonPressMask, WCUR_MOVE);
 	}
 }
 
@@ -1384,7 +1384,7 @@ int wKeyboardMoveResizeWindow(WWindow * wwin)
 		wUnselectWindows(scr);
 	}
 	wGrabServer();
-	wGrabPointer(scr->root_win, True, PointerMotionMask | ButtonReleaseMask | ButtonPressMask, wPreferences.cursor[WCUR_NORMAL]);
+	wGrabPointer(scr->root_win, True, PointerMotionMask | ButtonReleaseMask | ButtonPressMask, WCUR_NORMAL);
 
 
 
@@ -2360,7 +2360,7 @@ void wSelectWindows(WScreen * scr, XEvent * ev)
 	int w = 0, h = 0;
 	int x = xp, y = yp;
 
-	if (!wGrabPointer(scr->root_win, False, DRAG_EVENTS, wPreferences.cursor[WCUR_NORMAL])) {
+	if (!wGrabPointer(scr->root_win, False, DRAG_EVENTS, WCUR_NORMAL)) {
 		return;
 	}
 	wGrabServer();
@@ -2419,7 +2419,7 @@ void InteractivePlaceWindow(WWindow * wwin, int *x_ret, int *y_ret, unsigned wid
 	XEvent event;
 	KeyCode shiftl, shiftr;
 
-	if (!wGrabPointer(root, True, PointerMotionMask | ButtonPressMask, wPreferences.cursor[WCUR_NORMAL])) {
+	if (!wGrabPointer(root, True, PointerMotionMask | ButtonPressMask, WCUR_NORMAL)) {
 		*x_ret = 0;
 		*y_ret = 0;
 		return;

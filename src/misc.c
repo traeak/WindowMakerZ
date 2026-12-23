@@ -740,7 +740,7 @@ void ExecuteInputCommand(WScreen *scr, const char *cmdline)
 
 	cmd = ExpandOptions(scr, cmdline);
 	if (cmd) {
-		wGrabPointer(scr->root_win, True, 0, wPreferences.cursor[WCUR_WAIT]);
+		wGrabPointer(scr->root_win, True, 0, WCUR_WAIT);
 		XSync(dpy, False);
 
 		ExecuteShellCommand(scr, cmd);

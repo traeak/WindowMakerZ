@@ -33,6 +33,7 @@
 
 #include "WindowMaker.h"
 #include "input.h"
+#include "cursors.h"
 #include "properties.h"
 #include "client.h"
 #include "wcore.h"
@@ -637,7 +638,7 @@ static void set_dockapp_in_icon(WIcon *icon)
 	if (wIconWindowWantsClicks(icon))
 		wHackedGrabButton(Button1, MOD_MASK, icon->core->window, True,
 				  ButtonPressMask, GrabModeSync, GrabModeAsync,
-				  None, wPreferences.cursor[WCUR_ARROW]);
+				  None, wCursorOf(WCUR_ARROW));
 }
 
 /* Get the RImage from the XWindow wm_hints */

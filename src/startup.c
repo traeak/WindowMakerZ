@@ -28,7 +28,6 @@
 #include <X11/Xlib.h>
 #include <X11/Xresource.h>
 #include <X11/Xutil.h>
-#include <X11/cursorfont.h>
 #include <X11/Xproto.h>
 #include <X11/keysym.h>
 #ifdef USE_XSHAPE
@@ -41,6 +40,7 @@
 
 #include "WindowMaker.h"
 #include "input.h"
+#include "cursors.h"
 #include "GNUstep.h"
 #include "texture.h"
 #include "screen.h"
@@ -360,33 +360,7 @@ void StartUp(Bool defaultScreenOnly)
 	wXDNDInitializeAtoms();
 #endif
 
-	/* cursors */
-	wPreferences.cursor[WCUR_NORMAL] = None;	/* inherit from root */
-	wPreferences.cursor[WCUR_ROOT] = XCreateFontCursor(dpy, XC_left_ptr);
-	wPreferences.cursor[WCUR_ARROW] = XCreateFontCursor(dpy, XC_top_left_arrow);
-	wPreferences.cursor[WCUR_MOVE] = XCreateFontCursor(dpy, XC_fleur);
-	wPreferences.cursor[WCUR_RESIZE] = XCreateFontCursor(dpy, XC_sizing);
-	wPreferences.cursor[WCUR_TOPLEFTRESIZE] = XCreateFontCursor(dpy, XC_top_left_corner);
-	wPreferences.cursor[WCUR_TOPRIGHTRESIZE] = XCreateFontCursor(dpy, XC_top_right_corner);
-	wPreferences.cursor[WCUR_BOTTOMLEFTRESIZE] = XCreateFontCursor(dpy, XC_bottom_left_corner);
-	wPreferences.cursor[WCUR_BOTTOMRIGHTRESIZE] = XCreateFontCursor(dpy, XC_bottom_right_corner);
-	wPreferences.cursor[WCUR_VERTICALRESIZE] = XCreateFontCursor(dpy, XC_sb_v_double_arrow);
-	wPreferences.cursor[WCUR_HORIZONRESIZE] = XCreateFontCursor(dpy, XC_sb_h_double_arrow);
-	wPreferences.cursor[WCUR_WAIT] = XCreateFontCursor(dpy, XC_watch);
-	wPreferences.cursor[WCUR_QUESTION] = XCreateFontCursor(dpy, XC_question_arrow);
-	wPreferences.cursor[WCUR_TEXT] = XCreateFontCursor(dpy, XC_xterm);	/* odd name??? */
-	wPreferences.cursor[WCUR_SELECT] = XCreateFontCursor(dpy, XC_cross);
-	wPreferences.cursor[WCUR_CAPTURE] = XCreateFontCursor(dpy, XC_crosshair);
-
-	Pixmap cur = XCreatePixmap(dpy, DefaultRootWindow(dpy), 16, 16, 1);
-	GC gc = XCreateGC(dpy, cur, 0, NULL);
-	XColor black;
-	memset(&black, 0, sizeof(XColor));
-	XSetForeground(dpy, gc, 0);
-	XFillRectangle(dpy, cur, gc, 0, 0, 16, 16);
-	XFreeGC(dpy, gc);
-	wPreferences.cursor[WCUR_EMPTY] = XCreatePixmapCursor(dpy, cur, cur, &black, &black, 0, 0);
-	XFreePixmap(dpy, cur);
+	wInitCursors();
 
 	/* A crash is not handled here: the monitor process sees it and restarts us */
 	wLoopHandleSignals();

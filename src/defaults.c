@@ -51,6 +51,7 @@
 #include "texture.h"
 #include "screen.h"
 #include "colors.h"
+#include "cursors.h"
 #include "defaults.h"
 #include "keybind.h"
 #include "xmodifier.h"
@@ -2396,119 +2397,12 @@ static int getModMask(WScreen * scr, WDefaultEntry * entry, WMPropList * value, 
 	return True;
 }
 
-# include <X11/cursorfont.h>
-typedef struct {
-	const char *name;
-	int id;
-} WCursorLookup;
-
-#define CURSOR_ID_NONE	(XC_num_glyphs)
-
-static const WCursorLookup cursor_table[] = {
-	{"X_cursor", XC_X_cursor},
-	{"arrow", XC_arrow},
-	{"based_arrow_down", XC_based_arrow_down},
-	{"based_arrow_up", XC_based_arrow_up},
-	{"boat", XC_boat},
-	{"bogosity", XC_bogosity},
-	{"bottom_left_corner", XC_bottom_left_corner},
-	{"bottom_right_corner", XC_bottom_right_corner},
-	{"bottom_side", XC_bottom_side},
-	{"bottom_tee", XC_bottom_tee},
-	{"box_spiral", XC_box_spiral},
-	{"center_ptr", XC_center_ptr},
-	{"circle", XC_circle},
-	{"clock", XC_clock},
-	{"coffee_mug", XC_coffee_mug},
-	{"cross", XC_cross},
-	{"cross_reverse", XC_cross_reverse},
-	{"crosshair", XC_crosshair},
-	{"diamond_cross", XC_diamond_cross},
-	{"dot", XC_dot},
-	{"dotbox", XC_dotbox},
-	{"double_arrow", XC_double_arrow},
-	{"draft_large", XC_draft_large},
-	{"draft_small", XC_draft_small},
-	{"draped_box", XC_draped_box},
-	{"exchange", XC_exchange},
-	{"fleur", XC_fleur},
-	{"gobbler", XC_gobbler},
-	{"gumby", XC_gumby},
-	{"hand1", XC_hand1},
-	{"hand2", XC_hand2},
-	{"heart", XC_heart},
-	{"icon", XC_icon},
-	{"iron_cross", XC_iron_cross},
-	{"left_ptr", XC_left_ptr},
-	{"left_side", XC_left_side},
-	{"left_tee", XC_left_tee},
-	{"leftbutton", XC_leftbutton},
-	{"ll_angle", XC_ll_angle},
-	{"lr_angle", XC_lr_angle},
-	{"man", XC_man},
-	{"middlebutton", XC_middlebutton},
-	{"mouse", XC_mouse},
-	{"pencil", XC_pencil},
-	{"pirate", XC_pirate},
-	{"plus", XC_plus},
-	{"question_arrow", XC_question_arrow},
-	{"right_ptr", XC_right_ptr},
-	{"right_side", XC_right_side},
-	{"right_tee", XC_right_tee},
-	{"rightbutton", XC_rightbutton},
-	{"rtl_logo", XC_rtl_logo},
-	{"sailboat", XC_sailboat},
-	{"sb_down_arrow", XC_sb_down_arrow},
-	{"sb_h_double_arrow", XC_sb_h_double_arrow},
-	{"sb_left_arrow", XC_sb_left_arrow},
-	{"sb_right_arrow", XC_sb_right_arrow},
-	{"sb_up_arrow", XC_sb_up_arrow},
-	{"sb_v_double_arrow", XC_sb_v_double_arrow},
-	{"shuttle", XC_shuttle},
-	{"sizing", XC_sizing},
-	{"spider", XC_spider},
-	{"spraycan", XC_spraycan},
-	{"star", XC_star},
-	{"target", XC_target},
-	{"tcross", XC_tcross},
-	{"top_left_arrow", XC_top_left_arrow},
-	{"top_left_corner", XC_top_left_corner},
-	{"top_right_corner", XC_top_right_corner},
-	{"top_side", XC_top_side},
-	{"top_tee", XC_top_tee},
-	{"trek", XC_trek},
-	{"ul_angle", XC_ul_angle},
-	{"umbrella", XC_umbrella},
-	{"ur_angle", XC_ur_angle},
-	{"watch", XC_watch},
-	{"xterm", XC_xterm},
-	{NULL, CURSOR_ID_NONE}
-};
-
-static void check_bitmap_status(int status, const char *filename, Pixmap bitmap)
-{
-	switch (status) {
-	case BitmapOpenFailed:
-		wwarning(_("failed to open bitmap file \"%s\""), filename);
-		break;
-	case BitmapFileInvalid:
-		wwarning(_("\"%s\" is not a valid bitmap file"), filename);
-		break;
-	case BitmapNoMemory:
-		wwarning(_("out of memory reading bitmap file \"%s\""), filename);
-		break;
-	case BitmapSuccess:
-		XFreePixmap(dpy, bitmap);
-		break;
-	}
-}
-
 /*
  * (none)
  * (builtin, <cursor_name>)
  * (bitmap, <cursor_bitmap>, <cursor_mask>)
  */
-static int parse_cursor(WScreen * scr, WMPropList * pl, Cursor * cursor)
+static int parse_cursor(WMPropList * pl, WCursor * cursor)
 {
 	WMPropList *elem;
 	char *val;
@@ -2529,9 +2423,6 @@ static int parse_cursor(WScreen * scr, WMPropList * pl, Cursor * cursor)
 		status = 1;
 		*cursor = None;
 	} else if (strcasecmp(val, "builtin") == 0) {
-		int i;
-		int cursor_id = CURSOR_ID_NONE;
-
 		if (nelem != 2) {
 			wwarning(_("bad number of arguments in cursor specification"));
 			return (status);
@@ -2542,28 +2433,13 @@ static int parse_cursor(WScreen * scr, WMPropList * pl, Cursor * cursor)
 		}
 		val = WMGetFromPLString(elem);
 
-		for (i = 0; cursor_table[i].name != NULL; i++) {
-			if (strcasecmp(val, cursor_table[i].name) == 0) {
-				cursor_id = cursor_table[i].id;
-				break;
-			}
-		}
-		if (CURSOR_ID_NONE == cursor_id) {
-			wwarning(_("unknown builtin cursor name \"%s\""), val);
-		} else {
-			*cursor = XCreateFontCursor(dpy, cursor_id);
+		if (wFindCursor(val, cursor))
 			status = 1;
-		}
+		else
+			wwarning(_("unknown builtin cursor name \"%s\""), val);
 	} else if (strcasecmp(val, "bitmap") == 0) {
 		char *bitmap_name;
 		char *mask_name;
-		int bitmap_status;
-		int mask_status;
-		Pixmap bitmap;
-		Pixmap mask;
-		unsigned int w, h;
-		int x, y;
-		XColor fg, bg;
 
 		if (nelem != 3) {
 			wwarning(_("bad number of arguments in cursor specification"));
@@ -2591,18 +2467,7 @@ static int parse_cursor(WScreen * scr, WMPropList * pl, Cursor * cursor)
 			wwarning(_("could not find cursor bitmap file \"%s\""), val);
 			return (status);
 		}
-		mask_status = XReadBitmapFile(dpy, scr->w_win, mask_name, &w, &h, &mask, &x, &y);
-		bitmap_status = XReadBitmapFile(dpy, scr->w_win, bitmap_name, &w, &h, &bitmap, &x, &y);
-		if ((BitmapSuccess == bitmap_status) && (BitmapSuccess == mask_status)) {
-			fg.pixel = scr->black_pixel;
-			bg.pixel = scr->white_pixel;
-			XQueryColor(dpy, scr->w_colormap, &fg);
-			XQueryColor(dpy, scr->w_colormap, &bg);
-			*cursor = XCreatePixmapCursor(dpy, bitmap, mask, &fg, &bg, x, y);
-			status = 1;
-		}
-		check_bitmap_status(bitmap_status, bitmap_name, bitmap);
-		check_bitmap_status(mask_status, mask_name, mask);
+		status = wReadCursor(bitmap_name, mask_name, cursor);
 		wfree(bitmap_name);
 		wfree(mask_name);
 	}
@@ -2611,7 +2476,7 @@ static int parse_cursor(WScreen * scr, WMPropList * pl, Cursor * cursor)
 
 static int getCursor(WScreen * scr, WDefaultEntry * entry, WMPropList * value, void *addr, void **ret)
 {
-	static Cursor cursor;
+	static WCursor cursor;
 	int status;
 	int changed = 0;
 
@@ -2627,7 +2492,7 @@ static int getCursor(WScreen * scr, WDefaultEntry * entry, WMPropList * value, v
 		}
 		return (False);
 	}
-	status = parse_cursor(scr, value, &cursor);
+	status = parse_cursor(value, &cursor);
 	if (!status) {
 		wwarning(_("Error in cursor specification for key \"%s\""), entry->key);
 		if (!changed) {
@@ -2642,12 +2507,10 @@ static int getCursor(WScreen * scr, WDefaultEntry * entry, WMPropList * value, v
 		*ret = &cursor;
 	}
 	if (addr) {
-		*(Cursor *) addr = cursor;
+		*(WCursor *) addr = cursor;
 	}
 	return (True);
 }
-
-#undef CURSOR_ID_NONE
 
 /* ---------------- value setting functions --------------- */
 static int setJustify(WScreen * scr, WDefaultEntry * entry, void *tdata, void *extra_data)
@@ -3656,21 +3519,13 @@ static int setDoubleClick(WScreen *scr, WDefaultEntry *entry, void *tdata, void 
 
 static int setCursor(WScreen * scr, WDefaultEntry * entry, void *tdata, void *extra_data)
 {
-	Cursor *cursor = tdata;
+	WCursor *cursor = tdata;
 	long widx = (long) extra_data;
 
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) entry;
 
-	if (wPreferences.cursor[widx] != None) {
-		XFreeCursor(dpy, wPreferences.cursor[widx]);
-	}
-
-	wPreferences.cursor[widx] = *cursor;
-
-	if (widx == WCUR_ROOT && *cursor != None) {
-		XDefineCursor(dpy, scr->root_win, *cursor);
-	}
+	wUseCursor(scr, widx, *cursor);
 
 	return 0;
 }

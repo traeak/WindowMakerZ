@@ -10,6 +10,7 @@
 #include <X11/Xatom.h>
 #include <X11/Xlib-xcb.h>
 #include <X11/keysym.h>
+#include <X11/cursorfont.h>
 #include <X11/extensions/Xrender.h>
 #ifdef USE_XSHAPE
 #include <X11/extensions/shape.h>
@@ -47,3 +48,4 @@
 #include "input.h"
 #include "properties.h"
 #include "colors.h"
+#include "cursors.h"

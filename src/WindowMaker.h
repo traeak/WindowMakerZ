@@ -484,9 +484,6 @@ extern struct WPreferences {
 		uint8_t restarting;
 	} flags;                                      /* internal flags */
 
-	/* Map table between w_cursor and actual X id */
-	Cursor cursor[WCUR_LAST];
-
     int switch_panel_icon_size;               /* icon size in switch panel */
     char *screenshot_filename_template;       /* strftime format for screenshot filenames */
 

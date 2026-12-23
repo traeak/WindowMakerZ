@@ -343,14 +343,11 @@ pub const DialogWindow = struct {
 
     fn setPointer(dialog: *DialogWindow, pointer: Pointer) void {
         dialog.pointer = pointer;
-        const cursor = c.wPreferences.cursor[
-            switch (pointer) {
-                .normal => c.WCUR_NORMAL,
-                .text => c.WCUR_TEXT,
-                .hidden => c.WCUR_EMPTY,
-            }
-        ];
-        _ = c.XDefineCursor(c.dpy, dialog.window, cursor);
+        c.wShowCursor(dialog.window, switch (pointer) {
+            .normal => c.WCUR_NORMAL,
+            .text => c.WCUR_TEXT,
+            .hidden => c.WCUR_EMPTY,
+        });
     }
 
     /// How many there were at the same place without a pause.
