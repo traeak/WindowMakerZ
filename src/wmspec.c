@@ -379,6 +379,23 @@ void wNETWMUpdateDesktop(WScreen *scr)
 	wfree(views);
 }
 
+/* The numbers, atoms or windows of a property, if it has the right type and at
+ * least `min` of them, or NULL. Free them with XFree(). `count` may be NULL. */
+static long *getNumbers(Window window, Atom property, Atom type, int min, int *count)
+{
+	int have;
+	long *data;
+
+	data = (long *)PropGetCheckProperty(window, property, type, 32, 0, &have);
+	if (data && have < min) {
+		XFree(data);
+		return NULL;
+	}
+	if (data && count)
+		*count = have;
+	return data;
+}
+
 int wNETWMGetCurrentDesktopFromHint(WScreen *scr)
 {
 	int count;
@@ -1103,17 +1120,12 @@ static Bool updateStrut(WScreen *scr, Window w, Bool adding)
 	Bool hasState = False;
 
 	if (adding) {
-		Atom type_ret;
-		int fmt_ret;
-		unsigned long nitems_ret, bytes_after_ret;
-		long *data = NULL;
+		long *data;
 
-		if ((XGetWindowProperty(dpy, w, net_wm_strut, 0, 4, False,
-				       XA_CARDINAL, &type_ret, &fmt_ret, &nitems_ret,
-				       &bytes_after_ret, (unsigned char **)&data) == Success && data) ||
-		    ((XGetWindowProperty(dpy, w, net_wm_strut_partial, 0, 12, False,
-				       XA_CARDINAL, &type_ret, &fmt_ret, &nitems_ret,
-				       &bytes_after_ret, (unsigned char **)&data) == Success && data))) {
+		data = getNumbers(w, net_wm_strut, XA_CARDINAL, 4, NULL);
+		if (!data)
+			data = getNumbers(w, net_wm_strut_partial, XA_CARDINAL, 4, NULL);
+		if (data) {
 
 			/* XXX: This is strictly incorrect in the case of net_wm_strut_partial...
 			 * Discard the start and end properties from the partial strut and treat it as
@@ -1483,22 +1495,12 @@ void wNETWMPositionSplash(WWindow *wwin, int *x, int *y, int width, int height)
 
 static void updateWindowType(WWindow *wwin)
 {
-	Atom type_ret;
-	int fmt_ret;
 	int layer = INT_MIN; //illegal level
-	unsigned long nitems_ret, bytes_after_ret;
-	long *data = NULL;
+	long *data;
 
-	if (XGetWindowProperty(dpy, wwin->client_win, net_wm_window_type, 0, 1,
-			       False, XA_ATOM, &type_ret, &fmt_ret, &nitems_ret,
-			       &bytes_after_ret, (unsigned char **)&data) == Success && data) {
-
-		int i;
-		Atom *type = (Atom *) data;
-		for (i = 0; i < nitems_ret; ++i) {
-			if (handleWindowType(wwin, type[i], &layer))
-				break;
-		}
+	data = getNumbers(wwin->client_win, net_wm_window_type, XA_ATOM, 1, NULL);
+	if (data) {
+		handleWindowType(wwin, data[0], &layer);
 		XFree(data);
 	}
 
@@ -1513,15 +1515,11 @@ static void updateWindowType(WWindow *wwin)
 
 void wNETWMCheckClientHints(WWindow *wwin, int *layer, int *workspace)
 {
-	Atom type_ret;
-	int fmt_ret, i;
-	unsigned long nitems_ret, bytes_after_ret;
-	long *data = NULL;
+	int count, i;
+	long *data;
 
-	if (XGetWindowProperty(dpy, wwin->client_win, net_wm_desktop, 0, 1, False,
-			       XA_CARDINAL, &type_ret, &fmt_ret, &nitems_ret,
-			       &bytes_after_ret, (unsigned char **)&data) == Success && data) {
-
+	data = getNumbers(wwin->client_win, net_wm_desktop, XA_CARDINAL, 1, NULL);
+	if (data) {
 		long desktop = *data;
 		XFree(data);
 
@@ -1531,24 +1529,18 @@ void wNETWMCheckClientHints(WWindow *wwin, int *layer, int *workspace)
 			*workspace = desktop;
 	}
 
-	if (XGetWindowProperty(dpy, wwin->client_win, net_wm_state, 0, 1024L, False,
-			       XA_ATOM, &type_ret, &fmt_ret, &nitems_ret,
-			       &bytes_after_ret, (unsigned char **)&data) == Success && data) {
-
-		Atom *state = (Atom *) data;
-		for (i = 0; i < nitems_ret; ++i)
-			doStateAtom(wwin, state[i], _NET_WM_STATE_ADD, True);
+	data = getNumbers(wwin->client_win, net_wm_state, XA_ATOM, 1, &count);
+	if (data) {
+		for (i = 0; i < count; ++i)
+			doStateAtom(wwin, data[i], _NET_WM_STATE_ADD, True);
 
 		XFree(data);
 	}
 
-	if (XGetWindowProperty(dpy, wwin->client_win, net_wm_window_type, 0, 1024L, False,
-			       XA_ATOM, &type_ret, &fmt_ret, &nitems_ret,
-			       &bytes_after_ret, (unsigned char **)&data) == Success && data) {
-
-		Atom *type = (Atom *) data;
-		for (i = 0; i < nitems_ret; ++i) {
-			if (handleWindowType(wwin, type[i], layer))
+	data = getNumbers(wwin->client_win, net_wm_window_type, XA_ATOM, 1, &count);
+	if (data) {
+		for (i = 0; i < count; ++i) {
+			if (handleWindowType(wwin, data[i], layer))
 				break;
 		}
 		XFree(data);
@@ -1563,16 +1555,12 @@ void wNETWMCheckClientHints(WWindow *wwin, int *layer, int *workspace)
 
 static Bool updateNetIconInfo(WWindow *wwin)
 {
-	Atom type_ret;
-	int fmt_ret;
-	unsigned long nitems_ret, bytes_after_ret;
-	long *data = NULL;
+	long *data;
 	Bool hasState = False;
 	Bool old_state = wwin->flags.net_handle_icon;
 
-	if (XGetWindowProperty(dpy, wwin->client_win, net_wm_handled_icons, 0, 1, False,
-			       XA_CARDINAL, &type_ret, &fmt_ret, &nitems_ret,
-			       &bytes_after_ret, (unsigned char **)&data) == Success && data) {
+	data = getNumbers(wwin->client_win, net_wm_handled_icons, XA_CARDINAL, 1, NULL);
+	if (data) {
 		long handled = *data;
 		wwin->flags.net_handle_icon = (handled != 0);
 		XFree(data);
@@ -1582,9 +1570,8 @@ static Bool updateNetIconInfo(WWindow *wwin)
 		wwin->flags.net_handle_icon = False;
 	}
 
-	if (XGetWindowProperty(dpy, wwin->client_win, net_wm_icon_geometry, 0, 4, False,
-			       XA_CARDINAL, &type_ret, &fmt_ret, &nitems_ret,
-			       &bytes_after_ret, (unsigned char **)&data) == Success && data) {
+	data = getNumbers(wwin->client_win, net_wm_icon_geometry, XA_CARDINAL, 4, NULL);
+	if (data) {
 
 #ifdef NETWM_PROPER
 		if (wwin->flags.net_handle_icon)
@@ -1642,33 +1629,18 @@ void wNETWMCheckInitialFrameState(WWindow *wwin)
 
 static void handleDesktopNames(WScreen *scr)
 {
-	unsigned long nitems_ret, bytes_after_ret;
-	char *data, *names[32];
-	int fmt_ret, i, n;
-	Atom type_ret;
+	char *names, *name;
+	int size, i;
 
-	if (XGetWindowProperty(dpy, scr->root_win, net_desktop_names, 0, 1, False,
-			       utf8_string, &type_ret, &fmt_ret, &nitems_ret,
-			       &bytes_after_ret, (unsigned char **)&data) != Success)
+	names = (char *)PropGetCheckProperty(scr->root_win, net_desktop_names, utf8_string, 8, 0, &size);
+	if (!names)
 		return;
 
-	if (data == NULL)
-		return;
+	/* Each of them ends with a null byte, but the last one may lack it. Xlib adds one. */
+	for (i = 0, name = names; i < scr->workspace_count && name < names + size; i++, name += strlen(name) + 1)
+		wWorkspaceRename(scr, i, name);
 
-	if (type_ret != utf8_string || fmt_ret != 8)
-		return;
-
-	n = 0;
-	names[n] = data;
-	for (i = 0; i < nitems_ret; i++) {
-		if (data[i] == 0) {
-			n++;
-			names[n] = &data[i];
-		} else if (*names[n] == 0) {
-			names[n] = &data[i];
-			wWorkspaceRename(scr, n, names[n]);
-		}
-	}
+	XFree(names);
 }
 
 Bool wNETWMProcessClientMessage(XClientMessageEvent *event)
@@ -1921,15 +1893,11 @@ void wNETWMCheckClientHintChange(WWindow *wwin, XPropertyEvent *event)
 
 int wNETWMGetPidForWindow(Window window)
 {
-	Atom type_ret;
-	int fmt_ret;
-	unsigned long nitems_ret, bytes_after_ret;
-	long *data = NULL;
+	long *data;
 	int pid;
 
-	if (XGetWindowProperty(dpy, window, net_wm_pid, 0, 1, False,
-			       XA_CARDINAL, &type_ret, &fmt_ret, &nitems_ret,
-			       &bytes_after_ret, (unsigned char **)&data) == Success && data) {
+	data = getNumbers(window, net_wm_pid, XA_CARDINAL, 1, NULL);
+	if (data) {
 		pid = *data;
 		XFree(data);
 	} else {
