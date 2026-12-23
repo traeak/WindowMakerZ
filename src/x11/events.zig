@@ -13,6 +13,18 @@ extern fn W_WaitForInput(wait: c_int, fd: c_int) c_int;
 extern fn W_CheckIdleHandlers() c_int;
 extern fn W_CheckTimerHandlers() void;
 
+/// What we have asked for goes to the server now, and not only when we wait for
+/// something.
+export fn wSendRequests() void {
+    _ = c.XFlush(c.dpy);
+}
+
+/// Returns when the server has done everything that we have asked for. All the events
+/// that come from it have arrived then.
+export fn wWaitForServer() void {
+    _ = c.XSync(c.dpy, c.False);
+}
+
 /// How many there are. Does not wait.
 pub export fn wPendingEvents() c_int {
     return c.XPending(c.dpy);

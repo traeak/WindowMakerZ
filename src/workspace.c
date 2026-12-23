@@ -115,7 +115,7 @@ int wWorkspaceNew(WScreen *scr)
 		wWorkspaceMenuUpdate(scr, scr->clip_ws_menu);
 		wNETWMUpdateDesktop(scr);
 		WMPostNotificationName(WMNWorkspaceCreated, scr, (void *)(uintptr_t) (scr->workspace_count - 1));
-		XFlush(dpy);
+		wSendRequests();
 
 		return scr->workspace_count - 1;
 	}
@@ -433,7 +433,7 @@ void wWorkspaceForceChange(WScreen * scr, int workspace)
 
 	WMPostNotificationName(WMNWorkspaceChanged, scr, (void *)(uintptr_t) workspace);
 
-	/*   XSync(dpy, False); */
+	/*   wWaitForServer(); */
 }
 
 static void switchWSCommand(WMenu * menu, WMenuEntry * entry)

@@ -873,7 +873,7 @@ static void updateClientList(WScreen *scr)
 	wSetNumbers(scr->root_win, net_client_list, XA_WINDOW, windows, count);
 
 	wfree(windows);
-	XFlush(dpy);
+	wSendRequests();
 }
 
 static void updateClientListStacking(WScreen *scr, WWindow *wwin_excl)
@@ -911,7 +911,7 @@ static void updateClientListStacking(WScreen *scr, WWindow *wwin_excl)
 	wfree(client_list);
 	wfree(client_list_reverse);
 
-	XFlush(dpy);
+	wSendRequests();
 }
 
 static void updateWorkspaceCount(WScreen *scr)

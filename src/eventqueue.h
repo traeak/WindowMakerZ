@@ -55,7 +55,11 @@ void wNextEvent(WEvent *event);
 void wWaitForEvent(long mask, WEvent *event);
 Bool wTakeEventWithin(int milliseconds, int type, Window window, WEvent *event);
 
-/* These do not. The window can be None, for any. */
+/* Requests go to the server when something waits for events, or with these */
+void wSendRequests(void);
+void wWaitForServer(void);
+
+/* These do not wait. The window can be None, for any. */
 int wPendingEvents(void);
 Bool wTakeEvent(int type, Window window, WEvent *event);
 Bool wTakeEventOf(long mask, Window window, WEvent *event);

@@ -217,7 +217,7 @@ void slide_windows(Window wins[], int n, int from_x, int from_y, int to_x, int t
 		for (i = 0; i < n; i++) {
 			XMoveWindow(dpy, wins[i], (int)x + i * ICON_SIZE, (int)y);
 		}
-		XFlush(dpy);
+		wSendRequests();
 		if (slide_delay > 0) {
 			wusleep(slide_delay * 1000L);
 		} else {
@@ -230,7 +230,7 @@ void slide_windows(Window wins[], int n, int from_x, int from_y, int to_x, int t
 		XMoveWindow(dpy, wins[i], to_x + i * ICON_SIZE, to_y);
 	}
 
-	XSync(dpy, 0);
+	wWaitForServer();
 	/* compress expose events */
 	eatExpose();
 }
@@ -728,13 +728,13 @@ void ExecuteInputCommand(WScreen *scr, const char *cmdline)
 	cmd = ExpandOptions(scr, cmdline);
 	if (cmd) {
 		wGrabPointer(scr->root_win, True, 0, WCUR_WAIT);
-		XSync(dpy, False);
+		wWaitForServer();
 
 		ExecuteShellCommand(scr, cmd);
 		wfree(cmd);
 
 		wUngrabPointer();
-		XSync(dpy, False);
+		wWaitForServer();
 	}
 }
 

@@ -391,7 +391,7 @@ static void flushMotion(void)
 {
 	WEvent ev;
 
-	XSync(dpy, False);
+	wWaitForServer();
 	while (wTakeEventOf(ButtonMotionMask, None, &ev)) ;
 }
 
@@ -1233,7 +1233,7 @@ int wKeyboardMoveResizeWindow(WWindow * wwin)
 		ctrlmode = 1;
 	}
 
-	XSync(dpy, False);
+	wWaitForServer();
 	wusleep(10000);
 	wGrabKeyboard(root, False);
 
@@ -1291,7 +1291,7 @@ int wKeyboardMoveResizeWindow(WWindow * wwin)
 				     0);
 
 		wUngrabServer();
-		XSync(dpy, False);
+		wWaitForServer();
 
 		switch (event.type) {
 		case KeyPress:
@@ -1706,7 +1706,7 @@ int wMouseMoveWindow(WWindow * wwin, WEvent * ev)
 							   moveData.realY - wwin->frame_y);
 					}
 					if (wPreferences.move_display == WDIS_NEW && !scr->selected_windows) {
-						XSync(dpy, False);
+						wWaitForServer();
 						showPosition(wwin, moveData.realX, moveData.realY);
 						wGrabServer();
 					}
@@ -1772,7 +1772,7 @@ int wMouseMoveWindow(WWindow * wwin, WEvent * ev)
 				else if (!opaqueMove) {
 					drawFrames(wwin, scr->selected_windows,
 						   moveData.realX - wwin->frame_x, moveData.realY - wwin->frame_y);
-					XSync(dpy, 0);
+					wWaitForServer();
 					doWindowMove(wwin, scr->selected_windows,
 						     moveData.realX - wwin->frame_x,
 						     moveData.realY - wwin->frame_y);
@@ -1822,7 +1822,7 @@ int wMouseMoveWindow(WWindow * wwin, WEvent * ev)
 					   moveData.realX - wwin->frame_x, moveData.realY - wwin->frame_y);
 				wUngrabServer();
 				wHandleEvent(&event);
-				XSync(dpy, False);
+				wWaitForServer();
 				wGrabServer();
 				drawFrames(wwin, scr->selected_windows,
 					   moveData.realX - wwin->frame_x, moveData.realY - wwin->frame_y);
@@ -2330,7 +2330,7 @@ void InteractivePlaceWindow(WWindow * wwin, int *x_ret, int *y_ret, unsigned wid
 
 		case ButtonPress:
 			drawTransparentFrame(wwin, x - width / 2, y - h / 2, width, height);
-			XSync(dpy, 0);
+			wWaitForServer();
 			*x_ret = x - width / 2;
 			*y_ret = y - h / 2;
 			wUngrabPointer();

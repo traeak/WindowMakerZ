@@ -45,7 +45,7 @@ export fn wWorkspaceNameShow(screen: *c.WScreen, workspace: c_int) void {
         c.WMDeleteTimerHandler(screen.workspace_name_timer);
         screen.workspace_name_timer = null;
         _ = c.XUnmapWindow(c.dpy, window);
-        _ = c.XFlush(c.dpy);
+        c.wSendRequests();
     }
     Fading.end(screen);
 
@@ -70,7 +70,7 @@ export fn wWorkspaceNameShow(screen: *c.WScreen, workspace: c_int) void {
     present.setBackground(screen.rcontext.?, window, text);
     const back = grab(screen, x, y, text);
     _ = c.XMapRaised(c.dpy, window);
-    _ = c.XFlush(c.dpy);
+    c.wSendRequests();
 
     if (back) |image| {
         const fading = gpa.create(Fading) catch common.oom();
@@ -136,6 +136,6 @@ fn fade(data: ?*anyopaque) callconv(.c) void {
     defer image.release();
     c.RCombineImagesWithOpaqueness(@ptrCast(image), @ptrCast(current.text), @divTrunc(current.steps_left * 255, fade_steps));
     present.setBackground(screen.rcontext.?, screen.workspace_name, image);
-    _ = c.XFlush(c.dpy);
+    c.wSendRequests();
     current.steps_left -= 1;
 }

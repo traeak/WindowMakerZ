@@ -203,7 +203,7 @@ void wWindowDestroy(WWindow *wwin)
 			wDestroyFakeLeader(wwin->fake_group->leader);
 			wwin->fake_group->leader = None;
 			wwin->fake_group->origLeader = None;
-			XFlush(dpy);
+			wSendRequests();
 		}
 	}
 
@@ -1588,7 +1588,7 @@ void wUnmanageWindow(WWindow *wwin, Bool restore, Bool destroyed)
 	if (wPreferences.raise_delay)
 		WMDeleteTimerWithClientData(wwin->frame->core);
 
-	XFlush(dpy);
+	wSendRequests();
 
 	/* reparent the window back to the root */
 	if (restore)
@@ -1698,7 +1698,7 @@ void wUnmanageWindow(WWindow *wwin, Bool restore, Bool destroyed)
 	wNETCleanupFrameExtents(wwin);
 
 	wWindowDestroy(wwin);
-	XFlush(dpy);
+	wSendRequests();
 }
 
 void wWindowMap(WWindow *wwin)
@@ -2204,7 +2204,7 @@ void wWindowConfigure(WWindow *wwin, int req_x, int req_y, int req_width, int re
 
 	wNETFrameExtents(wwin);
 
-	XFlush(dpy);
+	wSendRequests();
 }
 
 /* req_x, req_y:  new position of the frame */
@@ -2557,7 +2557,7 @@ void wWindowResetMouseGrabs(WWindow * wwin)
 		/* if (wPreferences.focus_mode == WKF_CLICK) */
 		wGrabButton(wwin->client_win, AnyButton, AnyModifier, ButtonPressMask | ButtonReleaseMask, WCUR_NORMAL);
 	}
-	XFlush(dpy);
+	wSendRequests();
 }
 
 void wWindowUpdateGNUstepAttr(WWindow * wwin, GNUstepWMAttributes * attr)

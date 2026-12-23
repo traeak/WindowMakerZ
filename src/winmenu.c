@@ -354,10 +354,10 @@ static void makeShortcutCommand(WMenu * menu, WMenuEntry * entry)
 	}
 
 	wSelectWindow(wwin, !wwin->flags.selected);
-	XFlush(dpy);
+	wSendRequests();
 	wusleep(3000);
 	wSelectWindow(wwin, !wwin->flags.selected);
-	XFlush(dpy);
+	wSendRequests();
 }
 
 static void updateWorkspaceMenu(WMenu * menu)

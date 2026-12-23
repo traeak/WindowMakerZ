@@ -180,7 +180,7 @@ void wWindowDestroyed(Window parent, Window window)
 				if (fPtr->retainCount == 0 && fPtr->leader != None) {
 					wDestroyFakeLeader(fPtr->leader);
 					fPtr->leader = None;
-					XFlush(dpy);
+					wSendRequests();
 				}
 			}
 			fPtr->origLeader = None;
@@ -330,7 +330,7 @@ void wButtonPressed(WEvent *event)
 	}
 
 	if (desc->parent_type == WCLASS_WINDOW) {
-		XSync(dpy, 0);
+		wWaitForServer();
 
 		if (event->state & ( MOD_MASK | ControlMask )) {
 			wReleasePointer();
@@ -342,13 +342,13 @@ void wButtonPressed(WEvent *event)
 			wPassClickOn();
 			/*      } */
 		}
-		XSync(dpy, 0);
+		wWaitForServer();
 	} else if (desc->parent_type == WCLASS_APPICON
 		   || desc->parent_type == WCLASS_MINIWINDOW || desc->parent_type == WCLASS_DOCK_ICON) {
 		if (event->state & MOD_MASK) {
-			XSync(dpy, 0);
+			wWaitForServer();
 			wReleasePointer();
-			XSync(dpy, 0);
+			wWaitForServer();
 		}
 	}
 
@@ -593,7 +593,7 @@ static void raiseWindow(WScreen * scr)
 	if (!wwin->flags.destroyed && wwin->flags.focused) {
 		wRaiseFrame(wwin->frame->core);
 		/* this is needed or a race condition will occur */
-		XSync(dpy, False);
+		wWaitForServer();
 	}
 }
 
@@ -833,7 +833,7 @@ static void warpPointerToNextMonitor(WScreen *scr)
 	rect = wGetRectForHead(target, next);
 	wWarpPointer(target, rect.pos.x + (int)rect.size.width / 2,
 		     rect.pos.y + (int)rect.size.height / 2);
-	XFlush(dpy);
+	wSendRequests();
 }
 
 static void dispatchWKBDCommand(int command, WScreen *scr, WWindow *wwin, WEvent *event)
@@ -1224,10 +1224,10 @@ static void dispatchWKBDCommand(int command, WScreen *scr, WWindow *wwin, WEvent
 			}
 
 			wSelectWindow(wwin, !wwin->flags.selected);
-			XFlush(dpy);
+			wSendRequests();
 			wusleep(3000);
 			wSelectWindow(wwin, !wwin->flags.selected);
-			XFlush(dpy);
+			wSendRequests();
 
 		} else if (scr->selected_windows && WMGetArrayItemCount(scr->selected_windows)) {
 

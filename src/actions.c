@@ -187,11 +187,11 @@ void wSetFocusTo(WScreen *scr, WWindow *wwin)
 			break;
 		}
 
-		XFlush(dpy);
+		wSendRequests();
 		if (wwin->protocols.TAKE_FOCUS)
 			wClientSendProtocol(wwin, w_global.atom.wm.take_focus, timestamp);
 
-		XSync(dpy, False);
+		wWaitForServer();
 	} else {
 		wFocusNothing(scr);
 	}
@@ -238,7 +238,7 @@ void wSetFocusTo(WScreen *scr, WWindow *wwin)
 	if (napp && wPreferences.highlight_active_app)
 		wApplicationActivate(napp);
 
-	XFlush(dpy);
+	wSendRequests();
 	old_scr = scr;
 }
 
@@ -1199,7 +1199,7 @@ static void animateResizeFlip(WScreen *scr, int x, int y, int w, int h, int fx, 
 
 		wGrabServer();
 		wTogglePolygon(scr, points);
-		XFlush(dpy);
+		wSendRequests();
 		wusleep(MINIATURIZE_ANIMATION_DELAY_F);
 
 		wTogglePolygon(scr, points);
@@ -1212,7 +1212,7 @@ static void animateResizeFlip(WScreen *scr, int x, int y, int w, int h, int fx, 
 			break;
 
 	}
-	XFlush(dpy);
+	wSendRequests();
 }
 
 #undef FRAMES
@@ -1260,7 +1260,7 @@ animateResizeTwist(WScreen *scr, int x, int y, int w, int h, int fx, int fy, int
 		points[3].y = cy + sinf(angle + a + (float)WM_PI) * d;
 		wGrabServer();
 		wTogglePolygon(scr, points);
-		XFlush(dpy);
+		wSendRequests();
 		wusleep(MINIATURIZE_ANIMATION_DELAY_T);
 
 		wTogglePolygon(scr, points);
@@ -1273,7 +1273,7 @@ animateResizeTwist(WScreen *scr, int x, int y, int w, int h, int fx, int fy, int
 			break;
 
 	}
-	XFlush(dpy);
+	wSendRequests();
 }
 
 #undef FRAMES
@@ -1301,7 +1301,7 @@ static void animateResizeZoom(WScreen *scr, int x, int y, int w, int h, int fx, 
 		for (j = 0; j < FRAMES; j++) {
 			wToggleRectangle(scr, (int)cx[j], (int)cy[j], (int)cw[j], (int)ch[j]);
 		}
-		XFlush(dpy);
+		wSendRequests();
 		wusleep(MINIATURIZE_ANIMATION_DELAY_Z);
 
 		for (j = 0; j < FRAMES; j++) {
@@ -1322,7 +1322,7 @@ static void animateResizeZoom(WScreen *scr, int x, int y, int w, int h, int fx, 
 
 	for (j = 0; j < FRAMES; j++)
 		wToggleRectangle(scr, (int)cx[j], (int)cy[j], (int)cw[j], (int)ch[j]);
-	XFlush(dpy);
+	wSendRequests();
 	wusleep(MINIATURIZE_ANIMATION_DELAY_Z);
 
 	for (j = 0; j < FRAMES; j++)
@@ -1371,7 +1371,7 @@ static void flushExpose(void)
 
 	while (wTakeEvent(Expose, None, &tmpev))
 		wHandleEvent(&tmpev);
-	XSync(dpy, 0);
+	wWaitForServer();
 }
 
 static void unmapTransientsFor(WWindow *wwin)
@@ -1563,7 +1563,7 @@ void wIconifyWindow(WWindow *wwin)
 		wWindowUnmap(wwin);
 		/* let all Expose events arrive so that we can repaint
 		 * something before the animation starts (and the server is grabbed) */
-		XSync(dpy, 0);
+		wWaitForServer();
 
 		if (wPreferences.disable_miniwindows || wwin->flags.net_handle_icon)
 			wClientSetState(wwin, IconicState, None);
@@ -2321,7 +2321,7 @@ void movePointerToWindowCenter(WWindow *wwin)
 	wClientListen(wwin);
 	wWarpPointer(wwin->screen_ptr, wwin->frame_x + wwin->client.width / 2,
 			wwin->frame_y + wwin->client.height / 2);
-	XFlush(dpy);
+	wSendRequests();
 }
 
 /*
@@ -2350,7 +2350,7 @@ static void shade_animate(WWindow *wwin, Bool what)
 			while (h > wwin->frame->top_width + 1) {
 				wClientMove(wwin, 0, y);
 				wCoreResize(wwin->frame->core, w, h);
-				XFlush(dpy);
+				wSendRequests();
 
 				if (time(NULL) - time0 > MAX_ANIMATION_TIME)
 					break;
@@ -2378,7 +2378,7 @@ static void shade_animate(WWindow *wwin, Bool what)
 			while (h < wwin->client.height + wwin->frame->top_width + wwin->frame->bottom_width) {
 				wCoreResize(wwin->frame->core, w, h);
 				wClientMove(wwin, 0, y);
-				XFlush(dpy);
+				wSendRequests();
 				if (SHADE_DELAY > 0)
 					wusleep(SHADE_DELAY * 2000L / 3);
 				else

@@ -745,7 +745,7 @@ static void showMiniScreenshot(WScreen *scr, RImage *img)
 		scr->mini_screenshot = wCreatePopup(scr, scr->frame_border_width, (RColor) { 0, 0, 0, 255 });
 	wShowImage(scr, scr->mini_screenshot, img);
 	wShowPopup(scr->mini_screenshot, place.pos.x, place.pos.y, place.size.width, place.size.height);
-	XFlush(dpy);
+	wSendRequests();
 
 	/* the one of a screenshot shortly before is still waiting */
 	if (!scr->mini_screenshot_timeout)

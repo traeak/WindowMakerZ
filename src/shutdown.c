@@ -167,7 +167,7 @@ void RestoreDesktop(WScreen * scr)
 	wColormapInstallForWindow(scr, NULL);
 	PropCleanUp(scr->root_win);
 	wNETWMCleanup(scr);
-	XSync(dpy, 0);
+	wWaitForServer();
 }
 
 /*
@@ -195,5 +195,5 @@ static void wipeDesktop(WScreen * scr)
 			wClientKill(wwin);
 		wwin = wwin->prev;
 	}
-	XSync(dpy, False);
+	wWaitForServer();
 }

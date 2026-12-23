@@ -197,7 +197,7 @@ WMenu *wMenuCreate(WScreen *screen, const char *title, int main_menu)
 
 	wCoreMap(menu->menu);
 
-	XFlush(dpy);
+	wSendRequests();
 
 	if (!brother) {
 		brother = 1;
@@ -695,10 +695,10 @@ static int keyboardMenu(WMenu * menu)
 
 		for (i = 0; i < MENU_BLINK_COUNT; i++) {
 			wMenuPaintEntry(menu, sel, False);
-			XSync(dpy, 0);
+			wWaitForServer();
 			wusleep(MENU_BLINK_DELAY);
 			wMenuPaintEntry(menu, sel, True);
-			XSync(dpy, 0);
+			wWaitForServer();
 			wusleep(MENU_BLINK_DELAY);
 		}
 #endif
@@ -955,7 +955,7 @@ static void closeCascade(WMenu * menu)
 	if (menu->flags.brother || (!menu->flags.buttoned && (!menu->flags.app_menu || menu->parent != NULL))) {
 
 		selectEntry(menu, -1);
-		XSync(dpy, 0);
+		wWaitForServer();
 #if (MENU_BLINK_DELAY > 2)
 		wusleep(MENU_BLINK_DELAY / 2);
 #endif
@@ -1633,10 +1633,10 @@ static void menuMouseDown(WObjDescriptor * desc, WEvent * event)
 
 			for (i = 0; i < MENU_BLINK_COUNT; i++) {
 				wMenuPaintEntry(menu, sel, False);
-				XSync(dpy, 0);
+				wWaitForServer();
 				wusleep(MENU_BLINK_DELAY);
 				wMenuPaintEntry(menu, sel, True);
-				XSync(dpy, 0);
+				wWaitForServer();
 				wusleep(MENU_BLINK_DELAY);
 			}
 #endif
