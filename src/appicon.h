@@ -72,7 +72,7 @@ typedef struct WAppIcon {
 
 WAppIcon *wAppIconCreateForDock(WScreen *scr, const char *command, const char *wm_instance,
 				const char *wm_class, int tile);
-Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event);
+Bool wHandleAppIconMove(WAppIcon *aicon, WEvent *event);
 
 void wAppIconDestroy(WAppIcon *aicon);
 void wAppIconMove(WAppIcon *aicon, int x, int y);
@@ -85,6 +85,6 @@ void wApplicationExtractDirPackIcon(const char *path, const char *wm_instance,
 				    const char *wm_class);
 WAppIcon *wAppIconFor(Window window);
 
-void appIconMouseDown(WObjDescriptor * desc, XEvent * event);
+void appIconMouseDown(WObjDescriptor * desc, WEvent * event);
 
 #endif

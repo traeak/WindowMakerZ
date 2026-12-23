@@ -173,7 +173,7 @@ pub const DialogWindow = struct {
         managed.frame.*.on_click_right = clickClose;
     }
 
-    fn clickClose(_: ?*c.WCoreWindow, data: ?*anyopaque, _: ?*c.XEvent) callconv(.c) void {
+    fn clickClose(_: ?*c.WCoreWindow, data: ?*anyopaque, _: ?*c.WEvent) callconv(.c) void {
         for (windows.items) |dialog| if (@as(?*anyopaque, @ptrCast(dialog.managed)) == data) {
             if (dialog.waits()) return;
             if (dialog.on_close) |on_close| on_close.call(on_close.context);
@@ -225,9 +225,9 @@ pub const DialogWindow = struct {
         _ = c.XMapRaised(c.dpy, dialog.window);
         _ = c.XSetInputFocus(c.dpy, dialog.window, c.RevertToParent, c.CurrentTime);
         while (!done.*) {
-            var event: c.XEvent = undefined;
-            _ = c.XNextEvent(c.dpy, &event);
-            if (event.type == c.KeyPress) dialog.handleKey(&event.xkey) else _ = wDialogHandleEvent(&event);
+            var event: c.WEvent = undefined;
+            x11.next(&event);
+            if (event.type == c.KeyPress) dialog.handleKey(&event) else _ = wDialogHandleEvent(&event);
         }
         dialog.hide();
     }
@@ -352,7 +352,7 @@ pub const DialogWindow = struct {
     }
 
     /// How many there were at the same place without a pause.
-    fn countClicks(dialog: *DialogWindow, event: *const c.XButtonEvent) u32 {
+    fn countClicks(dialog: *DialogWindow, event: *const c.WEvent) u32 {
         const last = dialog.last_press;
         const soon = event.time -% last.time <= @as(c.Time, @intCast(c.wPreferences.dblclick_time));
         const near = @abs(event.x - last.x) < 4 and @abs(event.y - last.y) < 4;
@@ -361,41 +361,40 @@ pub const DialogWindow = struct {
         return clicks;
     }
 
-    fn handlePointer(dialog: *DialogWindow, event: *const c.XEvent) void {
-        const button = event.xbutton;
+    fn handlePointer(dialog: *DialogWindow, event: *const c.WEvent) void {
         switch (event.type) {
-            c.ButtonPress => switch (button.button) {
-                c.Button1 => dialog.handle(.{ .press = .{ .x = button.x, .y = button.y, .clicks = dialog.countClicks(&button) } }),
-                c.Button2 => dialog.handle(.{ .middle = .{ .x = button.x, .y = button.y } }),
+            c.ButtonPress => switch (event.button) {
+                c.Button1 => dialog.handle(.{ .press = .{ .x = event.x, .y = event.y, .clicks = dialog.countClicks(event) } }),
+                c.Button2 => dialog.handle(.{ .middle = .{ .x = event.x, .y = event.y } }),
                 c.Button4, c.Button5 => dialog.handle(.{ .wheel = .{
-                    .x = button.x,
-                    .y = button.y,
-                    .up = button.button == c.Button4,
-                    .step = if (button.state & c.ControlMask != 0) .page else if (button.state & c.ShiftMask != 0) .line else .some,
+                    .x = event.x,
+                    .y = event.y,
+                    .up = event.button == c.Button4,
+                    .step = if (event.state & c.ControlMask != 0) .page else if (event.state & c.ShiftMask != 0) .line else .some,
                 } }),
                 else => {},
             },
-            c.ButtonRelease => if (button.button == c.Button1) dialog.handle(.{ .release = .{ .x = button.x, .y = button.y } }),
+            c.ButtonRelease => if (event.button == c.Button1) dialog.handle(.{ .release = .{ .x = event.x, .y = event.y } }),
             c.MotionNotify => {
-                const point: ui.Event.Point = .{ .x = event.xmotion.x, .y = event.xmotion.y, .clicks = dialog.last_press.clicks };
+                const point: ui.Event.Point = .{ .x = event.x, .y = event.y, .clicks = dialog.last_press.clicks };
                 const pointer: Pointer = switch (dialog.panel.pointerAt(point)) {
                     .normal => .normal,
                     .text => .text,
                 };
                 if (pointer != dialog.pointer) dialog.setPointer(pointer);
-                if (dialog.panel.held == null) dialog.setHint(dialog.panel.hintAt(point), event.xmotion.time);
+                if (dialog.panel.held == null) dialog.setHint(dialog.panel.hintAt(point), event.time);
                 dialog.handle(.{ .motion = point });
             },
             else => unreachable,
         }
     }
 
-    fn handleKey(dialog: *DialogWindow, event: *c.XKeyEvent) void {
+    fn handleKey(dialog: *DialogWindow, event: *c.WEvent) void {
         var symbol: c.KeySym = c.NoSymbol;
         var buffer: [64]u8 = undefined;
-        const text = dialog.input.lookup(event, &symbol, &buffer);
+        const text = dialog.input.lookup(&event.x11.xkey, &symbol, &buffer);
         defer inputmethod.Context.free(text, &buffer);
-        const plain = c.XLookupKeysym(event, 0);
+        const plain = c.wKeysymOfEvent(event);
         const key: ui.Key = .{
             .symbol = switch (symbol) {
                 c.XK_Return, c.XK_KP_Enter => .enter,
@@ -551,25 +550,24 @@ fn atom(name: [*:0]const u8) c.Atom {
 
 /// Whether the event was for a dialog and for nobody else. Keys come later, when
 /// it is clear that they are no shortcuts.
-export fn wDialogHandleEvent(event: *const c.XEvent) c.Bool {
+export fn wDialogHandleEvent(event: *const c.WEvent) c.Bool {
     const dialog = for (windows.items) |dialog| {
-        if (dialog.window == event.xany.window or dialog.outer == event.xany.window) break dialog;
+        if (dialog.window == event.window or dialog.outer == event.window) break dialog;
     } else return c.False;
     // What the grab catches is for the window manager
-    if (dialog.outer == event.xany.window and event.type != c.FocusIn and event.type != c.FocusOut) return c.False;
+    if (dialog.outer == event.window and event.type != c.FocusIn and event.type != c.FocusOut) return c.False;
     switch (event.type) {
         c.ButtonPress, c.ButtonRelease, c.MotionNotify => if (!dialog.waits()) dialog.handlePointer(event),
         c.EnterNotify => if (!dialog.waits()) {
-            const crossing = event.xcrossing;
-            dialog.setHint(dialog.panel.hintAt(.{ .x = crossing.x, .y = crossing.y }), crossing.time);
+            dialog.setHint(dialog.panel.hintAt(.{ .x = event.x, .y = event.y }), event.time);
         },
-        c.LeaveNotify => dialog.setHint(null, event.xcrossing.time),
+        c.LeaveNotify => dialog.setHint(null, event.time),
         c.FocusIn, c.FocusOut => {
             dialog.handleFocus(event.type == c.FocusIn);
             return c.False;
         },
-        c.SelectionNotify => dialog.receiveSelection(&event.xselection),
-        c.SelectionRequest => dialog.sendSelection(&event.xselectionrequest),
+        c.SelectionNotify => dialog.receiveSelection(&event.x11.xselection),
+        c.SelectionRequest => dialog.sendSelection(&event.x11.xselectionrequest),
         c.SelectionClear => dialog.handle(.selection_lost),
         else => return c.False,
     }
@@ -577,7 +575,7 @@ export fn wDialogHandleEvent(event: *const c.XEvent) c.Bool {
 }
 
 /// Whether the window is one of a dialog.
-export fn wDialogHandleKey(window: *const c.WWindow, event: *c.XKeyEvent) c.Bool {
+export fn wDialogHandleKey(window: *const c.WWindow, event: *c.WEvent) c.Bool {
     for (windows.items) |dialog| if (dialog.managed == window) {
         if (!dialog.waits()) dialog.handleKey(event);
         return c.True;

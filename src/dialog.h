@@ -45,8 +45,8 @@ void wShowLegalPanel(WScreen *scr);
 int wShowCrashingDialogPanel(int whatSig);
 
 /* What the user does in the windows of the dialogs, see dialogwindow.zig */
-Bool wDialogHandleEvent(const XEvent *event);
-Bool wDialogHandleKey(const WWindow *wwin, XKeyEvent *event);
+Bool wDialogHandleEvent(const WEvent *event);
+Bool wDialogHandleKey(const WWindow *wwin, WEvent *event);
 
 
 #endif

@@ -75,12 +75,12 @@ static WWindow *change_focus_and_raise(WWindow *newFocused, WWindow *oldFocused,
 	return oldFocused;
 }
 
-void StartWindozeCycle(WWindow *wwin, XEvent *event, Bool next, Bool class_only)
+void StartWindozeCycle(WWindow *wwin, WEvent *event, Bool next, Bool class_only)
 {
 
 	WShortKey binding;
 	WSwitchPanel    *swpanel       = NULL;
-	WScreen         *scr           = wScreenForRootWindow(event->xkey.root);
+	WScreen         *scr           = wScreenForRootWindow(event->root);
 	KeyCode         leftKey        = wKeycodeOf(XK_Left);
 	KeyCode         rightKey       = wKeycodeOf(XK_Right);
 	KeyCode         homeKey        = wKeycodeOf(XK_Home);
@@ -96,7 +96,7 @@ void StartWindozeCycle(WWindow *wwin, XEvent *event, Bool next, Bool class_only)
 	int             modifiers;
 	WWindow         *newFocused;
 	WWindow         *oldFocused;
-	XEvent          ev;
+	WEvent          ev;
 
 
 	if (!wwin)
@@ -142,37 +142,37 @@ void StartWindozeCycle(WWindow *wwin, XEvent *event, Bool next, Bool class_only)
 			    | PointerMotionMask | ButtonReleaseMask | EnterWindowMask, &ev);
 
 		/* ignore CapsLock */
-		modifiers = ev.xkey.state & w_global.shortcut.modifiers_mask;
+		modifiers = ev.state & w_global.shortcut.modifiers_mask;
 
 		if (!swpanel)
 			break;
 
 		switch (ev.type) {
 		case KeyPress:
-			if ((wKeyBindings[WKBD_FOCUSNEXT].keycode == ev.xkey.keycode
+			if ((wKeyBindings[WKBD_FOCUSNEXT].keycode == ev.keycode
 			     && wKeyBindings[WKBD_FOCUSNEXT].modifier == modifiers)
-			    || (wKeyBindings[WKBD_GROUPNEXT].keycode == ev.xkey.keycode
+			    || (wKeyBindings[WKBD_GROUPNEXT].keycode == ev.keycode
 			    && wKeyBindings[WKBD_GROUPNEXT].modifier == modifiers)
-			    || ev.xkey.keycode == rightKey) {
+			    || ev.keycode == rightKey) {
 
-				newFocused = wSwitchPanelSelectNext(swpanel, False, ev.xkey.keycode != rightKey, (!class_only && wKeyBindings[WKBD_GROUPNEXT].keycode == ev.xkey.keycode && wKeyBindings[WKBD_GROUPNEXT].modifier == modifiers));
+				newFocused = wSwitchPanelSelectNext(swpanel, False, ev.keycode != rightKey, (!class_only && wKeyBindings[WKBD_GROUPNEXT].keycode == ev.keycode && wKeyBindings[WKBD_GROUPNEXT].modifier == modifiers));
 				oldFocused = change_focus_and_raise(newFocused, oldFocused, swpanel, scr, False);
 
-			} else if ((wKeyBindings[WKBD_FOCUSPREV].keycode == ev.xkey.keycode
+			} else if ((wKeyBindings[WKBD_FOCUSPREV].keycode == ev.keycode
 				    && wKeyBindings[WKBD_FOCUSPREV].modifier == modifiers)
-			    || (wKeyBindings[WKBD_GROUPPREV].keycode == ev.xkey.keycode
+			    || (wKeyBindings[WKBD_GROUPPREV].keycode == ev.keycode
 			    && wKeyBindings[WKBD_GROUPPREV].modifier == modifiers)
-				   || ev.xkey.keycode == leftKey) {
+				   || ev.keycode == leftKey) {
 
-				newFocused = wSwitchPanelSelectNext(swpanel, True, ev.xkey.keycode != leftKey, (!class_only && wKeyBindings[WKBD_GROUPPREV].keycode == ev.xkey.keycode && wKeyBindings[WKBD_GROUPPREV].modifier == modifiers));
+				newFocused = wSwitchPanelSelectNext(swpanel, True, ev.keycode != leftKey, (!class_only && wKeyBindings[WKBD_GROUPPREV].keycode == ev.keycode && wKeyBindings[WKBD_GROUPPREV].modifier == modifiers));
 				oldFocused = change_focus_and_raise(newFocused, oldFocused, swpanel, scr, False);
 
-			} else if (ev.xkey.keycode == homeKey || ev.xkey.keycode == endKey) {
+			} else if (ev.keycode == homeKey || ev.keycode == endKey) {
 
-				newFocused = wSwitchPanelSelectFirst(swpanel, ev.xkey.keycode != homeKey);
+				newFocused = wSwitchPanelSelectFirst(swpanel, ev.keycode != homeKey);
 				oldFocused = change_focus_and_raise(newFocused, oldFocused, swpanel, scr, False);
 
-			} else if (ev.xkey.keycode == escapeKey) {
+			} else if (ev.keycode == escapeKey) {
 
 				/* Focus the first window of the swpanel, despite the 'False' */
 				newFocused = wSwitchPanelSelectFirst(swpanel, False);
@@ -180,12 +180,12 @@ void StartWindozeCycle(WWindow *wwin, XEvent *event, Bool next, Bool class_only)
 				esc_cancel = True;
 				done = True;
 
-			} else if (ev.xkey.keycode == returnKey) {
+			} else if (ev.keycode == returnKey) {
 
 				/* Close the switch panel without eating the keypress */
 				done = True;
 
-			} else if (ev.xkey.keycode != shiftLKey && ev.xkey.keycode != shiftRKey) {
+			} else if (ev.keycode != shiftLKey && ev.keycode != shiftRKey) {
 
 				somethingElse = True;
 				done = True;
@@ -193,15 +193,15 @@ void StartWindozeCycle(WWindow *wwin, XEvent *event, Bool next, Bool class_only)
 			break;
 
 		case KeyRelease:
-			if (ev.xkey.keycode == shiftLKey || ev.xkey.keycode == shiftRKey)
+			if (ev.keycode == shiftLKey || ev.keycode == shiftRKey)
 				if (wPreferences.strict_windoze_cycle)
 					break;
 
-			if (ev.xkey.keycode == leftKey || ev.xkey.keycode == rightKey ||
-			    ev.xkey.keycode == homeKey || ev.xkey.keycode == endKey)
+			if (ev.keycode == leftKey || ev.keycode == rightKey ||
+			    ev.keycode == homeKey || ev.keycode == endKey)
 				break;
 
-			if (ev.xkey.keycode != binding.keycode)
+			if (ev.keycode != binding.keycode)
 				done = True;
 
 			break;

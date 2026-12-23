@@ -29,6 +29,7 @@
 #include <limits.h>
 #include <WINGs/WINGs.h>
 #include "keytree.h"
+#include "eventqueue.h"
 
 
 /* class codes */
@@ -82,10 +83,10 @@ enum {
 typedef struct WObjDescriptor {
 	void *self;                        /* the object that will be called */
 	/* event handlers */
-	void (*handle_expose)(struct WObjDescriptor *sender, XEvent *event);
-	void (*handle_mousedown)(struct WObjDescriptor *sender, XEvent *event);
-	void (*handle_enternotify)(struct WObjDescriptor *sender, XEvent *event);
-	void (*handle_leavenotify)(struct WObjDescriptor *sender, XEvent *event);
+	void (*handle_expose)(struct WObjDescriptor *sender, WEvent *event);
+	void (*handle_mousedown)(struct WObjDescriptor *sender, WEvent *event);
+	void (*handle_enternotify)(struct WObjDescriptor *sender, WEvent *event);
+	void (*handle_leavenotify)(struct WObjDescriptor *sender, WEvent *event);
 
 	WClassType parent_type;            /* type code of the parent */
 	void *parent;                      /* parent object (WWindow or WMenu) */

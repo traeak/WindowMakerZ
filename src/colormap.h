@@ -22,6 +22,5 @@
 
 void wColormapInstallForWindow(WScreen *scr, WWindow *wwin);
 void wColormapAllowClientInstallation(WScreen *scr, Bool starting);
-void wColormapChanged(XEvent *event);
 
 #endif /* WMCOLORMAP_H */

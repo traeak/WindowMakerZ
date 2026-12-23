@@ -42,10 +42,10 @@
 void wSetFocusTo(WScreen *scr, WWindow *wwin);
 void wSetFocusToDirection(WScreen *scr, int direction);
 
-int wMouseMoveWindow(WWindow *wwin, XEvent *ev);
+int wMouseMoveWindow(WWindow *wwin, WEvent *ev);
 int wKeyboardMoveResizeWindow(WWindow *wwin);
 
-void wMouseResizeWindow(WWindow *wwin, XEvent *ev);
+void wMouseResizeWindow(WWindow *wwin, WEvent *ev);
 
 void wShadeWindow(WWindow *wwin);
 void wUnshadeWindow(WWindow *wwin);
@@ -53,7 +53,7 @@ void wUnshadeWindow(WWindow *wwin);
 void wIconifyWindow(WWindow *wwin);
 void wDeiconifyWindow(WWindow *wwin);
 
-void wSelectWindows(WScreen *scr, XEvent *ev);
+void wSelectWindows(WScreen *scr, WEvent *ev);
 
 void wSelectWindow(WWindow *wwin, Bool flag);
 void wUnselectWindows(WScreen *scr);

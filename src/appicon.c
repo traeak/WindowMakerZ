@@ -65,8 +65,8 @@
 #define MOD_MASK       wPreferences.modifier_mask
 #define ICON_SIZE      wPreferences.icon_size
 
-static void iconDblClick(WObjDescriptor * desc, XEvent * event);
-static void iconExpose(WObjDescriptor * desc, XEvent * event);
+static void iconDblClick(WObjDescriptor * desc, WEvent * event);
+static void iconExpose(WObjDescriptor * desc, WEvent * event);
 static void wApplicationSaveIconPathFor(const char *iconPath, const char *wm_instance, const char *wm_class);
 static WAppIcon *wAppIconCreate(WWindow * leader_win);
 static void add_to_appicon_list(WScreen *scr, WAppIcon *appicon);
@@ -574,15 +574,15 @@ static void openApplicationMenu(WApplication * wapp, int x, int y)
 
 /******************************************************************/
 
-static void iconExpose(WObjDescriptor *desc, XEvent *event)
+static void iconExpose(WObjDescriptor *desc, WEvent *event)
 {
 	WAppIcon *aicon = desc->parent;
 
-	if (event->xexpose.count == 0)
+	if (event->count == 0)
 		wIconPaint(aicon->icon);
 }
 
-static void iconDblClick(WObjDescriptor *desc, XEvent *event)
+static void iconDblClick(WObjDescriptor *desc, WEvent *event)
 {
 	WAppIcon *aicon = desc->parent;
 	WApplication *wapp;
@@ -593,23 +593,23 @@ static void iconDblClick(WObjDescriptor *desc, XEvent *event)
 
 	wapp = wApplicationOf(aicon->icon->owner->main_window);
 
-	if (event->xbutton.state & ControlMask) {
+	if (event->state & ControlMask) {
 		relaunchApplication(wapp);
 		return;
 	}
 
-	unhideHere = (event->xbutton.state & ShiftMask);
+	unhideHere = (event->state & ShiftMask);
 	/* go to the last workspace that the user worked on the app */
 	if (!unhideHere && wapp->last_workspace != scr->current_workspace)
 		wWorkspaceChange(scr, wapp->last_workspace);
 
-	wUnhideApplication(wapp, event->xbutton.button == Button2, unhideHere);
+	wUnhideApplication(wapp, event->button == Button2, unhideHere);
 
-	if (event->xbutton.state & MOD_MASK)
+	if (event->state & MOD_MASK)
 		wHideOtherApplications(aicon->icon->owner);
 }
 
-void appIconMouseDown(WObjDescriptor * desc, XEvent * event)
+void appIconMouseDown(WObjDescriptor * desc, WEvent * event)
 {
 	WAppIcon *aicon = desc->parent;
 	WScreen *scr = aicon->icon->core->screen_ptr;
@@ -620,12 +620,12 @@ void appIconMouseDown(WObjDescriptor * desc, XEvent * event)
 
 	if (IsDoubleClick(scr, event)) {
 		/* Middle or right mouse actions were handled on first click */
-		if (event->xbutton.button == Button1)
+		if (event->button == Button1)
 			iconDblClick(desc, event);
 		return;
 	}
 
-	if (event->xbutton.button == Button2) {
+	if (event->button == Button2) {
 		WApplication *wapp = wApplicationOf(aicon->icon->owner->main_window);
 
 		if (wapp)
@@ -634,24 +634,24 @@ void appIconMouseDown(WObjDescriptor * desc, XEvent * event)
 		return;
 	}
 
-	if (event->xbutton.button == Button3) {
+	if (event->button == Button3) {
 		WObjDescriptor *desc;
 		WApplication *wapp = wApplicationOf(aicon->icon->owner->main_window);
 
 		if (!wapp)
 			return;
 
-		if (event->xbutton.send_event &&
+		if (event->send_event &&
 		    !wGrabPointer(aicon->icon->core->window, True, DRAG_EVENTS, WCUR_NORMAL)) {
 			wwarning("pointer grab failed for appicon menu");
 			return;
 		}
 
-		openApplicationMenu(wapp, event->xbutton.x_root, event->xbutton.y_root);
+		openApplicationMenu(wapp, event->x_root, event->y_root);
 
 		/* allow drag select of menu */
 		desc = &scr->icon_menu->menu->descriptor;
-		event->xbutton.send_event = True;
+		event->send_event = True;
 		(*desc->handle_mousedown) (desc, event);
 		return;
 	}
@@ -663,7 +663,7 @@ void appIconMouseDown(WObjDescriptor * desc, XEvent * event)
 	}
 }
 
-Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
+Bool wHandleAppIconMove(WAppIcon *aicon, WEvent *event)
 {
 	WIcon *icon = aicon->icon;
 	WScreen *scr = icon->core->screen_ptr;
@@ -678,11 +678,11 @@ Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
 	int omnipresent = aicon->omnipresent; /* this must be cached */
 	Bool showed_all_clips = False;
 
-	int clickButton = event->xbutton.button;
-	XEvent ev;
+	int clickButton = event->button;
+	WEvent ev;
 
 	int x = aicon->x_pos, y = aicon->y_pos;
-	int ofs_x = event->xbutton.x, ofs_y = event->xbutton.y;
+	int ofs_x = event->x, ofs_y = event->y;
 	int shad_x = x, shad_y = y;
 	int ix = aicon->xindex, iy = aicon->yindex;
 	int i;
@@ -693,7 +693,7 @@ Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
 	if (wPreferences.flags.noupdates && originalDock != NULL)
 		return False;
 
-	if (!(event->xbutton.state & MOD_MASK))
+	if (!(event->state & MOD_MASK))
 		wRaiseFrame(icon->core);
 	else {
 		/* If Mod is pressed for an docked appicon, assume it is to undock it,
@@ -768,8 +768,8 @@ Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
 		case MotionNotify:
 			hasMoved = True;
 			if (!grabbed) {
-				if (abs(ofs_x - ev.xmotion.x) >= MOVE_THRESHOLD
-				    || abs(ofs_y - ev.xmotion.y) >= MOVE_THRESHOLD) {
+				if (abs(ofs_x - ev.x) >= MOVE_THRESHOLD
+				    || abs(ofs_y - ev.y) >= MOVE_THRESHOLD) {
 					wChangeGrabCursor(WCUR_MOVE);
 					grabbed = 1;
 				} else {
@@ -790,12 +790,12 @@ Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
 				showed_all_clips = True; /* To prevent flickering */
 			}
 
-			x = ev.xmotion.x_root - ofs_x;
-			y = ev.xmotion.y_root - ofs_y;
+			x = ev.x_root - ofs_x;
+			y = ev.y_root - ofs_y;
 			wAppIconMove(aicon, x, y);
 
 			WDock *theNewDock = NULL;
-			if (!(ev.xmotion.state & MOD_MASK) || aicon->launching || aicon->lock || originalDock == NULL) {
+			if (!(ev.state & MOD_MASK) || aicon->launching || aicon->lock || originalDock == NULL) {
 				for (i = 0; dockable && i < scr->drawer_count + 2; i++) {
 					WDock *theDock = allDocks[i];
 					if (theDock == NULL)
@@ -870,7 +870,7 @@ Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
 			break;
 
 		case ButtonRelease:
-			if (ev.xbutton.button != clickButton)
+			if (ev.button != clickButton)
 				break;
 			wUngrabPointer();
 

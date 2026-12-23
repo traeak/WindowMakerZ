@@ -1367,7 +1367,7 @@ void animateResize(WScreen *scr, int x, int y, int w, int h, int fx, int fy, int
 
 static void flushExpose(void)
 {
-	XEvent tmpev;
+	WEvent tmpev;
 
 	while (wTakeEvent(Expose, None, &tmpev))
 		wHandleEvent(&tmpev);

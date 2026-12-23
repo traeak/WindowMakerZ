@@ -630,7 +630,7 @@ int wScreenKeepInside(WScreen * scr, int *x, int *y, int width, int height)
 
 static RImage *imageCaptureArea(WScreen *scr)
 {
-	XEvent event;
+	WEvent event;
 	int quit = 0;
 	int xp = -1;
 	int yp = -1;
@@ -649,13 +649,13 @@ static RImage *imageCaptureArea(WScreen *scr)
 
 		switch (event.type) {
 		case ButtonPress:
-			if (event.xbutton.button == Button1) {
-				xp = event.xbutton.x_root;
-				yp = event.xbutton.y_root;
+			if (event.button == Button1) {
+				xp = event.x_root;
+				yp = event.y_root;
 			}
 			break;
 		case ButtonRelease:
-			if (event.xbutton.button == Button1) {
+			if (event.button == Button1) {
 				quit = 1;
 				if (w > 0 && h > 0) {
 					wToggleRectangle(scr, x, y, w, h);
@@ -672,14 +672,14 @@ static RImage *imageCaptureArea(WScreen *scr)
 			if (xp < 0)
 				break;
 			wToggleRectangle(scr, x, y, w, h);
-			x = event.xmotion.x_root;
+			x = event.x_root;
                         if (x < xp) {
                                 w = xp - x;
                         } else {
                                 w = x - xp;
                                 x = xp;
                         }
-                        y = event.xmotion.y_root;
+                        y = event.y_root;
                         if (y < yp) {
                                 h = yp - y;
                         } else {
@@ -689,7 +689,7 @@ static RImage *imageCaptureArea(WScreen *scr)
 			wToggleRectangle(scr, x, y, w, h);
 			break;
 		case KeyPress:
-			if (wKeysymOf(event.xkey.keycode) == XK_Escape) {
+			if (wKeysymOf(event.keycode) == XK_Escape) {
 				if (w > 0 && h > 0)
 					wToggleRectangle(scr, x, y, w, h);
 				quit = 1;

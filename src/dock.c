@@ -90,7 +90,7 @@ static WMPropList *dDrawers = NULL;
 
 static void dockIconPaint(WAppIcon *btn);
 
-static void iconMouseDown(WObjDescriptor *desc, XEvent *event);
+static void iconMouseDown(WObjDescriptor *desc, WEvent *event);
 
 static pid_t execCommand(WAppIcon *btn, const char *command, WSavedState *state);
 
@@ -105,10 +105,10 @@ static void toggleCollapsed(WDock *dock);
 
 static void clipLeave(WDock *dock);
 
-static void handleClipChangeWorkspace(WScreen *scr, XEvent *event);
+static void handleClipChangeWorkspace(WScreen *scr, WEvent *event);
 
-static void clipEnterNotify(WObjDescriptor *desc, XEvent *event);
-static void clipLeaveNotify(WObjDescriptor *desc, XEvent *event);
+static void clipEnterNotify(WObjDescriptor *desc, WEvent *event);
+static void clipLeaveNotify(WObjDescriptor *desc, WEvent *event);
 static void clipAutoCollapse(void *cdata);
 static void clipAutoExpand(void *cdata);
 static void launchDockedApplication(WAppIcon *btn, Bool withSelection);
@@ -3314,7 +3314,7 @@ static void toggleCollapsed(WDock *dock)
 	}
 }
 
-static void openDockMenu(WDock *dock, WAppIcon *aicon, XEvent *event)
+static void openDockMenu(WDock *dock, WAppIcon *aicon, WEvent *event)
 {
 	WScreen *scr = dock->screen_ptr;
 	WObjDescriptor *desc;
@@ -3475,8 +3475,8 @@ static void openDockMenu(WDock *dock, WAppIcon *aicon, XEvent *event)
 		wMenuRealize(dock->menu);
 
 	if (dock->type == WM_CLIP || dock->type == WM_DRAWER) {
-		/*x_pos = event->xbutton.x_root+2; */
-		x_pos = event->xbutton.x_root - dock->menu->frame->core->width / 2 - 1;
+		/*x_pos = event->x_root+2; */
+		x_pos = event->x_root - dock->menu->frame->core->width / 2 - 1;
 		if (x_pos < 0) {
 			x_pos = 0;
 		} else if (x_pos + dock->menu->frame->core->width > scr->scr_width - 2) {
@@ -3489,50 +3489,50 @@ static void openDockMenu(WDock *dock, WAppIcon *aicon, XEvent *event)
 				- dock->menu->frame->core->width - 3;
 	}
 
-	wMenuMapAt(dock->menu, x_pos, event->xbutton.y_root + 2, False);
+	wMenuMapAt(dock->menu, x_pos, event->y_root + 2, False);
 
 	/* allow drag select */
-	event->xany.send_event = True;
+	event->send_event = True;
 	desc = &dock->menu->menu->descriptor;
 	(*desc->handle_mousedown) (desc, event);
 }
 
 /******************************************************************/
-static void iconDblClick(WObjDescriptor *desc, XEvent *event)
+static void iconDblClick(WObjDescriptor *desc, WEvent *event)
 {
 	WAppIcon *btn = desc->parent;
 	WDock *dock = btn->dock;
 	WApplication *wapp = NULL;
 	int unhideHere = 0;
 
-	if (btn->icon->owner && !(event->xbutton.state & ControlMask)) {
+	if (btn->icon->owner && !(event->state & ControlMask)) {
 		wapp = wApplicationOf(btn->icon->owner->main_window);
 
 		assert(wapp != NULL);
 
-		unhideHere = (event->xbutton.state & ShiftMask);
+		unhideHere = (event->state & ShiftMask);
 
 		/* go to the last workspace that the user worked on the app */
 		if (wapp->last_workspace != dock->screen_ptr->current_workspace && !unhideHere)
 			wWorkspaceChange(dock->screen_ptr, wapp->last_workspace);
 
-		wUnhideApplication(wapp, event->xbutton.button == Button2, unhideHere);
+		wUnhideApplication(wapp, event->button == Button2, unhideHere);
 
-		if (event->xbutton.state & MOD_MASK)
+		if (event->state & MOD_MASK)
 			wHideOtherApplications(btn->icon->owner);
 	} else {
-		if (event->xbutton.button == Button1) {
-			if (event->xbutton.state & MOD_MASK) {
+		if (event->button == Button1) {
+			if (event->state & MOD_MASK) {
 				/* raise/lower dock */
 				toggleLowered(dock);
 			} else if (btn == dock->screen_ptr->clip_icon) {
-				if (getClipButton(event->xbutton.x, event->xbutton.y) != CLIP_IDLE)
+				if (getClipButton(event->x, event->y) != CLIP_IDLE)
 					handleClipChangeWorkspace(dock->screen_ptr, event);
 				else if (wPreferences.flags.clip_merged_in_dock) {
 					// Is actually the dock
 					if (btn->command)
 					{
-						if (!btn->launching && (!btn->running || (event->xbutton.state & ControlMask)))
+						if (!btn->launching && (!btn->running || (event->state & ControlMask)))
 							launchDockedApplication(btn, False);
 					}
 					else
@@ -3545,7 +3545,7 @@ static void iconDblClick(WObjDescriptor *desc, XEvent *event)
 			} else if (wIsADrawer(btn)) {
 				toggleCollapsed(dock);
 			} else if (btn->command) {
-				if (!btn->launching && (!btn->running || (event->xbutton.state & ControlMask)))
+				if (!btn->launching && (!btn->running || (event->state & ControlMask)))
 					launchDockedApplication(btn, False);
 			} else if (btn->xindex == 0 && btn->yindex == 0 && btn->dock->type == WM_DOCK) {
 				wShowInfoPanel(dock->screen_ptr);
@@ -3554,16 +3554,16 @@ static void iconDblClick(WObjDescriptor *desc, XEvent *event)
 	}
 }
 
-static void handleDockMove(WDock *dock, WAppIcon *aicon, XEvent *event)
+static void handleDockMove(WDock *dock, WAppIcon *aicon, WEvent *event)
 {
 	WScreen *scr = dock->screen_ptr;
-	int ofs_x = event->xbutton.x, ofs_y = event->xbutton.y;
+	int ofs_x = event->x, ofs_y = event->y;
 	WIcon *icon = aicon->icon;
 	WAppIcon *tmpaicon;
 	WDrawerChain *dc;
 	int x = aicon->x_pos, y = aicon->y_pos;;
 	int shad_x = x, shad_y = y;
-	XEvent ev;
+	WEvent ev;
 	int grabbed = 0, done, previously_on_right, now_on_right, previous_x_pos, i;
 	int superfluous = wPreferences.superfluous;	/* we catch it to avoid problems */
 
@@ -3600,8 +3600,8 @@ static void handleDockMove(WDock *dock, WAppIcon *aicon, XEvent *event)
 
 		case MotionNotify:
 			if (!grabbed) {
-				if (abs(ofs_x - ev.xmotion.x) >= MOVE_THRESHOLD
-				    || abs(ofs_y - ev.xmotion.y) >= MOVE_THRESHOLD) {
+				if (abs(ofs_x - ev.x) >= MOVE_THRESHOLD
+				    || abs(ofs_y - ev.y) >= MOVE_THRESHOLD) {
 					wChangeGrabCursor(WCUR_MOVE);
 					grabbed = 1;
 				}
@@ -3609,21 +3609,21 @@ static void handleDockMove(WDock *dock, WAppIcon *aicon, XEvent *event)
 			}
 			switch (dock->type) {
 			case WM_CLIP:
-				x = ev.xmotion.x_root - ofs_x;
-				y = ev.xmotion.y_root - ofs_y;
+				x = ev.x_root - ofs_x;
+				y = ev.y_root - ofs_y;
 				wScreenKeepInside(scr, &x, &y, ICON_SIZE, ICON_SIZE);
 				moveDock(dock, x, y);
 				break;
 			case WM_DOCK:
-				x = ev.xmotion.x_root - ofs_x;
-				y = ev.xmotion.y_root - ofs_y;
+				x = ev.x_root - ofs_x;
+				y = ev.y_root - ofs_y;
 				if (previously_on_right)
 				{
-					now_on_right = (ev.xmotion.x_root >= previous_x_pos - ICON_SIZE);
+					now_on_right = (ev.x_root >= previous_x_pos - ICON_SIZE);
 				}
 				else
 				{
-					now_on_right = (ev.xmotion.x_root > previous_x_pos + ICON_SIZE * 2);
+					now_on_right = (ev.x_root > previous_x_pos + ICON_SIZE * 2);
 				}
 				if (now_on_right != dock->on_right_side)
 				{
@@ -3693,8 +3693,8 @@ static void handleDockMove(WDock *dock, WAppIcon *aicon, XEvent *event)
 				WDock *real_dock = dock->screen_ptr->dock;
 				Bool snapped;
 				int ix, iy;
-				x = ev.xmotion.x_root - ofs_x;
-				y = ev.xmotion.y_root - ofs_y;
+				x = ev.x_root - ofs_x;
+				y = ev.y_root - ofs_y;
 				snapped = wDockSnapIcon(real_dock, aicon, x, y, &ix, &iy, True);
 				if (snapped) {
 					shad_x = real_dock->x_pos + ix * wPreferences.icon_size;
@@ -3711,7 +3711,7 @@ static void handleDockMove(WDock *dock, WAppIcon *aicon, XEvent *event)
 			break;
 
 		case ButtonRelease:
-			if (ev.xbutton.button != event->xbutton.button)
+			if (ev.button != event->button)
 				break;
 			wUngrabPointer();
 			if (dock->type == WM_DRAWER) {
@@ -3768,14 +3768,14 @@ static int getClipButton(int px, int py)
 	return CLIP_IDLE;
 }
 
-static void handleClipChangeWorkspace(WScreen *scr, XEvent *event)
+static void handleClipChangeWorkspace(WScreen *scr, WEvent *event)
 {
-	XEvent ev;
+	WEvent ev;
 	int done, direction, new_ws;
 	int new_dir;
 	WDock *clip = scr->clip_icon->dock;
 
-	direction = getClipButton(event->xbutton.x, event->xbutton.y);
+	direction = getClipButton(event->x, event->y);
 
 	clip->lclip_button_pushed = direction == CLIP_REWIND;
 	clip->rclip_button_pushed = direction == CLIP_FORWARD;
@@ -3790,7 +3790,7 @@ static void handleClipChangeWorkspace(WScreen *scr, XEvent *event)
 			break;
 
 		case MotionNotify:
-			new_dir = getClipButton(ev.xmotion.x, ev.xmotion.y);
+			new_dir = getClipButton(ev.x, ev.y);
 			if (new_dir != direction) {
 				direction = new_dir;
 				clip->lclip_button_pushed = direction == CLIP_REWIND;
@@ -3803,7 +3803,7 @@ static void handleClipChangeWorkspace(WScreen *scr, XEvent *event)
 			break;
 
 		case ButtonRelease:
-			if (ev.xbutton.button == event->xbutton.button)
+			if (ev.button == event->button)
 				done = 1;
 		}
 	}
@@ -3811,7 +3811,7 @@ static void handleClipChangeWorkspace(WScreen *scr, XEvent *event)
 	clip->lclip_button_pushed = 0;
 	clip->rclip_button_pushed = 0;
 
-	new_ws = wPreferences.ws_advance || (event->xbutton.state & ControlMask);
+	new_ws = wPreferences.ws_advance || (event->state & ControlMask);
 
 	if (direction == CLIP_FORWARD) {
 		if (scr->current_workspace < scr->workspace_count - 1)
@@ -3830,7 +3830,7 @@ static void handleClipChangeWorkspace(WScreen *scr, XEvent *event)
 	wIconPaint(scr->clip_icon->icon);
 }
 
-static void iconMouseDown(WObjDescriptor *desc, XEvent *event)
+static void iconMouseDown(WObjDescriptor *desc, WEvent *event)
 {
 	WAppIcon *aicon = desc->parent;
 	WDock *dock = aicon->dock;
@@ -3847,25 +3847,25 @@ static void iconMouseDown(WObjDescriptor *desc, XEvent *event)
 	if (IsDoubleClick(scr, event)) {
 		/* double-click was not in the main clip icon */
 		if (dock->type != WM_CLIP || aicon->xindex != 0 || aicon->yindex != 0
-		    || getClipButton(event->xbutton.x, event->xbutton.y) == CLIP_IDLE) {
+		    || getClipButton(event->x, event->y) == CLIP_IDLE) {
 			iconDblClick(desc, event);
 			return;
 		}
 	}
 
-	if (event->xbutton.button == Button1) {
-		if (event->xbutton.state & MOD_MASK)
+	if (event->button == Button1) {
+		if (event->state & MOD_MASK)
 			wDockLower(dock);
 		else
 			wDockRaise(dock);
 
-		if ((event->xbutton.state & ShiftMask) && aicon != scr->clip_icon && dock->type != WM_DOCK) {
+		if ((event->state & ShiftMask) && aicon != scr->clip_icon && dock->type != WM_DOCK) {
 			wIconSelect(aicon->icon);
 			return;
 		}
 
 		if (aicon->yindex == 0 && aicon->xindex == 0) {
-			if (getClipButton(event->xbutton.x, event->xbutton.y) != CLIP_IDLE &&
+			if (getClipButton(event->x, event->y) != CLIP_IDLE &&
 				(dock->type == WM_CLIP || (dock->type == WM_DOCK && wPreferences.flags.clip_merged_in_dock)))
 				handleClipChangeWorkspace(scr, event);
 			else
@@ -3875,7 +3875,7 @@ static void iconMouseDown(WObjDescriptor *desc, XEvent *event)
 			if (wPreferences.single_click && !hasMoved)
 				iconDblClick(desc, event);
 		}
-	} else if (event->xbutton.button == Button2 && aicon == scr->clip_icon) {
+	} else if (event->button == Button2 && aicon == scr->clip_icon) {
 		if (!scr->clip_ws_menu)
 			scr->clip_ws_menu = wWorkspaceMenuMake(scr, False);
 
@@ -3885,42 +3885,42 @@ static void iconMouseDown(WObjDescriptor *desc, XEvent *event)
 
 			wWorkspaceMenuUpdate(scr, wsMenu);
 
-			xpos = event->xbutton.x_root - wsMenu->frame->core->width / 2 - 1;
+			xpos = event->x_root - wsMenu->frame->core->width / 2 - 1;
 			if (xpos < 0) {
 				xpos = 0;
 			} else if (xpos + wsMenu->frame->core->width > scr->scr_width - 2) {
 				xpos = scr->scr_width - wsMenu->frame->core->width - 4;
 			}
-			wMenuMapAt(wsMenu, xpos, event->xbutton.y_root + 2, False);
+			wMenuMapAt(wsMenu, xpos, event->y_root + 2, False);
 
 			desc = &wsMenu->menu->descriptor;
-			event->xany.send_event = True;
+			event->send_event = True;
 			(*desc->handle_mousedown) (desc, event);
 		}
-	} else if (event->xbutton.button == Button2 && dock->type == WM_CLIP &&
-		   (event->xbutton.state & ShiftMask) && aicon != scr->clip_icon) {
+	} else if (event->button == Button2 && dock->type == WM_CLIP &&
+		   (event->state & ShiftMask) && aicon != scr->clip_icon) {
 		wClipMakeIconOmnipresent(aicon, !aicon->omnipresent);
-	} else if (event->xbutton.button == Button3) {
-		if (event->xbutton.send_event &&
+	} else if (event->button == Button3) {
+		if (event->send_event &&
 		    !wGrabPointer(aicon->icon->core->window, True, DRAG_EVENTS, WCUR_NORMAL)) {
 			wwarning("pointer grab failed for dockicon menu");
 			return;
 		}
 
 		openDockMenu(dock, aicon, event);
-	} else if (event->xbutton.button == Button2) {
+	} else if (event->button == Button2) {
 		WAppIcon *btn = desc->parent;
 
-		if (!btn->launching && (!btn->running || (event->xbutton.state & ControlMask)))
+		if (!btn->launching && (!btn->running || (event->state & ControlMask)))
 			launchDockedApplication(btn, True);
-	} else if (event->xbutton.button == Button4 && dock->type == WM_CLIP) {
+	} else if (event->button == Button4 && dock->type == WM_CLIP) {
 		wWorkspaceRelativeChange(scr, 1);
-	} else if (event->xbutton.button == Button5 && dock->type == WM_CLIP) {
+	} else if (event->button == Button5 && dock->type == WM_CLIP) {
 		wWorkspaceRelativeChange(scr, -1);
 	}
 }
 
-static void clipEnterNotify(WObjDescriptor *desc, XEvent *event)
+static void clipEnterNotify(WObjDescriptor *desc, WEvent *event)
 {
 	WAppIcon *btn = (WAppIcon *) desc->parent;
 	WDock *dock, *tmp;
@@ -3963,7 +3963,7 @@ static void clipEnterNotify(WObjDescriptor *desc, XEvent *event)
 
 static void clipLeave(WDock *dock)
 {
-	XEvent event;
+	WEvent event;
 	WObjDescriptor *desc = NULL;
 	WDock *tmp;
 
@@ -3971,7 +3971,7 @@ static void clipLeave(WDock *dock)
 		return;
 
 	if (wTakeEvent(EnterNotify, None, &event) != False) {
-		if ((desc = wObjectOf(event.xcrossing.window))
+		if ((desc = wObjectOf(event.window))
 		    && desc->parent_type == WCLASS_DOCK_ICON
 		    && ((WAppIcon *) desc->parent)->dock == dock) {
 			/* We haven't left the dock/clip/drawer yet */
@@ -4004,7 +4004,7 @@ static void clipLeave(WDock *dock)
 		dock->auto_collapse_magic = WMAddTimerHandler(wPreferences.clip_auto_collapse_delay, clipAutoCollapse, (void *)dock);
 }
 
-static void clipLeaveNotify(WObjDescriptor *desc, XEvent *event)
+static void clipLeaveNotify(WObjDescriptor *desc, WEvent *event)
 {
 	WAppIcon *btn = (WAppIcon *) desc->parent;
 

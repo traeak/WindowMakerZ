@@ -122,24 +122,24 @@ fn choose(map: *Map) void {
     c.w_global.process_workspacemap_event = c.True;
     defer c.w_global.process_workspacemap_event = c.False;
     while (true) {
-        var event: c.XEvent = undefined;
+        var event: c.WEvent = undefined;
         c.wWaitForEvent(c.KeyPressMask | c.KeyReleaseMask | c.ExposureMask | c.PointerMotionMask |
             c.ButtonPressMask | c.ButtonReleaseMask | c.EnterWindowMask | c.FocusChangeMask, &event);
         if (event.type == c.KeyPress) {
-            if (closes(&event.xkey)) return;
-            if (pageFor(map, &event.xkey)) |page| map.showPage(page);
-        } else if (event.type == c.ButtonPress and event.xbutton.window == map.window) {
-            switch (event.xbutton.button) {
-                c.Button1 => map.pressed = map.workspaceAt(event.xbutton.x, event.xbutton.y),
+            if (closes(&event)) return;
+            if (pageFor(map, &event)) |page| map.showPage(page);
+        } else if (event.type == c.ButtonPress and event.window == map.window) {
+            switch (event.button) {
+                c.Button1 => map.pressed = map.workspaceAt(event.x, event.y),
                 6 => map.showPage(map.page - 1),
                 7 => map.showPage(map.page + 1),
                 else => {},
             }
-        } else if (event.type == c.ButtonRelease and event.xbutton.window == map.window) {
-            if (event.xbutton.button != c.Button1) continue;
+        } else if (event.type == c.ButtonRelease and event.window == map.window) {
+            if (event.button != c.Button1) continue;
             const pressed = map.pressed orelse continue;
             map.pressed = null;
-            if (map.workspaceAt(event.xbutton.x, event.xbutton.y) != pressed) continue;
+            if (map.workspaceAt(event.x, event.y) != pressed) continue;
             return c.wWorkspaceChange(map.screen, pressed);
         } else {
             c.wHandleEvent(&event);
@@ -147,15 +147,14 @@ fn choose(map: *Map) void {
     }
 }
 
-fn closes(key: *c.XKeyEvent) bool {
+fn closes(key: *c.WEvent) bool {
     if (key.keycode == c.wKeycodeOf(c.XK_Escape)) return true;
     const binding = c.wKeyBindings[c.WKBD_WORKSPACEMAP];
     return binding.keycode != 0 and binding.keycode == key.keycode and binding.modifier == key.state & c.w_global.shortcut.modifiers_mask;
 }
 
-fn pageFor(map: *const Map, key: *c.XKeyEvent) ?i32 {
-    var symbol: c.KeySym = c.NoSymbol;
-    _ = c.XLookupString(key, null, 0, &symbol, null);
+fn pageFor(map: *const Map, key: *c.WEvent) ?i32 {
+    const symbol = c.wKeysymTyped(key);
     return switch (symbol) {
         c.XK_0...c.XK_9 => @intCast(symbol - c.XK_0),
         c.XK_Left => map.page - 1,

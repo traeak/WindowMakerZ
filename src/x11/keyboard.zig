@@ -31,13 +31,20 @@ export fn wKeysymOf(key: c.KeyCode) c.KeySym {
     return map.at(key, 0);
 }
 
-export fn wKeysymOfEvent(event: *c.XKeyEvent) c.KeySym {
-    return c.XLookupKeysym(event, 0);
+export fn wKeysymOfEvent(event: *c.WEvent) c.KeySym {
+    return c.XLookupKeysym(&event.x11.xkey, 0);
+}
+
+/// With the modifiers.
+export fn wKeysymTyped(event: *c.WEvent) c.KeySym {
+    var symbol: c.KeySym = c.NoSymbol;
+    _ = c.XLookupString(&event.x11.xkey, null, 0, &symbol, null);
+    return symbol;
 }
 
 /// What the key writes, in Latin 1. Returns the length.
-export fn wTextOfKey(event: *c.XKeyEvent, buffer: [*]u8, size: c_int) c_int {
-    return c.XLookupString(event, buffer, size, null, null);
+export fn wTextOfKey(event: *c.WEvent, buffer: [*]u8, size: c_int) c_int {
+    return c.XLookupString(&event.x11.xkey, buffer, size, null, null);
 }
 
 /// The symbols of some keys.

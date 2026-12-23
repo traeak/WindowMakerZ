@@ -17,21 +17,53 @@
 #ifndef WMEVENTQUEUE_H
 #define WMEVENTQUEUE_H
 
+/*
+ * What happened, for everybody outside of x11/. Fields that the kind of event does
+ * not have are 0. The numbers for the types, the buttons and the modifiers are
+ * those of X, which other systems can use as well.
+ */
+typedef struct WEvent {
+	int type;
+	Bool send_event;	/* by another program, or passed on by us */
+	Window window;		/* the one that gets the event */
+	Window root;
+	Window subwindow;	/* the one in it that has the pointer */
+	Time time;
+	int x, y;		/* in the window */
+	int x_root, y_root;	/* on the screen */
+	unsigned int state;	/* modifiers and buttons before the event */
+	unsigned int button;
+	unsigned int keycode;
+	int mode, detail;	/* why the pointer or the focus moved */
+	int count;		/* how many of the same kind follow */
+	Atom message_type;
+	int format;
+	union {
+		char b[20];
+		long l[5];
+	} data;
+
+	/* Only for x11/, for input methods and for selections. Other changes to
+	 * an event do not get here. */
+	XEvent x11;
+} WEvent;
+
 /* See x11/events.zig */
 
 /* These wait. Timers and signals are served meanwhile. */
-void wNextEvent(XEvent *event);
-void wWaitForEvent(long mask, XEvent *event);
-Bool wTakeEventWithin(int milliseconds, int type, Window window, XEvent *event);
+void wNextEvent(WEvent *event);
+void wWaitForEvent(long mask, WEvent *event);
+Bool wTakeEventWithin(int milliseconds, int type, Window window, WEvent *event);
 
 /* These do not. The window can be None, for any. */
 int wPendingEvents(void);
-Bool wTakeEvent(int type, Window window, XEvent *event);
-Bool wTakeEventOf(long mask, Window window, XEvent *event);
+Bool wTakeEvent(int type, Window window, WEvent *event);
+Bool wTakeEventOf(long mask, Window window, WEvent *event);
 
-void wPutBackEvent(XEvent *event);
-void wHandleEvent(XEvent *event);
+/* An expose event also with another count */
+void wPutBackEvent(const WEvent *event);
+void wHandleEvent(WEvent *event);
 void wHandlePendingEvents(void);
-void wPassMessageOn(XEvent *event, Window window);
+void wPassMessageOn(const WEvent *event, Window window);
 
 #endif

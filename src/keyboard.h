@@ -17,6 +17,8 @@
 #ifndef WMKEYBOARD_H
 #define WMKEYBOARD_H
 
+#include "eventqueue.h"
+
 /* See x11/keyboard.zig */
 
 KeySym wKeysymNamed(const char *name);
@@ -24,8 +26,10 @@ const char *wKeysymName(KeySym symbol);
 KeyCode wKeycodeOf(KeySym symbol);
 /* Without modifiers */
 KeySym wKeysymOf(KeyCode key);
-KeySym wKeysymOfEvent(XKeyEvent *event);
-int wTextOfKey(XKeyEvent *event, char *buffer, int size);
+KeySym wKeysymOfEvent(WEvent *event);
+/* With them */
+KeySym wKeysymTyped(WEvent *event);
+int wTextOfKey(WEvent *event, char *buffer, int size);
 
 void wReadModifiers(void);
 /* -1 if there is none */

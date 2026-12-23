@@ -102,17 +102,17 @@ int WMPLGetBool(WMPropList *value)
 
 static void eatExpose(void)
 {
-	XEvent event, foo;
+	WEvent event, foo;
 
 	/* compress all expose events into a single one */
 
 	if (wTakeEventOf(ExposureMask, None, &event)) {
 		/* ignore other exposure events for this window */
-		while (wTakeEventOf(ExposureMask, event.xexpose.window, &foo)) ;
+		while (wTakeEventOf(ExposureMask, event.window, &foo)) ;
 		/* eat exposes for other windows */
 		eatExpose();
 
-		event.xexpose.count = 0;
+		event.count = 0;
 		wPutBackEvent(&event);
 	}
 }
@@ -387,7 +387,7 @@ static char *getTextSelection(WScreen * screen, Atom selection)
 		int bits;
 		Atom rtype;
 		unsigned long len, bytes;
-		XEvent ev;
+		WEvent ev;
 		static Atom clipboard = 0;
 
 		if (!clipboard)
@@ -405,7 +405,7 @@ static char *getTextSelection(WScreen * screen, Atom selection)
 
 		/* nobody owns the selection or the current owner has
 		 * nothing to do with what we need */
-		if (ev.xselection.property == None) {
+		if (ev.x11.xselection.property == None) {
 			return NULL;
 		}
 

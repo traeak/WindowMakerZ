@@ -88,22 +88,22 @@ static int getSavedState(Window window, WSavedState **state);
 static void setupGNUstepHints(WWindow *wwin, GNUstepWMAttributes *gs_hints);
 
 /* frame window (during window grabs) */
-static void frameMouseDown(WObjDescriptor *desc, XEvent *event);
+static void frameMouseDown(WObjDescriptor *desc, WEvent *event);
 
 /* close button */
-static void windowCloseClick(WCoreWindow *sender, void *data, XEvent *event);
-static void windowCloseDblClick(WCoreWindow *sender, void *data, XEvent *event);
+static void windowCloseClick(WCoreWindow *sender, void *data, WEvent *event);
+static void windowCloseDblClick(WCoreWindow *sender, void *data, WEvent *event);
 
 /* iconify button */
-static void windowIconifyClick(WCoreWindow *sender, void *data, XEvent *event);
+static void windowIconifyClick(WCoreWindow *sender, void *data, WEvent *event);
 
 #ifdef XKB_BUTTON_HINT
-static void windowLanguageClick(WCoreWindow *sender, void *data, XEvent *event);
+static void windowLanguageClick(WCoreWindow *sender, void *data, WEvent *event);
 #endif
 
-static void titlebarMouseDown(WCoreWindow *sender, void *data, XEvent *event);
-static void titlebarDblClick(WCoreWindow *sender, void *data, XEvent *event);
-static void resizebarMouseDown(WCoreWindow *sender, void *data, XEvent *event);
+static void titlebarMouseDown(WCoreWindow *sender, void *data, WEvent *event);
+static void titlebarDblClick(WCoreWindow *sender, void *data, WEvent *event);
+static void resizebarMouseDown(WCoreWindow *sender, void *data, WEvent *event);
 
 static void release_wwindowstate(WWindowState *wstate);
 
@@ -2729,7 +2729,7 @@ void wWindowUnsetMark(WWindow *wwin)
 }
 
 
-static void resizebarMouseDown(WCoreWindow *sender, void *data, XEvent *event)
+static void resizebarMouseDown(WCoreWindow *sender, void *data, WEvent *event)
 {
 	WWindow *wwin = data;
 
@@ -2737,32 +2737,32 @@ static void resizebarMouseDown(WCoreWindow *sender, void *data, XEvent *event)
 	(void) sender;
 
 #ifndef NUMLOCK_HACK
-	if ((event->xbutton.state & ValidModMask)
-	    != (event->xbutton.state & ~LockMask)) {
+	if ((event->state & ValidModMask)
+	    != (event->state & ~LockMask)) {
 		wwarning(_("The NumLock, ScrollLock or similar key seems to be turned on. "
 			   "Turn it off or some mouse actions and keyboard shortcuts will not work."));
 	}
 #endif
 
-	event->xbutton.state &= w_global.shortcut.modifiers_mask;
+	event->state &= w_global.shortcut.modifiers_mask;
 
 	CloseWindowMenu(wwin->screen_ptr);
 
-	if (wPreferences.focus_mode == WKF_CLICK && !(event->xbutton.state & ControlMask)
+	if (wPreferences.focus_mode == WKF_CLICK && !(event->state & ControlMask)
 	    && !WFLAGP(wwin, no_focusable)) {
 		wSetFocusTo(wwin->screen_ptr, wwin);
 	}
 
-	if (event->xbutton.button == Button1)
+	if (event->button == Button1)
 		wRaiseFrame(wwin->frame->core);
 
-	if (event->xbutton.window != wwin->frame->resizebar->window) {
+	if (event->window != wwin->frame->resizebar->window) {
 		if (!wGrabPointer(wwin->frame->resizebar->window, True, DRAG_EVENTS, WCUR_NORMAL)) {
 			return;
 		}
 	}
 
-	if (event->xbutton.state & MOD_MASK) {
+	if (event->state & MOD_MASK) {
 		/* move the window */
 		wMouseMoveWindow(wwin, event);
 		wUngrabPointer();
@@ -2772,17 +2772,17 @@ static void resizebarMouseDown(WCoreWindow *sender, void *data, XEvent *event)
 	}
 }
 
-static void titlebarDblClick(WCoreWindow *sender, void *data, XEvent *event)
+static void titlebarDblClick(WCoreWindow *sender, void *data, WEvent *event)
 {
 	WWindow *wwin = data;
 
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) sender;
 
-	event->xbutton.state &= w_global.shortcut.modifiers_mask;
+	event->state &= w_global.shortcut.modifiers_mask;
 
-	if (event->xbutton.button == Button1 ) {
-		if (event->xbutton.state == 0 ) {
+	if (event->button == Button1 ) {
+		if (event->state == 0 ) {
 			if (!WFLAGP(wwin, no_shadeable) & !wPreferences.double_click_fullscreen) {
 				/* shade window */
 				if (wwin->flags.shaded)
@@ -2795,7 +2795,7 @@ static void titlebarDblClick(WCoreWindow *sender, void *data, XEvent *event)
 		if (wPreferences.double_click_fullscreen) {
 			int dir = 0;
 
-			if (event->xbutton.state == 0) {
+			if (event->state == 0) {
 				/* maximize window full screen*/
 				dir |= (MAX_VERTICAL|MAX_HORIZONTAL);
 				int ndir = dir ^ wwin->flags.maximized;
@@ -2807,12 +2807,12 @@ static void titlebarDblClick(WCoreWindow *sender, void *data, XEvent *event)
 		} else {
 			int dir = 0;
 
-			if (event->xbutton.state & ControlMask)
+			if (event->state & ControlMask)
 				dir |= MAX_VERTICAL;
 
-			if (event->xbutton.state & ShiftMask) {
+			if (event->state & ShiftMask) {
 				dir |= MAX_HORIZONTAL;
-				if (!(event->xbutton.state & ControlMask))
+				if (!(event->state & ControlMask))
 					wSelectWindow(wwin, !wwin->flags.selected);
 			}
 
@@ -2826,19 +2826,19 @@ static void titlebarDblClick(WCoreWindow *sender, void *data, XEvent *event)
 					wUnmaximizeWindow(wwin);
 			}
 		}
-	} else if (event->xbutton.button == Button3) {
-		if (event->xbutton.state & MOD_MASK)
+	} else if (event->button == Button3) {
+		if (event->state & MOD_MASK)
 			wHideOtherApplications(wwin);
-	} else if (event->xbutton.button == Button2) {
+	} else if (event->button == Button2) {
 		wSelectWindow(wwin, !wwin->flags.selected);
-	} else if (event->xbutton.button == W_getconf_mouseWheelUp()) {
+	} else if (event->button == W_getconf_mouseWheelUp()) {
 		wShadeWindow(wwin);
-	} else if (event->xbutton.button == W_getconf_mouseWheelDown()) {
+	} else if (event->button == W_getconf_mouseWheelDown()) {
 		wUnshadeWindow(wwin);
 	}
 }
 
-static void frameMouseDown(WObjDescriptor *desc, XEvent *event)
+static void frameMouseDown(WObjDescriptor *desc, WEvent *event)
 {
 	WWindow *wwin = desc->parent;
 	unsigned int new_width, w_scale;
@@ -2857,52 +2857,52 @@ static void frameMouseDown(WObjDescriptor *desc, XEvent *event)
 		resize_height_increment = wPreferences.resize_increment;
 	}
 
-	event->xbutton.state &= w_global.shortcut.modifiers_mask;
+	event->state &= w_global.shortcut.modifiers_mask;
 
 	CloseWindowMenu(wwin->screen_ptr);
 
-	if ((wPreferences.mouse_wheel_focus || (event->xbutton.button != Button4 && event->xbutton.button != Button5)) && !(event->xbutton.state & ControlMask) && !WFLAGP(wwin, no_focusable))
+	if ((wPreferences.mouse_wheel_focus || (event->button != Button4 && event->button != Button5)) && !(event->state & ControlMask) && !WFLAGP(wwin, no_focusable))
 		wSetFocusTo(wwin->screen_ptr, wwin);
 
-	if (event->xbutton.button == Button1)
+	if (event->button == Button1)
 		wRaiseFrame(wwin->frame->core);
 
-	if (event->xbutton.state & ControlMask) {
-		if (event->xbutton.button == Button4) {
+	if (event->state & ControlMask) {
+		if (event->button == Button4) {
 			new_width = wwin->client.width - resize_width_increment;
 			wWindowConstrainSize(wwin, &new_width, &wwin->client.height);
 			wWindowConfigure(wwin, wwin->frame_x, wwin->frame_y, new_width, wwin->client.height);
 		}
-		if (event->xbutton.button == Button5) {
+		if (event->button == Button5) {
 			new_width = wwin->client.width + resize_width_increment;
 			wWindowConstrainSize(wwin, &new_width, &wwin->client.height);
 			wWindowConfigure(wwin, wwin->frame_x, wwin->frame_y, new_width, wwin->client.height);
 		}
 	}
 
-	if (event->xbutton.state & MOD_MASK) {
+	if (event->state & MOD_MASK) {
 		/* move the window */
 		if (!wGrabPointer(wwin->client_win, False, DRAG_EVENTS, WCUR_NORMAL)) {
 			return;
 		}
-		if (event->xbutton.button == Button3) {
+		if (event->button == Button3) {
 			wMouseResizeWindow(wwin, event);
-		} else if (event->xbutton.button == Button4) {
+		} else if (event->button == Button4) {
 			new_height = wwin->client.height - resize_height_increment;
 			wWindowConstrainSize(wwin, &wwin->client.width, &new_height);
 			wWindowConfigure(wwin, wwin->frame_x, wwin->frame_y, wwin->client.width, new_height);
-		} else if (event->xbutton.button == Button5) {
+		} else if (event->button == Button5) {
 			new_height = wwin->client.height + resize_height_increment;
 			wWindowConstrainSize(wwin, &wwin->client.width, &new_height);
 			wWindowConfigure(wwin, wwin->frame_x, wwin->frame_y, wwin->client.width, new_height);
-		} else if (event->xbutton.button == Button1 || event->xbutton.button == Button2) {
+		} else if (event->button == Button1 || event->button == Button2) {
 			wMouseMoveWindow(wwin, event);
 		}
 		wUngrabPointer();
 	}
 }
 
-static void titlebarMouseDown(WCoreWindow *sender, void *data, XEvent *event)
+static void titlebarMouseDown(WCoreWindow *sender, void *data, WEvent *event)
 {
 	WWindow *wwin = (WWindow *) data;
 
@@ -2910,32 +2910,32 @@ static void titlebarMouseDown(WCoreWindow *sender, void *data, XEvent *event)
 	(void) sender;
 
 #ifndef NUMLOCK_HACK
-	if ((event->xbutton.state & ValidModMask) != (event->xbutton.state & ~LockMask))
+	if ((event->state & ValidModMask) != (event->state & ~LockMask))
 		wwarning(_("The NumLock, ScrollLock or similar key seems to be turned on. "
 			   "Turn it off or some mouse actions and keyboard shortcuts will not work."));
 #endif
-	event->xbutton.state &= w_global.shortcut.modifiers_mask;
+	event->state &= w_global.shortcut.modifiers_mask;
 
 	CloseWindowMenu(wwin->screen_ptr);
 
-	if (wPreferences.focus_mode == WKF_CLICK && !(event->xbutton.state & ControlMask)
+	if (wPreferences.focus_mode == WKF_CLICK && !(event->state & ControlMask)
 	    && !WFLAGP(wwin, no_focusable))
 		wSetFocusTo(wwin->screen_ptr, wwin);
 
-	if (event->xbutton.button == Button1 || event->xbutton.button == Button2) {
+	if (event->button == Button1 || event->button == Button2) {
 
-		if (event->xbutton.button == Button1) {
-			if (event->xbutton.state & MOD_MASK)
+		if (event->button == Button1) {
+			if (event->state & MOD_MASK)
 				wLowerFrame(wwin->frame->core);
 			else
 				wRaiseFrame(wwin->frame->core);
 		}
-		if ((event->xbutton.state & ShiftMask)
-		    && !(event->xbutton.state & ControlMask)) {
+		if ((event->state & ShiftMask)
+		    && !(event->state & ControlMask)) {
 			wSelectWindow(wwin, !wwin->flags.selected);
 			return;
 		}
-		if (event->xbutton.window != wwin->frame->titlebar->window
+		if (event->window != wwin->frame->titlebar->window
 		    && !wGrabPointer(wwin->frame->titlebar->window, False, DRAG_EVENTS, WCUR_NORMAL)) {
 			return;
 		}
@@ -2944,45 +2944,45 @@ static void titlebarMouseDown(WCoreWindow *sender, void *data, XEvent *event)
 		wMouseMoveWindow(wwin, event);
 
 		wUngrabPointer();
-	} else if (event->xbutton.button == Button3 && event->xbutton.state == 0
+	} else if (event->button == Button3 && event->state == 0
 		   && !wwin->flags.internal_window && !WCHECK_STATE(WSTATE_MODAL)) {
 		WObjDescriptor *desc;
 
-		if (event->xbutton.window != wwin->frame->titlebar->window
+		if (event->window != wwin->frame->titlebar->window
 		    && !wGrabPointer(wwin->frame->titlebar->window, False, DRAG_EVENTS, WCUR_NORMAL)) {
 			return;
 		}
 
-		OpenWindowMenu(wwin, event->xbutton.x_root, wwin->frame_y + wwin->frame->top_width, False);
+		OpenWindowMenu(wwin, event->x_root, wwin->frame_y + wwin->frame->top_width, False);
 
 		/* allow drag select */
 		desc = &wwin->screen_ptr->window_menu->menu->descriptor;
-		event->xany.send_event = True;
+		event->send_event = True;
 		(*desc->handle_mousedown) (desc, event);
 
 		wUngrabPointer();
 	}
 }
 
-static void windowCloseClick(WCoreWindow *sender, void *data, XEvent *event)
+static void windowCloseClick(WCoreWindow *sender, void *data, WEvent *event)
 {
 	WWindow *wwin = data;
 
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) sender;
 
-	event->xbutton.state &= w_global.shortcut.modifiers_mask;
+	event->state &= w_global.shortcut.modifiers_mask;
 
 	CloseWindowMenu(wwin->screen_ptr);
 
-	if (event->xbutton.button < Button1 || event->xbutton.button > Button3)
+	if (event->button < Button1 || event->button > Button3)
 		return;
 
 	/* if control-click, kill the client */
-	if (event->xbutton.state & ControlMask) {
+	if (event->state & ControlMask) {
 		wClientKill(wwin);
 	} else {
-		if (wwin->protocols.DELETE_WINDOW && event->xbutton.state == 0) {
+		if (wwin->protocols.DELETE_WINDOW && event->state == 0) {
 			/* send delete message */
 			wClientSendProtocol(wwin, w_global.atom.wm.delete_window,
 									  w_global.timestamp.last_event);
@@ -2990,7 +2990,7 @@ static void windowCloseClick(WCoreWindow *sender, void *data, XEvent *event)
 	}
 }
 
-static void windowCloseDblClick(WCoreWindow *sender, void *data, XEvent *event)
+static void windowCloseDblClick(WCoreWindow *sender, void *data, WEvent *event)
 {
 	WWindow *wwin = data;
 
@@ -2999,7 +2999,7 @@ static void windowCloseDblClick(WCoreWindow *sender, void *data, XEvent *event)
 
 	CloseWindowMenu(wwin->screen_ptr);
 
-	if (event->xbutton.button < Button1 || event->xbutton.button > Button3)
+	if (event->button < Button1 || event->button > Button3)
 		return;
 
 	/* send delete message */
@@ -3011,7 +3011,7 @@ static void windowCloseDblClick(WCoreWindow *sender, void *data, XEvent *event)
 }
 
 #ifdef XKB_BUTTON_HINT
-static void windowLanguageClick(WCoreWindow *sender, void *data, XEvent *event)
+static void windowLanguageClick(WCoreWindow *sender, void *data, WEvent *event)
 {
 	WWindow *wwin = data;
 	WFrameWindow *fwin = wwin->frame;
@@ -3021,7 +3021,7 @@ static void windowLanguageClick(WCoreWindow *sender, void *data, XEvent *event)
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) sender;
 
-	if (event->xbutton.button != Button1 && event->xbutton.button != Button3)
+	if (event->button != Button1 && event->button != Button3)
 		return;
 	tl = wwin->frame->languagemode;
 
@@ -3044,37 +3044,37 @@ static void windowLanguageClick(WCoreWindow *sender, void *data, XEvent *event)
 
 	wSetFocusTo(scr, wwin);
 	wFrameWindowPaint(wwin->frame);
-	if (event->xbutton.button == Button3)
+	if (event->button == Button3)
 		return;
 	wRaiseFrame(fwin->core);
 }
 #endif
 
-static void windowIconifyClick(WCoreWindow *sender, void *data, XEvent *event)
+static void windowIconifyClick(WCoreWindow *sender, void *data, WEvent *event)
 {
 	WWindow *wwin = data;
 
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) sender;
 
-	event->xbutton.state &= w_global.shortcut.modifiers_mask;
+	event->state &= w_global.shortcut.modifiers_mask;
 
 	CloseWindowMenu(wwin->screen_ptr);
 
-	if (event->xbutton.button < Button1 || event->xbutton.button > Button3)
+	if (event->button < Button1 || event->button > Button3)
 		return;
 
-	if (wwin->protocols.MINIATURIZE_WINDOW && event->xbutton.state == 0) {
+	if (wwin->protocols.MINIATURIZE_WINDOW && event->state == 0) {
 		wClientSendProtocol(wwin, w_global.atom.gnustep.wm_miniaturize_window,
 								  w_global.timestamp.last_event);
 	} else {
 		WApplication *wapp;
-		if ((event->xbutton.state & ControlMask) || (event->xbutton.button == Button3)) {
+		if ((event->state & ControlMask) || (event->button == Button3)) {
 
 			wapp = wApplicationOf(wwin->main_window);
 			if (wapp && !WFLAGP(wwin, no_appicon))
 				wHideApplication(wapp);
-		} else if (event->xbutton.state == 0) {
+		} else if (event->state == 0) {
 			wIconifyWindow(wwin);
 		}
 	}

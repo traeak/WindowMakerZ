@@ -17,10 +17,12 @@
 #ifndef WMDRAGDROP_H
 #define WMDRAGDROP_H
 
+#include "eventqueue.h"
+
 /* See x11/dragdrop.zig */
 
 void wPrepareDrops(void);
 void wAllowDrops(Window window);
-Bool wHandleDragMessage(const XClientMessageEvent *message);
+Bool wHandleDragMessage(const WEvent *message);
 
 #endif

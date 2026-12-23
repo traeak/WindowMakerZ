@@ -44,11 +44,11 @@
 #include "event.h"
 
 
-static void handleExpose(WObjDescriptor * desc, XEvent * event);
+static void handleExpose(WObjDescriptor * desc, WEvent * event);
 
-static void buttonMouseDown(WObjDescriptor * desc, XEvent * event);
-static void titlebarMouseDown(WObjDescriptor * desc, XEvent * event);
-static void resizebarMouseDown(WObjDescriptor * desc, XEvent * event);
+static void buttonMouseDown(WObjDescriptor * desc, WEvent * event);
+static void titlebarMouseDown(WObjDescriptor * desc, WEvent * event);
+static void resizebarMouseDown(WObjDescriptor * desc, WEvent * event);
 
 static void checkTitleSize(WFrameWindow * fwin);
 
@@ -705,7 +705,7 @@ int wFrameWindowChangeTitle(WFrameWindow *fwin, const char *new_title)
 /*********************************************************************/
 
 /* The server repaints what it already has. */
-static void handleExpose(WObjDescriptor * desc, XEvent * event)
+static void handleExpose(WObjDescriptor * desc, WEvent * event)
 {
 	WFrameWindow *fwin = (WFrameWindow *) desc->parent;
 
@@ -752,7 +752,7 @@ static void checkTitleSize(WFrameWindow * fwin)
 		fwin->flags.incomplete_title = 0;
 }
 
-static void titlebarMouseDown(WObjDescriptor * desc, XEvent * event)
+static void titlebarMouseDown(WObjDescriptor * desc, WEvent * event)
 {
 	WFrameWindow *fwin = desc->parent;
 	WCoreWindow *titlebar = desc->self;
@@ -766,7 +766,7 @@ static void titlebarMouseDown(WObjDescriptor * desc, XEvent * event)
 	}
 }
 
-static void resizebarMouseDown(WObjDescriptor * desc, XEvent * event)
+static void resizebarMouseDown(WObjDescriptor * desc, WEvent * event)
 {
 	WFrameWindow *fwin = desc->parent;
 	WCoreWindow *resizebar = desc->self;
@@ -775,13 +775,13 @@ static void resizebarMouseDown(WObjDescriptor * desc, XEvent * event)
 		(*fwin->on_mousedown_resizebar) (resizebar, fwin->child, event);
 }
 
-static void buttonMouseDown(WObjDescriptor * desc, XEvent * event)
+static void buttonMouseDown(WObjDescriptor * desc, WEvent * event)
 {
 	WFrameWindow *fwin = desc->parent;
 	WCoreWindow *button = desc->self;
-	XEvent ev;
+	WEvent ev;
 	int done = 0, execute = 1;
-	int clickButton = event->xbutton.button;
+	int clickButton = event->button;
 
 	if (IsDoubleClick(fwin->core->screen_ptr, event)) {
 		if (button == fwin->right_button && fwin->on_dblclick_right)
@@ -815,7 +815,7 @@ static void buttonMouseDown(WObjDescriptor * desc, XEvent * event)
 			break;
 
 		case ButtonRelease:
-			if (ev.xbutton.button == clickButton)
+			if (ev.button == clickButton)
 				done = 1;
 			break;
 

@@ -167,13 +167,13 @@ export fn wSwitchPanelSelectFirst(panel: *Panel, back: c_int) *c.WWindow {
 
 /// The window whose icon the pointer has moved to, if that is a new one, or
 /// whose icon was clicked.
-export fn wSwitchPanelHandleEvent(panel: *Panel, event: *const c.XEvent) ?*c.WWindow {
-    if (panel.window == c.None or event.xany.window != panel.window) return null;
-    const clicked = event.type == c.ButtonRelease and event.xbutton.button == c.Button1;
+export fn wSwitchPanelHandleEvent(panel: *Panel, event: *const c.WEvent) ?*c.WWindow {
+    if (panel.window == c.None or event.window != panel.window) return null;
+    const clicked = event.type == c.ButtonRelease and event.button == c.Button1;
     const x, const y = if (clicked)
-        .{ event.xbutton.x, event.xbutton.y }
+        .{ event.x, event.y }
     else if (event.type == c.MotionNotify)
-        .{ event.xmotion.x, event.xmotion.y }
+        .{ event.x, event.y }
     else
         return null;
     const index = panel.indexAt(x, y) orelse return null;

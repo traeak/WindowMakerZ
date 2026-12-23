@@ -482,7 +482,7 @@ static void manageAllWindows(WScreen * scr, int crashRecovery)
 	scr->flags.startup2 = 1;
 
 	while (wPendingEvents()) {
-		XEvent ev;
+		WEvent ev;
 		wNextEvent(&ev);
 		wHandleEvent(&ev);
 	}

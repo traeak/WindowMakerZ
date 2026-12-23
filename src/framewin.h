@@ -91,18 +91,18 @@ typedef struct WFrameWindow {
     void *child;
 
     /* callbacks */
-    void (*on_click_left)(WCoreWindow *sender, void *data, XEvent *event);
+    void (*on_click_left)(WCoreWindow *sender, void *data, WEvent *event);
 #ifdef XKB_BUTTON_HINT
-    void (*on_click_language)(WCoreWindow *sender, void *data, XEvent *event);
+    void (*on_click_language)(WCoreWindow *sender, void *data, WEvent *event);
 #endif
 
-    void (*on_click_right)(WCoreWindow *sender, void *data, XEvent *event);
-    void (*on_dblclick_right)(WCoreWindow *sender, void *data, XEvent *event);
+    void (*on_click_right)(WCoreWindow *sender, void *data, WEvent *event);
+    void (*on_dblclick_right)(WCoreWindow *sender, void *data, WEvent *event);
 
-    void (*on_mousedown_titlebar)(WCoreWindow *sender, void *data, XEvent *event);
-    void (*on_dblclick_titlebar)(WCoreWindow *sender, void *data, XEvent *event);
+    void (*on_mousedown_titlebar)(WCoreWindow *sender, void *data, WEvent *event);
+    void (*on_dblclick_titlebar)(WCoreWindow *sender, void *data, WEvent *event);
 
-    void (*on_mousedown_resizebar)(WCoreWindow *sender, void *data, XEvent *event);
+    void (*on_mousedown_resizebar)(WCoreWindow *sender, void *data, WEvent *event);
 
     struct {
         uint8_t state;	       /* 3 possible states */

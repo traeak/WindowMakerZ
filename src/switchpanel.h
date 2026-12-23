@@ -29,7 +29,7 @@ void wSwitchPanelDestroy(WSwitchPanel *panel);
 WWindow *wSwitchPanelSelectNext(WSwitchPanel *panel, int back, int ignore_minimized, Bool class_only);
 WWindow *wSwitchPanelSelectFirst(WSwitchPanel *panel, int back);
 
-WWindow *wSwitchPanelHandleEvent(WSwitchPanel *panel, XEvent *event);
+WWindow *wSwitchPanelHandleEvent(WSwitchPanel *panel, WEvent *event);
 
 Window wSwitchPanelGetWindow(WSwitchPanel *swpanel);
 

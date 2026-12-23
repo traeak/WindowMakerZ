@@ -46,7 +46,7 @@ export fn wAllowDrops(window: c.Window) void {
 }
 
 /// Whether the message was about something that is dragged.
-export fn wHandleDragMessage(message: *const c.XClientMessageEvent) c.Bool {
+export fn wHandleDragMessage(message: *const c.WEvent) c.Bool {
     const kind = message.message_type;
     const data = message.data.l;
     const source: c.Window = @bitCast(data[0]);

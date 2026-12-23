@@ -1565,7 +1565,7 @@ static void handleDesktopNames(WScreen *scr)
 	wfree(names);
 }
 
-Bool wNETWMProcessClientMessage(XClientMessageEvent *event)
+Bool wNETWMProcessClientMessage(WEvent *event)
 {
 	WScreen *scr;
 	WWindow *wwin;
@@ -1685,7 +1685,7 @@ Bool wNETWMProcessClientMessage(XClientMessageEvent *event)
 		return True;
 
 	} else if (event->message_type == net_wm_moveresize) {
-		XEvent fake_event;
+		WEvent fake_event;
 		int direction = event->data.l[2];
 		int x_root = event->data.l[0];
 		int y_root = event->data.l[1];
@@ -1737,11 +1737,11 @@ Bool wNETWMProcessClientMessage(XClientMessageEvent *event)
 		wwin->moveresize.active = 1;
 		wwin->moveresize.resize_edge = direction;
 
-		memset(&fake_event, 0, sizeof(XEvent));
+		memset(&fake_event, 0, sizeof(WEvent));
 		fake_event.type = MotionNotify;
-		fake_event.xmotion.x_root = x_root;
-		fake_event.xmotion.y_root = y_root;
-		fake_event.xmotion.window = wwin->frame->core->window;
+		fake_event.x_root = x_root;
+		fake_event.y_root = y_root;
+		fake_event.window = wwin->frame->core->window;
 		if (direction == _NET_WM_MOVERESIZE_MOVE)
 			wMouseMoveWindow(wwin, &fake_event);
 		else
@@ -1775,33 +1775,33 @@ Bool wNETWMProcessClientMessage(XClientMessageEvent *event)
 	return False;
 }
 
-void wNETWMCheckClientHintChange(WWindow *wwin, XPropertyEvent *event)
+void wNETWMCheckClientHintChange(WWindow *wwin, Atom property)
 {
 #ifdef DEBUG_WMSPEC
-	wmessage("clientHintChange type %s", XGetAtomName(dpy, event->atom));
+	wmessage("clientHintChange type %s", XGetAtomName(dpy, property));
 #endif
 
-	if (event->atom == net_wm_strut || event->atom == net_wm_strut_partial) {
+	if (property == net_wm_strut || property == net_wm_strut_partial) {
 		updateStrut(wwin->screen_ptr, wwin->client_win, False);
 		updateStrut(wwin->screen_ptr, wwin->client_win, True);
 		wScreenUpdateUsableArea(wwin->screen_ptr);
-	} else if (event->atom == net_wm_handled_icons || event->atom == net_wm_icon_geometry) {
+	} else if (property == net_wm_handled_icons || property == net_wm_icon_geometry) {
 		updateNetIconInfo(wwin);
-	} else if (event->atom == net_wm_window_type) {
+	} else if (property == net_wm_window_type) {
 		updateWindowType(wwin);
-	} else if (event->atom == net_wm_name) {
+	} else if (property == net_wm_name) {
 		char *name = wNETWMGetWindowName(wwin->client_win);
 		wWindowUpdateName(wwin, name);
 		if (name)
 			wfree(name);
-	} else if (event->atom == net_wm_icon_name) {
+	} else if (property == net_wm_icon_name) {
 		if (wwin->icon) {
 			wIconChangeTitle(wwin->icon, wwin);
 			wIconPaint(wwin->icon);
 		}
-	} else if (event->atom == net_wm_icon) {
+	} else if (property == net_wm_icon) {
 		updateIconImage(wwin);
-	} else if (event->atom == net_wm_window_opacity) {
+	} else if (property == net_wm_window_opacity) {
 		updateWindowOpacity(wwin);
 	}
 }

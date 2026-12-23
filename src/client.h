@@ -22,9 +22,20 @@
 
 void wClientSetState(WWindow *wwin, int state, Window icon_win);
 
-void wClientConfigure(WWindow *wwin, XConfigureRequestEvent *xcre);
+/* What a program asks for. The mask says which of them, with the numbers of X. */
+typedef struct WConfigureRequest {
+	Window window;
+	unsigned long value_mask;
+	int x, y;
+	int width, height;
+	int border_width;
+	Window above;
+	int detail;
+} WConfigureRequest;
+
+void wClientConfigure(WWindow *wwin, const WConfigureRequest *xcre);
 void wClientGetGravityOffsets(WWindow *wwin, int *ofs_x, int *ofs_y);
-void wClientCheckProperty(WWindow *wwin, XPropertyEvent *event);
+void wClientCheckProperty(WWindow *wwin, Atom property);
 
 
 void wClientGetNormalHints(WWindow *wwin, XWindowAttributes *wattribs,
@@ -57,7 +68,7 @@ Bool wClientIsShaped(Window client);
 
 void wMapWindowAgain(Window window);
 void wSendMenuMessage(Window window, int what, int tag);
-void wConfigureUnmanaged(const XConfigureRequestEvent *request);
+void wConfigureUnmanaged(const WConfigureRequest *request);
 Bool wWindowExists(Window window);
 Bool wListenToLeader(Window window);
 Window wCreateFakeLeader(const WScreen *scr);

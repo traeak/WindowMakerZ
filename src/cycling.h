@@ -21,6 +21,6 @@
 #ifndef WMCYCLING_H
 #define WMCYCLING_H
 
-void StartWindozeCycle(WWindow *wwin, XEvent *event, Bool next, Bool class_only);
+void StartWindozeCycle(WWindow *wwin, WEvent *event, Bool next, Bool class_only);
 
 #endif /* WMCYCLING_H */

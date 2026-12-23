@@ -70,15 +70,15 @@
  * ignored.
  *----------------------------------------------------------------------
  */
-static Bool checkMouseSamplingRate(XEvent * ev)
+static Bool checkMouseSamplingRate(WEvent * ev)
 {
 	static Time previousMotion = 0;
 
 	if (ev->type == MotionNotify) {
-		if (ev->xmotion.time - previousMotion < DELAY_BETWEEN_MOUSE_SAMPLING) {
+		if (ev->time - previousMotion < DELAY_BETWEEN_MOUSE_SAMPLING) {
 			return False;
 		} else {
-			previousMotion = ev->xmotion.time;
+			previousMotion = ev->time;
 		}
 	}
 	return True;
@@ -389,7 +389,7 @@ static void drawFrames(WWindow * wwin, WMArray * array, int dx, int dy)
 
 static void flushMotion(void)
 {
-	XEvent ev;
+	WEvent ev;
 
 	XSync(dpy, False);
 	while (wTakeEventOf(ButtonMotionMask, None, &ev)) ;
@@ -1203,7 +1203,7 @@ int wKeyboardMoveResizeWindow(WWindow * wwin)
 {
 	WScreen *scr = wwin->screen_ptr;
 	Window root = scr->root_win;
-	XEvent event;
+	WEvent event;
 	int w = wwin->frame->core->width;
 	int h = wwin->frame->core->height;
 	int scr_width = wwin->screen_ptr->scr_width;
@@ -1296,8 +1296,8 @@ int wKeyboardMoveResizeWindow(WWindow * wwin)
 		switch (event.type) {
 		case KeyPress:
 			/* accelerate */
-			if (event.xkey.time - lastTime > 50) {
-				kspeed /= (1 + (event.xkey.time - lastTime) / 100);
+			if (event.time - lastTime > 50) {
+				kspeed /= (1 + (event.time - lastTime) / 100);
 			} else {
 				if (kspeed < 20) {
 					kspeed++;
@@ -1305,23 +1305,23 @@ int wKeyboardMoveResizeWindow(WWindow * wwin)
 			}
 			if (kspeed < _KS)
 				kspeed = _KS;
-			lastTime = event.xkey.time;
+			lastTime = event.time;
 			if (modes == (MOVABLE_BIT | RESIZABLE_BIT)) {
-				if ((event.xkey.state & ControlMask) && !wwin->flags.shaded) {
+				if ((event.state & ControlMask) && !wwin->flags.shaded) {
 					ctrlmode = 1;
 					wUnselectWindows(scr);
 				} else {
 					ctrlmode = 0;
 				}
 			}
-			if (event.xkey.keycode == shiftl || event.xkey.keycode == shiftr) {
+			if (event.keycode == shiftl || event.keycode == shiftr) {
 				if (ctrlmode)
 					cycleGeometryDisplay(wwin, src_x + off_x, src_y + off_y, ww, wh, 0);
 				else
 					cyclePositionDisplay(wwin, src_x + off_x, src_y + off_y, ww, wh);
 			} else {
 
-				keysym = wKeysymOfEvent(&event.xkey);
+				keysym = wKeysymOfEvent(&event);
 				switch (keysym) {
 				case XK_Return:
 #ifdef XK_KP_Enter
@@ -1563,10 +1563,10 @@ int wKeyboardMoveResizeWindow(WWindow * wwin)
  * 	The position display configuration may be changed.
  *----------------------------------------------------------------------
  */
-int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
+int wMouseMoveWindow(WWindow * wwin, WEvent * ev)
 {
 	WScreen *scr = wwin->screen_ptr;
-	XEvent event;
+	WEvent event;
 	Window root = scr->root_win;
 	KeyCode shiftl, shiftr;
 	Bool done = False;
@@ -1587,8 +1587,8 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 
 	initMoveData(wwin, &moveData);
 
-	moveData.mouseX = ev->xmotion.x_root;
-	moveData.mouseY = ev->xmotion.y_root;
+	moveData.mouseX = ev->x_root;
+	moveData.mouseY = ev->y_root;
 
 	if (!wwin->flags.selected) {
 		/* this window is not selected, unselect others and move only wwin */
@@ -1601,7 +1601,7 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 
 			/* XWarpPointer() doesn't seem to generate Motion events, so
 			 * we've got to simulate them */
-			wQueryPointer(scr, NULL, &event.xmotion.x_root, &event.xmotion.y_root, NULL);
+			wQueryPointer(scr, NULL, &event.x_root, &event.y_root, NULL);
 		} else {
 			wWaitForEvent(KeyPressMask | ButtonMotionMask
 				    | PointerMotionHintMask
@@ -1616,7 +1616,7 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 		}
 		switch (event.type) {
 		case KeyPress:
-			if ((event.xkey.keycode == shiftl || event.xkey.keycode == shiftr)
+			if ((event.keycode == shiftl || event.keycode == shiftr)
 			    && started && !scr->selected_windows) {
 
 				if (!opaqueMove) {
@@ -1675,7 +1675,7 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 				updateWindowPosition(wwin, &moveData,
 						     scr->selected_windows == NULL
 						     && wPreferences.edge_resistance > 0,
-						     opaqueMove, event.xmotion.x_root, event.xmotion.y_root);
+						     opaqueMove, event.x_root, event.y_root);
 
 				/* redraw snap frame */
 				if (moveData.snap)
@@ -1713,8 +1713,8 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 				} else {
 					warped = 0;
 				}
-			} else if (abs(ev->xmotion.x_root - event.xmotion.x_root) >= MOVE_THRESHOLD
-				   || abs(ev->xmotion.y_root - event.xmotion.y_root) >= MOVE_THRESHOLD) {
+			} else if (abs(ev->x_root - event.x_root) >= MOVE_THRESHOLD
+				   || abs(ev->y_root - event.y_root) >= MOVE_THRESHOLD) {
 
 				if (wwin->flags.maximized) {
 					if (wPreferences.drag_maximized_window == DRAGMAX_RESTORE) {
@@ -1761,11 +1761,11 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 			break;
 
 		case ButtonRelease:
-			if (!wwin->moveresize.active && (event.xbutton.button != ev->xbutton.button))
+			if (!wwin->moveresize.active && (event.button != ev->button))
 				break;
 
 			if (started) {
-				XEvent e;
+				WEvent e;
 
 				if (moveData.snap)
 					do_snap(wwin, &moveData, opaqueMove);
@@ -1792,13 +1792,13 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 				/* discard all enter/leave events that happened until
 				 * the time the button was released */
 				while (wTakeEvent(EnterNotify, None, &e)) {
-					if (e.xcrossing.time > event.xbutton.time) {
+					if (e.time > event.time) {
 						wPutBackEvent(&e);
 						break;
 					}
 				}
 				while (wTakeEvent(LeaveNotify, None, &e)) {
-					if (e.xcrossing.time > event.xbutton.time) {
+					if (e.time > event.time) {
 						wPutBackEvent(&e);
 						break;
 					}
@@ -1909,9 +1909,9 @@ static int getResizeDirection(WWindow * wwin, int x, int y, int dy, int flags)
 	return dir;
 }
 
-void wMouseResizeWindow(WWindow * wwin, XEvent * ev)
+void wMouseResizeWindow(WWindow * wwin, WEvent * ev)
 {
-	XEvent event;
+	WEvent event;
 	WScreen *scr = wwin->screen_ptr;
 	Window root = scr->root_win;
 	int vert_border = wwin->frame->top_width + wwin->frame->bottom_width;
@@ -1919,7 +1919,7 @@ void wMouseResizeWindow(WWindow * wwin, XEvent * ev)
 	int fh = wwin->frame->core->height;
 	int fx = wwin->frame_x;
 	int fy = wwin->frame_y;
-	int is_resizebar = (wwin->frame->resizebar && ev->xany.window == wwin->frame->resizebar->window);
+	int is_resizebar = (wwin->frame->resizebar && ev->window == wwin->frame->resizebar->window);
 	int orig_x, orig_y;
 	int started;
 	int dw, dh;
@@ -1945,13 +1945,8 @@ void wMouseResizeWindow(WWindow * wwin, XEvent * ev)
 		wwarning("internal error: tryein");
 		return;
 	}
-	if (ev->type == MotionNotify) {
-		orig_x = ev->xmotion.x_root;
-		orig_y = ev->xmotion.y_root;
-	} else {
-		orig_x = ev->xbutton.x_root;
-		orig_y = ev->xbutton.y_root;
-	}
+	orig_x = ev->x_root;
+	orig_y = ev->y_root;
 
 	started = 0;
 	wUnselectWindows(scr);
@@ -1995,7 +1990,7 @@ void wMouseResizeWindow(WWindow * wwin, XEvent * ev)
 		case KeyPress:
 			showGeometry(wwin, fx, fy, fx + fw, fy + fh, res);
 			if (!opaqueResize) {
-				if ((event.xkey.keycode == shiftl || event.xkey.keycode == shiftr)
+				if ((event.keycode == shiftl || event.keycode == shiftr)
 					&& started) {
 					drawTransparentFrame(wwin, fx, fy, fw, fh);
 					cycleGeometryDisplay(wwin, fx, fy, fw, fh, res);
@@ -2018,16 +2013,16 @@ void wMouseResizeWindow(WWindow * wwin, XEvent * ev)
 				orig_fh = fh;
 
 				if (res & LEFT)
-					dw = orig_x - event.xmotion.x_root;
+					dw = orig_x - event.x_root;
 				else if (res & RIGHT)
-					dw = event.xmotion.x_root - orig_x;
+					dw = event.x_root - orig_x;
 				if (res & UP)
-					dh = orig_y - event.xmotion.y_root;
+					dh = orig_y - event.y_root;
 				else if (res & DOWN)
-					dh = event.xmotion.y_root - orig_y;
+					dh = event.y_root - orig_y;
 
-				orig_x = event.xmotion.x_root;
-				orig_y = event.xmotion.y_root;
+				orig_x = event.x_root;
+				orig_y = event.y_root;
 
 				rw += dw;
 				rh += dh;
@@ -2043,8 +2038,8 @@ void wMouseResizeWindow(WWindow * wwin, XEvent * ev)
 					fy = ry2 - fh + 1;
 				else if (res & DOWN)
 					fy = ry1;
-			} else if (abs(orig_x - event.xmotion.x_root) >= MOVE_THRESHOLD
-				   || abs(orig_y - event.xmotion.y_root) >= MOVE_THRESHOLD) {
+			} else if (abs(orig_x - event.x_root) >= MOVE_THRESHOLD
+				   || abs(orig_y - event.y_root) >= MOVE_THRESHOLD) {
 				int tx, ty;
 				int flags;
 
@@ -2056,11 +2051,11 @@ void wMouseResizeWindow(WWindow * wwin, XEvent * ev)
 				else
 					flags = 0;
 
-				if (is_resizebar && ((ev->xbutton.state & ShiftMask)
-						     || abs(orig_y - event.xmotion.y_root) < HRESIZE_THRESHOLD))
+				if (is_resizebar && ((ev->state & ShiftMask)
+						     || abs(orig_y - event.y_root) < HRESIZE_THRESHOLD))
 					flags |= HCONSTRAIN;
 
-				res = getResizeDirection(wwin, tx, ty, orig_y - event.xmotion.y_root, flags);
+				res = getResizeDirection(wwin, tx, ty, orig_y - event.y_root, flags);
 
 				if (res == (UP | LEFT))
 					wChangeGrabCursor(WCUR_TOPLEFTRESIZE);
@@ -2125,7 +2120,7 @@ void wMouseResizeWindow(WWindow * wwin, XEvent * ev)
 			break;
 
 		case ButtonRelease:
-			if (!wwin->moveresize.active && (event.xbutton.button != ev->xbutton.button))
+			if (!wwin->moveresize.active && (event.button != ev->button))
 				break;
 
 			if (started) {
@@ -2207,11 +2202,11 @@ static void selectWindowsInside(WScreen * scr, int x1, int y1, int x2, int y2)
 	}
 }
 
-void wSelectWindows(WScreen * scr, XEvent * ev)
+void wSelectWindows(WScreen * scr, WEvent * ev)
 {
-	XEvent event;
-	int xp = ev->xbutton.x_root;
-	int yp = ev->xbutton.y_root;
+	WEvent event;
+	int xp = ev->x_root;
+	int yp = ev->y_root;
 	int w = 0, h = 0;
 	int x = xp, y = yp;
 
@@ -2229,14 +2224,14 @@ void wSelectWindows(WScreen * scr, XEvent * ev)
 		switch (event.type) {
 		case MotionNotify:
 			wToggleRectangle(scr, x, y, w, h);
-			x = event.xmotion.x_root;
+			x = event.x_root;
 			if (x < xp) {
 				w = xp - x;
 			} else {
 				w = x - xp;
 				x = xp;
 			}
-			y = event.xmotion.y_root;
+			y = event.y_root;
 			if (y < yp) {
 				h = yp - y;
 			} else {
@@ -2250,7 +2245,7 @@ void wSelectWindows(WScreen * scr, XEvent * ev)
 			break;
 
 		case ButtonRelease:
-			if (event.xbutton.button != ev->xbutton.button)
+			if (event.button != ev->button)
 				break;
 
 			wToggleRectangle(scr, x, y, w, h);
@@ -2271,7 +2266,7 @@ void InteractivePlaceWindow(WWindow * wwin, int *x_ret, int *y_ret, unsigned wid
 	WScreen *scr = wwin->screen_ptr;
 	Window root = scr->root_win;
 	int x, y, h = 0;
-	XEvent event;
+	WEvent event;
 	KeyCode shiftl, shiftr;
 
 	if (!wGrabPointer(root, True, PointerMotionMask | ButtonPressMask, WCUR_NORMAL)) {
@@ -2310,8 +2305,8 @@ void InteractivePlaceWindow(WWindow * wwin, int *x_ret, int *y_ret, unsigned wid
 
 		switch (event.type) {
 		case KeyPress:
-			if ((event.xkey.keycode == shiftl)
-			    || (event.xkey.keycode == shiftr)) {
+			if ((event.keycode == shiftl)
+			    || (event.keycode == shiftr)) {
 				drawTransparentFrame(wwin, x - width / 2, y - h / 2, width, height);
 				cyclePositionDisplay(wwin, x - width / 2, y - h / 2, width, height);
 				drawTransparentFrame(wwin, x - width / 2, y - h / 2, width, height);
@@ -2321,8 +2316,8 @@ void InteractivePlaceWindow(WWindow * wwin, int *x_ret, int *y_ret, unsigned wid
 		case MotionNotify:
 			drawTransparentFrame(wwin, x - width / 2, y - h / 2, width, height);
 
-			x = event.xmotion.x_root;
-			y = event.xmotion.y_root;
+			x = event.x_root;
+			y = event.y_root;
 
 			if (wPreferences.move_display == WDIS_FRAME_CENTER)
 				moveGeometryDisplayCentered(scr, x, y + (height - h) / 2);

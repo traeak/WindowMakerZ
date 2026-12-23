@@ -58,9 +58,9 @@
 #define CACHE_ICON_PATH "/CachedPixmaps"
 #define ICON_BORDER 3
 
-static void miniwindowExpose(WObjDescriptor *desc, XEvent *event);
-static void miniwindowMouseDown(WObjDescriptor *desc, XEvent *event);
-static void miniwindowDblClick(WObjDescriptor *desc, XEvent *event);
+static void miniwindowExpose(WObjDescriptor *desc, WEvent *event);
+static void miniwindowMouseDown(WObjDescriptor *desc, WEvent *event);
+static void miniwindowDblClick(WObjDescriptor *desc, WEvent *event);
 
 static WIcon *icon_create_core(WScreen *scr, int coord_x, int coord_y);
 
@@ -665,13 +665,13 @@ RImage *get_rimage_icon_from_wm_hints(WIcon *icon)
 
 /******************************************************************/
 
-static void miniwindowExpose(WObjDescriptor *desc, XEvent *event)
+static void miniwindowExpose(WObjDescriptor *desc, WEvent *event)
 {
-	if (event->xexpose.count == 0)
+	if (event->count == 0)
 		wIconPaint(desc->parent);
 }
 
-static void miniwindowDblClick(WObjDescriptor *desc, XEvent *event)
+static void miniwindowDblClick(WObjDescriptor *desc, WEvent *event)
 {
 	WIcon *icon = desc->parent;
 
@@ -683,15 +683,15 @@ static void miniwindowDblClick(WObjDescriptor *desc, XEvent *event)
 	wDeiconifyWindow(icon->owner);
 }
 
-static void miniwindowMouseDown(WObjDescriptor *desc, XEvent *event)
+static void miniwindowMouseDown(WObjDescriptor *desc, WEvent *event)
 {
 	WIcon *icon = desc->parent;
 	WWindow *wwin = icon->owner;
-	XEvent ev;
+	WEvent ev;
 	int x = wwin->icon_x, y = wwin->icon_y;
-	int dx = event->xbutton.x, dy = event->xbutton.y;
+	int dx = event->x, dy = event->y;
 	int grabbed = 0;
-	int clickButton = event->xbutton.button;
+	int clickButton = event->button;
 	Bool hasMoved = False;
 
 	if (WCHECK_STATE(WSTATE_MODAL))
@@ -702,23 +702,23 @@ static void miniwindowMouseDown(WObjDescriptor *desc, XEvent *event)
 		return;
 	}
 
-	if (event->xbutton.button == Button1) {
-		if (event->xbutton.state & MOD_MASK)
+	if (event->button == Button1) {
+		if (event->state & MOD_MASK)
 			wLowerFrame(icon->core);
 		else
 			wRaiseFrame(icon->core);
-		if (event->xbutton.state & ShiftMask) {
+		if (event->state & ShiftMask) {
 			wIconSelect(icon);
 			wSelectWindow(icon->owner, !wwin->flags.selected);
 		}
-	} else if (event->xbutton.button == Button3) {
+	} else if (event->button == Button3) {
 		WObjDescriptor *desc;
 
-		OpenMiniwindowMenu(wwin, event->xbutton.x_root, event->xbutton.y_root);
+		OpenMiniwindowMenu(wwin, event->x_root, event->y_root);
 
 		/* allow drag select of menu */
 		desc = &wwin->screen_ptr->window_menu->menu->descriptor;
-		event->xbutton.send_event = True;
+		event->send_event = True;
 		(*desc->handle_mousedown) (desc, event);
 
 		return;
@@ -737,16 +737,16 @@ static void miniwindowMouseDown(WObjDescriptor *desc, XEvent *event)
 		case MotionNotify:
 			hasMoved = True;
 			if (!grabbed) {
-				if (abs(dx - ev.xmotion.x) >= MOVE_THRESHOLD
-				    || abs(dy - ev.xmotion.y) >= MOVE_THRESHOLD) {
+				if (abs(dx - ev.x) >= MOVE_THRESHOLD
+				    || abs(dy - ev.y) >= MOVE_THRESHOLD) {
 					wChangeGrabCursor(WCUR_MOVE);
 					grabbed = 1;
 				} else {
 					break;
 				}
 			}
-			x = ev.xmotion.x_root - dx;
-			y = ev.xmotion.y_root - dy;
+			x = ev.x_root - dx;
+			y = ev.y_root - dy;
 			wCoreMove(icon->core, x, y);
 			break;
 
@@ -754,7 +754,7 @@ static void miniwindowMouseDown(WObjDescriptor *desc, XEvent *event)
 			break;
 
 		case ButtonRelease:
-			if (ev.xbutton.button != clickButton)
+			if (ev.button != clickButton)
 				break;
 
 			if (wwin->icon_x != x || wwin->icon_y != y)

@@ -69,10 +69,10 @@ static struct {
 	MENU_SCROLL_STEPS_S, MENU_SCROLL_DELAY_S}, {
 MENU_SCROLL_STEPS_US, MENU_SCROLL_DELAY_US}};
 
-static void menuMouseDown(WObjDescriptor * desc, XEvent * event);
-static void menuTitleDoubleClick(WCoreWindow * sender, void *data, XEvent * event);
-static void menuTitleMouseDown(WCoreWindow * sender, void *data, XEvent * event);
-static void menuCloseClick(WCoreWindow * sender, void *data, XEvent * event);
+static void menuMouseDown(WObjDescriptor * desc, WEvent * event);
+static void menuTitleDoubleClick(WCoreWindow * sender, void *data, WEvent * event);
+static void menuTitleMouseDown(WCoreWindow * sender, void *data, WEvent * event);
+static void menuCloseClick(WCoreWindow * sender, void *data, WEvent * event);
 static int saveMenuRecurs(WMPropList * menus, WScreen * scr, WMenu * menu);
 static int restoreMenuRecurs(WScreen *scr, WMPropList *menus, WMenu *menu, const char *path);
 static void selectEntry(WMenu * menu, int entry_no);
@@ -499,7 +499,7 @@ static void makeVisible(WMenu * menu)
 	move_menus(menu, new_x, new_y);
 }
 
-static int check_key(WMenu * menu, XKeyEvent * event)
+static int check_key(WMenu * menu, WEvent * event)
 {
 	int i, ch, s;
 	char buffer[32];
@@ -527,7 +527,7 @@ static int check_key(WMenu * menu, XKeyEvent * event)
 
 static int keyboardMenu(WMenu * menu)
 {
-	XEvent event;
+	WEvent event;
 	KeySym ksym = NoSymbol;
 	int done = 0;
 	int index;
@@ -558,7 +558,7 @@ static int keyboardMenu(WMenu * menu)
 
 		switch (event.type) {
 		case KeyPress:
-			ksym = wKeysymOfEvent(&event.xkey);
+			ksym = wKeysymOfEvent(&event);
 			if (wPreferences.vi_key_menus) {
 				switch (ksym) {
 				case XK_h:
@@ -665,7 +665,7 @@ static int keyboardMenu(WMenu * menu)
 				break;
 
 			default:
-				index = check_key(menu, &event.xkey);
+				index = check_key(menu, &event);
 				if (index >= 0) {
 					selectEntry(menu, index);
 				}
@@ -1220,7 +1220,7 @@ void wMenuScroll(WMenu *menu)
 	int jump_back = 0;
 	int old_frame_x = omenu->frame_x;
 	int old_frame_y = omenu->frame_y;
-	XEvent ev;
+	WEvent ev;
 
 	if (omenu->jump_back)
 		WMDeleteTimerWithClientData(omenu->jump_back);
@@ -1248,8 +1248,8 @@ void wMenuScroll(WMenu *menu)
 			wHandleEvent(&ev);
 			/* Fall through. */
 		case MotionNotify:
-			x = (ev.type == MotionNotify) ? ev.xmotion.x_root : ev.xcrossing.x_root;
-			y = (ev.type == MotionNotify) ? ev.xmotion.y_root : ev.xcrossing.y_root;
+			x = ev.x_root;
+			y = ev.y_root;
 
 			/* on_border is != 0 if the pointer is between the menu
 			 * and the screen border and is close enough to the border */
@@ -1285,10 +1285,10 @@ void wMenuScroll(WMenu *menu)
 			break;
 		case ButtonPress:
 			/* True if we push on title, or drag the omenu to other position */
-			on_title = ev.xbutton.x_root >= omenu->frame_x &&
-			    ev.xbutton.x_root <= omenu->frame_x + MENUW(omenu) &&
-			    ev.xbutton.y_root >= omenu->frame_y &&
-			    ev.xbutton.y_root <= omenu->frame_y + omenu->frame->top_width;
+			on_title = ev.x_root >= omenu->frame_x &&
+			    ev.x_root <= omenu->frame_x + MENUW(omenu) &&
+			    ev.y_root >= omenu->frame_y &&
+			    ev.y_root <= omenu->frame_y + omenu->frame->top_width;
 			wHandleEvent(&ev);
 			smenu = wMenuUnderPointer(scr);
 			if (smenu == NULL || (smenu && smenu->flags.buttoned && smenu != omenu))
@@ -1351,15 +1351,14 @@ static void delaySelection(void *data)
 		*(d->delayed_select) = 0;
 }
 
-static void menuMouseDown(WObjDescriptor * desc, XEvent * event)
+static void menuMouseDown(WObjDescriptor * desc, WEvent * event)
 {
 	WWindow *wwin;
-	XButtonEvent *bev = &event->xbutton;
 	WMenu *menu = desc->parent;
 	WMenu *smenu;
 	WScreen *scr = menu->frame->screen_ptr;
 	WMenuEntry *entry = NULL;
-	XEvent ev;
+	WEvent ev;
 	int close_on_exit = 0;
 	int done = 0;
 	int delayed_select = 0;
@@ -1385,7 +1384,7 @@ static void menuMouseDown(WObjDescriptor * desc, XEvent * event)
 		smenu = parentMenu(menu);
 		old_frame_x = smenu->frame_x;
 		old_frame_y = smenu->frame_y;
-	} else if (event->xbutton.window == menu->frame->core->window) {
+	} else if (event->window == menu->frame->core->window) {
 		/* This is true if the menu was launched with right click on root window */
 		if (!d_data.magic) {
 			delayed_select = 1;
@@ -1397,7 +1396,7 @@ static void menuMouseDown(WObjDescriptor * desc, XEvent * event)
 
 	wRaiseFrame(menu->frame->core);
 
-	close_on_exit = (bev->send_event || menu->flags.brother);
+	close_on_exit = (event->send_event || menu->flags.brother);
 
 	smenu = findMenu(scr, &x, &y);
 	if (!smenu) {
@@ -1414,7 +1413,7 @@ static void menuMouseDown(WObjDescriptor * desc, XEvent * event)
 	if ((entry_no >= 0) && (entry_no < menu->entry_no)) {
 		entry = menu->entries[entry_no];
 
-		if (!close_on_exit && (bev->state & ControlMask) && smenu && entry->flags.editable) {
+		if (!close_on_exit && (event->state & ControlMask) && smenu && entry->flags.editable) {
 			char buffer[128];
 			char *name;
 			int number = entry_no - 3; /* Entries "New", "Destroy Last" and "Last Used" appear before workspaces */
@@ -1431,7 +1430,7 @@ static void menuMouseDown(WObjDescriptor * desc, XEvent * event)
 				wfree(name);
 
 			goto byebye;
-		} else if (bev->state & ControlMask) {
+		} else if (event->state & ControlMask) {
 			goto byebye;
 		}
 
@@ -1448,14 +1447,14 @@ static void menuMouseDown(WObjDescriptor * desc, XEvent * event)
 			}
 
 		} else if (!delayed_select) {
-			if (menu == scr->switch_menu && event->xbutton.button == Button3) {
+			if (menu == scr->switch_menu && event->button == Button3) {
 				selectEntry(menu, entry_no);
 				OpenWindowMenu2((WWindow *)entry->clientdata,
-								event->xbutton.x_root,
-								event->xbutton.y_root, False);
+								event->x_root,
+								event->y_root, False);
 				wwin = (WWindow *)entry->clientdata;
 				desc = &wwin->screen_ptr->window_menu->menu->descriptor;
-				event->xany.send_event = True;
+				event->send_event = True;
 				(*desc->handle_mousedown)(desc, event);
 
 				wUngrabPointer();
@@ -1472,8 +1471,8 @@ static void menuMouseDown(WObjDescriptor * desc, XEvent * event)
 		}
 	}
 
-	prevx = bev->x_root;
-	prevy = bev->y_root;
+	prevx = event->x_root;
+	prevy = event->y_root;
 	while (!done) {
 		int x, y;
 
@@ -1494,15 +1493,15 @@ static void menuMouseDown(WObjDescriptor * desc, XEvent * event)
 				if (menu == NULL
 				    || (menu->selected_entry >= 0
 					&& menu->entries[menu->selected_entry]->cascade >= 0)) {
-					prevx = ev.xmotion.x_root;
-					prevy = ev.xmotion.y_root;
+					prevx = ev.x_root;
+					prevy = ev.y_root;
 
 					break;
 				}
 				selectEntry(menu, -1);
 				menu = smenu;
-				prevx = ev.xmotion.x_root;
-				prevy = ev.xmotion.y_root;
+				prevx = ev.x_root;
+				prevy = ev.y_root;
 				break;
 			} else if (menu && menu != smenu
 				   && (menu->selected_entry < 0
@@ -1523,23 +1522,23 @@ static void menuMouseDown(WObjDescriptor * desc, XEvent * event)
 					int dx;
 					Bool moved_to_submenu;	/* moved to direction of submenu */
 
-					dx = abs(prevx - ev.xmotion.x_root);
+					dx = abs(prevx - ev.x_root);
 
 					moved_to_submenu = False;
 					if (dx > 0	/* if moved enough to the side */
 					    /* maybe a open submenu */
 					    && menu->selected_entry >= 0
 					    /* moving to the right direction */
-					    && (wPreferences.align_menus || ev.xmotion.y_root >= prevy)) {
+					    && (wPreferences.align_menus || ev.y_root >= prevy)) {
 						int index;
 
 						index = menu->entries[menu->selected_entry]->cascade;
 						if (index >= 0) {
 							if (menu->cascades[index]->frame_x > menu->frame_x) {
-								if (prevx < ev.xmotion.x_root)
+								if (prevx < ev.x_root)
 									moved_to_submenu = True;
 							} else {
-								if (prevx > ev.xmotion.x_root)
+								if (prevx > ev.x_root)
 									moved_to_submenu = True;
 							}
 						}
@@ -1559,8 +1558,8 @@ static void menuMouseDown(WObjDescriptor * desc, XEvent * event)
 						d_data.menu = menu;
 						d_data.magic = WMAddTimerHandler(MENU_SELECT_DELAY,
 										 delaySelection, &d_data);
-						prevx = ev.xmotion.x_root;
-						prevy = ev.xmotion.y_root;
+						prevx = ev.x_root;
+						prevy = ev.y_root;
 						break;
 					} else {
 						if (d_data.magic) {
@@ -1570,8 +1569,8 @@ static void menuMouseDown(WObjDescriptor * desc, XEvent * event)
 					}
 				}
 			}
-			prevx = ev.xmotion.x_root;
-			prevy = ev.xmotion.y_root;
+			prevx = ev.x_root;
+			prevy = ev.y_root;
 			if (menu != smenu) {
 				/* pointer crossed menus */
 				if (menu && menu->timer) {
@@ -1605,7 +1604,7 @@ static void menuMouseDown(WObjDescriptor * desc, XEvent * event)
 			break;
 
 		case ButtonRelease:
-			if (ev.xbutton.button == event->xbutton.button)
+			if (ev.button == event->button)
 				done = 1;
 			break;
 
@@ -1744,7 +1743,7 @@ static void changeMenuLevels(WMenu * menu, int lower)
 	}
 }
 
-static void menuTitleDoubleClick(WCoreWindow * sender, void *data, XEvent * event)
+static void menuTitleDoubleClick(WCoreWindow * sender, void *data, WEvent * event)
 {
 	WMenu *menu = data;
 	int lower;
@@ -1752,7 +1751,7 @@ static void menuTitleDoubleClick(WCoreWindow * sender, void *data, XEvent * even
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) sender;
 
-	if (event->xbutton.state & MOD_MASK) {
+	if (event->state & MOD_MASK) {
 		if (menu->flags.lowered) {
 			lower = 0;
 		} else {
@@ -1771,13 +1770,13 @@ static void menuTitleDoubleClick(WCoreWindow * sender, void *data, XEvent * even
 	}
 }
 
-static void menuTitleMouseDown(WCoreWindow * sender, void *data, XEvent * event)
+static void menuTitleMouseDown(WCoreWindow * sender, void *data, WEvent * event)
 {
 	WMenu *menu = data;
 	WMenu *tmp;
-	XEvent ev;
+	WEvent ev;
 	int x = menu->frame_x, y = menu->frame_y;
-	int dx = event->xbutton.x_root, dy = event->xbutton.y_root;
+	int dx = event->x_root, dy = event->y_root;
 	int i, lower;
 	Bool started;
 
@@ -1788,10 +1787,10 @@ static void menuTitleMouseDown(WCoreWindow * sender, void *data, XEvent * event)
 	if (menu->flags.brother)
 		return;
 
-	if (event->xbutton.button != Button1 && event->xbutton.button != Button2)
+	if (event->button != Button1 && event->button != Button2)
 		return;
 
-	if (event->xbutton.state & MOD_MASK) {
+	if (event->state & MOD_MASK) {
 		wLowerFrame(menu->frame->core);
 		lower = 1;
 	} else {
@@ -1840,14 +1839,14 @@ static void menuTitleMouseDown(WCoreWindow * sender, void *data, XEvent * event)
 		switch (ev.type) {
 		case MotionNotify:
 			if (started) {
-				x += ev.xmotion.x_root - dx;
-				y += ev.xmotion.y_root - dy;
-				dx = ev.xmotion.x_root;
-				dy = ev.xmotion.y_root;
+				x += ev.x_root - dx;
+				y += ev.y_root - dy;
+				dx = ev.x_root;
+				dy = ev.y_root;
 				wMenuMove(menu, x, y, True);
 			} else {
-				if (abs(ev.xmotion.x_root - dx) > MOVE_THRESHOLD
-				    || abs(ev.xmotion.y_root - dy) > MOVE_THRESHOLD) {
+				if (abs(ev.x_root - dx) > MOVE_THRESHOLD
+				    || abs(ev.y_root - dy) > MOVE_THRESHOLD) {
 					started = True;
 					wGrabPointer(menu->frame->titlebar->window, False, DRAG_EVENTS, WCUR_MOVE);
 				}
@@ -1858,7 +1857,7 @@ static void menuTitleMouseDown(WCoreWindow * sender, void *data, XEvent * event)
 			break;
 
 		case ButtonRelease:
-			if (ev.xbutton.button != event->xbutton.button)
+			if (ev.button != event->button)
 				break;
 			wUngrabPointer();
 			return;
@@ -1881,7 +1880,7 @@ static void menuTitleMouseDown(WCoreWindow * sender, void *data, XEvent * event)
  * cascade list.
  *----------------------------------------------------------------------
  */
-static void menuCloseClick(WCoreWindow * sender, void *data, XEvent * event)
+static void menuCloseClick(WCoreWindow * sender, void *data, WEvent * event)
 {
 	WMenu *menu = (WMenu *) data;
 	WMenu *parent = menu->parent;

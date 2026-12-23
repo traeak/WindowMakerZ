@@ -34,14 +34,14 @@ typedef void (WDeathHandler)(pid_t pid, unsigned int status, void *cdata);
 /* What x11/dispatch.zig tells us */
 void wMapRequested(Window parent, Window window);
 void wWindowMapped(Window window);
-void wWindowUnmapped(XUnmapEvent *event);
+void wWindowUnmapped(Window parent, Window window, Bool sent);
 void wWindowDestroyed(Window parent, Window window);
-void wPropertyChanged(XPropertyEvent *event);
-void wMessageReceived(XEvent *event);
-void wKeyPressed(XEvent *event);
-void wButtonPressed(XEvent *event);
-void wPointerMoved(XEvent *event);
-void wPointerEntered(XEvent *event);
+void wPropertyChanged(Window window, Atom property);
+void wMessageReceived(WEvent *event);
+void wKeyPressed(WEvent *event);
+void wButtonPressed(WEvent *event);
+void wPointerMoved(WEvent *event);
+void wPointerEntered(WEvent *event);
 void wFocusReceived(Window window);
 void wKeyboardChanged(void);
 #ifdef KEEP_XKB_LOCK_STATUS
@@ -56,7 +56,7 @@ typedef enum {
 } w_fate;
 w_fate wFateOf(Window window);
 
-Bool IsDoubleClick(WScreen *scr, XEvent *event);
+Bool IsDoubleClick(WScreen *scr, WEvent *event);
 
 /* ---[ loop.zig ]--- */
 noreturn void EventLoop(void);

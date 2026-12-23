@@ -64,16 +64,16 @@
 
 #define MOD_MASK wPreferences.modifier_mask
 
-Bool IsDoubleClick(WScreen * scr, XEvent * event)
+Bool IsDoubleClick(WScreen * scr, WEvent * event)
 {
 	if ((scr->last_click_time > 0) &&
-	    (event->xbutton.time - scr->last_click_time <= wPreferences.dblclick_time)
-	    && (event->xbutton.button == scr->last_click_button)
-	    && (event->xbutton.window == scr->last_click_window)) {
+	    (event->time - scr->last_click_time <= wPreferences.dblclick_time)
+	    && (event->button == scr->last_click_button)
+	    && (event->window == scr->last_click_window)) {
 
 		scr->flags.next_click_is_not_double = 1;
 		scr->last_click_time = 0;
-		scr->last_click_window = event->xbutton.window;
+		scr->last_click_window = event->window;
 
 		return True;
 	}
@@ -203,12 +203,12 @@ void wWindowDestroyed(Window parent, Window window)
 	}
 }
 
-static void executeWheelAction(WScreen *scr, XEvent *event, int action)
+static void executeWheelAction(WScreen *scr, WEvent *event, int action)
 {
 	WWindow *wwin;
 	Bool next_direction;
 
-	if (event->xbutton.button == Button5 || event->xbutton.button == Button6)
+	if (event->button == Button5 || event->button == Button6)
 		next_direction = False;
 	else
 		next_direction = True;
@@ -231,7 +231,7 @@ static void executeWheelAction(WScreen *scr, XEvent *event, int action)
 	}
 }
 
-static void executeButtonAction(WScreen *scr, XEvent *event, int action)
+static void executeButtonAction(WScreen *scr, WEvent *event, int action)
 {
 	WWindow *wwin;
 
@@ -253,22 +253,22 @@ static void executeButtonAction(WScreen *scr, XEvent *event, int action)
 		}
 		break;
 	case WA_OPEN_APPMENU:
-		OpenRootMenu(scr, event->xbutton.x_root, event->xbutton.y_root, False);
+		OpenRootMenu(scr, event->x_root, event->y_root, False);
 		/* ugly hack */
 		if (scr->root_menu) {
 			if (scr->root_menu->brother->flags.mapped)
-				event->xbutton.window = scr->root_menu->brother->frame->core->window;
+				event->window = scr->root_menu->brother->frame->core->window;
 			else
-				event->xbutton.window = scr->root_menu->frame->core->window;
+				event->window = scr->root_menu->frame->core->window;
 		}
 		break;
 	case WA_OPEN_WINLISTMENU:
-		OpenSwitchMenu(scr, event->xbutton.x_root, event->xbutton.y_root, False);
+		OpenSwitchMenu(scr, event->x_root, event->y_root, False);
 		if (scr->switch_menu) {
 			if (scr->switch_menu->brother->flags.mapped)
-				event->xbutton.window = scr->switch_menu->brother->frame->core->window;
+				event->window = scr->switch_menu->brother->frame->core->window;
 			else
-				event->xbutton.window = scr->switch_menu->frame->core->window;
+				event->window = scr->switch_menu->frame->core->window;
 		}
 		break;
 	case WA_MOVE_PREVWORKSPACE:
@@ -289,42 +289,42 @@ static void executeButtonAction(WScreen *scr, XEvent *event, int action)
 }
 
 /* bindable */
-void wButtonPressed(XEvent *event)
+void wButtonPressed(WEvent *event)
 {
 	WObjDescriptor *desc;
 	WScreen *scr;
 
-	scr = wScreenForRootWindow(event->xbutton.root);
+	scr = wScreenForRootWindow(event->root);
 
 #ifdef BALLOON_TEXT
 	wBalloonHide(scr);
 #endif
 
-	if (!wPreferences.disable_root_mouse && event->xbutton.window == scr->root_win) {
-		if (event->xbutton.button == Button1 && wPreferences.mouse_button1 != WA_NONE) {
+	if (!wPreferences.disable_root_mouse && event->window == scr->root_win) {
+		if (event->button == Button1 && wPreferences.mouse_button1 != WA_NONE) {
 			executeButtonAction(scr, event, wPreferences.mouse_button1);
-		} else if (event->xbutton.button == Button2 && wPreferences.mouse_button2 != WA_NONE) {
+		} else if (event->button == Button2 && wPreferences.mouse_button2 != WA_NONE) {
 			executeButtonAction(scr, event, wPreferences.mouse_button2);
-		} else if (event->xbutton.button == Button3 && wPreferences.mouse_button3 != WA_NONE) {
+		} else if (event->button == Button3 && wPreferences.mouse_button3 != WA_NONE) {
 			executeButtonAction(scr, event, wPreferences.mouse_button3);
-		} else if (event->xbutton.button == Button8 && wPreferences.mouse_button8 != WA_NONE) {
+		} else if (event->button == Button8 && wPreferences.mouse_button8 != WA_NONE) {
 			executeButtonAction(scr, event, wPreferences.mouse_button8);
-		}else if (event->xbutton.button == Button9 && wPreferences.mouse_button9 != WA_NONE) {
+		}else if (event->button == Button9 && wPreferences.mouse_button9 != WA_NONE) {
 			executeButtonAction(scr, event, wPreferences.mouse_button9);
-		} else if (event->xbutton.button == Button4 && wPreferences.mouse_wheel_scroll != WA_NONE) {
+		} else if (event->button == Button4 && wPreferences.mouse_wheel_scroll != WA_NONE) {
 			executeWheelAction(scr, event, wPreferences.mouse_wheel_scroll);
-		} else if (event->xbutton.button == Button5 && wPreferences.mouse_wheel_scroll != WA_NONE) {
+		} else if (event->button == Button5 && wPreferences.mouse_wheel_scroll != WA_NONE) {
 			executeWheelAction(scr, event, wPreferences.mouse_wheel_scroll);
-		} else if (event->xbutton.button == Button6 && wPreferences.mouse_wheel_tilt != WA_NONE) {
+		} else if (event->button == Button6 && wPreferences.mouse_wheel_tilt != WA_NONE) {
 			executeWheelAction(scr, event, wPreferences.mouse_wheel_tilt);
-		} else if (event->xbutton.button == Button7 && wPreferences.mouse_wheel_tilt != WA_NONE) {
+		} else if (event->button == Button7 && wPreferences.mouse_wheel_tilt != WA_NONE) {
 			executeWheelAction(scr, event, wPreferences.mouse_wheel_tilt);
 		}
 	}
 
 	desc = NULL;
-	if (!(desc = wObjectOf(event->xbutton.subwindow))) {
-		if (!(desc = wObjectOf(event->xbutton.window))) {
+	if (!(desc = wObjectOf(event->subwindow))) {
+		if (!(desc = wObjectOf(event->window))) {
 			return;
 		}
 	}
@@ -332,7 +332,7 @@ void wButtonPressed(XEvent *event)
 	if (desc->parent_type == WCLASS_WINDOW) {
 		XSync(dpy, 0);
 
-		if (event->xbutton.state & ( MOD_MASK | ControlMask )) {
+		if (event->state & ( MOD_MASK | ControlMask )) {
 			wReleasePointer();
 		} else {
 			/*      if (wPreferences.focus_mode == WKF_CLICK) { */
@@ -345,7 +345,7 @@ void wButtonPressed(XEvent *event)
 		XSync(dpy, 0);
 	} else if (desc->parent_type == WCLASS_APPICON
 		   || desc->parent_type == WCLASS_MINIWINDOW || desc->parent_type == WCLASS_DOCK_ICON) {
-		if (event->xbutton.state & MOD_MASK) {
+		if (event->state & MOD_MASK) {
 			XSync(dpy, 0);
 			wReleasePointer();
 			XSync(dpy, 0);
@@ -360,9 +360,9 @@ void wButtonPressed(XEvent *event)
 	if (scr->flags.next_click_is_not_double) {
 		scr->flags.next_click_is_not_double = 0;
 	} else {
-		scr->last_click_time = event->xbutton.time;
-		scr->last_click_button = event->xbutton.button;
-		scr->last_click_window = event->xbutton.window;
+		scr->last_click_time = event->time;
+		scr->last_click_button = event->button;
+		scr->last_click_window = event->window;
 	}
 }
 
@@ -383,22 +383,22 @@ void wWindowMapped(Window window)
 	}
 }
 
-void wWindowUnmapped(XUnmapEvent *event)
+void wWindowUnmapped(Window parent, Window window, Bool sent)
 {
 	WWindow *wwin;
 	Bool withdraw = False;
 
 	/* only process windows with StructureNotify selected
 	 * (ignore SubstructureNotify) */
-	wwin = wWindowFor(event->window);
+	wwin = wWindowFor(window);
 	if (!wwin)
 		return;
 
 	/* whether the event is a Withdrawal request */
-	if (event->event == wwin->screen_ptr->root_win && event->send_event)
+	if (parent == wwin->screen_ptr->root_win && sent)
 		withdraw = True;
 
-	if (wwin->client_win != event->event && !withdraw)
+	if (wwin->client_win != parent && !withdraw)
 		return;
 
 	if (!wwin->flags.mapped && !withdraw
@@ -425,56 +425,56 @@ void wWindowUnmapped(XUnmapEvent *event)
 	wUngrabServer();
 }
 
-void wPropertyChanged(XPropertyEvent *event)
+void wPropertyChanged(Window window, Atom property)
 {
 	WWindow *wwin;
 	WApplication *wapp;
 
-	wwin = wWindowFor(event->window);
+	wwin = wWindowFor(window);
 	if (wwin) {
 		if (!wWindowExists(wwin->client_win))
 			return;
-		wClientCheckProperty(wwin, event);
+		wClientCheckProperty(wwin, property);
 	}
-	wapp = wApplicationOf(event->window);
+	wapp = wApplicationOf(window);
 	if (wapp) {
-		wClientCheckProperty(wapp->main_window_desc, event);
+		wClientCheckProperty(wapp->main_window_desc, property);
 	}
 }
 
-void wMessageReceived(XEvent *event)
+void wMessageReceived(WEvent *event)
 {
 	WWindow *wwin;
 	WObjDescriptor *desc;
 
 	/* handle transition from Normal to Iconic state */
-	if (event->xclient.message_type == w_global.atom.wm.change_state
-	    && event->xclient.format == 32 && event->xclient.data.l[0] == IconicState) {
+	if (event->message_type == w_global.atom.wm.change_state
+	    && event->format == 32 && event->data.l[0] == IconicState) {
 
-		wwin = wWindowFor(event->xclient.window);
+		wwin = wWindowFor(event->window);
 		if (!wwin)
 			return;
 		if (!wwin->flags.miniaturized)
 			wIconifyWindow(wwin);
-	} else if (event->xclient.message_type == w_global.atom.wm.colormap_notify && event->xclient.format == 32) {
-		WScreen *scr = wScreenForRootWindow(event->xclient.window);
+	} else if (event->message_type == w_global.atom.wm.colormap_notify && event->format == 32) {
+		WScreen *scr = wScreenForRootWindow(event->window);
 
 		if (!scr)
 			return;
 
-		if (event->xclient.data.l[1] == 1) {	/* starting */
+		if (event->data.l[1] == 1) {	/* starting */
 			wColormapAllowClientInstallation(scr, True);
 		} else {	/* stopping */
 			wColormapAllowClientInstallation(scr, False);
 		}
-	} else if (event->xclient.message_type == w_global.atom.wmaker.command) {
+	} else if (event->message_type == w_global.atom.wmaker.command) {
 
 		char *command;
 		size_t len;
 
-		len = sizeof(event->xclient.data.b);
+		len = sizeof(event->data.b);
 		command = wmalloc(len + 1);
-		strncpy(command, event->xclient.data.b, len);
+		strncpy(command, event->data.b, len);
 
 		if (strncmp(command, "Reconfigure", sizeof("Reconfigure")) == 0) {
 			wwarning(_("Got Reconfigure command"));
@@ -485,12 +485,12 @@ void wMessageReceived(XEvent *event)
 
 		wfree(command);
 
-	} else if (event->xclient.message_type == w_global.atom.wmaker.wm_function) {
+	} else if (event->message_type == w_global.atom.wmaker.wm_function) {
 		WApplication *wapp;
 		int done = 0;
-		wapp = wApplicationOf(event->xclient.window);
+		wapp = wApplicationOf(event->window);
 		if (wapp) {
-			switch (event->xclient.data.l[0]) {
+			switch (event->data.l[0]) {
 			case WMFHideOtherApplications:
 				wHideOtherApplications(wapp->main_window_desc);
 				done = 1;
@@ -503,9 +503,9 @@ void wMessageReceived(XEvent *event)
 			}
 		}
 		if (!done) {
-			wwin = wWindowFor(event->xclient.window);
+			wwin = wWindowFor(event->window);
 			if (wwin) {
-				switch (event->xclient.data.l[0]) {
+				switch (event->data.l[0]) {
 				case WMFHideOtherApplications:
 					wHideOtherApplications(wwin);
 					break;
@@ -516,14 +516,14 @@ void wMessageReceived(XEvent *event)
 				}
 			}
 		}
-	} else if (event->xclient.message_type == w_global.atom.gnustep.wm_attr) {
-		wwin = wWindowFor(event->xclient.window);
+	} else if (event->message_type == w_global.atom.gnustep.wm_attr) {
+		wwin = wWindowFor(event->window);
 		if (!wwin)
 			return;
-		switch (event->xclient.data.l[0]) {
+		switch (event->data.l[0]) {
 		case GSWindowLevelAttr:
 			{
-				int level = (int)event->xclient.data.l[1];
+				int level = (int)event->data.l[1];
 
 				if (WINDOW_LEVEL(wwin) != level) {
 					ChangeStackingLevel(wwin->frame->core, level);
@@ -531,11 +531,11 @@ void wMessageReceived(XEvent *event)
 			}
 			break;
 		}
-	} else if (event->xclient.message_type == w_global.atom.gnustep.titlebar_state) {
-		wwin = wWindowFor(event->xclient.window);
+	} else if (event->message_type == w_global.atom.gnustep.titlebar_state) {
+		wwin = wWindowFor(event->window);
 		if (!wwin)
 			return;
-		switch (event->xclient.data.l[0]) {
+		switch (event->data.l[0]) {
 		case WMTitleBarNormal:
 			wFrameWindowChangeState(wwin->frame, WS_UNFOCUSED);
 			break;
@@ -546,15 +546,15 @@ void wMessageReceived(XEvent *event)
 			wFrameWindowChangeState(wwin->frame, WS_FOCUSED);
 			break;
 		}
-	} else if (event->xclient.message_type == w_global.atom.wm.ignore_focus_events) {
-		WScreen *scr = wScreenForRootWindow(event->xclient.window);
+	} else if (event->message_type == w_global.atom.wm.ignore_focus_events) {
+		WScreen *scr = wScreenForRootWindow(event->window);
 		if (!scr)
 			return;
-		scr->flags.ignore_focus_events = event->xclient.data.l[0] ? 1 : 0;
-	} else if (wNETWMProcessClientMessage(&event->xclient)) {
+		scr->flags.ignore_focus_events = event->data.l[0] ? 1 : 0;
+	} else if (wNETWMProcessClientMessage(event)) {
 		/* do nothing */
 #ifdef USE_DOCK_XDND
-	} else if (wHandleDragMessage(&event->xclient)) {
+	} else if (wHandleDragMessage(event)) {
 		/* do nothing */
 #endif	/* USE_DOCK_XDND */
 	} else {
@@ -563,7 +563,7 @@ void wMessageReceived(XEvent *event)
 		 * For when the icon frame gets a ClientMessage
 		 * that should have gone to the icon_window.
 		 */
-		if ((desc = wObjectOf(event->xclient.window))) {
+		if ((desc = wObjectOf(event->window))) {
 			struct WIcon *icon = NULL;
 
 			if (desc->parent_type == WCLASS_MINIWINDOW) {
@@ -572,7 +572,7 @@ void wMessageReceived(XEvent *event)
 				icon = ((WAppIcon *) desc->parent)->icon;
 			}
 			if (icon && (wwin = icon->owner)) {
-				if (wwin->client_win != event->xclient.window) {
+				if (wwin->client_win != event->window) {
 					wPassMessageOn(event, wwin->client_win);
 				}
 			}
@@ -597,24 +597,24 @@ static void raiseWindow(WScreen * scr)
 	}
 }
 
-void wPointerEntered(XEvent *event)
+void wPointerEntered(WEvent *event)
 {
 	WWindow *wwin;
 	WObjDescriptor *desc = NULL;
-	WScreen *scr = wScreenForRootWindow(event->xcrossing.root);
+	WScreen *scr = wScreenForRootWindow(event->root);
 
-	if ((desc = wObjectOf(event->xcrossing.window))) {
+	if ((desc = wObjectOf(event->window))) {
 		if (desc->handle_enternotify)
 			(*desc->handle_enternotify) (desc, event);
 	}
 
 	/* enter to window */
-	wwin = wWindowFor(event->xcrossing.window);
+	wwin = wWindowFor(event->window);
 	if (!wwin) {
 		if (wPreferences.colormap_mode == WCM_POINTER) {
 			wColormapInstallForWindow(scr, NULL);
 		}
-		if (scr->autoRaiseTimer && event->xcrossing.root == event->xcrossing.window) {
+		if (scr->autoRaiseTimer && event->root == event->window) {
 			WMDeleteTimerHandler(scr->autoRaiseTimer);
 			scr->autoRaiseTimer = NULL;
 		}
@@ -627,7 +627,7 @@ void wPointerEntered(XEvent *event)
 		 * set focus if in focus-follows-mouse mode and the event
 		 * is for the frame window and window doesn't have focus yet */
 		if (wPreferences.focus_mode == WKF_SLOPPY
-		    && wwin->frame->core->window == event->xcrossing.window && !scr->flags.doing_alt_tab) {
+		    && wwin->frame->core->window == event->window && !scr->flags.doing_alt_tab) {
 
 			if (!wwin->flags.focused && !WFLAGP(wwin, no_focusable))
 				wSetFocusTo(scr, wwin);
@@ -645,16 +645,16 @@ void wPointerEntered(XEvent *event)
 		/* Install colormap for window, if the colormap installation mode
 		 * is colormap_follows_mouse */
 		if (wPreferences.colormap_mode == WCM_POINTER) {
-			if (wwin->client_win == event->xcrossing.window)
+			if (wwin->client_win == event->window)
 				wColormapInstallForWindow(scr, wwin);
 			else
 				wColormapInstallForWindow(scr, NULL);
 		}
 	}
 
-	if (event->xcrossing.window == event->xcrossing.root
-	    && event->xcrossing.detail == NotifyNormal
-	    && event->xcrossing.detail != NotifyInferior && wPreferences.focus_mode != WKF_CLICK) {
+	if (event->window == event->root
+	    && event->detail == NotifyNormal
+	    && event->detail != NotifyInferior && wPreferences.focus_mode != WKF_CLICK) {
 
 		wSetFocusTo(scr, scr->focused_window);
 	}
@@ -836,7 +836,7 @@ static void warpPointerToNextMonitor(WScreen *scr)
 	XFlush(dpy);
 }
 
-static void dispatchWKBDCommand(int command, WScreen *scr, WWindow *wwin, XEvent *event)
+static void dispatchWKBDCommand(int command, WScreen *scr, WWindow *wwin, WEvent *event)
 {
 	short widx;
 	int i;
@@ -844,7 +844,7 @@ static void dispatchWKBDCommand(int command, WScreen *scr, WWindow *wwin, XEvent
 	switch (command) {
 
 	case WKBD_ROOTMENU:
-		/*OpenRootMenu(scr, event->xkey.x_root, event->xkey.y_root, True); */
+		/*OpenRootMenu(scr, event->x_root, event->y_root, True); */
 		if (!CheckFullScreenWindowFocused(scr)) {
 			WMRect rect = wGetRectForHead(scr, wGetHeadForPointerLocation(scr));
 			OpenRootMenu(scr, rect.pos.x + rect.size.width / 2, rect.pos.y + rect.size.height / 2,
@@ -873,7 +873,7 @@ static void dispatchWKBDCommand(int command, WScreen *scr, WWindow *wwin, XEvent
 			CloseWindowMenu(scr);
 
 			if (wwin->protocols.MINIATURIZE_WINDOW)
-				wClientSendProtocol(wwin, w_global.atom.gnustep.wm_miniaturize_window, event->xbutton.time);
+				wClientSendProtocol(wwin, w_global.atom.gnustep.wm_miniaturize_window, event->time);
 			else {
 				wIconifyWindow(wwin);
 			}
@@ -1066,7 +1066,7 @@ static void dispatchWKBDCommand(int command, WScreen *scr, WWindow *wwin, XEvent
 		if (ISMAPPED(wwin) && ISFOCUSED(wwin) && !WFLAGP(wwin, no_closable)) {
 			CloseWindowMenu(scr);
 			if (wwin->protocols.DELETE_WINDOW)
-				wClientSendProtocol(wwin, w_global.atom.wm.delete_window, event->xkey.time);
+				wClientSendProtocol(wwin, w_global.atom.wm.delete_window, event->time);
 		}
 		break;
 	case WKBD_SELECT:
@@ -1360,9 +1360,9 @@ static void dispatchWKBDCommand(int command, WScreen *scr, WWindow *wwin, XEvent
 	}
 }
 
-void wKeyPressed(XEvent *event)
+void wKeyPressed(WEvent *event)
 {
-	WScreen *scr = wScreenForRootWindow(event->xkey.root);
+	WScreen *scr = wScreenForRootWindow(event->root);
 	WWindow *wwin = scr->focused_window;
 	WKeyNode  *siblings;
 	WKeyNode  *match;
@@ -1370,7 +1370,7 @@ void wKeyPressed(XEvent *event)
 	int modifiers;
 
 	/* ignore CapsLock */
-	modifiers = event->xkey.state & w_global.shortcut.modifiers_mask;
+	modifiers = event->state & w_global.shortcut.modifiers_mask;
 
 	/* ----------------------------------------------------------- *
 	* Window mark capture mode                                     *
@@ -1384,7 +1384,7 @@ void wKeyPressed(XEvent *event)
 		char label[MAX_SHORTCUT_LENGTH];
 
 		/* Skip modifier-only keypresses */
-		cap_ksym = wKeysymOfEvent(&event->xkey);
+		cap_ksym = wKeysymOfEvent(event);
 		if (cap_ksym == NoSymbol || IsModifierKey(cap_ksym))
 			return;
 
@@ -1402,7 +1402,7 @@ void wKeyPressed(XEvent *event)
 
 			/* Conflict check against static wmaker bindings */
 			for (i = 0; i < WKBD_LAST; i++) {
-				if (wKeyBindings[i].keycode == event->xkey.keycode && wKeyBindings[i].modifier == modifiers) {
+				if (wKeyBindings[i].keycode == event->keycode && wKeyBindings[i].modifier == modifiers) {
 					wwarning("window mark: '%s' is already a wmaker binding, mark not assigned", label);
 					conflict = True;
 					break;
@@ -1495,7 +1495,7 @@ void wKeyPressed(XEvent *event)
 
 	if (w_global.shortcut.curpos != NULL) {
 		/*  Inside a chain: look for the next key among children */
-		if (event->xkey.keycode == wKeyBindings[WKBD_KEYCHAIN_CANCEL].keycode &&
+		if (event->keycode == wKeyBindings[WKBD_KEYCHAIN_CANCEL].keycode &&
 			modifiers == wKeyBindings[WKBD_KEYCHAIN_CANCEL].modifier) {
 			wCancelChainTimer();
 			wUngrabKeyboard();
@@ -1504,7 +1504,7 @@ void wKeyPressed(XEvent *event)
 		}
 
 		siblings = w_global.shortcut.curpos->first_child;
-		match = wKeyTreeFind(siblings, modifiers, event->xkey.keycode);
+		match = wKeyTreeFind(siblings, modifiers, event->keycode);
 
 		if (match != NULL && match->first_child != NULL) {
 			/* Internal node: advance and keep waiting */
@@ -1552,7 +1552,7 @@ void wKeyPressed(XEvent *event)
 		}
 	} else {
 		/* Idle: look for a root-level match */
-		match = wKeyTreeFind(wKeyTreeRoot, modifiers, event->xkey.keycode);
+		match = wKeyTreeFind(wKeyTreeRoot, modifiers, event->keycode);
 
 		if (match == NULL) {
 			/* Not a known shortcut: try to redispatch it */
@@ -1564,7 +1564,7 @@ void wKeyPressed(XEvent *event)
 			}
 			dontLoop++;
 			if (wwin && wwin->flags.internal_window)
-				wDialogHandleKey(wwin, &event->xkey);
+				wDialogHandleKey(wwin, event);
 			dontLoop--;
 
 			return;
@@ -1637,11 +1637,11 @@ static void hotCornerDelay(void *data)
 	scr->hot_corner_timer = NULL;
 }
 
-void wPointerMoved(XEvent *event)
+void wPointerMoved(WEvent *event)
 {
 	if (wPreferences.scrollable_menus || wPreferences.hot_corners) {
-		WScreen *scr = wScreenForRootWindow(event->xmotion.root);
-		WMPoint p = wmkpoint(event->xmotion.x_root, event->xmotion.y_root);
+		WScreen *scr = wScreenForRootWindow(event->root);
+		WMPoint p = wmkpoint(event->x_root, event->y_root);
 		WMRect rect = wGetRectForHead(scr, wGetHeadForPoint(scr, p));
 
 		if (wPreferences.hot_corners) {

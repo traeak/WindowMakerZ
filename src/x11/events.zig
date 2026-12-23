@@ -19,7 +19,7 @@ pub export fn wPendingEvents() c_int {
 }
 
 /// The oldest one, or the next to come.
-pub export fn wNextEvent(event: *c.XEvent) void {
+pub export fn wNextEvent(event: *c.WEvent) void {
     W_CheckTimerHandlers();
     while (c.XPending(c.dpy) == 0) {
         while (!arrives(null, false) and W_CheckIdleHandlers() != 0) W_CheckTimerHandlers();
@@ -27,15 +27,15 @@ pub export fn wNextEvent(event: *c.XEvent) void {
         _ = arrives(null, true);
         W_CheckTimerHandlers();
     }
-    _ = c.XNextEvent(c.dpy, event);
+    next(event);
 }
 
 /// The oldest one that the mask selects, or the next to come.
-export fn wWaitForEvent(mask: c_long, event: *c.XEvent) void {
+export fn wWaitForEvent(mask: c_long, event: *c.WEvent) void {
     W_CheckTimerHandlers();
-    while (c.XCheckMaskEvent(c.dpy, mask, event) == 0) {
+    while (wTakeEventOf(mask, c.None, event) == 0) {
         while (!arrives(mask, false) and W_CheckIdleHandlers() != 0) W_CheckTimerHandlers();
-        if (c.XCheckMaskEvent(c.dpy, mask, event) != 0) return;
+        if (wTakeEventOf(mask, c.None, event) != 0) return;
         _ = arrives(mask, true);
         W_CheckTimerHandlers();
     }
@@ -56,8 +56,9 @@ fn arrives(mask: ?c_long, wait: bool) bool {
 }
 
 /// For the main loop, which looks after the rest itself.
-pub fn next(event: *c.XEvent) void {
-    _ = c.XNextEvent(c.dpy, event);
+pub fn next(event: *c.WEvent) void {
+    _ = c.XNextEvent(c.dpy, &event.x11);
+    describe(event);
 }
 
 pub fn waitForInput(wait: bool) bool {
@@ -65,21 +66,92 @@ pub fn waitForInput(wait: bool) bool {
 }
 
 /// The oldest one of this type for this window, or for any if it is None. Does
-/// not wait.
-pub export fn wTakeEvent(kind: c_int, window: c.Window, event: *c.XEvent) c.Bool {
-    if (window == c.None) return c.XCheckTypedEvent(c.dpy, kind, event);
-    return c.XCheckTypedWindowEvent(c.dpy, window, kind, event);
+/// not wait. The event stays as it is if there is none.
+pub export fn wTakeEvent(kind: c_int, window: c.Window, event: *c.WEvent) c.Bool {
+    var found: c.XEvent = undefined;
+    if (!take(kind, window, &found)) return c.False;
+    event.x11 = found;
+    describe(event);
+    return c.True;
 }
 
 /// The same with a mask.
-pub export fn wTakeEventOf(mask: c_long, window: c.Window, event: *c.XEvent) c.Bool {
-    if (window == c.None) return c.XCheckMaskEvent(c.dpy, mask, event);
-    return c.XCheckWindowEvent(c.dpy, window, mask, event);
+pub export fn wTakeEventOf(mask: c_long, window: c.Window, event: *c.WEvent) c.Bool {
+    var found: c.XEvent = undefined;
+    const taken = if (window == c.None) c.XCheckMaskEvent(c.dpy, mask, &found) else c.XCheckWindowEvent(c.dpy, window, mask, &found);
+    if (taken == 0) return c.False;
+    event.x11 = found;
+    describe(event);
+    return c.True;
+}
+
+/// Like wTakeEvent(), for those that only X has.
+pub fn take(kind: c_int, window: c.Window, event: *c.XEvent) bool {
+    if (window == c.None) return c.XCheckTypedEvent(c.dpy, kind, event) != 0;
+    return c.XCheckTypedWindowEvent(c.dpy, window, kind, event) != 0;
+}
+
+/// Fills in what everybody can use.
+pub fn describe(event: *c.WEvent) void {
+    const source = &event.x11;
+    const x11 = source.*;
+    event.* = std.mem.zeroes(c.WEvent);
+    source.* = x11;
+    event.type = x11.type;
+    event.send_event = x11.xany.send_event;
+    event.window = x11.xany.window;
+    switch (x11.type) {
+        c.KeyPress, c.KeyRelease => {
+            place(event, x11.xkey);
+            event.keycode = x11.xkey.keycode;
+        },
+        c.ButtonPress, c.ButtonRelease => {
+            place(event, x11.xbutton);
+            event.button = x11.xbutton.button;
+        },
+        c.MotionNotify => place(event, x11.xmotion),
+        c.EnterNotify, c.LeaveNotify => {
+            place(event, x11.xcrossing);
+            event.mode = x11.xcrossing.mode;
+            event.detail = x11.xcrossing.detail;
+        },
+        c.FocusIn, c.FocusOut => {
+            event.mode = x11.xfocus.mode;
+            event.detail = x11.xfocus.detail;
+        },
+        c.Expose => {
+            event.x = x11.xexpose.x;
+            event.y = x11.xexpose.y;
+            event.count = x11.xexpose.count;
+        },
+        c.ClientMessage => {
+            event.message_type = x11.xclient.message_type;
+            event.format = x11.xclient.format;
+            event.data.l = x11.xclient.data.l;
+        },
+        c.PropertyNotify => event.time = x11.xproperty.time,
+        c.SelectionClear => event.time = x11.xselectionclear.time,
+        c.SelectionRequest => event.time = x11.xselectionrequest.time,
+        c.SelectionNotify => event.time = x11.xselection.time,
+        else => {},
+    }
+}
+
+/// Of the pointer.
+fn place(event: *c.WEvent, x11: anytype) void {
+    event.root = x11.root;
+    event.subwindow = x11.subwindow;
+    event.time = x11.time;
+    event.x = x11.x;
+    event.y = x11.y;
+    event.x_root = x11.x_root;
+    event.y_root = x11.y_root;
+    event.state = x11.state;
 }
 
 /// The same as wTakeEvent, but waits for so many milliseconds. Nothing else
 /// happens meanwhile.
-export fn wTakeEventWithin(milliseconds: c_int, kind: c_int, window: c.Window, event: *c.XEvent) c.Bool {
+export fn wTakeEventWithin(milliseconds: c_int, kind: c_int, window: c.Window, event: *c.WEvent) c.Bool {
     const end = now() + milliseconds;
     while (wTakeEvent(kind, window, event) == 0) {
         const left = end - now();
@@ -96,20 +168,26 @@ fn now() i64 {
     return time.sec * 1000 + @divTrunc(time.nsec, 1_000_000);
 }
 
-/// It is the next one then.
-pub export fn wPutBackEvent(event: *c.XEvent) void {
+/// It is the next one then. The count of an expose event may be another one.
+export fn wPutBackEvent(event: *const c.WEvent) void {
+    var x11 = event.x11;
+    if (x11.type == c.Expose) x11.xexpose.count = event.count;
+    putBack(&x11);
+}
+
+pub fn putBack(event: *c.XEvent) void {
     _ = c.XPutBackEvent(c.dpy, event);
 }
 
 /// Lets everybody know whom it is for. May be called while another one is handled,
 /// and may change it.
-pub export fn wHandleEvent(event: *c.XEvent) void {
+pub export fn wHandleEvent(event: *c.WEvent) void {
     if (event.type == c.MappingNotify) {
-        _ = c.XRefreshKeyboardMapping(&event.xmapping);
+        _ = c.XRefreshKeyboardMapping(&event.x11.xmapping);
         return;
     }
     // Input methods want some of the keys
-    if (c.XFilterEvent(event, c.None) != 0) return;
+    if (c.XFilterEvent(&event.x11, c.None) != 0) return;
     dispatch(event);
 }
 
@@ -118,7 +196,7 @@ export fn wHandlePendingEvents() void {
     _ = c.XSync(c.dpy, c.False);
     var count = wPendingEvents();
     while (count > 0 and wPendingEvents() != 0) : (count -= 1) {
-        var event: c.XEvent = undefined;
+        var event: c.WEvent = undefined;
         wNextEvent(&event);
         wHandleEvent(&event);
     }
@@ -152,9 +230,10 @@ pub fn announce(root: c.Window, kind: c.Atom, data: [5]c_long) void {
 }
 
 /// For a message that has come to a window of ours, but is for this one.
-export fn wPassMessageOn(event: *c.XEvent, window: c.Window) void {
-    event.xclient.window = window;
-    _ = c.XSendEvent(c.dpy, window, c.False, c.NoEventMask, event);
+export fn wPassMessageOn(event: *const c.WEvent, window: c.Window) void {
+    var x11 = event.x11;
+    x11.xclient.window = window;
+    _ = c.XSendEvent(c.dpy, window, c.False, c.NoEventMask, &x11);
 }
 
 /// The data has to be in the property already. None means that there is none.

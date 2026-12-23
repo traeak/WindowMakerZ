@@ -532,13 +532,13 @@ const Inspector = struct {
         }
         inspector.explanation.setLabel(paint.textOf(tr("Click in the window you wish to inspect.")));
         inspector.dialog.update();
-        var event: c.XEvent = undefined;
+        var event: c.WEvent = undefined;
         c.wWaitForEvent(c.ButtonPressMask, &event);
         c.wUngrabPointer();
         // It can have gone away in the meantime
         if (inspector.closed) return;
 
-        const chosen: ?*c.WWindow = c.wWindowFor(event.xbutton.subwindow);
+        const chosen: ?*c.WWindow = c.wWindowFor(event.subwindow);
         if (chosen) |other| if (!other.flags.internal_window and other != window and !other.flags.inspector_open) {
             const managed = inspector.dialog.managed.?;
             open(other, .{ managed.frame_x, managed.frame_y }, .specification) catch common.oom();

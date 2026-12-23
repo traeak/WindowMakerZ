@@ -2,6 +2,7 @@
 
 const common = @import("../common.zig");
 const c = common.c;
+const events = @import("events.zig");
 const cast = common.cast;
 
 const enabled = @hasDecl(c, "NORMAL_ICON_KABOOM");
@@ -59,8 +60,8 @@ export fn wExplode(core: *const c.WCoreWindow, x: c_int, y: c_int) void {
     var left = pieces.len;
     while (left > 0) {
         var event: c.XEvent = undefined;
-        if (c.wTakeEvent(c.ButtonPress, c.None, &event) != 0) {
-            c.wPutBackEvent(&event);
+        if (events.take(c.ButtonPress, c.None, &event)) {
+            events.putBack(&event);
             _ = c.XClearWindow(c.dpy, root);
             break;
         }

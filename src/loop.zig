@@ -287,9 +287,9 @@ fn rereadConfiguration() void {
 
 /// For what waits while the window manager keeps working. The configuration is
 /// not read again there: menus that are still in use could disappear.
-pub fn nextEvent() c.XEvent {
+pub fn nextEvent() c.WEvent {
     leaveIfAsked();
-    var event: c.XEvent = undefined;
+    var event: c.WEvent = undefined;
     events.wNextEvent(&event);
     leaveIfAsked();
     return event;
@@ -310,7 +310,7 @@ export fn EventLoop() noreturn {
             _ = events.waitForInput(true);
             continue;
         }
-        var event: c.XEvent = undefined;
+        var event: c.WEvent = undefined;
         events.next(&event);
         events.wHandleEvent(&event);
     }

@@ -150,7 +150,7 @@ export fn wSendMenuMessage(window: c.Window, what: c_int, tag: c_int) void {
 }
 
 /// What the program asks for a window that we do not manage.
-export fn wConfigureUnmanaged(request: *const c.XConfigureRequestEvent) void {
+export fn wConfigureUnmanaged(request: *const c.WConfigureRequest) void {
     var changes: c.XWindowChanges = .{
         .x = request.x,
         .y = request.y,
