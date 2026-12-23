@@ -33,14 +33,15 @@ const everything = std.math.maxInt(c_int) / 4;
 
 /// What we want to know about every new window.
 const names_of_new_windows = [_][*:0]const u8{
-    "WM_STATE",                     "WM_NAME",               "WM_ICON_NAME",           "WM_CLASS",
-    "WM_HINTS",                     "WM_NORMAL_HINTS",       "WM_PROTOCOLS",           "WM_TRANSIENT_FOR",
-    "WM_CLIENT_LEADER",             "WM_COLORMAP_WINDOWS",   "WM_COMMAND",             "_NET_WM_NAME",
-    "_NET_WM_ICON_NAME",            "_NET_WM_PID",           "_NET_WM_DESKTOP",        "_NET_WM_STATE",
-    "_NET_WM_WINDOW_TYPE",          "_NET_WM_STRUT",         "_NET_WM_STRUT_PARTIAL",  "_NET_WM_HANDLED_ICONS",
-    "_NET_WM_ICON",                 "_NET_WM_ICON_GEOMETRY", "_NET_WM_WINDOW_OPACITY", "_MOTIF_WM_HINTS",
-    "_GNUSTEP_WM_ATTR",             "_WINDOWMAKER_STATE",    "_WINDOWMAKER_MARK_KEY",  "_WINDOWMAKER_MENU",
-    "_GTK_APPLICATION_OBJECT_PATH",
+    "WM_STATE",              "WM_NAME",               "WM_CLASS",
+    "WM_HINTS",              "WM_NORMAL_HINTS",       "WM_PROTOCOLS",
+    "WM_TRANSIENT_FOR",      "WM_CLIENT_LEADER",      "WM_COLORMAP_WINDOWS",
+    "WM_COMMAND",            "_NET_WM_NAME",          "_NET_WM_PID",
+    "_NET_WM_DESKTOP",       "_NET_WM_STATE",         "_NET_WM_WINDOW_TYPE",
+    "_NET_WM_STRUT",         "_NET_WM_STRUT_PARTIAL", "_NET_WM_HANDLED_ICONS",
+    "_NET_WM_ICON",          "_NET_WM_ICON_GEOMETRY", "_NET_WM_WINDOW_OPACITY",
+    "_MOTIF_WM_HINTS",       "_GNUSTEP_WM_ATTR",      "_WINDOWMAKER_STATE",
+    "_WINDOWMAKER_MARK_KEY", "_WINDOWMAKER_MENU",
 };
 
 /// The properties of one window, asked for all at once. Xlib can only ask for one and
@@ -79,14 +80,24 @@ const Batch = struct {
 
 var batch: ?Batch = null;
 
+/// Xlib forgets some of them again, and would ask the server at every window.
+var atoms_of_new_windows: ?[names_of_new_windows.len]c.Atom = null;
+
+fn atomsOfNewWindows() [names_of_new_windows.len]c.Atom {
+    if (atoms_of_new_windows == null) {
+        var atoms: [names_of_new_windows.len]c.Atom = undefined;
+        wAtoms(&names_of_new_windows, names_of_new_windows.len, &atoms);
+        atoms_of_new_windows = atoms;
+    }
+    return atoms_of_new_windows.?;
+}
+
 /// Ask for all that we want to know about a new window. Nobody else may change it until
 /// wForgetProperties(), so the server has to be grabbed.
 export fn wAskForProperties(window: c.Window) void {
     wForgetProperties();
-    batch = .{ .window = window, .names = undefined, .questions = undefined };
+    batch = .{ .window = window, .names = atomsOfNewWindows(), .questions = undefined };
     const new = &batch.?;
-    // Xlib remembers them, so only the first time takes a question to the server
-    wAtoms(&names_of_new_windows, names_of_new_windows.len, &new.names);
     const connection = c.XGetXCBConnection(c.dpy);
     for (new.names, &new.questions) |name, *question| {
         question.* = c.xcb_get_property(connection, 0, @intCast(window), @intCast(name), c.XCB_ATOM_ANY, 0, everything);
