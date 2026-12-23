@@ -9,6 +9,7 @@ const fonts = @import("fonts.zig");
 const inputmethod = @import("inputmethod.zig");
 const loop = @import("loop.zig");
 const present = @import("present.zig");
+const balloonpaint = @import("balloonpaint.zig");
 const render = @import("render");
 const ui = @import("ui");
 
@@ -43,7 +44,8 @@ pub const Scale = struct {
 /// Of the managed window.
 const outer_events = c.KeyPressMask | c.FocusChangeMask;
 
-const events = c.ButtonPressMask | c.ButtonReleaseMask | c.PointerMotionMask;
+const events = c.ButtonPressMask | c.ButtonReleaseMask | c.PointerMotionMask |
+    c.EnterWindowMask | c.LeaveWindowMask;
 
 pub const DialogWindow = struct {
     /// None if there is no window manager.
@@ -56,6 +58,10 @@ pub const DialogWindow = struct {
     outer: c.Window = c.None,
     picture: ?present.Picture = null,
     managed: ?*c.WWindow = null,
+    /// The window that it is about.
+    owner: c.Window = c.None,
+    /// Whether it gets the keys as soon as it is visible.
+    takes_focus: bool = true,
     /// The list of a pop-up button.
     menu: ?present.Picture = null,
     input: inputmethod.Context = .{},
@@ -64,6 +70,11 @@ pub const DialogWindow = struct {
     tick_timer: c.WMHandlerID = null,
     tick_delay: c_int = 0,
     pointer: Pointer = .normal,
+    /// The widget with the hint that is visible, or will be after the timer.
+    hint: ?*ui.Widget = null,
+    hint_timer: c.WMHandlerID = null,
+    hint_window: c.Window = c.None,
+    last_hint: c.Time = 0,
     last_press: struct { time: c.Time = 0, x: i32 = 0, y: i32 = 0, clicks: u32 = 0 } = .{},
 
     /// What the button for it in the title bar does.
@@ -126,15 +137,16 @@ pub const DialogWindow = struct {
         dialog.outer = c.XCreateSimpleWindow(c.dpy, screen.root_win, 0, 0, @intCast(w), @intCast(h), 0, 0, 0);
         _ = c.XReparentWindow(c.dpy, dialog.window, dialog.outer, 0, 0);
         _ = c.XMapWindow(c.dpy, dialog.window);
-        if (dialog.panel.focus != null) dialog.input = .init(dialog.outer);
+        if (dialog.panel.hasFields()) dialog.input = .init(dialog.outer);
+        if (dialog.owner != c.None) _ = c.XSetTransientForHint(c.dpy, dialog.outer, dialog.owner);
 
-        const managed = c.wManageInternalWindow(screen, dialog.outer, c.None, title, x, y, w, h);
+        const managed = c.wManageInternalWindow(screen, dialog.outer, dialog.owner, title, x, y, w, h);
         dialog.managed = managed;
         // Selected whenever the window is mapped
         managed.*.event_mask = outer_events | dialog.input.events();
         c.wWindowMap(managed);
         // It could not have the focus before
-        c.wSetFocusTo(screen, managed);
+        if (dialog.takes_focus) c.wSetFocusTo(screen, managed);
     }
 
     fn create(dialog: *DialogWindow, x: i32, y: i32, more_events: c_long) void {
@@ -180,6 +192,7 @@ pub const DialogWindow = struct {
         _ = windows.swapRemove(index);
         dialog.stopBlinking();
         dialog.setTick(null);
+        dialog.setHint(null, 0);
         dialog.input.deinit();
         closeMenu(dialog);
         if (dialog.managed) |managed| c.wUnmanageWindow(managed, c.False, c.False);
@@ -233,10 +246,21 @@ pub const DialogWindow = struct {
     }
 
     fn handle(dialog: *DialogWindow, event: ui.Event) void {
-        dialog.busy += 1;
+        dialog.hold();
+        defer dialog.letGo();
         dialog.panel.handle(event) catch common.oom();
         dialog.update();
         dialog.setTick(dialog.panel.delay());
+        // A field may have appeared
+        if (dialog.panel.has_keys and dialog.window != c.None and dialog.blink_timer == null) dialog.startBlinking();
+    }
+
+    /// It is not destroyed before `letGo`, which has to follow.
+    pub fn hold(dialog: *DialogWindow) void {
+        dialog.busy += 1;
+    }
+
+    pub fn letGo(dialog: *DialogWindow) void {
         dialog.busy -= 1;
         if (dialog.busy > 0) return;
         const destroy = dialog.destroyer orelse return;
@@ -267,6 +291,48 @@ pub const DialogWindow = struct {
         const dialog: *DialogWindow = @ptrCast(@alignCast(data));
         dialog.tick_timer = null;
         dialog.handle(.tick);
+    }
+
+    // Hints
+
+    const hint_delay = 500;
+    /// So soon after another one there is no delay.
+    const hint_pause = 150;
+
+    fn setHint(dialog: *DialogWindow, hint: ?*ui.Widget, time: c.Time) void {
+        if (dialog.hint == hint) return;
+        dialog.hint = hint;
+        if (dialog.hint_timer != null) c.WMDeleteTimerHandler(dialog.hint_timer);
+        dialog.hint_timer = null;
+        if (dialog.hint_window != c.None) {
+            _ = c.XDestroyWindow(c.dpy, dialog.hint_window);
+            dialog.hint_window = c.None;
+            dialog.last_hint = time;
+        }
+        if (hint == null or dialog.screen == null or c.wPreferences.help_balloon == 0) return;
+        if (dialog.last_hint != 0 and time -% dialog.last_hint <= hint_pause)
+            dialog.showHint()
+        else
+            dialog.hint_timer = c.WMAddTimerHandler(hint_delay, waitedForHint, dialog);
+    }
+
+    fn waitedForHint(data: ?*anyopaque) callconv(.c) void {
+        const dialog: *DialogWindow = @ptrCast(@alignCast(data));
+        dialog.hint_timer = null;
+        dialog.showHint();
+    }
+
+    fn showHint(dialog: *DialogWindow) void {
+        const hint = dialog.hint.?;
+        var place = hint.place;
+        var x: c_int = 0;
+        var y: c_int = 0;
+        var child: c.Window = c.None;
+        _ = c.XTranslateCoordinates(c.dpy, dialog.window, c.XRootWindow(c.dpy, dialog.context.screen_number), 0, 0, &x, &y, &child);
+        place.x += x;
+        place.y += y;
+        dialog.hint_window = present.createWindow(dialog.context, "hint", .{ .x = x, .y = y, .w = 1, .h = 1 }, 0);
+        balloonpaint.showBubble(dialog.screen.?, dialog.hint_window, place, fonts.system(.normal, 0), hint.hint);
     }
 
     /// Shows what has changed.
@@ -319,6 +385,7 @@ pub const DialogWindow = struct {
                     .text => .text,
                 };
                 if (pointer != dialog.pointer) dialog.setPointer(pointer);
+                if (dialog.panel.held == null) dialog.setHint(dialog.panel.hintAt(point), event.xmotion.time);
                 dialog.handle(.{ .motion = point });
             },
             else => unreachable,
@@ -512,6 +579,11 @@ export fn wDialogHandleEvent(event: *const c.XEvent) c.Bool {
     if (dialog.outer == event.xany.window and event.type != c.FocusIn and event.type != c.FocusOut) return c.False;
     switch (event.type) {
         c.ButtonPress, c.ButtonRelease, c.MotionNotify => if (!dialog.waits()) dialog.handlePointer(event),
+        c.EnterNotify => if (!dialog.waits()) {
+            const crossing = event.xcrossing;
+            dialog.setHint(dialog.panel.hintAt(.{ .x = crossing.x, .y = crossing.y }), crossing.time);
+        },
+        c.LeaveNotify => dialog.setHint(null, event.xcrossing.time),
         c.FocusIn, c.FocusOut => {
             dialog.handleFocus(event.type == c.FocusIn);
             return c.False;

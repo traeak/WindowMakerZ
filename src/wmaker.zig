@@ -12,6 +12,7 @@ comptime {
     _ = @import("docksettings.zig");
     _ = @import("framepaint.zig");
     _ = @import("iconchooser.zig");
+    _ = @import("inspector.zig");
     _ = @import("iconpaint.zig");
     _ = @import("loop.zig");
     _ = @import("menupaint.zig");

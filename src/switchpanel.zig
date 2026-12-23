@@ -202,15 +202,10 @@ fn focusOf(window: *c.WWindow) Focus {
     const screen = window.screen_ptr;
     if (!all_workspaces and window.frame.*.workspace != screen.*.current_workspace) return .never;
     if (c.wPreferences.cycle_active_head_only != 0 and c.wGetHeadForWindow(window) != c.wGetHeadForPointerLocation(screen)) return .never;
-    if (hasAttribute(window, "no_focusable")) return .never;
+    if (common.hasAttribute(window, "no_focusable")) return .never;
     const flags = window.flags;
     if (flags.mapped) return .possible;
     return if (flags.shaded or flags.miniaturized or flags.hidden or all_workspaces) .hidden else .never;
-}
-
-/// WFLAGP()
-fn hasAttribute(window: *const c.WWindow, comptime name: []const u8) bool {
-    return if (@field(window.defined_user_flags, name)) @field(window.user_flags, name) else @field(window.client_flags, name);
 }
 
 fn sameClass(a: *const c.WWindow, b: ?*const c.WWindow) bool {
@@ -227,7 +222,7 @@ fn listWindows(screen: *c.WScreen, include_unmapped: bool, class_only: bool) []E
         if (focusOf(window) == .never) continue;
         if (!window.flags.mapped and !window.flags.shaded and !include_unmapped) continue;
         if (class_only and !sameClass(window, screen.focused_window)) continue;
-        if (hasAttribute(window, "skip_switchpanel")) continue;
+        if (common.hasAttribute(window, "skip_switchpanel")) continue;
         list.append(gpa, .{ .window = window }) catch common.oom();
     }
     return list.toOwnedSlice(gpa) catch common.oom();
@@ -237,7 +232,7 @@ fn listWindows(screen: *c.WScreen, include_unmapped: bool, class_only: bool) []E
 /// its addons. That of the application follows, then the configured one.
 fn iconOf(screen: *c.WScreen, window: *c.WWindow, size: i32, tile_size: i32) ?*c.RImage {
     const image = own: {
-        if (!hasAttribute(window, "always_user_icon")) {
+        if (!common.hasAttribute(window, "always_user_icon")) {
             if (window.net_icon_image != null) break :own c.RRetainImage(window.net_icon_image);
             const application: ?*c.WApplication = c.wApplicationOf(window.main_window);
             if (application) |app| if (app.app_icon != null) {

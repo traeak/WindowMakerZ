@@ -531,7 +531,6 @@ const wmaker_sources = [_][]const u8{
     "wdefaults.c",
     "window.c",
     "winmenu.c",
-    "winspector.c",
     "wmspec.c",
     "workspace.c",
     "xdnd.c",

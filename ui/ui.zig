@@ -101,8 +101,16 @@ pub const Widget = struct {
     enabled: bool = true,
     action: ?Action = null,
     key_filter: ?KeyFilter = null,
+    /// Only visible while the panel shows this page.
+    page: ?usize = null,
+    /// What the host shows when the mouse rests on it. It has to stay valid.
+    hint: []const u8 = "",
 
     const Kind = union(enum) { label: Label, button: Button, line: Relief, bar: render.Color, frame: Frame, field: Field, popup: PopUp, list: List };
+
+    pub fn isVisible(widget: *const Widget) bool {
+        return widget.page == null or widget.page == widget.panel.page;
+    }
 
     pub fn setEnabled(widget: *Widget, enabled: bool) void {
         widget.enabled = enabled;
@@ -112,6 +120,17 @@ pub const Widget = struct {
     /// For buttons.
     pub fn isSelected(widget: *const Widget) bool {
         return widget.kind.button.selected;
+    }
+
+    pub fn setSelected(widget: *Widget, selected: bool) void {
+        widget.kind.button.selected = selected;
+        widget.paint();
+    }
+
+    /// For labels. It has to stay valid.
+    pub fn setLabel(widget: *Widget, new: []const u8) void {
+        widget.kind.label.text = new;
+        widget.paint();
     }
 
     /// For fields. Valid until it changes.
@@ -167,6 +186,7 @@ pub const Widget = struct {
 
     /// Has to be called after its properties have been changed.
     pub fn paint(widget: *Widget) void {
+        if (!widget.isVisible()) return;
         const canvas = Canvas.init(widget.panel.image).clipped(widget.place);
         canvas.fill(widget.place, colors.gray);
         switch (widget.kind) {
@@ -233,13 +253,15 @@ pub const Frame = struct {
 };
 
 pub const Button = struct {
-    kind: enum { command, @"switch" } = .command,
+    /// Only one of the radio buttons on a page is selected.
+    kind: enum { command, @"switch", radio } = .command,
     text: []const u8,
     font: *Font,
     /// At the right, for commands. The second one is there while it is pushed.
     picture: ?[2]*const Picture = null,
     selected: bool = false,
     pushed: bool = false,
+    was_selected: bool = false,
 
     fn paint(button: Button, canvas: Canvas, r: Rect, enabled: bool) void {
         var text: draw.Text = .{
@@ -265,8 +287,12 @@ pub const Button = struct {
                 text.draw(canvas, place);
                 draw.drawRelief(canvas, r, if (button.pushed) .pushed else .raised);
             },
-            .@"switch" => {
-                const picture = if (button.selected) &pictures.switch_on else &pictures.switch_off;
+            .@"switch", .radio => {
+                const both: [2]*const Picture = if (button.kind == .radio)
+                    .{ &pictures.radio_off, &pictures.radio_on }
+                else
+                    .{ &pictures.switch_off, &pictures.switch_on };
+                const picture = both[@intFromBool(button.selected)];
                 picture.draw(canvas, r.x, r.y + @divTrunc(r.h - picture.height(), 2));
                 var place = inside(r, false);
                 place.x += picture.width() + 5;
@@ -302,6 +328,10 @@ pub const Panel = struct {
     key_filter: ?PanelKeyFilter = null,
     /// The mouse is above it.
     hovered: ?*Widget = null,
+    /// The one that is visible.
+    page: usize = 0,
+    /// Where new widgets go, null is for all pages.
+    adding_to: ?usize = null,
 
     const empty: Rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 };
 
@@ -326,7 +356,7 @@ pub const Panel = struct {
 
     fn add(panel: *Panel, place: Rect, kind: Widget.Kind) error{OutOfMemory}!*Widget {
         const widget = try panel.arena.allocator().create(Widget);
-        widget.* = .{ .panel = panel, .place = place, .kind = kind };
+        widget.* = .{ .panel = panel, .place = place, .kind = kind, .page = panel.adding_to };
         try panel.widgets.append(panel.arena.allocator(), widget);
         widget.paint();
         return widget;
@@ -379,8 +409,40 @@ pub const Panel = struct {
     pub fn addField(panel: *Panel, place: Rect, font: *Font, text: []const u8, editable: bool) error{OutOfMemory}!*Widget {
         const widget = try panel.add(place, .{ .field = .{ .font = font, .editable = editable } });
         try widget.setText(text);
-        if (panel.focus == null and editable) panel.setFocus(widget);
+        if (panel.focus == null and editable and widget.isVisible()) panel.setFocus(widget);
         return widget;
+    }
+
+    pub fn showPage(panel: *Panel, page: usize) void {
+        if (panel.page == page) return;
+        const canvas: Canvas = .init(panel.image);
+        for (panel.widgets.items) |widget| if (widget.page != null and widget.isVisible()) {
+            canvas.fill(widget.place, colors.gray);
+            panel.damage(widget.place);
+        };
+        panel.page = page;
+        panel.hovered = null;
+        if (panel.focus) |widget| if (!widget.isVisible()) {
+            panel.focus = null;
+            panel.updateFocus(widget);
+        };
+        for (panel.widgets.items) |widget| {
+            if (widget.page != null) widget.paint();
+            if (panel.focus == null and widget.isVisible() and widget.kind == .field and widget.kind.field.editable) panel.setFocus(widget);
+        }
+    }
+
+    pub fn hasFields(panel: *const Panel) bool {
+        for (panel.widgets.items) |widget| if (widget.kind == .field and widget.kind.field.editable) return true;
+        return false;
+    }
+
+    /// The widget there, or else the frame around, if it has a hint.
+    pub fn hintAt(panel: *const Panel, point: Event.Point) ?*Widget {
+        const found = panel.at(point) orelse for (panel.widgets.items) |widget| {
+            if (widget.kind == .frame and widget.isVisible() and widget.place.contains(point.x, point.y)) break widget;
+        } else return null;
+        return if (found.hint.len > 0) found else null;
     }
 
     pub fn setFocus(panel: *Panel, widget: *Widget) void {
@@ -399,7 +461,7 @@ pub const Panel = struct {
             i = if (backwards) (i + widgets.len - 1) % widgets.len else (i + 1) % widgets.len;
             const widget = widgets[i];
             if (widget == focus) return;
-            if (widget.kind == .field and widget.kind.field.editable) return panel.setFocus(widget);
+            if (widget.isVisible() and widget.kind == .field and widget.kind.field.editable) return panel.setFocus(widget);
         }
     }
 
@@ -455,7 +517,7 @@ pub const Panel = struct {
 
     fn at(panel: *const Panel, point: Event.Point) ?*Widget {
         for (panel.widgets.items) |widget| {
-            if (widget.kind != .frame and widget.place.contains(point.x, point.y)) return widget;
+            if (widget.kind != .frame and widget.isVisible() and widget.place.contains(point.x, point.y)) return widget;
         }
         return null;
     }
@@ -520,6 +582,10 @@ pub const Panel = struct {
                         if (!button.pushed) return;
                         button.pushed = false;
                         widget.paint();
+                        if (button.kind == .radio) for (panel.widgets.items) |other| {
+                            if (other == widget or other.page != widget.page) continue;
+                            if (other.kind == .button and other.kind.button.kind == .radio) other.setSelected(false);
+                        };
                     },
                     .popup => |popup| {
                         const menu = panel.menu orelse return;
@@ -624,7 +690,16 @@ pub const Panel = struct {
         if (button.pushed == pushed) return;
         button.pushed = pushed;
         // It shows at once what a click does
-        if (button.kind == .@"switch") button.selected = !button.selected;
+        switch (button.kind) {
+            .command => {},
+            .@"switch" => button.selected = !button.selected,
+            .radio => if (pushed) {
+                button.was_selected = button.selected;
+                button.selected = true;
+            } else {
+                button.selected = button.was_selected;
+            },
+        }
         widget.paint();
     }
 };
@@ -806,6 +881,46 @@ test "fields" {
     second.key_filter = .{ .context = &board, .call = Pasteboard.noTab };
     try panel.handle(.{ .key = .{ .symbol = .tab, .text = "\t" } });
     try testing.expectEqual(3, second.text().len);
+}
+
+test "pages and radio buttons" {
+    const font = try Font.open("sans serif:pixelsize=12");
+    defer font.close();
+    var panel: Panel = undefined;
+    try panel.init(200, 100);
+    defer panel.deinit();
+    const place: Rect = .{ .x = 10, .y = 10, .w = 80, .h = 20 };
+    const lower: Rect = .{ .x = 10, .y = 40, .w = 80, .h = 20 };
+    panel.adding_to = 0;
+    const a = try panel.addButton(place, .{ .kind = .radio, .text = "a", .font = font, .selected = true }, null);
+    const b = try panel.addButton(lower, .{ .kind = .radio, .text = "b", .font = font }, null);
+    panel.adding_to = 1;
+    const frame = try panel.addFrame(.{ .x = 0, .y = 0, .w = 150, .h = 90 }, "frame", font);
+    frame.hint = "frame";
+    const field = try panel.addField(place, font, "", true);
+    try panel.handle(.{ .focus = true });
+
+    // Not when the mouse goes away while it holds the button
+    try panel.handle(.{ .press = .{ .x = 20, .y = 50 } });
+    try testing.expect(b.isSelected());
+    try panel.handle(.{ .motion = .{ .x = 190, .y = 90 } });
+    try panel.handle(.{ .release = .{ .x = 190, .y = 90 } });
+    try testing.expect(a.isSelected() and !b.isSelected());
+    for (0..2) |_| {
+        try panel.handle(.{ .press = .{ .x = 20, .y = 50 } });
+        try panel.handle(.{ .release = .{ .x = 20, .y = 50 } });
+        try testing.expect(!a.isSelected() and b.isSelected());
+    }
+
+    try testing.expectEqual(null, panel.focus);
+    try testing.expectEqual(null, panel.hintAt(.{ .x = 120, .y = 50 }));
+    panel.showPage(1);
+    try testing.expect(field.kind.field.focused);
+    try testing.expectEqual(frame, panel.hintAt(.{ .x = 120, .y = 50 }));
+    try testing.expectEqual(null, panel.hintAt(.{ .x = 20, .y = 20 }));
+    panel.showPage(0);
+    try testing.expectEqual(null, panel.focus);
+    try testing.expect(!field.kind.field.focused);
 }
 
 test {

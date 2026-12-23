@@ -31,6 +31,7 @@ void wUnhideInspectorForWindow(WWindow *wwin);
 
 void wDestroyInspectorPanels(void);
 
+/* NULL if there is none */
 WWindow *wGetWindowOfInspectorForWindow(WWindow *wwin);
 
 void wCloseInspectorForWindow(WWindow *wwin);

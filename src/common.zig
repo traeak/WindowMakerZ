@@ -37,6 +37,11 @@ pub fn fatal(src: std.builtin.SourceLocation, format: [*:0]const u8, args: anyty
     send(src, c.WMESSAGE_TYPE_FATAL, format, args);
 }
 
+/// Like WFLAGP(): what the user wants matters more than what the program wants.
+pub fn hasAttribute(window: *const c.WWindow, comptime name: []const u8) bool {
+    return if (@field(window.defined_user_flags, name)) @field(window.user_flags, name) else @field(window.client_flags, name);
+}
+
 fn send(src: std.builtin.SourceLocation, kind: c_int, format: [*:0]const u8, args: anytype) void {
     @call(.auto, c.__wmessage, .{ src.fn_name.ptr, src.file.ptr, cast(c_int, src.line), kind, format } ++ args);
 }

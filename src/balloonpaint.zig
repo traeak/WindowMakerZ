@@ -15,8 +15,11 @@ const Image = render.Image;
 
 /// Next to an object at that place.
 export fn wBalloonShowText(screen: *c.WScreen, window: c.Window, x: c_int, y: c_int, w: c_int, h: c_int, string: [*c]const u8) void {
-    const show = if (@hasDecl(c, "SHAPED_BALLOON")) showBubble else showBox;
-    show(screen, window, .{ .x = x, .y = y, .w = w, .h = h }, paint.textOf(string));
+    const object: render.Rect = .{ .x = x, .y = y, .w = w, .h = h };
+    if (@hasDecl(c, "SHAPED_BALLOON"))
+        showBubble(screen, window, object, fonts.get(screen.info_text_font), paint.textOf(string))
+    else
+        showBox(screen, window, object, paint.textOf(string));
 }
 
 /// The lines, without an empty one at the end.
@@ -47,8 +50,7 @@ fn drawText(canvas: Canvas, font: *Font, x: i32, y: i32, string: []const u8, col
 /// How far the tip of the bubble sticks out.
 const tip = 12;
 
-fn showBubble(screen: *c.WScreen, window: c.Window, object: render.Rect, string: []const u8) void {
-    const font = fonts.get(screen.info_text_font);
+pub fn showBubble(screen: *c.WScreen, window: c.Window, object: render.Rect, font: *Font, string: []const u8) void {
     const text_w, const text_h = sizeOf(font, string);
     const h = @max(16, text_h + 4);
     const w = @max(h, text_w + 16);
