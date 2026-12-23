@@ -436,7 +436,7 @@ static void handleDestroyNotify(XEvent * event)
 			if (fPtr->retainCount > 0) {
 				fPtr->retainCount--;
 				if (fPtr->retainCount == 0 && fPtr->leader != None) {
-					XDestroyWindow(dpy, fPtr->leader);
+					wDestroyFakeLeader(fPtr->leader);
 					fPtr->leader = None;
 					XFlush(dpy);
 				}
@@ -725,15 +725,11 @@ static void handlePropertyNotify(XEvent * event)
 {
 	WWindow *wwin;
 	WApplication *wapp;
-	Window jr;
-	int ji;
-	unsigned int ju;
 
 	wwin = wWindowFor(event->xproperty.window);
 	if (wwin) {
-		if (!XGetGeometry(dpy, wwin->client_win, &jr, &ji, &ji, &ju, &ju, &ju, &ju)) {
+		if (!wWindowExists(wwin->client_win))
 			return;
-		}
 		wClientCheckProperty(wwin, &event->xproperty);
 	}
 	wapp = wApplicationOf(event->xproperty.window);

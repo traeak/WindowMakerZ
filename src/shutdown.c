@@ -131,7 +131,7 @@ static void restoreWindows(WMBag * bag, WMBagIterator iter)
 			wwin = core->descriptor.parent;
 			window = wwin->client_win;
 			wUnmanageWindow(wwin, !wwin->flags.internal_window, False);
-			XMapWindow(dpy, window);
+			wMapWindowAgain(window);
 		}
 		core = next;
 	}
@@ -163,7 +163,7 @@ void RestoreDesktop(WScreen * scr)
 	restoreWindows(scr->stacking_list, NULL);
 
 	wUngrabServer();
-	XSetInputFocus(dpy, PointerRoot, RevertToParent, CurrentTime);
+	wFocusPointer();
 	wColormapInstallForWindow(scr, NULL);
 	PropCleanUp(scr->root_win);
 	wNETWMCleanup(scr);

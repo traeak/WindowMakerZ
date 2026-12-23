@@ -46,36 +46,6 @@
 
 
 /*
- *--------------------------------------------------------------------
- * wClientRestore--
- * 	Reparent the window back to the root window.
- *
- *--------------------------------------------------------------------
- */
-void wClientRestore(WWindow * wwin)
-{
-#if 0
-	int gx, gy;
-
-	wClientGetGravityOffsets(wwin, &gx, &gy);
-	/* set the position of the frame on screen */
-	wwin->frame_x -= gx * wwin->screen_ptr->frame_border_width;
-	wwin->frame_y -= gy * wwin->screen_ptr->frame_border_width;
-	/* if gravity is to the south, account for the border sizes */
-	if (gy > 0)
-		wwin->frame_y += (wwin->frame->top_width + wwin->frame->bottom_width);
-#endif
-	XSetWindowBorderWidth(dpy, wwin->client_win, wwin->old_border_width);
-	XReparentWindow(dpy, wwin->client_win, wwin->screen_ptr->root_win, wwin->frame_x, wwin->frame_y);
-
-	/* don't let the window get iconified after restart */
-	/*
-	   if (wwin->flags.shaded)
-	   wClientSetState(wwin, NormalState, None);
-	 */
-}
-
-/*
  *----------------------------------------------------------------------
  * wClientSetState--
  * 	Set the state of the client window to one of the window
@@ -146,53 +116,28 @@ void wClientGetGravityOffsets(WWindow * wwin, int *ofs_x, int *ofs_y)
 
 void wClientConfigure(WWindow * wwin, XConfigureRequestEvent * xcre)
 {
-	XWindowChanges xwc;
 	int nx, ny, nwidth, nheight;
 	int ofs_x, ofs_y;
 
 	/*  printf("configure event: %d %d %d %d\n", xcre->x, xcre->y, xcre->width, xcre->height); */
 
 	if (wwin == NULL) {
-		/*
-		 * configure a window that was not mapped by us
-		 */
-		xwc.x = xcre->x;
-		xwc.y = xcre->y;
-		xwc.width = xcre->width;
-		xwc.height = xcre->height;
-		xwc.border_width = xcre->border_width;
-		xwc.stack_mode = xcre->detail;
-		xwc.sibling = xcre->above;
-		XConfigureWindow(dpy, xcre->window, xcre->value_mask, &xwc);
+		wConfigureUnmanaged(xcre);
 		return;
 	}
-#ifdef USE_XSHAPE
-	if (w_global.xext.shape.supported) {
-		int junk;
-		unsigned int ujunk;
-		int b_shaped;
-
-		XShapeSelectInput(dpy, wwin->client_win, ShapeNotifyMask);
-		XShapeQueryExtents(dpy, wwin->client_win, &b_shaped, &junk, &junk,
-				   &ujunk, &ujunk, &junk, &junk, &junk, &ujunk, &ujunk);
-		wwin->flags.shaped = b_shaped;
-	}
-#endif
+	wwin->flags.shaped = wClientIsShaped(wwin->client_win);
 	if (xcre->value_mask & CWStackMode) {
 		WObjDescriptor *desc;
 		WWindow *sibling;
+		Window above = xcre->above;
 
 		if ((xcre->value_mask & CWSibling) &&
 		    ((desc = wObjectOf(xcre->above)))
 		    && (desc->parent_type == WCLASS_WINDOW)) {
 			sibling = desc->parent;
-			xwc.sibling = sibling->frame->core->window;
-		} else {
-			xwc.sibling = xcre->above;
+			above = sibling->frame->core->window;
 		}
-		xwc.stack_mode = xcre->detail;
-		XConfigureWindow(dpy, wwin->frame->core->window,
-				 xcre->value_mask & (CWSibling | CWStackMode), &xwc);
+		wCoreStack(wwin->frame->core, xcre->value_mask & (CWSibling | CWStackMode), above, xcre->detail);
 		/* fix stacking order */
 		RemakeStackList(wwin->screen_ptr);
 	}
@@ -265,30 +210,6 @@ void wClientConfigure(WWindow * wwin, XConfigureRequestEvent * xcre)
 		wwin->old_geometry.width = nwidth;
 		wwin->old_geometry.height = nheight;
 	}
-}
-
-void wClientSendProtocol(WWindow * wwin, Atom protocol, Time time)
-{
-	XEvent event;
-
-	event.xclient.type = ClientMessage;
-	event.xclient.message_type = w_global.atom.wm.protocols;
-	event.xclient.format = 32;
-	event.xclient.display = dpy;
-	event.xclient.window = wwin->client_win;
-	event.xclient.data.l[0] = protocol;
-	event.xclient.data.l[1] = time;
-	event.xclient.data.l[2] = 0;
-	event.xclient.data.l[3] = 0;
-	XSendEvent(dpy, wwin->client_win, False, NoEventMask, &event);
-	XSync(dpy, False);
-}
-
-void wClientKill(WWindow * wwin)
-{
-	XKillClient(dpy, wwin->client_win);
-
-	XFlush(dpy);
 }
 
 /*
@@ -606,7 +527,7 @@ void wClientCheckProperty(WWindow * wwin, XPropertyEvent * event)
 					}
 
 					if (fPtr->leader != None)
-						XDestroyWindow(dpy, fPtr->leader);
+						wDestroyFakeLeader(fPtr->leader);
 					fPtr->retainCount = 0;
 					fPtr->leader = None;
 					fPtr->origLeader = None;

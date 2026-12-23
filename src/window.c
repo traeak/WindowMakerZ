@@ -200,7 +200,7 @@ void wWindowDestroy(WWindow *wwin)
 	if (wwin->fake_group && wwin->fake_group->retainCount > 0) {
 		wwin->fake_group->retainCount--;
 		if (wwin->fake_group->retainCount == 0 && wwin->fake_group->leader != None) {
-			XDestroyWindow(dpy, wwin->fake_group->leader);
+			wDestroyFakeLeader(wwin->fake_group->leader);
 			wwin->fake_group->leader = None;
 			wwin->fake_group->origLeader = None;
 			XFlush(dpy);
@@ -603,8 +603,7 @@ static void fixLeaderProperties(WWindow *wwin)
 			}
 
 			/* Make sure we get notification when this window is destroyed */
-			if (XGetWindowAttributes(dpy, window, &attr))
-				XSelectInput(dpy, window, attr.your_event_mask | StructureNotifyMask | PropertyChangeMask);
+			wListenToLeader(window);
 		}
 	}
 
@@ -623,7 +622,7 @@ static Window createFakeWindowGroupLeader(WScreen *scr, Window win, char *instan
 	int argc;
 	char **argv;
 
-	leader = XCreateSimpleWindow(dpy, scr->root_win, 10, 10, 10, 10, 0, 0, 0);
+	leader = wCreateFakeLeader(scr);
 	/* set class hint */
 	classHint = XAllocClassHint();
 	classHint->res_name = instance;
@@ -687,7 +686,6 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 	int x, y;
 	unsigned width, height;
 	XWindowAttributes wattribs;
-	XSetWindowAttributes attribs;
 	WWindowState *win_state;
 	WWindow *transientOwner = NULL;
 	int window_level;
@@ -732,18 +730,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 
 	wObjectAdd(window, &wwin->client_descriptor);
 
-#ifdef USE_XSHAPE
-	if (w_global.xext.shape.supported) {
-		int junk;
-		unsigned int ujunk;
-		int b_shaped;
-
-		XShapeSelectInput(dpy, window, ShapeNotifyMask);
-		XShapeQueryExtents(dpy, window, &b_shaped, &junk, &junk, &ujunk,
-				   &ujunk, &junk, &junk, &junk, &ujunk, &ujunk);
-		wwin->flags.shaped = b_shaped;
-	}
-#endif
+	wwin->flags.shaped = wClientIsShaped(window);
 
 	/* Get hints and other information in properties */
 	PropGetWMClass(window, &wwin->wm_class, &wwin->wm_instance);
@@ -752,13 +739,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 	wwin->client_win = window;
 	wwin->screen_ptr = scr;
 	wwin->old_border_width = wattribs.border_width;
-	wwin->event_mask = CLIENT_EVENTS;
-	attribs.event_mask = CLIENT_EVENTS;
-	attribs.do_not_propagate_mask = ButtonPressMask | ButtonReleaseMask;
-	attribs.save_under = False;
-
-	XChangeWindowAttributes(dpy, window, CWEventMask | CWDontPropagate | CWSaveUnder, &attribs);
-	XSetWindowBorderWidth(dpy, window, 0);
+	wClientTakeOver(wwin);
 
 	if (wwin->wm_class != NULL && strcmp(wwin->wm_class, "DockApp") != 0)
 		wwin->flags.fullscreen_monitors[0] = -1;
@@ -1274,9 +1255,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 	wwin->frame->on_dblclick_titlebar = titlebarDblClick;
 	wwin->frame->on_mousedown_resizebar = resizebarMouseDown;
 
-	XSelectInput(dpy, wwin->client_win, wwin->event_mask & ~StructureNotifyMask);
-	XReparentWindow(dpy, wwin->client_win, wwin->frame->core->window, 0, wwin->frame->top_width);
-	XSelectInput(dpy, wwin->client_win, wwin->event_mask);
+	wClientEnterFrameQuietly(wwin);
 
 	{
 		int gx, gy;
@@ -1338,9 +1317,9 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 	wwin->frame->core->descriptor.parent_type = WCLASS_WINDOW;
 
 	/* don't let windows go away if we die */
-	XAddToSaveSet(dpy, window);
+	wClientKeepAlive(wwin);
 
-	XLowerWindow(dpy, window);
+	wClientLower(wwin);
 
 	/* if window is in this workspace and should be mapped, then  map it */
 	if (!wwin->flags.miniaturized && (workspace == scr->current_workspace || IS_OMNIPRESENT(wwin))
@@ -1535,7 +1514,7 @@ WWindow *wManageInternalWindow(WScreen *scr, Window window, Window owner,
 	wwin->frame->on_mousedown_resizebar = resizebarMouseDown;
 	wwin->client.y += wwin->frame->top_width;
 
-	XReparentWindow(dpy, wwin->client_win, wwin->frame->core->window, 0, wwin->frame->top_width);
+	wClientEnterFrame(wwin);
 	wWindowConfigure(wwin, wwin->frame_x, wwin->frame_y, wwin->client.width, wwin->client.height);
 
 	/* setup the frame descriptor */
@@ -1543,7 +1522,7 @@ WWindow *wManageInternalWindow(WScreen *scr, Window window, Window owner,
 	wwin->frame->core->descriptor.parent = wwin;
 	wwin->frame->core->descriptor.parent_type = WCLASS_WINDOW;
 
-	XLowerWindow(dpy, window);
+	wClientLower(wwin);
 	wCoreMapChildren(wwin->frame->core);
 
 	/* setup stacking descriptor */
@@ -1618,24 +1597,14 @@ void wUnmanageWindow(WWindow *wwin, Bool restore, Bool destroyed)
 	if (scr->bfs_focused_window == wwin)
 		scr->bfs_focused_window = NULL;
 
-	if (!destroyed) {
-		if (!wwin->flags.internal_window)
-			XRemoveFromSaveSet(dpy, wwin->client_win);
-
-		/* If this is a leader window, we still need to listen for
-		 * DestroyNotify and PropertyNotify. */
-		if (wApplicationOf(wwin->client_win))
-			XSelectInput(dpy, wwin->client_win, StructureNotifyMask | PropertyChangeMask);
-		else
-			XSelectInput(dpy, wwin->client_win, NoEventMask);
-
-		XUngrabButton(dpy, AnyButton, AnyModifier, wwin->client_win);
-		XUngrabKey(dpy, AnyKey, AnyModifier, wwin->client_win);
-	}
+	/* If this is a leader window, we still need to listen for
+	 * DestroyNotify and PropertyNotify. */
+	if (!destroyed)
+		wClientLetGo(wwin, wApplicationOf(wwin->client_win) != NULL);
 
 	wCoreUnmap(frame);
 
-	XUnmapWindow(dpy, wwin->client_win);
+	wClientUnmap(wwin);
 
 	/* deselect window */
 	wSelectWindow(wwin, False);
@@ -1763,9 +1732,7 @@ void wWindowMap(WWindow *wwin)
 	wCoreMap(wwin->frame->core);
 	if (!wwin->flags.shaded) {
 		/* window will be remapped when getting MapNotify */
-		XSelectInput(dpy, wwin->client_win, wwin->event_mask & ~StructureNotifyMask);
-		XMapWindow(dpy, wwin->client_win);
-		XSelectInput(dpy, wwin->client_win, wwin->event_mask);
+		wClientMapQuietly(wwin);
 
 		wwin->flags.mapped = 1;
 	}
@@ -1776,9 +1743,7 @@ void wWindowUnmap(WWindow *wwin)
 	wwin->flags.mapped = 0;
 
 	/* prevent window withdrawal when getting UnmapNotify */
-	XSelectInput(dpy, wwin->client_win, wwin->event_mask & ~StructureNotifyMask);
-	XUnmapWindow(dpy, wwin->client_win);
-	XSelectInput(dpy, wwin->client_win, wwin->event_mask);
+	wClientUnmapQuietly(wwin);
 
 	wCoreUnmap(wwin->frame->core);
 }
@@ -2164,31 +2129,6 @@ void wWindowChangeWorkspaceRelative(WWindow *wwin, int amount)
 	}
 }
 
-void wWindowSynthConfigureNotify(WWindow *wwin)
-{
-	XEvent sevent;
-
-	sevent.type = ConfigureNotify;
-	sevent.xconfigure.display = dpy;
-	sevent.xconfigure.event = wwin->client_win;
-	sevent.xconfigure.window = wwin->client_win;
-
-	sevent.xconfigure.x = wwin->client.x;
-	sevent.xconfigure.y = wwin->client.y;
-	sevent.xconfigure.width = wwin->client.width;
-	sevent.xconfigure.height = wwin->client.height;
-
-	sevent.xconfigure.border_width = wwin->old_border_width;
-	if (HAS_TITLEBAR(wwin) && wwin->frame->titlebar)
-		sevent.xconfigure.above = wwin->frame->titlebar->window;
-	else
-		sevent.xconfigure.above = None;
-
-	sevent.xconfigure.override_redirect = False;
-	XSendEvent(dpy, wwin->client_win, False, StructureNotifyMask, &sevent);
-	XFlush(dpy);
-}
-
 /*
  *----------------------------------------------------------------------
  * wWindowConfigure()
@@ -2233,7 +2173,7 @@ void wWindowConfigure(WWindow *wwin, int req_x, int req_y, int req_width, int re
 		 * This will prevent the frame (that can have a different color)
 		 * to be exposed, causing flicker */
 		if (req_height > wwin->frame->core->height || req_width > wwin->frame->core->width)
-			XResizeWindow(dpy, wwin->client_win, req_width, req_height);
+			wClientResize(wwin, req_width, req_height);
 
 		if (wwin->flags.shaded) {
 			wFrameWindowConfigure(wwin->frame, req_x, req_y, req_width, wwin->frame->core->height);
@@ -2252,10 +2192,10 @@ void wWindowConfigure(WWindow *wwin, int req_x, int req_y, int req_width, int re
 		 * a GravityNotify with xev), leaving it at the wrong offset.
 		 */
 		if (wwin->normal_hints->win_gravity != NorthWestGravity)
-			XMoveWindow(dpy, wwin->client_win, 0, wwin->frame->top_width);
+			wClientMove(wwin, 0, wwin->frame->top_width);
 
 		if (!(req_height > wwin->frame->core->height || req_width > wwin->frame->core->width))
-			XResizeWindow(dpy, wwin->client_win, req_width, req_height);
+			wClientResize(wwin, req_width, req_height);
 
 		wwin->client.x = req_x;
 		wwin->client.y = req_y + wwin->frame->top_width;
@@ -2444,7 +2384,7 @@ void wWindowConfigureBorders(WWindow *wwin)
 		if (oldh != wwin->frame->top_width) {
 			newy = wwin->frame_y + oldh - wwin->frame->top_width;
 
-			XMoveWindow(dpy, wwin->client_win, 0, wwin->frame->top_width);
+			wClientMove(wwin, 0, wwin->frame->top_width);
 			wWindowConfigure(wwin, wwin->frame_x, newy, wwin->client.width, wwin->client.height);
 		}
 
@@ -2580,92 +2520,6 @@ static int getSavedState(Window window, WSavedState ** state)
 
 	return 1;
 }
-
-#ifdef USE_XSHAPE
-void wWindowClearShape(WWindow * wwin)
-{
-	XShapeCombineMask(dpy, wwin->frame->core->window, ShapeBounding,
-			  0, wwin->frame->top_width, None, ShapeSet);
-	XFlush(dpy);
-}
-
-void wWindowSetShape(WWindow * wwin)
-{
-	XRectangle rect[2];
-	int count;
-#ifdef OPTIMIZE_SHAPE
-	XRectangle *rects;
-	XRectangle *urec;
-	int ordering;
-
-	/* only shape is the client's */
-	if (!HAS_TITLEBAR(wwin) && !HAS_RESIZEBAR(wwin))
-		goto alt_code;
-
-	/* Get array of rectangles describing the shape mask */
-	rects = XShapeGetRectangles(dpy, wwin->client_win, ShapeBounding, &count, &ordering);
-	if (!rects)
-		goto alt_code;
-
-	urec = malloc(sizeof(XRectangle) * (count + 2));
-	if (!urec) {
-		XFree(rects);
-		goto alt_code;
-	}
-
-	/* insert our decoration rectangles in the rect list */
-	memcpy(urec, rects, sizeof(XRectangle) * count);
-	XFree(rects);
-
-	if (HAS_TITLEBAR(wwin)) {
-		urec[count].x = -1;
-		urec[count].y = -1 - wwin->frame->top_width;
-		urec[count].width = wwin->frame->core->width + 2;
-		urec[count].height = wwin->frame->top_width + 1;
-		count++;
-	}
-	if (HAS_RESIZEBAR(wwin)) {
-		urec[count].x = -1;
-		urec[count].y = wwin->frame->core->height - wwin->frame->bottom_width - wwin->frame->top_width;
-		urec[count].width = wwin->frame->core->width + 2;
-		urec[count].height = wwin->frame->bottom_width + 1;
-		count++;
-	}
-
-	/* shape our frame window */
-	XShapeCombineRectangles(dpy, wwin->frame->core->window, ShapeBounding,
-				0, wwin->frame->top_width, urec, count, ShapeSet, Unsorted);
-	XFlush(dpy);
-	wfree(urec);
-	return;
-
- alt_code:
-#endif				/* OPTIMIZE_SHAPE */
-	count = 0;
-	if (HAS_TITLEBAR(wwin)) {
-		rect[count].x = -1;
-		rect[count].y = -1;
-		rect[count].width = wwin->frame->core->width + 2;
-		rect[count].height = wwin->frame->top_width + 1;
-		count++;
-	}
-	if (HAS_RESIZEBAR(wwin)) {
-		rect[count].x = -1;
-		rect[count].y = wwin->frame->core->height - wwin->frame->bottom_width;
-		rect[count].width = wwin->frame->core->width + 2;
-		rect[count].height = wwin->frame->bottom_width + 1;
-		count++;
-	}
-	if (count > 0) {
-		XShapeCombineRectangles(dpy, wwin->frame->core->window, ShapeBounding,
-					0, 0, rect, count, ShapeSet, Unsorted);
-	}
-	XShapeCombineShape(dpy, wwin->frame->core->window, ShapeBounding,
-			   0, wwin->frame->top_width, wwin->client_win,
-			   ShapeBounding, (count > 0 ? ShapeUnion : ShapeSet));
-	XFlush(dpy);
-}
-#endif				/* USE_XSHAPE */
 
 /* ====================================================================== */
 

@@ -31,6 +31,7 @@
 #endif				/* USER_MENU */
 #include "appicon.h"
 #include "application.h"
+#include "client.h"
 #include "appmenu.h"
 #include "properties.h"
 #include "workspace.h"
@@ -43,9 +44,8 @@
 static WWindow *makeMainWindow(WScreen * scr, Window window)
 {
 	WWindow *wwin;
-	XWindowAttributes attr;
 
-	if (!XGetWindowAttributes(dpy, window, &attr))
+	if (!wListenToLeader(window))
 		return NULL;
 
 	wwin = wWindowCreate();
@@ -59,7 +59,6 @@ static WWindow *makeMainWindow(WScreen * scr, Window window)
 	wDefaultFillAttributes(wwin->wm_instance, wwin->wm_class, &wwin->user_flags,
 			       &wwin->defined_user_flags, True);
 
-	XSelectInput(dpy, window, attr.your_event_mask | PropertyChangeMask | StructureNotifyMask);
 	return wwin;
 }
 
@@ -73,14 +72,9 @@ WApplication *wApplicationCreate(WWindow * wwin)
 	if (main_window == None || main_window == scr->root_win)
 		return NULL;
 
-	{
-		Window root;
-		int foo;
-		unsigned int bar;
-		/* check if the window is valid */
-		if (!XGetGeometry(dpy, main_window, &root, &foo, &foo, &bar, &bar, &bar, &bar))
-			return NULL;
-	}
+	/* check if the window is valid */
+	if (!wWindowExists(main_window))
+		return NULL;
 
 	wapp = wApplicationOf(main_window);
 	if (wapp) {

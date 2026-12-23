@@ -167,6 +167,34 @@ export fn wCorePlaceUnder(core: *const Core, above: *const Core) void {
     _ = c.XRestackWindows(c.dpy, &windows, windows.len);
 }
 
+/// Under a window that is not a WCoreWindow.
+export fn wCorePlaceUnderWindow(core: *const Core, above: c.Window) void {
+    var windows = [_]c.Window{ above, core.window };
+    _ = c.XRestackWindows(c.dpy, &windows, windows.len);
+}
+
+/// Like a program asks for it. `mask` is CWStackMode, and CWSibling if there is one.
+export fn wCoreStack(core: *const Core, mask: c_uint, sibling: c.Window, mode: c_int) void {
+    var changes: c.XWindowChanges = undefined;
+    changes.sibling = sibling;
+    changes.stack_mode = mode;
+    _ = c.XConfigureWindow(c.dpy, core.window, mask, &changes);
+}
+
+/// Whether the server should keep what the window covers.
+export fn wCoreSaveUnder(core: *const Core, save: c.Bool) void {
+    var attributes: c.XSetWindowAttributes = undefined;
+    attributes.save_under = save;
+    _ = c.XChangeWindowAttributes(c.dpy, core.window, c.CWSaveUnder, &attributes);
+}
+
+/// Where a point of the screen is in the window.
+export fn wCoreFromScreen(core: *const Core, x: c_int, y: c_int, x_ret: *c_int, y_ret: *c_int) void {
+    const screen: *const c.WScreen = core.screen_ptr;
+    var child: c.Window = undefined;
+    _ = c.XTranslateCoordinates(c.dpy, screen.root_win, core.window, x, y, x_ret, y_ret, &child);
+}
+
 /// The first one is the uppermost.
 export fn wCoreRestack(cores: [*]const *const Core, count: c_int) void {
     const windows = gpa.alloc(c.Window, @intCast(count)) catch common.oom();

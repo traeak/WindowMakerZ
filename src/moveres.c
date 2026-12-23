@@ -1725,12 +1725,8 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 	if (!IS_MOVABLE(wwin))
 		return False;
 
-	if (wPreferences.opaque_move && !wPreferences.use_saveunders) {
-		XSetWindowAttributes attr;
-
-		attr.save_under = True;
-		XChangeWindowAttributes(dpy, wwin->frame->core->window, CWSaveUnder, &attr);
-	}
+	if (wPreferences.opaque_move && !wPreferences.use_saveunders)
+		wCoreSaveUnder(wwin->frame->core, True);
 
 	initMoveData(wwin, &moveData);
 
@@ -1980,13 +1976,8 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 		}
 	}
 
-	if (wPreferences.opaque_move && !wPreferences.use_saveunders) {
-		XSetWindowAttributes attr;
-
-		attr.save_under = False;
-		XChangeWindowAttributes(dpy, wwin->frame->core->window, CWSaveUnder, &attr);
-
-	}
+	if (wPreferences.opaque_move && !wPreferences.use_saveunders)
+		wCoreSaveUnder(wwin->frame->core, False);
 
 	freeMoveData(&moveData);
 
@@ -2198,11 +2189,9 @@ void wMouseResizeWindow(WWindow * wwin, XEvent * ev)
 			} else if (abs(orig_x - event.xmotion.x_root) >= MOVE_THRESHOLD
 				   || abs(orig_y - event.xmotion.y_root) >= MOVE_THRESHOLD) {
 				int tx, ty;
-				Window junkw;
 				int flags;
 
-				XTranslateCoordinates(dpy, root, wwin->frame->core->window,
-						      orig_x, orig_y, &tx, &ty, &junkw);
+				wCoreFromScreen(wwin->frame->core, orig_x, orig_y, &tx, &ty);
 
 				/* check if resizing through resizebar */
 				if (is_resizebar)

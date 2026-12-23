@@ -33,6 +33,7 @@
 #include "menu.h"
 #include "actions.h"
 #include "appmenu.h"
+#include "client.h"
 #include "framewin.h"
 
 
@@ -54,23 +55,6 @@ enum {
 	wmSelectItem = 1
 };
 
-static void sendMessage(Window window, int what, int tag)
-{
-	XEvent event;
-
-	event.xclient.type = ClientMessage;
-	event.xclient.message_type = w_global.atom.wmaker.menu;
-	event.xclient.format = 32;
-	event.xclient.display = dpy;
-	event.xclient.window = window;
-	event.xclient.data.l[0] = w_global.timestamp.last_event;
-	event.xclient.data.l[1] = what;
-	event.xclient.data.l[2] = tag;
-	event.xclient.data.l[3] = 0;
-	XSendEvent(dpy, window, False, NoEventMask, &event);
-	XFlush(dpy);
-}
-
 static void notifyClient(WMenu * menu, WMenuEntry * entry)
 {
 	WAppMenuData *data = entry->clientdata;
@@ -78,7 +62,7 @@ static void notifyClient(WMenu * menu, WMenuEntry * entry)
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) menu;
 
-	sendMessage(data->window, wmSelectItem, data->tag);
+	wSendMenuMessage(data->window, wmSelectItem, data->tag);
 }
 
 static WMenu *parseMenuCommand(WScreen * scr, Window win, char **slist, int count, int *index)

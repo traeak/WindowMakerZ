@@ -406,7 +406,7 @@ static void createInternalWindows(WScreen * scr)
 	XSelectInput(dpy, scr->no_focus_win, KeyPressMask | KeyReleaseMask);
 	XMapWindow(dpy, scr->no_focus_win);
 
-	XSetInputFocus(dpy, scr->no_focus_win, RevertToParent, CurrentTime);
+	wFocusNothing(scr);
 
 	/* shadow window for dock buttons */
 	vmask = CWBorderPixel | CWBackPixmap | CWBackPixel | CWCursor | CWSaveUnder | CWOverrideRedirect;

@@ -22,11 +22,8 @@
 
 void wClientSetState(WWindow *wwin, int state, Window icon_win);
 
-void wClientRestore(WWindow *wwin);
 void wClientConfigure(WWindow *wwin, XConfigureRequestEvent *xcre);
 void wClientGetGravityOffsets(WWindow *wwin, int *ofs_x, int *ofs_y);
-void wClientSendProtocol(WWindow *wwin, Atom protocol, Time time);
-void wClientKill(WWindow *wwin);
 void wClientCheckProperty(WWindow *wwin, XPropertyEvent *event);
 
 
@@ -34,5 +31,40 @@ void wClientGetNormalHints(WWindow *wwin, XWindowAttributes *wattribs,
                            Bool geometry, int *x, int *y, unsigned *width,
                            unsigned *height);
 void GetColormapWindows(WWindow *wwin);
+
+/* See x11/client.zig */
+
+struct WIcon;
+
+void wClientTakeOver(WWindow *wwin);
+void wClientKeepAlive(const WWindow *wwin);
+void wClientLetGo(const WWindow *wwin, Bool leads);
+void wClientListen(const WWindow *wwin);
+void wClientMap(const WWindow *wwin);
+void wClientUnmap(const WWindow *wwin);
+void wClientMapQuietly(const WWindow *wwin);
+void wClientUnmapQuietly(const WWindow *wwin);
+void wClientEnterFrame(const WWindow *wwin);
+void wClientEnterFrameQuietly(const WWindow *wwin);
+void wClientRestore(const WWindow *wwin);
+void wClientMove(const WWindow *wwin, int x, int y);
+void wClientResize(const WWindow *wwin, int width, int height);
+void wClientLower(const WWindow *wwin);
+void wClientOrigin(const WWindow *wwin, int *x, int *y);
+void wClientKill(const WWindow *wwin);
+void wClientSendProtocol(const WWindow *wwin, Atom protocol, Time time);
+Bool wClientIsShaped(Window client);
+
+void wMapWindowAgain(Window window);
+void wSendMenuMessage(Window window, int what, int tag);
+void wConfigureUnmanaged(const XConfigureRequestEvent *request);
+Bool wWindowExists(Window window);
+Bool wListenToLeader(Window window);
+Window wCreateFakeLeader(const WScreen *scr);
+void wDestroyFakeLeader(Window leader);
+
+Bool wIconTakeWindow(const struct WIcon *icon);
+void wIconReturnWindow(const struct WIcon *icon, int x, int y);
+Bool wIconWindowWantsClicks(const struct WIcon *icon);
 
 #endif

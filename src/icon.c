@@ -33,6 +33,7 @@
 
 #include "WindowMaker.h"
 #include "input.h"
+#include "client.h"
 #include "wcore.h"
 #include "texture.h"
 #include "window.h"
@@ -216,8 +217,7 @@ void wIconDestroy(WIcon *icon)
 			x = icon->owner->icon_x;
 			y = icon->owner->icon_y;
 		}
-		XUnmapWindow(dpy, icon->icon_win);
-		XReparentWindow(dpy, icon->icon_win, scr->root_win, x, y);
+		wIconReturnWindow(icon, x, y);
 	}
 	if (icon->icon_name)
 		XFree(icon->icon_name);
@@ -624,33 +624,14 @@ static void get_rimage_icon_from_icon_win(WIcon *icon)
 /* Set the dockapp in the WIcon */
 static void set_dockapp_in_icon(WIcon *icon)
 {
-	XWindowAttributes attr;
-	unsigned int w, h, d;
-
-	/* Reparent the dock application to the icon */
-
-	/* We need the application size to center it
-	 * and show in the correct position */
-	if (!getSize(icon->icon_win, &w, &h, &d)) {
+	/* Center the dock application in the icon, and show it */
+	if (!wIconTakeWindow(icon)) {
 		wwarning("Drawable invalid, skip reparenting dock app to icon.");
 		return;
 	}
 
-	/* Set the icon border */
-	XSetWindowBorderWidth(dpy, icon->icon_win, 0);
-
-	/* Put the dock application in the icon */
-	XReparentWindow(dpy, icon->icon_win, icon->core->window,
-			(wPreferences.icon_size - w) / 2,
-			(wPreferences.icon_size - h) / 2);
-
-	/* Show it and save */
-	XMapWindow(dpy, icon->icon_win);
-	XAddToSaveSet(dpy, icon->icon_win);
-
 	/* Needed to move the icon clicking on the application part */
-	if ((XGetWindowAttributes(dpy, icon->icon_win, &attr)) &&
-	    (attr.all_event_masks & ButtonPressMask))
+	if (wIconWindowWantsClicks(icon))
 		wHackedGrabButton(Button1, MOD_MASK, icon->core->window, True,
 				  ButtonPressMask, GrabModeSync, GrabModeAsync,
 				  None, wPreferences.cursor[WCUR_ARROW]);

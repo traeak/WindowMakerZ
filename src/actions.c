@@ -143,7 +143,7 @@ void wSetFocusTo(WScreen *scr, WWindow *wwin)
 		oapp = wApplicationOf(old_focused->main_window);
 
 	if (wwin == NULL) {
-		XSetInputFocus(dpy, scr->no_focus_win, RevertToParent, CurrentTime);
+		wFocusNothing(scr);
 		if (old_focused)
 			wWindowUnfocus(old_focused);
 
@@ -175,11 +175,11 @@ void wSetFocusTo(WScreen *scr, WWindow *wwin)
 		/* set input focus */
 		switch (wwin->focus_mode) {
 		case WFM_NO_INPUT:
-			XSetInputFocus(dpy, scr->no_focus_win, RevertToParent, CurrentTime);
+			wFocusNothing(scr);
 			break;
 		case WFM_PASSIVE:
 		case WFM_LOCALLY_ACTIVE:
-			XSetInputFocus(dpy, wwin->client_win, RevertToParent, CurrentTime);
+			wFocusClient(wwin);
 			break;
 		case WFM_GLOBALLY_ACTIVE:
 			break;
@@ -191,7 +191,7 @@ void wSetFocusTo(WScreen *scr, WWindow *wwin)
 
 		XSync(dpy, False);
 	} else {
-		XSetInputFocus(dpy, scr->no_focus_win, RevertToParent, CurrentTime);
+		wFocusNothing(scr);
 	}
 
 	if (WFLAGP(wwin, no_focusable))
@@ -340,16 +340,14 @@ void wShadeWindow(WWindow *wwin)
 	if (wwin->flags.shaded)
 		return;
 
-	XLowerWindow(dpy, wwin->client_win);
+	wClientLower(wwin);
 	shade_animate(wwin, SHADE);
 
 	wwin->flags.skip_next_animation = 0;
 	wwin->flags.shaded = 1;
 	wwin->flags.mapped = 0;
 	/* prevent window withdrawal when getting UnmapNotify */
-	XSelectInput(dpy, wwin->client_win, wwin->event_mask & ~StructureNotifyMask);
-	XUnmapWindow(dpy, wwin->client_win);
-	XSelectInput(dpy, wwin->client_win, wwin->event_mask);
+	wClientUnmapQuietly(wwin);
 
 	/* for the client it's just like iconification */
 	wFrameWindowResize(wwin->frame, wwin->frame->core->width, wwin->frame->top_width - 1);
@@ -379,7 +377,7 @@ void wUnshadeWindow(WWindow *wwin)
 
 	wwin->flags.shaded = 0;
 	wwin->flags.mapped = 1;
-	XMapWindow(dpy, wwin->client_win);
+	wClientMap(wwin);
 
 	shade_animate(wwin, UNSHADE);
 
@@ -1524,10 +1522,9 @@ void wIconifyWindow(WWindow *wwin)
 			XImage *pimg;
 			unsigned int w, h;
 			int x, y;
-			Window baz;
 
 			wCoreRaise(wwin->frame->core);
-			XTranslateCoordinates(dpy, wwin->client_win, wwin->screen_ptr->root_win, 0, 0, &x, &y, &baz);
+			wClientOrigin(wwin, &x, &y);
 
 			w = attribs.width;
 			h = attribs.height;
@@ -1715,7 +1712,7 @@ void wDeiconifyWindow(WWindow *wwin)
 		wwin->flags.skip_next_animation = 0;
 		wGrabServer();
 		if (!wwin->flags.shaded)
-			XMapWindow(dpy, wwin->client_win);
+			wClientMap(wwin);
 
 		wCoreMap(wwin->frame->core);
 		wRaiseFrame(wwin->frame->core);
@@ -1990,7 +1987,7 @@ static void unhideWindow(WIcon *icon, int icon_x, int icon_y, WWindow *wwin, int
 #endif
 	wwin->flags.skip_next_animation = 0;
 	if (wwin->screen_ptr->current_workspace == wwin->frame->workspace) {
-		XMapWindow(dpy, wwin->client_win);
+		wClientMap(wwin);
 		wCoreMap(wwin->frame->core);
 		wClientSetState(wwin, NormalState, None);
 		wwin->flags.mapped = 1;
@@ -2359,7 +2356,7 @@ void movePointerToWindowCenter(WWindow *wwin)
 	if (!wPreferences.pointer_with_half_max_windows)
 		return;
 
-	XSelectInput(dpy, wwin->client_win, wwin->event_mask);
+	wClientListen(wwin);
 	wWarpPointer(wwin->screen_ptr, wwin->frame_x + wwin->client.width / 2,
 			wwin->frame_y + wwin->client.height / 2);
 	XFlush(dpy);
@@ -2389,7 +2386,7 @@ static void shade_animate(WWindow *wwin, Bool what)
 			w = wwin->frame->core->width;
 			y = wwin->frame->top_width;
 			while (h > wwin->frame->top_width + 1) {
-				XMoveWindow(dpy, wwin->client_win, 0, y);
+				wClientMove(wwin, 0, y);
 				wCoreResize(wwin->frame->core, w, h);
 				XFlush(dpy);
 
@@ -2403,7 +2400,7 @@ static void shade_animate(WWindow *wwin, Bool what)
 				h -= s;
 			y -= s;
 			}
-			XMoveWindow(dpy, wwin->client_win, 0, wwin->frame->top_width);
+			wClientMove(wwin, 0, wwin->frame->top_width);
 		}
 		break;
 
@@ -2414,11 +2411,11 @@ static void shade_animate(WWindow *wwin, Bool what)
 		if (s < 1)
 			s = 1;
 		w = wwin->frame->core->width;
-		XMoveWindow(dpy, wwin->client_win, 0, y);
+		wClientMove(wwin, 0, y);
 		if (s > 0) {
 			while (h < wwin->client.height + wwin->frame->top_width + wwin->frame->bottom_width) {
 				wCoreResize(wwin->frame->core, w, h);
-				XMoveWindow(dpy, wwin->client_win, 0, y);
+				wClientMove(wwin, 0, y);
 				XFlush(dpy);
 				if (SHADE_DELAY > 0)
 					wusleep(SHADE_DELAY * 2000L / 3);
@@ -2431,7 +2428,7 @@ static void shade_animate(WWindow *wwin, Bool what)
 					break;
 			}
 		}
-		XMoveWindow(dpy, wwin->client_win, 0, wwin->frame->top_width);
+		wClientMove(wwin, 0, wwin->frame->top_width);
 		break;
 	}
 }

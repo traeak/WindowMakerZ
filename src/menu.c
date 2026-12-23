@@ -928,7 +928,7 @@ static WMenu *findMenu(WScreen * scr, int *x_ret, int *y_ret)
 {
 	WMenu *menu;
 	WObjDescriptor *desc;
-	Window win, junk_win;
+	Window win;
 	int x, y;
 
 	wQueryPointer(scr, &win, &x, &y, NULL);
@@ -941,7 +941,7 @@ static WMenu *findMenu(WScreen * scr, int *x_ret, int *y_ret)
 
 	if (desc->parent_type == WCLASS_MENU) {
 		menu = (WMenu *) desc->parent;
-		XTranslateCoordinates(dpy, scr->root_win, menu->menu->window, x, y, x_ret, y_ret, &junk_win);
+		wCoreFromScreen(menu->menu, x, y, x_ret, y_ret);
 		return menu;
 	}
 	return NULL;

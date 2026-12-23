@@ -44,14 +44,9 @@ static void raiseWindow(WSwitchPanel * swpanel, WWindow * wwin)
 	Window swwin = wSwitchPanelGetWindow(swpanel);
 
 	if (wwin->flags.mapped || wwin->flags.shaded) {
-		if (swwin != None) {
-			Window win[2];
-
-			win[0] = swwin;
-			win[1] = wwin->frame->core->window;
-
-			XRestackWindows(dpy, win, 2);
-		} else
+		if (swwin != None)
+			wCorePlaceUnderWindow(wwin->frame->core, swwin);
+		else
 			wCoreRaise(wwin->frame->core);
 	}
 }

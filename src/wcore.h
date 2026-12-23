@@ -69,5 +69,9 @@ void wCoreSetBorderWidth(const WCoreWindow *core, unsigned width);
 void wCoreRaise(const WCoreWindow *core);
 void wCoreLower(const WCoreWindow *core);
 void wCorePlaceUnder(const WCoreWindow *core, const WCoreWindow *above);
+void wCorePlaceUnderWindow(const WCoreWindow *core, Window above);
+void wCoreStack(const WCoreWindow *core, unsigned mask, Window sibling, int mode);
+void wCoreSaveUnder(const WCoreWindow *core, Bool save);
+void wCoreFromScreen(const WCoreWindow *core, int x, int y, int *x_ret, int *y_ret);
 void wCoreRestack(WCoreWindow *const *cores, int count);
 #endif

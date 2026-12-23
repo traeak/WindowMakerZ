@@ -19,6 +19,7 @@
 
 #include "WindowMaker.h"
 #include "screen.h"
+#include "window.h"
 
 /* See x11/input.zig */
 
@@ -31,6 +32,10 @@ void wUngrabPointer(void);
 
 void wGrabKeyboard(Window window, Bool by_window);
 void wUngrabKeyboard(void);
+
+void wFocusClient(const WWindow *wwin);
+void wFocusNothing(const WScreen *scr);
+void wFocusPointer(void);
 
 void wGrabServer(void);
 void wUngrabServer(void);

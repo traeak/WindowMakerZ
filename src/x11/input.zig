@@ -28,6 +28,24 @@ export fn wUngrabKeyboard() void {
     _ = c.XUngrabKeyboard(c.dpy, c.CurrentTime);
 }
 
+/// The keyboard belongs to the program from now on.
+export fn wFocusClient(window: *const c.WWindow) void {
+    focus(window.client_win);
+}
+
+export fn wFocusNothing(screen: *const c.WScreen) void {
+    focus(screen.no_focus_win);
+}
+
+/// Whatever is under the pointer.
+export fn wFocusPointer() void {
+    focus(c.PointerRoot);
+}
+
+fn focus(window: c.Window) void {
+    _ = c.XSetInputFocus(c.dpy, window, c.RevertToParent, c.CurrentTime);
+}
+
 /// No other program can do anything until wUngrabServer().
 export fn wGrabServer() void {
     _ = c.XGrabServer(c.dpy);
