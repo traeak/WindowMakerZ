@@ -38,6 +38,7 @@ pub fn code(e: anyerror) Error {
         error.Read => .read,
         error.WriteFailed => .write,
         error.BadImage => .bad_image_file,
+        error.BadFormat => .bad_format,
         else => .internal,
     };
 }

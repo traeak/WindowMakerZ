@@ -531,8 +531,6 @@ const wmaker_sources = [_][]const u8{
 };
 
 const wraster_sources = [_][]const u8{
-    "load_jpeg.c",
-    "save_jpeg.c",
     "guard.c",
 };
 

@@ -1,10 +1,11 @@
 //! Loading and saving images: finds out the format, and remembers small
-//! images. Other libraries do most of the formats, see the C files.
+//! images.
 
 const std = @import("std");
 const common = @import("common.zig");
 const config = @import("config");
 const image_zig = @import("image.zig");
+const jpeg = @import("jpeg.zig");
 const png = @import("png.zig");
 const pnm = @import("pnm.zig");
 const x11 = @import("x11.zig");
@@ -16,12 +17,8 @@ const io = common.io;
 
 const Context = x11.Context;
 
-extern fn RLoadJPEG(path: [*:0]const u8) ?*Image;
 extern fn RLoadJXL(path: [*:0]const u8) ?*Image;
 extern fn RLoadWEBP(path: [*:0]const u8) ?*Image;
-
-extern fn RSaveJPEG(image: *Image, path: [*:0]const u8, title: ?[*:0]const u8) c_int;
-extern fn RSaveRawJPEG(image: *Image, title: ?[*:0]const u8, out: *[*]u8, len: *usize) c_int;
 
 const Kind = enum {
     xpm,
@@ -104,10 +101,10 @@ fn readFile(path: []const u8) ?[]u8 {
     };
 }
 
-fn loadText(path: []const u8, comptime parse: fn ([]const u8) error{ OutOfMemory, BadImage }!*Image) ?*Image {
-    const text = readFile(path) orelse return null;
-    defer gpa.free(text);
-    return parse(text) catch |e| common.failed(common.code(e));
+fn loadWith(comptime parse: fn ([]const u8) error{ OutOfMemory, BadImage }!*Image, path: []const u8) ?*Image {
+    const file = readFile(path) orelse return null;
+    defer gpa.free(file);
+    return parse(file) catch |e| common.failed(common.code(e));
 }
 
 extern "c" fn atof(text: [*:0]const u8) f64;
@@ -126,10 +123,10 @@ fn load(context: *Context, path: [:0]const u8) ?*Image {
     const kind = identify(path) catch |e| return common.failed(common.code(e));
     if (kind) |known| switch (known) {
         inline else => |k| if (comptime k.enabled()) return switch (k) {
-            .xpm => loadText(path, xpm.load),
-            .ppm => loadText(path, pnm.load),
+            .xpm => loadWith(xpm.load, path),
+            .ppm => loadWith(pnm.load, path),
             .png => loadPng(context, path),
-            .jpeg => RLoadJPEG(path),
+            .jpeg => loadWith(jpeg.load, path),
             .jxl => RLoadJXL(path),
             .webp => RLoadWEBP(path),
         },
@@ -238,6 +235,14 @@ fn writeFile(path: []const u8, contents: []const u8) !void {
     file.writeStreamingAll(io, contents) catch return error.WriteFailed;
 }
 
+fn encode(image: *const Image, format: SaveFormat, title: ?[*:0]const u8) ![]u8 {
+    return switch (format) {
+        .png => png.save(image, title),
+        .jpg, .jpeg => jpeg.save(image, title),
+        .xpm => error.BadFormat,
+    };
+}
+
 fn failed(e: anyerror) c_int {
     common.RErrorCode = common.code(e);
     return 0;
@@ -259,16 +264,13 @@ export fn RSaveTitledImage(image: *Image, path: [*:0]const u8, format: [*:0]cons
         common.RErrorCode = .bad_format;
         return 0;
     }) {
-        .png => {
-            const file = png.save(image, title) catch |e| return failed(e);
+        .xpm => saveXpm(image, std.mem.span(path)) catch |e| return failed(e),
+        else => |known| {
+            const file = encode(image, known, title) catch |e| return failed(e);
             defer gpa.free(file);
             writeFile(std.mem.span(path), file) catch |e| return failed(e);
-            return 1;
         },
-        .jpg, .jpeg => return RSaveJPEG(image, path, title),
-        .xpm => {},
     }
-    saveXpm(image, std.mem.span(path)) catch |e| return failed(e);
     return 1;
 }
 
@@ -278,16 +280,9 @@ export fn RSaveImage(image: *Image, path: [*:0]const u8, format: [*:0]const u8) 
 
 /// What would be in the file. To be released with free().
 export fn RSaveRawImage(image: *Image, format: [*:0]const u8, out: *[*]u8, len: *usize) c_int {
-    switch (saveFormat(format) orelse .xpm) {
-        .png => {
-            const file = png.save(image, null) catch |e| return failed(e);
-            out.* = file.ptr;
-            len.* = file.len;
-            return 1;
-        },
-        .jpg, .jpeg => return RSaveRawJPEG(image, null, out, len),
-        .xpm => {},
-    }
-    common.RErrorCode = .bad_format;
-    return 0;
+    const known = saveFormat(format) orelse .xpm;
+    const file = encode(image, known, null) catch |e| return failed(e);
+    out.* = file.ptr;
+    len.* = file.len;
+    return 1;
 }

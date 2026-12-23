@@ -31,33 +31,12 @@
 /*
  * Function for Loading in a specific format
  */
-#ifdef USE_PNG
-RImage *RLoadPNG(RContext *context, const char *file);
-#endif
-
-#ifdef USE_JPEG
-RImage *RLoadJPEG(const char *file);
-#endif
-
 #ifdef USE_JXL
 RImage *RLoadJXL(const char *file);
 #endif
 
 #ifdef USE_WEBP
 RImage *RLoadWEBP(const char *file);
-#endif
-
-/*
- * Function for Saving in a specific format
- */
-#ifdef USE_PNG
-Bool RSavePNG(RImage *image, const char *filename, char *title);
-Bool RSaveRawPNG(RImage *image, char *title, unsigned char **out_buf, size_t *out_size);
-#endif
-
-#ifdef USE_JPEG
-Bool RSaveJPEG(RImage *image, const char *filename, char *title);
-Bool RSaveRawJPEG(RImage *image, char *title, unsigned char **out_buf, size_t *out_size);
 #endif
 
 #endif
