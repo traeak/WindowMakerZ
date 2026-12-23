@@ -184,7 +184,12 @@ fn readName(window: c.Window, name: c.Atom) ?[*:0]u8 {
         return null;
     }
     const text = property.value.text;
-    if (property.kind == c.XA_STRING) return text.ptr;
+    if (property.kind == c.XA_STRING) {
+        // It should be Latin-1, but many programs send UTF-8
+        if (std.unicode.utf8ValidateSlice(text)) return text.ptr;
+        defer gpa.free(text);
+        return fromLatin1(text).ptr;
+    }
     // It may be in COMPOUND_TEXT
     var value: c.XTextProperty = .{ .value = text.ptr, .encoding = property.kind, .format = 8, .nitems = std.mem.len(text.ptr) };
     var list: [*c][*c]u8 = null;
@@ -194,6 +199,16 @@ fn readName(window: c.Window, name: c.Atom) ?[*:0]u8 {
     if (count < 1 or list[0] == null) return text.ptr;
     defer gpa.free(text);
     return c.wstrdup(list[0]);
+}
+
+fn fromLatin1(text: []const u8) [:0]u8 {
+    const result = gpa.allocSentinel(u8, text.len * 2, 0) catch common.oom();
+    var length: usize = 0;
+    for (text) |byte| {
+        length += std.unicode.utf8Encode(byte, result[length..]) catch unreachable;
+    }
+    result[length] = 0;
+    return result[0..length :0];
 }
 
 /// "default" for both, and False, if the window has none. Free them in any case.
