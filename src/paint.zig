@@ -23,7 +23,7 @@ pub fn colorOf(color: ?*c.WMColor) Color {
         .red = @truncate(c.WMRedComponentOfColor(color) >> 8),
         .green = @truncate(c.WMGreenComponentOfColor(color) >> 8),
         .blue = @truncate(c.WMBlueComponentOfColor(color) >> 8),
-        .alpha = 255,
+        .alpha = @truncate(c.WMGetColorAlpha(color) >> 8),
     };
 }
 

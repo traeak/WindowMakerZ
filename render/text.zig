@@ -352,7 +352,7 @@ const Glyph = struct {
     fn at(glyph: Glyph, x: usize, y: usize, color: Color) struct { [3]u8, [3]u8 } {
         const vertical = glyph.kind == .lcd_vertical or glyph.kind == .lcd_vertical_reversed;
         const row = glyph.rowOf(if (vertical) 3 * y else y);
-        return switch (glyph.kind) {
+        const value, var alpha: [3]u8 = switch (glyph.kind) {
             .mono => .{ color.rgb(), @splat(if (row[x / 8] & @as(u8, 0x80) >> @intCast(x % 8) != 0) 255 else 0) },
             .gray => .{ color.rgb(), @splat(row[x]) },
             .lcd => .{ color.rgb(), row[3 * x ..][0..3].* },
@@ -362,12 +362,16 @@ const Glyph = struct {
             .color => color: {
                 // The colors are already multiplied with alpha
                 const p = row[4 * x ..][0..4];
-                if (p[3] == 0) break :color .{ @splat(0), @splat(0) };
-                var value: [3]u8 = undefined;
-                for (&value, [3]u8{ p[2], p[1], p[0] }) |*v, b| v.* = @intCast(@min(255, @as(u32, b) * 255 / p[3]));
-                break :color .{ value, @splat(p[3]) };
+                if (p[3] == 0) break :color .{ .{ 0, 0, 0 }, .{ 0, 0, 0 } };
+                var plain: [3]u8 = undefined;
+                for (&plain, [3]u8{ p[2], p[1], p[0] }) |*v, b| v.* = @intCast(@min(255, @as(u32, b) * 255 / p[3]));
+                break :color .{ plain, @splat(p[3]) };
             },
         };
+        if (glyph.kind != .color) for (&alpha) |*a| {
+            a.* = @intCast(@as(u32, a.*) * color.alpha / 255);
+        };
+        return .{ value, alpha };
     }
 
     fn rowOf(glyph: Glyph, y: usize) [*]const u8 {
