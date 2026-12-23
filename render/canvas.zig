@@ -62,46 +62,36 @@ pub const Canvas = struct {
             const y = @min(y0, y1);
             return canvas.fill(.{ .x = x, .y = y, .w = @max(x0, x1) - x + 1, .h = @max(y0, y1) - y + 1 }, color);
         }
-        // Bresenham's algorithm
+        // Bresenham's algorithm. If two pixels are equally near it takes the
+        // later one, like the X server.
         const dx: i32 = @intCast(@abs(x1 - x0));
         const dy: i32 = @intCast(@abs(y1 - y0));
+        const step_x = std.math.sign(x1 - x0);
+        const step_y = std.math.sign(y1 - y0);
+        const long = @max(dx, dy);
+        const short = @min(dx, dy);
         var x = x0;
         var y = y0;
-        var err = dx - dy;
-        while (true) {
+        var err = -long;
+        for (0..@intCast(long + 1)) |_| {
             if (canvas.clip.contains(x, y)) canvas.put(x, y, color.rgb(), color.alpha);
-            if (x == x1 and y == y1) return;
-            const twice = 2 * err;
-            if (twice > -dy) {
-                err -= dy;
-                x += std.math.sign(x1 - x0);
-            }
-            if (twice < dx) {
-                err += dx;
-                y += std.math.sign(y1 - y0);
-            }
+            err += 2 * short;
+            const both = err >= 0;
+            if (both) err -= 2 * long;
+            if (both or dx >= dy) x += step_x;
+            if (both or dx < dy) y += step_y;
         }
     }
 
     /// Puts another image on this one.
     pub fn draw(canvas: Canvas, source: *const Image, x: i32, y: i32) void {
-        canvas.drawPart(source, 0, 0, .{ .x = x, .y = y, .w = source.width, .h = source.height });
-    }
-
-    /// The part of the source starts at `sx` and `sy`.
-    pub fn drawPart(canvas: Canvas, source: *const Image, sx: i32, sy: i32, to: Rect) void {
-        const r = canvas.clip.intersect(to);
-        const area = shared.Area.clip(
-            canvas.image,
-            source,
-            sx + r.x - to.x,
-            sy + r.y - to.y,
-            @intCast(r.w),
-            @intCast(r.h),
-            r.x,
-            r.y,
-        ) orelse return;
-        shared.combine(canvas.image, source, area, null);
+        const r = canvas.clip.intersect(.{ .x = x, .y = y, .w = source.width, .h = source.height });
+        for (0..@intCast(r.h)) |i| for (0..@intCast(r.w)) |k| {
+            const px = r.x + @as(i32, @intCast(k));
+            const py = r.y + @as(i32, @intCast(i));
+            const pixel = source.pixel(@intCast(px - x), @intCast(py - y));
+            canvas.put(px, py, pixel[0..3].*, if (pixel.len == 4) pixel[3] else 255);
+        };
     }
 
     /// Like `draw`, but ignores the alpha channel of the other image.
@@ -206,6 +196,15 @@ test "both ends of a line are drawn" {
     try testing.expectEqual(16, count(image));
     try testing.expectEqual(255, image.pixel(2, 0)[0]);
     try testing.expectEqual(255, image.pixel(7, 3)[0]);
+}
+
+test "diagonal lines are those of the X server" {
+    const image = try blank(6, 9);
+    defer image.release();
+    Canvas.init(image).line(0, 0, 4, 2, white);
+    // Exactly between two rows at x = 1 and x = 3
+    for ([_][2]usize{ .{ 0, 0 }, .{ 1, 1 }, .{ 2, 1 }, .{ 3, 2 }, .{ 4, 2 } }) |p| try testing.expectEqual(255, image.pixel(p[0], p[1])[0]);
+    try testing.expectEqual(5, count(image));
 }
 
 test "full alpha replaces, no alpha keeps" {

@@ -74,8 +74,6 @@ pub const Font = struct {
     ascent: i32,
     /// Of one line.
     height: i32,
-    /// The name of the font can turn it off, which Pango does not notice.
-    antialias: bool,
 
     /// The name is one of fontconfig, such as "Sans:bold:pixelsize=12".
     pub fn open(name: [*:0]const u8) error{ OutOfMemory, FontNotFound }!*Font {
@@ -103,7 +101,6 @@ pub const Font = struct {
             .layout = c.pango_layout_new(context).?,
             .ascent = ascent,
             .height = ascent - @as(i32, @intCast(metrics.descender >> 6)),
-            .antialias = getBool(pattern, "antialias", true),
         };
         c.pango_layout_set_font_description(font.layout, description);
         return font;
@@ -137,7 +134,7 @@ pub const Font = struct {
                 c.pango_layout_iter_get_run_extents(iterator, null, &logical);
                 // Glyphs start at whole pixels
                 const baseline = std.mem.alignForward(c_int, c.pango_layout_iter_get_baseline(iterator), c.PANGO_SCALE);
-                drawRun(canvas, @ptrCast(run), x * c.PANGO_SCALE + logical.x, y * c.PANGO_SCALE + baseline, color, font.antialias);
+                drawRun(canvas, @ptrCast(run), x * c.PANGO_SCALE + logical.x, y * c.PANGO_SCALE + baseline, color);
             }
             if (c.pango_layout_iter_next_run(iterator) == 0) return;
         }
@@ -151,7 +148,7 @@ const empty_glyph = 0x0FFFFFFF;
 const unknown_glyph = 0x10000000;
 
 /// The position is in the units of Pango.
-fn drawRun(canvas: Canvas, run: *c.PangoGlyphItem, start: c_int, baseline: c_int, color: Color, antialias: bool) void {
+fn drawRun(canvas: Canvas, run: *c.PangoGlyphItem, start: c_int, baseline: c_int, color: Color) void {
     const font = run.item.*.analysis.font orelse return;
     const glyphs = run.glyphs.*;
     const infos: [*]const GlyphInfo = @ptrCast(@alignCast(glyphs.glyphs orelse return));
@@ -165,7 +162,7 @@ fn drawRun(canvas: Canvas, run: *c.PangoGlyphItem, start: c_int, baseline: c_int
             drawBox(canvas, left, base, toPixels(info.width), color);
             continue;
         }
-        const glyph = Glyph.render(font, info.glyph, antialias) orelse continue;
+        const glyph = Glyph.render(font, info.glyph) orelse continue;
         defer glyph.done();
         glyph.draw(canvas, left, base, color);
     }
@@ -213,10 +210,10 @@ const Glyph = struct {
 
     const Kind = enum { mono, gray, lcd, lcd_reversed, lcd_vertical, lcd_vertical_reversed, color };
 
-    fn render(font: *c.PangoFont, index: u32, wanted_antialias: bool) ?Glyph {
+    fn render(font: *c.PangoFont, index: u32) ?Glyph {
         const fc: *c.PangoFcFont = @ptrCast(font);
         const face = c.pango_fc_font_lock_face(fc) orelse return null;
-        return renderFace(fc, face, index, wanted_antialias) orelse {
+        return renderFace(fc, face, index) orelse {
             c.pango_fc_font_unlock_face(fc);
             return null;
         };
@@ -227,9 +224,9 @@ const Glyph = struct {
     }
 
     /// With the settings of fontconfig understood in the same way as Xft does.
-    fn renderFace(font: *c.PangoFcFont, face: c.FT_Face, index: u32, wanted_antialias: bool) ?Glyph {
+    fn renderFace(font: *c.PangoFcFont, face: c.FT_Face, index: u32) ?Glyph {
         const pattern = c.pango_fc_font_get_pattern(font);
-        const antialias = wanted_antialias and getBool(pattern, "antialias", true);
+        const antialias = getBool(pattern, "antialias", true);
         const style = getInt(pattern, "hintstyle", c.FC_HINT_FULL);
         const rgba = if (antialias) getInt(pattern, "rgba", c.FC_RGBA_UNKNOWN) else c.FC_RGBA_NONE;
         const vertical = rgba == c.FC_RGBA_VRGB or rgba == c.FC_RGBA_VBGR;
