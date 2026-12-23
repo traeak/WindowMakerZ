@@ -84,6 +84,7 @@ Bool RSaveRawPNG(RImage *img, char *title, unsigned char **out_buf, size_t *out_
 	int x, y;
 	int width = img->width;
 	int height = img->height;
+	int channels = img->format == RRGBAFormat ? 4 : 3;
 	struct png_mem_data png_data = {NULL, 0, 0};
 
 	*out_buf = NULL;
@@ -117,7 +118,8 @@ Bool RSaveRawPNG(RImage *img, char *title, unsigned char **out_buf, size_t *out_
 	png_set_write_fn(png_ptr, &png_data, png_write_to_memory, png_flush_memory);
 
 	/* Write header (8 bit colour depth) */
-	png_set_IHDR(png_ptr, png_info_ptr, width, height, 8, PNG_COLOR_TYPE_RGB,
+	png_set_IHDR(png_ptr, png_info_ptr, width, height, 8,
+			channels == 4 ? PNG_COLOR_TYPE_RGB_ALPHA : PNG_COLOR_TYPE_RGB,
 			PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_BASE,
 			PNG_FILTER_TYPE_BASE);
 
@@ -132,8 +134,8 @@ Bool RSaveRawPNG(RImage *img, char *title, unsigned char **out_buf, size_t *out_
 
 	png_write_info(png_ptr, png_info_ptr);
 
-	/* Allocate memory for one row (3 bytes per pixel - RGB) */
-	png_row = (png_bytep) malloc(3 * width * sizeof(png_byte));
+	/* Allocate memory for one row */
+	png_row = (png_bytep) malloc(channels * width * sizeof(png_byte));
 	if (!png_row) {
 		if (png_data.buffer)
 			free(png_data.buffer);
@@ -146,12 +148,14 @@ Bool RSaveRawPNG(RImage *img, char *title, unsigned char **out_buf, size_t *out_
 	for (y = 0; y < height; y++) {
 		for (x = 0; x < width; x++) {
 			png_byte *ptr;
-			
+
 			RGetPixel(img, x, y, &pixel);
-			ptr = &(png_row[x * 3]);
+			ptr = &(png_row[x * channels]);
 			ptr[0] = pixel.red;
 			ptr[1] = pixel.green;
 			ptr[2] = pixel.blue;
+			if (channels == 4)
+				ptr[3] = pixel.alpha;
 		}
 		png_write_row(png_ptr, png_row);
 	}
