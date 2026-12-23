@@ -40,6 +40,7 @@
 #endif
 
 #include "WindowMaker.h"
+#include "input.h"
 #include "GNUstep.h"
 #include "texture.h"
 #include "screen.h"
@@ -594,7 +595,7 @@ static void manageAllWindows(WScreen * scr, int crashRecovery)
 	unsigned int i, j;
 	WWindow *wwin;
 
-	XGrabServer(dpy);
+	wGrabServer();
 	XQueryTree(dpy, scr->root_win, &root, &parent, &children, &nchildren);
 
 	scr->flags.startup = 1;
@@ -656,7 +657,7 @@ static void manageAllWindows(WScreen * scr, int crashRecovery)
 			}
 		}
 	}
-	XUngrabServer(dpy);
+	wUngrabServer();
 
 	/* hide apps */
 	wwin = scr->focused_window;

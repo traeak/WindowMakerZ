@@ -43,6 +43,7 @@
 #include "window.h"
 #include "misc.h"
 #include "WindowMaker.h"
+#include "input.h"
 #include "GNUstep.h"
 #include "screen.h"
 #include "wcore.h"
@@ -800,14 +801,13 @@ void ExecuteInputCommand(WScreen *scr, const char *cmdline)
 
 	cmd = ExpandOptions(scr, cmdline);
 	if (cmd) {
-		XGrabPointer(dpy, scr->root_win, True, 0,
-		     GrabModeAsync, GrabModeAsync, None, wPreferences.cursor[WCUR_WAIT], CurrentTime);
+		wGrabPointer(scr->root_win, True, 0, wPreferences.cursor[WCUR_WAIT]);
 		XSync(dpy, False);
 
 		ExecuteShellCommand(scr, cmd);
 		wfree(cmd);
 
-		XUngrabPointer(dpy, CurrentTime);
+		wUngrabPointer();
 		XSync(dpy, False);
 	}
 }

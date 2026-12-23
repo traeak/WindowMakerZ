@@ -44,6 +44,7 @@
 #include <WINGs/WINGs.h>
 
 #include "WindowMaker.h"
+#include "input.h"
 #include "objects.h"
 #include "GNUstep.h"
 #include "wcore.h"
@@ -698,18 +699,18 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 	Bool raise = False;
 
 	/* mutex. */
-	XGrabServer(dpy);
+	wGrabServer();
 	XSync(dpy, False);
 
 	/* make sure the window is still there */
 	if (!XGetWindowAttributes(dpy, window, &wattribs)) {
-		XUngrabServer(dpy);
+		wUngrabServer();
 		return NULL;
 	}
 
 	/* if it's an override-redirect, ignore it */
 	if (wattribs.override_redirect) {
-		XUngrabServer(dpy);
+		wUngrabServer();
 		return NULL;
 	}
 
@@ -717,7 +718,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 
 	/* if it's startup and the window is unmapped, don't manage it */
 	if (scr->flags.startup && wm_state < 0 && wattribs.map_state == IsUnmapped) {
-		XUngrabServer(dpy);
+		wUngrabServer();
 		return NULL;
 	}
 
@@ -1409,7 +1410,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 	if (title)
 		XFree(title);
 
-	XUngrabServer(dpy);
+	wUngrabServer();
 
 	/* Final preparations before window is ready to go */
 	wFrameWindowChangeState(wwin->frame, WS_UNFOCUSED);
@@ -1425,12 +1426,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 			/*TODO add checking the head of the window, is it available? */
 			short same_screen = 0, same_head = 1;
 
-			int foo;
-			unsigned int bar;
-			Window dummy;
-
-			if (XQueryPointer(dpy, scr->root_win, &dummy, &dummy,
-					  &foo, &foo, &foo, &foo, &bar) != False)
+			if (wQueryPointer(scr, NULL, NULL, NULL, NULL))
 				same_screen = 1;
 
 			if (same_screen == 1 && same_head == 1)
@@ -1718,16 +1714,14 @@ void wUnmanageWindow(WWindow *wwin, Bool restore, Bool destroyed)
 			newFocusedWindow = tmp;
 
 		} else if (wPreferences.focus_mode == WKF_SLOPPY) {
-			unsigned int mask;
-			int foo;
-			Window bar, win;
+			Window win;
 
 			/*  This is to let the root window get the keyboard input
 			 * if Sloppy focus mode and no other window get focus.
 			 * This way keybindings will not freeze.
 			 */
 			tmp = NULL;
-			if (XQueryPointer(dpy, scr->root_win, &bar, &win, &foo, &foo, &foo, &foo, &mask))
+			if (wQueryPointer(scr, &win, NULL, NULL, NULL))
 				tmp = wWindowFor(win);
 			if (tmp == wwin)
 				tmp = NULL;
@@ -2975,9 +2969,7 @@ static void resizebarMouseDown(WCoreWindow *sender, void *data, XEvent *event)
 		wRaiseFrame(wwin->frame->core);
 
 	if (event->xbutton.window != wwin->frame->resizebar->window) {
-		if (XGrabPointer(dpy, wwin->frame->resizebar->window, True,
-				 ButtonMotionMask | ButtonReleaseMask | ButtonPressMask,
-				 GrabModeAsync, GrabModeAsync, None, None, CurrentTime) != GrabSuccess) {
+		if (!wGrabPointer(wwin->frame->resizebar->window, True, DRAG_EVENTS, None)) {
 			return;
 		}
 	}
@@ -2985,10 +2977,10 @@ static void resizebarMouseDown(WCoreWindow *sender, void *data, XEvent *event)
 	if (event->xbutton.state & MOD_MASK) {
 		/* move the window */
 		wMouseMoveWindow(wwin, event);
-		XUngrabPointer(dpy, CurrentTime);
+		wUngrabPointer();
 	} else {
 		wMouseResizeWindow(wwin, event);
-		XUngrabPointer(dpy, CurrentTime);
+		wUngrabPointer();
 	}
 }
 
@@ -3102,9 +3094,7 @@ static void frameMouseDown(WObjDescriptor *desc, XEvent *event)
 
 	if (event->xbutton.state & MOD_MASK) {
 		/* move the window */
-		if (XGrabPointer(dpy, wwin->client_win, False,
-				 ButtonMotionMask | ButtonReleaseMask | ButtonPressMask,
-				 GrabModeAsync, GrabModeAsync, None, None, CurrentTime) != GrabSuccess) {
+		if (!wGrabPointer(wwin->client_win, False, DRAG_EVENTS, None)) {
 			return;
 		}
 		if (event->xbutton.button == Button3) {
@@ -3120,7 +3110,7 @@ static void frameMouseDown(WObjDescriptor *desc, XEvent *event)
 		} else if (event->xbutton.button == Button1 || event->xbutton.button == Button2) {
 			wMouseMoveWindow(wwin, event);
 		}
-		XUngrabPointer(dpy, CurrentTime);
+		wUngrabPointer();
 	}
 }
 
@@ -3158,24 +3148,20 @@ static void titlebarMouseDown(WCoreWindow *sender, void *data, XEvent *event)
 			return;
 		}
 		if (event->xbutton.window != wwin->frame->titlebar->window
-		    && XGrabPointer(dpy, wwin->frame->titlebar->window, False,
-				    ButtonMotionMask | ButtonReleaseMask | ButtonPressMask,
-				    GrabModeAsync, GrabModeAsync, None, None, CurrentTime) != GrabSuccess) {
+		    && !wGrabPointer(wwin->frame->titlebar->window, False, DRAG_EVENTS, None)) {
 			return;
 		}
 
 		/* move the window */
 		wMouseMoveWindow(wwin, event);
 
-		XUngrabPointer(dpy, CurrentTime);
+		wUngrabPointer();
 	} else if (event->xbutton.button == Button3 && event->xbutton.state == 0
 		   && !wwin->flags.internal_window && !WCHECK_STATE(WSTATE_MODAL)) {
 		WObjDescriptor *desc;
 
 		if (event->xbutton.window != wwin->frame->titlebar->window
-		    && XGrabPointer(dpy, wwin->frame->titlebar->window, False,
-				    ButtonMotionMask | ButtonReleaseMask | ButtonPressMask,
-				    GrabModeAsync, GrabModeAsync, None, None, CurrentTime) != GrabSuccess) {
+		    && !wGrabPointer(wwin->frame->titlebar->window, False, DRAG_EVENTS, None)) {
 			return;
 		}
 
@@ -3186,7 +3172,7 @@ static void titlebarMouseDown(WCoreWindow *sender, void *data, XEvent *event)
 		event->xany.send_event = True;
 		(*desc->handle_mousedown) (desc, event);
 
-		XUngrabPointer(dpy, CurrentTime);
+		wUngrabPointer();
 	}
 }
 

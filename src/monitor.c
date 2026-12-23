@@ -33,6 +33,7 @@
 #include <X11/Xproto.h>
 
 #include "WindowMaker.h"
+#include "input.h"
 #include "screen.h"
 #include "window.h"
 #include "dialog.h"
@@ -47,7 +48,7 @@ static int showCrashDialog(int sig)
 	if (dpy) {
 /* XXX TODO make sure that window states are saved and restored via netwm */
 
-		XGrabServer(dpy);
+		wGrabServer();
 		crashAction = wShowCrashingDialogPanel(sig);
 		XCloseDisplay(dpy);
 		dpy = NULL;

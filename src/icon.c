@@ -32,6 +32,7 @@
 #include <sys/stat.h>
 
 #include "WindowMaker.h"
+#include "input.h"
 #include "wcore.h"
 #include "texture.h"
 #include "window.h"
@@ -746,9 +747,7 @@ static void miniwindowMouseDown(WObjDescriptor *desc, XEvent *event)
 		return;
 	}
 
-	if (XGrabPointer(dpy, icon->core->window, False, ButtonMotionMask
-			 | ButtonReleaseMask | ButtonPressMask, GrabModeAsync,
-			 GrabModeAsync, None, None, CurrentTime) != GrabSuccess) {
+	if (!wGrabPointer(icon->core->window, False, DRAG_EVENTS, None)) {
 	}
 	while (1) {
 		WMMaskEvent(dpy, PointerMotionMask | ButtonReleaseMask | ButtonPressMask
@@ -763,9 +762,7 @@ static void miniwindowMouseDown(WObjDescriptor *desc, XEvent *event)
 			if (!grabbed) {
 				if (abs(dx - ev.xmotion.x) >= MOVE_THRESHOLD
 				    || abs(dy - ev.xmotion.y) >= MOVE_THRESHOLD) {
-					XChangeActivePointerGrab(dpy, ButtonMotionMask
-								 | ButtonReleaseMask | ButtonPressMask,
-								 wPreferences.cursor[WCUR_MOVE], CurrentTime);
+					wChangeGrabCursor(WCUR_MOVE);
 					grabbed = 1;
 				} else {
 					break;
@@ -790,7 +787,7 @@ static void miniwindowMouseDown(WObjDescriptor *desc, XEvent *event)
 
 			wwin->icon_x = x;
 			wwin->icon_y = y;
-			XUngrabPointer(dpy, CurrentTime);
+			wUngrabPointer();
 
 			if (wPreferences.auto_arrange_icons)
 				wArrangeIcons(wwin->screen_ptr, True);

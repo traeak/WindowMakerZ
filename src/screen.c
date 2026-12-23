@@ -38,6 +38,7 @@
 
 #include <wraster.h>
 #include "WindowMaker.h"
+#include "input.h"
 #include "def_pixmaps.h"
 #include "screen.h"
 #include "texture.h"
@@ -989,14 +990,12 @@ static XImage *imageCaptureArea(WScreen *scr)
 	int w = 0, h = 0;
 	int x = xp, y = yp;
 
-	if (XGrabPointer(dpy, scr->root_win, False, ButtonMotionMask
-			| ButtonReleaseMask | ButtonPressMask, GrabModeAsync,
-			GrabModeAsync, None, wPreferences.cursor[WCUR_CAPTURE], CurrentTime) != Success) {
+	if (!wGrabPointer(scr->root_win, False, DRAG_EVENTS, wPreferences.cursor[WCUR_CAPTURE])) {
 		return NULL;
 	}
-	XGrabKeyboard(dpy, scr->root_win, False, GrabModeAsync, GrabModeAsync, CurrentTime);
+	wGrabKeyboard(scr->root_win, False);
 
-	XGrabServer(dpy);
+	wGrabServer();
 
 	while (!quit) {
 		WMMaskEvent(dpy, ButtonReleaseMask | PointerMotionMask | ButtonPressMask | KeyPressMask, &event);
@@ -1013,9 +1012,9 @@ static XImage *imageCaptureArea(WScreen *scr)
 				quit = 1;
 				if (w > 0 && h > 0) {
 					XDrawRectangle(dpy, scr->root_win, scr->frame_gc, x, y, w, h);
-					XUngrabServer(dpy);
-					XUngrabKeyboard(dpy, CurrentTime);
-					XUngrabPointer(dpy, CurrentTime);
+					wUngrabServer();
+					wUngrabKeyboard();
+					wUngrabPointer();
 					return XGetImage(dpy, scr->root_win, x, y, w, h, AllPlanes, ZPixmap);
 				}
 			}
@@ -1055,9 +1054,9 @@ static XImage *imageCaptureArea(WScreen *scr)
 		}
 	}
 
-	XUngrabServer(dpy);
-	XUngrabKeyboard(dpy, CurrentTime);
-	XUngrabPointer(dpy, CurrentTime);
+	wUngrabServer();
+	wUngrabKeyboard();
+	wUngrabPointer();
 	return NULL;
 }
 

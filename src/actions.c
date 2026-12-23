@@ -31,6 +31,7 @@
 #include <time.h>
 
 #include "WindowMaker.h"
+#include "input.h"
 #include "framewin.h"
 #include "window.h"
 #include "client.h"
@@ -1198,13 +1199,13 @@ static void animateResizeFlip(WScreen *scr, int x, int y, int w, int h, int fx, 
 		points[4].x = points[0].x;
 		points[4].y = points[0].y;
 
-		XGrabServer(dpy);
+		wGrabServer();
 		XDrawLines(dpy, scr->root_win, scr->frame_gc, points, 5, CoordModeOrigin);
 		XFlush(dpy);
 		wusleep(MINIATURIZE_ANIMATION_DELAY_F);
 
 		XDrawLines(dpy, scr->root_win, scr->frame_gc, points, 5, CoordModeOrigin);
-		XUngrabServer(dpy);
+		wUngrabServer();
 		cx += xstep;
 		cy += ystep;
 		cw += wstep;
@@ -1261,13 +1262,13 @@ animateResizeTwist(WScreen *scr, int x, int y, int w, int h, int fx, int fy, int
 		points[3].y = cy + sinf(angle + a + (float)WM_PI) * d;
 		points[4].x = cx + cosf(angle - a) * d;
 		points[4].y = cy + sinf(angle - a) * d;
-		XGrabServer(dpy);
+		wGrabServer();
 		XDrawLines(dpy, scr->root_win, scr->frame_gc, points, 5, CoordModeOrigin);
 		XFlush(dpy);
 		wusleep(MINIATURIZE_ANIMATION_DELAY_T);
 
 		XDrawLines(dpy, scr->root_win, scr->frame_gc, points, 5, CoordModeOrigin);
-		XUngrabServer(dpy);
+		wUngrabServer();
 		cx += xstep;
 		cy += ystep;
 		cw += wstep;
@@ -1299,7 +1300,7 @@ static void animateResizeZoom(WScreen *scr, int x, int y, int w, int h, int fx, 
 		cw[j] = (float)w;
 		ch[j] = (float)h;
 	}
-	XGrabServer(dpy);
+	wGrabServer();
 	for (i = 0; i < steps; i++) {
 		for (j = 0; j < FRAMES; j++) {
 			XDrawRectangle(dpy, scr->root_win, scr->frame_gc,
@@ -1333,7 +1334,7 @@ static void animateResizeZoom(WScreen *scr, int x, int y, int w, int h, int fx, 
 	for (j = 0; j < FRAMES; j++)
 		XDrawRectangle(dpy, scr->root_win, scr->frame_gc, (int)cx[j], (int)cy[j], (int)cw[j], (int)ch[j]);
 
-	XUngrabServer(dpy);
+	wUngrabServer();
 }
 
 #undef FRAMES
@@ -1507,9 +1508,7 @@ void wIconifyWindow(WWindow *wwin)
 	/* if the window is in another workspace, simplify process */
 	if (present) {
 		/* icon creation may take a while */
-		XGrabPointer(dpy, wwin->screen_ptr->root_win, False,
-			     ButtonMotionMask | ButtonReleaseMask, GrabModeAsync,
-			     GrabModeAsync, None, None, CurrentTime);
+		wGrabPointer(wwin->screen_ptr->root_win, False, ButtonMotionMask | ButtonReleaseMask, None);
 	}
 
 	if (!wPreferences.disable_miniwindows && !wwin->flags.net_handle_icon) {
@@ -1573,7 +1572,7 @@ void wIconifyWindow(WWindow *wwin)
 #ifdef USE_ANIMATIONS
 		int ix, iy, iw, ih;
 #endif
-		XUngrabPointer(dpy, CurrentTime);
+		wUngrabPointer();
 		wWindowUnmap(wwin);
 		/* let all Expose events arrive so that we can repaint
 		 * something before the animation starts (and the server is grabbed) */
@@ -1714,7 +1713,7 @@ void wDeiconifyWindow(WWindow *wwin)
 				      wwin->frame->core->width, wwin->frame->core->height);
 #endif
 		wwin->flags.skip_next_animation = 0;
-		XGrabServer(dpy);
+		wGrabServer();
 		if (!wwin->flags.shaded)
 			XMapWindow(dpy, wwin->client_win);
 
@@ -1735,7 +1734,7 @@ void wDeiconifyWindow(WWindow *wwin)
 	}
 
 	if (!netwm_hidden) {
-		XUngrabServer(dpy);
+		wUngrabServer();
 
 		wSetFocusTo(wwin->screen_ptr, wwin);
 
@@ -2361,8 +2360,7 @@ void movePointerToWindowCenter(WWindow *wwin)
 		return;
 
 	XSelectInput(dpy, wwin->client_win, wwin->event_mask);
-	XWarpPointer(dpy, None, wwin->screen_ptr->root_win, 0, 0, 0, 0,
-			wwin->frame_x + wwin->client.width / 2,
+	wWarpPointer(wwin->screen_ptr, wwin->frame_x + wwin->client.width / 2,
 			wwin->frame_y + wwin->client.height / 2);
 	XFlush(dpy);
 }

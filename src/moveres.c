@@ -29,6 +29,7 @@
 #include <string.h>
 
 #include "WindowMaker.h"
+#include "input.h"
 #include "framewin.h"
 #include "window.h"
 #include "client.h"
@@ -550,16 +551,14 @@ static void crossWorkspace(WScreen * scr, WWindow * wwin, int opaque_move, int n
 	wwin->flags.changing_workspace = 0;
 
 	if (rewind)
-		XWarpPointer(dpy, None, None, 0, 0, 0, 0, scr->scr_width - 20, 0);
+		wWarpPointerBy(scr->scr_width - 20, 0);
 	else
-		XWarpPointer(dpy, None, None, 0, 0, 0, 0, -(scr->scr_width - 20), 0);
+		wWarpPointerBy(-(scr->scr_width - 20), 0);
 
 	flushMotion();
 
 	if (!opaque_move) {
-		XGrabPointer(dpy, scr->root_win, True, PointerMotionMask
-			     | ButtonReleaseMask | ButtonPressMask, GrabModeAsync,
-			     GrabModeAsync, None, wPreferences.cursor[WCUR_MOVE], CurrentTime);
+		wGrabPointer(scr->root_win, True, PointerMotionMask | ButtonReleaseMask | ButtonPressMask, wPreferences.cursor[WCUR_MOVE]);
 	}
 }
 
@@ -1379,15 +1378,13 @@ int wKeyboardMoveResizeWindow(WWindow * wwin)
 
 	XSync(dpy, False);
 	wusleep(10000);
-	XGrabKeyboard(dpy, root, False, GrabModeAsync, GrabModeAsync, CurrentTime);
+	wGrabKeyboard(root, False);
 
 	if (!wwin->flags.selected) {
 		wUnselectWindows(scr);
 	}
-	XGrabServer(dpy);
-	XGrabPointer(dpy, scr->root_win, True, PointerMotionMask
-		     | ButtonReleaseMask | ButtonPressMask, GrabModeAsync,
-		     GrabModeAsync, None, wPreferences.cursor[WCUR_NORMAL], CurrentTime);
+	wGrabServer();
+	wGrabPointer(scr->root_win, True, PointerMotionMask | ButtonReleaseMask | ButtonPressMask, wPreferences.cursor[WCUR_NORMAL]);
 
 
 
@@ -1436,7 +1433,7 @@ int wKeyboardMoveResizeWindow(WWindow * wwin)
 			showGeometry(wwin, src_x + off_x, src_y + off_y, src_x + off_x + ww, src_y + off_y + wh,
 				     0);
 
-		XUngrabServer(dpy);
+		wUngrabServer();
 		XSync(dpy, False);
 
 		switch (event.type) {
@@ -1588,7 +1585,7 @@ int wKeyboardMoveResizeWindow(WWindow * wwin)
 			break;
 		}
 
-		XGrabServer(dpy);
+		wGrabServer();
 		/*xxx */
 
 		if (wwin->flags.shaded && !scr->selected_windows) {
@@ -1621,7 +1618,7 @@ int wKeyboardMoveResizeWindow(WWindow * wwin)
 			showPosition(wwin, src_x + off_x, src_y + off_y);
 
 				if (opaqueMoveResize) {
-					XUngrabServer(dpy);
+					wUngrabServer();
 					wWindowConfigure(wwin, src_x + off_x, src_y + off_y, ww, wh - vert_border);
 				};
 
@@ -1644,9 +1641,9 @@ int wKeyboardMoveResizeWindow(WWindow * wwin)
 			} else
 				WUnmapGeometryView(scr->gview);
 
-			XUngrabKeyboard(dpy, CurrentTime);
-			XUngrabPointer(dpy, CurrentTime);
-			XUngrabServer(dpy);
+			wUngrabKeyboard();
+			wUngrabPointer();
+			wUngrabServer();
 
 			if (done == 2) {
 				if (wwin->flags.shaded || scr->selected_windows) {
@@ -1748,13 +1745,10 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 	shiftr = XKeysymToKeycode(dpy, XK_Shift_R);
 	while (!done) {
 		if (warped) {
-			int junk;
-			Window junkw;
 
 			/* XWarpPointer() doesn't seem to generate Motion events, so
 			 * we've got to simulate them */
-			XQueryPointer(dpy, root, &junkw, &junkw, &event.xmotion.x_root,
-				      &event.xmotion.y_root, &junk, &junk, (unsigned *)&junk);
+			wQueryPointer(scr, NULL, &event.xmotion.x_root, &event.xmotion.y_root, NULL);
 		} else {
 			WMMaskEvent(dpy, KeyPressMask | ButtonMotionMask
 				    | PointerMotionHintMask
@@ -1779,13 +1773,13 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 
 				if (wPreferences.move_display == WDIS_NEW && !scr->selected_windows) {
 					showPosition(wwin, moveData.realX, moveData.realY);
-					XUngrabServer(dpy);
+					wUngrabServer();
 				}
 				cyclePositionDisplay(wwin, moveData.realX, moveData.realY,
 						     moveData.winWidth, moveData.winHeight);
 
 				if (wPreferences.move_display == WDIS_NEW && !scr->selected_windows) {
-					XGrabServer(dpy);
+					wGrabServer();
 					showPosition(wwin, moveData.realX, moveData.realY);
 				}
 
@@ -1839,7 +1833,7 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 
 					if (wPreferences.move_display == WDIS_NEW && !scr->selected_windows) {
 						showPosition(wwin, moveData.realX, moveData.realY);
-						XUngrabServer(dpy);
+						wUngrabServer();
 					}
 					if (!opaqueMove) {
 						drawFrames(wwin, scr->selected_windows,
@@ -1861,7 +1855,7 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 					if (wPreferences.move_display == WDIS_NEW && !scr->selected_windows) {
 						XSync(dpy, False);
 						showPosition(wwin, moveData.realX, moveData.realY);
-						XGrabServer(dpy);
+						wGrabServer();
 					}
 				} else {
 					warped = 0;
@@ -1889,11 +1883,9 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 					}
 				}
 
-				XChangeActivePointerGrab(dpy, ButtonMotionMask
-							 | ButtonReleaseMask | ButtonPressMask,
-							 wPreferences.cursor[WCUR_MOVE], CurrentTime);
+				wChangeGrabCursor(WCUR_MOVE);
 				started = 1;
-				XGrabKeyboard(dpy, root, False, GrabModeAsync, GrabModeAsync, CurrentTime);
+				wGrabKeyboard(root, False);
 
 				if (!scr->selected_windows)
 					mapPositionDisplay(wwin, moveData.realX, moveData.realY,
@@ -1904,7 +1896,7 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 
 				if (!opaqueMove || (wPreferences.move_display == WDIS_NEW
 						    && !scr->selected_windows)) {
-					XGrabServer(dpy);
+					wGrabServer();
 					if (wPreferences.move_display == WDIS_NEW)
 						showPosition(wwin, moveData.realX, moveData.realY);
 				}
@@ -1935,8 +1927,8 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 #ifndef CONFIGURE_WINDOW_WHILE_MOVING
 				wWindowSynthConfigureNotify(wwin);
 #endif
-				XUngrabKeyboard(dpy, CurrentTime);
-				XUngrabServer(dpy);
+				wUngrabKeyboard();
+				wUngrabServer();
 				if (!opaqueMove) {
 					wWindowChangeWorkspace(wwin, scr->current_workspace);
 					wSetFocusTo(scr, wwin);
@@ -1965,7 +1957,7 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 				}
 			}
 			if (wwin->moveresize.active) {
-				XUngrabPointer(dpy, CurrentTime);
+				wUngrabPointer();
 				wwin->moveresize.active = 0;
 			}
 			done = True;
@@ -1975,10 +1967,10 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 			if (started && !opaqueMove) {
 				drawFrames(wwin, scr->selected_windows,
 					   moveData.realX - wwin->frame_x, moveData.realY - wwin->frame_y);
-				XUngrabServer(dpy);
+				wUngrabServer();
 				WMHandleEvent(&event);
 				XSync(dpy, False);
-				XGrabServer(dpy);
+				wGrabServer();
 				drawFrames(wwin, scr->selected_windows,
 					   moveData.realX - wwin->frame_x, moveData.realY - wwin->frame_y);
 			} else {
@@ -2225,37 +2217,23 @@ void wMouseResizeWindow(WWindow * wwin, XEvent * ev)
 				res = getResizeDirection(wwin, tx, ty, orig_y - event.xmotion.y_root, flags);
 
 				if (res == (UP | LEFT))
-					XChangeActivePointerGrab(dpy, ButtonMotionMask
-								 | ButtonReleaseMask | ButtonPressMask,
-								 wPreferences.cursor[WCUR_TOPLEFTRESIZE], CurrentTime);
+					wChangeGrabCursor(WCUR_TOPLEFTRESIZE);
 				else if (res == (UP | RIGHT))
-					XChangeActivePointerGrab(dpy, ButtonMotionMask
-								 | ButtonReleaseMask | ButtonPressMask,
-								 wPreferences.cursor[WCUR_TOPRIGHTRESIZE], CurrentTime);
+					wChangeGrabCursor(WCUR_TOPRIGHTRESIZE);
 				else if (res == (DOWN | LEFT))
-					XChangeActivePointerGrab(dpy, ButtonMotionMask
-								 | ButtonReleaseMask | ButtonPressMask,
-								 wPreferences.cursor[WCUR_BOTTOMLEFTRESIZE], CurrentTime);
+					wChangeGrabCursor(WCUR_BOTTOMLEFTRESIZE);
 				else if (res == (DOWN | RIGHT))
-					XChangeActivePointerGrab(dpy, ButtonMotionMask
-								 | ButtonReleaseMask | ButtonPressMask,
-								 wPreferences.cursor[WCUR_BOTTOMRIGHTRESIZE], CurrentTime);
+					wChangeGrabCursor(WCUR_BOTTOMRIGHTRESIZE);
 				else if (res == DOWN || res == UP)
-					XChangeActivePointerGrab(dpy, ButtonMotionMask
-								 | ButtonReleaseMask | ButtonPressMask,
-								 wPreferences.cursor[WCUR_VERTICALRESIZE], CurrentTime);
+					wChangeGrabCursor(WCUR_VERTICALRESIZE);
 				else if (res & (DOWN | UP))
-					XChangeActivePointerGrab(dpy, ButtonMotionMask
-								 | ButtonReleaseMask | ButtonPressMask,
-								 wPreferences.cursor[WCUR_VERTICALRESIZE], CurrentTime);
+					wChangeGrabCursor(WCUR_VERTICALRESIZE);
 				else if (res & (LEFT | RIGHT))
-					XChangeActivePointerGrab(dpy, ButtonMotionMask
-								 | ButtonReleaseMask | ButtonPressMask,
-								 wPreferences.cursor[WCUR_HORIZONRESIZE], CurrentTime);
+					wChangeGrabCursor(WCUR_HORIZONRESIZE);
 
-				XGrabKeyboard(dpy, root, False, GrabModeAsync, GrabModeAsync, CurrentTime);
+				wGrabKeyboard(root, False);
 
-				XGrabServer(dpy);
+				wGrabServer();
 
 				/* Draw the resize frame for the first time. */
 				mapGeometryDisplay(wwin, fx, fy, fw, fh);
@@ -2289,7 +2267,7 @@ void wMouseResizeWindow(WWindow * wwin, XEvent * ev)
 					/* Fist clean the geometry line */
 					showGeometry(wwin, fx, fy, fx + fw, fy + fh, res);
 					/* Now, continue drawing */
-					XUngrabServer(dpy);
+					wUngrabServer();
 					moveGeometryDisplayCentered(scr, fx + fw / 2, fy + fh / 2);
 					wWindowConfigure(wwin, fx, fy, fw, fh - vert_border);
 					showGeometry(wwin, fx, fy, fx + fw, fy + fh, res);
@@ -2310,9 +2288,9 @@ void wMouseResizeWindow(WWindow * wwin, XEvent * ev)
 				if (!opaqueResize)
 					drawTransparentFrame(wwin, fx, fy, fw, fh);
 
-				XUngrabKeyboard(dpy, CurrentTime);
+				wUngrabKeyboard();
 				WUnmapGeometryView(scr->gview);
-				XUngrabServer(dpy);
+				wUngrabServer();
 
 				if (fw != original_fw)
 					wwin->flags.maximized &= ~(MAX_HORIZONTAL | MAX_TOPHALF | MAX_BOTTOMHALF | MAX_MAXIMUS | MAX_CENTRAL);
@@ -2324,7 +2302,7 @@ void wMouseResizeWindow(WWindow * wwin, XEvent * ev)
 				wWindowSynthConfigureNotify(wwin);
 			}
 			if (wwin->moveresize.active) {
-				XUngrabPointer(dpy, CurrentTime);
+				wUngrabPointer();
 				wwin->moveresize.active = 0;
 			}
 
@@ -2393,12 +2371,10 @@ void wSelectWindows(WScreen * scr, XEvent * ev)
 	int w = 0, h = 0;
 	int x = xp, y = yp;
 
-	if (XGrabPointer(dpy, scr->root_win, False, ButtonMotionMask
-			 | ButtonReleaseMask | ButtonPressMask, GrabModeAsync,
-			 GrabModeAsync, None, wPreferences.cursor[WCUR_NORMAL], CurrentTime) != Success) {
+	if (!wGrabPointer(scr->root_win, False, DRAG_EVENTS, wPreferences.cursor[WCUR_NORMAL])) {
 		return;
 	}
-	XGrabServer(dpy);
+	wGrabServer();
 
 	wUnselectWindows(scr);
 
@@ -2434,8 +2410,8 @@ void wSelectWindows(WScreen * scr, XEvent * ev)
 				break;
 
 			XDrawRectangle(dpy, root, gc, x, y, w, h);
-			XUngrabServer(dpy);
-			XUngrabPointer(dpy, CurrentTime);
+			wUngrabServer();
+			wUngrabPointer();
 			selectWindowsInside(scr, x, y, x + w, y + h);
 			return;
 
@@ -2453,11 +2429,8 @@ void InteractivePlaceWindow(WWindow * wwin, int *x_ret, int *y_ret, unsigned wid
 	int x, y, h = 0;
 	XEvent event;
 	KeyCode shiftl, shiftr;
-	Window junkw;
-	int junk;
 
-	if (XGrabPointer(dpy, root, True, PointerMotionMask | ButtonPressMask,
-			 GrabModeAsync, GrabModeAsync, None, wPreferences.cursor[WCUR_NORMAL], CurrentTime) != Success) {
+	if (!wGrabPointer(root, True, PointerMotionMask | ButtonPressMask, wPreferences.cursor[WCUR_NORMAL])) {
 		*x_ret = 0;
 		*y_ret = 0;
 		return;
@@ -2477,8 +2450,8 @@ void InteractivePlaceWindow(WWindow * wwin, int *x_ret, int *y_ret, unsigned wid
 	if (HAS_RESIZEBAR(wwin)) {
 		height += RESIZEBAR_HEIGHT;
 	}
-	XGrabKeyboard(dpy, root, False, GrabModeAsync, GrabModeAsync, CurrentTime);
-	XQueryPointer(dpy, root, &junkw, &junkw, &x, &y, &junk, &junk, (unsigned *)&junk);
+	wGrabKeyboard(root, False);
+	wQueryPointer(scr, NULL, &x, &y, NULL);
 	mapPositionDisplay(wwin, x - width / 2, y - h / 2, width, height);
 
 	drawTransparentFrame(wwin, x - width / 2, y - h / 2, width, height);
@@ -2521,8 +2494,8 @@ void InteractivePlaceWindow(WWindow * wwin, int *x_ret, int *y_ret, unsigned wid
 			XSync(dpy, 0);
 			*x_ret = x - width / 2;
 			*y_ret = y - h / 2;
-			XUngrabPointer(dpy, CurrentTime);
-			XUngrabKeyboard(dpy, CurrentTime);
+			wUngrabPointer();
+			wUngrabKeyboard();
 			/* get rid of the geometry window */
 			WUnmapGeometryView(scr->gview);
 			return;

@@ -31,6 +31,7 @@
 #include <errno.h>
 
 #include "WindowMaker.h"
+#include "input.h"
 #include "objects.h"
 #include "window.h"
 #include "icon.h"
@@ -640,9 +641,7 @@ void appIconMouseDown(WObjDescriptor * desc, XEvent * event)
 			return;
 
 		if (event->xbutton.send_event &&
-		    XGrabPointer(dpy, aicon->icon->core->window, True, ButtonMotionMask
-				 | ButtonReleaseMask | ButtonPressMask, GrabModeAsync,
-				 GrabModeAsync, None, None, CurrentTime) != GrabSuccess) {
+		    !wGrabPointer(aicon->icon->core->window, True, DRAG_EVENTS, None)) {
 			wwarning("pointer grab failed for appicon menu");
 			return;
 		}
@@ -704,9 +703,7 @@ Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
 			wLowerFrame(icon->core);
 	}
 
-	if (XGrabPointer(dpy, icon->core->window, True, ButtonMotionMask
-			 | ButtonReleaseMask | ButtonPressMask, GrabModeAsync,
-			 GrabModeAsync, None, None, CurrentTime) != GrabSuccess) {
+	if (!wGrabPointer(icon->core->window, True, DRAG_EVENTS, None)) {
 		wwarning("Pointer grab failed in wHandleAppIconMove");
 	}
 
@@ -778,9 +775,7 @@ Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
 			if (!grabbed) {
 				if (abs(ofs_x - ev.xmotion.x) >= MOVE_THRESHOLD
 				    || abs(ofs_y - ev.xmotion.y) >= MOVE_THRESHOLD) {
-					XChangeActivePointerGrab(dpy, ButtonMotionMask
-								 | ButtonReleaseMask | ButtonPressMask,
-								 wPreferences.cursor[WCUR_MOVE], CurrentTime);
+					wChangeGrabCursor(WCUR_MOVE);
 					grabbed = 1;
 				} else {
 					break;
@@ -882,7 +877,7 @@ Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
 		case ButtonRelease:
 			if (ev.xbutton.button != clickButton)
 				break;
-			XUngrabPointer(dpy, CurrentTime);
+			wUngrabPointer();
 
 			Bool docked = False;
 			if (ondock) {

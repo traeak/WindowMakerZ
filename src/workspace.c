@@ -30,6 +30,7 @@
 #include <string.h>
 
 #include "WindowMaker.h"
+#include "input.h"
 #include "framewin.h"
 #include "window.h"
 #include "icon.h"
@@ -385,13 +386,11 @@ void wWorkspaceForceChange(WScreen * scr, int workspace)
 		if (wPreferences.focus_mode == WKF_CLICK) {
 			wSetFocusTo(scr, foc);
 		} else {
-			unsigned int mask;
-			int foo;
-			Window bar, win;
+			Window win;
 			WWindow *tmp;
 
 			tmp = NULL;
-			if (XQueryPointer(dpy, scr->root_win, &bar, &win, &foo, &foo, &foo, &foo, &mask)) {
+			if (wQueryPointer(scr, &win, NULL, NULL, NULL)) {
 				tmp = wWindowFor(win);
 			}
 

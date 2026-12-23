@@ -113,11 +113,11 @@ fn slide(map: *Map, from: i32, to: i32) void {
 
 /// Returns when the user has chosen a workspace or does not want to.
 fn choose(map: *Map) void {
-    _ = c.XGrabKeyboard(c.dpy, map.window, c.False, c.GrabModeAsync, c.GrabModeAsync, c.CurrentTime);
+    c.wGrabKeyboard(map.window, c.False);
     _ = c.XGrabPointer(c.dpy, map.window, c.True, c.ButtonMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, c.GrabModeAsync, c.GrabModeAsync, map.window, c.None, c.CurrentTime);
     defer {
-        _ = c.XUngrabPointer(c.dpy, c.CurrentTime);
-        _ = c.XUngrabKeyboard(c.dpy, c.CurrentTime);
+        c.wUngrabPointer();
+        c.wUngrabKeyboard();
     }
 
     // Changing to another workspace takes no picture meanwhile

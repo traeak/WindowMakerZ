@@ -24,6 +24,7 @@
 #include "xinerama.h"
 
 #include "screen.h"
+#include "input.h"
 #include "window.h"
 #include "framewin.h"
 #include "placement.h"
@@ -322,14 +323,11 @@ int wGetHeadForPoint(WScreen * scr, WMPoint point)
 int wGetHeadForPointerLocation(WScreen * scr)
 {
 	WMPoint point;
-	Window bla;
-	int ble;
-	unsigned int blo;
 
 	if (!scr->xine_info.count)
 		return scr->xine_info.primary_head;
 
-	if (!XQueryPointer(dpy, scr->root_win, &bla, &bla, &point.x, &point.y, &ble, &ble, &blo))
+	if (!wQueryPointer(scr, NULL, &point.x, &point.y, NULL))
 		return scr->xine_info.primary_head;
 
 	return wGetHeadForPoint(scr, point);

@@ -43,3 +43,4 @@
 #include "switchmenu.h"
 #include "wmspec.h"
 #include "objects.h"
+#include "input.h"

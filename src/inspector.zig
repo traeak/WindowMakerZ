@@ -526,17 +526,7 @@ const Inspector = struct {
     fn selectWindow(inspector: *Inspector, _: *ui.Widget) void {
         const window = inspector.window;
         const root = window.screen_ptr.*.root_win;
-        if (c.XGrabPointer(
-            c.dpy,
-            root,
-            c.True,
-            c.ButtonPressMask,
-            c.GrabModeAsync,
-            c.GrabModeAsync,
-            c.None,
-            c.wPreferences.cursor[c.WCUR_SELECT],
-            c.CurrentTime,
-        ) != c.GrabSuccess) {
+        if (c.wGrabPointer(root, c.True, c.ButtonPressMask, c.wPreferences.cursor[c.WCUR_SELECT]) == 0) {
             common.warning(@src(), "could not grab mouse pointer", .{});
             return;
         }
@@ -544,7 +534,7 @@ const Inspector = struct {
         inspector.dialog.update();
         var event: c.XEvent = undefined;
         c.WMMaskEvent(c.dpy, c.ButtonPressMask, &event);
-        _ = c.XUngrabPointer(c.dpy, c.CurrentTime);
+        c.wUngrabPointer();
         // It can have gone away in the meantime
         if (inspector.closed) return;
 

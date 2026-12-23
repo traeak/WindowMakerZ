@@ -27,6 +27,7 @@
 #include <X11/Xutil.h>
 
 #include "WindowMaker.h"
+#include "input.h"
 #include "window.h"
 #include "client.h"
 #include "event.h"
@@ -155,13 +156,13 @@ void RestoreDesktop(WScreen * scr)
 		scr->helper_pid = 0;
 	}
 
-	XGrabServer(dpy);
+	wGrabServer();
 	wDestroyInspectorPanels();
 
 	/* reparent windows back to the root window, keeping the stacking order */
 	restoreWindows(scr->stacking_list, NULL);
 
-	XUngrabServer(dpy);
+	wUngrabServer();
 	XSetInputFocus(dpy, PointerRoot, RevertToParent, CurrentTime);
 	wColormapInstallForWindow(scr, NULL);
 	PropCleanUp(scr->root_win);

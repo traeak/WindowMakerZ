@@ -46,6 +46,7 @@
 #include <X11/XKBlib.h>
 
 #include "WindowMaker.h"
+#include "input.h"
 #include "objects.h"
 #include "window.h"
 #include "actions.h"
@@ -648,10 +649,10 @@ static void handleMapNotify(XEvent * event)
 		if (wwin->flags.miniaturized) {
 			wDeiconifyWindow(wwin);
 		} else {
-			XGrabServer(dpy);
+			wGrabServer();
 			wWindowMap(wwin);
 			wClientSetState(wwin, NormalState, None);
-			XUngrabServer(dpy);
+			wUngrabServer();
 		}
 	}
 }
@@ -680,7 +681,7 @@ static void handleUnmapNotify(XEvent * event)
 	    && !wwin->flags.miniaturized && !wwin->flags.hidden)
 		return;
 
-	XGrabServer(dpy);
+	wGrabServer();
 	wCoreUnmap(wwin->frame->core);
 	wwin->flags.mapped = 0;
 	XSync(dpy, 0);
@@ -702,7 +703,7 @@ static void handleUnmapNotify(XEvent * event)
 		 * root window */
 		wUnmanageWindow(wwin, !reparented, False);
 	}
-	XUngrabServer(dpy);
+	wUngrabServer();
 }
 
 static void handleConfigureRequest(XEvent * event)
@@ -1127,11 +1128,9 @@ static void handleFocusIn(XEvent * event)
 
 static WWindow *windowUnderPointer(WScreen * scr)
 {
-	unsigned int mask;
-	int foo;
-	Window bar, win;
+	Window win;
 
-	if (XQueryPointer(dpy, scr->root_win, &bar, &win, &foo, &foo, &foo, &foo, &mask))
+	if (wQueryPointer(scr, &win, NULL, NULL, NULL))
 		return wWindowFor(win);
 	return NULL;
 }
@@ -1157,7 +1156,7 @@ static void chainTimeoutCallback(void *data)
 {
 	(void)data;
 
-	XUngrabKeyboard(dpy, CurrentTime);
+	wUngrabKeyboard();
 	w_global.shortcut.curpos = NULL;
 	w_global.shortcut.chain_timeout_handler = NULL;
 }
@@ -1188,7 +1187,7 @@ static void wCancelChainTimer(void)
 static void startMarkCapture(WScreen *scr, Display *dpy, WMarkCaptureMode mode)
 {
 	scr->flags.mark_capture_mode = mode;
-	XGrabKeyboard(dpy, scr->root_win, False, GrabModeAsync, GrabModeAsync, CurrentTime);
+	wGrabKeyboard(scr->root_win, False);
 }
 
 /*
@@ -1242,8 +1241,7 @@ static void warpPointerToNextMonitor(WScreen *scr)
 		return;
 
 	rect = wGetRectForHead(target, next);
-	XWarpPointer(dpy, None, target->root_win, 0, 0, 0, 0,
-		     rect.pos.x + (int)rect.size.width / 2,
+	wWarpPointer(target, rect.pos.x + (int)rect.size.width / 2,
 		     rect.pos.y + (int)rect.size.height / 2);
 	XFlush(dpy);
 }
@@ -1805,7 +1803,7 @@ static void handleKeyPress(XEvent * event)
 
 		/* Real key received: exit capture mode and release grab */
 		scr->flags.mark_capture_mode = MARK_CAPTURE_IDLE;
-		XUngrabKeyboard(dpy, CurrentTime);
+		wUngrabKeyboard();
 
 		if (!GetCanonicalShortcutLabel(modifiers, cap_ksym, label, sizeof(label)))
 			wstrlcpy(label, "?", sizeof(label));
@@ -1913,7 +1911,7 @@ static void handleKeyPress(XEvent * event)
 		if (event->xkey.keycode == wKeyBindings[WKBD_KEYCHAIN_CANCEL].keycode &&
 			modifiers == wKeyBindings[WKBD_KEYCHAIN_CANCEL].modifier) {
 			wCancelChainTimer();
-			XUngrabKeyboard(dpy, CurrentTime);
+			wUngrabKeyboard();
 			w_global.shortcut.curpos = NULL;
 			return;
 		}
@@ -1931,7 +1929,7 @@ static void handleKeyPress(XEvent * event)
 		if (match == NULL) {
 			/* Unrecognized key inside chain: exit chain mode */
 			wCancelChainTimer();
-			XUngrabKeyboard(dpy, CurrentTime);
+			wUngrabKeyboard();
 			w_global.shortcut.curpos = NULL;
 			return;
 		}
@@ -1956,13 +1954,13 @@ static void handleKeyPress(XEvent * event)
 			} else {
 				/* Single-branch parent: nothing left to wait for, exit chain */
 				wCancelChainTimer();
-				XUngrabKeyboard(dpy, CurrentTime);
+				wUngrabKeyboard();
 				w_global.shortcut.curpos = NULL;
 			}
 		} else {
 			/* No cancel key configured: always exit chain after a leaf */
 			wCancelChainTimer();
-			XUngrabKeyboard(dpy, CurrentTime);
+			wUngrabKeyboard();
 			w_global.shortcut.curpos = NULL;
 		}
 	} else {
@@ -1988,8 +1986,7 @@ static void handleKeyPress(XEvent * event)
 		if (match->first_child != NULL) {
 			/* Internal node: enter chain mode */
 			w_global.shortcut.curpos = match;
-			XGrabKeyboard(dpy, scr->root_win, False,
-							GrabModeAsync, GrabModeAsync, CurrentTime);
+			wGrabKeyboard(scr->root_win, False);
 			wStartChainTimer();
 
 			return;

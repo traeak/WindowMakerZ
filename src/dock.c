@@ -38,6 +38,7 @@
 #endif
 
 #include "WindowMaker.h"
+#include "input.h"
 #include "objects.h"
 #include "wcore.h"
 #include "window.h"
@@ -3563,9 +3564,7 @@ static void handleDockMove(WDock *dock, WAppIcon *aicon, XEvent *event)
 	Pixmap ghost = None;
 	int superfluous = wPreferences.superfluous;	/* we catch it to avoid problems */
 
-	if (XGrabPointer(dpy, aicon->icon->core->window, True, ButtonMotionMask
-			 | ButtonReleaseMask | ButtonPressMask, GrabModeAsync,
-			 GrabModeAsync, None, None, CurrentTime) != GrabSuccess)
+	if (!wGrabPointer(aicon->icon->core->window, True, DRAG_EVENTS, None))
 		wwarning("pointer grab failed for dock move");
 
 	if (dock->type == WM_DRAWER) {
@@ -3605,9 +3604,7 @@ static void handleDockMove(WDock *dock, WAppIcon *aicon, XEvent *event)
 			if (!grabbed) {
 				if (abs(ofs_x - ev.xmotion.x) >= MOVE_THRESHOLD
 				    || abs(ofs_y - ev.xmotion.y) >= MOVE_THRESHOLD) {
-					XChangeActivePointerGrab(dpy, ButtonMotionMask
-								 | ButtonReleaseMask | ButtonPressMask,
-								 wPreferences.cursor[WCUR_MOVE], CurrentTime);
+					wChangeGrabCursor(WCUR_MOVE);
 					grabbed = 1;
 				}
 				break;
@@ -3718,7 +3715,7 @@ static void handleDockMove(WDock *dock, WAppIcon *aicon, XEvent *event)
 		case ButtonRelease:
 			if (ev.xbutton.button != event->xbutton.button)
 				break;
-			XUngrabPointer(dpy, CurrentTime);
+			wUngrabPointer();
 			if (dock->type == WM_DRAWER) {
 				Window wins[dock->icon_count];
 				int offset_index;
@@ -3910,9 +3907,7 @@ static void iconMouseDown(WObjDescriptor *desc, XEvent *event)
 		wClipMakeIconOmnipresent(aicon, !aicon->omnipresent);
 	} else if (event->xbutton.button == Button3) {
 		if (event->xbutton.send_event &&
-		    XGrabPointer(dpy, aicon->icon->core->window, True, ButtonMotionMask
-				 | ButtonReleaseMask | ButtonPressMask, GrabModeAsync,
-				 GrabModeAsync, None, None, CurrentTime) != GrabSuccess) {
+		    !wGrabPointer(aicon->icon->core->window, True, DRAG_EVENTS, None)) {
 			wwarning("pointer grab failed for dockicon menu");
 			return;
 		}

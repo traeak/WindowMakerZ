@@ -32,6 +32,7 @@
 #include <ctype.h>
 
 #include "WindowMaker.h"
+#include "input.h"
 #include "objects.h"
 #include "wcore.h"
 #include "framewin.h"
@@ -539,7 +540,7 @@ static int keyboardMenu(WMenu * menu)
 	if (menu->flags.editing)
 		return False;
 
-	XGrabKeyboard(dpy, menu->frame->core->window, True, GrabModeAsync, GrabModeAsync, CurrentTime);
+	wGrabKeyboard(menu->frame->core->window, True);
 
 	if (menu->frame_y + menu->frame->top_width >= rect.pos.y + rect.size.height)
 		new_y = rect.pos.y + rect.size.height - menu->frame->top_width;
@@ -633,14 +634,13 @@ static int keyboardMenu(WMenu * menu)
 					if (entry->cascade >= 0 && menu->cascades
 					    && menu->cascades[entry->cascade]->entry_no > 0) {
 
-						XUngrabKeyboard(dpy, CurrentTime);
+						wUngrabKeyboard();
 
 						selectEntry(menu->cascades[entry->cascade], 0);
 						if (!keyboardMenu(menu->cascades[entry->cascade]))
 							done = 1;
 
-						XGrabKeyboard(dpy, menu->frame->core->window, True,
-							      GrabModeAsync, GrabModeAsync, CurrentTime);
+						wGrabKeyboard(menu->frame->core->window, True);
 					}
 				}
 				break;
@@ -679,7 +679,7 @@ static int keyboardMenu(WMenu * menu)
 		}
 	}
 
-	XUngrabKeyboard(dpy, CurrentTime);
+	wUngrabKeyboard();
 
 	if (done == 2 && menu->selected_entry >= 0) {
 		entry = menu->entries[menu->selected_entry];
@@ -928,11 +928,10 @@ static WMenu *findMenu(WScreen * scr, int *x_ret, int *y_ret)
 {
 	WMenu *menu;
 	WObjDescriptor *desc;
-	Window root_ret, win, junk_win;
-	int x, y, wx, wy;
-	unsigned int mask;
+	Window win, junk_win;
+	int x, y;
 
-	XQueryPointer(dpy, scr->root_win, &root_ret, &win, &x, &y, &wx, &wy, &mask);
+	wQueryPointer(scr, &win, &x, &y, NULL);
 
 	if (win == None)
 		return NULL;
@@ -942,7 +941,7 @@ static WMenu *findMenu(WScreen * scr, int *x_ret, int *y_ret)
 
 	if (desc->parent_type == WCLASS_MENU) {
 		menu = (WMenu *) desc->parent;
-		XTranslateCoordinates(dpy, root_ret, menu->menu->window, wx, wy, x_ret, y_ret, &junk_win);
+		XTranslateCoordinates(dpy, scr->root_win, menu->menu->window, x, y, x_ret, y_ret, &junk_win);
 		return menu;
 	}
 	return NULL;
@@ -1050,11 +1049,9 @@ static void raiseMenus(WMenu * menu, int submenus)
 WMenu *wMenuUnderPointer(WScreen * screen)
 {
 	WObjDescriptor *desc;
-	Window root_ret, win;
-	int dummy;
-	unsigned int mask;
+	Window win;
 
-	XQueryPointer(dpy, screen->root_win, &root_ret, &win, &dummy, &dummy, &dummy, &dummy, &mask);
+	wQueryPointer(screen, &win, NULL, NULL, NULL);
 
 	if (win == None)
 		return NULL;
@@ -1069,11 +1066,7 @@ WMenu *wMenuUnderPointer(WScreen * screen)
 
 static void getPointerPosition(WScreen * scr, int *x, int *y)
 {
-	Window root_ret, win;
-	int wx, wy;
-	unsigned int mask;
-
-	XQueryPointer(dpy, scr->root_win, &root_ret, &win, x, y, &wx, &wy, &mask);
+	wQueryPointer(scr, NULL, x, y, NULL);
 }
 
 static void getScrollAmount(WMenu * menu, int *hamount, int *vamount)
@@ -1464,7 +1457,7 @@ static void menuMouseDown(WObjDescriptor * desc, XEvent * event)
 				event->xany.send_event = True;
 				(*desc->handle_mousedown)(desc, event);
 
-				XUngrabPointer(dpy, CurrentTime);
+				wUngrabPointer();
 				selectEntry(menu, -1);
 				return;
 			} else {
@@ -1855,11 +1848,7 @@ static void menuTitleMouseDown(WCoreWindow * sender, void *data, XEvent * event)
 				if (abs(ev.xmotion.x_root - dx) > MOVE_THRESHOLD
 				    || abs(ev.xmotion.y_root - dy) > MOVE_THRESHOLD) {
 					started = True;
-					XGrabPointer(dpy, menu->frame->titlebar->window, False,
-						     ButtonMotionMask | ButtonReleaseMask
-						     | ButtonPressMask,
-						     GrabModeAsync, GrabModeAsync, None,
-						     wPreferences.cursor[WCUR_MOVE], CurrentTime);
+					wGrabPointer(menu->frame->titlebar->window, False, DRAG_EVENTS, wPreferences.cursor[WCUR_MOVE]);
 				}
 			}
 			break;
@@ -1870,7 +1859,7 @@ static void menuTitleMouseDown(WCoreWindow * sender, void *data, XEvent * event)
 		case ButtonRelease:
 			if (ev.xbutton.button != event->xbutton.button)
 				break;
-			XUngrabPointer(dpy, CurrentTime);
+			wUngrabPointer();
 			return;
 
 		default:

@@ -37,6 +37,7 @@
 
 #include <WINGs/WUtil.h>
 #include "WindowMaker.h"
+#include "input.h"
 #include "window.h"
 #include "screen.h"
 #include "workspace.h"
@@ -1795,8 +1796,6 @@ Bool wNETWMProcessClientMessage(XClientMessageEvent *event)
 		int x_root = event->data.l[0];
 		int y_root = event->data.l[1];
 		int button = event->data.l[3];
-		int junk;
-		Window junkw;
 		unsigned int mask;
 
 		if (direction == _NET_WM_MOVERESIZE_CANCEL) {
@@ -1817,8 +1816,7 @@ Bool wNETWMProcessClientMessage(XClientMessageEvent *event)
 			return True;
 
 		/* Check if the initiating button is actually pressed */
-		if (!XQueryPointer(dpy, wwin->screen_ptr->root_win, &junkw, &junkw,
-					&junk, &junk, &junk, &junk, &mask))
+		if (!wQueryPointer(wwin->screen_ptr, NULL, NULL, NULL, &mask))
 			return True;
 
 		if (button > 0) {
@@ -1845,10 +1843,7 @@ Bool wNETWMProcessClientMessage(XClientMessageEvent *event)
 		}
 
 		/* Grab the pointer for the operation */
-		if (XGrabPointer(dpy, wwin->frame->core->window, False,
-								ButtonReleaseMask | PointerMotionMask | ButtonPressMask,
-								GrabModeAsync, GrabModeAsync,
-								None, None, CurrentTime) != GrabSuccess)
+		if (!wGrabPointer(wwin->frame->core->window, False, ButtonReleaseMask | PointerMotionMask | ButtonPressMask, None))
 			return True;
 
 		/* Set up the move/resize state */

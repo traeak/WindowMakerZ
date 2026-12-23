@@ -26,6 +26,7 @@
 #include <X11/keysym.h>
 
 #include "WindowMaker.h"
+#include "input.h"
 #include "GNUstep.h"
 #include "screen.h"
 #include "window.h"
@@ -119,7 +120,7 @@ void StartWindozeCycle(WWindow *wwin, XEvent *event, Bool next, Bool class_only)
 
 	hasModifier = (binding.modifier != 0);
 	if (hasModifier)
-		XGrabKeyboard(dpy, scr->root_win, False, GrabModeAsync, GrabModeAsync, CurrentTime);
+		wGrabKeyboard(scr->root_win, False);
 
 	scr->flags.doing_alt_tab = 1;
 
@@ -238,7 +239,7 @@ void StartWindozeCycle(WWindow *wwin, XEvent *event, Bool next, Bool class_only)
 	}
 
 	if (hasModifier)
-		XUngrabKeyboard(dpy, CurrentTime);
+		wUngrabKeyboard();
 
 	if (swpanel)
 		wSwitchPanelDestroy(swpanel);
