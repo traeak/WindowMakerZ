@@ -156,10 +156,6 @@ typedef struct _WScreen {
     WMFont *info_text_font;	       /* text on things like geometry
                                         * hint boxes */
 
-    XFontStruct *tech_draw_font;       /* font for tech draw style geom view
-                                          needs to be a core font so we can
-                                          use it with a XORing GC */
-
     WMFont *workspace_name_font;
 
     RColor select_color;
@@ -175,9 +171,6 @@ typedef struct _WScreen {
     RColor frame_border_color;
     RColor frame_focused_border_color;
     RColor frame_selected_border_color;
-
-    WMPixel line_pixel;
-
 
     union WTexture *menu_title_texture[3];/* menu titlebar texture (tex, -, -) */
     union WTexture *window_title_texture[3];  /* win textures (foc, unfoc, pfoc) */
@@ -197,9 +190,7 @@ typedef struct _WScreen {
     RColor icon_title_color;	       /* icon title color */
 
 
-    GC frame_gc;		       /* gc for resize/move frame (root) */
-    GC line_gc;			       /* gc for drawing XORed lines (root) */
-    GC copy_gc;			       /* gc for XCopyArea() */
+    struct WOutline *outline;	       /* what outlines are drawn with */
 
     struct WPixmap *b_pixmaps[PRED_BPIXMAPS]; /* internal pixmaps for buttons*/
     struct WPixmap *menu_radio_indicator;/* left menu indicator */

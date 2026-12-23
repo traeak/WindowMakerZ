@@ -33,6 +33,7 @@
 #include "WindowMaker.h"
 #include "input.h"
 #include "present.h"
+#include "outline.h"
 #include "framewin.h"
 #include "window.h"
 #include "client.h"
@@ -1163,7 +1164,7 @@ static void animateResizeFlip(WScreen *scr, int x, int y, int w, int h, int fx, 
 #define FRAMES (MINIATURIZE_ANIMATION_FRAMES_F)
 	float cx, cy, cw, ch;
 	float xstep, ystep, wstep, hstep;
-	XPoint points[5];
+	WMPoint points[4];
 	float dx, dch, midy;
 	float angle, final_angle, delta;
 
@@ -1195,15 +1196,13 @@ static void animateResizeFlip(WScreen *scr, int x, int y, int w, int h, int fx, 
 		points[2].y = midy + dch;
 		points[3].x = cx - dx;
 		points[3].y = points[2].y;
-		points[4].x = points[0].x;
-		points[4].y = points[0].y;
 
 		wGrabServer();
-		XDrawLines(dpy, scr->root_win, scr->frame_gc, points, 5, CoordModeOrigin);
+		wTogglePolygon(scr, points);
 		XFlush(dpy);
 		wusleep(MINIATURIZE_ANIMATION_DELAY_F);
 
-		XDrawLines(dpy, scr->root_win, scr->frame_gc, points, 5, CoordModeOrigin);
+		wTogglePolygon(scr, points);
 		wUngrabServer();
 		cx += xstep;
 		cy += ystep;
@@ -1224,7 +1223,7 @@ animateResizeTwist(WScreen *scr, int x, int y, int w, int h, int fx, int fy, int
 #define FRAMES (MINIATURIZE_ANIMATION_FRAMES_T)
 	float cx, cy, cw, ch;
 	float xstep, ystep, wstep, hstep;
-	XPoint points[5];
+	WMPoint points[4];
 	float angle, final_angle, a, d, delta;
 
 	x += w / 2;
@@ -1259,14 +1258,12 @@ animateResizeTwist(WScreen *scr, int x, int y, int w, int h, int fx, int fy, int
 		points[2].y = cy + sinf(angle - a + (float)WM_PI) * d;
 		points[3].x = cx + cosf(angle + a + (float)WM_PI) * d;
 		points[3].y = cy + sinf(angle + a + (float)WM_PI) * d;
-		points[4].x = cx + cosf(angle - a) * d;
-		points[4].y = cy + sinf(angle - a) * d;
 		wGrabServer();
-		XDrawLines(dpy, scr->root_win, scr->frame_gc, points, 5, CoordModeOrigin);
+		wTogglePolygon(scr, points);
 		XFlush(dpy);
 		wusleep(MINIATURIZE_ANIMATION_DELAY_T);
 
-		XDrawLines(dpy, scr->root_win, scr->frame_gc, points, 5, CoordModeOrigin);
+		wTogglePolygon(scr, points);
 		wUngrabServer();
 		cx += xstep;
 		cy += ystep;
@@ -1302,15 +1299,13 @@ static void animateResizeZoom(WScreen *scr, int x, int y, int w, int h, int fx, 
 	wGrabServer();
 	for (i = 0; i < steps; i++) {
 		for (j = 0; j < FRAMES; j++) {
-			XDrawRectangle(dpy, scr->root_win, scr->frame_gc,
-				       (int)cx[j], (int)cy[j], (int)cw[j], (int)ch[j]);
+			wToggleRectangle(scr, (int)cx[j], (int)cy[j], (int)cw[j], (int)ch[j]);
 		}
 		XFlush(dpy);
 		wusleep(MINIATURIZE_ANIMATION_DELAY_Z);
 
 		for (j = 0; j < FRAMES; j++) {
-			XDrawRectangle(dpy, scr->root_win, scr->frame_gc,
-				       (int)cx[j], (int)cy[j], (int)cw[j], (int)ch[j]);
+			wToggleRectangle(scr, (int)cx[j], (int)cy[j], (int)cw[j], (int)ch[j]);
 			if (j < FRAMES - 1) {
 				cx[j] = cx[j + 1];
 				cy[j] = cy[j + 1];
@@ -1326,12 +1321,12 @@ static void animateResizeZoom(WScreen *scr, int x, int y, int w, int h, int fx, 
 	}
 
 	for (j = 0; j < FRAMES; j++)
-		XDrawRectangle(dpy, scr->root_win, scr->frame_gc, (int)cx[j], (int)cy[j], (int)cw[j], (int)ch[j]);
+		wToggleRectangle(scr, (int)cx[j], (int)cy[j], (int)cw[j], (int)ch[j]);
 	XFlush(dpy);
 	wusleep(MINIATURIZE_ANIMATION_DELAY_Z);
 
 	for (j = 0; j < FRAMES; j++)
-		XDrawRectangle(dpy, scr->root_win, scr->frame_gc, (int)cx[j], (int)cy[j], (int)cw[j], (int)ch[j]);
+		wToggleRectangle(scr, (int)cx[j], (int)cy[j], (int)cw[j], (int)ch[j]);
 
 	wUngrabServer();
 }

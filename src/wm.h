@@ -51,3 +51,4 @@
 #include "colors.h"
 #include "cursors.h"
 #include "present.h"
+#include "outline.h"

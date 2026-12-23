@@ -52,6 +52,7 @@
 #include "colors.h"
 #include "cursors.h"
 #include "present.h"
+#include "outline.h"
 #include "workspace.h"
 #include "session.h"
 #include "balloon.h"
@@ -255,57 +256,6 @@ static void allocButtonPixmaps(WScreen * scr)
 		if (scr->b_pixmaps[i])
 			scr->b_pixmaps[i]->shared = 1;
 	}
-}
-
-static void allocGCs(WScreen * scr)
-{
-	XGCValues gcv;
-	RColor color;
-	WMPixel pixel;
-	int gcm;
-
-	/* frame GC */
-	pixel = wParseColor(DEF_FRAME_COLOR, &color) ? wPixelOf(scr, color) : 0;
-	gcv.function = GXxor;
-	/* this will raise the probability of the XORed color being different
-	 * of the original color in PseudoColor when not all color cells are
-	 * initialized */
-	if (DefaultVisual(dpy, scr->screen)->class == PseudoColor)
-		gcv.plane_mask = (1 << (scr->depth - 1)) | 1;
-	else
-		gcv.plane_mask = AllPlanes;
-	gcv.foreground = pixel;
-	if (gcv.foreground == 0)
-		gcv.foreground = 1;
-	gcv.line_width = DEF_FRAME_THICKNESS;
-	gcv.subwindow_mode = IncludeInferiors;
-	gcv.graphics_exposures = False;
-	scr->frame_gc = XCreateGC(dpy, scr->root_win, GCForeground | GCGraphicsExposures
-				  | GCFunction | GCSubwindowMode | GCLineWidth | GCPlaneMask, &gcv);
-
-	/* line GC */
-	gcv.foreground = pixel;
-
-	if (gcv.foreground == 0)
-		/* XOR:ing with a zero is not going to be of much use, so
-		   in that case, we somewhat arbitrarily xor with 17 instead. */
-		gcv.foreground = 17;
-
-	gcv.function = GXxor;
-	gcv.subwindow_mode = IncludeInferiors;
-	gcv.line_width = 1;
-	gcv.cap_style = CapRound;
-	gcv.graphics_exposures = False;
-	gcm = GCForeground | GCFunction | GCSubwindowMode | GCLineWidth | GCCapStyle | GCGraphicsExposures;
-	scr->line_gc = XCreateGC(dpy, scr->root_win, gcm, &gcv);
-
-	scr->line_pixel = gcv.foreground;
-
-	/* copy GC */
-	gcv.foreground = scr->white_pixel;
-	gcv.background = scr->black_pixel;
-	gcv.graphics_exposures = False;
-	scr->copy_gc = XCreateGC(dpy, scr->w_win, GCForeground | GCBackground | GCGraphicsExposures, &gcv);
 }
 
 static void createPixmaps(WScreen * scr)
@@ -573,8 +523,7 @@ WScreen *wScreenInit(int screen_number)
 	scr->black_pixel = wPixelOf(scr, (RColor) { 0, 0, 0, 255 });
 	scr->white_pixel = wPixelOf(scr, (RColor) { 255, 255, 255, 255 });
 
-	/* create GCs with default values */
-	allocGCs(scr);
+	wInitOutline(scr);
 
 	/* read defaults for this screen */
 	wReadDefaults(scr, w_global.domain.wmaker->dictionary);
@@ -611,10 +560,6 @@ WScreen *wScreenInit(int screen_number)
 #endif
 
 	scr->info_text_font = WMBoldSystemFontOfSize(scr->wmscreen, 12);
-
-	scr->tech_draw_font = XLoadQueryFont(dpy, "-adobe-helvetica-bold-r-*-*-12-*-*-*-*-*-*-*");
-	if (!scr->tech_draw_font)
-		scr->tech_draw_font = XLoadQueryFont(dpy, "fixed");
 
 	scr->gview = WCreateGeometryView(scr->rcontext);
 
@@ -966,7 +911,7 @@ static RImage *imageCaptureArea(WScreen *scr)
 			if (event.xbutton.button == Button1) {
 				quit = 1;
 				if (w > 0 && h > 0) {
-					XDrawRectangle(dpy, scr->root_win, scr->frame_gc, x, y, w, h);
+					wToggleRectangle(scr, x, y, w, h);
 					wUngrabServer();
 					wUngrabKeyboard();
 					wUngrabPointer();
@@ -979,7 +924,7 @@ static RImage *imageCaptureArea(WScreen *scr)
 			 * the grab, otherwise the rectangle anchors at (-1,-1) */
 			if (xp < 0)
 				break;
-			XDrawRectangle(dpy, scr->root_win, scr->frame_gc, x, y, w, h);
+			wToggleRectangle(scr, x, y, w, h);
 			x = event.xmotion.x_root;
                         if (x < xp) {
                                 w = xp - x;
@@ -994,12 +939,12 @@ static RImage *imageCaptureArea(WScreen *scr)
                                 h = y - yp;
                                 y = yp;
                         }
-			XDrawRectangle(dpy, scr->root_win, scr->frame_gc, x, y, w, h);
+			wToggleRectangle(scr, x, y, w, h);
 			break;
 		case KeyPress:
 			if (W_KeycodeToKeysym(dpy, event.xkey.keycode, 0) == XK_Escape) {
 				if (w > 0 && h > 0)
-					XDrawRectangle(dpy, scr->root_win, scr->frame_gc, x, y, w, h);
+					wToggleRectangle(scr, x, y, w, h);
 				quit = 1;
 			}
 			break;

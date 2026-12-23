@@ -26,6 +26,7 @@ comptime {
     _ = @import("x11/explosion.zig");
     _ = @import("x11/input.zig");
     _ = @import("x11/objects.zig");
+    _ = @import("x11/outline.zig");
     _ = @import("x11/properties.zig");
     _ = @import("x11/window.zig");
 }

@@ -30,6 +30,7 @@
 
 #include "WindowMaker.h"
 #include "input.h"
+#include "outline.h"
 #include "framewin.h"
 #include "window.h"
 #include "client.h"
@@ -138,23 +139,8 @@ static void showPosition(WWindow * wwin, int x, int y)
 {
 	WScreen *scr = wwin->screen_ptr;
 
-	if (wPreferences.move_display == WDIS_NEW) {
-#if 0
-		int width = wwin->frame->core->width;
-		int height = wwin->frame->core->height;
-
-		GC lgc = scr->line_gc;
-		XSetForeground(dpy, lgc, scr->line_pixel);
-		sprintf(num, "%i", x);
-
-		XDrawLine(dpy, scr->root_win, lgc, 0, y - 1, scr->scr_width, y - 1);
-		XDrawLine(dpy, scr->root_win, lgc, 0, y + height + 2, scr->scr_width, y + height + 2);
-		XDrawLine(dpy, scr->root_win, lgc, x - 1, 0, x - 1, scr->scr_height);
-		XDrawLine(dpy, scr->root_win, lgc, x + width + 2, 0, x + width + 2, scr->scr_height);
-#endif
-	} else {
+	if (wPreferences.move_display != WDIS_NEW)
 		WSetGeometryViewShownPosition(scr->gview, x, y);
-	}
 }
 
 static void cyclePositionDisplay(WWindow * wwin, int x, int y, int w, int h)
@@ -211,12 +197,7 @@ static void mapPositionDisplay(WWindow * wwin, int x, int y, int w, int h)
 static void showGeometry(WWindow * wwin, int x1, int y1, int x2, int y2, int direction)
 {
 	WScreen *scr = wwin->screen_ptr;
-	Window root = scr->root_win;
-	GC gc = scr->line_gc;
-	int ty, by, my, x, y, mx, s;
-	char num[16];
-	XSegment segment[4];
-	int fw, fh;
+	int ty, by, columns, rows;
 
 	/* This seems necessary for some odd reason (too lazy to write x1-1 and
 	 * x2-1 everywhere below in the code). But why only for x? */
@@ -233,137 +214,13 @@ static void showGeometry(WWindow * wwin, int x1, int y1, int x2, int y2, int dir
 	ty = y1 + wwin->frame->top_width;
 	by = y2 - wwin->frame->bottom_width;
 
-	if (wPreferences.size_display == WDIS_NEW) {
-		fw = XTextWidth(scr->tech_draw_font, "8888", 4);
-		fh = scr->tech_draw_font->ascent + scr->tech_draw_font->descent;
+	columns = (x2 - x1 - wwin->normal_hints->base_width) / wwin->normal_hints->width_inc;
+	rows = (by - ty - wwin->normal_hints->base_height) / wwin->normal_hints->height_inc;
 
-		XSetForeground(dpy, gc, scr->line_pixel);
-
-		/* vertical geometry */
-		if (((direction & LEFT) && (x2 < scr->scr_width - fw)) || (x1 < fw)) {
-			x = x2;
-			s = -15;
-		} else {
-			x = x1;
-			s = 15;
-		}
-		my = (ty + by) / 2;
-
-		/* top arrow & end bar */
-		segment[0].x1 = x - (s + 6);
-		segment[0].y1 = ty;
-		segment[0].x2 = x - (s - 10);
-		segment[0].y2 = ty;
-
-		/* arrowhead */
-		segment[1].x1 = x - (s - 2);
-		segment[1].y1 = ty + 1;
-		segment[1].x2 = x - (s - 5);
-		segment[1].y2 = ty + 7;
-
-		segment[2].x1 = x - (s - 2);
-		segment[2].y1 = ty + 1;
-		segment[2].x2 = x - (s + 1);
-		segment[2].y2 = ty + 7;
-
-		/* line */
-		segment[3].x1 = x - (s - 2);
-		segment[3].y1 = ty + 1;
-		segment[3].x2 = x - (s - 2);
-		segment[3].y2 = my - fh / 2 - 1;
-
-		XDrawSegments(dpy, root, gc, segment, 4);
-
-		/* bottom arrow & end bar */
-		segment[0].y1 = by;
-		segment[0].y2 = by;
-
-		/* arrowhead */
-		segment[1].y1 = by - 1;
-		segment[1].y2 = by - 7;
-
-		segment[2].y1 = by - 1;
-		segment[2].y2 = by - 7;
-
-		/* line */
-		segment[3].y1 = my + fh / 2 + 2;
-		segment[3].y2 = by - 1;
-
-		XDrawSegments(dpy, root, gc, segment, 4);
-
-		snprintf(num, sizeof(num), "%i", (by - ty - wwin->normal_hints->base_height) /
-			 wwin->normal_hints->height_inc);
-		fw = XTextWidth(scr->tech_draw_font, num, strlen(num));
-
-		/* Display the height. */
-		XSetFont(dpy, gc, scr->tech_draw_font->fid);
-		XDrawString(dpy, root, gc, x - s + 3 - fw / 2, my + scr->tech_draw_font->ascent - fh / 2 + 1, num,
-			    strlen(num));
-
-		/* horizontal geometry */
-		if (y1 < 15) {
-			y = y2;
-			s = -15;
-		} else {
-			y = y1;
-			s = 15;
-		}
-		mx = x1 + (x2 - x1) / 2;
-		snprintf(num, sizeof(num), "%i", (x2 - x1 - wwin->normal_hints->base_width) /
-			 wwin->normal_hints->width_inc);
-		fw = XTextWidth(scr->tech_draw_font, num, strlen(num));
-
-		/* left arrow & end bar */
-		segment[0].x1 = x1;
-		segment[0].y1 = y - (s + 6);
-		segment[0].x2 = x1;
-		segment[0].y2 = y - (s - 10);
-
-		/* arrowhead */
-		segment[1].x1 = x1 + 7;
-		segment[1].y1 = y - (s + 1);
-		segment[1].x2 = x1 + 1;
-		segment[1].y2 = y - (s - 2);
-
-		segment[2].x1 = x1 + 1;
-		segment[2].y1 = y - (s - 2);
-		segment[2].x2 = x1 + 7;
-		segment[2].y2 = y - (s - 5);
-
-		/* line */
-		segment[3].x1 = x1 + 1;
-		segment[3].y1 = y - (s - 2);
-		segment[3].x2 = mx - fw / 2 - 2;
-		segment[3].y2 = y - (s - 2);
-
-		XDrawSegments(dpy, root, gc, segment, 4);
-
-		/* right arrow & end bar */
-		segment[0].x1 = x2 + 1;
-		segment[0].x2 = x2 + 1;
-
-		/* arrowhead */
-		segment[1].x1 = x2 - 6;
-		segment[1].x2 = x2;
-
-		segment[2].x1 = x2;
-		segment[2].x2 = x2 - 6;
-
-		/* line */
-		segment[3].x1 = mx + fw / 2 + 2;
-		segment[3].x2 = x2;
-
-		XDrawSegments(dpy, root, gc, segment, 4);
-
-		/* Display the width. */
-		XDrawString(dpy, root, gc, mx - fw / 2 + 1, y - s + scr->tech_draw_font->ascent - fh / 2 + 1, num,
-			    strlen(num));
-	} else {
-		WSetGeometryViewShownSize(scr->gview, (x2 - x1 - wwin->normal_hints->base_width)
-					  / wwin->normal_hints->width_inc,
-					  (by - ty - wwin->normal_hints->base_height)
-					  / wwin->normal_hints->height_inc);
-	}
+	if (wPreferences.size_display == WDIS_NEW)
+		wToggleMeasures(scr, x1, x2, y1, y2, ty, by, direction & LEFT, columns, rows);
+	else
+		WSetGeometryViewShownSize(scr->gview, columns, rows);
 }
 
 static void cycleGeometryDisplay(WWindow * wwin, int x, int y, int w, int h, int dir)
@@ -453,8 +310,7 @@ static void doWindowMove(WWindow * wwin, WMArray * array, int dx, int dy)
 
 static void drawTransparentFrame(WWindow * wwin, int x, int y, int width, int height)
 {
-	Window root = wwin->screen_ptr->root_win;
-	GC gc = wwin->screen_ptr->frame_gc;
+	WScreen *scr = wwin->screen_ptr;
 	int h = 0;
 	int bottom = 0;
 	int fb = 0;
@@ -477,13 +333,13 @@ static void drawTransparentFrame(WWindow * wwin, int x, int y, int width, int he
 		   (e.g. interactive placement), frame does not point to anything. */
 		bottom = RESIZEBAR_HEIGHT;
 	}
-	XDrawRectangle(dpy, root, gc, x, y, width - 1 + 2 * fb, height - 1 + 2 * fb);
+	wToggleRectangle(scr, x, y, width - 1 + 2 * fb, height - 1 + 2 * fb);
 
 	if (h > 0) {
-		XDrawLine(dpy, root, gc, x, y + fb + h - 1, x + 2 * fb + width, y + fb + h - 1);
+		wToggleLine(scr, x, y + fb + h - 1, x + 2 * fb + width, y + fb + h - 1);
 	}
 	if (bottom > 0) {
-		XDrawLine(dpy, root, gc, x, y + fb + height - bottom, x + 2 * fb + width, y + fb + height - bottom);
+		wToggleLine(scr, x, y + fb + height - bottom, x + 2 * fb + width, y + fb + height - bottom);
 	}
 }
 
@@ -2353,8 +2209,6 @@ static void selectWindowsInside(WScreen * scr, int x1, int y1, int x2, int y2)
 void wSelectWindows(WScreen * scr, XEvent * ev)
 {
 	XEvent event;
-	Window root = scr->root_win;
-	GC gc = scr->frame_gc;
 	int xp = ev->xbutton.x_root;
 	int yp = ev->xbutton.y_root;
 	int w = 0, h = 0;
@@ -2367,13 +2221,13 @@ void wSelectWindows(WScreen * scr, XEvent * ev)
 
 	wUnselectWindows(scr);
 
-	XDrawRectangle(dpy, root, gc, xp, yp, w, h);
+	wToggleRectangle(scr, xp, yp, w, h);
 	while (1) {
 		WMMaskEvent(dpy, ButtonReleaseMask | PointerMotionMask | ButtonPressMask, &event);
 
 		switch (event.type) {
 		case MotionNotify:
-			XDrawRectangle(dpy, root, gc, x, y, w, h);
+			wToggleRectangle(scr, x, y, w, h);
 			x = event.xmotion.x_root;
 			if (x < xp) {
 				w = xp - x;
@@ -2388,7 +2242,7 @@ void wSelectWindows(WScreen * scr, XEvent * ev)
 				h = y - yp;
 				y = yp;
 			}
-			XDrawRectangle(dpy, root, gc, x, y, w, h);
+			wToggleRectangle(scr, x, y, w, h);
 			break;
 
 		case ButtonPress:
@@ -2398,7 +2252,7 @@ void wSelectWindows(WScreen * scr, XEvent * ev)
 			if (event.xbutton.button != ev->xbutton.button)
 				break;
 
-			XDrawRectangle(dpy, root, gc, x, y, w, h);
+			wToggleRectangle(scr, x, y, w, h);
 			wUngrabServer();
 			wUngrabPointer();
 			selectWindowsInside(scr, x, y, x + w, y + h);
