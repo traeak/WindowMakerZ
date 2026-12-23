@@ -182,17 +182,25 @@ const Outputs = struct {
             const wanted = choose(output, resources) orelse continue;
 
             var x: c_int = 0;
+            var h = @max(wanted.h, screen.scr_height);
             for (outputs.all()) |*other| {
-                if (other.crtc != c.None and other.w > 0) x = @max(x, other.x + other.w);
+                if (!other.isActive()) continue;
+                x = @max(x, other.x + other.w);
+                h = @max(h, other.y + other.h);
             }
             const w = x + wanted.w;
-            const h = @max(wanted.h, screen.scr_height);
             if (w > screen.scr_width or h > screen.scr_height) resize(screen, w, h);
 
             var ids = [_]c.RROutput{output.id};
             const result = c.XRRSetCrtcConfig(c.dpy, resources, wanted.crtc, resources.timestamp, x, 0, wanted.mode, wanted.rotation, &ids, ids.len);
             if (result == c.RRSetConfigSuccess) {
                 common.warning(@src(), "RandR: auto-activated output %s at +%d+0", .{ &output.name, x });
+                // The next one goes to the right of it
+                output.crtc = wanted.crtc;
+                output.x = x;
+                output.y = 0;
+                output.w = wanted.w;
+                output.h = wanted.h;
                 changed = true;
             } else {
                 common.warning(@src(), "RandR: failed to auto-activate output %s", .{&output.name});
