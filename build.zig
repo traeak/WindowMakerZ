@@ -503,7 +503,6 @@ const wmaker_sources = [_][]const u8{
     "dock.c",
     "event.c",
     "framewin.c",
-    "geomview.c",
     "icon.c",
     "keytree.c",
     "main.c",

@@ -19,10 +19,19 @@
 #ifndef GEOMVIEW_H
 #define GEOMVIEW_H
 
+/* See geometryview.zig */
 typedef struct W_GeometryView WGeometryView;
 
 
-WGeometryView *WCreateGeometryView(WMScreen *scr);
+WGeometryView *WCreateGeometryView(RContext *context);
+
+void WGetGeometryViewSize(const WGeometryView *gview, unsigned *width, unsigned *height);
+
+void WMoveGeometryView(WGeometryView *gview, int x, int y);
+
+void WMapGeometryView(WGeometryView *gview);
+
+void WUnmapGeometryView(WGeometryView *gview);
 
 void WSetGeometryViewShownPosition(WGeometryView *gview, int x, int y);
 

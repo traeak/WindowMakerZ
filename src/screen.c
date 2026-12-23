@@ -660,8 +660,7 @@ WScreen *wScreenInit(int screen_number)
 	if (!scr->tech_draw_font)
 		scr->tech_draw_font = XLoadQueryFont(dpy, "fixed");
 
-	scr->gview = WCreateGeometryView(scr->wmscreen);
-	WMRealizeWidget(scr->gview);
+	scr->gview = WCreateGeometryView(scr->rcontext);
 
 	wScreenUpdateUsableArea(scr);
 

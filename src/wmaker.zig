@@ -11,6 +11,7 @@ comptime {
     _ = @import("dialogwindow.zig");
     _ = @import("docksettings.zig");
     _ = @import("framepaint.zig");
+    _ = @import("geometryview.zig");
     _ = @import("iconchooser.zig");
     _ = @import("inspector.zig");
     _ = @import("iconpaint.zig");

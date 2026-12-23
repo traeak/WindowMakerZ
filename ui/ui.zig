@@ -22,6 +22,7 @@ pub const List = list_zig.List;
 pub const RowPainter = list_zig.RowPainter;
 pub const PopUp = popup_zig.PopUp;
 pub const Relief = draw.Relief;
+pub const drawRelief = draw.drawRelief;
 pub const Picture = pictures.Picture;
 pub const colors = draw.colors;
 pub const arrow = &pictures.arrow;

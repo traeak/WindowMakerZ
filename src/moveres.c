@@ -92,10 +92,10 @@ static Bool checkMouseSamplingRate(XEvent * ev)
  */
 static void moveGeometryDisplayCentered(WScreen * scr, int x, int y)
 {
-	unsigned int w = WMWidgetWidth(scr->gview);
-	unsigned int h = WMWidgetHeight(scr->gview);
+	unsigned int w, h;
 	int x1 = 0, y1 = 0, x2 = scr->scr_width, y2 = scr->scr_height;
 
+	WGetGeometryViewSize(scr->gview, &w, &h);
 	x -= w / 2;
 	y -= h / 2;
 
@@ -130,7 +130,7 @@ static void moveGeometryDisplayCentered(WScreen * scr, int x, int y)
 	else if (y > (y2 - h))
 		y = y2 - h;
 
-	WMMoveWidget(scr->gview, x, y);
+	WMoveGeometryView(scr->gview, x, y);
 }
 
 static void showPosition(WWindow * wwin, int x, int y)
@@ -170,7 +170,7 @@ static void cyclePositionDisplay(WWindow * wwin, int x, int y, int w, int h)
 	}
 
 	if (wPreferences.move_display == WDIS_NONE) {
-		WMUnmapWidget(scr->gview);
+		WUnmapGeometryView(scr->gview);
 	} else {
 		if (wPreferences.move_display == WDIS_CENTER) {
 			rect = wGetRectForHead(scr, wGetHeadForWindow(wwin));
@@ -182,7 +182,7 @@ static void cyclePositionDisplay(WWindow * wwin, int x, int y, int w, int h)
 		} else if (wPreferences.move_display == WDIS_FRAME_CENTER) {
 			moveGeometryDisplayCentered(scr, x + w / 2, y + h / 2);
 		}
-		WMMapWidget(scr->gview);
+		WMapGeometryView(scr->gview);
 	}
 }
 
@@ -203,7 +203,7 @@ static void mapPositionDisplay(WWindow * wwin, int x, int y, int w, int h)
 	} else if (wPreferences.move_display == WDIS_FRAME_CENTER) {
 		moveGeometryDisplayCentered(scr, x + w / 2, y + h / 2);
 	}
-	WMMapWidget(scr->gview);
+	WMapGeometryView(scr->gview);
 	WSetGeometryViewShownPosition(scr->gview, x, y);
 }
 
@@ -374,7 +374,7 @@ static void cycleGeometryDisplay(WWindow * wwin, int x, int y, int w, int h, int
 	wPreferences.size_display %= NUM_DISPLAYS;
 
 	if (wPreferences.size_display == WDIS_NEW || wPreferences.size_display == WDIS_NONE) {
-		WMUnmapWidget(scr->gview);
+		WUnmapGeometryView(scr->gview);
 	} else {
 		if (wPreferences.size_display == WDIS_CENTER) {
 			rect = wGetRectForHead(scr, wGetHeadForWindow(wwin));
@@ -386,7 +386,7 @@ static void cycleGeometryDisplay(WWindow * wwin, int x, int y, int w, int h, int
 		} else if (wPreferences.size_display == WDIS_FRAME_CENTER) {
 			moveGeometryDisplayCentered(scr, x + w / 2, y + h / 2);
 		}
-		WMMapWidget(scr->gview);
+		WMapGeometryView(scr->gview);
 		showGeometry(wwin, x, y, x + w, y + h, dir);
 	}
 }
@@ -409,7 +409,7 @@ static void mapGeometryDisplay(WWindow * wwin, int x, int y, int w, int h)
 	} else if (wPreferences.size_display == WDIS_FRAME_CENTER) {
 		moveGeometryDisplayCentered(scr, x + w / 2, y + h / 2);
 	}
-	WMMapWidget(scr->gview);
+	WMapGeometryView(scr->gview);
 	showGeometry(wwin, x, y, x + w, y + h, 0);
 }
 
@@ -1595,10 +1595,10 @@ int wKeyboardMoveResizeWindow(WWindow * wwin)
 			moveGeometryDisplayCentered(scr, src_x + off_x + w / 2, src_y + off_y + h / 2);
 		} else {
 			if (ctrlmode) {
-				WMUnmapWidget(scr->gview);
+				WUnmapGeometryView(scr->gview);
 				mapGeometryDisplay(wwin, src_x + off_x, src_y + off_y, ww, wh);
 			} else if (!scr->selected_windows) {
-				WMUnmapWidget(scr->gview);
+				WUnmapGeometryView(scr->gview);
 				mapPositionDisplay(wwin, src_x + off_x, src_y + off_y, ww, wh);
 			}
 		}
@@ -1640,9 +1640,9 @@ int wKeyboardMoveResizeWindow(WWindow * wwin)
 			if (ctrlmode) {
 				showGeometry(wwin, src_x + off_x, src_y + off_y, src_x + off_x + ww,
 					     src_y + off_y + wh, 0);
-				WMUnmapWidget(scr->gview);
+				WUnmapGeometryView(scr->gview);
 			} else
-				WMUnmapWidget(scr->gview);
+				WUnmapGeometryView(scr->gview);
 
 			XUngrabKeyboard(dpy, CurrentTime);
 			XUngrabPointer(dpy, CurrentTime);
@@ -1961,7 +1961,7 @@ int wMouseMoveWindow(WWindow * wwin, XEvent * ev)
 
 				if (!scr->selected_windows) {
 					/* get rid of the geometry window */
-					WMUnmapWidget(scr->gview);
+					WUnmapGeometryView(scr->gview);
 				}
 			}
 			if (wwin->moveresize.active) {
@@ -2311,7 +2311,7 @@ void wMouseResizeWindow(WWindow * wwin, XEvent * ev)
 					drawTransparentFrame(wwin, fx, fy, fw, fh);
 
 				XUngrabKeyboard(dpy, CurrentTime);
-				WMUnmapWidget(scr->gview);
+				WUnmapGeometryView(scr->gview);
 				XUngrabServer(dpy);
 
 				if (fw != original_fw)
@@ -2524,7 +2524,7 @@ void InteractivePlaceWindow(WWindow * wwin, int *x_ret, int *y_ret, unsigned wid
 			XUngrabPointer(dpy, CurrentTime);
 			XUngrabKeyboard(dpy, CurrentTime);
 			/* get rid of the geometry window */
-			WMUnmapWidget(scr->gview);
+			WUnmapGeometryView(scr->gview);
 			return;
 
 		default:
