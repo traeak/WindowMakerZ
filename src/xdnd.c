@@ -23,6 +23,7 @@
 #include "config.h"
 
 #include <stdlib.h>
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -78,9 +79,10 @@ static void wXDNDDecodeURI(char *uri)
 	char *last = uri + strlen(uri);
 	while (uri < last-2) {
 		if (*uri == '%') {
-			int h;
-			if (sscanf(uri+1, "%2X", &h) != 1)
+			unsigned int h;
+			if (!isxdigit((unsigned char)uri[1]) || !isxdigit((unsigned char)uri[2]))
 				break;
+			sscanf(uri+1, "%2X", &h);
 			*uri = h;
 			memmove(uri+1, uri+3, last - (uri+2));
 			last -= 2;
