@@ -27,6 +27,16 @@ pub fn colorOf(color: ?*c.WMColor) Color {
     };
 }
 
+/// A black line around something, inside of its area.
+pub fn drawFrame(canvas: Canvas, r: render.Rect) void {
+    const right = r.x + r.w - 1;
+    const bottom = r.y + r.h - 1;
+    canvas.line(r.x, r.y, right, r.y, black);
+    canvas.line(r.x, bottom, right, bottom, black);
+    canvas.line(r.x, r.y, r.x, bottom, black);
+    canvas.line(right, r.y, right, bottom, black);
+}
+
 /// The raised edge around something in a solid color. It covers all of the image.
 pub fn drawBevel(canvas: Canvas, texture: *const c.WTexSolid) void {
     const w = canvas.image.width;

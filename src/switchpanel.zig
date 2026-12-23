@@ -303,10 +303,10 @@ fn drawTitle(panel: *const Panel, canvas: Canvas) void {
 
     if (look.back == null) {
         const label: render.Rect = .{ .x = look.border, .y = look.border + look.tile_size + label_gap, .w = available, .h = look.label_h };
-        frame(canvas, .{ .x = 0, .y = 0, .w = look.w, .h = look.h });
+        paint.drawFrame(canvas, .{ .x = 0, .y = 0, .w = look.w, .h = look.h });
         canvas.fill(label, paint.colorOf(panel.screen.darkGray));
         canvas.clipped(label).text(font, label.x + 5, label.y + 1 + @divTrunc(label.h - 3 - font.height, 2), string, paint.white);
-        return frame(canvas, label);
+        return paint.drawFrame(canvas, label);
     }
     const text_w = font.width(string);
     const centered = look.border + (panel.current - panel.first_visible) * look.tile_size + @divTrunc(look.tile_size, 2) - @divTrunc(text_w, 2);
@@ -315,13 +315,6 @@ fn drawTitle(panel: *const Panel, canvas: Canvas) void {
     else
         look.border;
     canvas.text(font, x, look.h - look.border - look.label_h + @divTrunc(font.height, 2), string, paint.white);
-}
-
-fn frame(canvas: Canvas, r: render.Rect) void {
-    canvas.line(r.x, r.y, r.x + r.w - 1, r.y, paint.black);
-    canvas.line(r.x, r.y + r.h - 1, r.x + r.w - 1, r.y + r.h - 1, paint.black);
-    canvas.line(r.x, r.y, r.x, r.y + r.h - 1, paint.black);
-    canvas.line(r.x + r.w - 1, r.y, r.x + r.w - 1, r.y + r.h - 1, paint.black);
 }
 
 /// The picture is cut in nine parts. The corners keep their size.

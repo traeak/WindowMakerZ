@@ -25,6 +25,7 @@
 #include "actions.h"
 #include "defaults.h"
 #include "event.h"
+#include "keybind.h"
 #include "keytree.h"
 #include "main.h"
 #include "shutdown.h"

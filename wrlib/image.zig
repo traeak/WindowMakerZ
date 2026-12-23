@@ -24,8 +24,8 @@ export fn RRetainImage(image: ?*Image) ?*Image {
     return image;
 }
 
-export fn RReleaseImage(image: *Image) void {
-    image.release();
+export fn RReleaseImage(image: ?*Image) void {
+    if (image) |i| i.release();
 }
 
 pub export fn RCloneImage(image: *const Image) ?*Image {

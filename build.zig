@@ -531,7 +531,6 @@ const wmaker_sources = [_][]const u8{
     "winspector.c",
     "wmspec.c",
     "workspace.c",
-    "wsmap.c",
     "xdnd.c",
     "motif.c",
     "osdep_linux.c",
