@@ -200,10 +200,8 @@ void StartWindozeCycle(WWindow *wwin, XEvent *event, Bool next, Bool class_only)
 				if (wPreferences.strict_windoze_cycle)
 					break;
 
-			if (ev.xkey.keycode == leftKey || ev.xkey.keycode == rightKey)
-				break;
-
-			if (ev.xkey.keycode == XK_Return)
+			if (ev.xkey.keycode == leftKey || ev.xkey.keycode == rightKey ||
+			    ev.xkey.keycode == homeKey || ev.xkey.keycode == endKey)
 				break;
 
 			if (ev.xkey.keycode != binding.keycode)

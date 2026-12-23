@@ -39,6 +39,12 @@ const Panel = struct {
     fn at(panel: *const Panel, index: i32) *Entry {
         return &panel.entries[@intCast(index)];
     }
+
+    fn indexAt(panel: *const Panel, x: i32, y: i32) ?i32 {
+        const look = panel.look;
+        const icons: render.Rect = .{ .x = look.border, .y = look.border, .w = panel.visible_count * look.tile_size, .h = look.tile_size };
+        return if (icons.contains(x, y)) panel.first_visible + @divTrunc(x - look.border, look.tile_size) else null;
+    }
 };
 
 const Look = struct {
@@ -159,15 +165,19 @@ export fn wSwitchPanelSelectFirst(panel: *Panel, back: c_int) *c.WWindow {
     return select(panel);
 }
 
-/// The window whose icon the pointer has moved to, if that is a new one.
+/// The window whose icon the pointer has moved to, if that is a new one, or
+/// whose icon was clicked.
 export fn wSwitchPanelHandleEvent(panel: *Panel, event: *const c.XEvent) ?*c.WWindow {
-    if (panel.window == c.None or event.type != c.MotionNotify or event.xmotion.window != panel.window) return null;
-    const look = panel.look;
-    const x = event.xmotion.x - look.border;
-    const y = event.xmotion.y - look.border;
-    if (x < 0 or y < 0 or x >= panel.visible_count * look.tile_size or y >= look.tile_size) return null;
-    const index = panel.first_visible + @divTrunc(x, look.tile_size);
-    if (index == panel.current) return null;
+    if (panel.window == c.None or event.xany.window != panel.window) return null;
+    const clicked = event.type == c.ButtonRelease and event.xbutton.button == c.Button1;
+    const x, const y = if (clicked)
+        .{ event.xbutton.x, event.xbutton.y }
+    else if (event.type == c.MotionNotify)
+        .{ event.xmotion.x, event.xmotion.y }
+    else
+        return null;
+    const index = panel.indexAt(x, y) orelse return null;
+    if (index == panel.current and !clicked) return null;
     panel.current = index;
     for (panel.entries) |*entry| entry.dim = false;
     return select(panel);
