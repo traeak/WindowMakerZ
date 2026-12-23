@@ -399,6 +399,8 @@ int main(int argc, char **argv)
 	char *display = "";
 	char *vdisplay = NULL;
 	int magfactor = 2;
+	RContextAttributes attr;
+	RContext *context;
 
 	WMInitializeApplication("Magnify", &argc, argv);
 
@@ -475,7 +477,15 @@ int main(int argc, char **argv)
 
 	black = BlackPixel(dpy, DefaultScreen(dpy));
 
-	scr = WMCreateScreen(dpy, 0);
+	/* the pixels come from the root window, so the windows need its visual */
+	attr.flags = RC_RenderMode | RC_DefaultVisual;
+	attr.render_mode = RDitheredRendering;
+	context = RCreateContext(dpy, DefaultScreen(dpy), &attr);
+	if (!context) {
+		fprintf(stderr, "%s: %s\n", argv[0], RMessageForError(RErrorCode));
+		exit(1);
+	}
+	scr = WMCreateScreenWithRContext(dpy, DefaultScreen(dpy), context);
 	if (!scr)
 		exit(1);
 
