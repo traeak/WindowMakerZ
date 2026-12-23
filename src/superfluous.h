@@ -22,7 +22,6 @@
 
 #include "dock.h"
 
-void DoKaboom(WScreen *scr, Window win, int x, int y);
-Pixmap MakeGhostIcon(WIcon *icon);
+void wShowGhostIcon(WIcon *icon, Window window);
 void DoWindowBirth(WWindow *wwin);
 #endif

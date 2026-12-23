@@ -2276,7 +2276,7 @@ static void setButtonImage(WPixmap **button, WPixmap *image)
 /* Returns the same image if the client did not change it. */
 static WPixmap *clientButtonImage(WScreen *scr, WPixmap *old, Pixmap pixmap, Pixmap mask)
 {
-	if (old && old->client_owned && old->image == pixmap && old->mask == mask)
+	if (old && old->client_image == pixmap && old->client_mask == mask)
 		return old;
 
 	return wPixmapCreateFromClient(scr, pixmap, mask);
@@ -2781,7 +2781,7 @@ static void resizebarMouseDown(WCoreWindow *sender, void *data, XEvent *event)
 		wRaiseFrame(wwin->frame->core);
 
 	if (event->xbutton.window != wwin->frame->resizebar->window) {
-		if (!wGrabPointer(wwin->frame->resizebar->window, True, DRAG_EVENTS, None)) {
+		if (!wGrabPointer(wwin->frame->resizebar->window, True, DRAG_EVENTS, WCUR_NORMAL)) {
 			return;
 		}
 	}
@@ -2906,7 +2906,7 @@ static void frameMouseDown(WObjDescriptor *desc, XEvent *event)
 
 	if (event->xbutton.state & MOD_MASK) {
 		/* move the window */
-		if (!wGrabPointer(wwin->client_win, False, DRAG_EVENTS, None)) {
+		if (!wGrabPointer(wwin->client_win, False, DRAG_EVENTS, WCUR_NORMAL)) {
 			return;
 		}
 		if (event->xbutton.button == Button3) {
@@ -2960,7 +2960,7 @@ static void titlebarMouseDown(WCoreWindow *sender, void *data, XEvent *event)
 			return;
 		}
 		if (event->xbutton.window != wwin->frame->titlebar->window
-		    && !wGrabPointer(wwin->frame->titlebar->window, False, DRAG_EVENTS, None)) {
+		    && !wGrabPointer(wwin->frame->titlebar->window, False, DRAG_EVENTS, WCUR_NORMAL)) {
 			return;
 		}
 
@@ -2973,7 +2973,7 @@ static void titlebarMouseDown(WCoreWindow *sender, void *data, XEvent *event)
 		WObjDescriptor *desc;
 
 		if (event->xbutton.window != wwin->frame->titlebar->window
-		    && !wGrabPointer(wwin->frame->titlebar->window, False, DRAG_EVENTS, None)) {
+		    && !wGrabPointer(wwin->frame->titlebar->window, False, DRAG_EVENTS, WCUR_NORMAL)) {
 			return;
 		}
 

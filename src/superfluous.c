@@ -32,6 +32,7 @@
 
 #include "WindowMaker.h"
 #include "screen.h"
+#include "present.h"
 #include "superfluous.h"
 #include "framewin.h"
 #include "window.h"
@@ -39,8 +40,6 @@
 #include "xinerama.h"
 #include "stacking.h"
 
-#define PIECES ((64/ICON_KABOOM_PIECE_SIZE)*(64/ICON_KABOOM_PIECE_SIZE))
-#define KAB_PRECISION		4
 #define BOUNCE_HZ		25
 #define BOUNCE_DELAY		(1000/BOUNCE_HZ)
 #define BOUNCE_HEIGHT		24
@@ -49,114 +48,18 @@
 #define URGENT_BOUNCE_DELAY	3000
 
 
-void DoKaboom(WScreen * scr, Window win, int x, int y)
+/* What the icon looks like, but pale */
+void wShowGhostIcon(WIcon *icon, Window window)
 {
-#ifdef NORMAL_ICON_KABOOM
-	int i, j, k;
-	int sw = scr->scr_width, sh = scr->scr_height;
-	int px[PIECES];
-	short py[PIECES];
-	char pvx[PIECES], pvy[PIECES];
-	/* in MkLinux/PPC gcc seems to think that char is unsigned? */
-	signed char ax[PIECES], ay[PIECES];
-	Pixmap tmp;
+	RImage *image = wIconRenderPicture(icon);
+	RColor color = { 0xff, 0xff, 0xff, 200 };
 
-	XSetClipMask(dpy, scr->copy_gc, None);
-	tmp = XCreatePixmap(dpy, scr->root_win, wPreferences.icon_size, wPreferences.icon_size, scr->depth);
-	if (scr->w_visual == DefaultVisual(dpy, scr->screen))
-		XCopyArea(dpy, win, tmp, scr->copy_gc, 0, 0, wPreferences.icon_size, wPreferences.icon_size, 0, 0);
-	else {
-		XImage *image;
+	if (!image)
+		return;
 
-		image = XGetImage(dpy, win, 0, 0, wPreferences.icon_size,
-				  wPreferences.icon_size, AllPlanes, ZPixmap);
-		if (!image) {
-			XUnmapWindow(dpy, win);
-			return;
-		}
-		XPutImage(dpy, tmp, scr->copy_gc, image, 0, 0, 0, 0,
-			  wPreferences.icon_size, wPreferences.icon_size);
-		XDestroyImage(image);
-	}
-
-	for (i = 0, k = 0; i < wPreferences.icon_size / ICON_KABOOM_PIECE_SIZE && k < PIECES; i++) {
-		for (j = 0; j < wPreferences.icon_size / ICON_KABOOM_PIECE_SIZE && k < PIECES; j++) {
-			if (rand() % 2) {
-				ax[k] = i;
-				ay[k] = j;
-				px[k] = (x + i * ICON_KABOOM_PIECE_SIZE) << KAB_PRECISION;
-				py[k] = y + j * ICON_KABOOM_PIECE_SIZE;
-				pvx[k] = rand() % (1 << (KAB_PRECISION + 3)) - (1 << (KAB_PRECISION + 3)) / 2;
-				pvy[k] = -15 - rand() % 7;
-				k++;
-			} else {
-				ax[k] = -1;
-			}
-		}
-	}
-
-	XUnmapWindow(dpy, win);
-
-	j = k;
-	while (k > 0) {
-		XEvent foo;
-
-		if (XCheckTypedEvent(dpy, ButtonPress, &foo)) {
-			XPutBackEvent(dpy, &foo);
-			XClearWindow(dpy, scr->root_win);
-			break;
-		}
-
-		for (i = 0; i < j; i++) {
-			if (ax[i] >= 0) {
-				int _px = px[i] >> KAB_PRECISION;
-				XClearArea(dpy, scr->root_win, _px, py[i],
-					   ICON_KABOOM_PIECE_SIZE, ICON_KABOOM_PIECE_SIZE, False);
-				px[i] += pvx[i];
-				py[i] += pvy[i];
-				_px = px[i] >> KAB_PRECISION;
-				pvy[i]++;
-				if (_px < -wPreferences.icon_size || _px > sw || py[i] >= sh) {
-					ax[i] = -1;
-					k--;
-				} else {
-					XCopyArea(dpy, tmp, scr->root_win, scr->copy_gc,
-						  ax[i] * ICON_KABOOM_PIECE_SIZE, ay[i] * ICON_KABOOM_PIECE_SIZE,
-						  ICON_KABOOM_PIECE_SIZE, ICON_KABOOM_PIECE_SIZE, _px, py[i]);
-				}
-			}
-		}
-
-		XFlush(dpy);
-		wusleep(MINIATURIZE_ANIMATION_DELAY_Z * 2);
-	}
-
-	XFreePixmap(dpy, tmp);
-#endif	/* NORMAL_ICON_KABOOM */
-}
-
-Pixmap MakeGhostIcon(WIcon *icon)
-{
-	WScreen *scr = icon->core->screen_ptr;
-	RImage *back;
-	RColor color;
-	Pixmap pixmap = None;
-
-	back = wIconRenderPicture(icon);
-	if (!back)
-		return None;
-
-	color.red = 0xff;
-	color.green = 0xff;
-	color.blue = 0xff;
-	color.alpha = 200;
-
-	RClearImage(back, &color);
-	RConvertImage(scr->rcontext, back, &pixmap);
-
-	RReleaseImage(back);
-
-	return pixmap;
+	RClearImage(image, &color);
+	wShowImage(icon->core->screen_ptr, window, image);
+	RReleaseImage(image);
 }
 
 void DoWindowBirth(WWindow *wwin)

@@ -19,15 +19,13 @@
 
 #include "wconfig.h"
 
-#include <X11/Xlib.h>
-#include <X11/Xutil.h>
-
 #include <wraster.h>
 
 #include <stdlib.h>
 #include <string.h>
 #include "WindowMaker.h"
 #include "pixmap.h"
+#include "present.h"
 
 /*
  *----------------------------------------------------------------------
@@ -37,9 +35,6 @@
  *
  * Returns:
  * 	A WPixmap structure or NULL on failure.
- *
- * Notes:
- * 	There is only a picture, no Pixmap
  *----------------------------------------------------------------------
  */
 WPixmap *wPixmapCreateFromXPMData(WScreen * scr, char **data)
@@ -60,7 +55,7 @@ WPixmap *wPixmapCreateFromXPMData(WScreen * scr, char **data)
 	return pix;
 }
 
-/* The bits become the alpha channel of a picture, there is no Pixmap. */
+/* The bits become the alpha channel of a picture. */
 WPixmap *wPixmapCreateFromXBMData(const unsigned char *data, int width, int height)
 {
 	WPixmap *pix;
@@ -89,52 +84,30 @@ WPixmap *wPixmapCreateFromXBMData(const unsigned char *data, int width, int heig
 	return pix;
 }
 
-WPixmap *wPixmapCreate(Pixmap image, Pixmap mask)
-{
-	WPixmap *pix;
-	Window foo;
-	int bar;
-	unsigned int width, height, depth, baz;
-
-	pix = wmalloc(sizeof(WPixmap));
-	pix->image = image;
-	pix->mask = mask;
-	if (!XGetGeometry(dpy, image, &foo, &bar, &bar, &width, &height, &baz, &depth)) {
-		wwarning("XGetGeometry() failed during wPixmapCreate()");
-		wfree(pix);
-		return NULL;
-	}
-	pix->width = width;
-	pix->height = height;
-	pix->depth = depth;
-	return pix;
-}
-
-/* A picture of what a client provides. Its pixmaps remain its own. */
+/* A picture of what a client provides */
 WPixmap *wPixmapCreateFromClient(WScreen *scr, Pixmap image, Pixmap mask)
 {
-	WPixmap *pix = wPixmapCreate(image, mask);
+	WPixmap *pix;
+	RImage *picture;
 
-	if (!pix)
-		return NULL;
-
-	pix->client_owned = 1;
-	pix->client_owned_mask = 1;
 	/* a bitmap only says where there is something */
-	if (mask == None && pix->depth == 1)
-		mask = image;
-	pix->picture = RCreateImageFromDrawable(scr->rcontext, image, mask);
-	if (!pix->picture) {
-		wPixmapDestroy(pix);
+	picture = wGrabAll(scr, image, mask == None && wIsBitmap(image) ? image : mask);
+	if (!picture)
 		return NULL;
-	}
+
+	pix = wmalloc(sizeof(WPixmap));
+	pix->client_image = image;
+	pix->client_mask = mask;
+	pix->picture = picture;
+	pix->width = picture->width;
+	pix->height = picture->height;
 	return pix;
 }
 
 /*
  *----------------------------------------------------------------------
  * wPixmapDestroy--
- * 	Destroys a WPixmap structure and the pixmap/mask it holds.
+ * 	Destroys a WPixmap structure and the picture it holds.
  *
  * Returns:
  * 	None
@@ -142,17 +115,7 @@ WPixmap *wPixmapCreateFromClient(WScreen *scr, Pixmap image, Pixmap mask)
  */
 void wPixmapDestroy(WPixmap * pix)
 {
-	if (!pix->shared) {
-		if (pix->mask && !pix->client_owned_mask) {
-			XFreePixmap(dpy, pix->mask);
-		}
-
-		if (pix->image && !pix->client_owned) {
-			XFreePixmap(dpy, pix->image);
-		}
-
-		if (pix->picture)
-			RReleaseImage(pix->picture);
-	}
+	if (!pix->shared && pix->picture)
+		RReleaseImage(pix->picture);
 	wfree(pix);
 }

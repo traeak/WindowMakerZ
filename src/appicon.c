@@ -44,6 +44,7 @@
 #include "defaults.h"
 #include "workspace.h"
 #include "superfluous.h"
+#include "present.h"
 #include "menu.h"
 #include "framewin.h"
 #include "dialog.h"
@@ -641,7 +642,7 @@ void appIconMouseDown(WObjDescriptor * desc, XEvent * event)
 			return;
 
 		if (event->xbutton.send_event &&
-		    !wGrabPointer(aicon->icon->core->window, True, DRAG_EVENTS, None)) {
+		    !wGrabPointer(aicon->icon->core->window, True, DRAG_EVENTS, WCUR_NORMAL)) {
 			wwarning("pointer grab failed for appicon menu");
 			return;
 		}
@@ -678,7 +679,6 @@ Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
 	Bool showed_all_clips = False;
 
 	int clickButton = event->xbutton.button;
-	Pixmap ghost = None;
 	Window wins[2]; /* Managing shadow window */
 	XEvent ev;
 
@@ -703,7 +703,7 @@ Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
 			wLowerFrame(icon->core);
 	}
 
-	if (!wGrabPointer(icon->core->window, True, DRAG_EVENTS, None)) {
+	if (!wGrabPointer(icon->core->window, True, DRAG_EVENTS, WCUR_NORMAL)) {
 		wwarning("Pointer grab failed in wHandleAppIconMove");
 	}
 
@@ -748,9 +748,7 @@ Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
 	XRestackWindows(dpy, wins, 2);
 	XMoveResizeWindow(dpy, scr->dock_shadow, aicon->x_pos, aicon->y_pos, ICON_SIZE, ICON_SIZE);
 	if (superfluous) {
-		ghost = MakeGhostIcon(icon);
-		XSetWindowBackgroundPixmap(dpy, scr->dock_shadow, ghost);
-		XClearWindow(dpy, scr->dock_shadow);
+		wShowGhostIcon(icon, scr->dock_shadow);
 	}
 	if (ondock)
 		XMapWindow(dpy, scr->dock_shadow);
@@ -958,11 +956,11 @@ Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
 					if (superfluous) {
 						if (!aicon->running && !wPreferences.no_animations) {
 							/* We need to deselect it, even if is deselected in
-							 * wDockDetach(), because else DoKaboom() will fail.
+							 * wDockDetach(), because else wExplode() will fail.
 							 */
 							if (aicon->icon->selected)
 								wIconSelect(aicon->icon);
-							DoKaboom(scr, aicon->icon->core->window, x, y);
+							wExplode(aicon->icon->core, x, y);
 						}
 					}
 					wDockDetach(originalDock, aicon);
@@ -983,11 +981,8 @@ Bool wHandleAppIconMove(WAppIcon *aicon, XEvent *event)
 				collapsed = 0;
 			}
 			*/
-			if (superfluous) {
-				if (ghost != None)
-					XFreePixmap(dpy, ghost);
+			if (superfluous)
 				XSetWindowBackground(dpy, scr->dock_shadow, scr->white_pixel);
-			}
 			if (showed_all_clips) {
 				int i;
 				for (i = 0; i < scr->workspace_count; i++) {

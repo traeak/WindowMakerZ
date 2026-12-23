@@ -1737,7 +1737,7 @@ Bool wNETWMProcessClientMessage(XClientMessageEvent *event)
 		}
 
 		/* Grab the pointer for the operation */
-		if (!wGrabPointer(wwin->frame->core->window, False, ButtonReleaseMask | PointerMotionMask | ButtonPressMask, None))
+		if (!wGrabPointer(wwin->frame->core->window, False, ButtonReleaseMask | PointerMotionMask | ButtonPressMask, WCUR_NORMAL))
 			return True;
 
 		/* Set up the move/resize state */

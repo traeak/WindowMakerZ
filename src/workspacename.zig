@@ -6,7 +6,7 @@ const c = common.c;
 const gpa = common.gpa;
 const fonts = @import("fonts.zig");
 const paint = @import("paint.zig");
-const present = @import("present.zig");
+const present = @import("x11/present.zig");
 const render = @import("render");
 const Canvas = render.Canvas;
 const Image = render.Image;
@@ -119,9 +119,7 @@ fn placeFor(screen: *c.WScreen, w: i32, h: i32) struct { i32, i32 } {
 /// What is on the screen there, if all of it is inside.
 fn grab(screen: *c.WScreen, x: i32, y: i32, size: *const Image) ?*Image {
     if (x < 0 or y < 0 or x + size.width > screen.scr_width or y + size.height > screen.scr_height) return null;
-    const contents: *c.RXImage = c.RGetXImage(screen.rcontext, screen.root_win, x, y, @intCast(size.width), @intCast(size.height)) orelse return null;
-    defer c.RDestroyXImage(screen.rcontext, contents);
-    return @ptrCast(c.RCreateImageFromXImage(screen.rcontext, contents.image, null));
+    return @ptrCast(present.wGrabArea(screen, screen.root_win, x, y, size.width, size.height));
 }
 
 fn fade(data: ?*anyopaque) callconv(.c) void {

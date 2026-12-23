@@ -24,19 +24,14 @@
 #include "screen.h"
 
 typedef struct WPixmap {
-    Pixmap image;		       /* icon image */
-    Pixmap mask;		       /* icon mask */
-    struct RImage *picture;	       /* for what is drawn in memory */
-    int width, height;		       /* size of pixmap */
-    int depth;			       /* depth of pixmap */
-    bool shared;	       /* if pixmaps should be kept
-                                        * when structure is freed */
-    bool client_owned;
-    bool client_owned_mask;
+    struct RImage *picture;
+    int width, height;
+    bool shared;		       /* if the picture should be kept
+				        * when structure is freed */
+    Pixmap client_image;	       /* what a client had it from, or None */
+    Pixmap client_mask;
 } WPixmap;
 
-
-WPixmap *wPixmapCreate(Pixmap image, Pixmap mask);
 
 WPixmap *wPixmapCreateFromClient(WScreen *scr, Pixmap image, Pixmap mask);
 

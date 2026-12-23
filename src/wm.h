@@ -2,6 +2,7 @@
 #include "config.h"
 #include "wconfig.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #ifdef HAVE_MALLINFO2
@@ -49,3 +50,4 @@
 #include "properties.h"
 #include "colors.h"
 #include "cursors.h"
+#include "present.h"

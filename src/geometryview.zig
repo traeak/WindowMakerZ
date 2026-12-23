@@ -4,7 +4,7 @@ const common = @import("common.zig");
 const c = common.c;
 const gpa = common.gpa;
 const fonts = @import("fonts.zig");
-const present = @import("present.zig");
+const present = @import("x11/present.zig");
 const render = @import("render");
 const ui = @import("ui");
 

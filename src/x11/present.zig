@@ -1,8 +1,8 @@
-//! Puts images on X windows. The renderer knows nothing about X, and what draws
-//! with it does not need to.
+//! Puts images on X windows, and reads them from there. The renderer knows nothing
+//! about X, and what draws with it does not need to.
 
 const std = @import("std");
-const common = @import("common.zig");
+const common = @import("../common.zig");
 const c = common.c;
 const render = @import("render");
 const Image = render.Image;
@@ -53,6 +53,37 @@ pub fn setBackground(context: *c.RContext, window: c.Window, image: *Image) void
     _ = c.XSetWindowBackgroundPixmap(c.dpy, window, pixmap);
     _ = c.XFreePixmap(c.dpy, pixmap);
     _ = c.XClearWindow(c.dpy, window);
+}
+
+export fn wShowImage(screen: *const c.WScreen, window: c.Window, image: *c.RImage) void {
+    setBackground(screen.rcontext.?, window, @ptrCast(image));
+}
+
+/// What there is to see in a part of a window. Null if a part of it is not on the
+/// screen.
+pub export fn wGrabArea(screen: *const c.WScreen, window: c.Window, x: c_int, y: c_int, width: c_int, height: c_int) ?*c.RImage {
+    if (width <= 0 or height <= 0) return null;
+    const contents: *c.XImage = c.XGetImage(c.dpy, window, x, y, @intCast(width), @intCast(height), c.AllPlanes, c.ZPixmap) orelse return null;
+    defer _ = contents.f.destroy_image.?(contents);
+    return c.RCreateImageFromXImage(screen.rcontext, contents, null);
+}
+
+/// All of a pixmap or window, where the mask has bits if there is one.
+export fn wGrabAll(screen: *const c.WScreen, drawable: c.Drawable, mask: c.Pixmap) ?*c.RImage {
+    return c.RCreateImageFromDrawable(screen.rcontext, drawable, mask);
+}
+
+/// With only one bit for each pixel.
+export fn wIsBitmap(drawable: c.Drawable) c.Bool {
+    var root: c.Window = undefined;
+    var x: c_int = undefined;
+    var y: c_int = undefined;
+    var width: c_uint = undefined;
+    var height: c_uint = undefined;
+    var border: c_uint = undefined;
+    var depth: c_uint = undefined;
+    if (c.XGetGeometry(c.dpy, drawable, &root, &x, &y, &width, &height, &border, &depth) == 0) return c.False;
+    return @intFromBool(depth == 1);
 }
 
 /// The window gets the shape of what is not transparent: where the alpha is above

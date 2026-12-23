@@ -34,6 +34,7 @@
 #include "WindowMaker.h"
 #include "input.h"
 #include "cursors.h"
+#include "present.h"
 #include "properties.h"
 #include "client.h"
 #include "wcore.h"
@@ -376,10 +377,8 @@ static RImage *get_wwindow_image_from_wmhints(WWindow *wwin, WIcon *icon)
 	XWMHints *hints = wwin->wm_hints;
 
 	if (hints && (hints->flags & IconPixmapHint) && hints->icon_pixmap != None)
-		image = RCreateImageFromDrawable(icon->core->screen_ptr->rcontext,
-						 hints->icon_pixmap,
-						 (hints->flags & IconMaskHint)
-						 ? hints->icon_mask : None);
+		image = wGrabAll(icon->core->screen_ptr, hints->icon_pixmap,
+				 (hints->flags & IconMaskHint) ? hints->icon_mask : None);
 
 	return image;
 }
@@ -732,7 +731,7 @@ static void miniwindowMouseDown(WObjDescriptor *desc, XEvent *event)
 		return;
 	}
 
-	if (!wGrabPointer(icon->core->window, False, DRAG_EVENTS, None)) {
+	if (!wGrabPointer(icon->core->window, False, DRAG_EVENTS, WCUR_NORMAL)) {
 	}
 	while (1) {
 		WMMaskEvent(dpy, PointerMotionMask | ButtonReleaseMask | ButtonPressMask

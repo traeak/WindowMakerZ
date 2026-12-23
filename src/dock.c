@@ -3561,10 +3561,9 @@ static void handleDockMove(WDock *dock, WAppIcon *aicon, XEvent *event)
 	int shad_x = x, shad_y = y;
 	XEvent ev;
 	int grabbed = 0, done, previously_on_right, now_on_right, previous_x_pos, i;
-	Pixmap ghost = None;
 	int superfluous = wPreferences.superfluous;	/* we catch it to avoid problems */
 
-	if (!wGrabPointer(aicon->icon->core->window, True, DRAG_EVENTS, None))
+	if (!wGrabPointer(aicon->icon->core->window, True, DRAG_EVENTS, WCUR_NORMAL))
 		wwarning("pointer grab failed for dock move");
 
 	if (dock->type == WM_DRAWER) {
@@ -3575,9 +3574,7 @@ static void handleDockMove(WDock *dock, WAppIcon *aicon, XEvent *event)
 		XMoveResizeWindow(dpy, scr->dock_shadow, aicon->x_pos, aicon->y_pos,
 				ICON_SIZE, ICON_SIZE);
 		if (superfluous) {
-			ghost = MakeGhostIcon(icon);
-			XSetWindowBackgroundPixmap(dpy, scr->dock_shadow, ghost);
-			XClearWindow(dpy, scr->dock_shadow);
+			wShowGhostIcon(icon, scr->dock_shadow);
 		}
 		XMapWindow(dpy, scr->dock_shadow);
 	}
@@ -3750,11 +3747,8 @@ static void handleDockMove(WDock *dock, WAppIcon *aicon, XEvent *event)
 			break;
 		}
 	}
-	if (superfluous) {
-		if (ghost != None)
-			XFreePixmap(dpy, ghost);
+	if (superfluous)
 		XSetWindowBackground(dpy, scr->dock_shadow, scr->white_pixel);
-	}
 }
 
 
@@ -3907,7 +3901,7 @@ static void iconMouseDown(WObjDescriptor *desc, XEvent *event)
 		wClipMakeIconOmnipresent(aicon, !aicon->omnipresent);
 	} else if (event->xbutton.button == Button3) {
 		if (event->xbutton.send_event &&
-		    !wGrabPointer(aicon->icon->core->window, True, DRAG_EVENTS, None)) {
+		    !wGrabPointer(aicon->icon->core->window, True, DRAG_EVENTS, WCUR_NORMAL)) {
 			wwarning("pointer grab failed for dockicon menu");
 			return;
 		}

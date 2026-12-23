@@ -51,6 +51,7 @@
 #include "dock.h"
 #include "colors.h"
 #include "cursors.h"
+#include "present.h"
 #include "workspace.h"
 #include "session.h"
 #include "balloon.h"
@@ -935,7 +936,7 @@ int wScreenKeepInside(WScreen * scr, int *x, int *y, int width, int height)
 	return moved;
 }
 
-static XImage *imageCaptureArea(WScreen *scr)
+static RImage *imageCaptureArea(WScreen *scr)
 {
 	XEvent event;
 	int quit = 0;
@@ -969,7 +970,7 @@ static XImage *imageCaptureArea(WScreen *scr)
 					wUngrabServer();
 					wUngrabKeyboard();
 					wUngrabPointer();
-					return XGetImage(dpy, scr->root_win, x, y, w, h, AllPlanes, ZPixmap);
+					return wGrabArea(scr, scr->root_win, x, y, w, h);
 				}
 			}
 			break;
@@ -1034,7 +1035,6 @@ static void hideMiniScreenshot(void *data)
 
 static void showMiniScreenshot(WScreen *scr, RImage *img)
 {
-	Pixmap pix;
 	int x = scr->scr_width - img->width - 20;
 	int y = scr->scr_height - img->height - 20;
 
@@ -1045,12 +1045,8 @@ static void showMiniScreenshot(WScreen *scr, RImage *img)
 			img->width, img->height, scr->frame_border_width, 0, 0);
 		scr->mini_screenshot = win;
 	}
-	if (RConvertImage(scr->rcontext, img, &pix)) {
-		XSetWindowBackgroundPixmap(dpy, scr->mini_screenshot, pix);
-		XFreePixmap(dpy, pix);
-	}
+	wShowImage(scr, scr->mini_screenshot, img);
 	XMapWindow(dpy, scr->mini_screenshot);
-	XClearWindow(dpy, scr->mini_screenshot);
 	XFlush(dpy);
 
 	/* the one of a screenshot shortly before is still waiting */
@@ -1126,7 +1122,6 @@ void ScreenCapture(WScreen *scr, int mode)
 
 	switch (mode) {
 		WWindow *wwin;
-		XImage *pimg;
 
 		case PRINT_WINDOW:
 			wwin = scr->focused_window;
@@ -1136,7 +1131,7 @@ void ScreenCapture(WScreen *scr, int mode)
 				 * we can take screenshot of the out of screen window
 				 */
 				if (wwin->focus_mode >= WFM_LOCALLY_ACTIVE) {
-					img = RCreateImageFromDrawable(scr->rcontext, wwin->client_win, None);
+					img = wGrabAll(scr, wwin->client_win, None);
 				}
 				else {
 					/* we will only capture the visible window part */
@@ -1155,28 +1150,18 @@ void ScreenCapture(WScreen *scr, int mode)
 					if (wwin->client.y + wwin->client.height > scr->scr_height)
 						h_crop = scr->scr_height - wwin->client.y;
 
-					pimg = XGetImage(dpy, scr->root_win, x_crop, y_crop,
+					img = wGrabArea(scr, scr->root_win, x_crop, y_crop,
 							(wwin->client.x > 0)?w_crop:w_crop + wwin->client.x,
-							(wwin->client.y > 0)?h_crop:h_crop + wwin->client.y,
-							AllPlanes, ZPixmap);
-
-					if (pimg) {
-						img = RCreateImageFromXImage(scr->rcontext, pimg, None);
-						XDestroyImage(pimg);
-					}
+							(wwin->client.y > 0)?h_crop:h_crop + wwin->client.y);
 				}
 			}
 			break;
 		case PRINT_PARTIAL:
-			pimg = imageCaptureArea(scr);
-			if (pimg) {
-				img = RCreateImageFromXImage(scr->rcontext, pimg, None);
-				XDestroyImage(pimg);
-			}
+			img = imageCaptureArea(scr);
 			break;
 		default:
 			/* PRINT_SCREEN*/
-			img = RCreateImageFromDrawable(scr->rcontext, scr->root_win, None);
+			img = wGrabAll(scr, scr->root_win, None);
 	}
 
 	if (img) {

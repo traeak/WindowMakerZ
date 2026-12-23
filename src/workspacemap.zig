@@ -6,7 +6,7 @@ const common = @import("common.zig");
 const c = common.c;
 const fonts = @import("fonts.zig");
 const paint = @import("paint.zig");
-const present = @import("present.zig");
+const present = @import("x11/present.zig");
 const render = @import("render");
 const Canvas = render.Canvas;
 const Image = render.Image;
@@ -69,9 +69,7 @@ fn nameHeight(screen: *c.WScreen) i32 {
 
 /// Keeps a picture of the current workspace.
 export fn wWorkspaceMapUpdate(screen: *c.WScreen) void {
-    const contents: *c.RXImage = c.RGetXImage(screen.rcontext, screen.root_win, 0, 0, @intCast(screen.scr_width), @intCast(screen.scr_height)) orelse return;
-    defer c.RDestroyXImage(screen.rcontext, contents);
-    const image: *c.RImage = c.RCreateImageFromXImage(screen.rcontext, contents.image, null) orelse return;
+    const image = present.wGrabArea(screen, screen.root_win, 0, 0, screen.scr_width, screen.scr_height) orelse return;
     defer c.RReleaseImage(image);
     const small = c.RSmoothScaleImage(image, @intCast(@divTrunc(screen.scr_width, ratio)), @intCast(@divTrunc(screen.scr_height, ratio))) orelse return;
     const workspace: *c.WWorkspace = screen.workspaces[@intCast(screen.current_workspace)];

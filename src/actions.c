@@ -32,6 +32,7 @@
 
 #include "WindowMaker.h"
 #include "input.h"
+#include "present.h"
 #include "framewin.h"
 #include "window.h"
 #include "client.h"
@@ -1506,7 +1507,7 @@ void wIconifyWindow(WWindow *wwin)
 	/* if the window is in another workspace, simplify process */
 	if (present) {
 		/* icon creation may take a while */
-		wGrabPointer(wwin->screen_ptr->root_win, False, ButtonMotionMask | ButtonReleaseMask, None);
+		wGrabPointer(wwin->screen_ptr->root_win, False, ButtonMotionMask | ButtonReleaseMask, WCUR_NORMAL);
 	}
 
 	if (!wPreferences.disable_miniwindows && !wwin->flags.net_handle_icon) {
@@ -1519,7 +1520,6 @@ void wIconifyWindow(WWindow *wwin)
 		/* extract the window screenshot every time, as the option can be enable anytime */
 		if (wwin->client_win && wwin->flags.mapped) {
 			RImage *mini_preview;
-			XImage *pimg;
 			unsigned int w, h;
 			int x, y;
 
@@ -1535,26 +1535,21 @@ void wIconifyWindow(WWindow *wwin)
 			if (y - attribs.y + attribs.height > wwin->screen_ptr->scr_height)
 				h = wwin->screen_ptr->scr_height - y + attribs.y;
 
-			pimg = XGetImage(dpy, wwin->client_win, 0, 0, w, h, AllPlanes, ZPixmap);
-			if (pimg) {
-				mini_preview = RCreateImageFromXImage(wwin->screen_ptr->rcontext, pimg, NULL);
-				XDestroyImage(pimg);
+			mini_preview = wGrabArea(wwin->screen_ptr, wwin->client_win, 0, 0, w, h);
+			if (mini_preview) {
+				set_icon_minipreview(wwin->icon, mini_preview);
+				RReleaseImage(mini_preview);
+			} else {
+				const char *title;
+				char title_buf[32];
 
-				if (mini_preview) {
-					set_icon_minipreview(wwin->icon, mini_preview);
-					RReleaseImage(mini_preview);
+				if (wwin->frame->title) {
+					title = wwin->frame->title;
 				} else {
-					const char *title;
-					char title_buf[32];
-
-					if (wwin->frame->title) {
-						title = wwin->frame->title;
-					} else {
-						snprintf(title_buf, sizeof(title_buf), "(id=0x%lx)", wwin->client_win);
-						title = title_buf;
-					}
-					wwarning(_("creation of mini-preview failed for window \"%s\""), title);
+					snprintf(title_buf, sizeof(title_buf), "(id=0x%lx)", wwin->client_win);
+					title = title_buf;
 				}
+				wwarning(_("creation of mini-preview failed for window \"%s\""), title);
 			}
 		}
 	}
