@@ -145,6 +145,16 @@ Bool wWorkspaceDelete(WScreen * scr, int workspace)
 		tmp = tmp->prev;
 	}
 
+	/* The change needs both workspaces */
+	if (workspace == scr->current_workspace) {
+		wWorkspaceChange(scr, workspace - 1);
+		if (scr->current_workspace == workspace)
+			return False;
+		/* The change handles events, one may have asked for the same */
+		if (workspace >= scr->workspace_count)
+			return True;
+	}
+
 	if (!wPreferences.flags.noclip) {
 		wDockDestroy(scr->workspaces[workspace]->clip);
 		scr->workspaces[workspace]->clip = NULL;
@@ -194,8 +204,6 @@ Bool wWorkspaceDelete(WScreen * scr, int workspace)
 	wNETWMUpdateDesktop(scr);
 	WMPostNotificationName(WMNWorkspaceDestroyed, scr, (void *)(uintptr_t) (scr->workspace_count - 1));
 
-	if (scr->current_workspace >= scr->workspace_count)
-		wWorkspaceChange(scr, scr->workspace_count - 1);
 	if (scr->last_workspace >= scr->workspace_count)
 		scr->last_workspace = 0;
 
