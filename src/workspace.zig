@@ -342,10 +342,6 @@ fn workspaceChosen(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void
     wWorkspaceChange(screenOf(menu), numberOf(entry));
 }
 
-fn workspaceEdited(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
-    wWorkspaceRename(screenOf(menu), numberOf(entry), entry.*.text);
-}
-
 fn newChosen(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
     const screen = screenOf(menu);
     const number = wWorkspaceNew(screen);
@@ -365,7 +361,6 @@ fn lastUsedChosen(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
 /// wWorkspaceMenuUpdate() adds the workspaces.
 export fn wWorkspaceMenuMake(screen: *c.WScreen, titled: c.Bool) ?*c.WMenu {
     const menu: *c.WMenu = c.wMenuCreate(screen, if (titled != 0) tr("Workspaces") else null, c.False);
-    menu.on_edit = workspaceEdited;
     _ = c.wMenuInsertCallback(menu, -1, tr("New"), newChosen, null);
     _ = c.wMenuInsertCallback(menu, -1, tr("Destroy Last"), destroyLastChosen, null);
     const last_used = c.wMenuInsertCallback(menu, -1, tr("Last Used"), lastUsedChosen, null);

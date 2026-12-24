@@ -1,4 +1,4 @@
-//! What a menu looks like. The rest of the menus is in menu.c.
+//! What a menu looks like. The rest of the menus is in menu.zig.
 
 const std = @import("std");
 const common = @import("common.zig");

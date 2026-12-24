@@ -44,6 +44,8 @@
 #define MI_SNAP_TILED	16
 #define MI_CENTRAL	17
 
+/* See menu.zig */
+
 typedef struct WMenuEntry {
 	int order;
 	char *text;			       /* entry text */
@@ -95,8 +97,6 @@ typedef struct WMenu {
 
 	void *jump_back;                   /* jump back data */
 
-	/* to be called when some entry is edited */
-	void (*on_edit)(struct WMenu *menu, struct WMenuEntry *entry);
 	/* to be called when destroyed */
 	void (*on_destroy)(struct WMenu *menu);
 
@@ -111,10 +111,6 @@ typedef struct WMenu {
 		bool lowered;
 
 		bool brother;	       /* if this is a copy of the menu*/
-		bool editing;
-		bool jump_back_pending;
-
-		bool inside_handler;
 		bool shaded;
 	} flags;
 } WMenu;
@@ -125,8 +121,6 @@ void wMenuPaintEntry(WMenu *menu, int index, int selected);
 void wMenuReleaseSurface(WMenu *menu);
 void wMenuDestroy(WMenu *menu, int recurse);
 void wMenuRealize(WMenu *menu);
-WMenuEntry *wMenuInsertCascade(WMenu *menu, int index, const char *text,
-			       WMenu *cascade);
 WMenuEntry *wMenuInsertCallback(WMenu *menu, int index, const char *text,
 				void (*callback)(WMenu *menu, WMenuEntry *entry),
 				void *clientdata);

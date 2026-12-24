@@ -1,6 +1,7 @@
 /* The headers of the window manager, as the Zig code sees them. */
 #include "config.h"
 #include "wconfig.h"
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
