@@ -49,9 +49,8 @@ export fn wBalloonHide(maybe: ?*c.WScreen) void {
     if (balloon.mapped) {
         c.wHidePopup(balloon.window);
         balloon.mapped = false;
-    } else if (balloon.timer != null) {
-        balloon.stopTimer();
     }
+    if (balloon.timer != null) balloon.stopTimer();
     balloon.previous = c.WCLASS_UNKNOWN;
 }
 
@@ -68,13 +67,18 @@ export fn wBalloonEnteredObject(screen: *c.WScreen, maybe: ?*c.WObjDescriptor) v
         balloon.at_once = false;
         return;
     };
-    const wanted = &c.wPreferences;
-    switch (object.parent_type) {
-        c.WCLASS_FRAME => if (wanted.window_balloon != 0) enteredFrame(object),
-        c.WCLASS_DOCK_ICON, c.WCLASS_APPICON => if (wanted.appicon_balloon != 0) enteredAppIcon(object),
-        c.WCLASS_MINIWINDOW => if (wanted.miniwin_title_balloon != 0 or wanted.miniwin_preview_balloon != 0) enteredMiniwindow(object),
-        else => wBalloonHide(screen),
-    }
+    const prefs = &c.wPreferences;
+    const wanted = switch (object.parent_type) {
+        c.WCLASS_FRAME => prefs.window_balloon != 0,
+        c.WCLASS_DOCK_ICON, c.WCLASS_APPICON => prefs.appicon_balloon != 0,
+        c.WCLASS_MINIWINDOW => prefs.miniwin_title_balloon != 0 or prefs.miniwin_preview_balloon != 0,
+        else => false,
+    };
+    if (wanted) switch (object.parent_type) {
+        c.WCLASS_FRAME => enteredFrame(object),
+        c.WCLASS_MINIWINDOW => enteredMiniwindow(object),
+        else => enteredAppIcon(object),
+    } else wBalloonHide(screen);
     balloon.previous = object.parent_type;
 }
 
@@ -160,6 +164,7 @@ fn showSoon(screen: *c.WScreen, kind: c.WClassType, similar: c.WClassType) void 
 }
 
 fn showLater(screen: *c.WScreen) void {
+    wBalloonHide(screen); // The one of the object before
     Balloon.of(screen).timer = c.WMAddTimerHandler(c.BALLOON_DELAY, waited, screen);
 }
 
