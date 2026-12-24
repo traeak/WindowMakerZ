@@ -627,6 +627,7 @@ extern struct wmaker_global_variables {
 		 *                   key is one of curpos->first_child's siblings.
 		 */
 		WKeyNode    *curpos;
+		unsigned int tree_version;          /* changes when wKeyTreeRoot is built again */
 		WMHandlerID  chain_timeout_handler; /* non-NULL while chain timer is armed */
 	} shortcut;
 } w_global;

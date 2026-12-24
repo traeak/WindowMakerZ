@@ -1432,6 +1432,7 @@ void wKeyTreeRebuild(WScreen *scr)
 
 	wKeyTreeDestroy(wKeyTreeRoot);
 	wKeyTreeRoot = NULL;
+	w_global.shortcut.tree_version++;
 
 	/* Insert all wKeyBindings[] entries */
 	for (i = 0; i < WKBD_LAST; i++) {

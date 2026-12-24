@@ -1378,6 +1378,7 @@ void wKeyPressed(WEvent *event)
 	WKeyNode  *match;
 	WKeyAction *act;
 	int modifiers;
+	unsigned int tree_version;
 
 	/* ignore CapsLock */
 	modifiers = event->state & w_global.shortcut.modifiers_mask;
@@ -1591,6 +1592,7 @@ void wKeyPressed(WEvent *event)
 	}
 
 	/* Execute all leaf actions for this key sequence */
+	tree_version = w_global.shortcut.tree_version;
 	for (act = match->actions; act != NULL; act = act->next) {
 		if (act->type == WKN_MENU) {
 			WMenu *menu  = (WMenu *) act->u.menu.menu;
@@ -1600,6 +1602,10 @@ void wKeyPressed(WEvent *event)
 		} else {
 			dispatchWKBDCommand(act->u.wkbd_idx, scr, wwin, event);
 		}
+
+		/* The root menu was read again, and our list of actions is gone */
+		if (tree_version != w_global.shortcut.tree_version)
+			break;
 	}
 	return;
 }

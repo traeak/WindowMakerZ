@@ -421,6 +421,9 @@ static void removeShortcutsForMenu(WMenu * menu)
 	}
 	shortcutList = newList;
 	menu->menu->screen_ptr->flags.root_menu_changed_shortcuts = 1;
+
+	/* It still knows the entries of this menu */
+	wKeyTreeRebuild(menu->menu->screen_ptr);
 }
 
 static Bool addShortcut(const char *file, const char *shortcutDefinition, WMenu *menu, WMenuEntry *entry)
@@ -1749,6 +1752,8 @@ void OpenRootMenu(WScreen * scr, int x, int y, int keyboard)
 		wMenuMapAt(menu, newx, newy, keyboard);
 	}
 
-	if (scr->flags.root_menu_changed_shortcuts)
+	if (scr->flags.root_menu_changed_shortcuts) {
+		wKeyTreeRebuild(scr);
 		rebindKeygrabs(scr);
+	}
 }
