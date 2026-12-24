@@ -159,9 +159,8 @@ const Others = struct {
 };
 
 /// In the center if that is free, or else at the first free place.
-fn automatic(window: *const c.WWindow, area: Area, start: Point, size: Size, others: Others) ?Point {
-    // TODO: withFrame() was already used for the size
-    if (freespace.center(area, withFrame(window, size))) |place| {
+fn automatic(area: Area, start: Point, size: Size, others: Others) ?Point {
+    if (freespace.center(area, size)) |place| {
         if (freespace.isFree(.{ .x = place.x, .y = place.y, .w = size.w, .h = size.h }, others.all.items)) return place;
     }
     const rest: Area = .{ .x1 = start.x, .y1 = start.y, .x2 = area.x2, .y2 = area.y2 };
@@ -200,7 +199,7 @@ fn choose(window: *c.WWindow, area: Area, client: Size) error{OutOfMemory}!Point
             if (kind == c.WPM_CENTER) if (freespace.center(area, size)) |place| return place;
             var others: Others = try .init(screen);
             defer others.deinit();
-            if (automatic(window, area, start, size, others)) |place| return place;
+            if (automatic(area, start, size, others)) |place| return place;
             // Nobody who wants this wants to place the window with the mouse
             screen.cascade_index += 1;
             return cascade(screen, area, start, size);
