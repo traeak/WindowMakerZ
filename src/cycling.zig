@@ -57,6 +57,8 @@ const Cycle = struct {
             c.KeyPress => return cycle.pressed(event),
             c.KeyRelease => return cycle.released(event.keycode),
             c.EnterNotify => {},
+            // If it stays in the queue, its release is gone when somebody looks at it
+            c.ButtonPress => if (event.window != c.wSwitchPanelGetWindow(cycle.panel)) return .not_ours,
             c.LeaveNotify, c.MotionNotify, c.ButtonRelease => {
                 const window: *Window = c.wSwitchPanelHandleEvent(cycle.panel, event) orelse return .go_on;
                 cycle.choose(window, true);
@@ -88,7 +90,7 @@ const Cycle = struct {
         } else if (code == c.wKeycodeOf(c.XK_Return)) {
             return .done;
         } else if (!isShift(code)) {
-            return .other_key;
+            return .not_ours;
         }
         return .go_on;
     }
@@ -106,8 +108,8 @@ const Outcome = enum {
     go_on,
     done,
     canceled,
-    /// Done, and the key is not for us.
-    other_key,
+    /// Done, and the key or the click is for somebody else.
+    not_ours,
 };
 
 fn isKey(command: usize, event: *const c.WEvent) bool {
@@ -155,7 +157,7 @@ export fn StartWindozeCycle(window: ?*Window, start: *const c.WEvent, next: c.Bo
     var outcome: Outcome = .go_on;
     while (has_modifier and outcome == .go_on) {
         c.wWaitForEvent(c.KeyPressMask | c.KeyReleaseMask | c.ExposureMask |
-            c.PointerMotionMask | c.ButtonReleaseMask | c.EnterWindowMask, &event);
+            c.PointerMotionMask | c.ButtonPressMask | c.ButtonReleaseMask | c.EnterWindowMask, &event);
         outcome = if (cycle.panel == null) .done else cycle.handle(&event);
     }
 
@@ -169,5 +171,5 @@ export fn StartWindozeCycle(window: ?*Window, start: *const c.WEvent, next: c.Bo
         c.wSetFocusTo(screen, chosen);
     };
     screen.flags.doing_alt_tab = false;
-    if (outcome == .other_key) c.wHandleEvent(&event);
+    if (outcome == .not_ours) c.wHandleEvent(&event);
 }
