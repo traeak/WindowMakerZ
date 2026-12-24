@@ -6,16 +6,13 @@ const common = @import("common.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
+const isOmnipresent = common.isOmnipresent;
 
 /// With the shortcut of the mark and the name of the workspace.
 const longest_right_text = c.MAX_WORKSPACENAME_WIDTH + c.MAX_SHORTCUT_LENGTH + 16;
 
 /// For wMenuInsertCallback().
 const at_end = -1;
-
-fn isOmnipresent(window: *const c.WWindow) bool {
-    return window.flags.omnipresent or common.hasAttribute(window, "omnipresent");
-}
 
 fn isGnustepMenu(window: *const c.WWindow) bool {
     const attributes = window.wm_gnustep_attr orelse return false;
@@ -184,9 +181,7 @@ export fn UpdateSwitchMenu(screen: *c.WScreen, window: *c.WWindow, action: c_int
 
 fn sizeChanged(menu: *c.WMenu) void {
     c.wMenuRealize(menu);
-    // A narrower menu may be out of reach on the left
-    const leftmost = menu.frame.*.top_width + 5 - cast(c_int, menu.frame.*.core.*.width);
-    if (menu.frame_x < leftmost) c.wMenuMove(menu, leftmost, menu.frame_y, c.False);
+    common.keepMenuReachable(menu);
 }
 
 /// Opens the menu, or closes it if it is open. The middle of its title is at x and y. If the

@@ -45,6 +45,7 @@
 #include "pixmap.h"
 #include "session.h"
 #include "workspace.h"
+#include "wsmap.h"
 #include "xinerama.h"
 #include "actions.h"
 #include "defaults.h"

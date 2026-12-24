@@ -525,7 +525,6 @@ const wmaker_sources = [_][]const u8{
     "window.c",
     "winmenu.c",
     "wmspec.c",
-    "workspace.c",
     "motif.c",
     "osdep_linux.c",
 };

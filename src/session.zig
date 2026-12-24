@@ -6,25 +6,18 @@ const common = @import("common.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
+const plist = @import("plist.zig");
+const get = plist.get;
+const put = plist.put;
+const textOf = plist.textOf;
 
 const applications = "Applications";
 const workspace_key = "Workspace";
 
 // Property lists
 
-fn get(dictionary: *c.WMPropList, name: [*:0]const u8) ?*c.WMPropList {
-    const key = c.WMCreatePLString(name);
-    defer c.WMReleasePropList(key);
-    return c.WMGetFromPLDictionary(dictionary, key);
-}
-
 fn getText(dictionary: *c.WMPropList, name: [*:0]const u8) ?[*:0]const u8 {
     return textOf(get(dictionary, name));
-}
-
-fn textOf(value: ?*c.WMPropList) ?[*:0]const u8 {
-    if (c.WMIsPLString(value) == 0) return null;
-    return c.WMGetFromPLString(value);
 }
 
 fn getBool(dictionary: *c.WMPropList, name: [*:0]const u8) bool {
@@ -36,14 +29,6 @@ fn getNumber(dictionary: *c.WMPropList, name: [*:0]const u8, format: [*:0]const 
     var number: c_uint = undefined;
     const text = getText(dictionary, name) orelse return 0;
     return if (c.sscanf(text, format, &number) == 1) number else 0;
-}
-
-/// The dictionary keeps `value`, the caller has to release it no more.
-fn put(dictionary: *c.WMPropList, name: [*:0]const u8, value: ?*c.WMPropList) void {
-    const key = c.WMCreatePLString(name);
-    c.WMPutInPLDictionary(dictionary, key, value);
-    c.WMReleasePropList(key);
-    c.WMReleasePropList(value);
 }
 
 fn putText(dictionary: *c.WMPropList, name: [*:0]const u8, text: [*c]const u8) void {

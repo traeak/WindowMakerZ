@@ -42,6 +42,17 @@ pub fn hasAttribute(window: *const c.WWindow, comptime name: []const u8) bool {
     return if (@field(window.defined_user_flags, name)) @field(window.user_flags, name) else @field(window.client_flags, name);
 }
 
+/// It is on all workspaces.
+pub fn isOmnipresent(window: *const c.WWindow) bool {
+    return window.flags.omnipresent or hasAttribute(window, "omnipresent");
+}
+
+/// A menu that became narrower may be out of reach on the left.
+pub fn keepMenuReachable(menu: *c.WMenu) void {
+    const leftmost = menu.frame.*.top_width + 5 - cast(c_int, menu.frame.*.core.*.width);
+    if (menu.frame_x < leftmost) c.wMenuMove(menu, leftmost, menu.frame_y, c.False);
+}
+
 pub fn hasTitlebar(window: *const c.WWindow) bool {
     return !hasAttribute(window, "no_titlebar") and !window.flags.fullscreen;
 }
