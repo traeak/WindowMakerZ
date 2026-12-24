@@ -131,6 +131,8 @@ static void appiconBalloon(WObjDescriptor *object)
 	WAppIcon *aicon = (WAppIcon *) object->parent;
 	WScreen *scr = aicon->icon->core->screen_ptr;
 	char *tmp;
+	/* A docked program can lack one of the names */
+	const char *instance = aicon->wm_instance ? aicon->wm_instance : aicon->wm_class;
 
 	/* Show balloon if it is the Clip and the workspace name is > 5 chars */
 	if (object->parent == scr->clip_icon) {
@@ -160,9 +162,12 @@ static void appiconBalloon(WObjDescriptor *object)
 		 * is being referred.
 		 */
 		if (strcmp(aicon->wm_class, "GNUstep") == 0)
-			display_name = aicon->wm_instance;
+			display_name = instance;
 		else
 			display_name = aicon->wm_class;
+		/* The class only comes with the number of windows */
+		if (app_win_cnt == 0)
+			display_name = instance;
 
 		len = strlen(aicon->command) + strlen(display_name) + 8;
 
@@ -173,7 +178,7 @@ static void appiconBalloon(WObjDescriptor *object)
 		if (app_win_cnt > 0)
 			snprintf(tmp, len, "%u %s\n(%s)", app_win_cnt, display_name, aicon->command);
 		else
-			snprintf(tmp, len, "%s\n(%s)", aicon->wm_instance, aicon->command);
+			snprintf(tmp, len, "%s\n(%s)", display_name, aicon->command);
 		scr->balloon->text = tmp;
 
 	} else if (aicon->command) {
@@ -181,7 +186,7 @@ static void appiconBalloon(WObjDescriptor *object)
 	} else if (aicon->wm_class) {
 		/* Check to see if it is a GNUstep App */
 		if (strcmp(aicon->wm_class, "GNUstep") == 0)
-			scr->balloon->text = wstrdup(aicon->wm_instance);
+			scr->balloon->text = wstrdup(instance);
 		else
 			scr->balloon->text = wstrdup(aicon->wm_class);
 	} else {
