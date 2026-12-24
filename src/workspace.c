@@ -388,7 +388,8 @@ void wWorkspaceForceChange(WScreen * scr, int workspace)
 				foc = NULL;
 		}
 
-		if (scr->focused_window->flags.mapped && !foc) {
+		/* all windows may be gone by now */
+		if (scr->focused_window && scr->focused_window->flags.mapped && !foc) {
 			foc = scr->focused_window;
 		}
 		if (wPreferences.focus_mode == WKF_CLICK) {
