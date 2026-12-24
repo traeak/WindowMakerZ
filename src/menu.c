@@ -343,6 +343,15 @@ void wMenuEntryRemoveCascade(WMenu * menu, WMenuEntry * entry)
 	}
 }
 
+/* The selection stays with its entry, and there is none if that was the one */
+static void forgetEntry(WMenu *menu, int index)
+{
+	if (menu->selected_entry == index)
+		menu->selected_entry = -1;
+	else if (menu->selected_entry > index)
+		menu->selected_entry--;
+}
+
 void wMenuRemoveItem(WMenu * menu, int index)
 {
 	int i;
@@ -380,6 +389,8 @@ void wMenuRemoveItem(WMenu * menu, int index)
 	}
 	menu->entry_no--;
 	menu->brother->entry_no--;
+	forgetEntry(menu, index);
+	forgetEntry(menu->brother, index);
 }
 
 void wMenuDestroy(WMenu * menu, int recurse)
