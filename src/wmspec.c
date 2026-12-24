@@ -488,10 +488,10 @@ static RImage *findBestIcon(unsigned long *data, unsigned long items)
 	src_image = makeRImageFromARGBData(icon);
 	if (src_image->width > src_image->height) {
 		f = (double)wanted / (double)src_image->width;
-		ret_image = RScaleImage(src_image, wanted, (int)(f * (double)(src_image->height)));
+		ret_image = RScaleImage(src_image, wanted, WMAX(1, (int)(f * (double)(src_image->height))));
 	} else {
 		f = (double)wanted / (double)src_image->height;
-		ret_image = RScaleImage(src_image, (int)(f * (double)src_image->width), wanted);
+		ret_image = RScaleImage(src_image, WMAX(1, (int)(f * (double)src_image->width)), wanted);
 	}
 	RReleaseImage(src_image);
 	return ret_image;

@@ -243,6 +243,7 @@ void wIconChangeTitle(WIcon *icon, WWindow *wwin)
 RImage *wIconValidateIconSize(RImage *icon, int max_size)
 {
 	RImage *nimage;
+	int width, height;
 
 	if (!icon)
 		return NULL;
@@ -250,12 +251,12 @@ RImage *wIconValidateIconSize(RImage *icon, int max_size)
 	/* We should hold "ICON_BORDER" (~2) pixels to include the icon border */
 	if (((max_size + ICON_BORDER) < icon->width) ||
 	    ((max_size + ICON_BORDER) < icon->height)) {
+		width = height = max_size - ICON_BORDER;
 		if (icon->width > icon->height)
-			nimage = RScaleImage(icon, max_size - ICON_BORDER,
-					     (icon->height * (max_size - ICON_BORDER) / icon->width));
+			height = WMAX(1, icon->height * width / icon->width);
 		else
-			nimage = RScaleImage(icon, (icon->width * (max_size - ICON_BORDER) / icon->height),
-					     max_size - ICON_BORDER);
+			width = WMAX(1, icon->width * height / icon->height);
+		nimage = RScaleImage(icon, width, height);
 		RReleaseImage(icon);
 		icon = nimage;
 	}
