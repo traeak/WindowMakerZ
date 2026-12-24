@@ -1411,8 +1411,11 @@ static void scrollMenu(WMenu *menu)
 			delayer->oy = old_frame_y;
 			omenu->jump_back = delayer;
 			scr->flags.jump_back_pending = 1;
-		} else
+		} else {
+			/* A dialog of the menu can also have scrolled it */
 			delayer = omenu->jump_back;
+			WMDeleteTimerWithClientData(delayer);
+		}
 		WMAddTimerHandler(MENU_JUMP_BACK_DELAY, callback_leaving, delayer);
 	}
 }
