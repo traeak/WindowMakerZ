@@ -256,12 +256,12 @@ fn same(a: [*c]const u8, b: [*c]const u8) bool {
 export fn wSessionRestoreState(screen: *c.WScreen) void {
     const session = screen.session_state orelse return;
     c.WMPLSetCaseSensitive(c.True);
+    defer c.WMPLSetCaseSensitive(c.False);
     const list = get(session, applications) orelse return;
     const count = c.WMGetPropListItemCount(list);
     if (count == 0) return;
     var i: c_int = 0;
     while (i < count) : (i += 1) restore(screen, c.WMGetFromPLArray(list, i).?);
-    c.WMPLSetCaseSensitive(c.False);
 }
 
 fn restore(screen: *c.WScreen, saved: *c.WMPropList) void {
@@ -298,8 +298,8 @@ fn restore(screen: *c.WScreen, saved: *c.WMPropList) void {
 export fn wSessionRestoreLastWorkspace(screen: *c.WScreen) void {
     const session = screen.session_state orelse return;
     c.WMPLSetCaseSensitive(c.True);
-    const name = getText(session, workspace_key) orelse return;
+    const name = getText(session, workspace_key);
     c.WMPLSetCaseSensitive(c.False);
-    const workspace = workspaceWithName(screen, name);
+    const workspace = workspaceWithName(screen, name orelse return);
     if (workspace >= 0 and workspace != screen.current_workspace and workspace < screen.workspace_count) c.wWorkspaceChange(screen, workspace);
 }
