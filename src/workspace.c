@@ -653,6 +653,7 @@ void wWorkspaceSaveState(WScreen * scr, WMPropList * old_state)
 void wWorkspaceRestoreState(WScreen *scr)
 {
 	WMPropList *parr, *pstr, *wks_state, *clip_state;
+	const char *name;
 	int i, j;
 
 	make_keys();
@@ -662,7 +663,7 @@ void wWorkspaceRestoreState(WScreen *scr)
 
 	parr = WMGetFromPLDictionary(scr->session_state, dWorkspaces);
 
-	if (!parr)
+	if (!WMIsPLArray(parr))
 		return;
 
 	for (i = 0; i < WMIN(WMGetPropListItemCount(parr), MAX_WORKSPACES); i++) {
@@ -675,14 +676,19 @@ void wWorkspaceRestoreState(WScreen *scr)
 		if (i >= scr->workspace_count)
 			wWorkspaceNew(scr);
 
+		/* keep the default name if there is none */
+		name = WMIsPLString(pstr) ? WMGetFromPLString(pstr) : scr->workspaces[i]->name;
+
 		if (scr->workspace_menu) {
 			wfree(scr->workspace_menu->entries[i + MC_WORKSPACE1]->text);
-			scr->workspace_menu->entries[i + MC_WORKSPACE1]->text = wstrdup(WMGetFromPLString(pstr));
+			scr->workspace_menu->entries[i + MC_WORKSPACE1]->text = wstrdup(name);
 			scr->workspace_menu->flags.realized = 0;
 		}
 
-		wfree(scr->workspaces[i]->name);
-		scr->workspaces[i]->name = wstrdup(WMGetFromPLString(pstr));
+		if (name != scr->workspaces[i]->name) {
+			wfree(scr->workspaces[i]->name);
+			scr->workspaces[i]->name = wstrdup(name);
+		}
 		if (!wPreferences.flags.noclip) {
 			int added_omnipresent_icons = 0;
 
