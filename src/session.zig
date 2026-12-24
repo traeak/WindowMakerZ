@@ -124,6 +124,15 @@ fn workspaces(screen: *c.WScreen) []const [*c]c.WWorkspace {
     return screen.workspaces[0..@intCast(screen.workspace_count)];
 }
 
+/// Old versions wrote numbers. A name can also begin with one, or be one. -1 if there is
+/// no such workspace.
+fn workspaceWithName(screen: *c.WScreen, name: [*:0]const u8) c_int {
+    for (workspaces(screen), 0..) |workspace, i| {
+        if (same(workspace.*.name, name)) return @intCast(i);
+    }
+    return c.wGetWorkspaceNumber(screen, name);
+}
+
 /// The clip of a workspace has the name of the workspace, a drawer that of its icon.
 fn nameOfDock(screen: *c.WScreen, dock: *c.WDock) [*c]const u8 {
     if (dock == @as(?*c.WDock, screen.dock)) return "Dock";
@@ -197,7 +206,7 @@ extern "c" fn execvp(file: [*:0]const u8, arguments: [*:null]const ?[*:0]const u
 fn readState(screen: *c.WScreen, saved: *c.WMPropList) *c.WSavedState {
     const state = gpa.create(c.WSavedState) catch common.oom();
     state.* = std.mem.zeroInit(c.WSavedState, .{
-        .workspace = if (getText(saved, workspace_key)) |name| c.wGetWorkspaceNumber(screen, name) else -1,
+        .workspace = if (getText(saved, workspace_key)) |name| workspaceWithName(screen, name) else -1,
         .shaded = @intFromBool(getBool(saved, "Shaded")),
         .miniaturized = @intFromBool(getBool(saved, "Miniaturized")),
         .maximized = @as(c_int, @bitCast(getNumber(saved, "Maximized", "0x%04X"))),
@@ -219,13 +228,6 @@ fn readState(screen: *c.WScreen, saved: *c.WMPropList) *c.WSavedState {
 
 /// See nameOfDock(). Old versions wrote 0 for the dock, and numbers for the clips.
 fn dockWithName(screen: *c.WScreen, name: [*:0]const u8) ?*c.WDock {
-    var number: c_int = undefined;
-    if (c.sscanf(name, "%i", &number) == 1) {
-        if (number == 0) return screen.dock;
-        if (number < 0 or number > screen.workspace_count) return null;
-        return workspaces(screen)[@intCast(number - 1)].*.clip;
-    }
-
     if (std.ascii.eqlIgnoreCase(std.mem.span(name), "Dock")) {
         if (@as(?*c.WDock, screen.dock)) |dock| return dock;
     }
@@ -238,7 +240,12 @@ fn dockWithName(screen: *c.WScreen, name: [*:0]const u8) ?*c.WDock {
     while (next) |drawer| : (next = drawer.next) {
         if (same(drawer.adrawer.*.icon_array[0].*.wm_instance, name)) return drawer.adrawer;
     }
-    return null;
+
+    var number: c_int = undefined;
+    if (c.sscanf(name, "%i", &number) != 1) return null;
+    if (number == 0) return screen.dock;
+    if (number < 0 or number > screen.workspace_count) return null;
+    return workspaces(screen)[@intCast(number - 1)].*.clip;
 }
 
 /// Also if both are NULL.
@@ -293,6 +300,6 @@ export fn wSessionRestoreLastWorkspace(screen: *c.WScreen) void {
     c.WMPLSetCaseSensitive(c.True);
     const name = getText(session, workspace_key) orelse return;
     c.WMPLSetCaseSensitive(c.False);
-    const workspace = c.wGetWorkspaceNumber(screen, name);
-    if (workspace != screen.current_workspace and workspace < screen.workspace_count) c.wWorkspaceChange(screen, workspace);
+    const workspace = workspaceWithName(screen, name);
+    if (workspace >= 0 and workspace != screen.current_workspace and workspace < screen.workspace_count) c.wWorkspaceChange(screen, workspace);
 }
