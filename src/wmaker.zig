@@ -24,6 +24,7 @@ comptime {
     _ = @import("placement.zig");
     _ = @import("randr.zig");
     _ = @import("xinerama.zig");
+    _ = @import("session.zig");
     _ = @import("shutdown.zig");
     _ = @import("stacking.zig");
     _ = @import("switchpanel.zig");
