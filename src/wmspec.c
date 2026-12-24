@@ -1800,6 +1800,11 @@ void wNETWMCheckClientHintChange(WWindow *wwin, Atom property)
 		updateWindowType(wwin);
 	} else if (property == net_wm_name) {
 		char *name = wNETWMGetWindowName(wwin->client_win);
+
+		/* without a usable one, WM_NAME counts */
+		wwin->flags.net_has_title = name != NULL;
+		if (!name)
+			name = wGetName(wwin->client_win);
 		wWindowUpdateName(wwin, name);
 		if (name)
 			wfree(name);
