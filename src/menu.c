@@ -1543,7 +1543,7 @@ static void followPointer(WObjDescriptor * desc, WEvent * event)
 			}
 
 		} else if (!delayed_select) {
-			if (menu == scr->switch_menu && event->button == Button3) {
+			if (menu == scr->switch_menu && menu == desc->parent && event->button == Button3) {
 				selectEntry(menu, entry_no);
 				OpenWindowMenu2((WWindow *)entry->clientdata,
 								event->x_root,
