@@ -505,7 +505,6 @@ const utility_names = blk: {
 const wmaker_sources = [_][]const u8{
     "actions.c",
     "appicon.c",
-    "balloon.c",
     "client.c",
     "defaults.c",
     "dock.c",
@@ -521,7 +520,6 @@ const wmaker_sources = [_][]const u8{
     "rootmenu.c",
     "screen.c",
     "startup.c",
-    "superfluous.c",
     "switchmenu.c",
     "texture.c",
     "usermenu.c",

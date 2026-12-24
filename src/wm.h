@@ -34,6 +34,7 @@
 #include "framewin.h"
 #include "icon.h"
 #include "appicon.h"
+#include "balloon.h"
 #include "application.h"
 #include "appmenu.h"
 #include "usermenu.h"

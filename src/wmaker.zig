@@ -7,6 +7,7 @@ comptime {
     _ = @import("aboutpanels.zig");
     _ = @import("application.zig");
     _ = @import("appmenu.zig");
+    _ = @import("balloon.zig");
     _ = @import("balloonpaint.zig");
     _ = @import("crashdialog.zig");
     _ = @import("cycling.zig");
@@ -27,6 +28,7 @@ comptime {
     _ = @import("session.zig");
     _ = @import("shutdown.zig");
     _ = @import("stacking.zig");
+    _ = @import("superfluous.zig");
     _ = @import("switchpanel.zig");
     _ = @import("workspacemap.zig");
     _ = @import("workspacename.zig");

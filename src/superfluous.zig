@@ -1,0 +1,159 @@
+//! Things that nobody needs: icons that jump while a program starts or wants something,
+//! and what the dock shows where an icon would go.
+
+const std = @import("std");
+const common = @import("common.zig");
+const c = common.c;
+const cast = common.cast;
+const gpa = common.gpa;
+
+/// What the icon looks like, but pale.
+export fn wShowGhostIcon(icon: *c.WIcon, window: c.Window) void {
+    const image: *c.RImage = c.wIconRenderPicture(icon) orelse return;
+    defer c.RReleaseImage(image);
+    c.RClearImage(image, &.{ .red = 0xff, .green = 0xff, .blue = 0xff, .alpha = 200 });
+    c.wShowImage(icon.core.*.screen_ptr, window, image);
+}
+
+export fn DoWindowBirth(window: *c.WWindow) void {
+    if (!@hasDecl(c, "WINDOW_BIRTH_ZOOM")) return;
+    const width = cast(c_int, window.frame.*.core.*.width);
+    const height = cast(c_int, window.frame.*.core.*.height);
+    const x = window.frame_x + @divTrunc(width - @min(width, 20), 2);
+    const y = window.frame_y + @divTrunc(height - @min(height, 20), 2);
+    c.animateResize(window.screen_ptr, x, y, 1, 1, window.frame_x, window.frame_y, width, height);
+}
+
+// Icons that jump
+
+const Direction = enum { right, left, down, up };
+
+const Bounce = struct {
+    application: *c.WApplication,
+    direction: Direction,
+    timer: c.WMHandlerID = null,
+    /// How often it has touched the ground.
+    jumps: f64 = 0,
+    /// Since the last time.
+    ticks: f64 = 0,
+
+    const delay = 40; // ms
+    const height = 24.0; // Of the first jump, in pixels
+    const seconds = 0.3; // For the first jump
+    const damping = 0.6;
+
+    /// How far it is from the ground, for one tick after the other. Null when it is over.
+    fn next(bounce: *Bounce) ?c_int {
+        const ticks_up = seconds * 1000.0 / @as(comptime_float, delay) / 2.0;
+        while (true) {
+            const top = height * std.math.pow(f64, damping, bounce.jumps);
+            if (top <= 3) return null;
+            const root = @sqrt(top);
+            const x = @sqrt(height) / ticks_up * bounce.ticks - root;
+            if (x <= root) {
+                bounce.ticks += 1;
+                return @trunc(top - x * x);
+            }
+            bounce.jumps += 1;
+            bounce.ticks = 0;
+        }
+    }
+};
+
+export fn wAppBounce(application: *c.WApplication) void {
+    const wanted = &c.wPreferences;
+    if (wanted.no_animations != 0 or wanted.do_not_make_appicons_bounce != 0) return;
+    if (application.flags.bouncing) return;
+    const app_icon: *c.WAppIcon = application.app_icon orelse return;
+
+    // It stays until the icon has come to rest
+    application.refcount += 1;
+    application.flags.bouncing = true;
+    const bounce = gpa.create(Bounce) catch common.oom();
+    bounce.* = .{ .application = application, .direction = directionOf(app_icon) };
+    bounce.timer = c.WMAddPersistentTimerHandler(Bounce.delay, move, bounce);
+}
+
+fn move(data: ?*anyopaque) callconv(.c) void {
+    const bounce: *Bounce = @ptrCast(@alignCast(data));
+    const application = bounce.application;
+    const app_icon: *c.WAppIcon = application.app_icon orelse return;
+    const core = app_icon.icon.*.core;
+    const x = app_icon.x_pos;
+    const y = app_icon.y_pos;
+
+    // If we are the last one that needs it, the program has ended
+    if (application.refcount > 1) {
+        if (c.wPreferences.raise_appicons_when_bouncing != 0) c.wCoreRaise(core);
+        if (bounce.next()) |offset| return switch (bounce.direction) {
+            .right => c.wCoreMove(core, x + offset, y),
+            .left => c.wCoreMove(core, x - offset, y),
+            .down => c.wCoreMove(core, x, y + offset),
+            .up => c.wCoreMove(core, x, y - offset),
+        };
+    }
+
+    c.wCoreMove(core, x, y);
+    c.CommitStackingForWindow(core);
+    application.flags.bouncing = false;
+    c.WMDeleteTimerHandler(bounce.timer);
+    c.wApplicationDestroy(application);
+    gpa.destroy(bounce);
+}
+
+/// Away from the nearest edge of the monitor. In a dock, away from the dock.
+fn directionOf(app_icon: *c.WAppIcon) Direction {
+    const screen: *c.WScreen = app_icon.icon.*.core.*.screen_ptr;
+    const size = 64;
+    const place: c.WMRect = .{
+        .pos = .{ .x = app_icon.x_pos, .y = app_icon.y_pos },
+        .size = .{ .width = size, .height = size },
+    };
+    const monitor = c.wGetRectForHead(screen, c.wGetHeadForRect(screen, place));
+    const left = place.pos.x - monitor.pos.x;
+    const right = cast(c_int, monitor.size.width) - left - size;
+    const top = place.pos.y - monitor.pos.y;
+    const bottom = cast(c_int, monitor.size.height) - top - size;
+
+    const column = @abs(app_icon.xindex);
+    const row = @abs(app_icon.yindex);
+    const sideways = if (app_icon.dock != null and column != row) column < row else @min(left, right) < @min(top, bottom);
+    if (sideways) return if (left < right) .right else .left;
+    return if (top < bottom) .down else .up;
+}
+
+// Icons that jump until somebody looks
+
+const urgent_delay = 3000; // ms
+
+export fn wAppBounceWhileUrgent(maybe: ?*c.WApplication) void {
+    const application = maybe orelse return;
+    if (!isUrgent(application)) return stopUrgent(application);
+    if (application.urgent_bounce_timer != null) return;
+    application.urgent_bounce_timer = c.WMAddPersistentTimerHandler(urgent_delay, stillUrgent, application);
+    stillUrgent(application);
+}
+
+fn stillUrgent(data: ?*anyopaque) callconv(.c) void {
+    const application: *c.WApplication = @ptrCast(@alignCast(data));
+    if (!isUrgent(application)) return stopUrgent(application);
+    if (c.wPreferences.bounce_appicons_when_urgent != 0) wAppBounce(application);
+}
+
+fn stopUrgent(application: *c.WApplication) void {
+    if (application.urgent_bounce_timer == null) return;
+    c.WMDeleteTimerHandler(application.urgent_bounce_timer);
+    application.urgent_bounce_timer = null;
+}
+
+fn isUrgent(application: *c.WApplication) bool {
+    const leader: *c.WWindow = application.main_window_desc orelse {
+        common.warning(@src(), "group leader not found for window group", .{});
+        return false;
+    };
+    var next: ?*c.WWindow = leader.screen_ptr.*.focused_window;
+    while (next) |window| : (next = window.prev) {
+        if (window.main_window == application.main_window and window.flags.urgent) return true;
+    }
+    return false;
+}
