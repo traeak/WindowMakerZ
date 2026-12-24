@@ -169,7 +169,12 @@ fn shortcutOf(key: usize) ?[*:0]u8 {
 }
 
 fn showKey(entry: *c.WMenuEntry, key: c_int) void {
-    entry.rtext = shortcutOf(@intCast(key));
+    setShortcut(entry, shortcutOf(@intCast(key)));
+}
+
+fn setShortcut(entry: *c.WMenuEntry, text: ?[*:0]u8) void {
+    if (entry.rtext) |old| c.wfree(old);
+    entry.rtext = text;
 }
 
 const Callback = *const fn (menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void;
@@ -339,7 +344,7 @@ fn updateWorkspaces(menu: *c.WMenu) void {
         }
         // The keys are for the ten workspaces around the current one
         const near = i / 10 == @divTrunc(screen.current_workspace, 10);
-        menu.entries[i].*.rtext = if (near) shortcutOf(c.WKBD_MOVE_WORKSPACE1 + i % 10) else null;
+        setShortcut(menu.entries[i], if (near) shortcutOf(c.WKBD_MOVE_WORKSPACE1 + i % 10) else null);
     }
     if (!menu.flags.realized) c.wMenuRealize(menu);
 }
@@ -395,8 +400,7 @@ fn updateShortcuts(menu: *c.WMenu, window: *c.WWindow) void {
         if (sameText(entry.*.rtext, shortcut)) {
             if (shortcut) |text| c.wfree(text);
         } else {
-            if (entry.*.rtext) |old| c.wfree(old);
-            entry.*.rtext = shortcut;
+            setShortcut(entry, shortcut);
             menu.flags.realized = false;
         }
         c.wMenuSetEnabled(menu, cast(c_int, all_options.len + i), @intFromBool(has_key));
