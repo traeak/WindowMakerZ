@@ -523,7 +523,6 @@ const wmaker_sources = [_][]const u8{
     "texture.c",
     "wdefaults.c",
     "window.c",
-    "winmenu.c",
     "wmspec.c",
     "motif.c",
     "osdep_linux.c",

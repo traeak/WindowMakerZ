@@ -63,6 +63,7 @@
 #include "placement.h"
 #include "client.h"
 #include "switchmenu.h"
+#include "winmenu.h"
 #include "winspector.h"
 #include "wmspec.h"
 #include "objects.h"

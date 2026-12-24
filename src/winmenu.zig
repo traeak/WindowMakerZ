@@ -1,0 +1,526 @@
+//! The menu with the commands for a window. It opens from the titlebar, the miniwindow, the
+//! list of windows or with a key. There is one for all windows, it is adapted before it opens.
+
+const std = @import("std");
+const common = @import("common.zig");
+const c = common.c;
+const cast = common.cast;
+const tr = common.tr;
+const hasAttribute = common.hasAttribute;
+
+/// In the order of the menu.
+const Command = enum(c_int) {
+    maximize,
+    other_maximization,
+    miniaturize,
+    shade,
+    hide,
+    move_resize,
+    select,
+    move_to,
+    attributes,
+    options,
+    launch,
+    close,
+    kill,
+
+    fn label(command: Command) [*:0]const u8 {
+        return switch (command) {
+            .maximize => tr("Maximize"),
+            .other_maximization => tr("Other maximization"),
+            .miniaturize => tr("Miniaturize"),
+            .shade => tr("Shade"),
+            .hide => tr("Hide"),
+            .move_resize => tr("Resize/Move"),
+            .select => tr("Select"),
+            .move_to => tr("Move To"),
+            .attributes => tr("Attributes..."),
+            .options => tr("Options"),
+            .launch => tr("Launch"),
+            .close => tr("Close"),
+            .kill => tr("Kill"),
+        };
+    }
+
+    fn makeSubmenu(command: Command) ?*const fn (screen: *c.WScreen) *c.WMenu {
+        return switch (command) {
+            .other_maximization => makeMaximizationMenu,
+            .move_to => makeWorkspaceMenu,
+            .options => makeOptionsMenu,
+            else => null,
+        };
+    }
+};
+
+/// The submenu "Options" begins with these, then come the shortcuts for windows.
+const Option = enum(c_int) {
+    keep_on_top,
+    keep_at_bottom,
+    omnipresent,
+
+    fn label(option: Option) [*:0]const u8 {
+        return switch (option) {
+            .keep_on_top => tr("Keep on top"),
+            .keep_at_bottom => tr("Keep at bottom"),
+            .omnipresent => tr("Omnipresent"),
+        };
+    }
+
+    fn key(option: Option) c_int {
+        return switch (option) {
+            .keep_on_top => c.WKBD_KEEP_ON_TOP,
+            .keep_at_bottom => c.WKBD_KEEP_AT_BOTTOM,
+            .omnipresent => c.WKBD_OMNIPRESENT,
+        };
+    }
+};
+const all_options = std.enums.values(Option);
+
+/// The submenu "Other maximization".
+const Maximization = enum(c_int) {
+    vertical,
+    horizontal,
+    central,
+    left_half,
+    right_half,
+    top_half,
+    bottom_half,
+    top_left,
+    top_right,
+    bottom_left,
+    bottom_right,
+    tiled,
+
+    fn label(way: Maximization) [*:0]const u8 {
+        return switch (way) {
+            .vertical => tr("Vertical"),
+            .horizontal => tr("Horizontal"),
+            .central => tr("Central"),
+            .left_half => tr("Left half"),
+            .right_half => tr("Right half"),
+            .top_half => tr("Top half"),
+            .bottom_half => tr("Bottom half"),
+            .top_left => tr("Top left"),
+            .top_right => tr("Top right"),
+            .bottom_left => tr("Bottom left"),
+            .bottom_right => tr("Bottom right"),
+            .tiled => tr("Tiled"),
+        };
+    }
+
+    const Properties = struct { indicator: c_int, key: c_int, directions: c_int };
+
+    fn properties(way: Maximization) Properties {
+        return switch (way) {
+            .vertical => .{ .indicator = c.MI_SNAP_V, .key = c.WKBD_VMAXIMIZE, .directions = c.MAX_VERTICAL },
+            .horizontal => .{ .indicator = c.MI_SNAP_H, .key = c.WKBD_HMAXIMIZE, .directions = c.MAX_HORIZONTAL },
+            .central => .{ .indicator = c.MI_CENTRAL, .key = c.WKBD_CENTRAL, .directions = c.MAX_CENTRAL },
+            .left_half => .{ .indicator = c.MI_SNAP_LH, .key = c.WKBD_LHMAXIMIZE, .directions = c.MAX_VERTICAL | c.MAX_LEFTHALF },
+            .right_half => .{ .indicator = c.MI_SNAP_RH, .key = c.WKBD_RHMAXIMIZE, .directions = c.MAX_VERTICAL | c.MAX_RIGHTHALF },
+            .top_half => .{ .indicator = c.MI_SNAP_TH, .key = c.WKBD_THMAXIMIZE, .directions = c.MAX_HORIZONTAL | c.MAX_TOPHALF },
+            .bottom_half => .{ .indicator = c.MI_SNAP_BH, .key = c.WKBD_BHMAXIMIZE, .directions = c.MAX_HORIZONTAL | c.MAX_BOTTOMHALF },
+            .top_left => .{ .indicator = c.MI_SNAP_TL, .key = c.WKBD_LTCMAXIMIZE, .directions = c.MAX_LEFTHALF | c.MAX_TOPHALF },
+            .top_right => .{ .indicator = c.MI_SNAP_TR, .key = c.WKBD_RTCMAXIMIZE, .directions = c.MAX_RIGHTHALF | c.MAX_TOPHALF },
+            .bottom_left => .{ .indicator = c.MI_SNAP_BL, .key = c.WKBD_LBCMAXIMIZE, .directions = c.MAX_LEFTHALF | c.MAX_BOTTOMHALF },
+            .bottom_right => .{ .indicator = c.MI_SNAP_BR, .key = c.WKBD_RBCMAXIMIZE, .directions = c.MAX_RIGHTHALF | c.MAX_BOTTOMHALF },
+            .tiled => .{ .indicator = c.MI_SNAP_TILED, .key = c.WKBD_MAXIMUS, .directions = c.MAX_MAXIMUS },
+        };
+    }
+
+    /// The key that takes back what `maximized` says of a window.
+    fn keyFor(maximized: c_int) c_int {
+        const directions = maximized & ~@as(c_int, c.MAX_IGNORE_XINERAMA | c.MAX_KEYBOARD);
+        for (std.enums.values(Maximization)) |way| {
+            if (way.properties().directions == directions) return way.properties().key;
+        }
+        return c.WKBD_MAXIMIZE;
+    }
+};
+
+// Entries
+
+fn entryOf(menu: *c.WMenu, command: Command) *c.WMenuEntry {
+    return menu.entries[@intCast(@backingInt(command))];
+}
+
+fn entriesOf(menu: *c.WMenu) []const [*c]c.WMenuEntry {
+    return menu.entries[0..@intCast(menu.entry_no)];
+}
+
+fn submenuOf(menu: *c.WMenu, command: Command) *c.WMenu {
+    return menu.cascades[@intCast(entryOf(menu, command).cascade)];
+}
+
+fn windowOf(entry: [*c]c.WMenuEntry) *c.WWindow {
+    return @ptrCast(@alignCast(entry.*.clientdata));
+}
+
+fn enable(menu: *c.WMenu, command: Command, yes: bool) void {
+    c.wMenuSetEnabled(menu, @backingInt(command), @intFromBool(yes));
+}
+
+fn setText(entry: *c.WMenuEntry, text: [*:0]const u8) void {
+    c.wfree(entry.text);
+    entry.text = c.wstrdup(text);
+}
+
+fn shortcutOf(key: usize) ?[*:0]u8 {
+    return c.GetShortcutKey(c.wKeyBindings[key]);
+}
+
+fn showKey(entry: *c.WMenuEntry, key: c_int) void {
+    entry.rtext = shortcutOf(@intCast(key));
+}
+
+const Callback = *const fn (menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void;
+
+fn append(menu: *c.WMenu, text: [*:0]const u8, callback: ?Callback) *c.WMenuEntry {
+    return c.wMenuInsertCallback(menu, -1, text, callback, null);
+}
+
+fn isResizable(window: *const c.WWindow) bool {
+    return !hasAttribute(window, "no_resizable") and !window.flags.fullscreen;
+}
+
+// What the entries do
+
+fn commandChosen(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
+    const window = windowOf(entry);
+    const screen: *c.WScreen = menu.*.frame.*.screen_ptr;
+    CloseWindowMenu(screen);
+
+    switch (@as(Command, @fromBackingInt(entry.*.order))) {
+        .maximize => if (window.flags.maximized != 0) {
+            c.wUnmaximizeWindow(window);
+        } else {
+            c.wMaximizeWindow(window, c.MAX_VERTICAL | c.MAX_HORIZONTAL, c.wGetHeadForWindow(window));
+        },
+        .miniaturize => if (window.flags.miniaturized) {
+            c.wDeiconifyWindow(window);
+        } else if (window.protocols.MINIATURIZE_WINDOW) {
+            c.wClientSendProtocol(window, c.w_global.atom.gnustep.wm_miniaturize_window, c.w_global.timestamp.last_event);
+        } else {
+            c.wIconifyWindow(window);
+        },
+        .shade => if (window.flags.shaded) c.wUnshadeWindow(window) else c.wShadeWindow(window),
+        .hide => c.wHideApplication(c.wApplicationOf(window.main_window)),
+        .move_resize => _ = c.wKeyboardMoveResizeWindow(window),
+        .select => if (window.flags.miniaturized) {
+            c.wIconSelect(window.icon);
+        } else {
+            c.wSelectWindow(window, @intFromBool(!window.flags.selected));
+        },
+        .attributes => c.wShowInspectorForWindow(window),
+        .launch => _ = c.RelaunchWindow(window),
+        .close => c.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, c.w_global.timestamp.last_event),
+        .kill => {
+            // It may close while we ask
+            _ = c.wretain(window);
+            defer c.wrelease(window);
+            if (mayKill(screen) and !window.flags.destroyed) c.wClientKill(window);
+        },
+        .other_maximization, .move_to, .options => {},
+    }
+}
+
+fn mayKill(screen: *c.WScreen) bool {
+    if (c.wPreferences.dont_confirm_kill != 0) return true;
+    const question = tr("This will kill the application.\nAny unsaved changes will be lost.\nPlease confirm.");
+    return c.wMessageDialog(screen, tr("Kill Application"), question, tr("Yes"), tr("No"), null) == c.WAPRDefault;
+}
+
+fn optionChosen(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
+    const window = windowOf(entry);
+    switch (@as(Option, @fromBackingInt(entry.*.order))) {
+        .keep_on_top => toggleLevel(window, c.WMFloatingLevel),
+        .keep_at_bottom => toggleLevel(window, c.WMSunkenLevel),
+        .omnipresent => c.wWindowSetOmnipresent(window, @intFromBool(!window.flags.omnipresent)),
+    }
+}
+
+fn levelOf(window: *const c.WWindow) c_int {
+    return window.frame.*.core.*.stacking.*.window_level;
+}
+
+fn toggleLevel(window: *c.WWindow, level: c_int) void {
+    c.ChangeStackingLevel(window.frame.*.core, if (levelOf(window) != level) level else c.WMNormalLevel);
+}
+
+fn maximizationChosen(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
+    c.handleMaximize(windowOf(entry), @as(Maximization, @fromBackingInt(entry.*.order)).properties().directions);
+}
+
+fn workspaceChosen(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
+    const window = windowOf(entry);
+    c.wSelectWindow(window, c.False);
+    c.wWindowChangeWorkspace(window, entry.*.order);
+}
+
+/// From now on the key brings back this window, or all that are selected.
+fn shortcutChosen(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
+    const window = windowOf(entry);
+    const screen: *c.WScreen = window.screen_ptr;
+    const windows = &screen.shortcutWindows[@as(usize, @intCast(entry.*.order)) - all_options.len];
+
+    if (windows.*) |old| {
+        c.WMFreeArray(old);
+        windows.* = null;
+    }
+    if (window.flags.selected and screen.selected_windows != null) {
+        windows.* = c.WMCreateArrayWithArray(screen.selected_windows);
+    } else {
+        windows.* = c.WMCreateArray(4);
+        c.WMAddToArray(windows.*, window);
+    }
+
+    // It flashes
+    c.wSelectWindow(window, @intFromBool(!window.flags.selected));
+    c.wSendRequests();
+    c.wusleep(3000);
+    c.wSelectWindow(window, @intFromBool(!window.flags.selected));
+    c.wSendRequests();
+}
+
+// Making the menus
+
+fn make(screen: *c.WScreen) *c.WMenu {
+    const menu: *c.WMenu = c.wMenuCreate(screen, null, c.False);
+    for (std.enums.values(Command)) |command| {
+        const makeSubmenu = command.makeSubmenu();
+        const entry = append(menu, command.label(), if (makeSubmenu == null) commandChosen else null);
+        if (makeSubmenu) |makeIt| c.wMenuEntrySetCascade(menu, entry, makeIt(screen));
+    }
+    return menu;
+}
+
+fn makeMaximizationMenu(screen: *c.WScreen) *c.WMenu {
+    const menu: *c.WMenu = c.wMenuCreate(screen, null, c.False);
+    for (std.enums.values(Maximization)) |way| {
+        const entry = append(menu, way.label(), maximizationChosen);
+        entry.flags.indicator = true;
+        entry.flags.indicator_on = true;
+        entry.flags.indicator_type = @intCast(way.properties().indicator);
+    }
+    return menu;
+}
+
+fn makeOptionsMenu(screen: *c.WScreen) *c.WMenu {
+    const menu: *c.WMenu = c.wMenuCreate(screen, null, c.False);
+    for (all_options) |option| {
+        const entry = append(menu, option.label(), optionChosen);
+        entry.flags.indicator = true;
+        entry.flags.indicator_type = c.MI_CHECK;
+    }
+    for (0..screen.shortcutWindows.len) |_| append(menu, "", shortcutChosen).flags.indicator = true;
+    return menu;
+}
+
+/// The screen knows it too, because it has to follow when workspaces go.
+fn makeWorkspaceMenu(screen: *c.WScreen) *c.WMenu {
+    const menu: *c.WMenu = c.wMenuCreate(screen, null, c.False);
+    updateWorkspaces(menu);
+    screen.workspace_submenu = menu;
+    return menu;
+}
+
+// Adapting them to a window
+
+fn updateWorkspaces(menu: *c.WMenu) void {
+    const screen: *c.WScreen = menu.frame.*.screen_ptr;
+    for (screen.workspaces[0..@intCast(screen.workspace_count)], 0..) |workspace, i| {
+        var name: [c.MAX_WORKSPACENAME_WIDTH + 1]u8 = undefined;
+        _ = c.wstrlcpy(&name, workspace.*.name, name.len);
+        if (i >= menu.entry_no) {
+            _ = append(menu, @ptrCast(&name), workspaceChosen);
+            menu.flags.realized = false;
+        } else if (std.mem.orderZ(u8, menu.entries[i].*.text, workspace.*.name) != .eq) {
+            setText(menu.entries[i], @ptrCast(&name));
+            menu.flags.realized = false;
+        }
+        // The keys are for the ten workspaces around the current one
+        const near = i / 10 == @divTrunc(screen.current_workspace, 10);
+        menu.entries[i].*.rtext = if (near) shortcutOf(c.WKBD_MOVE_WORKSPACE1 + i % 10) else null;
+    }
+    if (!menu.flags.realized) c.wMenuRealize(menu);
+}
+
+fn updateOptions(menu: *c.WMenu, window: *c.WWindow) void {
+    for (all_options) |option| {
+        const place = @backingInt(option);
+        const entry: *c.WMenuEntry = menu.entries[@intCast(place)];
+        entry.clientdata = window;
+        entry.flags.indicator_on = switch (option) {
+            .keep_on_top => levelOf(window) == c.WMFloatingLevel,
+            .keep_at_bottom => levelOf(window) == c.WMSunkenLevel,
+            .omnipresent => common.isOmnipresent(window),
+        };
+        if (option != .omnipresent) c.wMenuSetEnabled(menu, place, @intFromBool(!window.flags.miniaturized));
+        showKey(entry, option.key());
+    }
+    menu.flags.realized = false;
+    c.wMenuRealize(menu);
+}
+
+fn updateMaximizations(menu: *c.WMenu, window: *c.WWindow) void {
+    for (std.enums.values(Maximization)) |way| {
+        const entry: *c.WMenuEntry = menu.entries[@intCast(@backingInt(way))];
+        entry.clientdata = window;
+        showKey(entry, way.properties().key);
+    }
+    menu.flags.realized = false;
+    c.wMenuRealize(menu);
+}
+
+/// The shortcuts are at the end of the options.
+fn updateShortcuts(menu: *c.WMenu, window: *c.WWindow) void {
+    const screen: *c.WScreen = window.screen_ptr;
+    for (entriesOf(menu)[all_options.len..], 0..) |entry, i| {
+        if (screen.shortcutWindows[i]) |windows| {
+            entry.*.flags.indicator_on = true;
+            entry.*.flags.indicator_type = if (c.WMCountInArray(windows, window) != 0) c.MI_DIAMOND else c.MI_CHECK;
+        } else {
+            entry.*.flags.indicator_on = false;
+        }
+
+        var buffer: [64]u8 = undefined;
+        _ = c.snprintf(&buffer, buffer.len, tr("Set Shortcut %i"), cast(c_int, i + 1));
+        if (std.mem.orderZ(u8, entry.*.text, @ptrCast(&buffer)) != .eq) {
+            setText(entry, @ptrCast(&buffer));
+            menu.flags.realized = false;
+        }
+
+        const key = c.WKBD_WINDOW1 + i;
+        const has_key = c.wKeyBindings[key].keycode != 0;
+        const shortcut = if (has_key) shortcutOf(key) else null;
+        if (sameText(entry.*.rtext, shortcut)) {
+            if (shortcut) |text| c.wfree(text);
+        } else {
+            if (entry.*.rtext) |old| c.wfree(old);
+            entry.*.rtext = shortcut;
+            menu.flags.realized = false;
+        }
+        c.wMenuSetEnabled(menu, cast(c_int, all_options.len + i), @intFromBool(has_key));
+        entry.*.clientdata = window;
+    }
+    if (!menu.flags.realized) c.wMenuRealize(menu);
+}
+
+fn sameText(a: ?[*:0]const u8, b: ?[*:0]const u8) bool {
+    return std.mem.orderZ(u8, a orelse return b == null, b orelse return false) == .eq;
+}
+
+fn update(menu: *c.WMenu, window: *c.WWindow) void {
+    updateOptions(submenuOf(menu, .options), window);
+    updateMaximizations(submenuOf(menu, .other_maximization), window);
+    updateShortcuts(submenuOf(menu, .options), window);
+
+    const flags = &window.flags;
+    setText(entryOf(menu, .maximize), if (flags.maximized != 0) tr("Unmaximize") else tr("Maximize"));
+    setText(entryOf(menu, .miniaturize), if (flags.miniaturized) tr("Deminiaturize") else tr("Miniaturize"));
+    setText(entryOf(menu, .shade), if (flags.shaded) tr("Unshade") else tr("Shade"));
+    setText(entryOf(menu, .select), if (flags.selected) tr("Deselect") else tr("Select"));
+
+    const application: ?*c.WApplication = c.wApplicationOf(window.main_window);
+    enable(menu, .hide, if (application) |it| !hasAttribute(it.main_window_desc, "no_appicon") else false);
+    enable(menu, .close, window.protocols.DELETE_WINDOW and !hasAttribute(window, "no_closable"));
+    enable(menu, .miniaturize, !hasAttribute(window, "no_miniaturizable"));
+    enable(menu, .maximize, isResizable(window));
+    enable(menu, .move_resize, isResizable(window) and !flags.miniaturized);
+    enable(menu, .shade, !hasAttribute(window, "no_shadeable") and !flags.miniaturized);
+    enable(menu, .move_to, !common.isOmnipresent(window));
+    enable(menu, .attributes, !flags.inspector_open);
+
+    showKey(entryOf(menu, .maximize), Maximization.keyFor(flags.maximized));
+    showKey(entryOf(menu, .miniaturize), c.WKBD_MINIATURIZE);
+    showKey(entryOf(menu, .shade), c.WKBD_SHADE);
+    showKey(entryOf(menu, .hide), c.WKBD_HIDE);
+    showKey(entryOf(menu, .move_resize), c.WKBD_MOVERESIZE);
+    showKey(entryOf(menu, .select), c.WKBD_SELECT);
+    showKey(entryOf(menu, .launch), c.WKBD_RELAUNCH);
+    showKey(entryOf(menu, .close), c.WKBD_CLOSE);
+
+    for (entriesOf(menu)) |entry| entry.*.clientdata = window;
+    const screen: *c.WScreen = window.screen_ptr;
+    enableWorkspaces(screen.workspace_submenu, window, screen.current_workspace);
+
+    menu.flags.realized = false;
+    c.wMenuRealize(menu);
+}
+
+/// All but one.
+fn enableWorkspaces(menu: *c.WMenu, window: *c.WWindow, except: ?c_int) void {
+    for (entriesOf(menu), 0..) |entry, i| {
+        entry.*.clientdata = window;
+        c.wMenuSetEnabled(menu, @intCast(i), @intFromBool(except == null or i != except.?));
+    }
+}
+
+// Opening and closing
+
+/// NULL if it was open for this window: then it is closed.
+fn prepare(window: *c.WWindow) ?*c.WMenu {
+    const screen: *c.WScreen = window.screen_ptr;
+    window.flags.menu_open_for_me = true;
+
+    if (screen.window_menu == null) {
+        screen.window_menu = make(screen);
+    } else {
+        updateWorkspaces(screen.workspace_submenu);
+    }
+    const menu: *c.WMenu = screen.window_menu;
+    if (menu.flags.mapped) {
+        c.wMenuUnmap(menu);
+        if (menu.entries[0].*.clientdata == @as(?*anyopaque, window)) return null;
+    }
+    update(menu, window);
+    return menu;
+}
+
+fn widthOf(menu: *const c.WMenu) c_int {
+    return cast(c_int, menu.frame.*.core.*.width);
+}
+
+/// At least half of it has to be on the monitor with the pointer.
+fn openAt(menu: *c.WMenu, window: *const c.WWindow, x: c_int, y: c_int, keyboard: c_int) void {
+    const screen: *c.WScreen = menu.frame.*.screen_ptr;
+    const head = c.wGetRectForHead(screen, c.wGetHeadForPointerLocation(screen));
+    const left = @max(x, head.pos.x - @divTrunc(widthOf(menu), 2));
+    if (!window.flags.internal_window) c.wMenuMapAt(menu, left, @max(y, head.pos.y), keyboard);
+}
+
+/// Centered at `x`, but within the width of the window.
+export fn OpenWindowMenu(window: *c.WWindow, x: c_int, y: c_int, keyboard: c_int) void {
+    const menu = prepare(window) orelse return;
+    const right = window.frame_x + cast(c_int, window.frame.*.core.*.width);
+    const left = @min(x - @divTrunc(widthOf(menu), 2), right - widthOf(menu));
+    openAt(menu, window, @max(left, window.frame_x), y, keyboard);
+}
+
+/// From the list of windows: the window may be on another workspace.
+export fn OpenWindowMenu2(window: *c.WWindow, x: c_int, y: c_int, keyboard: c_int) void {
+    const menu = prepare(window) orelse return;
+    const screen: *c.WScreen = window.screen_ptr;
+    enableWorkspaces(screen.workspace_submenu, window, null);
+    openAt(menu, window, x - @divTrunc(widthOf(menu), 2), y, keyboard);
+}
+
+export fn OpenMiniwindowMenu(window: *c.WWindow, x: c_int, y: c_int) void {
+    const menu = prepare(window) orelse return;
+    c.wMenuMapAt(menu, x - @divTrunc(widthOf(menu), 2), y, c.False);
+}
+
+export fn CloseWindowMenu(screen: *c.WScreen) void {
+    const menu: *c.WMenu = screen.window_menu orelse return;
+    if (menu.flags.mapped) c.wMenuUnmap(menu);
+    if (menu.entries[0].*.clientdata != null) windowOf(menu.entries[0]).flags.menu_open_for_me = false;
+    menu.entries[0].*.clientdata = null;
+}
+
+/// It is made again when it is needed.
+export fn DestroyWindowMenu(screen: *c.WScreen) void {
+    const menu = screen.window_menu orelse return;
+    c.wMenuDestroy(menu, c.True);
+    screen.window_menu = null;
+    // It was one of its submenus
+    screen.workspace_submenu = null;
+}
