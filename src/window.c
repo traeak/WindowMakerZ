@@ -2068,7 +2068,7 @@ void wWindowChangeWorkspaceRelative(WWindow *wwin, int amount)
 			wWindowChangeWorkspace(wwin, w);
 		} else if (wPreferences.ws_advance) {
 			int workspace = WMIN(w, MAX_WORKSPACES - 1);
-			wWorkspaceMake(scr, workspace);
+			wWorkspaceMake(scr, workspace - scr->workspace_count + 1);
 			wWindowChangeWorkspace(wwin, workspace);
 		} else if (wPreferences.ws_cycle) {
 			wWindowChangeWorkspace(wwin, w % scr->workspace_count);
