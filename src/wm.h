@@ -61,6 +61,7 @@
 #include "placement.h"
 #include "client.h"
 #include "switchmenu.h"
+#include "winspector.h"
 #include "wmspec.h"
 #include "objects.h"
 #include "input.h"

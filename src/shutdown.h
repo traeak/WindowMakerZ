@@ -1,4 +1,4 @@
-/* shutdown.c - Shutdown functions
+/* shutdown.h - Shutdown functions
  *
  *  Window Maker window manager
  *

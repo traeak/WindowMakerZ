@@ -18,11 +18,13 @@ comptime {
     _ = @import("iconchooser.zig");
     _ = @import("inspector.zig");
     _ = @import("iconpaint.zig");
+    _ = @import("keytree.zig");
     _ = @import("loop.zig");
     _ = @import("menupaint.zig");
     _ = @import("placement.zig");
     _ = @import("randr.zig");
     _ = @import("xinerama.zig");
+    _ = @import("shutdown.zig");
     _ = @import("stacking.zig");
     _ = @import("switchpanel.zig");
     _ = @import("workspacemap.zig");
