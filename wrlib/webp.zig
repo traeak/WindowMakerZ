@@ -8,7 +8,7 @@ const Image = @import("image.zig").Image;
 const Status = c.VP8StatusCode;
 
 fn describe(status: Status, buffer: *[128]u8) [*:0]const u8 {
-    return switch (status) {
+    const reason = switch (status) {
         c.VP8_STATUS_OUT_OF_MEMORY => "out of memory",
         c.VP8_STATUS_INVALID_PARAM => "invalid parameter",
         c.VP8_STATUS_BITSTREAM_ERROR => "error in the bitstream",
@@ -21,6 +21,7 @@ fn describe(status: Status, buffer: *[128]u8) [*:0]const u8 {
             return @ptrCast(buffer);
         },
     };
+    return common.translate(reason);
 }
 
 /// The path is for messages.
