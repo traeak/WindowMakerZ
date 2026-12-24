@@ -25,9 +25,6 @@
 
 /* for tracking single application instances */
 typedef struct WApplication {
-    struct WApplication *next;
-    struct WApplication *prev;
-
     Window main_window;		       /* ID of the group leader */
     struct WWindow *main_window_desc;  /* main (leader) window descriptor */
     WMenu *menu;		       /* application menu */
@@ -36,7 +33,7 @@ typedef struct WApplication {
     struct WWindow *last_focused;      /* focused window before hide */
     int last_workspace;		       /* last workspace used to work on the
                                         * app */
-    WMHandlerID *urgent_bounce_timer;
+    WMHandlerID urgent_bounce_timer;
     struct {
         bool skip_next_animation;
         bool hidden;

@@ -35,6 +35,8 @@
 #include "icon.h"
 #include "appicon.h"
 #include "application.h"
+#include "appmenu.h"
+#include "usermenu.h"
 #include "dock.h"
 #include "dockedapp.h"
 #include "menu.h"
