@@ -1537,6 +1537,13 @@ WMenu *configureMenu(WScreen *scr, WMPropList *definition)
 		return menu;
 	}
 
+	if (!WMIsPLArray(definition)) {
+		tmp = WMGetPropListDescription(definition, False);
+		wwarning(_("%s:format error in root menu configuration \"%s\""), "WMRootMenu", tmp);
+		wfree(tmp);
+		return NULL;
+	}
+
 	count = WMGetPropListItemCount(definition);
 	if (count == 0)
 		return NULL;
@@ -1583,6 +1590,8 @@ WMenu *configureMenu(WScreen *scr, WMPropList *definition)
 
 			title = WMGetFromPLArray(elem, idx++);
 			shortcut = WMGetFromPLArray(elem, idx++);
+			if (!WMIsPLString(title) || !WMIsPLString(shortcut))
+				goto error;
 			if (strcmp(WMGetFromPLString(shortcut), "SHORTCUT") == 0) {
 				shortcut = WMGetFromPLArray(elem, idx++);
 				command = WMGetFromPLArray(elem, idx++);
@@ -1592,7 +1601,7 @@ WMenu *configureMenu(WScreen *scr, WMPropList *definition)
 			}
 			params = WMGetFromPLArray(elem, idx++);
 
-			if (!title || !command)
+			if (!WMIsPLString(command) || (shortcut && !WMIsPLString(shortcut)))
 				goto error;
 
 			addMenuEntry(menu, M_(WMGetFromPLString(title)),
