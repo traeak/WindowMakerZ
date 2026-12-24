@@ -99,6 +99,14 @@ fn property(win: c.xcb_window_t, name: []const u8, buf: []u32) []u32 {
     return buf[0..n];
 }
 
+fn textIs(win: c.xcb_window_t, name: []const u8, text: []const u8) bool {
+    const reply = c.xcb_get_property_reply(conn, c.xcb_get_property(conn, 0, win, atom(name), c.XCB_ATOM_ANY, 0, 1024), null) orelse return false;
+    defer c.free(reply);
+    if (reply.*.format != 8) return false;
+    const value: [*]const u8 = @ptrCast(c.xcb_get_property_value(reply).?);
+    return std.mem.eql(u8, value[0..reply.*.value_len], text);
+}
+
 fn firstIs(win: c.xcb_window_t, name: []const u8, value: u32) bool {
     var buf: [1]u32 = undefined;
     const got = property(win, name, &buf);
@@ -384,6 +392,11 @@ fn testWorkspaces() !void {
     message(root, "_NET_CURRENT_DESKTOP", .{ 0, 0, 0, 0, 0 });
     try waitFor("first workspace is current", firstIs, .{ root, "_NET_CURRENT_DESKTOP", 0 });
     try waitFor("window is visible again", viewable, .{ main_win, true });
+
+    // As a pager does it. That the blanks go shows that the window manager took the names
+    const names = "  Mail  \x00Web\x00";
+    _ = c.xcb_change_property(conn, c.XCB_PROP_MODE_REPLACE, root, atom("_NET_DESKTOP_NAMES"), atom("UTF8_STRING"), 8, names.len, names);
+    try waitFor("workspaces have new names", textIs, .{ root, "_NET_DESKTOP_NAMES", "Mail\x00Web\x00" });
 }
 
 fn testFocus() !void {

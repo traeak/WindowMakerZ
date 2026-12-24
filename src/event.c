@@ -429,6 +429,16 @@ void wPropertyChanged(Window window, Atom property)
 {
 	WWindow *wwin;
 	WApplication *wapp;
+	int i;
+
+	for (i = 0; i < w_global.screen_count; i++) {
+		WScreen *scr = wScreenWithNumber(i);
+
+		if (scr->root_win == window) {
+			wNETWMRootPropertyChanged(scr, property);
+			return;
+		}
+	}
 
 	wwin = wWindowFor(window);
 	if (wwin) {

@@ -54,6 +54,7 @@ Bool wNETWMGetUsableArea(WScreen *scr, int head, WArea *area);
 void wNETWMCheckInitialClientState(WWindow *wwin);
 void wNETWMCheckInitialFrameState(WWindow *wwin);
 Bool wNETWMProcessClientMessage(WEvent *event);
+void wNETWMRootPropertyChanged(WScreen *scr, Atom property);
 void wNETWMCheckClientHints(WWindow *wwin, int *layer, int *workspace);
 void wNETWMCheckClientHintChange(WWindow *wwin, Atom property);
 void wNETWMUpdateActions(WWindow *wwin, Bool del);

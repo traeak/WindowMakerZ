@@ -1558,6 +1558,7 @@ void wNETWMCheckInitialFrameState(WWindow *wwin)
 	updateWindowOpacity(wwin);
 }
 
+/* A pager has changed the names, or we have */
 static void handleDesktopNames(WScreen *scr)
 {
 	char *names, *name;
@@ -1567,11 +1568,19 @@ static void handleDesktopNames(WScreen *scr)
 	if (!names)
 		return;
 
-	/* Each of them ends with a null byte, but the last one may lack it. wGetText() adds one. */
+	/* Each of them ends with a null byte, but the last one may lack it. wGetText() adds one.
+	 * Renaming writes the property again, so it must stop when there is nothing new. */
 	for (i = 0, name = names; i < scr->workspace_count && name < names + size; i++, name += strlen(name) + 1)
-		wWorkspaceRename(scr, i, name);
+		if (strcmp(name, scr->workspaces[i]->name) != 0)
+			wWorkspaceRename(scr, i, name);
 
 	wfree(names);
+}
+
+void wNETWMRootPropertyChanged(WScreen *scr, Atom property)
+{
+	if (property == net_desktop_names)
+		handleDesktopNames(scr);
 }
 
 Bool wNETWMProcessClientMessage(WEvent *event)
