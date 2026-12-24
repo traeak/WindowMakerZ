@@ -375,7 +375,9 @@ void wRootMenuBindShortcuts(Window window)
 
 	ptr = shortcutList;
 	while (ptr) {
-		wGrabKey(window, ptr->keycode, ptr->modifier);
+		/* 0 would be all keys */
+		if (ptr->keycode != 0)
+			wGrabKey(window, ptr->keycode, ptr->modifier);
 		ptr = ptr->next;
 	}
 }
