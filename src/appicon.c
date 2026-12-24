@@ -207,6 +207,7 @@ void paint_app_icon(WApplication *wapp)
 	WIcon *icon;
 	WScreen *scr;
 	WDock *attracting_dock;
+	Bool listed;
 	int x = 0, y = 0;
 
 	if (!wapp || !wapp->app_icon || !wapp->main_window_desc)
@@ -220,6 +221,9 @@ void paint_app_icon(WApplication *wapp)
 	if (wapp->app_icon->docked)
 		return;
 
+	/* It may be the only one in the list */
+	listed = wapp->app_icon->next || wapp->app_icon->prev || scr->app_icon_list == wapp->app_icon;
+
 	attracting_dock = scr->attracting_drawer != NULL ?
 		scr->attracting_drawer :
 		scr->workspaces[scr->current_workspace]->clip;
@@ -232,7 +236,7 @@ void paint_app_icon(WApplication *wapp)
 		/* We must know if the icon is painted in the screen,
 		 * because if painted, then PlaceIcon will return the next
 		 * space on the screen, and the icon will move */
-		if (wapp->app_icon->next == NULL && wapp->app_icon->prev == NULL) {
+		if (!listed) {
 			PlaceIcon(scr, &x, &y, wGetHeadForWindow(wapp->main_window_desc));
 			wAppIconMove(wapp->app_icon, x, y);
 			wLowerFrame(icon->core);
@@ -242,8 +246,7 @@ void paint_app_icon(WApplication *wapp)
 	/* If we want appicon (no_appicon is not set) and the icon is not
 	 * in the appicon_list, we must add it. Else, we want to avoid
 	 * having it on the list */
-	if (!WFLAGP(wapp->main_window_desc, no_appicon) &&
-	    wapp->app_icon->next == NULL && wapp->app_icon->prev == NULL)
+	if (!WFLAGP(wapp->main_window_desc, no_appicon) && !listed)
 		add_to_appicon_list(scr, wapp->app_icon);
 
 	if (!attracting_dock || !wapp->app_icon->attracted || !attracting_dock->collapsed)
