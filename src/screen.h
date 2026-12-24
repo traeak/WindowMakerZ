@@ -275,7 +275,7 @@ typedef struct _WScreen {
     WMHandlerID *hot_corner_timer;
 
 #ifdef USE_RANDR
-    WMHandlerID *randr_debounce_timer;
+    WMHandlerID randr_debounce_timer;
     void *randr_state;
 #endif
 

@@ -1,5 +1,5 @@
 //! Finds out where the monitors are, and turns them on and off if the user wants that.
-//! What it means for the windows is in randr.c.
+//! What it means for the windows is in randr.zig.
 //!
 //! A monitor is connected to an output. It shows something when the output has a
 //! CRTC; several outputs can share one, and show the same then.

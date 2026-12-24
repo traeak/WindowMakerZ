@@ -521,7 +521,6 @@ const wmaker_sources = [_][]const u8{
     "monitor.c",
     "moveres.c",
     "pixmap.c",
-    "randr.c",
     "rootmenu.c",
     "screen.c",
     "session.c",
