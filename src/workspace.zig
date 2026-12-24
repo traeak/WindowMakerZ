@@ -138,15 +138,17 @@ fn shorten(menu: *c.WMenu, count: c_int) void {
     while (menu.entry_no > count) c.wMenuRemoveItem(menu, menu.entry_no - 1);
 }
 
-/// From the configuration: the number, beginning with 1, or the name. The result begins
+/// From the configuration: the name, or the number, beginning with 1. The result begins
 /// with 0. -1 if there is none with this name.
 export fn wGetWorkspaceNumber(screen: *c.WScreen, text: [*:0]const u8) c_int {
-    var number: c_int = undefined;
-    if (c.sscanf(text, "%i", &number) == 1) return number -% 1;
     for (all(screen), 0..) |workspace, i| {
         if (std.mem.orderZ(u8, workspace.*.name, text) == .eq) return @intCast(i);
     }
-    return -1;
+    var number: c_int = undefined;
+    var length: c_int = 0;
+    // A name may only begin with a number
+    if (c.sscanf(text, "%i %n", &number, &length) < 1 or text[@intCast(length)] != 0) return -1;
+    return number -% 1;
 }
 
 /// Without a name it gets the default one.
