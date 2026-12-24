@@ -39,6 +39,7 @@
 #include "wmspec.h"
 #include "icon.h"
 #include "stacking.h"
+#include "switchmenu.h"
 #include "xinerama.h"
 #include "properties.h"
 
@@ -1165,10 +1166,16 @@ static void doStateAtom(WWindow *wwin, Atom state, int set, Bool init)
 				wUnshadeWindow(wwin);
 		}
 	} else if (state == net_wm_state_skip_taskbar) {
+		Bool was_skipped = WFLAGP(wwin, skip_window_list);
+
 		if (set == _NET_WM_STATE_TOGGLE)
 			set = !wwin->client_flags.skip_window_list;
 
 		wwin->client_flags.skip_window_list = set;
+
+		/* the user may want something else */
+		if (!init && WFLAGP(wwin, skip_window_list) != was_skipped)
+			UpdateSwitchMenu(wwin->screen_ptr, wwin, was_skipped ? ACTION_ADD : ACTION_REMOVE);
 	} else if (state == net_wm_state_skip_pager) {
 		if (set == _NET_WM_STATE_TOGGLE)
 			set = !wwin->flags.net_skip_pager;
