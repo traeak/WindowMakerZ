@@ -509,7 +509,6 @@ const wmaker_sources = [_][]const u8{
     "defaults.c",
     "dock.c",
     "event.c",
-    "framewin.c",
     "icon.c",
     "main.c",
     "misc.c",

@@ -1,5 +1,5 @@
 //! What the frame of a window or a menu looks like: the title bar, its buttons
-//! and the resize bar. The rest of the frames is in framewin.c.
+//! and the resize bar. The rest of the frames is in framewin.zig.
 
 const std = @import("std");
 const common = @import("common.zig");
@@ -90,7 +90,7 @@ const Back = struct {
 };
 
 /// Only with -Dmodelock.
-const has_language = @hasField(c.WFrameWindow, "language_button");
+pub const has_language = @hasField(c.WFrameWindow, "language_button");
 
 fn languageButton(frame: *const c.WFrameWindow) [*c]c.WCoreWindow {
     return if (has_language) frame.language_button else null;
@@ -98,12 +98,12 @@ fn languageButton(frame: *const c.WFrameWindow) [*c]c.WCoreWindow {
 
 /// The buttons are windows of their own, which are not there if they are not
 /// wanted or if the title bar is too short.
-const Shown = struct {
+pub const Shown = struct {
     left: bool,
     language: bool,
     right: bool,
 
-    fn of(frame: *const c.WFrameWindow) Shown {
+    pub fn of(frame: *const c.WFrameWindow) Shown {
         const flags = &frame.flags;
         return .{
             .left = frame.left_button != null and !flags.hide_left_button and !flags.lbutton_dont_fit,

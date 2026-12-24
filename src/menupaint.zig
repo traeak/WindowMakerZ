@@ -43,7 +43,7 @@ fn realize(menu: *c.WMenu) void {
     const screen: *c.WScreen = menu.frame.*.screen_ptr;
     const frame = menu.frame;
 
-    var flags: c_int = c.WFF_SINGLE_STATE | c.WFF_BORDER;
+    var flags: c_int = c.WFF_BORDER;
     if (menu.flags.titled) flags |= c.WFF_TITLEBAR | c.WFF_RIGHT_BUTTON;
     c.wFrameWindowUpdateBorders(frame, flags);
 

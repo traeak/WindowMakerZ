@@ -120,7 +120,7 @@ export fn wMenuCreateForApp(screen: *c.WScreen, title: ?[*:0]const u8, main_menu
 
 fn createOne(screen: *c.WScreen, title: ?[*:0]const u8, is_main: bool) *c.WMenu {
     const level: c_int = if (is_main and !@hasDecl(c, "SINGLE_MENULEVEL")) c.WMMainMenuLevel else c.WMSubmenuLevel;
-    var flags: c_int = c.WFF_SINGLE_STATE | c.WFF_BORDER;
+    var flags: c_int = c.WFF_BORDER;
     if (title != null) flags |= c.WFF_TITLEBAR | c.WFF_RIGHT_BUTTON;
     const frame: *c.WFrameWindow = c.wFrameWindowCreate(
         screen,

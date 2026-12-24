@@ -1,0 +1,473 @@
+//! The frame of a window or a menu: a title bar with buttons, a resize bar and a
+//! border. What they look like is in framepaint.zig.
+
+const std = @import("std");
+const common = @import("common.zig");
+const c = common.c;
+const cast = common.cast;
+const gpa = common.gpa;
+const framepaint = @import("framepaint.zig");
+const has_language = framepaint.has_language;
+const Shown = framepaint.Shown;
+
+const Frame = c.WFrameWindow;
+const Core = c.WCoreWindow;
+
+/// Miniaturizes, changes the keyboard layout (only with -Dmodelock), closes.
+const Button = enum {
+    left,
+    language,
+    right,
+
+    const all: []const Button = if (has_language) &.{ .left, .language, .right } else &.{ .left, .right };
+
+    fn flag(comptime button: Button) c_int {
+        return switch (button) {
+            .left => c.WFF_LEFT_BUTTON,
+            .language => c.WFF_LANGUAGE_BUTTON,
+            .right => c.WFF_RIGHT_BUTTON,
+        };
+    }
+
+    fn window(comptime button: Button, frame: *Frame) *[*c]Core {
+        return &@field(frame, @tagName(button) ++ "_button");
+    }
+
+    /// Nobody wants it.
+    fn hidden(comptime button: Button, frame: *Frame) *bool {
+        return &@field(frame.flags, "hide_" ++ @tagName(button) ++ "_button");
+    }
+
+    /// There is no place for it now.
+    fn dontFit(comptime button: Button, frame: *Frame) *bool {
+        return &@field(frame.flags, switch (button) {
+            .left => "lbutton_dont_fit",
+            .language => "languagebutton_dont_fit",
+            .right => "rbutton_dont_fit",
+        });
+    }
+
+    fn fits(comptime button: Button, width: c_int, title_height: c_int) bool {
+        return width >= title_height * switch (button) {
+            .left, .language => @as(c_int, if (isNewStyle()) 4 else 3),
+            .right => 2,
+        };
+    }
+
+    /// The place of a button of this size, if those on its left are there.
+    fn place(comptime button: Button, size: c_int, width: c_int) c_int {
+        return switch (button) {
+            .left => if (isNewStyle()) 0 else 3,
+            .language => if (isNewStyle()) size else size + 6,
+            .right => if (isNewStyle()) width - size + 1 else width - size - 3,
+        };
+    }
+};
+
+/// The buttons are beside the title bar, not in it.
+fn isNewStyle() bool {
+    return c.wPreferences.new_style == c.TS_NEW;
+}
+
+export fn wFrameWindowCreate(
+    screen: *c.WScreen,
+    level: c_int,
+    x: c_int,
+    y: c_int,
+    width: c_int,
+    height: c_int,
+    clearance: *c_int,
+    title_min: *c_int,
+    title_max: *c_int,
+    flags: c_int,
+    title_texture: [*c][*c]c.WTexture,
+    resize_texture: [*c][*c]c.WTexture,
+    color: [*c]c.RColor,
+    font: *?*c.WMFont,
+    like: ?*const c.WWindowInfo,
+) *Frame {
+    const frame = gpa.create(Frame) catch common.oom();
+    frame.* = std.mem.zeroInit(Frame, .{
+        .screen_ptr = screen,
+        .title_texture = title_texture,
+        .resizebar_texture = resize_texture,
+        .title_color = color,
+        .title_clearance = clearance,
+        .title_min_height = title_min,
+        .title_max_height = title_max,
+        .font = font,
+    });
+    if (@hasField(Frame, "languagemode")) {
+        frame.languagemode = c.XkbGroup1Index;
+        frame.last_languagemode = c.XkbGroup2Index;
+        c.wLanguageLabel(frame.languagemode, &frame.language_label);
+    }
+
+    const border = if (flags & c.WFF_BORDER != 0) screen.frame_border_width else 0;
+    frame.core = c.wCoreCreateTopLevel(screen, x, y, width, height, border, like);
+
+    // Programs can ask for any level
+    const stacking = gpa.create(c.WStacking) catch common.oom();
+    stacking.* = std.mem.zeroInit(c.WStacking, .{ .window_level = @as(c_short, @truncate(level)) });
+    frame.core.*.stacking = stacking;
+    c.AddToStackList(frame.core);
+
+    wFrameWindowUpdateBorders(frame, flags);
+    return frame;
+}
+
+/// Adds and removes the parts, and gives them their size.
+export fn wFrameWindowUpdateBorders(frame: *Frame, flags: c_int) void {
+    const screen: *c.WScreen = frame.screen_ptr;
+    const width = frame.core.*.width;
+    // Without the bars
+    const height = if (flags & c.WFF_IS_SHADED != 0) -1 else frame.core.*.height - frame.top_width - frame.bottom_width;
+
+    if (flags & c.WFF_TITLEBAR != 0 and titleHeight(frame) > 0) {
+        frame.top_width = cast(c_short, titleHeight(frame));
+        if (frame.titlebar != null) resizeTitlebar(frame) else addTitlebar(frame, flags);
+        frame.flags.need_texture_remake = true;
+    } else if (frame.titlebar != null) {
+        inline for (Button.all) |button| destroy(button.window(frame));
+        destroy(&frame.titlebar);
+        frame.top_width = 0;
+    }
+    checkTitleSize(frame);
+
+    if (flags & c.WFF_RESIZEBAR != 0) {
+        frame.bottom_width = c.RESIZEBAR_HEIGHT;
+        if (frame.resizebar == null) {
+            frame.resizebar = c.wCoreCreate(frame.core, 0, height + frame.top_width, width, c.RESIZEBAR_HEIGHT);
+            frame.resizebar_corner_width = if (width < c.RESIZEBAR_CORNER_WIDTH * 2 + c.RESIZEBAR_MIN_WIDTH)
+                @intCast(@max(0, @divTrunc(width - c.RESIZEBAR_MIN_WIDTH, 2)))
+            else
+                c.RESIZEBAR_CORNER_WIDTH;
+            c.wCoreMap(frame.resizebar);
+            c.wCoreLower(frame.resizebar);
+            frame.flags.need_texture_remake = true;
+        } else if (height + frame.top_width + frame.bottom_width != frame.core.*.height) {
+            c.wCoreConfigure(frame.resizebar, 0, height + frame.top_width, width, c.RESIZEBAR_HEIGHT);
+        }
+    } else {
+        frame.bottom_width = 0;
+        destroy(&frame.resizebar);
+    }
+
+    const whole = height + frame.top_width + frame.bottom_width;
+    if (whole != frame.core.*.height and flags & c.WFF_IS_SHADED == 0) wFrameWindowResize(frame, width, whole);
+
+    c.wCoreSetBorderWidth(frame.core, if (flags & c.WFF_BORDER != 0) @bitCast(screen.frame_border_width) else 0);
+
+    receiveClicks(frame, frame.titlebar, titlebarPressed);
+    receiveClicks(frame, frame.resizebar, resizebarPressed);
+    inline for (Button.all) |button| receiveClicks(frame, button.window(frame).*, buttonPressed);
+
+    checkTitleSize(frame);
+    wFrameWindowShowBorder(frame, @intFromBool(flags & c.WFF_SELECTED != 0));
+    repaint(frame);
+}
+
+fn addTitlebar(frame: *Frame, flags: c_int) void {
+    const width = frame.core.*.width;
+    const height: c_int = frame.top_width;
+    const size = buttonSize(height);
+
+    frame.titlebar = c.wCoreCreate(frame.core, 0, 0, width + 1, height);
+    const parent = if (isNewStyle()) frame.core else frame.titlebar;
+    inline for (Button.all) |button| {
+        if (flags & button.flag() != 0) {
+            const window = c.wCoreCreate(parent, button.place(size, width), @divTrunc(height - size, 2), size, size);
+            button.window(frame).* = window;
+            button.dontFit(frame).* = !button.fits(width, height);
+            // It can be hidden since there was a title bar before
+            if (!button.dontFit(frame).* and !button.hidden(frame).*) c.wCoreMapRaised(window);
+        }
+    }
+    if (isNewStyle()) updateTitlebar(frame);
+    c.wCoreMapRaised(frame.titlebar);
+}
+
+fn resizeTitlebar(frame: *Frame) void {
+    const size = buttonSize(frame.top_width);
+    const y = @divTrunc(frame.top_width - size, 2);
+    inline for (Button.all) |button| {
+        const window = button.window(frame).*;
+        if (window != null) {
+            const x = if (button == .language and isNewStyle() and !Shown.of(frame).left)
+                0
+            else
+                button.place(size, frame.core.*.width);
+            c.wCoreConfigure(window, x, y, size, size);
+        }
+    }
+    updateTitlebar(frame);
+}
+
+fn destroy(window: *[*c]Core) void {
+    if (window.* == null) return;
+    c.wCoreDestroy(window.*);
+    window.* = null;
+}
+
+const Handler = fn ([*c]c.WObjDescriptor, [*c]c.WEvent) callconv(.c) void;
+
+fn receiveClicks(frame: *Frame, window: [*c]Core, comptime handler: Handler) void {
+    if (window == null) return;
+    const descriptor = &window.*.descriptor;
+    descriptor.parent = frame;
+    descriptor.parent_type = c.WCLASS_FRAME;
+    descriptor.handle_expose = exposed;
+    descriptor.handle_mousedown = handler;
+}
+
+/// In the color that says whether it is selected or has the focus.
+export fn wFrameWindowShowBorder(frame: *Frame, selected: c.Bool) void {
+    const screen: *c.WScreen = frame.screen_ptr;
+    c.wCoreSetBorder(frame.core, if (selected != 0)
+        screen.frame_selected_border_color
+    else if (frame.flags.state == c.WS_FOCUSED)
+        screen.frame_focused_border_color
+    else
+        screen.frame_border_color);
+}
+
+export fn wFrameWindowDestroy(frame: *Frame) void {
+    inline for (Button.all) |button| destroy(button.window(frame));
+    destroy(&frame.resizebar);
+    destroy(&frame.titlebar);
+    c.RemoveFromStackList(frame.core);
+    c.wCoreDestroy(frame.core);
+    if (frame.title != null) c.wfree(frame.title);
+
+    // Those of the client
+    for ([_][*c]c.WPixmap{ frame.lbutton_image, frame.rbutton_image }) |image| {
+        if (image != null and !image.*.shared) c.wPixmapDestroy(image);
+    }
+    gpa.destroy(frame);
+}
+
+export fn wFrameWindowChangeState(frame: *Frame, state: c_int) void {
+    if (frame.flags.state == state) return;
+    frame.flags.state = @intCast(state);
+    wFrameWindowShowBorder(frame, c.False);
+    c.wFrameWindowPaint(frame);
+}
+
+/// After a change of the size. A frame that was never on the screen is painted
+/// when it gets there.
+fn repaint(frame: *Frame) void {
+    if (frame.flags.painted and frame.flags.need_texture_remake) c.wFrameWindowPaint(frame);
+}
+
+/// As high as the settings allow. There is no title bar if that is nothing.
+fn titleHeight(frame: *const Frame) c_int {
+    const height = cast(c_int, c.WMFontHeight(frame.font.*)) + (frame.title_clearance.* + c.TITLEBAR_EXTEND_SPACE) * 2;
+    return @max(@min(height, frame.title_max_height.*), frame.title_min_height.*);
+}
+
+/// In a title bar of this height.
+fn buttonSize(title_height: c_int) c_int {
+    return @max(1, switch (c.wPreferences.new_style) {
+        c.TS_NEW => title_height,
+        c.TS_OLD => title_height - 7,
+        else => title_height - 8,
+    });
+}
+
+/// The title bar and the button for the language get the place that the other
+/// buttons leave.
+fn updateTitlebar(frame: *Frame) void {
+    const shown: Shown = .of(frame);
+    const new_style = isNewStyle();
+    const height = titleHeight(frame);
+    const left = if (shown.left) frame.left_button.*.width else 0;
+
+    if (has_language and frame.language_button != null) {
+        const size = frame.language_button.*.width;
+        const x = if (new_style) left else if (shown.left) left + 6 else 3;
+        const y = if (new_style) 0 else @divTrunc(height - buttonSize(height), 2);
+        c.wCoreConfigure(frame.language_button, x, y, size, size);
+    }
+
+    var x: c_int = 0;
+    var width = frame.core.*.width + 1;
+    if (new_style) {
+        x = left;
+        if (has_language and shown.language) x += frame.language_button.*.width;
+        width -= x;
+        if (shown.right) width -= frame.right_button.*.width;
+    }
+    if (new_style or frame.titlebar.*.width != width) frame.flags.need_texture_remake = true;
+    c.wCoreConfigure(frame.titlebar, x, 0, width, height);
+}
+
+export fn wFrameWindowHideButton(frame: *Frame, flags: c_int) void {
+    inline for (Button.all) |button| {
+        const window = button.window(frame).*;
+        if (flags & button.flag() != 0 and window != null) {
+            c.wCoreUnmap(window);
+            button.hidden(frame).* = true;
+        }
+    }
+    buttonsChanged(frame);
+}
+
+export fn wFrameWindowShowButton(frame: *Frame, flags: c_int) void {
+    inline for (Button.all) |button| {
+        const window = button.window(frame).*;
+        if (flags & button.flag() != 0 and window != null and button.hidden(frame).*) {
+            if (!button.dontFit(frame).*) c.wCoreMap(window);
+            button.hidden(frame).* = false;
+        }
+    }
+    buttonsChanged(frame);
+}
+
+fn buttonsChanged(frame: *Frame) void {
+    if (frame.titlebar == null) return;
+    updateTitlebar(frame);
+    if (frame.flags.painted) c.wFrameWindowPaint(frame);
+    checkTitleSize(frame);
+}
+
+export fn wFrameWindowConfigure(frame: *Frame, x: c_int, y: c_int, width: c_int, height: c_int) void {
+    c.wCoreMoveResize(frame.core, x, y, @bitCast(width), @bitCast(height));
+    resized(frame, width, height);
+}
+
+export fn wFrameWindowResize(frame: *Frame, width: c_int, height: c_int) void {
+    c.wCoreResize(frame.core, @bitCast(width), @bitCast(height));
+    resized(frame, width, height);
+}
+
+fn resized(frame: *Frame, width: c_int, height: c_int) void {
+    const wider = frame.core.*.width != width;
+    if (wider) frame.flags.need_texture_remake = true;
+    frame.core.*.width = width;
+    frame.core.*.height = height;
+
+    if (frame.titlebar != null and wider) {
+        inline for (Button.all) |button| {
+            const window = button.window(frame).*;
+            const fits = button.fits(width, frame.top_width);
+            if (window != null and fits == button.dontFit(frame).*) {
+                if (!button.hidden(frame).*) if (fits) c.wCoreMap(window) else c.wCoreUnmap(window);
+                button.dontFit(frame).* = !fits;
+            }
+        }
+        if (frame.right_button != null) {
+            const button: *Core = frame.right_button;
+            const y = if (isNewStyle()) 0 else @divTrunc(frame.titlebar.*.height - button.height, 2);
+            c.wCoreMove(button, Button.right.place(button.width, width), y);
+        }
+        updateTitlebar(frame);
+        checkTitleSize(frame);
+    }
+
+    if (frame.resizebar != null) {
+        const bar: *Core = frame.resizebar;
+        c.wCoreConfigure(bar, 0, height - bar.height, width, bar.height);
+        frame.resizebar_corner_width = if (width < c.RESIZEBAR_CORNER_WIDTH * 2 + c.RESIZEBAR_MIN_WIDTH)
+            @intCast(@divTrunc(width, 2))
+        else
+            c.RESIZEBAR_CORNER_WIDTH;
+    }
+    repaint(frame);
+}
+
+/// Returns whether it is another one.
+export fn wFrameWindowChangeTitle(frame: *Frame, title: ?[*:0]const u8) c_int {
+    const new = title orelse return 0;
+    if (frame.title != null) {
+        if (std.mem.orderZ(u8, frame.title, new) == .eq) return 0;
+        c.wfree(frame.title);
+    }
+    frame.title = c.wstrdup(new);
+    if (frame.titlebar != null) c.wFrameWindowPaint(frame);
+    checkTitleSize(frame);
+    return 1;
+}
+
+/// The balloon shows titles that do not fit.
+fn checkTitleSize(frame: *Frame) void {
+    frame.flags.incomplete_title = frame.title != null and
+        (frame.titlebar == null or c.WMWidthOfString(frame.font.*, frame.title, cast(c_int, std.mem.len(frame.title))) > titleSpace(frame));
+}
+
+fn titleSpace(frame: *Frame) c_int {
+    var width = frame.titlebar.*.width - 6 - 6;
+    if (isNewStyle()) return width;
+    const shown: Shown = .of(frame);
+    inline for (Button.all) |button| {
+        if (@field(shown, @tagName(button))) width -= button.window(frame).*.*.width + 3;
+    }
+    return width;
+}
+
+/// The server repaints what it already has.
+fn exposed(descriptor: [*c]c.WObjDescriptor, _: [*c]c.WEvent) callconv(.c) void {
+    const frame = frameOf(descriptor);
+    if (frame.flags.need_texture_remake) c.wFrameWindowPaint(frame);
+}
+
+fn frameOf(descriptor: [*c]c.WObjDescriptor) *Frame {
+    return @ptrCast(@alignCast(descriptor.*.parent));
+}
+
+fn windowOf(descriptor: [*c]c.WObjDescriptor) *Core {
+    return @ptrCast(@alignCast(descriptor.*.self));
+}
+
+fn titlebarPressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) void {
+    const frame = frameOf(descriptor);
+    const callback = if (c.IsDoubleClick(frame.core.*.screen_ptr, event) != 0) frame.on_dblclick_titlebar else frame.on_mousedown_titlebar;
+    if (callback) |call| call(windowOf(descriptor), frame.child, event);
+}
+
+fn resizebarPressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) void {
+    const frame = frameOf(descriptor);
+    if (frame.on_mousedown_resizebar) |call| call(windowOf(descriptor), frame.child, event);
+}
+
+fn buttonPressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) void {
+    const frame = frameOf(descriptor);
+    const window = windowOf(descriptor);
+    const pressed = event.*.button;
+
+    if (c.IsDoubleClick(frame.core.*.screen_ptr, event) != 0) {
+        if (window == @as(?*Core, frame.right_button)) {
+            if (frame.on_dblclick_right) |call| call(window, frame.child, event);
+        }
+        return;
+    }
+    const is_language = has_language and window == @as(?*Core, frame.language_button);
+    if (is_language and c.wPreferences.modelock == 0) return;
+
+    var inside = true;
+    c.wFrameWindowPaintButton(frame, window, c.True);
+    var next: c.WEvent = undefined;
+    while (true) {
+        c.wWaitForEvent(c.LeaveWindowMask | c.EnterWindowMask | c.ButtonReleaseMask | c.ButtonPressMask | c.ExposureMask, &next);
+        switch (next.type) {
+            c.EnterNotify, c.LeaveNotify => {
+                inside = next.type == c.EnterNotify;
+                c.wFrameWindowPaintButton(frame, window, @intFromBool(inside));
+            },
+            c.ButtonPress => {},
+            c.ButtonRelease => if (next.button == pressed) break,
+            else => c.wHandleEvent(&next),
+        }
+    }
+    c.wFrameWindowPaintButton(frame, window, c.False);
+    if (!inside) return;
+
+    const callback = if (window == @as(?*Core, frame.left_button))
+        frame.on_click_left
+    else if (window == @as(?*Core, frame.right_button))
+        frame.on_click_right
+    else if (is_language)
+        frame.on_click_language
+    else
+        null;
+    if (callback) |call| call(window, frame.child, &next);
+}

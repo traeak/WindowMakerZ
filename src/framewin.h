@@ -26,19 +26,13 @@
 #include "wcore.h"
 #include "pixmap.h"
 
-#define BORDER_TOP	1
-#define BORDER_BOTTOM	2
-#define BORDER_LEFT	4
-#define BORDER_RIGHT	8
-#define BORDER_ALL	(1|2|4|8)
-
+/* See framewin.zig */
 
 #define WFF_TITLEBAR	(1<<0)
 #define WFF_LEFT_BUTTON	(1<<1)
 #define WFF_RIGHT_BUTTON (1<<2)
 #define WFF_RESIZEBAR	(1<<3)
 #define WFF_BORDER	(1<<4)
-#define WFF_SINGLE_STATE (1<<5)
 #ifdef XKB_BUTTON_HINT
 #define WFF_LANGUAGE_BUTTON	(1<<6)
 #endif
@@ -107,17 +101,7 @@ typedef struct WFrameWindow {
     struct {
         uint8_t state;	       /* 3 possible states */
         uint8_t justification;
-        bool titlebar;
-        bool resizebar;
-        bool left_button;
-        bool right_button;
-#ifdef XKB_BUTTON_HINT
-        bool language_button;
-#endif
-
         bool need_texture_remake;
-
-        bool single_texture;
 
         bool hide_left_button;
         bool hide_right_button;
