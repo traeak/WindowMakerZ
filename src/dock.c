@@ -2035,9 +2035,21 @@ Bool wDockAttachIcon(WDock *dock, WAppIcon *icon, int x, int y)
 		} else {
 			/* icon->forced_dock = 1; */
 			if (dock->type != WM_CLIP || !icon->attracted) {
+				Bool answered, destroyed;
+
 				icon->editing = 1;
-				if (wInputDialog(dock->screen_ptr, _("Dock Icon"),
-						 _("Type the command used to launch the application"), &command)) {
+				/* The application may end while we ask */
+				wretain(icon);
+				answered = wInputDialog(dock->screen_ptr, _("Dock Icon"),
+							_("Type the command used to launch the application"), &command);
+				destroyed = icon->destroyed;
+				wrelease(icon);
+				if (destroyed) {
+					if (command)
+						wfree(command);
+					return False;
+				}
+				if (answered) {
 					if (command && (command[0] == 0 || (command[0] == '-' && command[1] == 0))) {
 						wfree(command);
 						command = NULL;
@@ -2164,10 +2176,21 @@ Bool wDockMoveIconBetweenDocks(WDock *src, WDock *dest, WAppIcon *icon, int x, i
 		if (command) {
 			icon->command = command;
 		} else {
+			Bool answered, destroyed;
+
 			icon->editing = 1;
 			/* icon->forced_dock = 1; */
-			if (wInputDialog(src->screen_ptr, _("Dock Icon"),
-					 _("Type the command used to launch the application"), &command)) {
+			wretain(icon);
+			answered = wInputDialog(src->screen_ptr, _("Dock Icon"),
+						_("Type the command used to launch the application"), &command);
+			destroyed = icon->destroyed;
+			wrelease(icon);
+			if (destroyed) {
+				if (command)
+					wfree(command);
+				return False;
+			}
+			if (answered) {
 				if (command && (command[0] == 0 || (command[0] == '-' && command[1] == 0))) {
 					wfree(command);
 					command = NULL;

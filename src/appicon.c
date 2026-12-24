@@ -885,9 +885,11 @@ Bool wHandleAppIconMove(WAppIcon *aicon, WEvent *event)
 			if (ondock) {
 				slide_window(icon->core->window, x, y, shad_x, shad_y);
 				wCoreUnmap(scr->dock_shadow);
+				/* The application may end while we ask for a command */
+				wretain(aicon);
 				if (originalDock == NULL) { // docking an undocked appicon
 					docked = wDockAttachIcon(lastDock, aicon, ix, iy);
-					if (!docked) {
+					if (!docked && !aicon->destroyed) {
 						/* AppIcon got rejected (happens only when we can't get the
 						   command for that appicon, and the user cancels the
 						   wInputDialog asking for one). Make the rejection obvious by
@@ -907,7 +909,7 @@ Bool wHandleAppIconMove(WAppIcon *aicon, WEvent *event)
 					}
 					else {
 						docked = wDockMoveIconBetweenDocks(originalDock, lastDock, aicon, ix, iy);
-						if (!docked) {
+						if (!docked && !aicon->destroyed) {
 							/* Possible scenario: user moved an auto-attracted appicon
 							   from the clip to the dock, and cancelled the wInputDialog
 							   asking for a command */
@@ -946,6 +948,7 @@ Bool wHandleAppIconMove(WAppIcon *aicon, WEvent *event)
 						}
 					}
 				}
+				wrelease(aicon);
 				// No matter what happened above, check to lower lastDock
 				// Don't see why I commented out the following 2 lines
 				/* if (lastDock->auto_raise_lower)
