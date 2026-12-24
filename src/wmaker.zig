@@ -7,6 +7,7 @@ comptime {
     _ = @import("aboutpanels.zig");
     _ = @import("balloonpaint.zig");
     _ = @import("crashdialog.zig");
+    _ = @import("cycling.zig");
     _ = @import("dialogs.zig");
     _ = @import("dialogwindow.zig");
     _ = @import("docksettings.zig");

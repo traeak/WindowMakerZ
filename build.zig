@@ -509,7 +509,6 @@ const wmaker_sources = [_][]const u8{
     "appmenu.c",
     "balloon.c",
     "client.c",
-    "cycling.c",
     "defaults.c",
     "dock.c",
     "event.c",

@@ -1,0 +1,173 @@
+//! Going from window to window with the keyboard, like Alt+Tab. As long as the modifier
+//! is down, the switch panel shows the windows.
+
+const common = @import("common.zig");
+const c = common.c;
+
+const Panel = c.WSwitchPanel;
+const Window = c.WWindow;
+
+const Cycle = struct {
+    screen: *c.WScreen,
+    /// Null if it has no windows. The user can make it invisible, but it exists then.
+    panel: ?*Panel,
+    /// Only windows of the same application.
+    class_only: bool,
+    /// The key that started it.
+    binding: c.WShortKey,
+    focused: *Window,
+    /// Gets the focus at the end.
+    chosen: ?*Window,
+
+    fn choose(cycle: *Cycle, window: ?*Window, raise: bool) void {
+        cycle.chosen = window;
+        const new = window orelse return;
+        // The focused window may be above one that has the whole screen
+        if (cycle.focused.flags.fullscreen) c.ChangeStackingLevel(cycle.focused.frame.*.core, c.WMNormalLevel);
+        c.wWindowFocus(new, cycle.focused);
+        cycle.focused = new;
+        if (c.wPreferences.circ_raise == 0) return;
+        c.CommitStacking(cycle.screen);
+        if (raise) cycle.raiseForNow(new);
+    }
+
+    /// Without a change of the stacking order.
+    fn raiseForNow(cycle: *const Cycle, window: *const Window) void {
+        const panel_window = c.wSwitchPanelGetWindow(cycle.panel);
+        if (!window.flags.mapped and !window.flags.shaded) return;
+        if (panel_window != c.None) {
+            c.wCorePlaceUnderWindow(window.frame.*.core, panel_window);
+        } else {
+            c.wCoreRaise(window.frame.*.core);
+        }
+    }
+
+    fn step(cycle: *Cycle, back: bool, by_arrow: bool, by_group_key: bool) void {
+        const window = c.wSwitchPanelSelectNext(
+            cycle.panel,
+            @intFromBool(back),
+            @intFromBool(!by_arrow),
+            @intFromBool(!cycle.class_only and by_group_key),
+        );
+        cycle.choose(window, true);
+    }
+
+    fn handle(cycle: *Cycle, event: *c.WEvent) Outcome {
+        switch (event.type) {
+            c.KeyPress => return cycle.pressed(event),
+            c.KeyRelease => return cycle.released(event.keycode),
+            c.EnterNotify => {},
+            c.LeaveNotify, c.MotionNotify, c.ButtonRelease => {
+                const window: *Window = c.wSwitchPanelHandleEvent(cycle.panel, event) orelse return .go_on;
+                cycle.choose(window, true);
+                if (event.type == c.ButtonRelease) return .done;
+            },
+            else => c.wHandleEvent(event),
+        }
+        return .go_on;
+    }
+
+    fn pressed(cycle: *Cycle, event: *const c.WEvent) Outcome {
+        const code = event.keycode;
+        const right = code == c.wKeycodeOf(c.XK_Right);
+        const left = code == c.wKeycodeOf(c.XK_Left);
+        const next_in_group = isKey(c.WKBD_GROUPNEXT, event);
+        const previous_in_group = isKey(c.WKBD_GROUPPREV, event);
+        if (isKey(c.WKBD_FOCUSNEXT, event) or next_in_group or right) {
+            cycle.step(false, right, next_in_group);
+        } else if (isKey(c.WKBD_FOCUSPREV, event) or previous_in_group or left) {
+            cycle.step(true, left, previous_in_group);
+        } else if (code == c.wKeycodeOf(c.XK_Home)) {
+            cycle.choose(c.wSwitchPanelSelectFirst(cycle.panel, c.False), true);
+        } else if (code == c.wKeycodeOf(c.XK_End)) {
+            cycle.choose(c.wSwitchPanelSelectFirst(cycle.panel, c.True), true);
+        } else if (code == c.wKeycodeOf(c.XK_Escape)) {
+            // The first one is where it started
+            cycle.choose(c.wSwitchPanelSelectFirst(cycle.panel, c.False), false);
+            return .canceled;
+        } else if (code == c.wKeycodeOf(c.XK_Return)) {
+            return .done;
+        } else if (!isShift(code)) {
+            return .other_key;
+        }
+        return .go_on;
+    }
+
+    fn released(cycle: *const Cycle, code: c_uint) Outcome {
+        if (isShift(code) and c.wPreferences.strict_windoze_cycle != 0) return .go_on;
+        for ([_]c.KeySym{ c.XK_Left, c.XK_Right, c.XK_Home, c.XK_End }) |key| {
+            if (code == c.wKeycodeOf(key)) return .go_on;
+        }
+        return if (code == cycle.binding.keycode) .go_on else .done;
+    }
+};
+
+const Outcome = enum {
+    go_on,
+    done,
+    canceled,
+    /// Done, and the key is not for us.
+    other_key,
+};
+
+fn isKey(command: usize, event: *const c.WEvent) bool {
+    // Without Caps Lock and the like
+    const modifiers = event.state & c.w_global.shortcut.modifiers_mask;
+    const binding = &c.wKeyBindings[command];
+    return binding.keycode == event.keycode and binding.modifier == modifiers;
+}
+
+fn isShift(code: c_uint) bool {
+    return code == c.wKeycodeOf(c.XK_Shift_L) or code == c.wKeycodeOf(c.XK_Shift_R);
+}
+
+/// `window` is the one that has the focus. Returns when the user has chosen another one.
+export fn StartWindozeCycle(window: ?*Window, start: *const c.WEvent, next: c.Bool, class_only: c.Bool) void {
+    const first = window orelse return;
+    const screen: *c.WScreen = c.wScreenForRootWindow(start.root);
+    const forward = next != 0;
+    const command: usize = if (class_only != 0)
+        (if (forward) c.WKBD_GROUPNEXT else c.WKBD_GROUPPREV)
+    else
+        (if (forward) c.WKBD_FOCUSNEXT else c.WKBD_FOCUSPREV);
+    const binding = c.wKeyBindings[command];
+
+    const has_modifier = binding.modifier != 0;
+    if (has_modifier) c.wGrabKeyboard(screen.root_win, c.False);
+    screen.flags.doing_alt_tab = true;
+
+    var cycle: Cycle = .{
+        .screen = screen,
+        .panel = c.wInitSwitchPanel(screen, first, class_only),
+        .class_only = class_only != 0,
+        .binding = binding,
+        .focused = first,
+        .chosen = if (first.frame.*.workspace == screen.current_workspace) first else null,
+    };
+    if (cycle.panel) |panel| {
+        cycle.choose(if (first.flags.mapped and c.wPreferences.panel_only_open == 0)
+            c.wSwitchPanelSelectNext(panel, @intFromBool(!forward), c.True, c.False)
+        else
+            c.wSwitchPanelSelectFirst(panel, c.False), true);
+    }
+
+    var event: c.WEvent = undefined;
+    var outcome: Outcome = .go_on;
+    while (has_modifier and outcome == .go_on) {
+        c.wWaitForEvent(c.KeyPressMask | c.KeyReleaseMask | c.ExposureMask |
+            c.PointerMotionMask | c.ButtonReleaseMask | c.EnterWindowMask, &event);
+        outcome = if (cycle.panel == null) .done else cycle.handle(&event);
+    }
+
+    if (has_modifier) c.wUngrabKeyboard();
+    if (cycle.panel) |panel| c.wSwitchPanelDestroy(panel);
+
+    if (outcome != .canceled) if (cycle.chosen) |chosen| {
+        c.wRaiseFrame(chosen.frame.*.core);
+        c.CommitStacking(screen);
+        if (!chosen.flags.mapped) c.wMakeWindowVisible(chosen);
+        c.wSetFocusTo(screen, chosen);
+    };
+    screen.flags.doing_alt_tab = false;
+    if (outcome == .other_key) c.wHandleEvent(&event);
+}
