@@ -897,6 +897,7 @@ Bool wHandleAppIconMove(WAppIcon *aicon, WEvent *event)
 							wDrawerFillTheGap(lastDock, aicon, False);
 						}
 						slide_window(icon->core->window, x, y, oldX, oldY);
+						wAppIconMove(aicon, oldX, oldY);
 					}
 				}
 				else { // moving a docked appicon to a dock
