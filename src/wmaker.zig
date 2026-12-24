@@ -29,6 +29,7 @@ comptime {
     _ = @import("shutdown.zig");
     _ = @import("stacking.zig");
     _ = @import("superfluous.zig");
+    _ = @import("switchmenu.zig");
     _ = @import("switchpanel.zig");
     _ = @import("workspacemap.zig");
     _ = @import("workspacename.zig");
@@ -51,4 +52,5 @@ comptime {
     _ = @import("x11/selection.zig");
     _ = @import("x11/window.zig");
     if (@hasDecl(@import("common.zig").c, "USE_DOCK_XDND")) _ = @import("x11/dragdrop.zig");
+    if (@hasDecl(@import("common.zig").c, "USER_MENU")) _ = @import("usermenu.zig");
 }
