@@ -85,6 +85,9 @@ typedef struct Shortcut {
 
 static Shortcut *shortcutList = NULL;
 
+/* A file may only have the name of another file, which may be the file itself */
+#define MAX_MENU_FILES 16
+
 /*
  * Syntax:
  * # main menu
@@ -1469,6 +1472,7 @@ static WMenu *makeDefaultMenu(WScreen * scr)
  */
 WMenu *configureMenu(WScreen *scr, WMPropList *definition)
 {
+	static int files = 0;	/* that we are reading, each named in the one before */
 	WMenu *menu = NULL;
 	WMPropList *elem;
 	int i, count;
@@ -1522,7 +1526,13 @@ WMenu *configureMenu(WScreen *scr, WMPropList *definition)
 			if (menu_from_file == NULL) { /* old style menu */
 				menu = readMenuFile(scr, path);
 			} else {
-				menu = configureMenu(scr, menu_from_file);
+				if (files < MAX_MENU_FILES) {
+					files++;
+					menu = configureMenu(scr, menu_from_file);
+					files--;
+				} else {
+					wwarning(_("too many menu files that only name another one, the last is \"%s\""), path);
+				}
 				WMReleasePropList(menu_from_file);
 			}
 
