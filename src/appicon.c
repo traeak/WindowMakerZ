@@ -481,9 +481,9 @@ static void setIconCallback(WMenu *menu, WMenuEntry *entry)
 static void killCallback(WMenu * menu, WMenuEntry * entry)
 {
 	WApplication *wapp = (WApplication *) entry->clientdata;
+	WWindow *mainw;
 	WFakeGroupLeader *fPtr;
-	char *buffer;
-	char *shortname;
+	char *buffer, *name;
 
 	if (!WCHECK_STATE(WSTATE_NORMAL))
 		return;
@@ -492,33 +492,37 @@ static void killCallback(WMenu * menu, WMenuEntry * entry)
 
 	assert(entry->clientdata != NULL);
 
-	shortname = basename(wapp->app_icon->wm_instance);
-
-	buffer = wstrconcat(wapp->app_icon ? shortname : NULL,
+	/* basename() may change the string */
+	name = wapp->app_icon->wm_instance ? wstrdup(wapp->app_icon->wm_instance) : NULL;
+	buffer = wstrconcat(basename(name),
 			    _(" will be forcibly closed.\n"
 			      "Any unsaved changes will be lost.\n" "Please confirm."));
 
-	fPtr = wapp->main_window_desc->fake_group;
+	if (name)
+		wfree(name);
 
-	wretain(wapp->main_window_desc);
+	/* The application may end while we ask */
+	mainw = wapp->main_window_desc;
+	fPtr = mainw->fake_group;
+	wretain(mainw);
 	if (wPreferences.dont_confirm_kill
 	    || wMessageDialog(menu->frame->screen_ptr, _("Kill Application"),
 			      buffer, _("Yes"), _("No"), NULL) == WAPRDefault) {
 		if (fPtr != NULL) {
 			WWindow *wwin, *twin;
 
-			wwin = wapp->main_window_desc->screen_ptr->focused_window;
+			wwin = mainw->screen_ptr->focused_window;
 			while (wwin) {
 				twin = wwin->prev;
 				if (wwin->fake_group == fPtr)
 					wClientKill(wwin);
 				wwin = twin;
 			}
-		} else if (!wapp->main_window_desc->flags.destroyed) {
-			wClientKill(wapp->main_window_desc);
+		} else if (!mainw->flags.destroyed) {
+			wClientKill(mainw);
 		}
 	}
-	wrelease(wapp->main_window_desc);
+	wrelease(mainw);
 	wfree(buffer);
 	WCHANGE_STATE(WSTATE_NORMAL);
 }
