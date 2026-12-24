@@ -2039,8 +2039,10 @@ static Bool getMenuInfo(WMPropList * info, int *x, int *y, Bool * lowered)
 	}
 
 	if (pos != NULL && WMIsPLString(pos)) {
-		if (sscanf(WMGetFromPLString(pos), "%i,%i", x, y) != 2)
+		if (sscanf(WMGetFromPLString(pos), "%i,%i", x, y) != 2) {
 			COMPLAIN("Position");
+			return False;
+		}
 	} else {
 		COMPLAIN("(position, flags...)");
 		return False;
