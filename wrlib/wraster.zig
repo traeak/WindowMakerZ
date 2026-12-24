@@ -1,6 +1,5 @@
 //! wrlib: images in memory and in files, and showing them. Only x11.zig knows
-//! about the X server. The C files are for JPEG XL, and for what Zig cannot do
-//! itself.
+//! about the X server.
 
 comptime {
     _ = @import("common.zig");
@@ -11,6 +10,7 @@ comptime {
     _ = @import("scale.zig");
     _ = @import("files.zig");
     _ = @import("xpm.zig");
+    if (@hasDecl(@import("config"), "USE_JXL")) _ = @import("jxl.zig");
     if (@hasDecl(@import("config"), "USE_WEBP")) _ = @import("webp.zig");
     _ = @import("jpeg.zig");
     _ = @import("png.zig");

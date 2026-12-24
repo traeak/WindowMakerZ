@@ -6,6 +6,7 @@ const common = @import("common.zig");
 const config = @import("config");
 const image_zig = @import("image.zig");
 const jpeg = @import("jpeg.zig");
+const jxl = @import("jxl.zig");
 const png = @import("png.zig");
 const pnm = @import("pnm.zig");
 const webp = @import("webp.zig");
@@ -17,8 +18,6 @@ const gpa = common.gpa;
 const io = common.io;
 
 const Context = x11.Context;
-
-extern fn RLoadJXL(path: [*:0]const u8) ?*Image;
 
 const Kind = enum {
     xpm,
@@ -133,7 +132,7 @@ fn load(context: *Context, path: [:0]const u8) ?*Image {
             .ppm => loadWith(pnm.load, path),
             .png => loadPng(context, path),
             .jpeg => loadWith(jpeg.load, path),
-            .jxl => RLoadJXL(path),
+            .jxl => loadWith(jxl.load, path),
             .webp => loadWebp(path),
         },
     };

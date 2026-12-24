@@ -4,6 +4,9 @@
 #include <setjmp.h>
 #include <png.h>
 #include <jpeglib.h>
+#ifdef USE_JXL
+#include <jxl/decode.h>
+#endif
 #ifdef USE_WEBP
 #include <webp/decode.h>
 #endif

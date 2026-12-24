@@ -17,7 +17,7 @@ fn describe(status: Status, buffer: *[128]u8) [*:0]const u8 {
         c.VP8_STATUS_USER_ABORT => "aborted by user",
         c.VP8_STATUS_NOT_ENOUGH_DATA => "not enough data",
         else => {
-            _ = c.snprintf(buffer, buffer.len, common.r_translate("unknown status code %d"), status);
+            _ = c.snprintf(buffer, buffer.len, common.translate("unknown status code %d"), status);
             return @ptrCast(buffer);
         },
     };

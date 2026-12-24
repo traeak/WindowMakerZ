@@ -54,7 +54,7 @@ extern "c" fn dgettext(domainname: [*:0]const u8, text: [*:0]const u8) [*:0]cons
 
 /// Finds the translations when the first one is needed, so that nobody has to
 /// initialize the library. It does no harm if two threads do that.
-pub export fn r_translate(text: [*:0]const u8) [*:0]const u8 {
+pub fn translate(text: [*:0]const u8) [*:0]const u8 {
     const bound = struct {
         var done: std.atomic.Value(bool) = .init(false);
     };
@@ -67,11 +67,11 @@ pub export fn r_translate(text: [*:0]const u8) [*:0]const u8 {
 
 /// To standard error, with a format of printf() that gets translated.
 pub fn message(format: [*:0]const u8, args: anytype) void {
-    _ = @call(.auto, dprintf, .{ std.posix.STDERR_FILENO, r_translate(format) } ++ args);
+    _ = @call(.auto, dprintf, .{ std.posix.STDERR_FILENO, translate(format) } ++ args);
 }
 
 export fn RMessageForError(why: Error) [*:0]const u8 {
-    return r_translate(switch (why) {
+    return translate(switch (why) {
         .none => "no error",
         .open => "could not open file",
         .read => "error reading from file",

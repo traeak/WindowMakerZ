@@ -166,13 +166,12 @@ pub fn build(b: *Build) void {
     const formats_c = b.addTranslateC(.{ .root_source_file = b.path("wrlib/formats_c.h"), .target = target, .optimize = optimize });
     for ([_][]const u8{ "libpng", "libjpeg" }) |lib| formats_c.linkSystemLibrary(lib, .{ .use_pkg_config = .force });
     wraster_m.addImport("formats_c", formats_c.createModule());
-    sources(wraster_m, b, "wrlib", &wraster_sources, &.{});
+    sources(wraster_m, b, "wrlib", &.{"guard.c"}, &.{});
     inline for (formats, 0..) |f, i| {
         if (enabled[i]) {
             formats_c.defineCMacro(f[1], "1");
             formats_c.linkSystemLibrary(f[2], .{ .use_pkg_config = .force });
             pkg(wraster_m, &.{f[2]});
-            if (i == 0) sources(wraster_m, b, "wrlib", &.{"load_jxl.c"}, &.{});
         }
     }
     pkg(wraster_m, &.{ "libpng", "libjpeg", "x11" });
@@ -530,10 +529,6 @@ const wmaker_sources = [_][]const u8{
     "workspace.c",
     "motif.c",
     "osdep_linux.c",
-};
-
-const wraster_sources = [_][]const u8{
-    "guard.c",
 };
 
 const wings_sources = [_][]const u8{
