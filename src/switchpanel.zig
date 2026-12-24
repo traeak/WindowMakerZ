@@ -67,7 +67,8 @@ export fn wInitSwitchPanel(screen: *c.WScreen, current: *c.WWindow, class_only: 
 
     const head = c.wGetHeadForPointerLocation(screen);
     const head_w: i32 = @intCast(c.wGetRectForHead(screen, head).size.width);
-    const icon_size: i32 = c.wPreferences.switch_panel_icon_size;
+    // Nobody has a screen for more
+    const icon_size: i32 = std.math.clamp(c.wPreferences.switch_panel_icon_size, 0, 1024);
     const tile_size: i32 = @intFromFloat(@as(f32, @floatFromInt(icon_size)) * 1.2 + 0.5);
     const all: i32 = @intCast(entries.len);
     const panel = gpa.create(Panel) catch common.oom();
