@@ -444,6 +444,10 @@ void wScreenSaveState(WScreen * scr)
 	char *str;
 	WMPropList *old_state, *foo;
 
+	/* A dialog about the menu can be open before the state is read. The file is still right. */
+	if (!scr->session_state)
+		return;
+
 	make_keys();
 
 	/* save state of windows */
