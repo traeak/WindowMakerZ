@@ -502,14 +502,14 @@ static void makeVisible(WMenu * menu)
 
 	if (x1 < rect.pos.x) {
 		new_x = rect.pos.x;
-	} else if (x2 >= rect.pos.x + rect.size.width) {
-		new_x = rect.pos.x + rect.size.width - MENUW(menu) - 1;
+	} else if (x2 >= rect.pos.x + (int)rect.size.width) {
+		new_x = rect.pos.x + (int)rect.size.width - MENUW(menu) - 1;
 	}
 
 	if (y1 < rect.pos.y) {
 		new_y = rect.pos.y;
-	} else if (y2 >= rect.pos.y + rect.size.height) {
-		new_y = rect.pos.y + rect.size.height - menu->entry_height - 1;
+	} else if (y2 >= rect.pos.y + (int)rect.size.height) {
+		new_y = rect.pos.y + (int)rect.size.height - menu->entry_height - 1;
 	}
 
 	new_y = new_y - menu->frame->top_width - menu->selected_entry * menu->entry_height;
@@ -560,11 +560,11 @@ static int keyboardMenu(WMenu * menu)
 
 	wGrabKeyboard(menu->frame->core->window, True);
 
-	if (menu->frame_y + menu->frame->top_width >= rect.pos.y + rect.size.height)
-		new_y = rect.pos.y + rect.size.height - menu->frame->top_width;
+	if (menu->frame_y + menu->frame->top_width >= rect.pos.y + (int)rect.size.height)
+		new_y = rect.pos.y + (int)rect.size.height - menu->frame->top_width;
 
-	if (menu->frame_x + MENUW(menu) >= rect.pos.x + rect.size.width)
-		new_x = rect.pos.x + rect.size.width - MENUW(menu) - 1;
+	if (menu->frame_x + MENUW(menu) >= rect.pos.x + (int)rect.size.width)
+		new_x = rect.pos.x + (int)rect.size.width - MENUW(menu) - 1;
 
 	move_menus(menu, new_x, new_y);
 
@@ -757,10 +757,10 @@ void wMenuMapAt(WMenu * menu, int x, int y, int keyboard)
 				x = rect.pos.x;
 			if (y < rect.pos.y)
 				y = rect.pos.y;
-			if (x + MENUW(menu) > rect.pos.x + rect.size.width)
-				x = rect.pos.x + rect.size.width - MENUW(menu);
-			if (y + MENUH(menu) > rect.pos.y + rect.size.height)
-				y = rect.pos.y + rect.size.height - MENUH(menu);
+			if (x + MENUW(menu) > rect.pos.x + (int)rect.size.width)
+				x = rect.pos.x + (int)rect.size.width - MENUW(menu);
+			if (y + MENUH(menu) > rect.pos.y + (int)rect.size.height)
+				y = rect.pos.y + (int)rect.size.height - MENUH(menu);
 		}
 
 		wCoreMove(menu->frame->core, x, y);
@@ -1106,7 +1106,7 @@ static void getScrollAmount(WMenu * menu, int *hamount, int *vamount)
 		/* scroll to the right */
 		*hamount = WMIN(MENU_SCROLL_STEP, abs(menuX1));
 
-	} else if (xroot >= (rect.pos.x + rect.size.width - 2) && menuX2 > (rect.pos.x + rect.size.width - 1)) {
+	} else if (xroot >= (rect.pos.x + (int)rect.size.width - 2) && menuX2 > (rect.pos.x + (int)rect.size.width - 1)) {
 		/* scroll to the left */
 		*hamount = WMIN(MENU_SCROLL_STEP, abs(menuX2 - rect.pos.x - (int)rect.size.width - 1));
 
@@ -1120,7 +1120,7 @@ static void getScrollAmount(WMenu * menu, int *hamount, int *vamount)
 		/* scroll down */
 		*vamount = WMIN(MENU_SCROLL_STEP, abs(menuY1));
 
-	} else if (yroot >= (rect.pos.y + rect.size.height - 2) && menuY2 > (rect.pos.y + rect.size.height - 1)) {
+	} else if (yroot >= (rect.pos.y + (int)rect.size.height - 2) && menuY2 > (rect.pos.y + (int)rect.size.height - 1)) {
 		/* scroll up */
 		*vamount = WMIN(MENU_SCROLL_STEP, abs(menuY2 - rect.pos.y - (int)rect.size.height - 2));
 
@@ -1204,10 +1204,10 @@ static int isPointNearBorder(WMenu * menu, int x, int y)
 	/* XXX: handle screen joins properly !! */
 
 	if (x >= menuX1 && x <= menuX2 &&
-	    (y < rect.pos.y + MENU_SCROLL_BORDER || y >= rect.pos.y + rect.size.height - MENU_SCROLL_BORDER))
+	    (y < rect.pos.y + MENU_SCROLL_BORDER || y >= rect.pos.y + (int)rect.size.height - MENU_SCROLL_BORDER))
 		flag = 1;
 	else if (y >= menuY1 && y <= menuY2 &&
-		 (x < rect.pos.x + MENU_SCROLL_BORDER || x >= rect.pos.x + rect.size.width - MENU_SCROLL_BORDER))
+		 (x < rect.pos.x + MENU_SCROLL_BORDER || x >= rect.pos.x + (int)rect.size.width - MENU_SCROLL_BORDER))
 		flag = 1;
 
 	return flag;
@@ -1280,8 +1280,8 @@ void wMenuScroll(WMenu *menu)
 			}
 
 			rect = wGetRectForHead(scr, wGetHeadForPoint(scr, wmkpoint(x, y)));
-			on_x_edge = x <= rect.pos.x + 1 || x >= rect.pos.x + rect.size.width - 2;
-			on_y_edge = y <= rect.pos.y + 1 || y >= rect.pos.y + rect.size.height - 2;
+			on_x_edge = x <= rect.pos.x + 1 || x >= rect.pos.x + (int)rect.size.width - 2;
+			on_y_edge = y <= rect.pos.y + 1 || y >= rect.pos.y + (int)rect.size.height - 2;
 			on_border = on_x_edge || on_y_edge;
 
 			if (!on_border && !jump_back) {
@@ -2083,12 +2083,12 @@ static int restoreMenu(WScreen *scr, WMPropList *menu)
 
 		if (x < rect.pos.x - width)
 			x = rect.pos.x;
-		if (x > rect.pos.x + rect.size.width)
-			x = rect.pos.x + rect.size.width - width;
+		if (x > rect.pos.x + (int)rect.size.width)
+			x = rect.pos.x + (int)rect.size.width - width;
 		if (y < rect.pos.y)
 			y = rect.pos.y;
-		if (y > rect.pos.y + rect.size.height)
-			y = rect.pos.y + rect.size.height - height;
+		if (y > rect.pos.y + (int)rect.size.height)
+			y = rect.pos.y + (int)rect.size.height - height;
 
 		wMenuMove(pmenu, x, y, True);
 		pmenu->flags.buttoned = 1;
@@ -2137,12 +2137,12 @@ static int restoreMenuRecurs(WScreen *scr, WMPropList *menus, WMenu *menu, const
 
 			if (x < rect.pos.x - width)
 				x = rect.pos.x;
-			if (x > rect.pos.x + rect.size.width)
-				x = rect.pos.x + rect.size.width - width;
+			if (x > rect.pos.x + (int)rect.size.width)
+				x = rect.pos.x + (int)rect.size.width - width;
 			if (y < rect.pos.y)
 				y = rect.pos.y;
-			if (y > rect.pos.y + rect.size.height)
-				y = rect.pos.y + rect.size.height - height;
+			if (y > rect.pos.y + (int)rect.size.height)
+				y = rect.pos.y + (int)rect.size.height - height;
 
 			wMenuMove(menu, x, y, True);
 			menu->flags.buttoned = 1;
