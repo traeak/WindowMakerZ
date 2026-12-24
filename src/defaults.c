@@ -53,6 +53,7 @@
 #include "colors.h"
 #include "cursors.h"
 #include "defaults.h"
+#include "event.h"
 #include "keybind.h"
 #include "keyboard.h"
 #include "icon.h"
@@ -1425,6 +1426,9 @@ void wKeyTreeRebuild(WScreen *scr)
 
 	/* Parameter not used */
 	(void)scr;
+
+	/* It points into the tree */
+	wCancelKeyChain();
 
 	wKeyTreeDestroy(wKeyTreeRoot);
 	wKeyTreeRoot = NULL;

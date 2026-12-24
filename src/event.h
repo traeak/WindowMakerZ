@@ -58,6 +58,8 @@ w_fate wFateOf(Window window);
 
 Bool IsDoubleClick(WScreen *scr, WEvent *event);
 
+void wCancelKeyChain(void);
+
 /* ---[ loop.zig ]--- */
 noreturn void EventLoop(void);
 void wLoopHandleSignals(void);

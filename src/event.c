@@ -771,6 +771,16 @@ static void wCancelChainTimer(void)
 	}
 }
 
+/* The keys that were pressed so far count no more. Does nothing outside of a sequence */
+void wCancelKeyChain(void)
+{
+	if (w_global.shortcut.curpos == NULL)
+		return;
+	wCancelChainTimer();
+	wUngrabKeyboard();
+	w_global.shortcut.curpos = NULL;
+}
+
 #define ISMAPPED(w) ((w) && !(w)->flags.miniaturized && ((w)->flags.mapped || (w)->flags.shaded))
 #define ISFOCUSED(w) ((w) && (w)->flags.focused)
 
