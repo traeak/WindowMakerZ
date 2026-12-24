@@ -25,6 +25,5 @@ void wRootMenuInsertIntoTree(void);
 void wRootMenuReparse(WScreen *scr);
 void wRootMenuBindShortcuts(Window window);
 void OpenRootMenu(WScreen * scr, int x, int y, int keyboard);
-WMenu *configureMenu(WScreen *scr, WMPropList *definition);
 
 #endif /* WMROOTMENU_H */

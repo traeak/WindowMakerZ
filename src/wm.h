@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <dirent.h>
+#include <sys/stat.h>
 #ifdef HAVE_MALLINFO2
 #include <malloc.h>
 #endif
@@ -64,6 +66,7 @@
 #include "client.h"
 #include "switchmenu.h"
 #include "winmenu.h"
+#include "rootmenu.h"
 #include "winspector.h"
 #include "wmspec.h"
 #include "objects.h"

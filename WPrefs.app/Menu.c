@@ -1524,7 +1524,7 @@ static void showData(_Panel * panel)
 		}
 
 		/* TODO: if needed, concatenate locale suffix to path.
-		   See getLocalizedMenuFile() in src/rootmenu.c. */
+		   See translated() in src/rootmenu.zig. */
 
 		if (!path)
 			break;
