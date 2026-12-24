@@ -289,7 +289,13 @@ pub fn build(b: *Build) void {
     test_step.dependOn(&wmaker.step);
     const orientation_m = b.createModule(.{ .root_source_file = b.path("util/orientation.zig"), .target = target, .optimize = optimize, .link_libc = true });
     const freespace_m = b.createModule(.{ .root_source_file = b.path("src/freespace.zig"), .target = target, .optimize = optimize });
-    for ([_]*Module{ structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, orientation_m, freespace_m }) |m| {
+    const heads_m = b.createModule(.{
+        .root_source_file = b.path("src/heads.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "c", .module = wm_c }},
+    });
+    for ([_]*Module{ structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, orientation_m, freespace_m, heads_m }) |m| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 
@@ -521,7 +527,6 @@ const wmaker_sources = [_][]const u8{
     "switchmenu.c",
     "texture.c",
     "usermenu.c",
-    "xinerama.c",
     "wdefaults.c",
     "window.c",
     "winmenu.c",
