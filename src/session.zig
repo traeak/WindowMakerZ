@@ -93,7 +93,9 @@ fn describe(window: *c.WWindow, application: ?*c.WApplication) ?*c.WMPropList {
     }
 
     const state: *c.WMPropList = c.WMCreatePLDictionary(null, null).?;
-    print(state, "Name", "{s}{s}{s}", .{ std.mem.span(instance), if (class[0] != 0) "." else "", std.mem.span(class) });
+    const name = c.EscapeWM_CLASS(instance, if (class[0] != 0) class else null);
+    defer c.wfree(name);
+    putText(state, "Name", name);
     putText(state, "Command", command);
     putText(state, workspace_key, workspaces(screen)[@intCast(window.frame.*.workspace)].*.name);
     putBool(state, "Shaded", window.flags.shaded);
