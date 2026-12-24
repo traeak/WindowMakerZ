@@ -218,6 +218,7 @@ static atomitem_t atomNames[] = {
 #define _NET_WM_STATE_TOGGLE 2
 
 static void observer(void *self, WMNotification *notif);
+static void stackingObserver(void *self, WMNotification *notif);
 static void wsobserver(void *self, WMNotification *notif);
 
 static void updateClientList(WScreen *scr);
@@ -641,6 +642,7 @@ void wNETWMInitStuff(WScreen *scr)
 	WMAddNotificationObserver(observer, data, WMNChangedFocus, NULL);
 	WMAddNotificationObserver(observer, data, WMNChangedStacking, NULL);
 	WMAddNotificationObserver(observer, data, WMNChangedName, NULL);
+	WMAddNotificationObserver(stackingObserver, data, WMNResetStacking, scr);
 
 	WMAddNotificationObserver(wsobserver, data, WMNWorkspaceCreated, NULL);
 	WMAddNotificationObserver(wsobserver, data, WMNWorkspaceDestroyed, NULL);
@@ -1856,9 +1858,6 @@ static void observer(void *self, WMNotification *notif)
 
 		updateStrut(wwin->screen_ptr, wwin->client_win, False);
 		wScreenUpdateUsableArea(wwin->screen_ptr);
-	} else if (strcmp(name, WMNResetStacking) == 0 && wwin) {
-		updateClientListStacking(wwin->screen_ptr, NULL);
-		updateStateHint(wwin, False, False);
 	} else if (strcmp(name, WMNChangedStacking) == 0 && wwin) {
 		updateClientListStacking(wwin->screen_ptr, NULL);
 		updateStateHint(wwin, False, False);
@@ -1871,6 +1870,12 @@ static void observer(void *self, WMNotification *notif)
 	} else if (strcmp(name, WMNChangedState) == 0 && wwin) {
 		updateStateHint(wwin, !strcmp(data, "omnipresent"), False);
 	}
+}
+
+static void stackingObserver(void *self, WMNotification *notif)
+{
+	(void) notif;
+	updateClientListStacking(((NetData *) self)->scr, NULL);
 }
 
 static void wsobserver(void *self, WMNotification *notif)

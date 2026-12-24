@@ -157,7 +157,8 @@ export fn MoveInStackListUnder(other: ?*Core, core: *Core) void {
 
 /// For a window that is about to go away. Its transients do not have an owner anymore.
 export fn RemoveFromStackList(core: *Core) void {
-    remove(core);
+    if (!remove(core)) return;
+    tellOrderChanged(core.screen_ptr);
     var iterator: c.WMBagIterator = undefined;
     const screen: *const c.WScreen = core.screen_ptr;
     var item = c.WMBagLast(screen.stacking_list, &iterator);
@@ -166,22 +167,23 @@ export fn RemoveFromStackList(core: *Core) void {
     }
 }
 
-fn remove(core: *Core) void {
+/// Does not tell anybody, because it may come back. Returns whether it was there.
+fn remove(core: *Core) bool {
     if (c.wStackedRemove(core) == 0) {
         common.warning(@src(), "the window is not in the stacking list", .{});
-        return;
+        return false;
     }
     const screen: *c.WScreen = core.screen_ptr;
     takeOut(core);
     screen.window_count -= 1;
-    tellOrderChanged(screen);
+    return true;
 }
 
 /// To the bottom of a higher level, or to the top of a lower one.
 export fn ChangeStackingLevel(core: *Core, level: c_int) void {
     const old_level = levelOf(core);
     if (old_level == level) return;
-    remove(core);
+    _ = remove(core);
     // Programs can ask for any number
     core.stacking.*.window_level = @truncate(level);
     AddToStackList(core);
