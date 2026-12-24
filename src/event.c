@@ -240,15 +240,12 @@ static void executeButtonAction(WScreen *scr, WEvent *event, int action)
 		wUnselectWindows(scr);
 		wSelectWindows(scr, event);
 		if (wPreferences.close_rootmenu_left_right_click){
-			WMenu *menu = NULL;
-			WMPropList *definition;
-			menu = scr->root_menu;
-			if (scr->root_menu){
-				wMenuDestroy(menu,True);
+			if (scr->root_menu) {
+				wMenuDestroy(scr->root_menu, True);
 				scr->root_menu = NULL;
-				definition = w_global.domain.root_menu->dictionary;
-				menu = configureMenu(scr, definition);
-				scr->root_menu = menu;
+				/* A new one, with its shortcuts */
+				wRootMenuReparse(scr);
+				wKeyTreeRebuild(scr);
 			}
 		}
 		break;
