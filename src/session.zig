@@ -158,7 +158,9 @@ export fn wSessionSaveState(screen: *c.WScreen) void {
     while (next) |window| : (next = window.prev) {
         const id = window.orig_main_window;
         if (window.transient_for != c.None and window.transient_for != screen.root_win) continue;
-        if (std.mem.findScalar(c.Window, saved.items, id) != null and !common.hasAttribute(window, "shared_appicon")) continue;
+        // Windows without a main window can belong to different programs
+        const can_differ = id == c.None and common.hasAttribute(window, "shared_appicon");
+        if (std.mem.findScalar(c.Window, saved.items, id) != null and !can_differ) continue;
         if (common.hasAttribute(window, "dont_save_session")) continue;
         const state = describe(window, c.wApplicationOf(window.main_window)) orelse continue;
         c.WMAddToPLArray(list, state);
