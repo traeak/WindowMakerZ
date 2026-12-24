@@ -394,6 +394,10 @@ char *wIconStore(WIcon *icon)
 	snprintf(filename, len, "%s.xpm", file);
 	wfree(file);
 
+	/* The program chooses the name. It must not lead to another directory */
+	for (char *slash = filename; (slash = strchr(slash, '/')) != NULL; )
+		*slash = '_';
+
 	/* Create the full path, including the filename */
 	len = strlen(dir_path) + strlen(filename) + 1;
 	path = wmalloc(len);
