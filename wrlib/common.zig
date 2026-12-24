@@ -54,7 +54,7 @@ extern "c" fn dgettext(domainname: [*:0]const u8, text: [*:0]const u8) [*:0]cons
 
 /// Finds the translations when the first one is needed, so that nobody has to
 /// initialize the library. It does no harm if two threads do that.
-export fn r_translate(text: [*:0]const u8) [*:0]const u8 {
+pub export fn r_translate(text: [*:0]const u8) [*:0]const u8 {
     const bound = struct {
         var done: std.atomic.Value(bool) = .init(false);
     };

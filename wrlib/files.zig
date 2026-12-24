@@ -8,6 +8,7 @@ const image_zig = @import("image.zig");
 const jpeg = @import("jpeg.zig");
 const png = @import("png.zig");
 const pnm = @import("pnm.zig");
+const webp = @import("webp.zig");
 const x11 = @import("x11.zig");
 const xpm = @import("xpm.zig");
 const Image = image_zig.Image;
@@ -18,7 +19,6 @@ const io = common.io;
 const Context = x11.Context;
 
 extern fn RLoadJXL(path: [*:0]const u8) ?*Image;
-extern fn RLoadWEBP(path: [*:0]const u8) ?*Image;
 
 const Kind = enum {
     xpm,
@@ -119,6 +119,12 @@ fn loadPng(context: *const Context, path: []const u8) ?*Image {
     return png.load(file, gamma) catch |e| common.failed(common.code(e));
 }
 
+fn loadWebp(path: [:0]const u8) ?*Image {
+    const file = readFile(path) orelse return null;
+    defer gpa.free(file);
+    return webp.load(file, path) catch |e| common.failed(common.code(e));
+}
+
 fn load(context: *Context, path: [:0]const u8) ?*Image {
     const kind = identify(path) catch |e| return common.failed(common.code(e));
     if (kind) |known| switch (known) {
@@ -128,7 +134,7 @@ fn load(context: *Context, path: [:0]const u8) ?*Image {
             .png => loadPng(context, path),
             .jpeg => loadWith(jpeg.load, path),
             .jxl => RLoadJXL(path),
-            .webp => RLoadWEBP(path),
+            .webp => loadWebp(path),
         },
     };
     return common.failed(.bad_format);

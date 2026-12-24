@@ -35,8 +35,4 @@
 RImage *RLoadJXL(const char *file);
 #endif
 
-#ifdef USE_WEBP
-RImage *RLoadWEBP(const char *file);
-#endif
-
 #endif
