@@ -223,9 +223,7 @@ fn choose(window: *c.WWindow, area: Area, client: Size) error{OutOfMemory}!Point
 
 /// Moves it into the area. If it is too large, the start is what can be seen.
 fn clip(place: i64, size: i64, start: i64, end: i64) c_int {
-    // TODO: a negative sum counts as a large one
-    const beyond = place + size > end or place + size < 0;
-    return cast(c_int, @max(start, if (beyond) end - size else place));
+    return cast(c_int, @max(start, @min(place, end - size)));
 }
 
 export fn PlaceWindow(window: *c.WWindow, x: *c_int, y: *c_int, width: c_uint, height: c_uint) void {
