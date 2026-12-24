@@ -55,6 +55,14 @@ pub fn lowestTransient(first: ?*Core, of: *const Core) ?*Core {
     return found;
 }
 
+/// The transients of the window forget it.
+pub fn disown(top: *Core, of: *const Core) void {
+    var next: ?*Core = top;
+    while (next) |core| : (next = under(core)) {
+        if (owner(core) == of) core.stacking.*.child_of = null;
+    }
+}
+
 /// Under which one a window goes when it is lowered. Transients stay above their owner.
 /// One that is under it (its program can do that) stays there, or gets closer to it.
 pub fn placeToLower(top: *Core, its_owner: ?*const Core) *Core {
@@ -120,4 +128,9 @@ test "transients" {
     try std.testing.expectEqual(null, lowestTransient(under(&cores[2]), &cores[3]));
     try std.testing.expectEqual(&cores[3], placeToLower(&cores[0], null));
     try std.testing.expectEqual(&cores[1], placeToLower(&cores[0], &cores[2]));
+    list.stackings[1].child_of = &cores[2];
+    disown(&cores[0], &cores[3]);
+    try std.testing.expectEqual(null, owner(&cores[0]));
+    try std.testing.expectEqual(@as(?*Core, &cores[2]), owner(&cores[1]));
+    try std.testing.expectEqual(null, owner(&cores[2]));
 }
