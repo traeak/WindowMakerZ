@@ -359,6 +359,9 @@ WDefaultEntry staticOptionList[] = {
 #define NUM2STRING_(x) #x
 #define NUM2STRING(x) NUM2STRING_(x)
 
+/* Above and below a title or an entry, and for the heights of titles */
+#define MAX_TITLE_SPACE 1000
+
 WDefaultEntry optionList[] = {
 
 	/* dynamic options */
@@ -2530,9 +2533,16 @@ static int setJustify(WScreen * scr, WDefaultEntry * entry, void *tdata, void *e
 
 static int setClearance(WScreen * scr, WDefaultEntry * entry, void *bar, void *foo)
 {
+	int *space = entry->addr;
+
+	/* More than a screen has makes no sense, and is hard to calculate with */
+	if (*space > MAX_TITLE_SPACE)
+		*space = MAX_TITLE_SPACE;
+	else if (*space < -MAX_TITLE_SPACE)
+		*space = -MAX_TITLE_SPACE;
+
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) scr;
-	(void) entry;
 	(void) bar;
 	(void) foo;
 

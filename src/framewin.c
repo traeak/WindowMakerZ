@@ -44,6 +44,9 @@
 #include "event.h"
 
 
+static int titleHeight(const WFrameWindow *fwin);
+static int buttonSize(int theight);
+
 static void handleExpose(WObjDescriptor * desc, WEvent * event);
 
 static void buttonMouseDown(WObjDescriptor * desc, WEvent * event);
@@ -113,26 +116,17 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 	else
 		height = fwin->core->height - fwin->top_width - fwin->bottom_width;
 
+	if (titleHeight(fwin) <= 0)
+		flags &= ~WFF_TITLEBAR;
+
 	if (flags & WFF_TITLEBAR) {
-		theight = WMFontHeight(*fwin->font) + (*fwin->title_clearance + TITLEBAR_EXTEND_SPACE) * 2;
-
-		if (theight > *fwin->title_max_height)
-			theight = *fwin->title_max_height;
-
-		if (theight < *fwin->title_min_height)
-			theight = *fwin->title_min_height;
+		theight = titleHeight(fwin);
 	} else {
 		theight = 0;
 		fwin->flags.titlebar = 0;
 	}
 
-	if (wPreferences.new_style == TS_NEW) {
-		bsize = theight;
-	} else if (wPreferences.new_style == TS_OLD) {
-		bsize = theight - 7;
-	} else {
-		bsize = theight - 8;
-	}
+	bsize = buttonSize(theight);
 
 	if (fwin->titlebar) {
 		/* if we had a titlebar and is requesting for one,
@@ -438,18 +432,39 @@ static void repaint(WFrameWindow *fwin)
 		wFrameWindowPaint(fwin);
 }
 
+/* As high as the settings allow. There is no title bar if that is nothing. */
+static int titleHeight(const WFrameWindow *fwin)
+{
+	int height = WMFontHeight(*fwin->font) + (*fwin->title_clearance + TITLEBAR_EXTEND_SPACE) * 2;
+
+	if (height > *fwin->title_max_height)
+		height = *fwin->title_max_height;
+
+	if (height < *fwin->title_min_height)
+		height = *fwin->title_min_height;
+
+	return height;
+}
+
+/* In a title bar of this height */
+static int buttonSize(int theight)
+{
+	int size = theight;
+
+	if (wPreferences.new_style == TS_OLD)
+		size -= 7;
+	else if (wPreferences.new_style == TS_NEXT)
+		size -= 8;
+
+	return size < 1 ? 1 : size;
+}
+
 static void updateTitlebar(WFrameWindow * fwin)
 {
 	int x, w;
 	int theight;
 
-	theight = WMFontHeight(*fwin->font) + (*fwin->title_clearance + TITLEBAR_EXTEND_SPACE) * 2;
-
-	if (theight > *fwin->title_max_height)
-		theight = *fwin->title_max_height;
-
-	if (theight < *fwin->title_min_height)
-		theight = *fwin->title_min_height;
+	theight = titleHeight(fwin);
 
 	x = 0;
 	w = fwin->core->width + 1;
@@ -482,9 +497,7 @@ static void updateTitlebar(WFrameWindow * fwin)
 	}
 #ifdef XKB_BUTTON_HINT
 	else {
-		int bsize = theight - 7;
-		if (wPreferences.new_style == TS_NEXT)
-			bsize -= 1;
+		int bsize = buttonSize(theight);
 		if (fwin->flags.hide_left_button || !fwin->left_button || fwin->flags.lbutton_dont_fit) {
 			if (fwin->language_button)
 				wCoreConfigure(fwin->language_button, 3, (theight - bsize) / 2,
