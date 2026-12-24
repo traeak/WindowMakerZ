@@ -146,10 +146,9 @@ export fn wGetPointToCenterRectInHead(screen: *c.WScreen, head: c_int, width: c_
     return .{ .x = center(rect.pos.x, rect.size.width, width), .y = center(rect.pos.y, rect.size.height, height) };
 }
 
+/// Something that is larger than the head sticks out on both sides.
 fn center(start: c_int, length: c_uint, size: c_int) c_int {
-    // TODO: something that is larger than the head ends up far outside
-    const space = length -% @as(c_uint, @bitCast(size));
-    return start +% @as(c_int, @intCast(space / 2));
+    return start + @divTrunc(cast(c_int, length) - size, 2);
 }
 
 /// The smallest rectangle that has both in it.
