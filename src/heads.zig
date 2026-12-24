@@ -51,23 +51,16 @@ pub const Direction = enum { left, right, up, down };
 pub fn next(heads: []const c.WMRect, current: usize, from: Rect, direction: Direction) ?usize {
     var nearest: ?usize = null;
     var shortest: i64 = 0;
-    var found = false;
-    var distance: i64 = 0;
     for (heads, 0..) |head, i| {
         if (i == current) continue;
-        // TODO: one in another direction counts with the distance of the one before
-        if (distanceTo(from, rectOf(head), direction)) |d| {
-            found = true;
-            distance = d;
-        }
-        if (found and distance == 0) return i;
-        if (shortest == 0) shortest = distance;
-        if (distance <= shortest) {
+        const distance = distanceTo(from, rectOf(head), direction) orelse continue;
+        if (distance == 0) return i;
+        if (nearest == null or distance <= shortest) {
             shortest = distance;
             nearest = i;
         }
     }
-    return if (found) nearest else null;
+    return nearest;
 }
 
 /// Null if it is not in that direction.
@@ -131,6 +124,13 @@ test "next in a square" {
     try std.testing.expectEqual(2, testNext(&heads, 3, .left));
     try std.testing.expectEqual(1, testNext(&heads, 3, .up));
     try std.testing.expectEqual(3, testNext(&heads, 1, .down));
+}
+
+test "next with one on the other side" {
+    // They are not at the same height
+    const heads = [_]c.WMRect{ testHead(100, 0, 100, 100), testHead(200, 30, 100, 100), testHead(0, 0, 100, 100) };
+    try std.testing.expectEqual(1, testNext(&heads, 0, .right));
+    try std.testing.expectEqual(2, testNext(&heads, 0, .left));
 }
 
 test "around" {
