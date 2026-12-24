@@ -288,7 +288,8 @@ pub fn build(b: *Build) void {
     const test_step = b.step("test", "Run the unit tests");
     test_step.dependOn(&wmaker.step);
     const orientation_m = b.createModule(.{ .root_source_file = b.path("util/orientation.zig"), .target = target, .optimize = optimize, .link_libc = true });
-    for ([_]*Module{ structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, orientation_m }) |m| {
+    const freespace_m = b.createModule(.{ .root_source_file = b.path("src/freespace.zig"), .target = target, .optimize = optimize });
+    for ([_]*Module{ structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, orientation_m, freespace_m }) |m| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 
@@ -509,7 +510,6 @@ const wmaker_sources = [_][]const u8{
     "monitor.c",
     "moveres.c",
     "pixmap.c",
-    "placement.c",
     "randr.c",
     "rootmenu.c",
     "screen.c",

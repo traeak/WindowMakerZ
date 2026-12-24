@@ -17,6 +17,7 @@ comptime {
     _ = @import("iconpaint.zig");
     _ = @import("loop.zig");
     _ = @import("menupaint.zig");
+    _ = @import("placement.zig");
     _ = @import("switchpanel.zig");
     _ = @import("workspacemap.zig");
     _ = @import("workspacename.zig");

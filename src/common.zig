@@ -42,6 +42,18 @@ pub fn hasAttribute(window: *const c.WWindow, comptime name: []const u8) bool {
     return if (@field(window.defined_user_flags, name)) @field(window.user_flags, name) else @field(window.client_flags, name);
 }
 
+pub fn hasTitlebar(window: *const c.WWindow) bool {
+    return !hasAttribute(window, "no_titlebar") and !window.flags.fullscreen;
+}
+
+pub fn hasResizebar(window: *const c.WWindow) bool {
+    return !hasAttribute(window, "no_resizebar") and !window.flags.fullscreen;
+}
+
+pub fn hasBorder(window: *const c.WWindow) bool {
+    return !hasAttribute(window, "no_border") and !window.flags.fullscreen;
+}
+
 fn send(src: std.builtin.SourceLocation, kind: c_int, format: [*:0]const u8, args: anytype) void {
     @call(.auto, c.__wmessage, .{ src.fn_name.ptr, src.file.ptr, cast(c_int, src.line), kind, format } ++ args);
 }

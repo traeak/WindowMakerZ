@@ -52,6 +52,7 @@
 #include "main.h"
 #include "shutdown.h"
 #include "stacking.h"
+#include "placement.h"
 #include "client.h"
 #include "switchmenu.h"
 #include "wmspec.h"

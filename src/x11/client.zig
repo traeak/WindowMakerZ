@@ -158,7 +158,7 @@ export fn wWindowSynthConfigureNotify(window: *const Window) void {
         .width = @intCast(window.client.width),
         .height = @intCast(window.client.height),
         .border_width = window.old_border_width,
-        .above = if (hasTitlebar(window) and frame.titlebar != null) frame.titlebar.*.window else c.None,
+        .above = if (common.hasTitlebar(window) and frame.titlebar != null) frame.titlebar.*.window else c.None,
         .override_redirect = c.False,
     };
     _ = c.XSendEvent(c.dpy, window.client_win, c.False, c.StructureNotifyMask, &event);
@@ -341,11 +341,11 @@ export fn wWindowSetShape(window: *const Window) void {
     const core: *const c.WCoreWindow = frame.core;
     var bars: [2]c.XRectangle = undefined;
     var count: usize = 0;
-    if (hasTitlebar(window)) {
+    if (common.hasTitlebar(window)) {
         bars[count] = bar(core, -1, frame.top_width);
         count += 1;
     }
-    if (hasResizebar(window)) {
+    if (common.hasResizebar(window)) {
         bars[count] = bar(core, core.height - frame.bottom_width, frame.bottom_width);
         count += 1;
     }
@@ -373,12 +373,4 @@ export fn wWindowClearShape(window: *const Window) void {
     const frame: *const c.WFrameWindow = window.frame;
     c.XShapeCombineMask(c.dpy, frame.core.*.window, c.ShapeBounding, 0, frame.top_width, c.None, c.ShapeSet);
     _ = c.XFlush(c.dpy);
-}
-
-fn hasTitlebar(window: *const Window) bool {
-    return !(common.hasAttribute(window, "no_titlebar") or window.flags.fullscreen);
-}
-
-fn hasResizebar(window: *const Window) bool {
-    return !(common.hasAttribute(window, "no_resizebar") or window.flags.fullscreen);
 }
