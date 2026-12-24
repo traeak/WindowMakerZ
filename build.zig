@@ -504,7 +504,6 @@ const utility_names = blk: {
 
 const wmaker_sources = [_][]const u8{
     "actions.c",
-    "appicon.c",
     "client.c",
     "defaults.c",
     "dock.c",

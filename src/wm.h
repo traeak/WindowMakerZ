@@ -59,6 +59,7 @@
 #include "main.h"
 #include "shutdown.h"
 #include "stacking.h"
+#include "superfluous.h"
 #include "switchpanel.h"
 #include "cycling.h"
 #include "eventqueue.h"
