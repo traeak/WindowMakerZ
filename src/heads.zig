@@ -72,12 +72,12 @@ pub fn next(heads: []const c.WMRect, current: usize, from: Rect, direction: Dire
 
 /// Null if it is not in that direction.
 fn distanceTo(from: Rect, to: Rect, direction: Direction) ?i64 {
-    // TODO: the second part should be how far they are shifted, which is the difference
+    // The second part is how far they are shifted
     return switch (direction) {
-        .left => if (to.x < from.x) gap(to.x + to.w, from.x) + gap(to.y, -from.y) else null,
-        .right => if (to.x > from.x) gap(from.x + from.w, to.x) + gap(to.y, -from.y) else null,
-        .up => if (to.y < from.y) gap(to.y + to.h, from.y) + gap(to.x, -from.x) else null,
-        .down => if (to.y > from.y) gap(from.y + from.h, to.y) + gap(to.x, -from.x) else null,
+        .left => if (to.x < from.x) gap(to.x + to.w, from.x) + gap(to.y, from.y) else null,
+        .right => if (to.x > from.x) gap(from.x + from.w, to.x) + gap(to.y, from.y) else null,
+        .up => if (to.y < from.y) gap(to.y + to.h, from.y) + gap(to.x, from.x) else null,
+        .down => if (to.y > from.y) gap(from.y + from.h, to.y) + gap(to.x, from.x) else null,
     };
 }
 
@@ -122,6 +122,15 @@ test "next" {
     try std.testing.expectEqual(0, testNext(&heads, 1, .left));
     try std.testing.expectEqual(null, testNext(&heads, 0, .left));
     try std.testing.expectEqual(null, testNext(&heads, 0, .down));
+}
+
+test "next in a square" {
+    const heads = [_]c.WMRect{ testHead(0, 0, 100, 100), testHead(100, 0, 100, 100), testHead(0, 100, 100, 100), testHead(100, 100, 100, 100) };
+    try std.testing.expectEqual(1, testNext(&heads, 0, .right));
+    try std.testing.expectEqual(3, testNext(&heads, 2, .right));
+    try std.testing.expectEqual(2, testNext(&heads, 3, .left));
+    try std.testing.expectEqual(1, testNext(&heads, 3, .up));
+    try std.testing.expectEqual(3, testNext(&heads, 1, .down));
 }
 
 test "around" {
