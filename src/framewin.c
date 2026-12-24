@@ -207,9 +207,8 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 				if (wPreferences.new_style == TS_NEW) {
 					fwin->left_button = wCoreCreate(fwin->core, 0, 0, bsize, bsize);
 
-					if (width < theight * 4)
-						fwin->flags.lbutton_dont_fit = 1;
-					else
+					fwin->flags.lbutton_dont_fit = width < theight * 4;
+					if (!fwin->flags.lbutton_dont_fit && !fwin->flags.hide_left_button)
 						wCoreMapRaised(fwin->left_button);
 
 				} else if (wPreferences.new_style == TS_OLD) {
@@ -217,9 +216,8 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 					    wCoreCreate(fwin->titlebar, 3, (theight - bsize) / 2, bsize, bsize);
 
 
-					if (width < theight * 3)
-						fwin->flags.lbutton_dont_fit = 1;
-					else
+					fwin->flags.lbutton_dont_fit = width < theight * 3;
+					if (!fwin->flags.lbutton_dont_fit && !fwin->flags.hide_left_button)
 						wCoreMapRaised(fwin->left_button);
 
 				} else {
@@ -228,9 +226,8 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 								    bsize, bsize);
 
 
-					if (width < theight * 3)
-						fwin->flags.lbutton_dont_fit = 1;
-					else
+					fwin->flags.lbutton_dont_fit = width < theight * 3;
+					if (!fwin->flags.lbutton_dont_fit && !fwin->flags.hide_left_button)
 						wCoreMapRaised(fwin->left_button);
 
 				}
@@ -241,9 +238,8 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 				if (wPreferences.new_style == TS_NEW) {
 					fwin->language_button = wCoreCreate(fwin->core, bsize, 0, bsize, bsize);
 
-					if (width < theight * 4)
-						fwin->flags.languagebutton_dont_fit = 1;
-					else
+					fwin->flags.languagebutton_dont_fit = width < theight * 4;
+					if (!fwin->flags.languagebutton_dont_fit && !fwin->flags.hide_language_button)
 						wCoreMapRaised(fwin->language_button);
 				} else {
 					fwin->language_button =
@@ -251,9 +247,8 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 							bsize, bsize);
 
 
-					if (width < theight * 3)
-						fwin->flags.languagebutton_dont_fit = 1;
-					else
+					fwin->flags.languagebutton_dont_fit = width < theight * 3;
+					if (!fwin->flags.languagebutton_dont_fit && !fwin->flags.hide_language_button)
 						wCoreMapRaised(fwin->language_button);
 				}
 			}
@@ -274,9 +269,8 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 							(theight-bsize)/2, bsize, bsize);
 				}
 
-				if (width < theight * 2)
-					fwin->flags.rbutton_dont_fit = 1;
-				else
+				fwin->flags.rbutton_dont_fit = width < theight * 2;
+				if (!fwin->flags.rbutton_dont_fit && !fwin->flags.hide_right_button)
 					wCoreMapRaised(fwin->right_button);
 			}
 
