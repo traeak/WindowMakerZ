@@ -762,8 +762,8 @@ void set_icon_image_from_database(WIcon *icon, const char *wm_instance, const ch
 
 	file = get_icon_filename(wm_instance, wm_class, command, False);
 	if (file) {
-		icon->file = wstrdup(file);
+		unset_icon_image(icon);
+		icon->file = file;
 		icon->file_image = get_rimage_from_file(icon->core->screen_ptr, icon->file, wPreferences.icon_size);
-		wfree(file);
 	}
 }
