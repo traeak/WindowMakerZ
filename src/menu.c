@@ -1209,6 +1209,11 @@ static void dragScrollMenuCallback(void *data)
 	int x, y;
 	int newSelectedEntry;
 
+	/* The pointer can come back while the menu still scrolls */
+	if (menu->timer)
+		WMDeleteTimerHandler(menu->timer);
+	menu->timer = NULL;
+
 	getScrollAmount(menu, &hamount, &vamount);
 
 	if (hamount != 0 || vamount != 0) {
