@@ -378,6 +378,7 @@ export fn wWorkspaceMenuUpdate(screen: *c.WScreen, maybe: ?*c.WMenu) void {
     }
     for (0..all(screen).len) |i| {
         const entry = entryFor(menu, i);
+        if (entry.rtext) |old| c.wfree(old);
         // The keys are for the ten workspaces around the current one
         entry.rtext = if (i / 10 == @divTrunc(current, 10)) c.GetShortcutKey(c.wKeyBindings[c.WKBD_WORKSPACE1 + i % 10]) else null;
         entry.flags.indicator_on = i == current;
