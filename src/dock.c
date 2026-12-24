@@ -2263,6 +2263,7 @@ Bool wDockMoveIconBetweenDocks(WDock *src, WDock *dest, WAppIcon *icon, int x, i
 
 void wDockDetach(WDock *dock, WAppIcon *icon)
 {
+	WApplication *wapp;
 	int index;
 
 	/* make the settings panel be closed */
@@ -2316,7 +2317,11 @@ void wDockDetach(WDock *dock, WAppIcon *icon)
 	/* if the dock is not attached to an application or
 	 * the application did not set the appropriate hints yet,
 	 * destroy the icon */
-	if (!icon->running || !wApplicationOf(icon->main_window)) {
+	wapp = wApplicationOf(icon->main_window);
+	if (!icon->running || !wapp) {
+		/* One that should not have an icon runs without the dock knowing */
+		if (wapp && wapp->app_icon == icon)
+			wapp->app_icon = NULL;
 		wAppIconDestroy(icon);
 	} else {
 		icon->icon->core->descriptor.handle_mousedown = appIconMouseDown;
