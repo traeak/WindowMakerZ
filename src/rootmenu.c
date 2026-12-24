@@ -682,6 +682,8 @@ static void constructMenu(WMenu * menu, WMenuEntry * entry)
 				}
 
 				tmp = wexpandpath(path[i]);
+				if (!tmp)
+					tmp = wstrdup(path[i]);
 
 				wfree(path[i]);
 				lpath = getLocalizedMenuFile(tmp);
@@ -1489,6 +1491,8 @@ WMenu *configureMenu(WScreen *scr, WMPropList *definition)
 		/* menu definition is a string. Probably a path, so parse the file */
 
 		tmp = wexpandpath(WMGetFromPLString(definition));
+		if (!tmp)
+			tmp = wstrdup(WMGetFromPLString(definition));
 
 		path = getLocalizedMenuFile(tmp);
 
