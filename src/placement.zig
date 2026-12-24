@@ -164,8 +164,7 @@ fn automatic(window: *const c.WWindow, area: Area, start: Point, size: Size, oth
     if (freespace.center(area, withFrame(window, size))) |place| {
         if (freespace.isFree(.{ .x = place.x, .y = place.y, .w = size.w, .h = size.h }, others.all.items)) return place;
     }
-    // TODO: this is the size of the area, and not where it ends
-    const rest: Area = .{ .x1 = start.x, .y1 = start.y, .x2 = area.x2 - area.x1, .y2 = area.y2 - area.y1 };
+    const rest: Area = .{ .x1 = start.x, .y1 = start.y, .x2 = area.x2, .y2 = area.y2 };
     return freespace.firstFree(rest, size, others.all.items) orelse freespace.firstFree(rest, size, others.normal.items);
 }
 
