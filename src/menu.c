@@ -73,6 +73,9 @@ static void menuMouseDown(WObjDescriptor * desc, WEvent * event);
 static void menuTitleDoubleClick(WCoreWindow * sender, void *data, WEvent * event);
 static void menuTitleMouseDown(WCoreWindow * sender, void *data, WEvent * event);
 static void menuCloseClick(WCoreWindow * sender, void *data, WEvent * event);
+static void enterLoop(void);
+static void leaveLoop(void);
+static int keyboardMenu(WMenu *menu);
 static int saveMenuRecurs(WMPropList * menus, WScreen * scr, WMenu * menu);
 static int restoreMenuRecurs(WScreen *scr, WMPropList *menus, WMenu *menu, const char *path);
 static void selectEntry(WMenu * menu, int entry_no);
@@ -393,7 +396,7 @@ void wMenuRemoveItem(WMenu * menu, int index)
 	forgetEntry(menu->brother, index);
 }
 
-void wMenuDestroy(WMenu * menu, int recurse)
+static void freeMenu(WMenu *menu, int recurse)
 {
 	int i;
 
@@ -444,9 +447,9 @@ void wMenuDestroy(WMenu * menu, int recurse)
 			for (i = 0; i < menu->cascade_no; i++) {
 				if (menu->cascades[i]) {
 					if (menu->cascades[i]->flags.brother)
-						wMenuDestroy(menu->cascades[i]->brother, recurse);
+						freeMenu(menu->cascades[i]->brother, recurse);
 					else
-						wMenuDestroy(menu->cascades[i], recurse);
+						freeMenu(menu->cascades[i], recurse);
 				}
 			}
 		}
@@ -466,9 +469,67 @@ void wMenuDestroy(WMenu * menu, int recurse)
 
 	/* destroy copy of this menu */
 	if (!menu->flags.brother && menu->brother)
-		wMenuDestroy(menu->brother, False);
+		freeMenu(menu->brother, False);
 
 	wfree(menu);
+}
+
+/* Loops of menus that wait for the user. They may call each other. */
+static int loops = 0;
+
+/* Menus that were destroyed in the meantime. The loops may still use them. */
+static WMArray *destroyed = NULL;
+
+static void enterLoop(void)
+{
+	loops++;
+}
+
+static void leaveLoop(void)
+{
+	if (--loops > 0 || !destroyed)
+		return;
+
+	while (WMGetArrayItemCount(destroyed) > 0)
+		freeMenu(WMPopFromArray(destroyed), True);
+}
+
+/* The user and everybody else sees a menu that does not exist anymore */
+static void takeAway(WMenu *menu)
+{
+	int i;
+
+	WMRemoveNotificationObserver(menu);
+
+	if (menu->on_destroy) {
+		(*menu->on_destroy) (menu);
+		menu->on_destroy = NULL;
+	}
+
+	if (menu->flags.mapped)
+		wMenuUnmap(menu);
+
+	if (menu->flags.brother)
+		return;
+
+	takeAway(menu->brother);
+	for (i = 0; i < menu->cascade_no; i++) {
+		if (menu->cascades[i])
+			takeAway(menu->cascades[i]->flags.brother ? menu->cascades[i]->brother : menu->cascades[i]);
+	}
+}
+
+void wMenuDestroy(WMenu *menu, int recurse)
+{
+	if (loops == 0) {
+		freeMenu(menu, recurse);
+		return;
+	}
+
+	takeAway(menu);
+	if (!destroyed)
+		destroyed = WMCreateArray(4);
+	WMAddToArray(destroyed, menu);
 }
 
 static void move_menus(WMenu * menu, int x, int y)
@@ -542,7 +603,7 @@ static int check_key(WMenu * menu, WEvent * event)
 	return -1;
 }
 
-static int keyboardMenu(WMenu * menu)
+static int followKeyboard(WMenu * menu)
 {
 	WEvent event;
 	KeySym ksym = NoSymbol;
@@ -739,6 +800,17 @@ static int keyboardMenu(WMenu * menu)
 	/* returns True if returning from a submenu to a parent menu,
 	 * False if exiting from menu */
 	return False;
+}
+
+static int keyboardMenu(WMenu * menu)
+{
+	int result;
+
+	enterLoop();
+	result = followKeyboard(menu);
+	leaveLoop();
+
+	return result;
 }
 
 void wMenuMapAt(WMenu * menu, int x, int y, int keyboard)
@@ -1228,7 +1300,7 @@ static void callback_leaving(void *user_param)
 	wfree(dl);
 }
 
-void wMenuScroll(WMenu *menu)
+static void scrollMenu(WMenu *menu)
 {
 	WMenu *smenu;
 	WMenu *omenu = parentMenu(menu);
@@ -1345,6 +1417,13 @@ void wMenuScroll(WMenu *menu)
 	}
 }
 
+void wMenuScroll(WMenu *menu)
+{
+	enterLoop();
+	scrollMenu(menu);
+	leaveLoop();
+}
+
 typedef struct {
 	int *delayed_select;
 	WMenu *menu;
@@ -1368,7 +1447,7 @@ static void delaySelection(void *data)
 		*(d->delayed_select) = 0;
 }
 
-static void menuMouseDown(WObjDescriptor * desc, WEvent * event)
+static void followPointer(WObjDescriptor * desc, WEvent * event)
 {
 	WWindow *wwin;
 	WMenu *menu = desc->parent;
@@ -1702,6 +1781,13 @@ static void menuMouseDown(WObjDescriptor * desc, WEvent * event)
 	((WMenu *) desc->parent)->flags.inside_handler = 0;
 }
 
+static void menuMouseDown(WObjDescriptor * desc, WEvent * event)
+{
+	enterLoop();
+	followPointer(desc, event);
+	leaveLoop();
+}
+
 void wMenuMove(WMenu * menu, int x, int y, int submenus)
 {
 	WMenu *submenu;
@@ -1787,7 +1873,7 @@ static void menuTitleDoubleClick(WCoreWindow * sender, void *data, WEvent * even
 	}
 }
 
-static void menuTitleMouseDown(WCoreWindow * sender, void *data, WEvent * event)
+static void dragMenu(WCoreWindow * sender, void *data, WEvent * event)
 {
 	WMenu *menu = data;
 	WMenu *tmp;
@@ -1884,6 +1970,13 @@ static void menuTitleMouseDown(WCoreWindow * sender, void *data, WEvent * event)
 			break;
 		}
 	}
+}
+
+static void menuTitleMouseDown(WCoreWindow * sender, void *data, WEvent * event)
+{
+	enterLoop();
+	dragMenu(sender, data, event);
+	leaveLoop();
 }
 
 /*
