@@ -134,10 +134,15 @@ static WUserMenuData *convertShortcuts(WScreen *scr, WMPropList *shortcut)
 
 	for (i = 0, j = 0; i < keycount; i++) {
 		data->key[j].modifier = 0;
-		if (WMIsPLArray(shortcut))
-			wstrlcpy(buf, WMGetFromPLString(WMGetFromPLArray(shortcut, i)), MAX_SHORTCUT_LENGTH);
-		else
+		if (WMIsPLArray(shortcut)) {
+			WMPropList *item = WMGetFromPLArray(shortcut, i);
+
+			if (!WMIsPLString(item))
+				continue;
+			wstrlcpy(buf, WMGetFromPLString(item), MAX_SHORTCUT_LENGTH);
+		} else {
 			wstrlcpy(buf, WMGetFromPLString(shortcut), MAX_SHORTCUT_LENGTH);
+		}
 
 		b = (char *) buf;
 
@@ -206,9 +211,9 @@ static WMenu *configureUserMenu(WScreen *scr, WMPropList *plum)
 			WMenuEntry *mentry = NULL;
 
 			submenu = configureUserMenu(scr, elem);
-			if (submenu)
-				mentry = wMenuAddCallback(menu, submenu->frame->title, NULL, NULL);
-
+			if (!submenu)
+				continue;
+			mentry = wMenuAddCallback(menu, submenu->frame->title, NULL, NULL);
 			wMenuEntrySetCascade(menu, mentry, submenu);
 		} else {
 			int idx = 0;
@@ -221,6 +226,9 @@ static WMenu *configureUserMenu(WScreen *scr, WMPropList *plum)
 
 			if (!title || !command)
 				return menu;
+
+			if (!WMIsPLString(title) || !WMIsPLString(command))
+				continue;
 
 			if (!strcmp("SHORTCUT", WMGetFromPLString(command))) {
 				WMenuEntry *entry;
@@ -274,7 +282,7 @@ void wUserMenuRefreshInstances(WMenu *menu, WWindow *wwin)
 			menu->entries[i]->flags.enabled = 0;
 			for (j = 0; j < count; j++) {
 				ins = WMGetFromPLArray(menu->entries[i]->instances, j);
-				if (!strcmp(wwin->wm_instance, WMGetFromPLString(ins))) {
+				if (WMIsPLString(ins) && !strcmp(wwin->wm_instance, WMGetFromPLString(ins))) {
 					menu->entries[i]->flags.enabled = 1;
 					break;
 				}
