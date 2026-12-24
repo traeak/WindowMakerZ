@@ -64,7 +64,7 @@ export fn wWorkspaceNew(screen: *c.WScreen) c_int {
     const workspace = gpa.create(c.WWorkspace) catch common.oom();
     workspace.* = .{
         .name = defaultName(number).ptr,
-        .clip = if (hasClips()) c.wDockCreate(screen, c.WM_CLIP, null) else null,
+        .clip = if (hasClips()) newClip(screen) else null,
         .map = null,
     };
     const size = @as(usize, @intCast(screen.workspace_count)) * @sizeOf(*c.WWorkspace);
@@ -77,6 +77,14 @@ export fn wWorkspaceNew(screen: *c.WScreen) c_int {
     c.WMPostNotificationName(c.WMNWorkspaceCreated, screen, asData(number));
     c.wSendRequests();
     return number;
+}
+
+/// All clips share an icon. It stays with the one that is shown.
+fn newClip(screen: *c.WScreen) *c.WDock {
+    const shown = if (screen.clip_icon) |icon| icon.*.dock else null;
+    const clip = c.wDockCreate(screen, c.WM_CLIP, null);
+    if (shown) |dock| screen.clip_icon.*.dock = dock;
+    return clip;
 }
 
 /// Only for the last one: the windows on the others would get another workspace. Fails if
