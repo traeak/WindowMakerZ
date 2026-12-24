@@ -20,6 +20,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const c = common.c;
 const gpa = common.gpa;
+const tr = common.tr;
 
 const Key = struct {
     code: c.KeyCode,
@@ -59,10 +60,7 @@ const Command = struct {
                 if (Key.parse(text)) |key| keys.append(gpa, key) catch common.oom();
             }
         } else return null;
-        if (keys.items.len == 0) {
-            _ = c.puts("fatal j");
-            return null;
-        }
+        if (keys.items.len == 0) return null;
         const command = gpa.create(Command) catch common.oom();
         command.* = .{ .screen = screen, .keys = keys.toOwnedSlice(gpa) catch common.oom() };
         return command;
@@ -89,22 +87,29 @@ fn createMenu(screen: *c.WScreen, description: ?*c.WMPropList) ?*c.WMenu {
     const title = textOf(c.WMGetFromPLArray(description orelse return null, 0)) orelse return null;
     const menu: *c.WMenu = c.wMenuCreateForApp(screen, title, c.True) orelse return null;
 
-    var shortcut: ?*c.WMPropList = null;
     for (1..@intCast(c.WMGetPropListItemCount(description))) |i| {
-        const item = c.WMGetFromPLArray(description, @intCast(i));
+        const number: c_int = @intCast(i);
+        const item = c.WMGetFromPLArray(description, number);
         const second = c.WMGetFromPLArray(item, 1);
         if (c.WMIsPLArray(second) != 0) {
-            const submenu = createMenu(screen, item) orelse continue;
+            const submenu = createMenu(screen, item) orelse {
+                common.warning(@src(), tr("menu \"%s\" of the user: the submenu in entry %d has no title"), .{ title, number });
+                continue;
+            };
             c.wMenuEntrySetCascade(menu, c.wMenuInsertCallback(menu, -1, submenu.frame.*.title, null, null), submenu);
             continue;
         }
-        if (c.WMGetFromPLArray(item, 2)) |third| shortcut = third;
-        if (second == null) return menu;
-
-        const text = textOf(c.WMGetFromPLArray(item, 0)) orelse continue;
-        const kind = textOf(second) orelse continue;
-        if (!std.mem.eql(u8, std.mem.span(kind), "SHORTCUT")) continue;
-        const command = Command.create(screen, shortcut) orelse continue;
+        const text = textOf(c.WMGetFromPLArray(item, 0));
+        const kind = textOf(second);
+        if (text == null or kind == null or !std.mem.eql(u8, std.mem.span(kind.?), "SHORTCUT")) {
+            common.warning(@src(), tr("menu \"%s\" of the user: entry %d is not a title and SHORTCUT"), .{ title, number });
+            continue;
+        }
+        const shortcut = c.WMGetFromPLArray(item, 2);
+        const command = Command.create(screen, shortcut) orelse {
+            common.warning(@src(), tr("menu \"%s\" of the user: entry %d has no key that is known"), .{ title, number });
+            continue;
+        };
 
         const entry: *c.WMenuEntry = c.wMenuInsertCallback(menu, -1, text, Command.chosen, command);
         entry.free_cdata = Command.destroy;
