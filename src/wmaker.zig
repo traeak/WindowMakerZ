@@ -17,6 +17,7 @@ comptime {
     _ = @import("framepaint.zig");
     _ = @import("framewin.zig");
     _ = @import("geometryview.zig");
+    _ = @import("icon.zig");
     _ = @import("iconchooser.zig");
     _ = @import("inspector.zig");
     _ = @import("iconpaint.zig");

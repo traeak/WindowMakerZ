@@ -1,0 +1,392 @@
+//! The icons of windows and applications, also those in the dock: where their image
+//! comes from, and what the mouse does on a miniwindow. What they look like is in
+//! iconpaint.zig.
+
+const std = @import("std");
+const common = @import("common.zig");
+const c = common.c;
+const gpa = common.gpa;
+
+const Icon = c.WIcon;
+const Image = c.RImage;
+const Window = c.WWindow;
+
+/// Between the image and the edge.
+const image_border = 3;
+
+export fn icon_create_for_wwindow(window: *Window) *Icon {
+    const icon = create(window.screen_ptr, window.icon_x, window.icon_y);
+    icon.owner = window;
+    if (window.wm_hints != null and window.wm_hints.*.flags & c.IconWindowHint != 0) {
+        // The icon of the application may already have that window
+        const application: ?*c.WApplication = if (window.client_win == window.main_window) c.wApplicationOf(window.client_win) else null;
+        if (application == null or application.?.app_icon == null) icon.icon_win = window.wm_hints.*.icon_window;
+    }
+    icon.show_title = !@hasDecl(c, "NO_MINIWINDOW_TITLES");
+    wIconChangeTitle(icon, window);
+    icon.tile_type = c.TILE_NORMAL;
+    set_icon_image_from_database(icon, window.wm_instance, window.wm_class, null);
+    finish(icon);
+    return icon;
+}
+
+export fn icon_create_for_dock(
+    screen: *c.WScreen,
+    command: [*c]const u8,
+    instance: [*c]const u8,
+    class: [*c]const u8,
+    tile: c_int,
+) *Icon {
+    const icon = create(screen, 0, 0);
+    icon.tile_type = @intCast(tile);
+    set_icon_image_from_database(icon, instance, class, command);
+    finish(icon);
+    return icon;
+}
+
+fn create(screen: *c.WScreen, x: c_int, y: c_int) *Icon {
+    const size = c.wPreferences.icon_size;
+    const core: *c.WCoreWindow = c.wCoreCreateTopLevel(screen, x, y, size, size, 0, null);
+    const icon = gpa.create(Icon) catch common.oom();
+    icon.* = std.mem.zeroInit(Icon, .{ .core = core });
+
+    // The icon of an application changes these
+    core.descriptor.handle_mousedown = pressed;
+    core.descriptor.handle_expose = exposed;
+    core.descriptor.parent_type = c.WCLASS_MINIWINDOW;
+    core.descriptor.parent = icon;
+
+    const stacking = gpa.create(c.WStacking) catch common.oom();
+    stacking.* = std.mem.zeroInit(c.WStacking, .{ .window_level = c.NORMAL_ICON_LEVEL });
+    core.stacking = stacking;
+    return icon;
+}
+
+fn finish(icon: *Icon) void {
+    wIconUpdate(icon);
+    c.WMAddNotificationObserver(settingsChanged, icon, c.WNIconAppearanceSettingsChanged, icon);
+    c.WMAddNotificationObserver(settingsChanged, icon, c.WNIconTileSettingsChanged, icon);
+}
+
+fn settingsChanged(icon: ?*anyopaque, _: ?*c.WMNotification) callconv(.c) void {
+    c.wIconPaint(@ptrCast(@alignCast(icon)));
+}
+
+export fn wIconDestroy(icon: *Icon) void {
+    c.WMRemoveNotificationObserver(icon);
+    if (icon.handlerID != null) c.WMDeleteTimerHandler(icon.handlerID);
+    if (icon.icon_win != c.None) {
+        const owner: ?*const Window = icon.owner;
+        c.wIconReturnWindow(icon, if (owner) |window| window.icon_x else 0, if (owner) |window| window.icon_y else 0);
+    }
+    if (icon.icon_name != null) c.wfree(icon.icon_name);
+    if (icon.mini_preview != null) c.RReleaseImage(icon.mini_preview);
+    forgetImage(icon);
+    c.wCoreDestroy(icon.core);
+    gpa.destroy(icon);
+}
+
+/// The name for the icon, or that of the window if there is none.
+export fn wIconChangeTitle(changed: ?*Icon, owner: ?*Window) void {
+    const icon = changed orelse return;
+    const window = (owner orelse return).client_win;
+    if (icon.icon_name != null) c.wfree(icon.icon_name);
+
+    icon.icon_name = c.wNETWMGetIconName(window);
+    if (icon.icon_name != null and icon.icon_name[0] == 0) {
+        c.wfree(icon.icon_name);
+        icon.icon_name = null;
+    }
+    if (icon.icon_name == null) icon.icon_name = c.wGetIconName(window);
+    if (icon.icon_name == null) icon.icon_name = c.wNETWMGetWindowName(window);
+    if (icon.icon_name == null) icon.icon_name = c.wGetName(window);
+}
+
+/// Makes it smaller if it does not fit. Takes the image and returns the one to use.
+export fn wIconValidateIconSize(original: ?*Image, max_size: c_int) ?*Image {
+    const image = original orelse return null;
+    // The size can come from the settings
+    const limit = max_size +% image_border;
+    if (image.width <= limit and image.height <= limit) return image;
+
+    const size = max_size -% image_border;
+    var width = size;
+    var height = size;
+    if (image.width > image.height)
+        height = scaled(image.height, size, image.width)
+    else
+        width = scaled(image.width, size, image.height);
+    defer c.RReleaseImage(image);
+    return c.RScaleImage(image, @bitCast(width), @bitCast(height));
+}
+
+fn scaled(length: c_int, size: c_int, longest: c_int) c_int {
+    return @max(1, @divTrunc(length *% size, longest));
+}
+
+/// Returns 0 if there is no such image.
+export fn wIconChangeImageFile(icon: *Icon, file: [*c]const u8) c_int {
+    if (file == null) return 1;
+    const path = c.FindImage(c.wPreferences.icon_path, file);
+    if (path == null) return 0;
+    const image = c.get_rimage_from_file(icon.core.*.screen_ptr, path, c.wPreferences.icon_size);
+    if (image == null) {
+        c.wfree(path);
+        return 0;
+    }
+    set_icon_image_from_image(icon, image);
+    icon.file = path;
+    c.wIconPaint(icon);
+    return 1;
+}
+
+/// Free it.
+export fn get_name_for_instance_class(instance: ?[*:0]const u8, class: ?[*:0]const u8) ?[*:0]u8 {
+    if (instance == null or class == null) return c.wstrdup(instance orelse class orelse return null);
+    return (std.fmt.allocPrintSentinel(gpa, "{s}.{s}", .{ instance.?, class.? }, 0) catch common.oom()).ptr;
+}
+
+/// The directory for the icons that programs supply, with a slash at the end. It
+/// is created if there is none. Null if that is not possible.
+fn cachePath() ?[:0]u8 {
+    const path = std.fmt.allocPrintSentinel(gpa, "{s}/CachedPixmaps/", .{c.wuserstatepath()}, 0) catch common.oom();
+    if (exists(path) or c.wmkdirhier(path) == 1) return path;
+    gpa.free(path);
+    return null;
+}
+
+fn exists(path: [:0]const u8) bool {
+    return std.c.access(path, std.c.F_OK) == 0;
+}
+
+/// Saves the icon that the program supplies, if that did not happen before.
+/// Returns the name of the file, without the directory, or null if there is no
+/// such icon or if it fails. Free it.
+export fn wIconStore(icon: *Icon) ?[*:0]u8 {
+    const window: *Window = icon.owner orelse return null;
+    const directory = cachePath() orelse return null;
+    defer gpa.free(directory);
+    const program = get_name_for_instance_class(window.wm_instance, window.wm_class) orelse return null;
+    defer c.wfree(program);
+
+    const name = std.fmt.allocPrintSentinel(gpa, "{s}.xpm", .{program}, 0) catch common.oom();
+    // The program chooses the name. It must not lead to another directory
+    std.mem.replaceScalar(u8, name, '/', '_');
+    const path = std.mem.concatWithSentinel(gpa, u8, &.{ directory, name }, 0) catch common.oom();
+    defer gpa.free(path);
+    if (exists(path) or save(icon, window, path)) return name.ptr;
+    gpa.free(name);
+    return null;
+}
+
+fn save(icon: *Icon, window: *Window, path: [:0]const u8) bool {
+    const image: *Image = (if (window.net_icon_image != null)
+        c.RRetainImage(window.net_icon_image)
+    else
+        imageFromHints(icon, window)) orelse return false;
+    defer c.RReleaseImage(image);
+    return c.RSaveImage(image, path, "XPM") != 0;
+}
+
+/// Only if it is one of those that wIconStore() saved.
+export fn remove_cache_icon(file: ?[*:0]const u8) void {
+    const path = file orelse return;
+    const directory = cachePath() orelse return;
+    defer gpa.free(directory);
+    if (std.mem.startsWith(u8, std.mem.span(path), directory)) _ = std.c.unlink(path);
+}
+
+export fn wIconSetHighlited(icon: *Icon, flag: c.Bool) void {
+    const highlighted = flag != 0;
+    if (icon.highlighted == highlighted) return;
+    icon.highlighted = highlighted;
+    c.wIconPaint(icon);
+}
+
+/// Selects it, or not any more if it was.
+export fn wIconSelect(icon: *Icon) void {
+    icon.selected = !icon.selected;
+    if (icon.selected) {
+        icon.step = 0;
+        if (c.wPreferences.dont_blink == 0) blinkLater(icon);
+    } else if (icon.handlerID != null) {
+        c.WMDeleteTimerHandler(icon.handlerID);
+        icon.handlerID = null;
+    }
+    c.wIconPaint(icon);
+}
+
+fn blinkLater(icon: *Icon) void {
+    icon.handlerID = c.WMAddTimerHandler(c.COLOR_CYCLE_DELAY, blink, icon);
+}
+
+fn blink(data: ?*anyopaque) callconv(.c) void {
+    const icon: *Icon = @ptrCast(@alignCast(data));
+    icon.step = (icon.step -% 1) & 7; // The dashes repeat after 8 pixels
+    c.wIconPaint(icon);
+    blinkLater(icon);
+}
+
+fn forgetImage(icon: *Icon) void {
+    if (icon.file != null) c.wfree(icon.file);
+    icon.file = null;
+    if (icon.file_image != null) c.RReleaseImage(icon.file_image);
+    icon.file_image = null;
+}
+
+/// Takes the image.
+export fn set_icon_image_from_image(changed: ?*Icon, image: ?*Image) void {
+    const icon = changed orelse return;
+    forgetImage(icon);
+    icon.file_image = image;
+}
+
+/// What the user wants for this program. Without that the image stays.
+export fn set_icon_image_from_database(icon: *Icon, instance: [*c]const u8, class: [*c]const u8, command: [*c]const u8) void {
+    const file = c.get_icon_filename(instance, class, command, c.False);
+    if (file == null) return;
+    forgetImage(icon);
+    icon.file = file;
+    icon.file_image = c.get_rimage_from_file(icon.core.*.screen_ptr, file, c.wPreferences.icon_size);
+}
+
+/// Does not take the image.
+export fn set_icon_minipreview(icon: *Icon, image: *Image) void {
+    const size: c_uint = @bitCast(c.wPreferences.minipreview_size -% 2 * c.MINIPREVIEW_BORDER);
+    const preview = c.RSmoothScaleImage(image, size, size);
+    if (preview == null) return;
+    if (icon.mini_preview != null) c.RReleaseImage(icon.mini_preview);
+    icon.mini_preview = preview;
+}
+
+/// After something changed that the image depends on.
+export fn wIconUpdate(icon: *Icon) void {
+    const owner: ?*Window = icon.owner;
+    if (owner != null and common.hasAttribute(owner.?, "always_user_icon")) {
+        useOwnImage(icon);
+    } else if (icon.icon_win != c.None) {
+        set_icon_image_from_image(icon, c.get_window_image_from_x11(icon.icon_win));
+    } else if (owner != null and owner.?.net_icon_image != null) {
+        forgetImage(icon);
+        icon.file_image = c.RRetainImage(owner.?.net_icon_image);
+    } else {
+        if (owner != null and owner.?.wm_hints != null and owner.?.wm_hints.*.flags & c.IconPixmapHint != 0) {
+            forgetImage(icon);
+            icon.file_image = get_rimage_icon_from_wm_hints(icon);
+        }
+        useOwnImage(icon);
+    }
+
+    if (icon.icon_win != c.None) takeWindow(icon);
+    c.wIconPaint(icon);
+}
+
+/// The one it has, or the default one.
+fn useOwnImage(icon: *Icon) void {
+    if (icon.file_image != null) return;
+    const screen: *c.WScreen = icon.core.*.screen_ptr;
+    if (screen.def_icon_rimage == null) screen.def_icon_rimage = c.get_default_image(screen);
+    forgetImage(icon);
+    icon.file_image = c.RRetainImage(screen.def_icon_rimage);
+}
+
+fn takeWindow(icon: *Icon) void {
+    if (c.wIconTakeWindow(icon) == 0)
+        return common.warning(@src(), "Drawable invalid, skip reparenting dock app to icon.", .{});
+    // The program would get the clicks that move the icon
+    if (c.wIconWindowWantsClicks(icon) != 0)
+        c.wGrabButton(icon.core.*.window, c.Button1, @bitCast(c.wPreferences.modifier_mask), c.ButtonPressMask, c.WCUR_ARROW);
+}
+
+/// The caller has to release it.
+export fn get_rimage_icon_from_wm_hints(hinted: ?*Icon) ?*Image {
+    const icon = hinted orelse return null;
+    const window: *Window = icon.owner orelse return null;
+    const hints: *c.XWMHints = window.wm_hints orelse return null;
+    if (hints.icon_pixmap == c.None or c.wWindowExists(hints.icon_pixmap) == 0) {
+        hints.flags &= ~@as(c_long, c.IconPixmapHint);
+        return null;
+    }
+    return wIconValidateIconSize(imageFromHints(icon, window), c.wPreferences.icon_size);
+}
+
+fn imageFromHints(icon: *Icon, window: *Window) ?*Image {
+    const hints: *const c.XWMHints = window.wm_hints orelse return null;
+    if (hints.flags & c.IconPixmapHint == 0 or hints.icon_pixmap == c.None) return null;
+    return c.wGrabAll(icon.core.*.screen_ptr, hints.icon_pixmap, if (hints.flags & c.IconMaskHint != 0) hints.icon_mask else c.None);
+}
+
+fn iconOf(descriptor: [*c]c.WObjDescriptor) *Icon {
+    return @ptrCast(@alignCast(descriptor.*.parent));
+}
+
+fn exposed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) void {
+    if (event.*.count == 0) c.wIconPaint(iconOf(descriptor));
+}
+
+fn pressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) void {
+    const icon = iconOf(descriptor);
+    const core = icon.core;
+    const window: *Window = icon.owner;
+    const button = event.*.button;
+
+    if (c.w_global.program.state == c.WSTATE_MODAL) return;
+    // The wheel
+    if (button > c.Button3) return;
+    if (c.IsDoubleClick(core.*.screen_ptr, event) != 0) return c.wDeiconifyWindow(window);
+
+    if (button == c.Button1) {
+        if (event.*.state & @as(c_uint, @bitCast(c.wPreferences.modifier_mask)) != 0) c.wLowerFrame(core) else c.wRaiseFrame(core);
+        if (event.*.state & c.ShiftMask != 0) {
+            wIconSelect(icon);
+            c.wSelectWindow(window, @intFromBool(!window.flags.selected));
+        }
+    } else if (button == c.Button3) {
+        c.OpenMiniwindowMenu(window, event.*.x_root, event.*.y_root);
+        // The button can stay pressed to choose an entry
+        const menu = &window.screen_ptr.*.window_menu.*.menu.*.descriptor;
+        event.*.send_event = c.True;
+        return menu.handle_mousedown.?(menu, event);
+    }
+
+    const moved = drag(core, window, event);
+    if (c.wPreferences.auto_arrange_icons != 0) c.wArrangeIcons(window.screen_ptr, c.True);
+    if (c.wPreferences.single_click != 0 and !moved) c.wDeiconifyWindow(window);
+}
+
+/// Until the button is released. Returns whether the pointer moved at all, also if
+/// that was not enough to move the icon.
+fn drag(core: *c.WCoreWindow, window: *Window, press: *const c.WEvent) bool {
+    var x = window.icon_x;
+    var y = window.icon_y;
+    var moved = false;
+    var dragged = false;
+    _ = c.wGrabPointer(core.window, c.False, c.DRAG_EVENTS, c.WCUR_NORMAL);
+    while (true) {
+        var event: c.WEvent = undefined;
+        c.wWaitForEvent(c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask |
+            c.ButtonMotionMask | c.ExposureMask, &event);
+        switch (event.type) {
+            c.Expose => c.wHandleEvent(&event),
+            c.MotionNotify => {
+                moved = true;
+                if (!dragged) {
+                    if (@abs(press.x - event.x) < c.MOVE_THRESHOLD and @abs(press.y - event.y) < c.MOVE_THRESHOLD) continue;
+                    c.wChangeGrabCursor(c.WCUR_MOVE);
+                    dragged = true;
+                }
+                x = event.x_root - press.x;
+                y = event.y_root - press.y;
+                c.wCoreMove(core, x, y);
+            },
+            c.ButtonRelease => if (event.button == press.button) break,
+            else => {},
+        }
+    }
+    if (window.icon_x != x or window.icon_y != y) window.flags.icon_moved = true;
+    c.wCoreMove(core, x, y);
+    window.icon_x = x;
+    window.icon_y = y;
+    c.wUngrabPointer();
+    return moved;
+}
