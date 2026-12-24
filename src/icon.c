@@ -682,6 +682,10 @@ static void miniwindowMouseDown(WObjDescriptor *desc, WEvent *event)
 	if (WCHECK_STATE(WSTATE_MODAL))
 		return;
 
+	/* The wheel */
+	if (event->button > Button3)
+		return;
+
 	if (IsDoubleClick(icon->core->screen_ptr, event)) {
 		miniwindowDblClick(desc, event);
 		return;
