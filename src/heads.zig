@@ -26,10 +26,10 @@ pub fn cover(heads: []const c.WMRect, rect: Rect) Cover {
     var total: i64 = 0;
     for (heads, 0..) |head, i| {
         const area = freespace.commonArea(rect, rectOf(head));
+        if (area == 0) continue;
         total += area;
-        if (area <= most) continue;
-        // TODO: this misses those that have less of it than the ones before
         if (result.best != null) result.multiple = true;
+        if (area <= most) continue;
         most = area;
         result.best = i;
     }
@@ -97,6 +97,7 @@ test "cover" {
     const heads = [_]c.WMRect{ testHead(0, 0, 100, 100), testHead(100, 0, 100, 50) };
     try std.testing.expectEqual(Cover{ .best = 0 }, cover(&heads, .{ .x = 10, .y = 10, .w = 20, .h = 20 }));
     try std.testing.expectEqual(Cover{ .best = 1, .multiple = true }, cover(&heads, .{ .x = 90, .y = 10, .w = 40, .h = 20 }));
+    try std.testing.expectEqual(Cover{ .best = 0, .multiple = true }, cover(&heads, .{ .x = 70, .y = 10, .w = 40, .h = 20 }));
     try std.testing.expectEqual(Cover{ .best = 1, .partial = true }, cover(&heads, .{ .x = 150, .y = 40, .w = 20, .h = 20 }));
     try std.testing.expectEqual(Cover{}, cover(&heads, .{ .x = 150, .y = 60, .w = 20, .h = 20 }));
 }
