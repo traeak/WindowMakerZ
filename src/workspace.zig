@@ -43,6 +43,14 @@ fn copy(text: []const u8) [:0]u8 {
     return new;
 }
 
+/// As much of a name as we keep. It does not end in the middle of a character.
+fn fitting(name: []const u8) []const u8 {
+    if (name.len <= longest_name) return name;
+    var end: usize = longest_name;
+    while (end > longest_name - 3 and name[end] & 0xc0 == 0x80) end -= 1;
+    return name[0..end];
+}
+
 fn replaceText(text: *[*c]u8, new: [*:0]const u8) void {
     c.wfree(text.*);
     text.* = c.wstrdup(new);
@@ -155,7 +163,7 @@ export fn wGetWorkspaceNumber(screen: *c.WScreen, text: [*:0]const u8) c_int {
 export fn wWorkspaceRename(screen: *c.WScreen, number: c_int, text: [*:0]const u8) void {
     if (number >= screen.workspace_count) return;
     const trimmed = std.mem.trim(u8, std.mem.span(text), &std.ascii.whitespace);
-    const name = if (trimmed.len > 0) copy(trimmed[0..@min(trimmed.len, longest_name)]) else defaultName(number);
+    const name = if (trimmed.len > 0) copy(fitting(trimmed)) else defaultName(number);
     defer gpa.free(name);
     replaceText(&screen.workspaces[@intCast(number)].*.name, name);
 
@@ -372,9 +380,9 @@ export fn wWorkspaceMenuUpdate(screen: *c.WScreen, maybe: ?*c.WMenu) void {
     shorten(menu, first_in_menu + screen.workspace_count);
     for (all(screen), 0..) |workspace, i| {
         if (first_in_menu + i < menu.entry_no) continue;
-        var title: [longest_name]u8 = undefined;
-        _ = c.wstrlcpy(&title, workspace.*.name, title.len);
-        const entry = c.wMenuInsertCallback(menu, -1, &title, workspaceChosen, @ptrFromInt(i));
+        const title = copy(fitting(std.mem.span(workspace.*.name)));
+        defer gpa.free(title);
+        const entry = c.wMenuInsertCallback(menu, -1, title, workspaceChosen, @ptrFromInt(i));
         entry.*.flags.indicator = true;
         entry.*.flags.editable = true;
     }
