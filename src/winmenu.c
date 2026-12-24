@@ -854,5 +854,7 @@ void DestroyWindowMenu(WScreen *scr)
 		scr->window_menu->entries[MC_SELECT]->text = NULL;
 		wMenuDestroy(scr->window_menu, True);
 		scr->window_menu = NULL;
+		/* It was one of its submenus */
+		scr->workspace_submenu = NULL;
 	}
 }
