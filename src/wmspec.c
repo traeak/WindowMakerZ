@@ -1648,8 +1648,11 @@ Bool wNETWMProcessClientMessage(WEvent *event)
 		if (wwin->frame->workspace == wwin->screen_ptr->current_workspace /* No workspace change */
 		    || event->data.l[0] == 2 /* Requested by pager */
 		    || WFLAGP(wwin, focus_across_wksp) /* Explicitly allowed */) {
-				wNETWMShowingDesktop(wwin->screen_ptr, False);
-				wMakeWindowVisible(wwin);
+				scr = wwin->screen_ptr;
+				wNETWMShowingDesktop(scr, False);
+				/* It handles other events, and this window can go away */
+				if (wWindowIsThere(scr, wwin))
+					wMakeWindowVisible(wwin);
 		}
 		return True;
 
@@ -1670,9 +1673,16 @@ Bool wNETWMProcessClientMessage(WEvent *event)
 		       wAtomName(event->data.l[1]), wAtomName(event->data.l[2]));
 #endif
 
+		/* Shading and miniaturizing handle other events, and this window can go away */
+		scr = wwin->screen_ptr;
 		doStateAtom(wwin, (Atom) event->data.l[1], set, False);
-		if (event->data.l[2])
+		if (!wWindowIsThere(scr, wwin))
+			return True;
+		if (event->data.l[2]) {
 			doStateAtom(wwin, (Atom) event->data.l[2], set, False);
+			if (!wWindowIsThere(scr, wwin))
+				return True;
+		}
 
 		if (wwin->flags.maximized != maximized) {
 			if (!wwin->flags.maximized) {

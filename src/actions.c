@@ -1481,6 +1481,7 @@ static int getAnimationGeometry(WWindow *wwin, int *ix, int *iy, int *iw, int *i
 
 void wIconifyWindow(WWindow *wwin)
 {
+	WScreen *scr = wwin->screen_ptr;
 	int old_x, old_y;
 	unsigned width, height;
 	int present;
@@ -1615,14 +1616,12 @@ void wIconifyWindow(WWindow *wwin)
 			wSetFocusTo(wwin->screen_ptr, NULL);
 		}
 #ifdef USE_ANIMATIONS
-		if (!wwin->screen_ptr->flags.startup) {
+		if (!scr->flags.startup) {
 			/* Catch up with events not processed while animation was running */
-			Window clientwin = wwin->client_win;
-
 			wHandlePendingEvents();
 
 			/* the window can disappear while wHandlePendingEvents() runs */
-			if (!wWindowFor(clientwin))
+			if (!wWindowIsThere(scr, wwin))
 				return;
 		}
 #endif
@@ -1632,7 +1631,7 @@ void wIconifyWindow(WWindow *wwin)
 	 * it seems to me we might break behaviour this way.
 	 */
 	if (wwin->flags.selected && !wPreferences.disable_miniwindows
-	    && !wwin->flags.net_handle_icon)
+	    && !wwin->flags.net_handle_icon && wwin->icon)
 		wIconSelect(wwin->icon);
 
 	WMPostNotificationName(WMNChangedState, wwin, "iconify");
@@ -1643,6 +1642,8 @@ void wIconifyWindow(WWindow *wwin)
 
 void wDeiconifyWindow(WWindow *wwin)
 {
+	WScreen *scr = wwin->screen_ptr;
+
 	/* Let's avoid changing workspace while deiconifying */
 	w_global.ignore_workspace_change = True;
 
@@ -1663,8 +1664,11 @@ void wDeiconifyWindow(WWindow *wwin)
 
 		if (owner && owner->flags.miniaturized) {
 			wDeiconifyWindow(owner);
-			wSetFocusTo(wwin->screen_ptr, wwin);
-			wRaiseFrame(wwin->frame->core);
+			/* it handles other events, and this window can go away */
+			if (wWindowIsThere(scr, wwin)) {
+				wSetFocusTo(scr, wwin);
+				wRaiseFrame(wwin->frame->core);
+			}
 			w_global.ignore_workspace_change = False;
 			return;
 		}
@@ -1727,14 +1731,12 @@ void wDeiconifyWindow(WWindow *wwin)
 		wSetFocusTo(wwin->screen_ptr, wwin);
 
 #ifdef USE_ANIMATIONS
-		if (!wwin->screen_ptr->flags.startup) {
+		if (!scr->flags.startup) {
 			/* Catch up with events not processed while animation was running */
-			Window clientwin = wwin->client_win;
-
 			wHandlePendingEvents();
 
 			/* the window can disappear while wHandlePendingEvents() runs */
-			if (!wWindowFor(clientwin)) {
+			if (!wWindowIsThere(scr, wwin)) {
 				w_global.ignore_workspace_change = False;
 				return;
 			}
@@ -1829,7 +1831,9 @@ void wHideAll(WScreen *scr)
 
 	for (i = 0; i < wcount; i++) {
 		wwin = windows[i];
-		if (wwin->frame->workspace == scr->current_workspace
+		/* other events are handled in between, so it can be gone */
+		if (wWindowIsThere(scr, wwin)
+		    && wwin->frame->workspace == scr->current_workspace
 		    && !(wwin->flags.miniaturized || wwin->flags.hidden)
 		    && !wwin->flags.internal_window
 		    && !WFLAGP(wwin, no_miniaturizable)
@@ -1844,12 +1848,14 @@ void wHideAll(WScreen *scr)
 
 void wHideOtherApplications(WWindow *awin)
 {
+	WScreen *scr;
 	WWindow *wwin;
 	WApplication *tapp;
 
 	if (!awin)
 		return;
-	wwin = awin->screen_ptr->focused_window;
+	scr = awin->screen_ptr;
+	wwin = scr->focused_window;
 
 	while (wwin) {
 		if (wwin != awin
@@ -1874,6 +1880,13 @@ void wHideOtherApplications(WWindow *awin)
 						wIconifyWindow(wwin);
 					}
 				}
+			}
+			/* Other events are handled meanwhile, so windows can be gone */
+			if (!wWindowIsThere(scr, awin))
+				return;
+			if (!wWindowIsThere(scr, wwin)) {
+				wwin = scr->focused_window;
+				continue;
 			}
 		}
 		wwin = wwin->prev;
@@ -2000,11 +2013,13 @@ void wUnhideApplication(WApplication *wapp, Bool miniwindows, Bool bringToCurren
 	WScreen *scr;
 	WWindow *wlist, *next;
 	WWindow *focused = NULL;
+	Window leader;
 	int animate;
 
 	if (!wapp)
 		return;
 
+	leader = wapp->main_window;
 	scr = wapp->main_window_desc->screen_ptr;
 	wlist = scr->focused_window;
 	if (!wlist)
@@ -2044,8 +2059,23 @@ void wUnhideApplication(WApplication *wapp, Bool miniwindows, Bool bringToCurren
 				if (bringToCurrentWS)
 					wWindowChangeWorkspace(wlist, scr->current_workspace);
 				wlist->flags.hidden = 0;
-				if (miniwindows && wlist->frame->workspace == scr->current_workspace)
+				if (miniwindows && wlist->frame->workspace == scr->current_workspace) {
 					wDeiconifyWindow(wlist);
+					/* Other events were handled, so any of them can be gone */
+					if (wApplicationOf(leader) != wapp)
+						return;
+					if (focused && !wWindowIsThere(scr, focused))
+						focused = NULL;
+					if (next && !wWindowIsThere(scr, next)) {
+						next = scr->focused_window;
+						while (next && next->prev)
+							next = next->prev;
+					}
+					if (!wWindowIsThere(scr, wlist)) {
+						wlist = next;
+						continue;
+					}
+				}
 				WMPostNotificationName(WMNChangedState, wlist, "hide");
 			} else if (wlist->flags.shaded) {
 				if (bringToCurrentWS)
@@ -2112,9 +2142,11 @@ void wShowAllWindows(WScreen *scr)
 				}
 			}
 		}
-		wwin = wwin->prev;
+		/* Other events are handled meanwhile, so windows can be gone */
+		wwin = wWindowIsThere(scr, wwin) ? wwin->prev : scr->focused_window;
 	}
-	wSetFocusTo(scr, old_foc);
+	if (!old_foc || wWindowIsThere(scr, old_foc))
+		wSetFocusTo(scr, old_foc);
 	/*wRaiseFrame(old_foc->frame->core); */
 }
 
@@ -2294,9 +2326,9 @@ void wSelectWindow(WWindow *wwin, Bool flag)
 
 Bool wMakeWindowVisible(WWindow *wwin)
 {
-	if (wwin->frame->workspace != wwin->screen_ptr->current_workspace) {
-		WScreen *scr = wwin->screen_ptr;
+	WScreen *scr = wwin->screen_ptr;
 
+	if (wwin->frame->workspace != scr->current_workspace) {
 		wWorkspaceChange(scr, wwin->frame->workspace);
 		if (!wWindowIsThere(scr, wwin))
 			return False;
@@ -2321,6 +2353,7 @@ Bool wMakeWindowVisible(WWindow *wwin)
 	}
 	if (wwin->flags.miniaturized) {
 		wDeiconifyWindow(wwin);
+		return wWindowIsThere(scr, wwin);
 	} else {
 		if (!WFLAGP(wwin, no_focusable))
 			wSetFocusTo(wwin->screen_ptr, wwin);

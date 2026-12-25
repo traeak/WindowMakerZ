@@ -29,11 +29,14 @@ pub fn mapRequested(parent: c.Window, window: c.Window) void {
         flags.shaded = false;
         flags.skip_next_animation = true;
         c.wShadeWindow(managed);
+        // It handles other events, and so does the next one
+        if (c.wWindowIsThere(screen, managed) == 0) return;
     }
     if (flags.miniaturized) {
         flags.miniaturized = false;
         flags.skip_next_animation = true;
         c.wIconifyWindow(managed);
+        if (c.wWindowIsThere(screen, managed) == 0) return;
     }
     if (flags.fullscreen) {
         flags.fullscreen = false;

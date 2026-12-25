@@ -708,15 +708,17 @@ static void hideCallback(WMenu *menu, WMenuEntry *entry)
 {
 	WApplication *wapp;
 	WAppIcon *btn = (WAppIcon *) entry->clientdata;
+	Window leader = btn->icon->owner->main_window;
 
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) menu;
 
-	wapp = wApplicationOf(btn->icon->owner->main_window);
+	wapp = wApplicationOf(leader);
 
 	if (wapp->flags.hidden) {
 		wWorkspaceChange(btn->icon->core->screen_ptr, wapp->last_workspace);
-		wUnhideApplication(wapp, False, False);
+		/* It may have quit meanwhile */
+		wUnhideApplication(wApplicationOf(leader), False, False);
 	} else {
 		wHideApplication(wapp);
 	}
@@ -3530,7 +3532,9 @@ static void iconDblClick(WObjDescriptor *desc, WEvent *event)
 	int unhideHere = 0;
 
 	if (btn->icon->owner && !(event->state & ControlMask)) {
-		wapp = wApplicationOf(btn->icon->owner->main_window);
+		Window leader = btn->icon->owner->main_window;
+
+		wapp = wApplicationOf(leader);
 
 		assert(wapp != NULL);
 
@@ -3540,9 +3544,10 @@ static void iconDblClick(WObjDescriptor *desc, WEvent *event)
 		if (wapp->last_workspace != dock->screen_ptr->current_workspace && !unhideHere)
 			wWorkspaceChange(dock->screen_ptr, wapp->last_workspace);
 
-		wUnhideApplication(wapp, event->button == Button2, unhideHere);
+		/* It may have quit during the change of workspace, and again here */
+		wUnhideApplication(wApplicationOf(leader), event->button == Button2, unhideHere);
 
-		if (event->state & MOD_MASK)
+		if (event->state & MOD_MASK && wApplicationOf(leader))
 			wHideOtherApplications(btn->icon->owner);
 	} else {
 		if (event->button == Button1) {

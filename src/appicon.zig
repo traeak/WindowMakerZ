@@ -338,8 +338,10 @@ fn unhideHere(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
 fn hideOrUnhide(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
     const application = applicationOf(entry);
     if (application.flags.hidden) {
+        const leader = application.main_window;
         c.wWorkspaceChange(menu.*.menu.*.screen_ptr, application.last_workspace);
-        c.wUnhideApplication(application, c.False, c.False);
+        // It may have quit meanwhile
+        c.wUnhideApplication(c.wApplicationOf(leader), c.False, c.False);
     } else c.wHideApplication(application);
 }
 
@@ -464,13 +466,16 @@ export fn appIconMouseDown(descriptor: [*c]c.WObjDescriptor, pressed: [*c]c.WEve
 fn unhide(icon: *AppIcon, event: *const c.WEvent) void {
     const screen = screenOf(icon);
     const owner: *Window = icon.icon.*.owner;
-    const application: *Application = c.wApplicationOf(owner.main_window);
+    const leader = owner.main_window;
+    const application: *Application = c.wApplicationOf(leader);
     if (has(event, c.ControlMask)) return launchAgain(application);
 
     const is_here = has(event, c.ShiftMask);
     if (!is_here and application.last_workspace != screen.current_workspace)
         c.wWorkspaceChange(screen, application.last_workspace);
-    c.wUnhideApplication(application, @intFromBool(event.button == c.Button2), @intFromBool(is_here));
+    // It may have quit meanwhile
+    if (c.wApplicationOf(leader) == null) return;
+    c.wUnhideApplication(c.wApplicationOf(leader), @intFromBool(event.button == c.Button2), @intFromBool(is_here));
     if (has(event, c.wPreferences.modifier_mask)) c.wHideOtherApplications(owner);
 }
 
