@@ -61,7 +61,10 @@ fn replaceText(text: *[*c]u8, new: [*:0]const u8) void {
 
 export fn wWorkspaceMake(screen: *c.WScreen, count: c_int) void {
     var i: c_int = 0;
-    while (i < count) : (i += 1) _ = wWorkspaceNew(screen);
+    while (i < count) : (i += 1) {
+        // A program can ask for any number of them
+        if (wWorkspaceNew(screen) < 0) return;
+    }
 }
 
 /// Returns its number, or -1 if there are too many.
