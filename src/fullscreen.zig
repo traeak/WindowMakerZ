@@ -1,0 +1,91 @@
+//! Windows that cover everything on a monitor, without a title bar.
+
+const common = @import("common.zig");
+const c = common.c;
+const cast = common.cast;
+
+fn changed(window: *c.WWindow) void {
+    c.WMPostNotificationName(c.WMNChangedState, window, @constCast("fullscreen"));
+}
+
+fn begin(window: *c.WWindow) void {
+    window.flags.fullscreen = true;
+    c.wWindowConfigureBorders(window);
+    c.ChangeStackingLevel(window.frame.*.core, c.WMFullscreenLevel);
+}
+
+fn saveGeometry(window: *c.WWindow) void {
+    const core = window.frame.*.core;
+    window.bfs_geometry = .{
+        .x = window.frame_x,
+        .y = window.frame_y,
+        .width = @bitCast(core.*.width),
+        .height = @bitCast(core.*.height),
+    };
+}
+
+fn cover(window: *c.WWindow, rect: c.WMRect) void {
+    c.wWindowConfigure(window, rect.pos.x, rect.pos.y, cast(c_int, rect.size.width), cast(c_int, rect.size.height));
+}
+
+/// From the monitor with the top edge to that with the bottom edge, and so on. All of them
+/// come from the program.
+export fn wFullscreenMonitorsWindow(window: *c.WWindow, top: c_ulong, bottom: c_ulong, left: c_ulong, right: c_ulong) void {
+    const screen: *c.WScreen = window.screen_ptr;
+    const monitors = [_]c_ulong{ top, bottom, left, right };
+    const heads = screen.xine_info.screens[0..cast(usize, screen.xine_info.count)];
+    for (monitors) |monitor| if (monitor >= heads.len) {
+        window.flags.fullscreen_monitors[0] = -1;
+        return;
+    };
+    for (&window.flags.fullscreen_monitors, monitors) |*known, monitor| known.* = cast(c_long, monitor);
+
+    // Programs usually ask for fullscreen first. Then we know the old geometry already
+    const was_fullscreen = window.flags.fullscreen;
+    begin(window);
+    if (!was_fullscreen) saveGeometry(window);
+
+    var rect = heads[top];
+    for (monitors[1..]) |monitor| c.wGetRectUnion(&rect, &heads[monitor], &rect);
+    cover(window, rect);
+
+    if (!was_fullscreen) screen.bfs_focused_window = screen.focused_window;
+    c.wSetFocusTo(screen, window);
+    changed(window);
+}
+
+export fn wFullscreenWindow(window: *c.WWindow) void {
+    if (window.flags.fullscreen) return;
+    const screen: *c.WScreen = window.screen_ptr;
+    begin(window);
+    saveGeometry(window);
+    cover(window, c.wGetRectForHead(screen, c.wGetHeadForWindow(window)));
+
+    screen.bfs_focused_window = screen.focused_window;
+    c.wSetFocusTo(screen, window);
+    changed(window);
+}
+
+export fn wUnfullscreenWindow(window: *c.WWindow) void {
+    if (!window.flags.fullscreen) return;
+    window.flags.fullscreen = false;
+
+    const core = window.frame.*.core;
+    if (core.*.stacking.*.window_level == c.WMFullscreenLevel) {
+        c.ChangeStackingLevel(core, if (common.hasAttribute(window, "sunken"))
+            c.WMSunkenLevel
+        else if (common.hasAttribute(window, "floating"))
+            c.WMFloatingLevel
+        else
+            c.WMNormalLevel);
+    }
+    const old = window.bfs_geometry;
+    c.wWindowConfigure(window, old.x, old.y, @bitCast(old.width), @bitCast(old.height));
+    c.wWindowConfigureBorders(window);
+    changed(window);
+
+    const screen: *c.WScreen = window.screen_ptr;
+    if (screen.bfs_focused_window == null) return;
+    c.wSetFocusTo(screen, screen.bfs_focused_window);
+    screen.bfs_focused_window = null;
+}

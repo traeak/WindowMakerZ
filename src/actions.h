@@ -33,14 +33,7 @@
 #define MAX_IGNORE_XINERAMA    (1 << 8)
 #define MAX_KEYBOARD           (1 << 9)
 
-#define SAVE_GEOMETRY_X        (1 << 0)
-#define SAVE_GEOMETRY_Y        (1 << 1)
-#define SAVE_GEOMETRY_WIDTH    (1 << 2)
-#define SAVE_GEOMETRY_HEIGHT   (1 << 3)
-#define SAVE_GEOMETRY_ALL      SAVE_GEOMETRY_X | SAVE_GEOMETRY_Y | SAVE_GEOMETRY_WIDTH | SAVE_GEOMETRY_HEIGHT
-
 void wSetFocusTo(WScreen *scr, WWindow *wwin);
-void wSetFocusToDirection(WScreen *scr, int direction);
 
 int wMouseMoveWindow(WWindow *wwin, WEvent *ev);
 int wKeyboardMoveResizeWindow(WWindow *wwin);
@@ -62,9 +55,7 @@ void wMaximizeWindow(WWindow *wwin, int directions, int head);
 void wUnmaximizeWindow(WWindow *wwin);
 void handleMaximize(WWindow *wwin, int directions);
 
-void wHideAll(WScreen *src);
 void wHideOtherApplications(WWindow *wwin);
-void wShowAllWindows(WScreen *scr);
 
 void wHideApplication(WApplication *wapp);
 void wUnhideApplication(WApplication *wapp, Bool miniwindows,
@@ -73,8 +64,6 @@ void wUnhideApplication(WApplication *wapp, Bool miniwindows,
 
 void wArrangeIcons(WScreen *scr, Bool arrangeAll);
 
-/* For a hidden window that does not belong to an application anymore */
-void wUnhideWindow(WWindow *wwin);
 /* Returns whether the window is still there. Other events may be handled meanwhile */
 Bool wMakeWindowVisible(WWindow *wwin);
 
@@ -84,11 +73,7 @@ void wFullscreenMonitorsWindow(WWindow *wwin, unsigned long top, unsigned long b
 void wFullscreenWindow(WWindow *wwin);
 void wUnfullscreenWindow(WWindow *wwin);
 
-void animateResize(WScreen *scr, int x, int y, int w, int h, int fx, int fy, int fw, int fh);
 void update_saved_geometry(WWindow *wwin);
-
-void movePointerToWindowCenter(WWindow *wwin);
-void moveBetweenHeads(WWindow *wwin, int direction);
 
 #endif
 

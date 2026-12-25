@@ -1,0 +1,200 @@
+//! Which window gets the keyboard.
+
+const common = @import("common.zig");
+const hide = @import("hide.zig");
+const miniaturize = @import("miniaturize.zig");
+const c = common.c;
+const cast = common.cast;
+const hasAttribute = common.hasAttribute;
+
+/// The screen that had the focus the last time.
+var last_screen: ?*c.WScreen = null;
+
+/// Time stamps begin at zero again after seven weeks.
+fn isLater(time: c.Time, other: c.Time) bool {
+    return time != other and time -% other < 60000;
+}
+
+fn deactivate(application: *c.WApplication) void {
+    c.wAppMenuUnmap(application.menu);
+    if (c.wPreferences.highlight_active_app != 0) c.wApplicationDeactivate(application);
+}
+
+/// The window becomes the head of the list of windows. Without one nothing has the focus.
+pub export fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
+    const time = c.w_global.timestamp.last_event;
+    const head: ?*c.WWindow = screen.focused_window;
+    if (screen.flags.ignore_focus_events or isLater(c.w_global.timestamp.focus_change, time)) return;
+
+    const old_screen = last_screen orelse screen;
+    last_screen = old_screen;
+    const before: ?*c.WWindow = old_screen.focused_window;
+    c.w_global.timestamp.focus_change = time;
+    const old_application: ?*c.WApplication = if (before) |old| c.wApplicationOf(old.main_window) else null;
+
+    const window = wanted orelse {
+        c.wFocusNothing(screen);
+        if (before) |old| c.wWindowUnfocus(old);
+        if (old_application) |old| deactivate(old);
+        c.WMPostNotificationName(c.WMNChangedFocus, null, @ptrFromInt(c.True));
+        return;
+    };
+
+    if (old_screen != screen) if (before) |old| c.wWindowUnfocus(old);
+
+    const had_focus = window.flags.focused;
+    const application: ?*c.WApplication = c.wApplicationOf(window.main_window);
+    if (application) |known| known.last_workspace = window.frame.*.workspace;
+
+    const is_focusable = !hasAttribute(window, "no_focusable");
+    if (window.flags.mapped and is_focusable) give(screen, window, time) else c.wFocusNothing(screen);
+    if (!is_focusable) return;
+
+    if (head != window) {
+        moveToHead(screen, window, head);
+        if (old_application) |old| if (old != application) deactivate(old);
+        // It may have been lowered when it lost the focus
+        if (window.flags.fullscreen) c.ChangeStackingLevel(window.frame.*.core, c.WMFullscreenLevel);
+    }
+    c.wWindowFocus(window, head);
+
+    if (application) |known| {
+        if (!had_focus) {
+            if (@hasDecl(c, "USER_MENU")) c.wUserMenuRefreshInstances(known.menu, window);
+            // Only with the mouse, not with Alt+Tab
+            if (window.flags.mapped) c.wAppMenuMap(known.menu, window);
+        }
+        if (c.wPreferences.highlight_active_app != 0) c.wApplicationActivate(known);
+    }
+    c.wSendRequests();
+    last_screen = screen;
+}
+
+fn give(screen: *c.WScreen, window: *c.WWindow, time: c.Time) void {
+    if (c.wPreferences.colormap_mode == c.WCM_CLICK) c.wColormapInstallForWindow(screen, window);
+    switch (window.focus_mode) {
+        c.WFM_NO_INPUT => c.wFocusNothing(screen),
+        c.WFM_PASSIVE, c.WFM_LOCALLY_ACTIVE => c.wFocusClient(window),
+        // It takes the focus itself
+        else => {},
+    }
+    c.wSendRequests();
+    if (window.protocols.TAKE_FOCUS) c.wClientSendProtocol(window, c.w_global.atom.wm.take_focus, time);
+    c.wWaitForServer();
+}
+
+fn moveToHead(screen: *c.WScreen, window: *c.WWindow, head: ?*c.WWindow) void {
+    if (window.prev != null) window.prev.*.next = window.next;
+    if (window.next != null) window.next.*.prev = window.prev;
+    window.prev = head;
+    head.?.next = window;
+    window.next = null;
+    screen.focused_window = window;
+}
+
+const Point = struct { x: c_long, y: c_long };
+
+fn middleOf(window: *const c.WWindow) Point {
+    const core = window.frame.*.core;
+    return .{
+        .x = @as(c_long, window.frame_x) + @divTrunc(core.*.width, 2),
+        .y = @as(c_long, window.frame_y) + @divTrunc(core.*.height, 2),
+    };
+}
+
+/// To the nearest window on that side, if there is one.
+pub fn toDirection(screen: *c.WScreen, direction: c_int) void {
+    const focused: *c.WWindow = screen.focused_window orelse return;
+    if (!focused.flags.mapped) return;
+    const start = middleOf(focused);
+
+    var best: ?*c.WWindow = null;
+    var least: c_long = undefined;
+    // The one that had the focus last comes first
+    var next: ?*c.WWindow = focused.prev;
+    while (next) |window| : (next = window.prev) {
+        if (!window.flags.mapped or hasAttribute(window, "no_focusable")) continue;
+        if (window.frame == null or window.frame.*.workspace != screen.current_workspace) continue;
+        // One cannot see it, and it will not be raised
+        if (c.wPreferences.circ_raise == 0 and c.wWindowIsFullyCovered(window) != 0) continue;
+
+        const middle = middleOf(window);
+        const x = middle.x - start.x;
+        const y = middle.y - start.y;
+        const distance, const aside = switch (direction) {
+            c.DIRECTION_RIGHT => .{ x, y },
+            c.DIRECTION_LEFT => .{ -x, y },
+            c.DIRECTION_DOWN => .{ y, x },
+            c.DIRECTION_UP => .{ -y, x },
+            else => continue,
+        };
+        if (distance <= 0) continue;
+        const offset = cast(c_long, @abs(aside));
+        // Those that are more on another side only if there is nothing else
+        const score = distance + offset + @as(c_long, if (offset > distance) 1_000_000 else 0);
+        if (best == null or score < least) {
+            best = window;
+            least = score;
+        }
+    }
+    const window = best orelse return;
+    if (c.wPreferences.circ_raise != 0) c.wRaiseFrame(window.frame.*.core);
+    wSetFocusTo(screen, window);
+}
+
+/// Goes to its workspace if necessary. Returns whether the window is still there, as other
+/// events may be handled meanwhile.
+export fn wMakeWindowVisible(window: *c.WWindow) c.Bool {
+    const screen: *c.WScreen = window.screen_ptr;
+    if (window.frame.*.workspace != screen.current_workspace) {
+        c.wWorkspaceChange(screen, window.frame.*.workspace);
+        if (c.wWindowIsThere(screen, window) == 0) return c.False;
+    }
+    if (window.flags.shaded) c.wUnshadeWindow(window);
+
+    if (window.flags.hidden) {
+        if (@as(?*c.WApplication, c.wApplicationOf(window.main_window))) |application| {
+            // So that this one gets the focus
+            application.last_focused = window;
+            hide.wUnhideApplication(application, c.False, c.False);
+        } else if (window.flags.miniaturized) {
+            window.flags.hidden = false;
+        } else hide.showWindow(window);
+    }
+    if (window.flags.miniaturized) {
+        miniaturize.wDeiconifyWindow(window);
+        return c.wWindowIsThere(screen, window);
+    }
+    if (!hasAttribute(window, "no_focusable")) wSetFocusTo(screen, window);
+    c.wRaiseFrame(window.frame.*.core);
+    return c.True;
+}
+
+/// If the setting for that is on.
+pub fn movePointerTo(window: *c.WWindow) void {
+    if (c.wPreferences.pointer_with_half_max_windows == 0) return;
+    c.wClientListen(window);
+    c.wWarpPointer(
+        window.screen_ptr,
+        window.frame_x + cast(c_int, window.client.width / 2),
+        window.frame_y + cast(c_int, window.client.height / 2),
+    );
+    c.wSendRequests();
+}
+
+/// Several windows can be selected, to move them together.
+export fn wSelectWindow(window: *c.WWindow, flag: c.Bool) void {
+    const screen: *c.WScreen = window.screen_ptr;
+    const is_selected = flag != 0;
+    window.flags.selected = is_selected;
+    c.wFrameWindowShowBorder(window.frame, @intFromBool(is_selected));
+    if (!common.hasBorder(window)) {
+        c.wCoreSetBorderWidth(window.frame.*.core, if (is_selected) @bitCast(screen.frame_border_width) else 0);
+    }
+    if (is_selected) {
+        if (screen.selected_windows == null) screen.selected_windows = c.WMCreateArray(4);
+        c.WMAddToArray(screen.selected_windows, window);
+    } else if (screen.selected_windows != null) {
+        _ = c.WMRemoveFromArrayMatching(screen.selected_windows, null, window);
+    }
+}

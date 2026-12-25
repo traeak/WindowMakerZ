@@ -39,6 +39,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const hide = @import("hide.zig");
 const labels = @import("shortcuts.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -227,7 +228,7 @@ fn arrangeIcons(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
 }
 
 fn showAll(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
-    c.wShowAllWindows(screenOf(menu));
+    hide.showAll(screenOf(menu));
 }
 
 fn hideOthers(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {

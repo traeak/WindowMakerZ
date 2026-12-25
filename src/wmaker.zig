@@ -18,6 +18,13 @@ comptime {
     _ = @import("dialogs.zig");
     _ = @import("dialogwindow.zig");
     _ = @import("docksettings.zig");
+    _ = @import("arrange.zig");
+    _ = @import("focus.zig");
+    _ = @import("fullscreen.zig");
+    _ = @import("hide.zig");
+    _ = @import("maximize.zig");
+    _ = @import("miniaturize.zig");
+    _ = @import("shade.zig");
     _ = @import("framepaint.zig");
     _ = @import("framewin.zig");
     _ = @import("geometryview.zig");

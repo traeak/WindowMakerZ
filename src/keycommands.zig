@@ -2,8 +2,12 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const focus = @import("focus.zig");
+const hide = @import("hide.zig");
+const maximize = @import("maximize.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
+const isResizable = common.isResizable;
 const marks = @import("marks.zig");
 
 /// The window is the one that had the focus when the key was pressed. Most commands are only
@@ -22,7 +26,7 @@ pub fn run(command: c_int, screen: *c.WScreen, window: ?*c.WWindow, event: *c.WE
         },
         c.WKBD_MINIMIZEALL => {
             c.CloseWindowMenu(screen);
-            c.wHideAll(screen);
+            hide.miniaturizeAll(screen);
         },
         c.WKBD_RAISELOWER => {
             // Not the one that has the focus
@@ -35,10 +39,10 @@ pub fn run(command: c_int, screen: *c.WScreen, window: ?*c.WWindow, event: *c.WE
         c.WKBD_FOCUSPREV => c.StartWindozeCycle(window, event, c.False, c.False),
         c.WKBD_GROUPNEXT => c.StartWindozeCycle(window, event, c.True, c.True),
         c.WKBD_GROUPPREV => c.StartWindozeCycle(window, event, c.False, c.True),
-        c.WKBD_FOCUSLEFT => c.wSetFocusToDirection(screen, c.DIRECTION_LEFT),
-        c.WKBD_FOCUSRIGHT => c.wSetFocusToDirection(screen, c.DIRECTION_RIGHT),
-        c.WKBD_FOCUSUP => c.wSetFocusToDirection(screen, c.DIRECTION_UP),
-        c.WKBD_FOCUSDOWN => c.wSetFocusToDirection(screen, c.DIRECTION_DOWN),
+        c.WKBD_FOCUSLEFT => focus.toDirection(screen, c.DIRECTION_LEFT),
+        c.WKBD_FOCUSRIGHT => focus.toDirection(screen, c.DIRECTION_RIGHT),
+        c.WKBD_FOCUSUP => focus.toDirection(screen, c.DIRECTION_UP),
+        c.WKBD_FOCUSDOWN => focus.toDirection(screen, c.DIRECTION_DOWN),
         c.WKBD_WORKSPACE1...c.WKBD_WORKSPACE10 => {
             const number = inThisLayer(screen, command - c.WKBD_WORKSPACE1);
             if (mayGoTo(screen, number)) c.wWorkspaceChange(screen, number);
@@ -80,10 +84,6 @@ fn isFullscreen(screen: *const c.WScreen) bool {
     return window.flags.fullscreen;
 }
 
-fn isResizable(window: *const c.WWindow) bool {
-    return !hasAttribute(window, "no_resizable") and !window.flags.fullscreen;
-}
-
 fn isMovable(window: *const c.WWindow) bool {
     return !hasAttribute(window, "no_movable") and !window.flags.fullscreen;
 }
@@ -94,7 +94,7 @@ fn forFocused(command: c_int, screen: *c.WScreen, window: *c.WWindow, event: *co
         if (!isResizable(window)) return true;
         c.CloseWindowMenu(screen);
         c.handleMaximize(window, wanted.directions | c.MAX_KEYBOARD);
-        if (wanted.moves_pointer) c.movePointerToWindowCenter(window);
+        if (wanted.moves_pointer) focus.movePointerTo(window);
         return true;
     }
     const core = window.frame.*.core;
@@ -195,7 +195,8 @@ fn forWindow(command: c_int, screen: *c.WScreen, window: *c.WWindow) bool {
         c.WKBD_MOVE_LASTWORKSPACE => c.wWindowChangeWorkspace(window, screen.last_workspace),
         c.WKBD_MOVE_NEXTWSLAYER => if (hasNextLayer(screen)) c.wWindowChangeWorkspace(window, screen.current_workspace + layer),
         c.WKBD_MOVE_PREVWSLAYER => if (screen.current_workspace >= layer) c.wWindowChangeWorkspace(window, screen.current_workspace - layer),
-        c.WKBD_MOVE_12_TO_6_HEAD, c.WKBD_MOVE_6_TO_12_HEAD => c.moveBetweenHeads(window, command - c.WKBD_MOVE_12_TO_6_HEAD),
+        c.WKBD_MOVE_12_TO_6_HEAD => maximize.moveToNextMonitor(window, .clockwise),
+        c.WKBD_MOVE_6_TO_12_HEAD => maximize.moveToNextMonitor(window, .counterclockwise),
         else => return false,
     }
     return true;

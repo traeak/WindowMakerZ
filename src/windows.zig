@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const hide = @import("hide.zig");
 const c = common.c;
 
 fn known(window: c.Window) ?*c.WWindow {
@@ -56,7 +57,7 @@ fn showAgain(window: *c.WWindow) void {
     if (!window.flags.hidden) return;
 
     const leader = window.main_window;
-    const application: *c.WApplication = c.wApplicationOf(leader) orelse return c.wUnhideWindow(window);
+    const application: *c.WApplication = c.wApplicationOf(leader) orelse return hide.showWindow(window);
     c.wWorkspaceChange(window.screen_ptr, application.last_workspace);
     // It may have quit meanwhile
     c.wUnhideApplication(c.wApplicationOf(leader), c.False, c.False);

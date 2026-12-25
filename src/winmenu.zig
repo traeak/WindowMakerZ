@@ -8,6 +8,7 @@ const c = common.c;
 const cast = common.cast;
 const tr = common.tr;
 const hasAttribute = common.hasAttribute;
+const isResizable = common.isResizable;
 
 /// In the order of the menu.
 const Command = enum(c_int) {
@@ -182,10 +183,6 @@ const Callback = *const fn (menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv
 
 fn append(menu: *c.WMenu, text: [*:0]const u8, callback: ?Callback) *c.WMenuEntry {
     return c.wMenuInsertCallback(menu, -1, text, callback, null);
-}
-
-fn isResizable(window: *const c.WWindow) bool {
-    return !hasAttribute(window, "no_resizable") and !window.flags.fullscreen;
 }
 
 // What the entries do

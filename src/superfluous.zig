@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const zoom = @import("zoom.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -21,7 +22,11 @@ export fn DoWindowBirth(window: *c.WWindow) void {
     const height = cast(c_int, window.frame.*.core.*.height);
     const x = window.frame_x + @divTrunc(width - @min(width, 20), 2);
     const y = window.frame_y + @divTrunc(height - @min(height, 20), 2);
-    c.animateResize(window.screen_ptr, x, y, 1, 1, window.frame_x, window.frame_y, width, height);
+    zoom.animate(
+        window.screen_ptr,
+        .{ .x = x, .y = y, .width = 1, .height = 1 },
+        .{ .x = window.frame_x, .y = window.frame_y, .width = width, .height = height },
+    );
 }
 
 // Icons that jump

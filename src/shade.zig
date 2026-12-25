@@ -1,0 +1,117 @@
+//! Windows that are rolled up, so that only the title bar is left.
+
+const common = @import("common.zig");
+const c = common.c;
+const cast = common.cast;
+
+const Speed = struct { steps: c_int, delay: c_uint };
+
+/// The fastest one first.
+const speeds = [_]Speed{
+    .{ .steps = c.SHADE_STEPS_UF, .delay = c.SHADE_DELAY_UF },
+    .{ .steps = c.SHADE_STEPS_F, .delay = c.SHADE_DELAY_F },
+    .{ .steps = c.SHADE_STEPS_M, .delay = c.SHADE_DELAY_M },
+    .{ .steps = c.SHADE_STEPS_S, .delay = c.SHADE_DELAY_S },
+    .{ .steps = c.SHADE_STEPS_US, .delay = c.SHADE_DELAY_US },
+};
+
+fn changed(window: *c.WWindow) void {
+    c.WMPostNotificationName(c.WMNChangedState, window, @constCast("shade"));
+}
+
+/// Handles other events at the end. The window may be gone then.
+export fn wShadeWindow(window: *c.WWindow) void {
+    if (window.flags.shaded) return;
+    const screen: *c.WScreen = window.screen_ptr;
+    const frame = window.frame;
+
+    c.wClientLower(window);
+    if (isAnimated(window) and !screen.flags.startup) rollUp(window);
+    window.flags.skip_next_animation = false;
+    window.flags.shaded = true;
+    window.flags.mapped = false;
+    // The program did not do that, so the window is not withdrawn
+    c.wClientUnmapQuietly(window);
+
+    c.wFrameWindowResize(frame, frame.*.core.*.width, frame.*.top_width - 1);
+    window.client.y = @truncate(@as(i64, window.frame_y) - window.client.height + frame.*.top_width);
+    c.wWindowSynthConfigureNotify(window);
+    changed(window);
+
+    // Those that came during the animation
+    if (@hasDecl(c, "USE_ANIMATIONS") and !screen.flags.startup) c.wHandlePendingEvents();
+}
+
+export fn wUnshadeWindow(window: *c.WWindow) void {
+    if (!window.flags.shaded) return;
+    const frame = window.frame;
+    window.flags.shaded = false;
+    window.flags.mapped = true;
+    c.wClientMap(window);
+
+    if (isAnimated(window)) unroll(window);
+    window.flags.skip_next_animation = false;
+    c.wFrameWindowResize(frame, frame.*.core.*.width, @intCast(fullHeight(window)));
+    window.client.y = window.frame_y + frame.*.top_width;
+    c.wWindowSynthConfigureNotify(window);
+
+    // The program did not have the focus while the window was shaded
+    if (window.flags.focused) c.wSetFocusTo(window.screen_ptr, window);
+    changed(window);
+}
+
+fn fullHeight(window: *const c.WWindow) i64 {
+    return @as(i64, window.frame.*.top_width) + window.client.height + window.frame.*.bottom_width;
+}
+
+fn isAnimated(window: *const c.WWindow) bool {
+    return @hasDecl(c, "USE_ANIMATIONS") and !window.flags.skip_next_animation and c.wPreferences.no_animations == 0;
+}
+
+fn currentSpeed() Speed {
+    return speeds[cast(usize, c.wPreferences.shade_speed)];
+}
+
+fn rollUp(window: *c.WWindow) void {
+    const start = c.time(null);
+    const speed = currentSpeed();
+    const core = window.frame.*.core;
+    const top: c_int = window.frame.*.top_width;
+    const width: c_uint = @intCast(core.*.width);
+    var height = core.*.height;
+    const step = @max(1, @divTrunc(height, speed.steps));
+    var y = top;
+    while (height > top + 1) {
+        c.wClientMove(window, 0, y);
+        c.wCoreResize(core, width, @intCast(height));
+        c.wSendRequests();
+        if (c.time(null) - start > c.MAX_ANIMATION_TIME) break;
+        c.wusleep(if (speed.delay > 0) speed.delay * 1000 else 10);
+        height -= step;
+        y -= step;
+    }
+    c.wClientMove(window, 0, top);
+}
+
+fn unroll(window: *c.WWindow) void {
+    const start = c.time(null);
+    const speed = currentSpeed();
+    const core = window.frame.*.core;
+    const top: c_int = window.frame.*.top_width;
+    const width: c_uint = @intCast(core.*.width);
+    const end = fullHeight(window);
+    var height: c_int = top + window.frame.*.bottom_width;
+    var y: c_int = @truncate(@as(i64, top) - window.client.height);
+    const step = @max(1, @divTrunc(cast(c_int, @abs(y)), speed.steps));
+    c.wClientMove(window, 0, y);
+    while (height < end) {
+        c.wCoreResize(core, width, @intCast(height));
+        c.wClientMove(window, 0, y);
+        c.wSendRequests();
+        c.wusleep(if (speed.delay > 0) speed.delay * 2000 / 3 else 10);
+        height += step;
+        y += step;
+        if (c.time(null) - start > c.MAX_ANIMATION_TIME) break;
+    }
+    c.wClientMove(window, 0, top);
+}
