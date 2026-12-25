@@ -49,6 +49,16 @@ export fn wBecomeManager(screen: *c.WScreen) c.Bool {
     return c.True;
 }
 
+/// Somebody else can manage the screen after this. Our window takes the selection with it.
+export fn wStopManaging(screen: *const c.WScreen) void {
+    _ = c.XSelectInput(c.dpy, screen.root_win, c.NoEventMask);
+    if (@hasDecl(c, "USE_RANDR")) {
+        if (c.w_global.xext.randr.supported != 0) c.XRRSelectInput(c.dpy, screen.root_win, 0);
+    }
+    _ = c.XUndefineCursor(c.dpy, screen.root_win);
+    if (screen.info_window != c.None) _ = c.XDestroyWindow(c.dpy, screen.info_window);
+}
+
 fn createInfoWindow(screen: *c.WScreen) void {
     screen.info_window = c.XCreateSimpleWindow(c.dpy, screen.root_win, 0, 0, 10, 10, 0, 0, 0);
 }

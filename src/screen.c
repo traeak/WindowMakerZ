@@ -202,6 +202,7 @@ WScreen *wScreenInit(int screen_number)
 {
 	WScreen *scr;
 	int i;
+	Bool failed;
 
 	scr = wmalloc(sizeof(WScreen));
 
@@ -234,23 +235,18 @@ WScreen *wScreenInit(int screen_number)
 	/* there may be another window manager already */
 	wExpectErrors();
 
-	if (!wBecomeManager(scr)) {
-		wDestroyPopup(scr->info_window);
-		wfree(scr);
-		return NULL;
-	}
-
-	wListenToRoot(scr);
-
-	if (wHaveErrors()) {
-		wfree(scr);
-		return NULL;
-	}
+	failed = !wBecomeManager(scr);
+	if (!failed)
+		wListenToRoot(scr);
+	/* also when it has failed, or errors would never be shown again */
+	failed = wHaveErrors() || failed;
+	if (failed)
+		goto abort;
 
 	wShowCursor(scr->root_win, WCUR_ROOT);
 
 	if (!wInitColors(scr))
-		goto abort_no_context;
+		goto abort;
 
 	/* create screen descriptor for WINGs */
 	scr->wmscreen = wCreateToolkitScreen(scr);
@@ -258,7 +254,11 @@ WScreen *wScreenInit(int screen_number)
 	if (!scr->wmscreen) {
 		wfatal(_("could not initialize WINGs widget set"));
 		RDestroyContext(scr->rcontext);
-	abort_no_context:
+	abort:
+		wStopManaging(scr);
+		wScreenDestroy(scr);
+		if (scr->xine_info.screens)
+			wfree(scr->xine_info.screens);
 		WMFreeArray(scr->fakeGroupLeaders);
 		wfree(scr->totalUsableArea);
 		wfree(scr->usableArea);

@@ -68,6 +68,7 @@ void wSendButtonRelease(Window window, unsigned button, int x_root, int y_root);
 
 /* See x11/manager.zig */
 Bool wBecomeManager(WScreen *scr);
+void wStopManaging(const WScreen *scr);
 
 /* See x11/selection.zig. Free it with wfree(). */
 char *wSelectedText(const WScreen *scr);
