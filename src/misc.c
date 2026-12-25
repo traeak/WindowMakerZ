@@ -427,6 +427,7 @@ char *ExpandOptions(WScreen *scr, const char *cmdline)
 	char *user_input = NULL;
 	char tmpbuf[TMPBUFSIZE];
 	int slen;
+	Bool has_texts;
 
 	len = strlen(cmdline);
 	olen = len + 1;
@@ -513,7 +514,10 @@ char *ExpandOptions(WScreen *scr, const char *cmdline)
 			case 'a':
 			case 'A':
 				ptr++;
+				has_texts = cmdline[ptr] == '(';
 				user_input = getuserinput(scr, cmdline, &ptr, cmdline[ptr-1] == 'A');
+				if (!has_texts)
+					ptr--;
 				if (user_input) {
 					slen = strlen(user_input);
 					olen += slen;
