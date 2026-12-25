@@ -121,6 +121,7 @@ void wClientConfigure(WWindow * wwin, const WConfigureRequest *xcre)
 {
 	int nx, ny, nwidth, nheight;
 	int ofs_x, ofs_y;
+	int maximized;
 
 	/*  printf("configure event: %d %d %d %d\n", xcre->x, xcre->y, xcre->width, xcre->height); */
 
@@ -190,13 +191,6 @@ void wClientConfigure(WWindow * wwin, const WConfigureRequest *xcre)
 		if (!(xcre->value_mask & (CWX | CWY | CWWidth | CWHeight)))
 			return;
 
-		if (nwidth != wwin->old_geometry.width)
-			wwin->flags.maximized &= ~(MAX_HORIZONTAL | MAX_TOPHALF | MAX_BOTTOMHALF | MAX_MAXIMUS | MAX_CENTRAL);
-		if (nheight != wwin->old_geometry.height)
-			wwin->flags.maximized &= ~(MAX_VERTICAL | MAX_LEFTHALF | MAX_RIGHTHALF | MAX_MAXIMUS | MAX_CENTRAL);
-
-		wWindowConstrainSize(wwin, (unsigned int *)&nwidth, (unsigned int *)&nheight);
-
 		/* Ignore tiny position adjustments from client ConfigureRequests to prevent
 		 * window jitters (e.g., VirtualBox sending incremental 1-2px corrections). */
 		if (wwin->flags.mapped && !wwin->moveresize.active && (xcre->value_mask & (CWX | CWY))) {
@@ -210,11 +204,27 @@ void wClientConfigure(WWindow * wwin, const WConfigureRequest *xcre)
 			}
 		}
 
+		maximized = wwin->flags.maximized;
+		if (nx != wwin->frame_x || nwidth != wwin->client.width)
+			wwin->flags.maximized &= ~(MAX_HORIZONTAL | MAX_TOPHALF | MAX_BOTTOMHALF | MAX_MAXIMUS | MAX_CENTRAL);
+		if (ny != wwin->frame_y || nheight != wwin->client.height)
+			wwin->flags.maximized &= ~(MAX_VERTICAL | MAX_LEFTHALF | MAX_RIGHTHALF | MAX_MAXIMUS | MAX_CENTRAL);
+
+		wWindowConstrainSize(wwin, (unsigned int *)&nwidth, (unsigned int *)&nheight);
+
 		wWindowConfigure(wwin, nx, ny, nwidth, nheight);
-		wwin->old_geometry.x = nx;
-		wwin->old_geometry.y = ny;
-		wwin->old_geometry.width = nwidth;
-		wwin->old_geometry.height = nheight;
+
+		/* While it is maximized, this is the place where it goes back to */
+		if (!(wwin->flags.maximized & (MAX_HORIZONTAL | MAX_LEFTHALF | MAX_RIGHTHALF | MAX_MAXIMUS | MAX_CENTRAL))) {
+			wwin->old_geometry.x = nx;
+			wwin->old_geometry.width = nwidth;
+		}
+		if (!(wwin->flags.maximized & (MAX_VERTICAL | MAX_TOPHALF | MAX_BOTTOMHALF | MAX_MAXIMUS | MAX_CENTRAL))) {
+			wwin->old_geometry.y = ny;
+			wwin->old_geometry.height = nheight;
+		}
+		if (wwin->flags.maximized != maximized)
+			WMPostNotificationName(WMNChangedState, wwin, "maximize");
 	}
 }
 
