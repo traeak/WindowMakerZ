@@ -1052,6 +1052,7 @@ void wFullscreenMonitorsWindow(WWindow *wwin, unsigned long top, unsigned long b
 					unsigned long left, unsigned long right)
 {
 	int i;
+	Bool was_fullscreen;
 	long monitor;
 	WMRect rect1, rect2;
 
@@ -1068,14 +1069,18 @@ void wFullscreenMonitorsWindow(WWindow *wwin, unsigned long top, unsigned long b
 		return;
 	}
 
+	/* Programs usually ask for fullscreen first. Then we know the old geometry already */
+	was_fullscreen = wwin->flags.fullscreen;
 	wwin->flags.fullscreen = True;
 	wWindowConfigureBorders(wwin);
 	ChangeStackingLevel(wwin->frame->core, WMFullscreenLevel);
 
-	wwin->bfs_geometry.x = wwin->frame_x;
-	wwin->bfs_geometry.y = wwin->frame_y;
-	wwin->bfs_geometry.width = wwin->frame->core->width;
-	wwin->bfs_geometry.height = wwin->frame->core->height;
+	if (!was_fullscreen) {
+		wwin->bfs_geometry.x = wwin->frame_x;
+		wwin->bfs_geometry.y = wwin->frame_y;
+		wwin->bfs_geometry.width = wwin->frame->core->width;
+		wwin->bfs_geometry.height = wwin->frame->core->height;
+	}
 
 	i = 0;
 	monitor = wwin->flags.fullscreen_monitors[i];
@@ -1088,7 +1093,8 @@ void wFullscreenMonitorsWindow(WWindow *wwin, unsigned long top, unsigned long b
 	}
 	wWindowConfigure(wwin, rect1.pos.x, rect1.pos.y, rect1.size.width, rect1.size.height);
 
-	wwin->screen_ptr->bfs_focused_window = wwin->screen_ptr->focused_window;
+	if (!was_fullscreen)
+		wwin->screen_ptr->bfs_focused_window = wwin->screen_ptr->focused_window;
 	wSetFocusTo(wwin->screen_ptr, wwin);
 
 	WMPostNotificationName(WMNChangedState, wwin, "fullscreen");
