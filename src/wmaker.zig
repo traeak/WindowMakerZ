@@ -35,6 +35,7 @@ comptime {
     _ = @import("session.zig");
     _ = @import("shutdown.zig");
     _ = @import("stacking.zig");
+    _ = @import("startup.zig");
     _ = @import("superfluous.zig");
     _ = @import("switchmenu.zig");
     _ = @import("switchpanel.zig");
