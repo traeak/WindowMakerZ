@@ -499,6 +499,7 @@ void wClientCheckProperty(WWindow *wwin, Atom property)
 					/* update menu */
 					/* TODO: remake appmenu update */
 					wAppMenuDestroy(wapp->menu);
+					wapp->menu = NULL;
 				}
 				if (wwin->fake_group) {
 					WScreen *scr = wwin->screen_ptr;
