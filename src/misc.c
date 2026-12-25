@@ -824,56 +824,43 @@ char *EscapeWM_CLASS(const char *name, const char *class)
 		ret = wstrdup(ename);
 		wfree(ename);
 	} else {
-		ret = wstrdup(eclass);
+		/* only a name has no dot */
+		ret = wstrconcat(".", eclass);
 		wfree(eclass);
 	}
 
 	return ret;
 }
 
+/* A backslash stands before a character that is meant as it is */
+static char *unescape(const char *text, int length)
+{
+	char *result = wmalloc(length + 1);
+	int i, k = 0;
+
+	for (i = 0; i < length; i++) {
+		if (text[i] == '\\' && ++i == length)
+			break;
+		result[k++] = text[i];
+	}
+	result[k] = '\0';
+
+	return result;
+}
+
+/* NULL for a part that is missing. Without a dot it is only a name. */
 static void UnescapeWM_CLASS(const char *str, char **name, char **class)
 {
-	int i, j, k, dot;
-	int length_of_name;
+	int length = strlen(str);
+	int dot = 0;
 
-	j = strlen(str);
+	while (dot < length && str[dot] != '.')
+		dot += str[dot] == '\\' ? 2 : 1;
+	if (dot > length)
+		dot = length;
 
-	/* separate string in 2 parts */
-	length_of_name = 0;
-	dot = -1;
-	for (i = 0; i < j; i++, length_of_name++) {
-		if (str[i] == '\\') {
-			i++;
-			continue;
-		} else if (str[i] == '.') {
-			dot = i;
-			break;
-		}
-	}
-
-	/* unescape the name */
-	if (length_of_name > 0) {
-		*name = wmalloc(length_of_name + 1);
-		for (i = 0, k = 0; i < dot; i++) {
-			if (str[i] != '\\')
-				(*name)[k++] = str[i];
-		}
-		(*name)[k] = '\0';
-	} else {
-		*name = NULL;
-	}
-
-	/* unescape the class */
-	if (dot < j-1) {
-		*class = wmalloc(j - (dot + 1) + 1);
-		for (i = dot + 1, k = 0; i < j; i++) {
-			if (str[i] != '\\')
-				(*class)[k++] = str[i];
-		}
-		(*class)[k] = 0;
-	} else {
-		*class = NULL;
-	}
+	*name = dot > 0 ? unescape(str, dot) : NULL;
+	*class = dot + 1 < length ? unescape(str + dot + 1, length - dot - 1) : NULL;
 }
 
 static void track_bg_helper_death(pid_t pid, unsigned int status, void *client_data)

@@ -2592,8 +2592,9 @@ WMagicNumber wWindowGetSavedState(Window win)
 
 	if (PropGetWMClass(win, &class, &instance)) {
 		while (wstate) {
-			if (WMStrEqual(instance, wstate->instance) &&
-			    WMStrEqual(class, wstate->class) &&
+			/* an empty part is not saved, and the leader may have another one */
+			if ((!wstate->instance || WMStrEqual(instance, wstate->instance)) &&
+			    (!wstate->class || WMStrEqual(class, wstate->class)) &&
 			    WMStrEqual(command, wstate->command)) {
 				break;
 			}
