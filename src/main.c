@@ -505,13 +505,17 @@ int main(int argc, char **argv)
 		if (strncmp(argv[i], "--for-real", strlen("--for-real")) == 0) {
 			i_am_the_monitor = 0;
 			break;
-		} else if (strcmp(argv[i], "-display") == 0 || strcmp(argv[i], "--display") == 0) {
+		} else if (strcmp(argv[i], "-display") == 0 || strcmp(argv[i], "--display") == 0
+			   || strcmp(argv[i], "-locale") == 0 || strcmp(argv[i], "--locale") == 0
+			   || strcmp(argv[i], "-visualid") == 0 || strcmp(argv[i], "--visual-id") == 0) {
+			/* MonitorLoop() adds an option, which must not become the value */
 			i++;
 			if (i >= argc) {
 				wwarning(_("too few arguments for %s"), argv[i - 1]);
-				exit(0);
+				exit(1);
 			}
-			DisplayName = argv[i];
+			if (strstr(argv[i - 1], "-display"))
+				DisplayName = argv[i];
 		}
 	}
 
@@ -596,25 +600,25 @@ static int real_main(int argc, char **argv)
 				i++;
 				if (i >= argc) {
 					wwarning(_("too few arguments for %s"), argv[i - 1]);
-					exit(0);
+					exit(1);
 				}
 				w_global.locale = argv[i];
 			} else if (strcmp(argv[i], "-display") == 0 || strcmp(argv[i], "--display") == 0) {
 				i++;
 				if (i >= argc) {
 					wwarning(_("too few arguments for %s"), argv[i - 1]);
-					exit(0);
+					exit(1);
 				}
 				DisplayName = argv[i];
 			} else if (strcmp(argv[i], "-visualid") == 0 || strcmp(argv[i], "--visual-id") == 0) {
 				i++;
 				if (i >= argc) {
 					wwarning(_("too few arguments for %s"), argv[i - 1]);
-					exit(0);
+					exit(1);
 				}
 				if (initWVisualID(argv[i]) != 0) {
 					wwarning(_("bad value for visualid: \"%s\""), argv[i]);
-					exit(0);
+					exit(1);
 				}
 			} else if (strcmp(argv[i], "-static") == 0 || strcmp(argv[i], "--static") == 0) {
 				wPreferences.flags.noupdates = 1;
