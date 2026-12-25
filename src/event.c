@@ -1684,9 +1684,9 @@ static inline int get_corner(WMRect rect, WMPoint p)
 {
 	const int edge = wPreferences.hot_corner_edge;
 	const int left_edge = rect.pos.x + edge;
-	const int right_edge = rect.pos.x + rect.size.width - edge;
+	const int right_edge = rect.pos.x + (int)rect.size.width - edge;
 	const int top_edge = rect.pos.y + edge;
-	const int bottom_edge = rect.pos.y + rect.size.height - edge;
+	const int bottom_edge = rect.pos.y + (int)rect.size.height - edge;
 
 	int in_left = (p.x <= left_edge);
 	int in_right = (p.x >= right_edge);
@@ -1743,18 +1743,18 @@ void wPointerMoved(WEvent *event)
 							out_hot_corner = 1;
 						break;
 					case CORNER_TOPRIGHT:
-						if ((p.x < (rect.pos.x + rect.size.width - wPreferences.hot_corner_edge)) ||
+						if ((p.x < (rect.pos.x + (int)rect.size.width - wPreferences.hot_corner_edge)) ||
 						    (p.y > (rect.pos.y + wPreferences.hot_corner_edge)))
 							out_hot_corner = 1;
 						break;
 					case CORNER_BOTTOMLEFT:
 						if ((p.x > (rect.pos.x + wPreferences.hot_corner_edge)) ||
-						    (p.y < (rect.pos.y + rect.size.height - wPreferences.hot_corner_edge)))
+						    (p.y < (rect.pos.y + (int)rect.size.height - wPreferences.hot_corner_edge)))
 							out_hot_corner = 1;
 						break;
 					case CORNER_BOTTOMRIGHT:
-						if ((p.x < (rect.pos.x + rect.size.width - wPreferences.hot_corner_edge)) ||
-						    (p.y < (rect.pos.y + rect.size.height - wPreferences.hot_corner_edge)))
+						if ((p.x < (rect.pos.x + (int)rect.size.width - wPreferences.hot_corner_edge)) ||
+						    (p.y < (rect.pos.y + (int)rect.size.height - wPreferences.hot_corner_edge)))
 							out_hot_corner = 1;
 						break;
 
@@ -1773,8 +1773,8 @@ void wPointerMoved(WEvent *event)
 		if (wPreferences.scrollable_menus) {
 			if (scr->flags.jump_back_pending ||
 			    p.x <= (rect.pos.x + 1) ||
-			    p.x >= (rect.pos.x + rect.size.width - 2) ||
-			    p.y <= (rect.pos.y + 1) || p.y >= (rect.pos.y + rect.size.height - 2)) {
+			    p.x >= (rect.pos.x + (int)rect.size.width - 2) ||
+			    p.y <= (rect.pos.y + 1) || p.y >= (rect.pos.y + (int)rect.size.height - 2)) {
 				WMenu *menu;
 
 				menu = wMenuUnderPointer(scr);
