@@ -374,6 +374,7 @@ static char*
 getuserinput(WScreen *scr, const char *line, int *ptr, Bool advanced)
 {
     char *ret = NULL, *title = NULL, *prompt = NULL, *name = NULL;
+    const char *shown_title, *shown_prompt;
     int rv;
 
     if(line[*ptr] == '(')
@@ -383,16 +384,14 @@ getuserinput(WScreen *scr, const char *line, int *ptr, Bool advanced)
     if(prompt != NULL && line[*ptr] == ',')
 	name = parseuserinputpart(line, ptr, ")");
 
+    /* the translation of an empty text describes the translations */
+    shown_title = !title ? _("Program Arguments") : *title ? _(title) : title;
+    shown_prompt = !prompt ? _("Enter command arguments:") : *prompt ? _(prompt) : prompt;
+
     if(advanced)
-        rv = wAdvancedInputDialog(scr,
-		title ? _(title):_("Program Arguments"),
-		prompt ? _(prompt):_("Enter command arguments:"),
-		name, &ret);
+        rv = wAdvancedInputDialog(scr, shown_title, shown_prompt, name, &ret);
     else
-        rv = wInputDialog(scr,
-		title ? _(title):_("Program Arguments"),
-		prompt ? _(prompt):_("Enter command arguments:"),
-		&ret);
+        rv = wInputDialog(scr, shown_title, shown_prompt, &ret);
 
     if(title) wfree(title);
     if(prompt) wfree(prompt);
