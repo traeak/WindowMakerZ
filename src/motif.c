@@ -66,6 +66,18 @@ typedef struct {
 
 static Atom _XA_MOTIF_WM_HINTS;
 
+/*
+ * Together with other bits the one for all means all but those. All bits at once
+ * can only be meant as all, though.
+ */
+static long exceptWhenAll(long bits, long others)
+{
+	if (!(bits & MWM_FUNC_ALL) || !(bits & others) || (bits & others) == others)
+		return bits;
+
+	return others & ~bits;
+}
+
 static void setupMWMHints(WWindow *wwin, MWMHints *mwm_hints)
 {
 	/*
@@ -74,6 +86,10 @@ static void setupMWMHints(WWindow *wwin, MWMHints *mwm_hints)
 	 */
 
 	if (mwm_hints->flags & MWM_HINTS_DECORATIONS) {
+		mwm_hints->decorations = exceptWhenAll(mwm_hints->decorations, MWM_DECOR_BORDER |
+						       MWM_DECOR_RESIZEH | MWM_DECOR_TITLE | MWM_DECOR_MENU |
+						       MWM_DECOR_MINIMIZE | MWM_DECOR_MAXIMIZE);
+
 		wwin->client_flags.no_titlebar = 1;
 		wwin->client_flags.no_close_button = 1;
 		wwin->client_flags.no_miniaturize_button = 1;
@@ -127,6 +143,14 @@ static void setupMWMHints(WWindow *wwin, MWMHints *mwm_hints)
 	}
 
 	if (mwm_hints->flags & MWM_HINTS_FUNCTIONS) {
+		long wanted = mwm_hints->functions;
+
+		mwm_hints->functions = exceptWhenAll(wanted, MWM_FUNC_RESIZE | MWM_FUNC_MOVE | MWM_FUNC_MINIMIZE |
+						     MWM_FUNC_MAXIMIZE | MWM_FUNC_CLOSE);
+		/* what must not change its size cannot be maximized */
+		if (mwm_hints->functions != wanted && (wanted & MWM_FUNC_RESIZE))
+			mwm_hints->functions &= ~MWM_FUNC_MAXIMIZE;
+
 		wwin->client_flags.no_closable = 1;
 		wwin->client_flags.no_miniaturizable = 1;
 		wwin->client_flags.no_resizable = 1;
