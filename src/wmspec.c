@@ -566,6 +566,30 @@ static void updateShowDesktop(WScreen *scr, Bool show)
 	wSetNumber(scr->root_win, net_showing_desktop, XA_CARDINAL, foo);
 }
 
+/* Those of the list that are still there, from top to bottom */
+static WWindow **listByStacking(WScreen *scr, WWindow **wins, int count)
+{
+	WWindow **sorted = wmalloc(sizeof(WWindow *) * (count + 1));
+	WCoreWindow *core;
+	WMBagIterator iter;
+	int i, n = 0;
+
+	WM_ETARETI_BAG(scr->stacking_list, core, iter) {
+		for (; core; core = core->stacking->under) {
+			WWindow *wwin = wWindowFor(core->window);
+
+			for (i = 0; wwin && i < count; i++) {
+				if (wins[i] == wwin) {
+					sorted[n++] = wwin;
+					break;
+				}
+			}
+		}
+	}
+	sorted[n] = NULL;
+	return sorted;
+}
+
 static void wNETWMShowingDesktop(WScreen *scr, Bool show)
 {
 	/* Miniaturizing handles other events, and one of them can be the same message */
@@ -605,20 +629,46 @@ static void wNETWMShowingDesktop(WScreen *scr, Bool show)
 	} else if (scr->netdata->show_desktop != NULL) {
 		/* FIXME: get rid of workspace flashing ! */
 		int ws = scr->current_workspace;
-		WWindow **tmp, **wins = scr->netdata->show_desktop;
+		WWindow **wins = scr->netdata->show_desktop, **sorted;
+		int i, count = 0;
+
+		while (wins[count])
+			count++;
+		/* Each window that comes back is raised and gets the focus */
+		sorted = listByStacking(scr, wins, count);
 
 		/* Other events are handled here too */
 		scr->netdata->show_desktop = NULL;
-		for (tmp = wins; *tmp; ++tmp) {
+		/* The one that had the focus last comes last */
+		for (i = count - 1; i >= 0; i--) {
 			/* Any of them can have been closed since */
-			if (!wWindowIsThere(scr, *tmp) || !(*tmp)->flags.net_show_desktop)
+			if (!wWindowIsThere(scr, wins[i]) || !wins[i]->flags.net_show_desktop)
 				continue;
-			wDeiconifyWindow(*tmp);
-			if (wWindowIsThere(scr, *tmp))
-				(*tmp)->flags.net_show_desktop = 0;
+			wDeiconifyWindow(wins[i]);
+			if (!wWindowIsThere(scr, wins[i]))
+				continue;
+			wins[i]->flags.net_show_desktop = 0;
+			/* A dialog came back with its owner already */
+			if (wins[i]->flags.mapped && !wins[i]->flags.focused)
+				wSetFocusTo(scr, wins[i]);
 		}
+		for (count = 0; sorted[count]; count++) ;
+		for (i = count - 1; i >= 0; i--)
+			if (wWindowIsThere(scr, sorted[i]) && !sorted[i]->flags.miniaturized)
+				wRaiseFrame(sorted[i]->frame->core);
+		wfree(sorted);
+
 		if (ws != scr->current_workspace)
 			wWorkspaceChange(scr, ws);
+
+		/* The last one can be on another workspace, if that was changed meanwhile */
+		for (i = 0; wins[i]; i++) {
+			if (wWindowIsThere(scr, wins[i]) && wins[i]->flags.mapped) {
+				if (!wins[i]->flags.focused)
+					wSetFocusTo(scr, wins[i]);
+				break;
+			}
+		}
 		wfree(wins);
 		updateShowDesktop(scr, scr->netdata->show_desktop != NULL);
 	}
