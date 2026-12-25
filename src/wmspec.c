@@ -1418,7 +1418,7 @@ static Bool handleWindowType(WWindow *wwin, Atom type, int *layer)
 		   // wwin->client_flags.skip_window_list = 1;
 		   // wwin->client_flags.no_appicon = 1;
 		 */
-	} else if (wwin->type == net_wm_window_type_tooltip) {
+	} else if (type == net_wm_window_type_tooltip) {
 		wwin->client_flags.no_titlebar = 1;
 		wwin->client_flags.no_resizable = 1;
 		wwin->client_flags.no_miniaturizable = 1;
@@ -1431,7 +1431,7 @@ static Bool handleWindowType(WWindow *wwin, Atom type, int *layer)
 		wwin->client_flags.no_appicon = 1;
 		wwin->client_flags.no_focusable = 1;
 		wwin->flags.net_skip_pager = 1;
-	} else if (wwin->type == net_wm_window_type_notification) {
+	} else if (type == net_wm_window_type_notification) {
 		wwin->client_flags.no_titlebar = 1;
 		wwin->client_flags.no_resizable = 1;
 		wwin->client_flags.no_miniaturizable = 1;
@@ -1447,7 +1447,7 @@ static Bool handleWindowType(WWindow *wwin, Atom type, int *layer)
 		wwin->client_flags.no_appicon = 1;
 		wwin->client_flags.no_focusable = 1;
 		wwin->flags.net_skip_pager = 1;
-	} else if (wwin->type == net_wm_window_type_dnd) {
+	} else if (type == net_wm_window_type_dnd) {
 		wwin->client_flags.no_titlebar = 1;
 		wwin->client_flags.no_resizable = 1;
 		wwin->client_flags.no_miniaturizable = 1;
@@ -1492,16 +1492,27 @@ void wNETWMPositionSplash(WWindow *wwin, int *x, int *y, int width, int height)
 	}
 }
 
+/* A window can have several types, the first one we know counts */
+static void handleWindowTypes(WWindow *wwin, int *layer)
+{
+	int count, i;
+	long *data;
+
+	data = wGetNumbers(wwin->client_win, net_wm_window_type, XA_ATOM, 1, &count);
+	if (data) {
+		for (i = 0; i < count; ++i) {
+			if (handleWindowType(wwin, data[i], layer))
+				break;
+		}
+		wfree(data);
+	}
+}
+
 static void updateWindowType(WWindow *wwin)
 {
 	int layer = INT_MIN; //illegal level
-	long *data;
 
-	data = wGetNumbers(wwin->client_win, net_wm_window_type, XA_ATOM, 1, NULL);
-	if (data) {
-		handleWindowType(wwin, data[0], &layer);
-		wfree(data);
-	}
+	handleWindowTypes(wwin, &layer);
 
 	if (wwin->frame != NULL) {
 		if (layer != INT_MIN)
@@ -1536,14 +1547,7 @@ void wNETWMCheckClientHints(WWindow *wwin, int *layer, int *workspace)
 		wfree(data);
 	}
 
-	data = wGetNumbers(wwin->client_win, net_wm_window_type, XA_ATOM, 1, &count);
-	if (data) {
-		for (i = 0; i < count; ++i) {
-			if (handleWindowType(wwin, data[i], layer))
-				break;
-		}
-		wfree(data);
-	}
+	handleWindowTypes(wwin, layer);
 
 	wNETWMUpdateActions(wwin, False);
 	updateStrut(wwin->screen_ptr, wwin->client_win, False);
