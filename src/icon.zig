@@ -4,6 +4,8 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const windowhints = @import("windowhints.zig");
+const windowicon = @import("windowicon.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -92,7 +94,7 @@ export fn wIconChangeTitle(changed: ?*Icon, owner: ?*Window) void {
     const window = (owner orelse return).client_win;
     if (icon.icon_name != null) c.wfree(icon.icon_name);
 
-    icon.icon_name = c.wNETWMGetIconName(window);
+    icon.icon_name = windowhints.iconName(window);
     if (icon.icon_name != null and icon.icon_name[0] == 0) {
         c.wfree(icon.icon_name);
         icon.icon_name = null;
@@ -265,7 +267,7 @@ export fn wIconUpdate(icon: *Icon) void {
     if (owner != null and common.hasAttribute(owner.?, "always_user_icon")) {
         useOwnImage(icon);
     } else if (icon.icon_win != c.None) {
-        set_icon_image_from_image(icon, c.get_window_image_from_x11(icon.icon_win));
+        set_icon_image_from_image(icon, windowicon.read(icon.icon_win));
     } else if (owner != null and owner.?.net_icon_image != null) {
         forgetImage(icon);
         icon.file_image = c.RRetainImage(owner.?.net_icon_image);

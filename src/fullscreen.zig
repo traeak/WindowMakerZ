@@ -30,7 +30,7 @@ fn cover(window: *c.WWindow, rect: c.WMRect) void {
 
 /// From the monitor with the top edge to that with the bottom edge, and so on. All of them
 /// come from the program.
-export fn wFullscreenMonitorsWindow(window: *c.WWindow, top: c_ulong, bottom: c_ulong, left: c_ulong, right: c_ulong) void {
+pub fn onMonitors(window: *c.WWindow, top: c_ulong, bottom: c_ulong, left: c_ulong, right: c_ulong) void {
     const screen: *c.WScreen = window.screen_ptr;
     const monitors = [_]c_ulong{ top, bottom, left, right };
     const heads = screen.xine_info.screens[0..cast(usize, screen.xine_info.count)];
@@ -54,7 +54,7 @@ export fn wFullscreenMonitorsWindow(window: *c.WWindow, top: c_ulong, bottom: c_
     changed(window);
 }
 
-export fn wFullscreenWindow(window: *c.WWindow) void {
+pub fn enter(window: *c.WWindow) void {
     if (window.flags.fullscreen) return;
     const screen: *c.WScreen = window.screen_ptr;
     begin(window);
@@ -66,7 +66,7 @@ export fn wFullscreenWindow(window: *c.WWindow) void {
     changed(window);
 }
 
-export fn wUnfullscreenWindow(window: *c.WWindow) void {
+pub fn leave(window: *c.WWindow) void {
     if (!window.flags.fullscreen) return;
     window.flags.fullscreen = false;
 

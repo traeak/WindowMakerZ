@@ -1,0 +1,136 @@
+//! What pagers and programs ask for with the messages of EWMH.
+
+const std = @import("std");
+const common = @import("common.zig");
+const ewmh = @import("ewmh.zig");
+const fullscreen = @import("fullscreen.zig");
+const pagerinfo = @import("pagerinfo.zig");
+const showdesktop = @import("showdesktop.zig");
+const windowicon = @import("windowicon.zig");
+const windowstates = @import("windowstates.zig");
+const c = common.c;
+const atom = ewmh.atom;
+const hasAttribute = common.hasAttribute;
+
+/// Returns whether the message was one of these.
+pub fn received(event: *const c.WEvent) bool {
+    if (@as(?*c.WScreen, c.wScreenForWindow(event.window))) |screen| if (forScreen(screen, event)) return true;
+    const window: *c.WWindow = c.wWindowFor(event.window) orelse return false;
+    return forWindow(window, event);
+}
+
+pub fn rootPropertyChanged(screen: *c.WScreen, property: c.Atom) void {
+    if (property == atom(.desktop_names)) pagerinfo.takeNames(screen);
+}
+
+fn forScreen(screen: *c.WScreen, event: *const c.WEvent) bool {
+    const kind = event.message_type;
+    const first = event.data.l[0];
+    if (kind == atom(.current_desktop)) {
+        c.wWorkspaceChange(screen, @truncate(first));
+    } else if (kind == atom(.number_of_desktops)) {
+        setWorkspaceCount(screen, first);
+    } else if (kind == atom(.showing_desktop)) {
+        if (@as(c_int, @truncate(first)) != 0) showdesktop.show(screen) else showdesktop.bringBack(screen);
+    } else if (kind == atom(.desktop_names)) {
+        pagerinfo.takeNames(screen);
+    } else return false;
+    return true;
+}
+
+fn setWorkspaceCount(screen: *c.WScreen, wanted: c_long) void {
+    const count = screen.workspace_count;
+    if (wanted > count) return c.wWorkspaceMake(screen, @truncate(wanted -% count));
+    var number = count - 1;
+    while (number >= wanted) : (number -= 1) {
+        // There may be windows on it
+        if (c.wWorkspaceDelete(screen, number) == 0) return pagerinfo.tellCount(screen);
+    }
+}
+
+fn forWindow(window: *c.WWindow, event: *const c.WEvent) bool {
+    const kind = event.message_type;
+    const data = &event.data.l;
+    if (kind == atom(.active_window)) {
+        activate(window, data[0]);
+    } else if (kind == atom(.close_window)) {
+        if (!hasAttribute(window, "no_closable") and window.protocols.DELETE_WINDOW) {
+            c.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, c.w_global.timestamp.last_event);
+        }
+    } else if (kind == atom(.wm_state)) {
+        windowstates.request(window, @truncate(data[0]), @bitCast(data[1]), @bitCast(data[2]));
+    } else if (kind == atom(.wm_handled_icons) or kind == atom(.wm_icon_geometry)) {
+        windowicon.updatePlace(window);
+    } else if (kind == atom(.wm_desktop)) {
+        moveToWorkspace(window, data[0]);
+    } else if (kind == atom(.wm_moveresize)) {
+        moveOrResize(window, data);
+    } else if (@hasDecl(c, "USE_XINERAMA") and kind == atom(.wm_fullscreen_monitors)) {
+        const source: c_ulong = @bitCast(data[4]);
+        if (source > 1) {
+            common.warning(@src(), "_NET_WM_FULLSCREEN_MONITORS source indication %ld not supported", .{source});
+        }
+        fullscreen.onMonitors(window, @bitCast(data[0]), @bitCast(data[1]), @bitCast(data[2]), @bitCast(data[3]));
+    } else return false;
+    return true;
+}
+
+/// Programs should not take the user to another workspace, unless a pager asks for it or the
+/// settings of the window allow it.
+fn activate(window: *c.WWindow, source: c_long) void {
+    const from_pager = 2;
+    const screen: *c.WScreen = window.screen_ptr;
+    if (window.frame.*.workspace != screen.current_workspace and source != from_pager and
+        !hasAttribute(window, "focus_across_wksp")) return;
+    showdesktop.bringBack(screen);
+    // That handles other events, and this window can go away
+    if (c.wWindowIsThere(screen, window) != 0) _ = c.wMakeWindowVisible(window);
+}
+
+fn moveToWorkspace(window: *c.WWindow, wanted: c_long) void {
+    if (wanted == -1) return c.wWindowSetOmnipresent(window, c.True);
+    if (common.isOmnipresent(window)) c.wWindowSetOmnipresent(window, c.False);
+    c.wWindowChangeWorkspace(window, @truncate(wanted));
+}
+
+/// Programs that draw their own title bar let us do it when the user drags that.
+fn moveOrResize(window: *c.WWindow, data: *const [5]c_long) void {
+    const x: c_int = @truncate(data[0]);
+    const y: c_int = @truncate(data[1]);
+    const direction: c_int = @truncate(data[2]);
+    const button: c_int = @truncate(data[3]);
+    const frame = window.frame.*.core.*.window;
+    if (direction == c._NET_WM_MOVERESIZE_CANCEL) {
+        if (window.moveresize.active != 0) c.wSendButtonRelease(frame, @bitCast(button), x, y);
+        return;
+    }
+    if (window.moveresize.active != 0) return;
+
+    // The button may be released already
+    var pressed: c_uint = undefined;
+    if (c.wQueryPointer(window.screen_ptr, null, null, null, &pressed) == 0) return;
+    const expected: c_uint = switch (button) {
+        1 => c.Button1Mask,
+        2 => c.Button2Mask,
+        3 => c.Button3Mask,
+        else => 0,
+    };
+    if (expected != 0 and pressed & expected == 0) return;
+
+    const moves = direction == c._NET_WM_MOVERESIZE_MOVE;
+    if (moves) {
+        if (hasAttribute(window, "no_movable")) return;
+    } else if (direction > c._NET_WM_MOVERESIZE_SIZE_LEFT or hasAttribute(window, "no_resizable")) return;
+
+    const events = c.ButtonReleaseMask | c.PointerMotionMask | c.ButtonPressMask;
+    if (c.wGrabPointer(frame, c.False, events, c.WCUR_NORMAL) == 0) return;
+    window.moveresize.active = 1;
+    window.moveresize.resize_edge = direction;
+
+    var event = std.mem.zeroes(c.WEvent);
+    event.type = c.MotionNotify;
+    event.x_root = x;
+    event.y_root = y;
+    event.window = frame;
+    if (moves) _ = c.wMouseMoveWindow(window, &event) else c.wMouseResizeWindow(window, &event);
+}

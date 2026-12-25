@@ -2,7 +2,9 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const fullscreen = @import("fullscreen.zig");
 const hide = @import("hide.zig");
+const requests = @import("requests.zig");
 const c = common.c;
 
 fn known(window: c.Window) ?*c.WWindow {
@@ -41,7 +43,7 @@ pub fn mapRequested(parent: c.Window, window: c.Window) void {
     }
     if (flags.fullscreen) {
         flags.fullscreen = false;
-        c.wFullscreenWindow(managed);
+        fullscreen.enter(managed);
     }
     if (flags.hidden) {
         const application = c.wApplicationOf(managed.main_window);
@@ -138,7 +140,7 @@ pub fn unmapped(parent: c.Window, window: c.Window, sent: bool) void {
 pub fn propertyChanged(window: c.Window, property: c.Atom) void {
     for (0..@intCast(c.w_global.screen_count)) |i| {
         const screen: *c.WScreen = c.wScreenWithNumber(@intCast(i));
-        if (screen.root_win == window) return c.wNETWMRootPropertyChanged(screen, property);
+        if (screen.root_win == window) return requests.rootPropertyChanged(screen, property);
     }
     if (known(window)) |managed| {
         if (c.wWindowExists(managed.client_win) == 0) return;

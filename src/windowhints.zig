@@ -1,0 +1,113 @@
+//! What programs say about their windows with the properties of EWMH.
+
+const common = @import("common.zig");
+const ewmh = @import("ewmh.zig");
+const reserved = @import("reserved.zig");
+const showdesktop = @import("showdesktop.zig");
+const windowicon = @import("windowicon.zig");
+const windowstates = @import("windowstates.zig");
+const windowtypes = @import("windowtypes.zig");
+const c = common.c;
+const cast = common.cast;
+const atom = ewmh.atom;
+
+/// For a new window. Level and workspace stay as they are if it does not ask for any.
+export fn wNETWMCheckClientHints(window: *c.WWindow, level: *c_int, workspace: *c_int) void {
+    const client = window.client_win;
+    if (c.wGetNumbers(client, atom(.wm_desktop), c.XA_CARDINAL, 1, null)) |numbers| {
+        defer c.wfree(numbers);
+        if (numbers[0] == -1) {
+            window.client_flags.omnipresent = true;
+        } else workspace.* = @truncate(numbers[0]);
+    }
+    var count: c_int = undefined;
+    if (c.wGetNumbers(client, atom(.wm_state), c.XA_ATOM, 1, &count)) |states| {
+        defer c.wfree(states);
+        for (states[0..cast(usize, count)]) |state| windowstates.startWith(window, @bitCast(state));
+    }
+    if (windowtypes.read(window)) |wanted| level.* = wanted;
+    windowstates.tellActions(window);
+    reserved.update(window);
+}
+
+/// Before the new window has a frame. This handles other events.
+export fn wNETWMCheckInitialClientState(window: *c.WWindow) void {
+    showdesktop.bringBack(window.screen_ptr);
+    windowtypes.update(window);
+    windowicon.updatePlace(window);
+    windowicon.update(window);
+}
+
+export fn wNETWMCheckInitialFrameState(window: *c.WWindow) void {
+    copyOpacity(window);
+}
+
+/// We don't need it, but the programs that draw translucent windows look for it at the frame.
+fn copyOpacity(window: *c.WWindow) void {
+    if (window.frame == null) return;
+    const frame = window.frame.*.core.*.window;
+    if (c.wGetNumbers(window.client_win, atom(.wm_window_opacity), c.XA_CARDINAL, 1, null)) |numbers| {
+        defer c.wfree(numbers);
+        c.wSetNumber(frame, atom(.wm_window_opacity), c.XA_CARDINAL, numbers[0]);
+    } else c.wDeleteProperty(frame, atom(.wm_window_opacity));
+}
+
+pub fn changed(window: *c.WWindow, property: c.Atom) void {
+    if (property == atom(.wm_strut) or property == atom(.wm_strut_partial)) {
+        reserved.update(window);
+    } else if (property == atom(.wm_handled_icons) or property == atom(.wm_icon_geometry)) {
+        windowicon.updatePlace(window);
+    } else if (property == atom(.wm_window_type)) {
+        windowtypes.update(window);
+    } else if (property == atom(.wm_name)) {
+        updateName(window);
+    } else if (property == atom(.wm_icon_name)) {
+        if (window.icon == null) return;
+        c.wIconChangeTitle(window.icon, window);
+        c.wIconPaint(window.icon);
+    } else if (property == atom(.wm_icon)) {
+        windowicon.update(window);
+    } else if (property == atom(.wm_window_opacity)) {
+        copyOpacity(window);
+    }
+}
+
+fn updateName(window: *c.WWindow) void {
+    const good = wNETWMGetWindowName(window.client_win);
+    window.flags.net_has_title = good != null;
+    // Without it the old property counts
+    const name = good orelse c.wGetName(window.client_win);
+    c.wWindowUpdateName(window, name);
+    if (name) |known| c.wfree(known);
+}
+
+/// The caller frees it.
+export fn wNETWMGetWindowName(window: c.Window) ?[*:0]u8 {
+    return c.wGetText(window, atom(.wm_name), atom(.utf8_string), null);
+}
+
+/// The caller frees it.
+pub fn iconName(window: c.Window) ?[*:0]u8 {
+    return c.wGetText(window, atom(.wm_icon_name), atom(.utf8_string), null);
+}
+
+/// Of its program, or 0.
+export fn wNETWMGetPidForWindow(window: c.Window) c_int {
+    const numbers = c.wGetNumbers(window, atom(.wm_pid), c.XA_CARDINAL, 1, null) orelse return 0;
+    defer c.wfree(numbers);
+    return @truncate(numbers[0]);
+}
+
+/// Tells the program how much larger the frame is than its window.
+pub export fn wNETFrameExtents(window: *c.WWindow) void {
+    const frame = window.frame;
+    const border: c_long = if (common.hasBorder(window)) window.screen_ptr.*.frame_border_width else 0;
+    const titlebar: c_long = if (frame.*.titlebar != null) frame.*.titlebar.*.height else 0;
+    const resizebar: c_long = if (frame.*.resizebar != null) frame.*.resizebar.*.height else 0;
+    const extents = [4]c_long{ border, border, border + titlebar, border + resizebar };
+    c.wSetNumbers(window.client_win, atom(.frame_extents), c.XA_CARDINAL, &extents, extents.len);
+}
+
+export fn wNETCleanupFrameExtents(window: *c.WWindow) void {
+    c.wDeleteProperty(window.client_win, atom(.frame_extents));
+}

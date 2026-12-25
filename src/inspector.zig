@@ -15,6 +15,8 @@ const paint = @import("paint.zig");
 const plist = @import("plist.zig");
 const render = @import("render");
 const ui = @import("ui");
+const windowhints = @import("windowhints.zig");
+const windowstates = @import("windowstates.zig");
 
 const Attribute = struct {
     /// In the configuration.
@@ -684,10 +686,10 @@ const Inspector = struct {
 
         c.wWindowConfigureBorders(window);
         c.wFrameWindowPaint(frame);
-        c.wNETWMUpdateActions(window, c.False);
+        windowstates.tellActions(window);
         // Not emulate_appicon, that would probably cause problems
         const still_open = try inspector.applyToApplication();
-        if (still_open) c.wNETFrameExtents(window);
+        if (still_open) windowhints.wNETFrameExtents(window);
         return still_open and has_icon;
     }
 

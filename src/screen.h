@@ -42,14 +42,6 @@ typedef struct {
 
 
 
-/* an area of the screen reserved by some window */
-typedef struct WReservedArea {
-    WArea area;
-    Window window;
-    struct WReservedArea *next;
-} WReservedArea;
-
-
 typedef struct WAppIconChain {
     struct WAppIcon *aicon;
     struct WAppIconChain *next;
@@ -129,8 +121,6 @@ typedef struct _WScreen {
     int current_workspace;	       /* current workspace number */
     int last_workspace;		       /* last used workspace number */
 
-
-    WReservedArea *reservedAreas;      /* used to build totalUsableArea */
 
     WArea *usableArea;		       /* area of the workspace where
                                         * we can put windows on, as defined

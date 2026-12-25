@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const pagerinfo = @import("pagerinfo.zig");
 const plist = @import("plist.zig");
 const shortcuts = @import("shortcuts.zig");
 const c = common.c;
@@ -85,7 +86,7 @@ export fn wWorkspaceNew(screen: *c.WScreen) c_int {
 
     wWorkspaceMenuUpdate(screen, screen.workspace_menu);
     wWorkspaceMenuUpdate(screen, screen.clip_ws_menu);
-    c.wNETWMUpdateDesktop(screen);
+    pagerinfo.tellSize(screen);
     c.WMPostNotificationName(c.WMNWorkspaceCreated, screen, asData(number));
     c.wSendRequests();
     return number;
@@ -139,7 +140,7 @@ export fn wWorkspaceDelete(screen: *c.WScreen, number: c_int) c.Bool {
         shorten(menu, screen.workspace_count);
         c.wMenuRealize(menu);
     }
-    c.wNETWMUpdateDesktop(screen);
+    pagerinfo.tellSize(screen);
     c.WMPostNotificationName(c.WMNWorkspaceDestroyed, screen, asData(screen.workspace_count - 1));
 
     if (screen.last_workspace >= screen.workspace_count) screen.last_workspace = 0;
@@ -245,7 +246,7 @@ export fn wWorkspaceForceChange(screen: *c.WScreen, number: c_int) void {
         c.wIconPaint(icon.*.icon);
     }
     c.wScreenUpdateUsableArea(screen);
-    c.wNETWMUpdateDesktop(screen);
+    pagerinfo.tellSize(screen);
     c.wWorkspaceNameShow(screen, number);
     c.WMPostNotificationName(c.WMNWorkspaceChanged, screen, asData(number));
 }

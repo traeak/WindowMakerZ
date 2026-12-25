@@ -20,7 +20,6 @@ comptime {
     _ = @import("docksettings.zig");
     _ = @import("arrange.zig");
     _ = @import("focus.zig");
-    _ = @import("fullscreen.zig");
     _ = @import("hide.zig");
     _ = @import("maximize.zig");
     _ = @import("miniaturize.zig");
@@ -57,6 +56,8 @@ comptime {
     _ = @import("switchpanel.zig");
     _ = @import("texture.zig");
     _ = @import("wdefaults.zig");
+    _ = @import("windowhints.zig");
+    _ = @import("windowtypes.zig");
     _ = @import("winmenu.zig");
     _ = @import("rootmenu.zig");
     _ = @import("workspace.zig");

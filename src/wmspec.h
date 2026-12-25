@@ -47,24 +47,12 @@
 #define _NET_WM_MOVERESIZE_MOVE_KEYBOARD    10	/* move via keyboard */
 #define _NET_WM_MOVERESIZE_CANCEL           11	/* cancel operation */
 
-void wNETWMInitStuff(WScreen *scr);
-void wNETWMCleanup(WScreen *scr);
-void wNETWMUpdateWorkarea(WScreen *scr);
-Bool wNETWMGetUsableArea(WScreen *scr, int head, WArea *area);
 void wNETWMCheckInitialClientState(WWindow *wwin);
 void wNETWMCheckInitialFrameState(WWindow *wwin);
-Bool wNETWMProcessClientMessage(WEvent *event);
-void wNETWMRootPropertyChanged(WScreen *scr, Atom property);
 void wNETWMCheckClientHints(WWindow *wwin, int *layer, int *workspace);
-void wNETWMCheckClientHintChange(WWindow *wwin, Atom property);
-void wNETWMUpdateActions(WWindow *wwin, Bool del);
-void wNETWMUpdateDesktop(WScreen *scr);
 void wNETWMPositionSplash(WWindow *wwin, int *x, int *y, int width, int height);
 int wNETWMGetPidForWindow(Window window);
-int wNETWMGetCurrentDesktopFromHint(WScreen *scr);
-char *wNETWMGetIconName(Window window);
 char *wNETWMGetWindowName(Window window);
 void wNETFrameExtents(WWindow *wwin);
 void wNETCleanupFrameExtents(WWindow *wwin);
-RImage *get_window_image_from_x11(Window window);
 #endif

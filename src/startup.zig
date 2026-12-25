@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const pagerinfo = @import("pagerinfo.zig");
 const managed = @import("screen.zig");
 const c = common.c;
 const cast = common.cast;
@@ -177,7 +178,7 @@ fn initScreens(default_only: bool) void {
 /// Brings back what was there before.
 fn restore(screen: *c.WScreen) void {
     const flags = &c.wPreferences.flags;
-    const last_workspace = c.wNETWMGetCurrentDesktopFromHint(screen);
+    const last_workspace = pagerinfo.lastWorkspace(screen);
     managed.restoreState(screen);
 
     if (!flags.nodock and screen.dock != null) screen.last_dock = screen.dock;

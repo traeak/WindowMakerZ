@@ -301,6 +301,7 @@ pub fn build(b: *Build) void {
         .optimize = optimize,
         .imports = &.{.{ .name = "c", .module = wm_c }},
     });
+    const iconchoice_m = b.createModule(.{ .root_source_file = b.path("src/iconchoice.zig"), .target = target, .optimize = optimize });
     const directions_m = b.createModule(.{
         .root_source_file = b.path("src/directions.zig"),
         .target = target,
@@ -310,7 +311,7 @@ pub fn build(b: *Build) void {
     const classname_m = b.createModule(.{ .root_source_file = b.path("src/classname.zig"), .target = target, .optimize = optimize });
     const corners_m = b.createModule(.{ .root_source_file = b.path("src/corners.zig"), .target = target, .optimize = optimize });
     const shorten_m = b.createModule(.{ .root_source_file = b.path("src/shorten.zig"), .target = target, .optimize = optimize });
-    for ([_]*Module{ structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, orientation_m, freespace_m, heads_m, stack_m, directions_m, classname_m, corners_m, shorten_m }) |m| {
+    for ([_]*Module{ structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, orientation_m, freespace_m, heads_m, stack_m, directions_m, iconchoice_m, classname_m, corners_m, shorten_m }) |m| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 
@@ -516,7 +517,6 @@ const wmaker_sources = [_][]const u8{
     "dock.c",
     "moveres.c",
     "window.c",
-    "wmspec.c",
     "osdep_linux.c",
 };
 

@@ -3,6 +3,8 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const ewmh = @import("ewmh.zig");
+const reserved = @import("reserved.zig");
 const freespace = @import("freespace.zig");
 const plist = @import("plist.zig");
 const c = common.c;
@@ -31,7 +33,7 @@ pub fn init(number: c_int) ?*c.WScreen {
     c.wInitFocus(screen);
     screen.dock_shadow = c.wCoreCreateShadow(screen, c.wPreferences.icon_size);
     screen.workspace_name = c.wCreatePopup(screen, 0, screen.icon_back_texture.*.normal);
-    c.wNETWMInitStuff(screen);
+    ewmh.start(screen);
     _ = c.wWorkspaceNew(screen);
     createPixmaps(screen);
 
@@ -172,8 +174,7 @@ export fn wScreenUpdateUsableArea(screen: *c.WScreen) void {
         const head = cast(c_int, i);
         const all = areaOf(c.wGetRectForHead(screen, head));
         var icons = all;
-        var free: c.WArea = undefined;
-        if (c.wNETWMGetUsableArea(screen, head, &free) != 0) {
+        if (reserved.freeArea(screen, head)) |free| {
             icons.x1 = @max(all.x1, free.x1);
             icons.y1 = @max(all.y1, free.y1);
             icons.x2 = @min(all.x2, free.x2);

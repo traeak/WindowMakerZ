@@ -1,7 +1,8 @@
-//! What programs ask for with messages. Those of EWMH are in wmspec.c.
+//! What programs ask for with messages. Those of EWMH are in requests.zig.
 
 const std = @import("std");
 const common = @import("common.zig");
+const requests = @import("requests.zig");
 const c = common.c;
 const tr = common.tr;
 
@@ -38,7 +39,7 @@ pub fn received(event: *c.WEvent) void {
     } else if (kind == atoms.wm.ignore_focus_events) {
         const screen: *c.WScreen = c.wScreenForRootWindow(event.window) orelse return;
         screen.flags.ignore_focus_events = first != 0;
-    } else if (c.wNETWMProcessClientMessage(event) == 0) {
+    } else if (!requests.received(event)) {
         if (@hasDecl(c, "USE_DOCK_XDND")) if (c.wHandleDragMessage(event) != 0) return;
         passOn(event);
     }

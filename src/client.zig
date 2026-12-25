@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const windowhints = @import("windowhints.zig");
 const c = common.c;
 const gpa = common.gpa;
 const hasAttribute = common.hasAttribute;
@@ -145,7 +146,7 @@ export fn wClientCheckProperty(window: *Window, property: c.Atom) void {
                 defer c.free(attributes);
                 c.wWindowUpdateGNUstepAttr(window, attributes);
             }
-        } else c.wNETWMCheckClientHintChange(window, property),
+        } else windowhints.changed(window, property),
     }
 }
 

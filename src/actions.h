@@ -67,12 +67,6 @@ void wArrangeIcons(WScreen *scr, Bool arrangeAll);
 /* Returns whether the window is still there. Other events may be handled meanwhile */
 Bool wMakeWindowVisible(WWindow *wwin);
 
-void wFullscreenMonitorsWindow(WWindow *wwin, unsigned long top, unsigned long bottom,
-					unsigned long left, unsigned long right);
-
-void wFullscreenWindow(WWindow *wwin);
-void wUnfullscreenWindow(WWindow *wwin);
-
 void update_saved_geometry(WWindow *wwin);
 
 #endif

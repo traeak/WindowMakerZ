@@ -2,6 +2,7 @@
 //! go. Finding out where the monitors are is in x11/monitors.zig.
 
 const common = @import("common.zig");
+const reserved = @import("reserved.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -57,7 +58,7 @@ fn settled(data: ?*anyopaque) callconv(.c) void {
         }
     }
     c.wScreenUpdateUsableArea(screen);
-    c.wNETWMUpdateWorkarea(screen);
+    reserved.tellWorkarea(screen);
     bringWindowsInside(screen);
     c.wArrangeIcons(screen, c.True);
 }

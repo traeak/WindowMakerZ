@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const ewmh = @import("ewmh.zig");
 const managed = @import("screen.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -38,7 +39,7 @@ export fn RestoreDesktop(screen: *c.WScreen) void {
     c.wFocusPointer();
     c.wColormapInstallForWindow(screen, null);
     c.PropCleanUp(screen.root_win);
-    c.wNETWMCleanup(screen);
+    ewmh.cleanUp(screen);
     c.wWaitForServer();
 }
 
