@@ -73,6 +73,8 @@ void wUnhideApplication(WApplication *wapp, Bool miniwindows,
 
 void wArrangeIcons(WScreen *scr, Bool arrangeAll);
 
+/* For a hidden window that does not belong to an application anymore */
+void wUnhideWindow(WWindow *wwin);
 /* Returns whether the window is still there. Other events may be handled meanwhile */
 Bool wMakeWindowVisible(WWindow *wwin);
 

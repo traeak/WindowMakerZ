@@ -1990,6 +1990,11 @@ static void unhideWindow(WIcon *icon, int icon_x, int icon_y, WWindow *wwin, int
 	WMPostNotificationName(WMNChangedState, wwin, "hide");
 }
 
+void wUnhideWindow(WWindow *wwin)
+{
+	unhideWindow(NULL, 0, 0, wwin, False, False);
+}
+
 void wUnhideApplication(WApplication *wapp, Bool miniwindows, Bool bringToCurrentWS)
 {
 	WScreen *scr;
@@ -2308,6 +2313,10 @@ Bool wMakeWindowVisible(WWindow *wwin)
 			/* trick to get focus to this window */
 			app->last_focused = wwin;
 			wUnhideApplication(app, False, False);
+		} else if (wwin->flags.miniaturized) {
+			wwin->flags.hidden = 0;
+		} else {
+			wUnhideWindow(wwin);
 		}
 	}
 	if (wwin->flags.miniaturized) {

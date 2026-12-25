@@ -105,9 +105,10 @@ void wMapRequested(Window parent, Window window)
 			if (wapp) {
 				wWorkspaceChange(wwin->screen_ptr, wapp->last_workspace);
 				/* it may have quit meanwhile */
-				wapp = wApplicationOf(leader);
+				wUnhideApplication(wApplicationOf(leader), False, False);
+			} else {
+				wUnhideWindow(wwin);
 			}
-			wUnhideApplication(wapp, False, False);
 		}
 		return;
 	}
