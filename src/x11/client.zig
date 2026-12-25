@@ -78,11 +78,17 @@ export fn wClientEnterFrame(window: *const Window) void {
     _ = c.XReparentWindow(c.dpy, window.client_win, frame.core.*.window, 0, frame.top_width);
 }
 
-/// Back to the root window.
+/// Back to the root window. Where wManageWindow() finds the same place for the frame
+/// again: gravity to the south means that the lower edges are in the same place.
 export fn wClientRestore(window: *const Window) void {
     const screen: *const c.WScreen = window.screen_ptr;
+    const frame: *const c.WFrameWindow = window.frame;
+    const y = switch (window.normal_hints.*.win_gravity) {
+        c.SouthWestGravity, c.SouthGravity, c.SouthEastGravity => window.frame_y +% frame.top_width +% frame.bottom_width,
+        else => window.frame_y,
+    };
     _ = c.XSetWindowBorderWidth(c.dpy, window.client_win, @bitCast(@as(c_int, window.old_border_width)));
-    _ = c.XReparentWindow(c.dpy, window.client_win, screen.root_win, window.frame_x, window.frame_y);
+    _ = c.XReparentWindow(c.dpy, window.client_win, screen.root_win, window.frame_x, y);
 }
 
 /// For a window that is no longer managed.

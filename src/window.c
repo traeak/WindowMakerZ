@@ -646,6 +646,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 	char *title;
 	Bool withdraw = False;
 	Bool raise = False;
+	Bool placed = False;	/* we chose the position, not the program */
 
 	/* mutex. */
 	wGrabServer();
@@ -1010,6 +1011,8 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 			WMRect rect;
 			int head, flags;
 
+			placed = True;
+
 			x = win_state->state->x;
 			y = win_state->state->y;
 
@@ -1034,6 +1037,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 			   && !wwin->flags.miniaturized
 			   && !wwin->flags.maximized && !(wwin->normal_hints->flags & (USPosition | PPosition))) {
 
+			placed = True;
 			if (transientOwner && transientOwner->flags.mapped) {
 				int offs = WMAX(20, 2 * transientOwner->frame->top_width);
 				WMRect rect;
@@ -1209,8 +1213,10 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 
 		wClientGetGravityOffsets(wwin, &gx, &gy);
 
-		/* if gravity is to the south, account for the border sizes */
-		if (gy > 0)
+		/* if gravity is to the south, account for the border sizes. The
+		 * position is already that of the frame if we chose it. After a crash
+		 * the window is where it was in the frame, see manageAllWindows() */
+		if (gy > 0 && !placed && !(scr->flags.startup && wPreferences.flags.restarting == 2))
 			y -= wwin->frame->top_width + wwin->frame->bottom_width;
 	}
 
