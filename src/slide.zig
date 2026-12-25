@@ -51,6 +51,8 @@ export fn slide_windows(windows: [*]const c.Window, count: c_int, from_x: c_int,
     var y: f32 = @floatFromInt(from_y);
     var step = atLeast(speed.least, along / speed.slowdown);
     while (whole(x) != to_x or whole(y) != to_y) {
+        // The fastest one is there after one step, but the numbers are not exact
+        if (step == 0) break;
         const side: f32 = if (along == 0) 0 else step * across / along;
         x = advance(x, if (mostly_x) step else side, to_x);
         y = advance(y, if (mostly_x) side else step, to_y);
