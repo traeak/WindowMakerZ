@@ -226,8 +226,8 @@ RImage *wTextureRenderImage(WTexture * texture, int width, int height, int relie
 	switch (texture->any.type) {
 	case WTEX_SOLID:
 		image = RCreateImage(width, height, False);
-
-		RClearImage(image, &texture->solid.normal);
+		if (image)
+			RClearImage(image, &texture->solid.normal);
 		break;
 
 	case WTEX_PIXMAP:
