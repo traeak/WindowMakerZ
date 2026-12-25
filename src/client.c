@@ -410,6 +410,8 @@ void wClientCheckProperty(WWindow *wwin, Atom property)
 			wwin->group_id = wwin->fake_group->leader; */
 		} else {
 			wwin->group_id = None;
+			wwin->flags.urgent = 0;
+			wAppBounceWhileUrgent(wApplicationOf(wwin->main_window));
 		}
 		break;
 
