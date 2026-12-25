@@ -1487,8 +1487,9 @@ void wNETWMPositionSplash(WWindow *wwin, int *x, int *y, int width, int height)
 	if (wwin->type == net_wm_window_type_splash) {
 		WScreen *scr = wwin->screen_ptr;
 		WMRect rect = wGetRectForHead(scr, wGetHeadForPointerLocation(scr));
-		*x = rect.pos.x + (rect.size.width - width) / 2;
-		*y = rect.pos.y + (rect.size.height - height) / 2;
+		/* It can be larger than the monitor */
+		*x = rect.pos.x + ((int)rect.size.width - width) / 2;
+		*y = rect.pos.y + ((int)rect.size.height - height) / 2;
 	}
 }
 
