@@ -337,6 +337,11 @@ void wClientCheckProperty(WWindow *wwin, Atom property)
 			i = 7;
 		}
 
+		/* The description of a program belongs to it, whatever its main window
+		 * says, and goes away with it */
+		if (!wwin->frame)
+			i = 0;
+
 		if (wwin->wm_hints)
 			wfree(wwin->wm_hints);
 
