@@ -66,6 +66,8 @@ fn set(screen: *c.WScreen, event: *const c.WEvent, modifiers: c_uint, label: [:0
 fn swap(screen: *c.WScreen, other: *c.WWindow) void {
     const window: *c.WWindow = screen.focused_window orelse return;
     if (window == other) return;
+    // Our own dialogs have only one size
+    if (window.flags.internal_window or other.flags.internal_window) return;
     const here: Place = .of(window);
     const there: Place = .of(other);
 
