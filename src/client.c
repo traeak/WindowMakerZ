@@ -443,18 +443,17 @@ void wClientCheckProperty(WWindow *wwin, Atom property)
 				if (owner) {
 					if (owner->flags.semi_focused) {
 						owner->flags.semi_focused = 0;
-						if ((owner->flags.mapped || owner->flags.shaded)
-						    && owner->frame)
-							wFrameWindowPaint(owner->frame);
+						if (owner->frame && !owner->flags.focused && !owner->flags.is_gnustep)
+							wFrameWindowChangeState(owner->frame, WS_UNFOCUSED);
 					}
 				}
-				owner = wWindowFor(new_owner);
+				/* It only shows while the window has the focus */
+				owner = wwin->flags.focused ? wWindowFor(new_owner) : NULL;
 				if (owner) {
 					if (!owner->flags.semi_focused) {
 						owner->flags.semi_focused = 1;
-						if ((owner->flags.mapped || owner->flags.shaded)
-						    && owner->frame)
-							wFrameWindowPaint(owner->frame);
+						if (owner->frame && !owner->flags.is_gnustep)
+							wFrameWindowChangeState(owner->frame, WS_PFOCUSED);
 					}
 				}
 				wwin->transient_for = new_owner;
