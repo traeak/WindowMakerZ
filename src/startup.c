@@ -228,8 +228,11 @@ void StartUp(Bool defaultScreenOnly)
 	wDefaultsMergeGlobalMenus(w_global.domain.root_menu);
 
 	w_global.domain.window_attr = wDefaultsInitDomain("WMWindowAttributes", True);
-	if (!w_global.domain.window_attr->dictionary)
+	if (!w_global.domain.window_attr->dictionary) {
 		wwarning(_("could not read domain \"%s\" from defaults database"), "WMWindowAttributes");
+		/* So that something can be added */
+		w_global.domain.window_attr->dictionary = WMCreatePLDictionary(NULL, NULL);
+	}
 
 	wReportErrors();
 
