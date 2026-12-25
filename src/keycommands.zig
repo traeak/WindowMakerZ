@@ -1,0 +1,324 @@
+//! What the shortcuts of the settings do, for example MiniaturizeKey.
+
+const std = @import("std");
+const common = @import("common.zig");
+const c = common.c;
+const hasAttribute = common.hasAttribute;
+const marks = @import("marks.zig");
+
+/// The window is the one that had the focus when the key was pressed. Most commands are only
+/// for a window that has it and is visible.
+pub fn run(command: c_int, screen: *c.WScreen, window: ?*c.WWindow, event: *c.WEvent) void {
+    if (window) |focused| if (isShown(focused) and focused.flags.focused and forFocused(command, screen, focused, event)) return;
+    if (window) |any| if (forWindow(command, screen, any)) return;
+    switch (command) {
+        c.WKBD_ROOTMENU => if (!isFullscreen(screen)) {
+            const middle = middleOfMonitor(screen);
+            c.OpenRootMenu(screen, middle.x, middle.y, c.True);
+        },
+        c.WKBD_WINDOWLIST => if (!isFullscreen(screen)) {
+            const middle = middleOfMonitor(screen);
+            c.OpenSwitchMenu(screen, middle.x, middle.y, c.True);
+        },
+        c.WKBD_MINIMIZEALL => {
+            c.CloseWindowMenu(screen);
+            c.wHideAll(screen);
+        },
+        c.WKBD_RAISELOWER => {
+            // Not the one that has the focus
+            var under: c.Window = undefined;
+            if (c.wQueryPointer(screen, &under, null, null, null) == 0) return;
+            if (@as(?*c.WWindow, c.wWindowFor(under))) |found| c.wRaiseLowerFrame(found.frame.*.core);
+        },
+        c.WKBD_WORKSPACEMAP => if (c.wPreferences.enable_workspace_pager != 0) c.StartWorkspaceMap(screen),
+        c.WKBD_FOCUSNEXT => c.StartWindozeCycle(window, event, c.True, c.False),
+        c.WKBD_FOCUSPREV => c.StartWindozeCycle(window, event, c.False, c.False),
+        c.WKBD_GROUPNEXT => c.StartWindozeCycle(window, event, c.True, c.True),
+        c.WKBD_GROUPPREV => c.StartWindozeCycle(window, event, c.False, c.True),
+        c.WKBD_FOCUSLEFT => c.wSetFocusToDirection(screen, c.DIRECTION_LEFT),
+        c.WKBD_FOCUSRIGHT => c.wSetFocusToDirection(screen, c.DIRECTION_RIGHT),
+        c.WKBD_FOCUSUP => c.wSetFocusToDirection(screen, c.DIRECTION_UP),
+        c.WKBD_FOCUSDOWN => c.wSetFocusToDirection(screen, c.DIRECTION_DOWN),
+        c.WKBD_WORKSPACE1...c.WKBD_WORKSPACE10 => {
+            const number = inThisLayer(screen, command - c.WKBD_WORKSPACE1);
+            if (mayGoTo(screen, number)) c.wWorkspaceChange(screen, number);
+        },
+        c.WKBD_NEXTWORKSPACE => c.wWorkspaceRelativeChange(screen, 1),
+        c.WKBD_PREVWORKSPACE => c.wWorkspaceRelativeChange(screen, -1),
+        c.WKBD_LASTWORKSPACE => c.wWorkspaceChange(screen, screen.last_workspace),
+        c.WKBD_NEXTWSLAYER => {
+            const number = screen.current_workspace + layer;
+            if (hasNextLayer(screen) and mayGoTo(screen, number)) c.wWorkspaceChange(screen, number);
+        },
+        c.WKBD_PREVWSLAYER => if (screen.current_workspace >= layer) c.wWorkspaceChange(screen, screen.current_workspace - layer),
+        c.WKBD_WINDOW1...c.WKBD_WINDOW10 => windowShortcut(screen, window, @intCast(command - c.WKBD_WINDOW1)),
+        c.WKBD_SWITCH_SCREEN => pointToNextMonitor(screen),
+        c.WKBD_RUN => c.ExecuteInputCommand(screen, common.tr("exec %A(Run, Type command:)")),
+        // Never without a question
+        c.WKBD_EXIT => c.ExecuteExitCommand(screen, 0),
+        c.WKBD_PRINTS => c.ScreenCapture(screen, c.PRINT_SCREEN),
+        c.WKBD_PRINTW => c.ScreenCapture(screen, c.PRINT_WINDOW),
+        c.WKBD_PRINTP => c.ScreenCapture(screen, c.PRINT_PARTIAL),
+        c.WKBD_CLIPRAISELOWER => if (!c.wPreferences.flags.noclip) {
+            c.wDockRaiseLower(screen.workspaces[@intCast(screen.current_workspace)].*.clip);
+        },
+        c.WKBD_DOCKRAISELOWER => if (!c.wPreferences.flags.nodock) c.wDockRaiseLower(screen.dock),
+        c.WKBD_MARK_BRING => marks.wait(screen, c.MARK_CAPTURE_BRING),
+        c.WKBD_MARK_JUMP => marks.wait(screen, c.MARK_CAPTURE_JUMP),
+        else => if (@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) {
+            if (command == c.WKBD_TOGGLE) toggleLanguage(screen);
+        },
+    }
+}
+
+fn isShown(window: *const c.WWindow) bool {
+    return !window.flags.miniaturized and (window.flags.mapped or window.flags.shaded);
+}
+
+fn isFullscreen(screen: *const c.WScreen) bool {
+    const window: *const c.WWindow = screen.focused_window orelse return false;
+    return window.flags.fullscreen;
+}
+
+fn isResizable(window: *const c.WWindow) bool {
+    return !hasAttribute(window, "no_resizable") and !window.flags.fullscreen;
+}
+
+fn isMovable(window: *const c.WWindow) bool {
+    return !hasAttribute(window, "no_movable") and !window.flags.fullscreen;
+}
+
+/// Returns whether it is a command for the window that has the focus.
+fn forFocused(command: c_int, screen: *c.WScreen, window: *c.WWindow, event: *const c.WEvent) bool {
+    if (maximizing(command)) |wanted| {
+        if (!isResizable(window)) return true;
+        c.CloseWindowMenu(screen);
+        c.handleMaximize(window, wanted.directions | c.MAX_KEYBOARD);
+        if (wanted.moves_pointer) c.movePointerToWindowCenter(window);
+        return true;
+    }
+    const core = window.frame.*.core;
+    switch (command) {
+        c.WKBD_WINDOWMENU => c.OpenWindowMenu(window, window.frame_x, window.frame_y + window.frame.*.top_width, c.True),
+        c.WKBD_MINIATURIZE => if (!hasAttribute(window, "no_miniaturizable")) {
+            c.CloseWindowMenu(screen);
+            if (window.protocols.MINIATURIZE_WINDOW) {
+                c.wClientSendProtocol(window, c.w_global.atom.gnustep.wm_miniaturize_window, event.time);
+            } else c.wIconifyWindow(window);
+        },
+        c.WKBD_HIDE => {
+            const application: ?*c.WApplication = c.wApplicationOf(window.main_window);
+            c.CloseWindowMenu(screen);
+            if (application) |known| if (!hasAttribute(known.main_window_desc, "no_appicon")) c.wHideApplication(known);
+        },
+        c.WKBD_HIDE_OTHERS => {
+            c.CloseWindowMenu(screen);
+            c.wHideOtherApplications(window);
+        },
+        c.WKBD_KEEP_ON_TOP => toggleLevel(screen, core, c.WMFloatingLevel),
+        c.WKBD_KEEP_AT_BOTTOM => toggleLevel(screen, core, c.WMSunkenLevel),
+        c.WKBD_OMNIPRESENT => {
+            c.CloseWindowMenu(screen);
+            c.wWindowSetOmnipresent(window, @intFromBool(!window.flags.omnipresent));
+        },
+        c.WKBD_RAISE => {
+            c.CloseWindowMenu(screen);
+            c.wRaiseFrame(core);
+        },
+        c.WKBD_LOWER => {
+            c.CloseWindowMenu(screen);
+            c.wLowerFrame(core);
+        },
+        c.WKBD_SHADE => if (!hasAttribute(window, "no_shadeable")) {
+            if (window.flags.shaded) c.wUnshadeWindow(window) else c.wShadeWindow(window);
+        },
+        c.WKBD_MOVERESIZE => if (isResizable(window) or isMovable(window)) {
+            c.CloseWindowMenu(screen);
+            _ = c.wKeyboardMoveResizeWindow(window);
+        },
+        c.WKBD_CLOSE => if (!hasAttribute(window, "no_closable")) {
+            c.CloseWindowMenu(screen);
+            if (window.protocols.DELETE_WINDOW) c.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, event.time);
+        },
+        c.WKBD_SELECT => toggleSelected(window),
+        c.WKBD_RELAUNCH => _ = c.RelaunchWindow(window),
+        c.WKBD_MARK_SET => marks.wait(screen, c.MARK_CAPTURE_SET),
+        c.WKBD_MARK_UNSET => if (window.mark_key_label != null) c.wWindowUnsetMark(window),
+        c.WKBD_MARK_SWAP => marks.wait(screen, c.MARK_CAPTURE_SWAP),
+        else => return false,
+    }
+    return true;
+}
+
+const Maximizing = struct { directions: c_int, moves_pointer: bool = true };
+
+fn maximizing(command: c_int) ?Maximizing {
+    return switch (command) {
+        c.WKBD_MAXIMIZE => .{ .directions = c.MAX_VERTICAL | c.MAX_HORIZONTAL, .moves_pointer = false },
+        c.WKBD_VMAXIMIZE => .{ .directions = c.MAX_VERTICAL, .moves_pointer = false },
+        c.WKBD_HMAXIMIZE => .{ .directions = c.MAX_HORIZONTAL },
+        c.WKBD_CENTRAL => .{ .directions = c.MAX_CENTRAL },
+        c.WKBD_LHMAXIMIZE => .{ .directions = c.MAX_VERTICAL | c.MAX_LEFTHALF },
+        c.WKBD_RHMAXIMIZE => .{ .directions = c.MAX_VERTICAL | c.MAX_RIGHTHALF },
+        c.WKBD_THMAXIMIZE => .{ .directions = c.MAX_HORIZONTAL | c.MAX_TOPHALF },
+        c.WKBD_BHMAXIMIZE => .{ .directions = c.MAX_HORIZONTAL | c.MAX_BOTTOMHALF },
+        c.WKBD_LTCMAXIMIZE => .{ .directions = c.MAX_LEFTHALF | c.MAX_TOPHALF },
+        c.WKBD_RTCMAXIMIZE => .{ .directions = c.MAX_RIGHTHALF | c.MAX_TOPHALF },
+        c.WKBD_LBCMAXIMIZE => .{ .directions = c.MAX_LEFTHALF | c.MAX_BOTTOMHALF },
+        c.WKBD_RBCMAXIMIZE => .{ .directions = c.MAX_RIGHTHALF | c.MAX_BOTTOMHALF },
+        c.WKBD_MAXIMUS => .{ .directions = c.MAX_MAXIMUS, .moves_pointer = false },
+        else => null,
+    };
+}
+
+fn toggleLevel(screen: *c.WScreen, core: *c.WCoreWindow, level: c_int) void {
+    c.CloseWindowMenu(screen);
+    c.ChangeStackingLevel(core, if (core.stacking.*.window_level != level) level else c.WMNormalLevel);
+}
+
+fn toggleSelected(window: *c.WWindow) void {
+    c.wSelectWindow(window, @intFromBool(!window.flags.selected));
+}
+
+/// Returns whether it is a command for a window that had the focus, also if it is not
+/// visible now.
+fn forWindow(command: c_int, screen: *c.WScreen, window: *c.WWindow) bool {
+    switch (command) {
+        c.WKBD_MOVE_WORKSPACE1...c.WKBD_MOVE_WORKSPACE10 => {
+            const number = inThisLayer(screen, command - c.WKBD_MOVE_WORKSPACE1);
+            if (!mayGoTo(screen, number)) return true;
+            c.wWorkspaceMake(screen, number - screen.workspace_count + 1);
+            c.wWindowChangeWorkspace(window, number);
+        },
+        c.WKBD_MOVE_NEXTWORKSPACE => c.wWindowChangeWorkspaceRelative(window, 1),
+        c.WKBD_MOVE_PREVWORKSPACE => c.wWindowChangeWorkspaceRelative(window, -1),
+        c.WKBD_MOVE_LASTWORKSPACE => c.wWindowChangeWorkspace(window, screen.last_workspace),
+        c.WKBD_MOVE_NEXTWSLAYER => if (hasNextLayer(screen)) c.wWindowChangeWorkspace(window, screen.current_workspace + layer),
+        c.WKBD_MOVE_PREVWSLAYER => if (screen.current_workspace >= layer) c.wWindowChangeWorkspace(window, screen.current_workspace - layer),
+        c.WKBD_MOVE_12_TO_6_HEAD, c.WKBD_MOVE_6_TO_12_HEAD => c.moveBetweenHeads(window, command - c.WKBD_MOVE_12_TO_6_HEAD),
+        else => return false,
+    }
+    return true;
+}
+
+// Workspaces are in layers of ten, because there are ten keys for them
+
+const layer = 10;
+
+fn inThisLayer(screen: *const c.WScreen, key: c_int) c_int {
+    return @divTrunc(screen.current_workspace, layer) * layer + key;
+}
+
+fn hasNextLayer(screen: *const c.WScreen) bool {
+    return inThisLayer(screen, layer) < screen.workspace_count;
+}
+
+fn mayGoTo(screen: *const c.WScreen, number: c_int) bool {
+    return c.wPreferences.ws_advance != 0 or number < screen.workspace_count;
+}
+
+/// The first time it gives the shortcut to the windows, and after that it brings them back.
+fn windowShortcut(screen: *c.WScreen, maybe: ?*c.WWindow, number: usize) void {
+    const windows = &screen.shortcutWindows[number];
+    if (windows.* != null) return showWindows(screen, windows);
+
+    const window = maybe orelse return;
+    const has_selection = screen.selected_windows != null and window.flags.selected;
+    if (isShown(window) and window.flags.focused) {
+        if (has_selection) {
+            windows.* = c.WMCreateArrayWithArray(screen.selected_windows);
+        } else {
+            windows.* = c.WMCreateArray(4);
+            c.WMAddToArray(windows.*, window);
+        }
+        // Shows the user that it worked
+        for (0..2) |i| {
+            if (i > 0) _ = c.wusleep(3000);
+            toggleSelected(window);
+            c.wSendRequests();
+        }
+    } else if (has_selection and c.WMGetArrayItemCount(screen.selected_windows) != 0) {
+        windows.* = c.WMCreateArrayWithArray(screen.selected_windows);
+    }
+}
+
+fn showWindows(screen: *c.WScreen, windows: *?*c.WMArray) void {
+    // Windows that go away meanwhile are taken out of the other one, which may be gone too
+    const list = c.WMCreateArrayWithArray(windows.*);
+    defer c.WMFreeArray(list);
+    const several = c.WMGetArrayItemCount(list) > 1;
+
+    c.wUnselectWindows(screen);
+    const workspace = screen.current_workspace;
+    var i = c.WMGetArrayItemCount(list);
+    while (i > 0) {
+        i -= 1;
+        const window: *c.WWindow = @ptrCast(@alignCast(c.WMGetFromArray(list, i) orelse continue));
+        if (c.wWindowIsThere(screen, window) == 0) continue;
+        if (several) c.wWindowChangeWorkspace(window, workspace);
+        if (c.wMakeWindowVisible(window) != 0 and several) c.wSelectWindow(window, c.True);
+    }
+
+    // The next time another one gets the focus
+    if (windows.*) |left| {
+        const first = c.WMGetFromArray(left, 0);
+        _ = c.WMDeleteFromArray(left, 0);
+        c.WMAddToArray(left, first);
+    }
+}
+
+const Point = struct { x: c_int, y: c_int };
+
+fn middleOf(rect: c.WMRect) Point {
+    return .{
+        .x = rect.pos.x + @as(c_int, @intCast(rect.size.width / 2)),
+        .y = rect.pos.y + @as(c_int, @intCast(rect.size.height / 2)),
+    };
+}
+
+fn middleOfMonitor(screen: *c.WScreen) Point {
+    return middleOf(c.wGetRectForHead(screen, c.wGetHeadForPointerLocation(screen)));
+}
+
+/// The monitors of all screens, one after the other.
+fn pointToNextMonitor(screen: *c.WScreen) void {
+    var total: c_int = 0;
+    var current: c_int = 0;
+    for (0..@intCast(c.w_global.screen_count)) |i| {
+        const other: *c.WScreen = c.wScreenWithNumber(@intCast(i));
+        const count = c.wXineramaHeads(other);
+        if (other == screen) {
+            const head = c.wGetHeadForPointerLocation(screen);
+            current = total + if (head >= 0 and head < count) head else 0;
+        }
+        total += count;
+    }
+    if (total <= 1) return;
+
+    var next = @rem(current + 1, total);
+    for (0..@intCast(c.w_global.screen_count)) |i| {
+        const other: *c.WScreen = c.wScreenWithNumber(@intCast(i));
+        const count = c.wXineramaHeads(other);
+        if (next < count) {
+            const middle = middleOf(c.wGetRectForHead(other, next));
+            c.wWarpPointer(other, middle.x, middle.y);
+            c.wSendRequests();
+            return;
+        }
+        next -= count;
+    }
+}
+
+/// Goes back to the language that the window had before.
+fn toggleLanguage(screen: *c.WScreen) void {
+    if (c.wPreferences.modelock == 0) return;
+    const window: *c.WWindow = screen.focused_window orelse return;
+    const flags = &window.flags;
+    const frame = window.frame;
+    if (!flags.mapped or flags.miniaturized or flags.hidden or frame.*.workspace != screen.current_workspace) return;
+    const language = c.wLanguage();
+    frame.*.languagemode = frame.*.last_languagemode;
+    frame.*.last_languagemode = language;
+    c.wUseLanguage(frame.*.languagemode);
+    c.wLanguageLabel(frame.*.languagemode, &frame.*.language_label);
+}

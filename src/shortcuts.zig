@@ -6,10 +6,10 @@ const c = common.c;
 const gpa = common.gpa;
 const span = std.mem.span;
 
-/// The same as in the configuration, such as "Mod1+Shift+Tab". The buffer stays as it is if
-/// the key has no name.
-export fn GetCanonicalShortcutLabel(modifiers: c_uint, symbol: c.KeySym, buffer: [*]u8, size: usize) c.Bool {
-    const key = c.wKeysymName(symbol) orelse return c.False;
+/// The same as in the configuration, such as "Mod1+Shift+Tab". It is null if the key
+/// has no name.
+pub fn canonical(modifiers: c_uint, symbol: c.KeySym, buffer: []u8) ?[:0]const u8 {
+    const key = c.wKeysymName(symbol) orelse return null;
     buffer[0] = 0;
     for ([_]struct { c_uint, [*:0]const u8 }{
         .{ c.ShiftMask, "Shift+" },
@@ -20,10 +20,10 @@ export fn GetCanonicalShortcutLabel(modifiers: c_uint, symbol: c.KeySym, buffer:
         .{ c.Mod4Mask, "Mod4+" },
         .{ c.Mod5Mask, "Mod5+" },
     }) |modifier| {
-        if (modifiers & modifier[0] != 0) _ = c.wstrlcat(buffer, modifier[1], size);
+        if (modifiers & modifier[0] != 0) _ = c.wstrlcat(buffer.ptr, modifier[1], buffer.len);
     }
-    _ = c.wstrlcat(buffer, key, size);
-    return c.True;
+    _ = c.wstrlcat(buffer.ptr, key, buffer.len);
+    return span(@as([*:0]const u8, @ptrCast(buffer)));
 }
 
 /// For menus: the user may have chosen other labels for the modifiers. For wfree(), or null
@@ -66,8 +66,7 @@ pub fn showKey(key: c.WShortKey) ?[*:0]u8 {
 
 fn showOne(modifiers: c_uint, key: c.KeyCode) ?[*:0]u8 {
     var buffer: [c.MAX_SHORTCUT_LENGTH]u8 = undefined;
-    if (GetCanonicalShortcutLabel(modifiers, c.wKeysymOf(key), &buffer, buffer.len) == 0) return null;
-    return show(@ptrCast(&buffer));
+    return show(canonical(modifiers, c.wKeysymOf(key), &buffer) orelse return null);
 }
 
 export fn wShortKeyFree(maybe: ?*c.WShortKey) void {

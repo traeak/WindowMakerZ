@@ -1,0 +1,155 @@
+//! What happens after a key that is a shortcut. A shortcut can be a sequence of keys. All of
+//! them are in the tree of keytree.zig.
+
+const std = @import("std");
+const common = @import("common.zig");
+const c = common.c;
+const keycommands = @import("keycommands.zig");
+const keytree = @import("keytree.zig");
+const marks = @import("marks.zig");
+
+const shortcut = &c.w_global.shortcut;
+
+pub fn pressed(event: *c.WEvent) void {
+    // The pointer may be on a screen that is not ours, but the key is for us
+    const screen: *c.WScreen = c.wScreenForRootWindow(event.root) orelse c.wScreenForWindow(event.window) orelse return;
+    // Without CapsLock and the like
+    const modifiers = event.state & shortcut.modifiers_mask;
+    if (screen.flags.mark_capture_mode != c.MARK_CAPTURE_IDLE) return marks.keyPressed(screen, event, modifiers);
+
+    const code: c.KeyCode = @truncate(event.keycode);
+    if (@as(?*c.WKeyNode, shortcut.curpos)) |position| {
+        const cancel = c.wKeyBindings[c.WKBD_KEYCHAIN_CANCEL];
+        if (event.keycode == cancel.keycode and modifiers == cancel.modifier) return leaveChain();
+        const key = keytree.find(position.first_child, modifiers, code) orelse return leaveChain();
+        if (key.first_child != null) {
+            shortcut.curpos = key;
+            startTimer();
+            return;
+        }
+        // With a key that ends the sequence, it goes on after the action if there are others
+        const parent: *c.WKeyNode = key.parent;
+        const stays = cancel.keycode != 0 and parent.first_child.*.next_sibling != null;
+        if (stays) {
+            shortcut.curpos = parent;
+            startTimer();
+        } else leaveChain();
+        run(key, screen, event, if (stays) parent else null);
+    } else {
+        const key = keytree.find(c.wKeyTreeRoot, modifiers, code) orelse return giveToDialog(screen, event);
+        if (key.first_child != null) {
+            shortcut.curpos = key;
+            grabForChain(screen);
+            startTimer();
+        } else run(key, screen, event, null);
+    }
+}
+
+/// Does everything that has this shortcut.
+fn run(key: *const c.WKeyNode, screen: *c.WScreen, event: *c.WEvent, position: ?*c.WKeyNode) void {
+    var window: ?*c.WWindow = screen.focused_window;
+    const version = shortcut.tree_version;
+    var next: ?*c.WKeyAction = key.actions;
+    while (next) |action| : (next = action.next) {
+        if (action.type == c.WKN_MENU) {
+            const entry: *c.WMenuEntry = @ptrCast(@alignCast(action.u.menu.entry));
+            entry.callback.?(@ptrCast(@alignCast(action.u.menu.menu)), entry);
+        } else {
+            keycommands.run(action.u.wkbd_idx, screen, window, event);
+        }
+
+        // The menu was read again, and the actions and the position are gone
+        if (version != shortcut.tree_version) return;
+        // The window may be gone too
+        if (window) |focused| if (c.wWindowIsThere(screen, focused) == 0) {
+            window = null;
+        };
+    }
+
+    // An action that used the keyboard does not have it anymore. We still wait for the next key
+    if (position != null and shortcut.curpos == position and c.wKeyboardGrabs != chain_grab) grabForChain(screen);
+}
+
+var depth: u8 = 0;
+
+/// Keys for a dialog can get here, and it can send them back.
+fn giveToDialog(screen: *c.WScreen, event: *c.WEvent) void {
+    if (depth > 10) return common.warning(@src(), "problem with key event processing code", .{});
+    const window: *c.WWindow = screen.focused_window orelse return;
+    if (!window.flags.internal_window) return;
+    depth += 1;
+    defer depth -= 1;
+    _ = c.wDialogHandleKey(window, event);
+}
+
+// Sequences. While we wait for the next key we have the keyboard, so that no program gets it.
+
+/// The value of wKeyboardGrabs when we grabbed it.
+var chain_grab: c_uint = 0;
+
+fn grabForChain(screen: *c.WScreen) void {
+    c.wGrabKeyboard(screen.root_win, c.False);
+    chain_grab = c.wKeyboardGrabs;
+}
+
+fn leaveChain() void {
+    stopTimer();
+    c.wUngrabKeyboard();
+    shortcut.curpos = null;
+}
+
+/// An action may have grabbed the keyboard for itself, like a menu.
+fn forgetChain() void {
+    if (c.wKeyboardGrabs == chain_grab) c.wUngrabKeyboard();
+    shortcut.curpos = null;
+}
+
+/// The keys that were pressed so far count no more.
+pub export fn wCancelKeyChain() void {
+    if (shortcut.curpos == null) return;
+    stopTimer();
+    forgetChain();
+}
+
+/// The user may have changed their mind.
+fn startTimer() void {
+    if (c.wPreferences.keychain_timeout_delay <= 0) return;
+    stopTimer();
+    shortcut.chain_timeout_handler = c.WMAddTimerHandler(c.wPreferences.keychain_timeout_delay, timedOut, null);
+}
+
+fn stopTimer() void {
+    if (shortcut.chain_timeout_handler != null) c.WMDeleteTimerHandler(shortcut.chain_timeout_handler);
+    shortcut.chain_timeout_handler = null;
+}
+
+fn timedOut(_: ?*anyopaque) callconv(.c) void {
+    forgetChain();
+    shortcut.chain_timeout_handler = null;
+}
+
+// The keyboard itself
+
+/// The keys may have other codes now.
+pub fn keyboardChanged() void {
+    for (0..@intCast(c.w_global.screen_count)) |i| {
+        c.wReadKeybindings(c.wScreenWithNumber(@intCast(i)), c.w_global.domain.wmaker.*.dictionary);
+    }
+}
+
+/// The user has chosen another language, which belongs to the window from now on.
+pub fn languageChanged() void {
+    for (0..@intCast(c.w_global.screen_count)) |i| {
+        const screen: *c.WScreen = c.wScreenWithNumber(@intCast(i));
+        const window: *c.WWindow = screen.focused_window orelse continue;
+        if (!window.flags.focused) continue;
+        const frame = window.frame;
+        const language = c.wLanguage();
+        if (frame.*.languagemode != language) {
+            frame.*.last_languagemode = frame.*.languagemode;
+            frame.*.languagemode = language;
+            c.wLanguageLabel(language, &frame.*.language_label);
+        }
+        if (@hasDecl(c, "XKB_BUTTON_HINT")) if (frame.*.language_button != null) c.wFrameWindowPaint(frame);
+    }
+}

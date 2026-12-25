@@ -10,7 +10,7 @@ const gpa = common.gpa;
 export var wKeyTreeRoot: ?*c.WKeyNode = null;
 
 /// The key among those that are possible next to `first`, or NULL.
-export fn wKeyTreeFind(first: ?*c.WKeyNode, modifier: c_uint, key: c.KeyCode) ?*c.WKeyNode {
+pub fn find(first: ?*c.WKeyNode, modifier: c_uint, key: c.KeyCode) ?*c.WKeyNode {
     var next = first;
     while (next) |node| : (next = node.next_sibling) {
         if (node.modifier == modifier and node.keycode == key) return node;
@@ -25,7 +25,7 @@ export fn wKeyTreeInsert(root: *?*c.WKeyNode, modifiers: [*]const c_uint, keys: 
     var parent: ?*c.WKeyNode = null;
     for (modifiers[0..length], keys[0..length]) |modifier, key| {
         const first: ?*c.WKeyNode = if (parent) |above| above.first_child else root.*;
-        parent = wKeyTreeFind(first, modifier, key) orelse new: {
+        parent = find(first, modifier, key) orelse new: {
             const node = gpa.create(c.WKeyNode) catch common.oom();
             node.* = std.mem.zeroInit(c.WKeyNode, .{
                 .modifier = modifier,

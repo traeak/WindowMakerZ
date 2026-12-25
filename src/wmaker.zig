@@ -11,6 +11,7 @@ comptime {
     _ = @import("balloon.zig");
     _ = @import("balloonpaint.zig");
     _ = @import("client.zig");
+    _ = @import("clicks.zig");
     _ = @import("commands.zig");
     _ = @import("crashdialog.zig");
     _ = @import("cycling.zig");
@@ -25,6 +26,7 @@ comptime {
     _ = @import("imagefile.zig");
     _ = @import("inspector.zig");
     _ = @import("iconpaint.zig");
+    _ = @import("keys.zig");
     _ = @import("keytree.zig");
     _ = @import("loop.zig");
     _ = @import("menu.zig");

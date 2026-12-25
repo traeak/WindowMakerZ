@@ -1,0 +1,119 @@
+//! What happens after a click, in particular on the root window.
+
+const std = @import("std");
+const common = @import("common.zig");
+const c = common.c;
+
+/// Whether it belongs to the click before. The next one starts from the beginning then.
+export fn IsDoubleClick(screen: *c.WScreen, event: *const c.WEvent) c.Bool {
+    const longest: c.Time = @bitCast(@as(c_long, c.wPreferences.dblclick_time));
+    if (screen.last_click_time == 0 or event.time -% screen.last_click_time > longest) return c.False;
+    if (event.button != @as(c_uint, @bitCast(screen.last_click_button)) or event.window != screen.last_click_window) return c.False;
+    screen.flags.next_click_is_not_double = true;
+    screen.last_click_time = 0;
+    return c.True;
+}
+
+pub fn pressed(event: *c.WEvent) void {
+    const screen: *c.WScreen = c.wScreenForRootWindow(event.root) orelse return;
+    if (@hasDecl(c, "BALLOON_TEXT")) c.wBalloonHide(screen);
+    if (c.wPreferences.disable_root_mouse == 0 and event.window == screen.root_win) onRootWindow(screen, event);
+
+    // An action may have changed the window
+    const object: *c.WObjDescriptor = c.wObjectOf(event.subwindow) orelse c.wObjectOf(event.window) orelse return;
+    switch (object.parent_type) {
+        // The click stopped the pointer
+        c.WCLASS_WINDOW => {
+            c.wWaitForServer();
+            if (event.state & (c.wPreferences.modifier_mask | c.ControlMask) != 0) {
+                c.wReleasePointer();
+            } else {
+                if (c.wPreferences.ignore_focus_click != 0) c.wReleasePointer();
+                c.wPassClickOn();
+            }
+            c.wWaitForServer();
+        },
+        c.WCLASS_APPICON, c.WCLASS_MINIWINDOW, c.WCLASS_DOCK_ICON => if (event.state & c.wPreferences.modifier_mask != 0) {
+            c.wWaitForServer();
+            c.wReleasePointer();
+            c.wWaitForServer();
+        },
+        else => {},
+    }
+
+    if (object.handle_mousedown) |handle| handle(object, event);
+
+    if (screen.flags.next_click_is_not_double) {
+        screen.flags.next_click_is_not_double = false;
+    } else {
+        screen.last_click_time = event.time;
+        screen.last_click_button = @bitCast(event.button);
+        screen.last_click_window = event.window;
+    }
+}
+
+fn onRootWindow(screen: *c.WScreen, event: *c.WEvent) void {
+    const chosen = &c.wPreferences;
+    switch (event.button) {
+        c.Button1 => act(screen, event, chosen.mouse_button1),
+        c.Button2 => act(screen, event, chosen.mouse_button2),
+        c.Button3 => act(screen, event, chosen.mouse_button3),
+        c.Button8 => act(screen, event, chosen.mouse_button8),
+        c.Button9 => act(screen, event, chosen.mouse_button9),
+        c.Button4 => turn(screen, chosen.mouse_wheel_scroll, true),
+        c.Button5 => turn(screen, chosen.mouse_wheel_scroll, false),
+        c.Button6 => turn(screen, chosen.mouse_wheel_tilt, false),
+        c.Button7 => turn(screen, chosen.mouse_wheel_tilt, true),
+        else => {},
+    }
+}
+
+fn turn(screen: *c.WScreen, action: c_int, forward: bool) void {
+    switch (action) {
+        c.WA_SWITCH_WORKSPACES => c.wWorkspaceRelativeChange(screen, if (forward) 1 else -1),
+        c.WA_SWITCH_WINDOWS => focusNeighbour(screen, forward),
+        else => {},
+    }
+}
+
+fn focusNeighbour(screen: *c.WScreen, forward: bool) void {
+    if (forward) c.wWindowFocusNext(screen.focused_window, c.True) else c.wWindowFocusPrev(screen.focused_window, c.True);
+}
+
+fn act(screen: *c.WScreen, event: *c.WEvent, action: c_int) void {
+    switch (action) {
+        c.WA_SELECT_WINDOWS => {
+            c.wUnselectWindows(screen);
+            c.wSelectWindows(screen, event);
+            if (c.wPreferences.close_rootmenu_left_right_click != 0) closeRootMenu(screen);
+        },
+        c.WA_OPEN_APPMENU => {
+            c.OpenRootMenu(screen, event.x_root, event.y_root, c.False);
+            if (screen.root_menu) |menu| giveTo(menu, event);
+        },
+        c.WA_OPEN_WINLISTMENU => {
+            c.OpenSwitchMenu(screen, event.x_root, event.y_root, c.False);
+            if (screen.switch_menu) |menu| giveTo(menu, event);
+        },
+        c.WA_MOVE_PREVWORKSPACE => c.wWorkspaceRelativeChange(screen, -1),
+        c.WA_MOVE_NEXTWORKSPACE => c.wWorkspaceRelativeChange(screen, 1),
+        c.WA_MOVE_PREVWINDOW => focusNeighbour(screen, false),
+        c.WA_MOVE_NEXTWINDOW => focusNeighbour(screen, true),
+        else => {},
+    }
+}
+
+fn closeRootMenu(screen: *c.WScreen) void {
+    const menu = screen.root_menu orelse return;
+    c.wMenuDestroy(menu, c.True);
+    screen.root_menu = null;
+    // A new one, with its shortcuts
+    c.wRootMenuReparse(screen);
+    c.wKeyTreeRebuild(screen);
+}
+
+/// The menu goes on with the click that opened it.
+fn giveTo(menu: *c.WMenu, event: *c.WEvent) void {
+    const shown = if (menu.brother.*.flags.mapped) menu.brother else menu;
+    event.window = shown.*.frame.*.core.*.window;
+}

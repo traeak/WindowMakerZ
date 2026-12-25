@@ -1,8 +1,13 @@
 //! Finds out what an event is about and tells those who want to know. What they do
-//! then is not a matter of X, and is in event.c for the most part.
+//! then is not a matter of X.
 
 const common = @import("../common.zig");
 const c = common.c;
+const clicks = @import("../clicks.zig");
+const keys = @import("../keys.zig");
+const messages = @import("../messages.zig");
+const pointer = @import("../pointer.zig");
+const windows = @import("../windows.zig");
 const colormap = @import("colormap.zig");
 const dragdrop = @import("dragdrop.zig");
 const events = @import("events.zig");
@@ -15,7 +20,7 @@ pub fn dispatch(event: *c.WEvent) void {
 
     const x11 = &event.x11;
     switch (event.type) {
-        c.MapRequest => c.wMapRequested(x11.xmaprequest.parent, x11.xmaprequest.window),
+        c.MapRequest => windows.mapRequested(x11.xmaprequest.parent, x11.xmaprequest.window),
         c.ConfigureRequest => {
             const wanted = x11.xconfigurerequest;
             const request: c.WConfigureRequest = .{
@@ -31,14 +36,14 @@ pub fn dispatch(event: *c.WEvent) void {
             };
             c.wClientConfigure(c.wWindowFor(wanted.window), &request);
         },
-        c.MapNotify => c.wWindowMapped(x11.xmap.event),
-        c.UnmapNotify => c.wWindowUnmapped(x11.xunmap.event, x11.xunmap.window, x11.xunmap.send_event),
-        c.DestroyNotify => c.wWindowDestroyed(x11.xdestroywindow.event, x11.xdestroywindow.window),
-        c.PropertyNotify => c.wPropertyChanged(event.window, x11.xproperty.atom),
-        c.ClientMessage => c.wMessageReceived(event),
-        c.KeyPress => c.wKeyPressed(event),
-        c.ButtonPress => c.wButtonPressed(event),
-        c.MotionNotify => c.wPointerMoved(event),
+        c.MapNotify => windows.mapped(x11.xmap.event),
+        c.UnmapNotify => windows.unmapped(x11.xunmap.event, x11.xunmap.window, x11.xunmap.send_event != 0),
+        c.DestroyNotify => windows.destroyed(x11.xdestroywindow.event, x11.xdestroywindow.window),
+        c.PropertyNotify => windows.propertyChanged(event.window, x11.xproperty.atom),
+        c.ClientMessage => messages.received(event),
+        c.KeyPress => keys.pressed(event),
+        c.ButtonPress => clicks.pressed(event),
+        c.MotionNotify => pointer.moved(event),
         c.EnterNotify => entered(event),
         c.LeaveNotify => left(event),
         c.FocusIn => focused(event),
@@ -81,7 +86,7 @@ fn entered(event: *c.WEvent) void {
         noteTime(&leave);
         if (leave.mode == event.mode and leave.detail == event.detail) return;
     }
-    c.wPointerEntered(event);
+    pointer.entered(event);
 }
 
 fn left(event: *c.WEvent) void {
@@ -103,7 +108,7 @@ fn focused(event: *c.WEvent) void {
     noteTime(event);
     _ = c.wDialogHandleEvent(event);
     if (event.mode == c.NotifyGrab or event.mode == c.NotifyUngrab or event.detail > c.NotifyNonlinearVirtual) return;
-    c.wFocusReceived(event.window);
+    windows.focused(event.window);
 }
 
 /// What became of a window that is not shown anymore, if there is more to come.
@@ -130,10 +135,10 @@ fn extension(event: *c.WEvent) void {
     if (known.xkb.supported != 0 and kind == known.xkb.event_base) {
         const keyboard: *c.XkbEvent = @ptrCast(&event.x11);
         switch (keyboard.any.xkb_type) {
-            c.XkbNewKeyboardNotify => c.wKeyboardChanged(),
+            c.XkbNewKeyboardNotify => keys.keyboardChanged(),
             c.XkbIndicatorStateNotify, c.XkbStateNotify => if (@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) {
                 // The second one comes when the language changes
-                if (c.wPreferences.modelock != 0) c.wLanguageChanged();
+                if (c.wPreferences.modelock != 0) keys.languageChanged();
             },
             else => {},
         }

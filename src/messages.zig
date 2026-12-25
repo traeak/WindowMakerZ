@@ -1,0 +1,81 @@
+//! What programs ask for with messages. Those of EWMH are in wmspec.c.
+
+const std = @import("std");
+const common = @import("common.zig");
+const c = common.c;
+const tr = common.tr;
+
+pub fn received(event: *c.WEvent) void {
+    const atoms = &c.w_global.atom;
+    const kind = event.message_type;
+    const first = event.data.l[0];
+    const maybe: ?*c.WWindow = c.wWindowFor(event.window);
+
+    if (kind == atoms.wm.change_state and event.format == 32 and first == c.IconicState) {
+        const window = maybe orelse return;
+        if (!window.flags.miniaturized) c.wIconifyWindow(window);
+    } else if (kind == atoms.wm.colormap_notify and event.format == 32) {
+        const screen = c.wScreenForRootWindow(event.window) orelse return;
+        c.wColormapAllowClientInstallation(screen, @intFromBool(event.data.l[1] == 1));
+    } else if (kind == atoms.wmaker.command) {
+        obey(&event.data.b);
+    } else if (kind == atoms.wmaker.wm_function) {
+        hide(event.window, maybe, first);
+    } else if (kind == atoms.gnustep.wm_attr) {
+        const window = maybe orelse return;
+        if (first != c.GSWindowLevelAttr) return;
+        const level: c_int = @truncate(event.data.l[1]);
+        const core = window.frame.*.core;
+        if (core.*.stacking.*.window_level != level) c.ChangeStackingLevel(core, level);
+    } else if (kind == atoms.gnustep.titlebar_state) {
+        const window = maybe orelse return;
+        c.wFrameWindowChangeState(window.frame, switch (first) {
+            c.WMTitleBarNormal => c.WS_UNFOCUSED,
+            c.WMTitleBarMain => c.WS_PFOCUSED,
+            c.WMTitleBarKey => c.WS_FOCUSED,
+            else => return,
+        });
+    } else if (kind == atoms.wm.ignore_focus_events) {
+        const screen: *c.WScreen = c.wScreenForRootWindow(event.window) orelse return;
+        screen.flags.ignore_focus_events = first != 0;
+    } else if (c.wNETWMProcessClientMessage(event) == 0) {
+        if (@hasDecl(c, "USE_DOCK_XDND")) if (c.wHandleDragMessage(event) != 0) return;
+        passOn(event);
+    }
+}
+
+fn obey(data: *const [20]u8) void {
+    var command: [21:0]u8 = @splat(0);
+    command[0..data.len].* = data.*;
+    if (std.mem.eql(u8, std.mem.sliceTo(&command, 0), "Reconfigure")) {
+        common.warning(@src(), tr("Got Reconfigure command"), .{});
+        c.wDefaultsCheckDomains(null);
+    } else common.warning(@src(), tr("Got unknown command %s"), .{&command});
+}
+
+/// The message can be about a program or about one of its windows.
+fn hide(window: c.Window, maybe: ?*c.WWindow, function: c_long) void {
+    const application: ?*c.WApplication = c.wApplicationOf(window);
+    switch (function) {
+        c.WMFHideOtherApplications => if (application) |known| {
+            c.wHideOtherApplications(known.main_window_desc);
+        } else if (maybe) |managed| c.wHideOtherApplications(managed),
+        c.WMFHideApplication => if (application) |known| {
+            c.wHideApplication(known);
+        } else if (maybe) |managed| c.wHideApplication(c.wApplicationOf(managed.main_window)),
+        else => {},
+    }
+}
+
+/// Not in any standard, but drag and drop of OffiX needs it: the frame of an icon got the
+/// message, but it was meant for the window in the icon.
+fn passOn(event: *const c.WEvent) void {
+    const object: *c.WObjDescriptor = c.wObjectOf(event.window) orelse return;
+    const icon: *c.WIcon = switch (object.parent_type) {
+        c.WCLASS_MINIWINDOW => @ptrCast(@alignCast(object.parent orelse return)),
+        c.WCLASS_DOCK_ICON, c.WCLASS_APPICON => @as(*c.WAppIcon, @ptrCast(@alignCast(object.parent))).icon orelse return,
+        else => return,
+    };
+    const owner: *c.WWindow = icon.owner orelse return;
+    if (owner.client_win != event.window) c.wPassMessageOn(event, owner.client_win);
+}

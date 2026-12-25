@@ -1,0 +1,153 @@
+//! What happens when the windows of programs appear, change and go away.
+
+const std = @import("std");
+const common = @import("common.zig");
+const c = common.c;
+
+fn known(window: c.Window) ?*c.WWindow {
+    return c.wWindowFor(window);
+}
+
+/// The program wants to show the window.
+pub fn mapRequested(parent: c.Window, window: c.Window) void {
+    if (known(window)) |managed| return showAgain(managed);
+
+    const screen: *c.WScreen = c.wScreenForRootWindow(parent);
+    const maybe: ?*c.WWindow = c.wManageWindow(screen, window);
+    // The dock may have started the program. That matters for programs that were docked by force
+    if (screen.last_dock) |dock| {
+        const leader = if (maybe) |managed| managed.main_window else c.None;
+        c.wDockTrackWindowLaunch(dock, if (leader != c.None) leader else window);
+    }
+
+    const managed = maybe orelse return;
+    c.wClientSetState(managed, c.NormalState, c.None);
+    const flags = &managed.flags;
+    // These have an effect only if the window is not in that state yet
+    if (flags.maximized != 0) c.wMaximizeWindow(managed, flags.maximized, c.wGetHeadForWindow(managed));
+    if (flags.shaded) {
+        flags.shaded = false;
+        flags.skip_next_animation = true;
+        c.wShadeWindow(managed);
+    }
+    if (flags.miniaturized) {
+        flags.miniaturized = false;
+        flags.skip_next_animation = true;
+        c.wIconifyWindow(managed);
+    }
+    if (flags.fullscreen) {
+        flags.fullscreen = false;
+        c.wFullscreenWindow(managed);
+    }
+    if (flags.hidden) {
+        const application = c.wApplicationOf(managed.main_window);
+        flags.hidden = false;
+        flags.skip_next_animation = true;
+        if (application != null) c.wHideApplication(application);
+    }
+}
+
+fn showAgain(window: *c.WWindow) void {
+    if (window.flags.shaded) c.wUnshadeWindow(window);
+    if (window.flags.miniaturized) return c.wDeiconifyWindow(window);
+    if (!window.flags.hidden) return;
+
+    const leader = window.main_window;
+    const application: *c.WApplication = c.wApplicationOf(leader) orelse return c.wUnhideWindow(window);
+    c.wWorkspaceChange(window.screen_ptr, application.last_workspace);
+    // It may have quit meanwhile
+    c.wUnhideApplication(c.wApplicationOf(leader), c.False, c.False);
+}
+
+pub fn destroyed(parent: c.Window, window: c.Window) void {
+    const maybe_screen: ?*c.WScreen = c.wScreenForRootWindow(parent);
+    if (known(window)) |managed| c.wUnmanageWindow(managed, c.False, c.True);
+    if (maybe_screen) |screen| forgetLeader(screen, window);
+
+    const application: *c.WApplication = c.wApplicationOf(window) orelse return;
+    if (window == application.main_window) {
+        application.refcount = 0;
+        var next: ?*c.WWindow = application.main_window_desc.*.screen_ptr.*.focused_window;
+        while (next) |member| : (next = member.prev) {
+            if (member.main_window == window) member.main_window = c.None;
+        }
+    }
+    c.wApplicationDestroy(application);
+}
+
+/// The programs that share an icon have a leader that we made.
+fn forgetLeader(screen: *c.WScreen, window: c.Window) void {
+    const count: usize = @intCast(c.WMGetArrayItemCount(screen.fakeGroupLeaders));
+    for (0..count) |i| {
+        const group: *c.WFakeGroupLeader = @ptrCast(@alignCast(c.WMGetFromArray(screen.fakeGroupLeaders, @intCast(i))));
+        if (group.origLeader != window) continue;
+        if (group.retainCount > 0) {
+            group.retainCount -= 1;
+            if (group.retainCount == 0 and group.leader != c.None) {
+                c.wDestroyFakeLeader(group.leader);
+                group.leader = c.None;
+                c.wSendRequests();
+            }
+        }
+        group.origLeader = c.None;
+    }
+}
+
+pub fn mapped(window: c.Window) void {
+    const managed = known(window) orelse return;
+    if (managed.client_win != window) return;
+    if (managed.flags.miniaturized) return c.wDeiconifyWindow(managed);
+    c.wGrabServer();
+    defer c.wUngrabServer();
+    c.wWindowMap(managed);
+    c.wClientSetState(managed, c.NormalState, c.None);
+}
+
+/// Programs send this event themselves when they do not want us to manage the window
+/// anymore, also if it is not visible.
+pub fn unmapped(parent: c.Window, window: c.Window, sent: bool) void {
+    const managed = known(window) orelse return;
+    const screen: *const c.WScreen = managed.screen_ptr;
+    const flags = &managed.flags;
+    if (!(sent and parent == screen.root_win)) {
+        if (managed.client_win != parent) return;
+        // It should be visible, so we have seen this before
+        if (!flags.mapped and !flags.miniaturized and !flags.hidden and
+            managed.frame.*.workspace == screen.current_workspace) return;
+    }
+
+    c.wGrabServer();
+    defer c.wUngrabServer();
+    c.wCoreUnmap(managed.frame.*.core);
+    flags.mapped = false;
+    switch (c.wFateOf(managed.client_win)) {
+        // It must not go back to the root window
+        c.WFATE_TAKEN => c.wUnmanageWindow(managed, c.False, c.False),
+        c.WFATE_WITHDRAWN => {
+            c.wClientSetState(managed, c.WithdrawnState, c.None);
+            c.wUnmanageWindow(managed, c.True, c.False);
+        },
+        else => {},
+    }
+}
+
+pub fn propertyChanged(window: c.Window, property: c.Atom) void {
+    for (0..@intCast(c.w_global.screen_count)) |i| {
+        const screen: *c.WScreen = c.wScreenWithNumber(@intCast(i));
+        if (screen.root_win == window) return c.wNETWMRootPropertyChanged(screen, property);
+    }
+    if (known(window)) |managed| {
+        if (c.wWindowExists(managed.client_win) == 0) return;
+        c.wClientCheckProperty(managed, property);
+    }
+    if (@as(?*c.WApplication, c.wApplicationOf(window))) |application| {
+        c.wClientCheckProperty(application.main_window_desc, property);
+    }
+}
+
+/// A program took the focus, or gave it to nobody.
+pub fn focused(window: c.Window) void {
+    if (known(window)) |managed| {
+        if (!managed.flags.focused) c.wSetFocusTo(managed.screen_ptr, if (managed.flags.mapped) managed else null);
+    } else if (@as(?*c.WScreen, c.wScreenForWindow(window))) |screen| c.wSetFocusTo(screen, null);
+}

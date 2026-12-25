@@ -266,11 +266,11 @@ typedef struct _WScreen {
     WMHandlerID mini_screenshot_timer;
 
     /* for raise-delay */
-    WMHandlerID *autoRaiseTimer;
+    WMHandlerID autoRaiseTimer;
     Window autoRaiseWindow;	       /* window that is scheduled to be
                                         * raised */
     /* for hot-corners delay */
-    WMHandlerID *hot_corner_timer;
+    WMHandlerID hot_corner_timer;
 
 #ifdef USE_RANDR
     WMHandlerID randr_debounce_timer;

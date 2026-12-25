@@ -76,12 +76,6 @@ extern WKeyNode *wKeyTreeRoot;
 WKeyNode *wKeyTreeInsert(WKeyNode **root, unsigned int *mods, KeyCode *keys, int nkeys);
 
 /*
- * Find the first sibling in the list starting at 'siblings' that matches
- * (mod, key). Returns NULL if not found.
- */
-WKeyNode *wKeyTreeFind(WKeyNode *siblings, unsigned int mod, KeyCode key);
-
-/*
  * Recursively free the entire subtree rooted at 'node'.
  */
 void wKeyTreeDestroy(WKeyNode *node);
