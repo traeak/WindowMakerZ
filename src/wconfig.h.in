@@ -346,7 +346,6 @@
 #define MAX_ICON_HEIGHT           48
 #define MAX_WORKSPACES            100
 #define MAX_MENU_TEXT_LENGTH      512
-#define MAX_RESTART_ARGS          16
 #define MAXLINE                   1024
 
 #ifdef _MAX_PATH

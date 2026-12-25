@@ -199,27 +199,28 @@ noreturn void Exit(int status)
 
 void Restart(char *manager, Bool abortOnFailure)
 {
-	char *prog = NULL;
-	char *argv[MAX_RESTART_ARGS];
-	int i;
+	char **words = NULL;
+	char **argv = NULL;
+	int count = 0;
 
-	if (manager && manager[0] != 0) {
-		prog = argv[0] = strtok(manager, " ");
-		for (i = 1; i < MAX_RESTART_ARGS; i++) {
-			argv[i] = strtok(NULL, " ");
-			if (argv[i] == NULL) {
-				break;
-			}
-		}
+	if (manager)
+		wtokensplit(manager, &words, &count);
+	if (count > 0) {
+		/* words is not null-terminated */
+		argv = wmalloc((count + 1) * sizeof(char *));
+		memcpy(argv, words, count * sizeof(char *));
+		argv[count] = NULL;
 	}
 	wCloseDisplay();
-	if (!prog) {
+	if (!argv) {
 		execvp(Arguments[0], Arguments);
 		wfatal(_("failed to restart Window Maker."));
 	} else {
-		execvp(prog, argv);
-		werror(_("could not exec %s"), prog);
+		execvp(argv[0], argv);
+		werror(_("could not exec %s"), argv[0]);
+		wfree(argv);
 	}
+	wtokenfree(words, count);
 	if (abortOnFailure)
 		exit(7);
 }
