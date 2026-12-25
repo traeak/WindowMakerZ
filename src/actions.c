@@ -2089,8 +2089,11 @@ void wUnhideApplication(WApplication *wapp, Bool miniwindows, Bool bringToCurren
 				}
 				WMPostNotificationName(WMNChangedState, wlist, "hide");
 			} else if (wlist->flags.hidden) {
-				unhideWindow(wapp->app_icon->icon, wapp->app_icon->x_pos,
-					     wapp->app_icon->y_pos, wlist, animate, bringToCurrentWS);
+				if (wapp->app_icon)
+					unhideWindow(wapp->app_icon->icon, wapp->app_icon->x_pos,
+						     wapp->app_icon->y_pos, wlist, animate, bringToCurrentWS);
+				else
+					unhideWindow(NULL, 0, 0, wlist, False, bringToCurrentWS);
 				animate = False;
 			} else {
 				if (bringToCurrentWS && wlist->frame->workspace != scr->current_workspace)
@@ -2118,7 +2121,8 @@ void wUnhideApplication(WApplication *wapp, Bool miniwindows, Bool bringToCurren
 		wArrangeIcons(scr, True);
 
 #ifdef HIDDENDOT
-	wIconPaint(wapp->app_icon->icon);
+	if (wapp->app_icon)
+		wIconPaint(wapp->app_icon->icon);
 #endif
 }
 
