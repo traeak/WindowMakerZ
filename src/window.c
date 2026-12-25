@@ -2052,7 +2052,8 @@ void wWindowChangeWorkspace(WWindow *wwin, int workspace)
 				}
 			} else {
 				unmap = 1;
-				wSetFocusTo(scr, NULL);
+				if (wwin->flags.focused)
+					wSetFocusTo(scr, NULL);
 			}
 		}
 	} else {
