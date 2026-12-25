@@ -299,7 +299,7 @@ Bool RSaveImage(RImage *image, const char *filename, const char *format)
 Bool RSaveRawImage(RImage *image, const char *format, unsigned char **out_buf, size_t *out_size)
 	__wrlib_nonnull(1, 2, 3, 4);
 
-Bool RSaveTitledImage(RImage *image, const char *filename, const char *format, char *title)
+Bool RSaveTitledImage(RImage *image, const char *filename, const char *format, const char *title)
 	__wrlib_nonnull(1, 2, 3);
 
 /*

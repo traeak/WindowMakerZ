@@ -31,6 +31,8 @@ comptime {
     _ = @import("placement.zig");
     _ = @import("randr.zig");
     _ = @import("xinerama.zig");
+    _ = @import("screen.zig");
+    _ = @import("screenshot.zig");
     _ = @import("session.zig");
     _ = @import("shutdown.zig");
     _ = @import("stacking.zig");

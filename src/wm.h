@@ -33,6 +33,7 @@
 #include <wraster.h>
 #include "WindowMaker.h"
 #include "screen.h"
+#include "def_pixmaps.h"
 #include "window.h"
 #include "framewin.h"
 #include "icon.h"
@@ -67,6 +68,7 @@
 #include "placement.h"
 #include "client.h"
 #include "switchmenu.h"
+#include "geomview.h"
 #include "winmenu.h"
 #include "rootmenu.h"
 #include "winspector.h"

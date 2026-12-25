@@ -509,7 +509,6 @@ const wmaker_sources = [_][]const u8{
     "event.c",
     "misc.c",
     "moveres.c",
-    "screen.c",
     "window.c",
     "wmspec.c",
     "osdep_linux.c",

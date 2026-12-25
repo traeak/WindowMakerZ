@@ -97,6 +97,23 @@ const Best = struct {
 const expectEqual = std.testing.expectEqual;
 const screen: Area = .{ .x1 = 0, .y1 = 0, .x2 = 800, .y2 = 600 };
 
+/// Where to move something so that it can be seen, in one direction. Null if enough of
+/// it is between `start` and `end`. If not, half of it will be, or all if it is small.
+pub fn visible(at: c_int, size: c_int, start: c_int, end: c_int) ?c_int {
+    const enough = 10;
+    const is_small = size <= 2 * enough;
+    if (at +% size < start +% @min(size, enough)) return if (is_small) start else start -% @divTrunc(size, 2);
+    if (at >= end -% enough) return end -% (if (is_small) 2 * enough else @divTrunc(size, 2)) -% 1;
+    return null;
+}
+
+/// Where to move something so that all of it is inside. Null if it is.
+pub fn inside(at: c_int, size: c_int, start: c_int, end: c_int) ?c_int {
+    if (at < start) return start;
+    if (at +% size > end) return end -% size;
+    return null;
+}
+
 test "what is common" {
     try expectEqual(5, commonLength(0, 10, 5, 10));
     try expectEqual(5, commonLength(5, 10, 0, 10));
@@ -131,4 +148,23 @@ test "the least covering place" {
     try expectEqual(Point{ .x = 595, .y = 0 }, leastCovering(screen, size, &others));
     // It does not fit
     try expectEqual(Point{ .x = 0, .y = 0 }, leastCovering(screen, .{ .w = 900, .h = 100 }, &.{}));
+}
+
+test visible {
+    try expectEqual(null, visible(0, 8, 0, 1000));
+    try expectEqual(0, visible(-1, 8, 0, 1000));
+    try expectEqual(0, visible(-11, 20, 0, 1000));
+    try expectEqual(null, visible(-10, 20, 0, 1000));
+    try expectEqual(-50, visible(-91, 100, 0, 1000));
+    try expectEqual(null, visible(-90, 100, 0, 1000));
+    try expectEqual(null, visible(989, 100, 0, 1000));
+    try expectEqual(949, visible(990, 100, 0, 1000));
+    try expectEqual(979, visible(990, 8, 0, 1000));
+}
+
+test inside {
+    try expectEqual(0, inside(-5, 64, 0, 1000));
+    try expectEqual(null, inside(0, 64, 0, 1000));
+    try expectEqual(null, inside(936, 64, 0, 1000));
+    try expectEqual(936, inside(937, 64, 0, 1000));
 }

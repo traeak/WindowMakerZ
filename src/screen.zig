@@ -1,0 +1,340 @@
+//! An X screen: what belongs to it, how much of it windows may use, and what is
+//! remembered about it until the next start.
+
+const std = @import("std");
+const common = @import("common.zig");
+const freespace = @import("freespace.zig");
+const plist = @import("plist.zig");
+const c = common.c;
+const cast = common.cast;
+const gpa = common.gpa;
+const tr = common.tr;
+
+/// Null if there is another window manager, or if we cannot work with the screen.
+pub fn init(number: c_int) ?*c.WScreen {
+    const screen = gpa.create(c.WScreen) catch common.oom();
+    screen.* = std.mem.zeroes(c.WScreen);
+    screen.stacking_list = c.WMCreateBag();
+    screen.screen = number;
+    screen.root_win = c.wGetRootWindow(number);
+    c.wGetScreenSize(number, &screen.scr_width, &screen.scr_height, &screen.depth);
+    initMonitors(screen);
+    screen.fakeGroupLeaders = c.WMCreateArray(16);
+
+    if (!manage(screen)) {
+        giveUp(screen);
+        return null;
+    }
+    c.wInitOutline(screen);
+    c.wReadDefaults(screen, c.w_global.domain.wmaker.*.dictionary);
+
+    c.wInitFocus(screen);
+    screen.dock_shadow = c.wCoreCreateShadow(screen, c.wPreferences.icon_size);
+    screen.workspace_name = c.wCreatePopup(screen, 0, screen.icon_back_texture.*.normal);
+    c.wNETWMInitStuff(screen);
+    _ = c.wWorkspaceNew(screen);
+    createPixmaps(screen);
+
+    c.wSetIconSizes(screen.root_win, 8, c.wPreferences.icon_size - 4);
+    c.PropSetWMakerProtocols(screen.root_win);
+    // Programs recognize us by it
+    const noticeboard = c.w_global.atom.wmaker.noticeboard;
+    for ([_]c.Window{ screen.info_window, screen.root_win }) |window|
+        c.wSetNumber(window, noticeboard, c.XA_WINDOW, @bitCast(screen.info_window));
+
+    if (@hasDecl(c, "BALLOON_TEXT")) c.wBalloonInitialize(screen);
+    screen.info_text_font = c.WMBoldSystemFontOfSize(screen.wmscreen, 12);
+    screen.gview = c.WCreateGeometryView(screen.rcontext);
+    wScreenUpdateUsableArea(screen);
+    return screen;
+}
+
+fn initMonitors(screen: *c.WScreen) void {
+    c.wInitXinerama(screen);
+    const usable = gpa.alloc(c.WArea, headCount(screen)) catch common.oom();
+    for (usable, 0..) |*area, i| area.* = areaOf(c.wGetRectForHead(screen, cast(c_int, i)));
+    screen.usableArea = usable.ptr;
+    screen.totalUsableArea = (gpa.dupe(c.WArea, usable) catch common.oom()).ptr;
+    if (@hasDecl(c, "USE_RANDR")) c.wRandRInit(screen);
+}
+
+/// Whether we are the window manager now, and can open windows.
+fn manage(screen: *c.WScreen) bool {
+    c.wExpectErrors();
+    const is_free = c.wBecomeManager(screen) != 0;
+    if (is_free) c.wListenToRoot(screen);
+    // Also if it has failed, or errors would never be shown again
+    if (c.wHaveErrors() != 0 or !is_free) return false;
+
+    c.wShowCursor(screen.root_win, c.WCUR_ROOT);
+    if (c.wInitColors(screen) == 0) return false;
+    screen.wmscreen = c.wCreateToolkitScreen(screen);
+    if (screen.wmscreen != null) return true;
+    common.fatal(@src(), tr("could not initialize WINGs widget set"), .{});
+    c.RDestroyContext(screen.rcontext);
+    return false;
+}
+
+/// Another window manager may take the screen.
+fn giveUp(screen: *c.WScreen) void {
+    c.wStopManaging(screen);
+    deinit(screen);
+    c.wfree(screen.xine_info.screens);
+    c.WMFreeArray(screen.fakeGroupLeaders);
+    c.wfree(screen.totalUsableArea);
+    c.wfree(screen.usableArea);
+    c.WMFreeBag(screen.stacking_list);
+    gpa.destroy(screen);
+}
+
+/// The end comes soon, so this is only what would do harm until then.
+pub fn deinit(screen: *c.WScreen) void {
+    if (@hasDecl(c, "USE_RANDR")) c.wRandRTeardown(screen);
+}
+
+const indicators = .{
+    .{ "menu_radio_indicator", &c.MENU_RADIO_INDICATOR_XBM_DATA, c.MENU_RADIO_INDICATOR_XBM_SIZE },
+    .{ "menu_check_indicator", &c.MENU_CHECK_INDICATOR_XBM_DATA, c.MENU_CHECK_INDICATOR_XBM_SIZE },
+    .{ "menu_mini_indicator", &c.MENU_MINI_INDICATOR_XBM_DATA, c.MENU_MINI_INDICATOR_XBM_SIZE },
+    .{ "menu_hide_indicator", &c.MENU_HIDE_INDICATOR_XBM_DATA, c.MENU_HIDE_INDICATOR_XBM_SIZE },
+    .{ "menu_shade_indicator", &c.MENU_SHADE_INDICATOR_XBM_DATA, c.MENU_SHADE_INDICATOR_XBM_SIZE },
+    .{ "menu_snap_vertical_indicator", &c.MENU_SNAP_V_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
+    .{ "menu_snap_horizontal_indicator", &c.MENU_SNAP_H_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
+    .{ "menu_central_indicator", &c.MENU_CENTRAL_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
+    .{ "menu_snap_rh_indicator", &c.MENU_SNAP_RH_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
+    .{ "menu_snap_lh_indicator", &c.MENU_SNAP_LH_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
+    .{ "menu_snap_th_indicator", &c.MENU_SNAP_TH_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
+    .{ "menu_snap_bh_indicator", &c.MENU_SNAP_BH_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
+    .{ "menu_snap_tl_indicator", &c.MENU_SNAP_TL_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
+    .{ "menu_snap_tr_indicator", &c.MENU_SNAP_TR_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
+    .{ "menu_snap_bl_indicator", &c.MENU_SNAP_BL_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
+    .{ "menu_snap_br_indicator", &c.MENU_SNAP_BR_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
+    .{ "menu_snap_tiled_indicator", &c.MENU_SNAP_TILED_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
+};
+
+/// Those that windows and menus share. Nobody frees them.
+fn createPixmaps(screen: *c.WScreen) void {
+    inline for (indicators) |indicator| {
+        const name, const data, const width = indicator;
+        const height = c.MENU_SNAP_INDICATOR_H_XBM_SIZE;
+        comptime std.debug.assert(data.len == (width + 7) / 8 * height);
+        @field(screen, name) = shared(c.wPixmapCreateFromXBMData(data, width, height));
+    }
+    create_logo_image(screen);
+
+    const next = c.wPreferences.new_style == c.TS_NEXT;
+    const buttons = [_]struct { usize, [*c][*c]u8 }{
+        .{ c.WBUT_CLOSE, if (next) &c.NEXT_CLOSE_XPM else &c.PRED_CLOSE_XPM },
+        .{ c.WBUT_BROKENCLOSE, if (next) &c.NEXT_BROKEN_CLOSE_XPM else &c.PRED_BROKEN_CLOSE_XPM },
+        .{ c.WBUT_ICONIFY, if (next) &c.NEXT_ICONIFY_XPM else &c.PRED_ICONIFY_XPM },
+        .{ c.WBUT_KILL, if (next) &c.NEXT_KILL_XPM else &c.PRED_KILL_XPM },
+    };
+    for (buttons) |button| screen.b_pixmaps[button[0]] = shared(c.wPixmapCreateFromXPMData(screen, button[1]));
+}
+
+fn shared(pixmap: ?*c.WPixmap) ?*c.WPixmap {
+    if (pixmap) |p| p.shared = true;
+    return pixmap;
+}
+
+/// The icon that the dialogs show.
+export fn create_logo_image(screen: *c.WScreen) void {
+    const image = c.get_icon_image(screen, "Logo", "WMPanel", 128) orelse {
+        common.warning(@src(), tr("could not load logo image for panels: %s"), .{c.RMessageForError(c.RErrorCode)});
+        return;
+    };
+    c.WMSetApplicationIconImage(screen.wmscreen, image);
+    c.RReleaseImage(image);
+}
+
+fn headCount(screen: *const c.WScreen) usize {
+    return @intCast(@max(1, screen.xine_info.count));
+}
+
+fn areaOf(rect: c.WMRect) c.WArea {
+    return .{
+        .x1 = rect.pos.x,
+        .y1 = rect.pos.y,
+        .x2 = rect.pos.x +% @as(c_int, @bitCast(rect.size.width)),
+        .y2 = rect.pos.y +% @as(c_int, @bitCast(rect.size.height)),
+    };
+}
+
+/// After a change of the monitors, the settings or what programs reserve.
+/// totalUsableArea is for windows, and usableArea for icons.
+///
+/// The numbers of programs and settings can be anything, so this must not overflow.
+export fn wScreenUpdateUsableArea(screen: *c.WScreen) void {
+    for (0..headCount(screen)) |i| {
+        const head = cast(c_int, i);
+        const all = areaOf(c.wGetRectForHead(screen, head));
+        var icons = all;
+        var free: c.WArea = undefined;
+        if (c.wNETWMGetUsableArea(screen, head, &free) != 0) {
+            icons.x1 = @max(all.x1, free.x1);
+            icons.y1 = @max(all.y1, free.y1);
+            icons.x2 = @min(all.x2, free.x2);
+            icons.y2 = @min(all.y2, free.y2);
+        }
+        // Programs may reserve all there is
+        if (icons.x2 <= icons.x1) useWidth(&icons, all);
+        if (icons.y2 <= icons.y1) useHeight(&icons, all);
+        screen.usableArea[i] = icons;
+
+        var windows = icons;
+        if (c.wPreferences.no_window_over_icons != 0) keepOffIcons(&windows);
+        if (windows.x2 -% windows.x1 < @divTrunc(all.x2 -% all.x1, 2)) useWidth(&windows, all);
+        if (windows.y2 -% windows.y1 < @divTrunc(all.y2 -% all.y1, 2)) useHeight(&windows, all);
+        addBorder(&windows);
+        screen.totalUsableArea[i] = windows;
+    }
+    if (c.wPreferences.auto_arrange_icons != 0) c.wArrangeIcons(screen, c.True);
+}
+
+fn useWidth(area: *c.WArea, all: c.WArea) void {
+    area.x1 = all.x1;
+    area.x2 = all.x2;
+}
+
+fn useHeight(area: *c.WArea, all: c.WArea) void {
+    area.y1 = all.y1;
+    area.y2 = all.y2;
+}
+
+fn keepOffIcons(area: *c.WArea) void {
+    const size = c.wPreferences.icon_size;
+    const yard = c.wPreferences.icon_yard;
+    if (yard & c.IY_VERT != 0) {
+        if (yard & c.IY_RIGHT != 0) area.x2 -%= size else area.x1 +%= size;
+    } else {
+        if (yard & c.IY_TOP != 0) area.y1 +%= size else area.y2 -%= size;
+    }
+}
+
+fn addBorder(area: *c.WArea) void {
+    const size: c_int = @bitCast(c.wPreferences.workspace_border_size);
+    const position = c.wPreferences.workspace_border_position;
+    if (position & c.WB_LEFTRIGHT != 0) {
+        area.x1 +%= size;
+        area.x2 -%= size;
+    }
+    if (position & c.WB_TOPBOTTOM != 0) {
+        area.y1 +%= size;
+        area.y2 -%= size;
+    }
+}
+
+/// Makes sure that some of a window can be seen, on the monitor that has most of it.
+/// Returns whether it has to move.
+export fn wScreenBringInside(screen: *c.WScreen, x: *c_int, y: *c_int, width: c_int, height: c_int) c_int {
+    var flags: c_int = undefined;
+    const head = c.wGetRectPlacementInfo(screen, rectOf(x.*, y.*, width, height), &flags);
+    const area = areaOf(c.wGetRectForHead(screen, head));
+    const new_x = freespace.visible(x.*, width, area.x1, area.x2);
+    const new_y = freespace.visible(y.*, height, area.y1, area.y2);
+    x.* = new_x orelse x.*;
+    y.* = new_y orelse y.*;
+    return @intFromBool(new_x != null or new_y != null);
+}
+
+/// Moves all of something onto the monitor that has most of it. Returns whether it has
+/// to move.
+export fn wScreenKeepInside(screen: *c.WScreen, x: *c_int, y: *c_int, width: c_int, height: c_int) c_int {
+    const head = c.wGetHeadForRect(screen, rectOf(x.*, y.*, width, height));
+    const area = areaOf(c.wGetRectForHead(screen, head));
+    const new_x = freespace.inside(x.*, width, area.x1, area.x2);
+    const new_y = freespace.inside(y.*, height, area.y1, area.y2);
+    x.* = new_x orelse x.*;
+    y.* = new_y orelse y.*;
+    return @intFromBool(new_x != null or new_y != null);
+}
+
+fn rectOf(x: c_int, y: c_int, width: c_int, height: c_int) c.WMRect {
+    return .{ .pos = .{ .x = x, .y = y }, .size = .{ .width = @bitCast(width), .height = @bitCast(height) } };
+}
+
+/// Brings back the dock, the clip, the drawers and the workspaces.
+pub fn restoreState(screen: *c.WScreen) void {
+    c.OpenRootMenu(screen, -10000, -10000, c.False);
+    c.wMenuUnmap(screen.root_menu);
+
+    const state = readState(screen);
+    screen.session_state = state;
+    const flags = &c.wPreferences.flags;
+    if (!flags.nodock) screen.dock = c.wDockRestoreState(screen, plist.get(state, "Dock"), c.WM_DOCK);
+    if (!flags.noclip) screen.clip_icon = c.wClipRestoreState(screen, plist.get(state, "Clip"));
+    if (!flags.nodrawer) {
+        if (!screen.dock.*.on_right_side) {
+            // Without a dock, when the settings were read, it was made for the right side
+            c.RReleaseImage(screen.drawer_tile);
+            screen.drawer_tile = c.wDrawerMakeTile(screen, screen.icon_tile);
+        }
+        c.wDrawersRestoreState(screen);
+    }
+    c.wWorkspaceRestoreState(screen);
+    wScreenUpdateUsableArea(screen);
+}
+
+fn readState(screen: *const c.WScreen) *c.WMPropList {
+    if (readFile(statePath(screen))) |state| return state;
+    // There may have been only one screen before
+    if (c.w_global.screen_count > 1) {
+        if (readFile(c.wdefaultspathfordomain("WMState"))) |state| return state;
+    }
+    return c.WMCreatePLDictionary(null, null).?;
+}
+
+fn readFile(path: [*c]u8) ?*c.WMPropList {
+    defer c.wfree(path);
+    return c.WMReadPropListFromFile(path);
+}
+
+/// Free it.
+fn statePath(screen: *const c.WScreen) [*c]u8 {
+    if (c.w_global.screen_count == 1) return c.wdefaultspathfordomain("WMState");
+    var buffer: [24]u8 = undefined;
+    const domain = std.fmt.bufPrintSentinel(&buffer, "WMState.{d}", .{screen.screen}, 0) catch unreachable;
+    return c.wdefaultspathfordomain(domain);
+}
+
+export fn wScreenSaveState(screen: *c.WScreen) void {
+    // A dialog about the menu can be open before the state is read. The file is still right
+    const old = screen.session_state orelse return;
+
+    var next: ?*c.WWindow = screen.focused_window;
+    while (next) |window| : (next = window.prev) c.wWindowSaveState(window);
+
+    const flags = &c.wPreferences.flags;
+    if (flags.noupdates) return;
+
+    const new = c.WMCreatePLDictionary(null, null).?;
+    screen.session_state = new;
+    {
+        // The names of programs may differ only in case
+        c.WMPLSetCaseSensitive(c.True);
+        defer c.WMPLSetCaseSensitive(c.False);
+
+        // What is turned off now comes back when it is turned on
+        if (flags.nodock) keep(new, old, "Dock") else c.wDockSaveState(screen, old);
+        if (flags.noclip) keep(new, old, "Clip") else c.wClipSaveState(screen);
+        c.wWorkspaceSaveState(screen, old);
+        if (flags.nodrawer) keep(new, old, "Drawers") else c.wDrawersSaveState(screen);
+        if (c.wPreferences.save_session_on_exit != 0) {
+            c.wSessionSaveState(screen);
+        } else {
+            keep(new, old, "Applications");
+            keep(new, old, "Workspace");
+        }
+    }
+    c.wMenuSaveState(screen);
+
+    const path = statePath(screen);
+    defer c.wfree(path);
+    if (c.WMWritePropListToFile(new, path) == 0) common.err(@src(), tr("could not save session state in %s"), .{path});
+    c.WMReleasePropList(old);
+}
+
+fn keep(new: *c.WMPropList, old: *c.WMPropList, name: [*:0]const u8) void {
+    const value = plist.get(old, name) orelse return;
+    plist.put(new, name, c.WMRetainPropList(value));
+}

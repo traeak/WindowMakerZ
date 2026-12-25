@@ -263,7 +263,7 @@ typedef struct _WScreen {
     /* mini screenshot data */
     Window mini_screenshot;
     time_t mini_screenshot_timeout;
-    WMHandlerID *mini_screenshot_timer;
+    WMHandlerID mini_screenshot_timer;
 
     /* for raise-delay */
     WMHandlerID *autoRaiseTimer;
@@ -312,9 +312,7 @@ typedef struct _WScreen {
 
 
 
-WScreen *wScreenInit(int screen_number);
 void wScreenSaveState(WScreen *scr);
-void wScreenRestoreState(WScreen *scr);
 
 int wScreenBringInside(WScreen *scr, int *x, int *y, int width, int height);
 int wScreenKeepInside(WScreen *scr, int *x, int *y, int width, int height);
@@ -325,7 +323,6 @@ WScreen *wScreenWithNumber(int i);
 WScreen *wScreenForRootWindow(Window window);   /* window must be valid */
 WScreen *wScreenForWindow(Window window);   /* slower than above functions */
 
-void wScreenDestroy(WScreen *scr);
 void wScreenUpdateUsableArea(WScreen *scr);
 
 void create_logo_image(WScreen *scr);

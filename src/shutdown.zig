@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const managed = @import("screen.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -14,7 +15,7 @@ export fn Shutdown(mode: c.WShutdownMode) void {
         if (screen.helper_pid != 0) _ = std.c.kill(screen.helper_pid, .KILL);
         c.wScreenSaveState(screen);
         if (mode == c.WSKillMode) closeWindows(screen) else RestoreDesktop(screen);
-        c.wScreenDestroy(screen);
+        managed.deinit(screen);
     }
     if (mode == c.WSRestartPreparationMode) return;
     c.wRunExitScript();

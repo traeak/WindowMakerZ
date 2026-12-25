@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const managed = @import("screen.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -160,7 +161,7 @@ fn initScreens(default_only: bool) void {
     c.w_global.screen_count = 0;
     for (0..count) |i| {
         const number = if (count == 1) c.wDefaultScreen() else cast(c_int, i);
-        const screen: *c.WScreen = c.wScreenInit(number) orelse {
+        const screen: *c.WScreen = managed.init(number) orelse {
             if (count == 1) {
                 common.fatal(@src(), tr("it seems that there is already a window manager running"), .{});
                 c.Exit(1);
@@ -177,7 +178,7 @@ fn initScreens(default_only: bool) void {
 fn restore(screen: *c.WScreen) void {
     const flags = &c.wPreferences.flags;
     const last_workspace = c.wNETWMGetCurrentDesktopFromHint(screen);
-    c.wScreenRestoreState(screen);
+    managed.restoreState(screen);
 
     if (!flags.nodock and screen.dock != null) screen.last_dock = screen.dock;
     manageAll(screen, flags.restarting == 2);
