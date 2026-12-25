@@ -791,7 +791,9 @@ void ScreenCapture(WScreen *scr, int mode)
 		return;
 	}
 
-	screenshot_dir = wstrconcat(wuserstatepath(), "/Screenshots/");
+	/* creates only the directory above, which may be missing in the first session */
+	screenshot_dir = wstrconcat(wuserstatepath(), "/Screenshots");
+	wmkdirhier(screenshot_dir);
 	if (-1 == mkdir(screenshot_dir, 0700) && errno != EEXIST) {
 		wfree(screenshot_dir);
 		werror(_("Unable to create screenshot directory: %s"), strerror(errno));
@@ -808,6 +810,7 @@ void ScreenCapture(WScreen *scr, int mode)
 		return;
 	}
 
+	screenshot_dir = wstrappend(screenshot_dir, "/");
 	strcpy(filename, filename_date_part);
 
 	filepath = wstrconcat(screenshot_dir, strcat(filename, filetype));
