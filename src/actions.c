@@ -1382,16 +1382,17 @@ static void flushExpose(void)
 	wWaitForServer();
 }
 
-static void unmapTransientsFor(WWindow *wwin)
+/* Programs can make circles of transients. All of them contain the first window */
+static void unmapTransientsFor(WWindow *wwin, WWindow *first)
 {
 	WWindow *tmp;
 
 	tmp = wwin->screen_ptr->focused_window;
 	while (tmp) {
 		/* unmap the transients for this transient */
-		if (tmp != wwin && tmp->transient_for == wwin->client_win
+		if (tmp != wwin && tmp != first && tmp->transient_for == wwin->client_win
 		    && (tmp->flags.mapped || wwin->screen_ptr->flags.startup || tmp->flags.shaded)) {
-			unmapTransientsFor(tmp);
+			unmapTransientsFor(tmp, first);
 			tmp->flags.miniaturized = 1;
 			if (!tmp->flags.shaded)
 				wWindowUnmap(tmp);
@@ -1563,7 +1564,7 @@ void wIconifyWindow(WWindow *wwin)
 	wwin->flags.mapped = 0;
 
 	/* unmap transients */
-	unmapTransientsFor(wwin);
+	unmapTransientsFor(wwin, wwin);
 
 	if (present) {
 #ifdef USE_ANIMATIONS
