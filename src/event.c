@@ -1351,7 +1351,8 @@ static void dispatchWKBDCommand(int command, WScreen *scr, WWindow *wwin, WEvent
 			column = scr->current_workspace % 10;
 
 			if (command == WKBD_NEXTWSLAYER) {
-				if ((row + 1) * 10 < scr->workspace_count)
+				if ((row + 1) * 10 < scr->workspace_count
+				    && (wPreferences.ws_advance || column + (row + 1) * 10 < scr->workspace_count))
 					wWorkspaceChange(scr, column + (row + 1) * 10);
 			} else {
 				if (row > 0)
