@@ -605,6 +605,17 @@ static int matchIdentifier(const void *item, const void *cdata)
 	return (strcmp(((WFakeGroupLeader *) item)->identifier, (char *)cdata) == 0);
 }
 
+/* For a window that is on no head. It may be to the left of all, or above */
+static void bringToHead(WScreen *scr, int head, int *x, int *y, int width, int height)
+{
+	WMRect rect = wGetRectForHead(scr, head);
+
+	*x = rect.pos.x + (long)*x * (int)rect.size.width / scr->scr_width;
+	*y = rect.pos.y + (long)*y * (int)rect.size.height / scr->scr_height;
+
+	wScreenBringInside(scr, x, y, width, height);
+}
+
 /*
  *----------------------------------------------------------------
  * wManageWindow--
@@ -1024,12 +1035,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 
 			head = wGetRectPlacementInfo(scr, rect, &flags);
 			if (flags & XFLAG_DEAD) {
-				rect = wGetRectForHead(scr, head);
-
-				x = rect.pos.x + (x * rect.size.width) / scr->scr_width;
-				y = rect.pos.y + (y * rect.size.height) / scr->scr_height;
-
-				wScreenBringInside(scr, &x, &y, width, height);
+				bringToHead(scr, head, &x, &y, width, height);
 			}
 		} else if ((wwin->transient_for == None || wPreferences.window_placement != WPM_MANUAL)
 			   && !scr->flags.startup
@@ -1105,10 +1111,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 			switch (reposition) {
 			case 1:
 				head = wGetHeadForPointerLocation(scr);
-				rect = wGetRectForHead(scr, head);
-
-				x = rect.pos.x + (x * rect.size.width) / scr->scr_width;
-				y = rect.pos.y + (y * rect.size.height) / scr->scr_height;
+				bringToHead(scr, head, &x, &y, width, height);
 				break;
 
 			case 2:
