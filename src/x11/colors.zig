@@ -14,6 +14,9 @@ export fn wInitColors(screen: *c.WScreen) c.Bool {
     if (c.getWVisualID(screen.screen) >= 0) {
         wanted.flags |= c.RC_VisualID;
         wanted.visualid = @intCast(c.getWVisualID(screen.screen));
+    } else {
+        // The best one may be one with transparency, which is for compositors
+        wanted.flags |= c.RC_DefaultVisual;
     }
 
     screen.rcontext = c.RCreateContext(c.dpy, screen.screen, &wanted);
