@@ -31,6 +31,7 @@
 #include "WindowMaker.h"
 #include "input.h"
 #include "outline.h"
+#include "present.h"
 #include "framewin.h"
 #include "window.h"
 #include "client.h"
@@ -387,6 +388,7 @@ static void flushMotion(void)
 	while (wTakeEventOf(ButtonMotionMask, None, &ev)) ;
 }
 
+/* The window may be gone afterwards */
 static void crossWorkspace(WScreen * scr, WWindow * wwin, int opaque_move, int new_workspace, int rewind)
 {
 	/* do not let window be unmapped */
@@ -396,6 +398,8 @@ static void crossWorkspace(WScreen * scr, WWindow * wwin, int opaque_move, int n
 	}
 	/* go to new workspace */
 	wWorkspaceChange(scr, new_workspace);
+	if (!wWindowIsThere(scr, wwin))
+		return;
 
 	wwin->flags.changing_workspace = 0;
 
@@ -596,6 +600,14 @@ static void updateMoveData(WWindow * wwin, MoveData * data)
 	WWindow *tmp;
 	int i;
 
+	/* there may be more windows than before */
+	freeMoveData(data);
+	for (i = 0, tmp = scr->focused_window; tmp != NULL; tmp = tmp->prev, i++) ;
+	data->topList = wmalloc(sizeof(WWindow *) * i);
+	data->leftList = wmalloc(sizeof(WWindow *) * i);
+	data->rightList = wmalloc(sizeof(WWindow *) * i);
+	data->bottomList = wmalloc(sizeof(WWindow *) * i);
+
 	data->count = 0;
 	tmp = scr->focused_window;
 	while (tmp) {
@@ -663,21 +675,8 @@ static void updateMoveData(WWindow * wwin, MoveData * data)
 
 static void initMoveData(WWindow * wwin, MoveData * data)
 {
-	int i;
-	WWindow *tmp;
-
 	memset(data, 0, sizeof(MoveData));
-
-	for (i = 0, tmp = wwin->screen_ptr->focused_window; tmp != NULL; tmp = tmp->prev, i++) ;
-
-	if (i > 1) {
-		data->topList = wmalloc(sizeof(WWindow *) * i);
-		data->leftList = wmalloc(sizeof(WWindow *) * i);
-		data->rightList = wmalloc(sizeof(WWindow *) * i);
-		data->bottomList = wmalloc(sizeof(WWindow *) * i);
-
-		updateMoveData(wwin, data);
-	}
+	updateMoveData(wwin, data);
 
 	data->realX = wwin->frame_x;
 	data->realY = wwin->frame_y;
@@ -1404,6 +1403,12 @@ int wKeyboardMoveResizeWindow(WWindow * wwin)
 
 						off_x -= scr_width;
 					}
+					if (!wWindowIsThere(scr, wwin)) {
+						WUnmapGeometryView(scr->gview);
+						wUngrabKeyboard();
+						wUngrabPointer();
+						return 1;
+					}
 				} else {
 					if (src_x + off_x + ww < 20)
 						off_x = 20 - ww - src_x;
@@ -1674,8 +1679,6 @@ int wMouseMoveWindow(WWindow * wwin, WEvent * ev)
 					draw_snap_frame(wwin, moveData.snap);
 
 				if (!warped && !wPreferences.no_autowrap) {
-					int oldWorkspace = scr->current_workspace;
-
 					if (wPreferences.move_display == WDIS_NEW && !scr->selected_windows) {
 						showPosition(wwin, moveData.realX, moveData.realY);
 						wUngrabServer();
@@ -1686,9 +1689,17 @@ int wMouseMoveWindow(WWindow * wwin, WEvent * ev)
 							   moveData.realY - wwin->frame_y);
 					}
 					if (checkWorkspaceChange(wwin, &moveData, opaqueMove)) {
-						if (scr->current_workspace != oldWorkspace
-						    && wPreferences.edge_resistance > 0
-						    && scr->selected_windows == NULL)
+						if (!wWindowIsThere(scr, wwin)) {
+							if (moveData.snap)
+								wRepaintScreen(scr);
+							WUnmapGeometryView(scr->gview);
+							wUngrabKeyboard();
+							wUngrabPointer();
+							wUngrabServer();
+							freeMoveData(&moveData);
+							return True;
+						}
+						if (wPreferences.edge_resistance > 0 && scr->selected_windows == NULL)
 							updateMoveData(wwin, &moveData);
 						warped = 1;
 					}
