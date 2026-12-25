@@ -26,6 +26,7 @@ comptime {
     _ = @import("loop.zig");
     _ = @import("menu.zig");
     _ = @import("menupaint.zig");
+    _ = @import("motif.zig");
     _ = @import("pixmap.zig");
     _ = @import("placement.zig");
     _ = @import("randr.zig");
