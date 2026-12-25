@@ -217,15 +217,18 @@ fn ownerChanged(window: *Window) void {
     }
     if (new == window.transient_for) return;
 
-    if (@as(?*Window, c.wWindowFor(window.transient_for))) |owner| if (owner.flags.semi_focused) {
-        owner.flags.semi_focused = false;
-        if (!owner.flags.focused) showFocus(owner, c.WS_UNFOCUSED);
-    };
-    // It only shows while the window has the focus
-    if (window.flags.focused) if (@as(?*Window, c.wWindowFor(new))) |owner| if (!owner.flags.semi_focused) {
-        owner.flags.semi_focused = true;
-        showFocus(owner, c.WS_PFOCUSED);
-    };
+    // The title bar of the owner only shows it while the window has the focus. Otherwise
+    // it may show it for another dialog
+    if (window.flags.focused) {
+        if (@as(?*Window, c.wWindowFor(window.transient_for))) |owner| if (owner.flags.semi_focused) {
+            owner.flags.semi_focused = false;
+            showFocus(owner, c.WS_UNFOCUSED);
+        };
+        if (@as(?*Window, c.wWindowFor(new))) |owner| if (!owner.flags.semi_focused) {
+            owner.flags.semi_focused = true;
+            showFocus(owner, c.WS_PFOCUSED);
+        };
+    }
     window.transient_for = new;
 
     // Dialogs are miniaturized together with their owner
