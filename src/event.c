@@ -1176,8 +1176,10 @@ static void dispatchWKBDCommand(int command, WScreen *scr, WWindow *wwin, WEvent
 	case WKBD_MOVE_WORKSPACE1 ... WKBD_MOVE_WORKSPACE10:
 		widx = command - WKBD_MOVE_WORKSPACE1;
 		i = (scr->current_workspace / 10) * 10 + widx;
-		if (wwin && (wPreferences.ws_advance || i < scr->workspace_count))
+		if (wwin && (wPreferences.ws_advance || i < scr->workspace_count)) {
+			wWorkspaceMake(scr, i - scr->workspace_count + 1);
 			wWindowChangeWorkspace(wwin, i);
+		}
 		break;
 
 	case WKBD_MOVE_NEXTWORKSPACE:
