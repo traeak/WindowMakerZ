@@ -353,6 +353,9 @@ WWindow *wManageWindow(WScreen *scr, Window window);
 void wUnmanageWindow(WWindow *wwin, Bool restore, Bool destroyed);
 
 void wWindowSingleFocus(WWindow *wwin);
+/* Whether it is still among the windows of the screen. What handles other events may lose it */
+Bool wWindowIsThere(const WScreen *scr, const WWindow *wwin);
+
 void wWindowFocusPrev(WWindow *wwin, Bool inSameWorkspace);
 void wWindowFocusNext(WWindow *wwin, Bool inSameWorkspace);
 void wWindowFocus(WWindow *wwin, WWindow *owin);

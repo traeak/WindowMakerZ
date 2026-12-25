@@ -1713,7 +1713,8 @@ void wWindowSingleFocus(WWindow *wwin)
 		return;
 
 	scr = wwin->screen_ptr;
-	wMakeWindowVisible(wwin);
+	if (!wMakeWindowVisible(wwin))
+		return;
 
 	x = wwin->frame_x;
 	y = wwin->frame_y;
@@ -1723,6 +1724,17 @@ void wWindowSingleFocus(WWindow *wwin)
 
 	if (move)
 		wWindowConfigure(wwin, x, y, wwin->client.width, wwin->client.height);
+}
+
+Bool wWindowIsThere(const WScreen *scr, const WWindow *wwin)
+{
+	const WWindow *tmp;
+
+	for (tmp = scr->focused_window; tmp != NULL; tmp = tmp->prev) {
+		if (tmp == wwin)
+			return True;
+	}
+	return False;
 }
 
 void wWindowFocusPrev(WWindow *wwin, Bool inSameWorkspace)

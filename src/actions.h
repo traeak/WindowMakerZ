@@ -73,7 +73,8 @@ void wUnhideApplication(WApplication *wapp, Bool miniwindows,
 
 void wArrangeIcons(WScreen *scr, Bool arrangeAll);
 
-void wMakeWindowVisible(WWindow *wwin);
+/* Returns whether the window is still there. Other events may be handled meanwhile */
+Bool wMakeWindowVisible(WWindow *wwin);
 
 void wFullscreenMonitorsWindow(WWindow *wwin, unsigned long top, unsigned long bottom,
 					unsigned long left, unsigned long right);

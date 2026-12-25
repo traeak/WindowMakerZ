@@ -2287,10 +2287,15 @@ void wSelectWindow(WWindow *wwin, Bool flag)
 	}
 }
 
-void wMakeWindowVisible(WWindow *wwin)
+Bool wMakeWindowVisible(WWindow *wwin)
 {
-	if (wwin->frame->workspace != wwin->screen_ptr->current_workspace)
-		wWorkspaceChange(wwin->screen_ptr, wwin->frame->workspace);
+	if (wwin->frame->workspace != wwin->screen_ptr->current_workspace) {
+		WScreen *scr = wwin->screen_ptr;
+
+		wWorkspaceChange(scr, wwin->frame->workspace);
+		if (!wWindowIsThere(scr, wwin))
+			return False;
+	}
 
 	if (wwin->flags.shaded)
 		wUnshadeWindow(wwin);
@@ -2312,6 +2317,7 @@ void wMakeWindowVisible(WWindow *wwin)
 			wSetFocusTo(wwin->screen_ptr, wwin);
 		wRaiseFrame(wwin->frame->core);
 	}
+	return True;
 }
 
 void movePointerToWindowCenter(WWindow *wwin)

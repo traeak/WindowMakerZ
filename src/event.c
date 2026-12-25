@@ -99,10 +99,13 @@ void wMapRequested(Window parent, Window window)
 		if (wwin->flags.miniaturized) {
 			wDeiconifyWindow(wwin);
 		} else if (wwin->flags.hidden) {
-			WApplication *wapp = wApplicationOf(wwin->main_window);
+			Window leader = wwin->main_window;
+			WApplication *wapp = wApplicationOf(leader);
 			/* go to the last workspace that the user worked on the app */
 			if (wapp) {
 				wWorkspaceChange(wwin->screen_ptr, wapp->last_workspace);
+				/* it may have quit meanwhile */
+				wapp = wApplicationOf(leader);
 			}
 			wUnhideApplication(wapp, False, False);
 		}
@@ -1208,27 +1211,34 @@ static void dispatchWKBDCommand(int command, WScreen *scr, WWindow *wwin, WEvent
 			WMArray *list = scr->shortcutWindows[widx];
 			int cw;
 			int count = WMGetArrayItemCount(list);
-			WWindow *twin;
 			WMArrayIterator iter;
 			WWindow *wwin;
+
+			/* windows that go away meanwhile are taken out of the array of the screen */
+			list = WMDuplicateArray(list);
 
 			wUnselectWindows(scr);
 			cw = scr->current_workspace;
 
 			WM_ETARETI_ARRAY(list, wwin, iter) {
+				if (!wWindowIsThere(scr, wwin))
+					continue;
+
 				if (count > 1)
 					wWindowChangeWorkspace(wwin, cw);
 
-				wMakeWindowVisible(wwin);
-
-				if (count > 1)
+				if (wMakeWindowVisible(wwin) && count > 1)
 					wSelectWindow(wwin, True);
 			}
+			WMFreeArray(list);
 
 			/* rotate the order of windows, to create a cycling effect */
-			twin = WMGetFromArray(list, 0);
-			WMDeleteFromArray(list, 0);
-			WMAddToArray(list, twin);
+			list = scr->shortcutWindows[widx];
+			if (list) {
+				wwin = WMGetFromArray(list, 0);
+				WMDeleteFromArray(list, 0);
+				WMAddToArray(list, wwin);
+			}
 
 		} else if (wwin && ISMAPPED(wwin) && ISFOCUSED(wwin)) {
 			if (scr->shortcutWindows[widx]) {
@@ -1506,8 +1516,11 @@ void wKeyPressed(WEvent *event)
 
 				/* Follow origin window: switch view to the workspace it landed in,
 				* then restore focus to it */
-				if (f_ws != t_ws)
+				if (f_ws != t_ws) {
 					wWorkspaceChange(scr, t_ws);
+					if (!wWindowIsThere(scr, focused))
+						return;
+				}
 				wSetFocusTo(scr, focused);
 			}
 		}
@@ -1625,6 +1638,10 @@ void wKeyPressed(WEvent *event)
 		/* The root menu was read again, and our list of actions is gone */
 		if (tree_version != w_global.shortcut.tree_version)
 			break;
+
+		/* The window may be gone too */
+		if (wwin && !wWindowIsThere(scr, wwin))
+			wwin = NULL;
 	}
 	return;
 }
