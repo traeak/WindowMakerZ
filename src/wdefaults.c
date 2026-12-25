@@ -628,7 +628,8 @@ void wDefaultPurgeInfo(const char *instance, const char *class)
 			WMRemoveFromPLDictionary(dict, AIcon);
 		}
 		WMRemoveFromPLDictionary(w_global.domain.window_attr->dictionary, key);
-		UpdateDomainFile(w_global.domain.window_attr);
+		if (!wPreferences.flags.noupdates)
+			UpdateDomainFile(w_global.domain.window_attr);
 	}
 
 	wfree(buffer);
