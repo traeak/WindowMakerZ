@@ -582,6 +582,11 @@ char *ExpandOptions(WScreen *scr, const char *cmdline)
 		out[optr] = 0;
 		ptr++;
 	}
+	/* nothing follows it, there is room for it */
+	if (state == S_OPTION) {
+		out[optr++] = '%';
+		out[optr] = 0;
+	}
 	if (selection)
 		wfree(selection);
 	return out;
