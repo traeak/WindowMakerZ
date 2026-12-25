@@ -2544,7 +2544,9 @@ void wWindowUpdateGNUstepAttr(WWindow * wwin, GNUstepWMAttributes * attr)
 	if (attr->flags & GSExtraFlagsAttr) {
 		if (wwin->client_flags.broken_close != (attr->extra_flags & GSDocumentEditedFlag)) {
 			wwin->client_flags.broken_close = !wwin->client_flags.broken_close;
-			wWindowUpdateButtonImages(wwin);
+			/* the description of a main window has none */
+			if (wwin->frame)
+				wWindowUpdateButtonImages(wwin);
 		}
 	}
 }
