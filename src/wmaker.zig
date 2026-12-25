@@ -10,6 +10,7 @@ comptime {
     _ = @import("appmenu.zig");
     _ = @import("balloon.zig");
     _ = @import("balloonpaint.zig");
+    _ = @import("client.zig");
     _ = @import("crashdialog.zig");
     _ = @import("cycling.zig");
     _ = @import("dialogs.zig");
