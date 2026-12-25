@@ -273,6 +273,8 @@ export fn wApplicationExtractDirPackIcon(path: [*:0]const u8, instance: ?[*:0]co
 
 /// Unless the user has chosen one.
 fn useImage(file: [*:0]const u8, instance: ?[*:0]const u8, class: ?[*:0]const u8) void {
+    c.WMPLSetCaseSensitive(c.True);
+    defer c.WMPLSetCaseSensitive(c.False);
     const name = c.get_name_for_instance_class(instance, class);
     defer c.wfree(name);
     const program = c.WMCreatePLString(name);

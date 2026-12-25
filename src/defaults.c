@@ -1146,6 +1146,7 @@ void wDefaultsCheckDomains(void* arg)
 	}
 
 	if (fileChanged(w_global.domain.window_attr, &stbuf)) {
+		WMPLSetCaseSensitive(True);
 		/* global dictionary */
 		shared_dict = readGlobalDomain("WMWindowAttributes", True);
 		/* user dictionary */
@@ -1168,6 +1169,7 @@ void wDefaultsCheckDomains(void* arg)
 					WMReleasePropList(w_global.domain.window_attr->dictionary);
 
 				w_global.domain.window_attr->dictionary = dict;
+				WMPLSetCaseSensitive(False);
 				for (i = 0; i < w_global.screen_count; i++) {
 					scr = wScreenWithNumber(i);
 					if (scr) {
@@ -1184,6 +1186,7 @@ void wDefaultsCheckDomains(void* arg)
 			wwarning(_("could not load domain %s from user defaults database"), "WMWindowAttributes");
 		}
 
+		WMPLSetCaseSensitive(False);
 		w_global.domain.window_attr->timestamp = MTIME(stbuf);
 		if (shared_dict)
 			WMReleasePropList(shared_dict);

@@ -227,7 +227,10 @@ void StartUp(Bool defaultScreenOnly)
 
 	wDefaultsMergeGlobalMenus(w_global.domain.root_menu);
 
+	/* The names of programs may differ only in case, like xterm and XTerm */
+	WMPLSetCaseSensitive(True);
 	w_global.domain.window_attr = wDefaultsInitDomain("WMWindowAttributes", True);
+	WMPLSetCaseSensitive(False);
 	if (!w_global.domain.window_attr->dictionary) {
 		wwarning(_("could not read domain \"%s\" from defaults database"), "WMWindowAttributes");
 		/* So that something can be added */
