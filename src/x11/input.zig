@@ -28,7 +28,11 @@ export fn wUngrabPointer() void {
     _ = c.XUngrabPointer(c.dpy, c.CurrentTime);
 }
 
+/// How often the keyboard was grabbed. Shows whether it is still the same grab.
+export var wKeyboardGrabs: c_uint = 0;
+
 export fn wGrabKeyboard(window: c.Window, by_window: c.Bool) void {
+    wKeyboardGrabs +%= 1;
     _ = c.XGrabKeyboard(c.dpy, window, by_window, c.GrabModeAsync, c.GrabModeAsync, c.CurrentTime);
 }
 

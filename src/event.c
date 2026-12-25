@@ -757,12 +757,28 @@ static int CheckFullScreenWindowFocused(WScreen * scr)
  * user is not stuck in a half-entered sequence. Set to 0 to disable. *
  * ------------------------------------------------------------------ */
 
+/* The value of wKeyboardGrabs when the chain grabbed it */
+static unsigned int chain_grab;
+
+static void grabKeyboardForChain(WScreen *scr)
+{
+	wGrabKeyboard(scr->root_win, False);
+	chain_grab = wKeyboardGrabs;
+}
+
+/* An action of the chain may have grabbed the keyboard for itself, like a menu */
+static void ungrabKeyboardOfChain(void)
+{
+	if (wKeyboardGrabs == chain_grab)
+		wUngrabKeyboard();
+}
+
 /* Cancels the chain on inactivity */
 static void chainTimeoutCallback(void *data)
 {
 	(void)data;
 
-	wUngrabKeyboard();
+	ungrabKeyboardOfChain();
 	w_global.shortcut.curpos = NULL;
 	w_global.shortcut.chain_timeout_handler = NULL;
 }
@@ -793,7 +809,7 @@ void wCancelKeyChain(void)
 	if (w_global.shortcut.curpos == NULL)
 		return;
 	wCancelChainTimer();
-	wUngrabKeyboard();
+	ungrabKeyboardOfChain();
 	w_global.shortcut.curpos = NULL;
 }
 
@@ -802,6 +818,8 @@ void wCancelKeyChain(void)
 
 static void startMarkCapture(WScreen *scr, WMarkCaptureMode mode)
 {
+	/* the next key is for the mark */
+	wCancelKeyChain();
 	scr->flags.mark_capture_mode = mode;
 	wGrabKeyboard(scr->root_win, False);
 }
@@ -1401,6 +1419,7 @@ void wKeyPressed(WEvent *event)
 	WKeyNode  *match;
 	WKeyAction *act;
 	int modifiers;
+	WKeyNode  *sticky = NULL;
 	unsigned int tree_version;
 
 	/* The pointer is on a screen that is not ours, but the key is for us */
@@ -1580,7 +1599,7 @@ void wKeyPressed(WEvent *event)
 
 			if (nchildren > 1) {
 				/* Multi-branch parent: stay in chain mode at this level */
-				w_global.shortcut.curpos = parent;
+				w_global.shortcut.curpos = sticky = parent;
 				wStartChainTimer();
 			} else {
 				/* Single-branch parent: nothing left to wait for, exit chain */
@@ -1617,7 +1636,7 @@ void wKeyPressed(WEvent *event)
 		if (match->first_child != NULL) {
 			/* Internal node: enter chain mode */
 			w_global.shortcut.curpos = match;
-			wGrabKeyboard(scr->root_win, False);
+			grabKeyboardForChain(scr);
 			wStartChainTimer();
 
 			return;
@@ -1644,6 +1663,11 @@ void wKeyPressed(WEvent *event)
 		if (wwin && !wWindowIsThere(scr, wwin))
 			wwin = NULL;
 	}
+
+	/* An action that used the keyboard does not have it anymore. We still wait for the next key */
+	if (sticky && w_global.shortcut.curpos == sticky && tree_version == w_global.shortcut.tree_version
+	    && wKeyboardGrabs != chain_grab)
+		grabKeyboardForChain(scr);
 	return;
 }
 
