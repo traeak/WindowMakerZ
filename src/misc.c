@@ -85,12 +85,12 @@ int WMPLGetBool(WMPropList *value)
 	if (val == NULL)
 		return 0;
 
-	if ((val[1] == '\0' &&
+	if ((val[0] != '\0' && val[1] == '\0' &&
 		 (val[0] == 'y' || val[0] == 'Y' || val[0] == 'T' ||
 		  val[0] == 't' || val[0] == '1')) ||
 		(strcasecmp(val, "YES") == 0 || strcasecmp(val, "TRUE") == 0)) {
 		return 1;
-	} else if ((val[1] == '\0' &&
+	} else if ((val[0] != '\0' && val[1] == '\0' &&
 				(val[0] == 'n' || val[0] == 'N' || val[0] == 'F' ||
 				 val[0] == 'f' || val[0] == '0')) ||
 			   (strcasecmp(val, "NO") == 0 || strcasecmp(val, "FALSE") == 0)) {
