@@ -1582,15 +1582,17 @@ int wMouseMoveWindow(WWindow * wwin, WEvent * ev)
 	if (wPreferences.opaque_move && !wPreferences.use_saveunders)
 		wCoreSaveUnder(wwin->frame->core, True);
 
+	if (!wwin->flags.selected) {
+		/* this window is not selected, unselect others and move only wwin.
+		 * They may lose their border, so this comes before their edges are used */
+		wUnselectWindows(scr);
+	}
+
 	initMoveData(wwin, &moveData);
 
 	moveData.mouseX = ev->x_root;
 	moveData.mouseY = ev->y_root;
 
-	if (!wwin->flags.selected) {
-		/* this window is not selected, unselect others and move only wwin */
-		wUnselectWindows(scr);
-	}
 	shiftl = wKeycodeOf(XK_Shift_L);
 	shiftr = wKeycodeOf(XK_Shift_R);
 	while (!done) {
