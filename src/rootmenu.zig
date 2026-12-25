@@ -39,6 +39,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const labels = @import("shortcuts.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -384,7 +385,7 @@ fn addItem(menu: *c.WMenu, item: Item, source: [*:0]const u8) void {
     const shortcut = Shortcut.create(source, text, menu, entry) orelse return;
     shortcuts.prepend(&shortcut.node);
     menu.menu.*.screen_ptr.*.flags.root_menu_changed_shortcuts = true;
-    entry.rtext = c.GetShortcutString(text);
+    entry.rtext = labels.show(text);
 }
 
 // Submenus that are read when they open

@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const shortcuts = @import("shortcuts.zig");
 const c = common.c;
 const cast = common.cast;
 const tr = common.tr;
@@ -165,7 +166,7 @@ fn setText(entry: *c.WMenuEntry, text: [*:0]const u8) void {
 }
 
 fn shortcutOf(key: usize) ?[*:0]u8 {
-    return c.GetShortcutKey(c.wKeyBindings[key]);
+    return shortcuts.showKey(c.wKeyBindings[key]);
 }
 
 fn showKey(entry: *c.WMenuEntry, key: c_int) void {

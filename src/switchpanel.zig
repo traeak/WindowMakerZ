@@ -293,7 +293,7 @@ fn drawTitle(panel: *const Panel, canvas: Canvas) void {
     const font = fonts.get(look.font);
     const title: [*c]const u8 = panel.at(panel.current).window.frame.*.title;
     const available = look.w - 2 * look.border;
-    const shortened: [*c]u8 = if (title != null) c.ShrinkString(look.font, title, available) else null;
+    const shortened: [*c]u8 = if (title != null) fonts.shorten(look.font, title, available) else null;
     defer if (shortened != null) c.wfree(shortened);
     const string = paint.textOf(shortened);
 

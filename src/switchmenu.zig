@@ -3,6 +3,8 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const fonts = @import("fonts.zig");
+const shortcuts = @import("shortcuts.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -73,12 +75,12 @@ fn findImage(screen: *c.WScreen, window: *c.WWindow, size: c_int) ?*c.RImage {
 fn titleOf(screen: *c.WScreen, window: *const c.WWindow, comptime limit: usize) [*:0]u8 {
     var buffer: [limit]u8 = undefined;
     _ = c.wstrlcpy(&buffer, if (window.frame.*.title) |title| title else c.DEF_WINDOW_TITLE, limit);
-    return c.ShrinkString(screen.menu_entry_font, &buffer, c.MAX_WINDOWLIST_WIDTH);
+    return fonts.shorten(screen.menu_entry_font, @ptrCast(&buffer), c.MAX_WINDOWLIST_WIDTH);
 }
 
 /// The mark of the window and its workspace.
 fn writeRightText(entry: *c.WMenuEntry, screen: *const c.WScreen, window: *const c.WWindow) void {
-    const mark: ?[*:0]u8 = if (window.mark_key_label) |label| c.GetShortcutString(label) else null;
+    const mark: ?[*:0]u8 = if (window.mark_key_label) |label| shortcuts.show(label) else null;
     defer c.wfree(mark);
     const workspace: [*c]const u8 = if (isOmnipresent(window)) "*" else screen.workspaces[@intCast(window.frame.*.workspace)].*.name;
     if (mark) |label| {

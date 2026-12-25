@@ -301,7 +301,9 @@ pub fn build(b: *Build) void {
         .optimize = optimize,
         .imports = &.{.{ .name = "c", .module = wm_c }},
     });
-    for ([_]*Module{ structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, orientation_m, freespace_m, heads_m, stack_m }) |m| {
+    const classname_m = b.createModule(.{ .root_source_file = b.path("src/classname.zig"), .target = target, .optimize = optimize });
+    const shorten_m = b.createModule(.{ .root_source_file = b.path("src/shorten.zig"), .target = target, .optimize = optimize });
+    for ([_]*Module{ structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, orientation_m, freespace_m, heads_m, stack_m, classname_m, shorten_m }) |m| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 
@@ -507,7 +509,6 @@ const wmaker_sources = [_][]const u8{
     "defaults.c",
     "dock.c",
     "event.c",
-    "misc.c",
     "moveres.c",
     "window.c",
     "wmspec.c",

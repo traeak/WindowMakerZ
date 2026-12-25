@@ -12,6 +12,7 @@ const fonts = @import("fonts.zig");
 const IconChooser = @import("iconchooser.zig").IconChooser;
 const iconfile = @import("iconfile.zig");
 const paint = @import("paint.zig");
+const plist = @import("plist.zig");
 const render = @import("render");
 const ui = @import("ui");
 
@@ -780,7 +781,7 @@ const Inspector = struct {
             defer c.WMReleasePropList(new);
             const default: ?*c.WMPropList = if (entry.is_default) null else entry.valueForAll(name.?);
             const same = if (is_boolean)
-                (c.WMPLGetBool(new) != 0) == (if (default) |old| c.WMPLGetBool(old) != 0 else false)
+                plist.isTrue(new) == (if (default) |old| plist.isTrue(old) else false)
             else if (default) |old|
                 c.WMIsPropListEqualTo(new, old) != 0
             else
@@ -870,7 +871,7 @@ const Inspector = struct {
             replace(all, other.?, if (has_shared) shared else null);
         }
         replace(all, key.?, if (has_own) own else null);
-        _ = c.UpdateDomainFile(domain);
+        plist.save(domain);
     }
 
     fn replace(all: *c.WMPropList, key: *c.WMPropList, settings: ?*c.WMPropList) void {

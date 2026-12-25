@@ -18,6 +18,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const shortcuts = @import("shortcuts.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -113,7 +114,7 @@ fn createMenu(screen: *c.WScreen, description: ?*c.WMPropList) ?*c.WMenu {
 
         const entry: *c.WMenuEntry = c.wMenuInsertCallback(menu, -1, text, Command.chosen, command);
         entry.free_cdata = Command.destroy;
-        if (textOf(shortcut)) |shown| entry.rtext = c.GetShortcutString(shown);
+        if (textOf(shortcut)) |shown| entry.rtext = shortcuts.show(shown);
         const instances = c.WMGetFromPLArray(item, 3);
         if (c.WMIsPLArray(instances) != 0 and c.WMGetPropListItemCount(instances) > 0)
             entry.instances = c.WMRetainPropList(instances);

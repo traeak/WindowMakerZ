@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const plist = @import("plist.zig");
+const shortcuts = @import("shortcuts.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -364,7 +365,7 @@ export fn wWorkspaceMenuMake(screen: *c.WScreen, titled: c.Bool) ?*c.WMenu {
     _ = c.wMenuInsertCallback(menu, -1, tr("New"), newChosen, null);
     _ = c.wMenuInsertCallback(menu, -1, tr("Destroy Last"), destroyLastChosen, null);
     const last_used = c.wMenuInsertCallback(menu, -1, tr("Last Used"), lastUsedChosen, null);
-    last_used.*.rtext = c.GetShortcutKey(c.wKeyBindings[c.WKBD_LASTWORKSPACE]);
+    last_used.*.rtext = shortcuts.showKey(c.wKeyBindings[c.WKBD_LASTWORKSPACE]);
     return menu;
 }
 
@@ -385,7 +386,7 @@ export fn wWorkspaceMenuUpdate(screen: *c.WScreen, maybe: ?*c.WMenu) void {
         const entry = entryFor(menu, i);
         if (entry.rtext) |old| c.wfree(old);
         // The keys are for the ten workspaces around the current one
-        entry.rtext = if (i / 10 == @divTrunc(current, 10)) c.GetShortcutKey(c.wKeyBindings[c.WKBD_WORKSPACE1 + i % 10]) else null;
+        entry.rtext = if (i / 10 == @divTrunc(current, 10)) shortcuts.showKey(c.wKeyBindings[c.WKBD_WORKSPACE1 + i % 10]) else null;
         entry.flags.indicator_on = i == current;
     }
     c.wMenuRealize(menu);

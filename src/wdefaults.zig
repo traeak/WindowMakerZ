@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const plist = @import("plist.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -108,7 +109,7 @@ export fn wDefaultFillAttributes(
     inline for (attributes) |attribute| {
         const value = settings.value(attribute.key);
         if (value != null or use_default != 0) {
-            @field(flags, attribute.field) = value != null and c.WMPLGetBool(value) != 0;
+            @field(flags, attribute.field) = value != null and plist.isTrue(value);
             if (defined) |mask| @field(mask, attribute.field) = true;
         }
     }
@@ -232,5 +233,5 @@ export fn wDefaultPurgeInfo(instance: ?[*:0]const u8, class: ?[*:0]const u8) voi
 }
 
 fn save() void {
-    if (!c.wPreferences.flags.noupdates) _ = c.UpdateDomainFile(c.w_global.domain.window_attr);
+    if (!c.wPreferences.flags.noupdates) plist.save(c.w_global.domain.window_attr);
 }

@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const plist = @import("plist.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -293,7 +294,7 @@ fn useImage(file: [*:0]const u8, instance: ?[*:0]const u8, class: ?[*:0]const u8
     const value = c.WMCreatePLString(file);
     c.WMPutInPLDictionary(attributes, key, value);
     c.WMReleasePropList(value);
-    if (!c.wPreferences.flags.noupdates) _ = c.UpdateDomainFile(c.w_global.domain.window_attr);
+    if (!c.wPreferences.flags.noupdates) plist.save(c.w_global.domain.window_attr);
 }
 
 // The menu

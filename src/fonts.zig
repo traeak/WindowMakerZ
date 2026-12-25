@@ -6,6 +6,7 @@ const c = common.c;
 const display = @import("x11/display.zig");
 const gpa = common.gpa;
 const render = @import("render");
+const shortening = @import("shorten.zig");
 
 var opened: std.StringHashMapUnmanaged(*render.Font) = .empty;
 
@@ -37,6 +38,20 @@ pub fn system(weight: Weight, size: c_int) *render.Font {
     defer c.FcStrFree(complete);
     return named(std.mem.span(@as([*:0]const u8, complete)));
 }
+
+/// The text as it fits, for wfree().
+pub fn shorten(font: ?*c.WMFont, text: [*:0]const u8, longest: c_int) [*:0]u8 {
+    const measured: Measured = .{ .font = font };
+    return (shortening.shorten(gpa, std.mem.span(text), longest, measured) catch common.oom()).ptr;
+}
+
+const Measured = struct {
+    font: ?*c.WMFont,
+
+    pub fn width(measured: Measured, text: []const u8) c_int {
+        return c.WMWidthOfString(measured.font, text.ptr, common.cast(c_int, text.len));
+    }
+};
 
 extern "c" fn XftXlfdParse(name: [*:0]const u8, ignore_scalable: c_int, complete: c_int) ?*c.FcPattern;
 

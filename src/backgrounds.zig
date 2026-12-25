@@ -1,0 +1,101 @@
+//! Speaks to wmsetbg, which shows the backgrounds if the workspaces have different ones.
+
+const std = @import("std");
+const common = @import("common.zig");
+const cast = common.cast;
+const tr = common.tr;
+const c = common.c;
+const gpa = common.gpa;
+
+export fn start_bg_helper(screen: *c.WScreen) c.Bool {
+    var ends: [2]c_int = undefined;
+    if (std.c.pipe(&ends) < 0) {
+        failed("pipe()");
+        return c.False;
+    }
+    const pid = std.c.fork();
+    if (pid < 0) {
+        failed("fork()");
+        for (ends) |end| _ = std.c.close(end);
+        return c.False;
+    }
+    if (pid == 0) {
+        _ = std.c.close(ends[1]);
+        become(screen, ends[0]);
+    }
+    _ = std.c.close(ends[0]);
+    if (std.c.fcntl(ends[1], std.c.F.SETFD, @as(c_int, std.c.FD_CLOEXEC)) < 0)
+        common.warning(@src(), tr("could not set close-on-exec flag for bg_helper's communication file handle (%s)"), .{reason()});
+
+    screen.helper_fd = ends[1];
+    screen.helper_pid = pid;
+    screen.flags.backimage_helper_launched = true;
+    c.wAddDeathHandler(pid, ended, screen);
+    return c.True;
+}
+
+fn become(screen: *c.WScreen, input: c_int) noreturn {
+    c.SetupEnvironment(screen);
+    _ = std.c.close(std.c.STDIN_FILENO);
+    if (std.c.dup2(input, std.c.STDIN_FILENO) < 0) {
+        failed("dup2()");
+        c.exit(1);
+    }
+    _ = std.c.close(input);
+
+    const dither = if (c.wPreferences.no_dithering != 0) "-m" else "-d";
+    const arguments: [:null]const ?[*:0]const u8 = if (c.wPreferences.smooth_workspace_back != 0)
+        &.{ "wmsetbg", "-helper", "-S", dither }
+    else
+        &.{ "wmsetbg", "-helper", dither };
+    _ = execvp("wmsetbg", arguments);
+    common.err(@src(), tr("could not execute \"%s\": %s"), .{ "wmsetbg", reason() });
+    c.exit(1);
+}
+
+extern "c" fn execvp(file: [*:0]const u8, arguments: [*:null]const ?[*:0]const u8) c_int;
+
+fn failed(function: [*:0]const u8) void {
+    common.err(@src(), tr("%s failed, can't set workspace specific background image (%s)"), .{ function, reason() });
+}
+
+fn reason() [*c]const u8 {
+    return c.strerror(std.c._errno().*);
+}
+
+fn ended(_: c.pid_t, _: c_uint, data: ?*anyopaque) callconv(.c) void {
+    const screen: *c.WScreen = @ptrCast(@alignCast(data));
+    _ = std.c.close(screen.helper_fd);
+    screen.helper_fd = 0;
+    screen.helper_pid = 0;
+    screen.flags.backimage_helper_launched = false;
+}
+
+/// The kinds are explained at helperLoop() in wmsetbg.c. A workspace below 0 is not sent.
+export fn SendHelperMessage(screen: *c.WScreen, kind: u8, workspace: c_int, text: ?[*:0]const u8) void {
+    if (!screen.flags.backimage_helper_launched) return;
+    const parameter = if (text) |string| std.mem.span(string) else "";
+    const length = 1 + (if (workspace >= 0) digits else 0) + parameter.len;
+    if (length > 9999) {
+        common.warning(@src(), tr("message to background image helper is too long"), .{});
+        return;
+    }
+
+    var message: std.ArrayList(u8) = .empty;
+    defer message.deinit(gpa);
+    write(&message, length);
+    message.append(gpa, kind) catch common.oom();
+    if (workspace >= 0) write(&message, cast(usize, workspace));
+    message.appendSlice(gpa, parameter) catch common.oom();
+    if (std.c.write(screen.helper_fd, message.items.ptr, message.items.len) < 0)
+        common.err(@src(), tr("could not send message to background image helper"), .{});
+}
+
+const digits: usize = 4;
+
+/// What comes after the fourth digit is lost. There are not so many workspaces.
+fn write(message: *std.ArrayList(u8), number: usize) void {
+    const start = message.items.len;
+    message.print(gpa, "{d: >4}", .{number}) catch common.oom();
+    message.shrinkRetainingCapacity(start + digits);
+}

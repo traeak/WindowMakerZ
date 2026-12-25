@@ -7,9 +7,11 @@ comptime {
     _ = @import("appicon.zig");
     _ = @import("application.zig");
     _ = @import("appmenu.zig");
+    _ = @import("backgrounds.zig");
     _ = @import("balloon.zig");
     _ = @import("balloonpaint.zig");
     _ = @import("client.zig");
+    _ = @import("commands.zig");
     _ = @import("crashdialog.zig");
     _ = @import("cycling.zig");
     _ = @import("dialogs.zig");
@@ -20,6 +22,7 @@ comptime {
     _ = @import("geometryview.zig");
     _ = @import("icon.zig");
     _ = @import("iconchooser.zig");
+    _ = @import("imagefile.zig");
     _ = @import("inspector.zig");
     _ = @import("iconpaint.zig");
     _ = @import("keytree.zig");
@@ -27,6 +30,7 @@ comptime {
     _ = @import("menu.zig");
     _ = @import("menupaint.zig");
     _ = @import("motif.zig");
+    _ = @import("names.zig");
     _ = @import("pixmap.zig");
     _ = @import("placement.zig");
     _ = @import("randr.zig");
@@ -34,7 +38,9 @@ comptime {
     _ = @import("screen.zig");
     _ = @import("screenshot.zig");
     _ = @import("session.zig");
+    _ = @import("shortcuts.zig");
     _ = @import("shutdown.zig");
+    _ = @import("slide.zig");
     _ = @import("stacking.zig");
     _ = @import("startup.zig");
     _ = @import("superfluous.zig");

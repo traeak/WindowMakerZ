@@ -1,0 +1,179 @@
+//! Commands of the user, before they are started.
+
+const std = @import("std");
+const common = @import("common.zig");
+const tr = common.tr;
+const c = common.c;
+const gpa = common.gpa;
+const span = std.mem.span;
+
+/// Replaces what stands for something else:
+///
+/// %s  the selection
+/// %w  the window with the focus
+/// %W  the number of the workspace
+/// %a  what the user types. %a(title,message) says what for.
+/// %A  the same, but with a history. %A(title,message,name) says which one.
+/// %d  what was dropped on the icon in the dock
+///
+/// A backslash stands before a character that is meant as it is, and \n, \r and \t are
+/// known. NULL if something is not there, or if the user does not want it any more.
+export fn ExpandOptions(screen: *c.WScreen, command: [*:0]const u8) ?[*:0]u8 {
+    return expand(screen, span(command)) catch common.oom();
+}
+
+fn expand(screen: *c.WScreen, line: [:0]const u8) error{OutOfMemory}!?[*:0]u8 {
+    var result: std.ArrayList(u8) = .empty;
+    defer result.deinit(gpa);
+    var selection: ?[*:0]u8 = null;
+    defer c.wfree(selection);
+
+    var i: usize = 0;
+    while (i < line.len) : (i += 1) switch (line[i]) {
+        '\\' => {
+            i += 1;
+            if (i < line.len) try result.append(gpa, switch (line[i]) {
+                'n' => '\n',
+                'r' => '\r',
+                't' => '\t',
+                else => |character| character,
+            });
+        },
+        '%' => {
+            i += 1;
+            if (i < line.len) switch (line[i]) {
+                'w' => if (focused(screen)) |window|
+                    try result.print(gpa, "0x{x}", .{@as(u32, @truncate(window.client_win))})
+                else
+                    try result.append(gpa, ' '),
+                'W' => try result.print(gpa, "0x{x}", .{@as(u32, @bitCast(screen.current_workspace)) +% 1}),
+                'a', 'A' => |kind| {
+                    const texts: Texts = try .read(line, &i);
+                    defer texts.deinit();
+                    const answer = texts.ask(screen, kind == 'A') orelse return null;
+                    defer c.wfree(answer);
+                    try result.appendSlice(gpa, span(answer));
+                },
+                'd' => if (@hasDecl(c, "USE_DOCK_XDND"))
+                    try result.appendSlice(gpa, span(@as(?[*:0]const u8, screen.xdestring) orelse return null))
+                else
+                    try result.appendSlice(gpa, "%d"),
+                's' => {
+                    if (selection == null) selection = c.wSelectedText(screen);
+                    try result.appendSlice(gpa, span(selection orelse {
+                        common.warning(@src(), tr("selection not available"), .{});
+                        return null;
+                    }));
+                },
+                else => |character| try result.appendSlice(gpa, &.{ '%', character }),
+            } else try result.append(gpa, '%');
+        },
+        else => |character| try result.append(gpa, character),
+    };
+    return (try result.toOwnedSliceSentinel(gpa, 0)).ptr;
+}
+
+fn focused(screen: *const c.WScreen) ?*const c.WWindow {
+    const window: *const c.WWindow = screen.focused_window orelse return null;
+    return if (window.flags.focused) window else null;
+}
+
+/// For the question to the user.
+const Texts = struct {
+    title: ?[:0]u8 = null,
+    message: ?[:0]u8 = null,
+    /// Of the history.
+    name: ?[:0]u8 = null,
+
+    /// In parentheses after the character at the position, which moves to the last one
+    /// that belongs to them. To the end of the line if they are not closed.
+    fn read(line: [:0]const u8, position: *usize) error{OutOfMemory}!Texts {
+        var texts: Texts = .{};
+        errdefer texts.deinit();
+        if (line[position.* + 1] != '(') return texts;
+        position.* += 1;
+        texts.title = try part(line, position, ",)");
+        if (texts.title == null or line[position.*] != ',') return texts;
+        texts.message = try part(line, position, ",)");
+        if (texts.message == null or line[position.*] != ',') return texts;
+        texts.name = try part(line, position, ")");
+        return texts;
+    }
+
+    /// Starts after the position. Other parentheses may be inside.
+    fn part(line: [:0]const u8, position: *usize, ends: []const u8) error{OutOfMemory}!?[:0]u8 {
+        position.* += 1;
+        const start = position.*;
+        var depth: usize = 0;
+        while (position.* < line.len) : (position.* += 1) {
+            const character = line[position.*];
+            if (character == '(') {
+                depth += 1;
+            } else if (depth > 0) {
+                if (character == ')') depth -= 1;
+            } else if (std.mem.findScalar(u8, ends, character) != null) {
+                return try gpa.dupeSentinel(u8, line[start..position.*], 0);
+            }
+        }
+        return null;
+    }
+
+    /// The answer is for wfree(). Null if there is none.
+    fn ask(texts: Texts, screen: *c.WScreen, has_history: bool) ?[*:0]u8 {
+        const title = translated(texts.title orelse "Program Arguments");
+        const message = translated(texts.message orelse "Enter command arguments:");
+        var answer: [*c]u8 = null;
+        const accepted = if (has_history)
+            c.wAdvancedInputDialog(screen, title, message, if (texts.name) |name| name.ptr else null, &answer)
+        else
+            c.wInputDialog(screen, title, message, &answer);
+        return if (accepted != 0) answer else null;
+    }
+
+    /// The translation of an empty text describes the translations.
+    fn translated(text: [:0]const u8) [*:0]const u8 {
+        return if (text.len > 0) tr(text) else text;
+    }
+
+    fn deinit(texts: Texts) void {
+        for ([_]?[:0]u8{ texts.title, texts.message, texts.name }) |maybe| if (maybe) |text| gpa.free(text);
+    }
+};
+
+/// In a shell.
+export fn ExecuteInputCommand(screen: *c.WScreen, line: [*:0]const u8) void {
+    const command = ExpandOptions(screen, line) orelse return;
+    defer c.wfree(command);
+    _ = c.wGrabPointer(screen.root_win, c.True, 0, c.WCUR_WAIT);
+    c.wWaitForServer();
+    c.ExecuteShellCommand(screen, command);
+    c.wUngrabPointer();
+    c.wWaitForServer();
+}
+
+/// Asks the user first, but not with M_QUICK.
+export fn ExecuteExitCommand(screen: *c.WScreen, mode: c_long) void {
+    // The dialog lets the user choose this again
+    const static = struct {
+        var inside = false;
+    };
+    if (static.inside) return;
+    static.inside = true;
+    defer static.inside = false;
+
+    if (mode != c.M_QUICK) {
+        const save_session = c.wPreferences.save_session_on_exit;
+        const answer = c.wExitDialog(
+            screen,
+            tr("Exit"),
+            tr("Are you sure you want to quit Window Maker?"),
+            tr("Exit"),
+            tr("Cancel"),
+            null,
+        );
+        // Then this does not change, either
+        if (answer == c.WAPRAlternate) c.wPreferences.save_session_on_exit = save_session;
+        if (answer != c.WAPRDefault) return;
+    }
+    c.Shutdown(c.WSExitMode);
+}

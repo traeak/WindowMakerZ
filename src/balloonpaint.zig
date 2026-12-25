@@ -136,7 +136,7 @@ export fn wBalloonShowPreview(screen: *c.WScreen, window: c.Window, object_x: c_
     const border = c.MINIPREVIEW_BORDER;
     const font = fonts.get(screen.info_text_font);
     const w: i32 = c.wPreferences.minipreview_size;
-    const shortened: [*c]u8 = if (title != null) c.ShrinkString(screen.info_text_font, title, w - border * 2) else null;
+    const shortened: [*c]u8 = if (title != null) fonts.shorten(screen.info_text_font, title, w - border * 2) else null;
     defer if (shortened != null) c.wfree(shortened);
     const title_h = if (shortened != null) sizeOf(font, paint.textOf(shortened))[1] + 4 else 0;
     const h = w + title_h;

@@ -1,6 +1,8 @@
 //! Shorter ways to use the property lists of WINGs.
 
-const c = @import("common.zig").c;
+const std = @import("std");
+const common = @import("common.zig");
+const c = common.c;
 
 pub fn get(dictionary: *c.WMPropList, name: [*:0]const u8) ?*c.WMPropList {
     const key = c.WMCreatePLString(name);
@@ -19,4 +21,39 @@ pub fn put(dictionary: *c.WMPropList, name: [*:0]const u8, value: ?*c.WMPropList
     c.WMPutInPLDictionary(dictionary, key, value);
     c.WMReleasePropList(key);
     c.WMReleasePropList(value);
+}
+
+/// Everything that is no is also false, and nothing. Warns if it is no yes, either.
+pub fn isTrue(value: ?*c.WMPropList) bool {
+    const text = std.mem.span(textOf(value) orelse return false);
+    const eql = std.ascii.eqlIgnoreCase;
+    for ([_][]const u8{ "y", "t", "1", "yes", "true" }) |yes| if (eql(text, yes)) return true;
+    for ([_][]const u8{ "n", "f", "0", "no", "false" }) |no| if (eql(text, no)) return false;
+    common.warning(@src(), common.tr("can't convert \"%s\" to boolean"), .{text.ptr});
+    return false;
+}
+
+/// Writes the file of the user, without what is the same for everybody.
+pub fn save(domain: *const c.WDDomain) void {
+    const own = withoutShared(domain) orelse {
+        _ = c.WMWritePropListToFile(domain.dictionary, domain.path);
+        return;
+    };
+    defer c.WMReleasePropList(own);
+    _ = c.WMWritePropListToFile(own, domain.path);
+}
+
+fn withoutShared(domain: *const c.WDDomain) ?*c.WMPropList {
+    if (c.WMIsPLDictionary(domain.dictionary) == 0) return null;
+    const path = c.wglobaldefaultspathfordomain(domain.domain_name);
+    defer c.wfree(path);
+    // There is a warning if it cannot be read, but not if there is none
+    var info: c.struct_stat = undefined;
+    if (c.stat(path, &info) < 0) return null;
+    const shared = c.WMReadPropListFromFile(path) orelse return null;
+    defer c.WMReleasePropList(shared);
+    if (c.WMIsPLDictionary(shared) == 0) return null;
+    const own = c.WMDeepCopyPropList(domain.dictionary);
+    _ = c.WMSubtractPLDictionaries(own, shared, c.True);
+    return own;
 }

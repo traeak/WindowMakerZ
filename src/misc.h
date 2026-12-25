@@ -26,8 +26,6 @@
 
 #define M_QUICK 1
 
-Bool UpdateDomainFile(WDDomain * domain);
-
 void move_window(Window win, int from_x, int from_y, int to_x, int to_y);
 void slide_windows(Window wins[], int n, int from_x, int from_y, int to_x, int to_y);
 void ParseWindowName(WMPropList *value, char **winstance, char **wclass, const char *where);
@@ -41,17 +39,13 @@ static inline void slide_window(Window win, int from_x, int from_y, int to_x, in
 Bool start_bg_helper(WScreen *scr);
 void SendHelperMessage(WScreen *scr, char type, int workspace, const char *msg);
 
-char *ShrinkString(WMFont *font, const char *string, int width);
 char *FindImage(const char *paths, const char *file);
 char *ExpandOptions(WScreen * scr, const char *cmdline);
 void ExecuteInputCommand(WScreen *scr, const char *cmdline);
 void ExecuteExitCommand(WScreen *scr, long quickmode);
-char *GetShortcutString(const char *text);
 Bool GetCanonicalShortcutLabel(unsigned int modifiers, KeySym ksym, char *buf, size_t bufsz);
-char *GetShortcutKey(WShortKey key);
 char *EscapeWM_CLASS(const char *name, const char *class);
 char *StrConcatDot(const char *a, const char *b);
 char *GetCommandForWindow(Window win);
 int WMStrEqual(const char *x, const char *y);
-int WMPLGetBool(WMPropList *value);
 #endif
