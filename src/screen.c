@@ -769,8 +769,8 @@ void ScreenCapture(WScreen *scr, int mode)
 	short i = 0;
 	struct tm *tm_info;
 	char index_str[12] = "";
-	char filename_date_part[60];
-	char filename[60];
+	char filename_date_part[240] = "";
+	char filename[256];	/* also has room for the number and the file type */
 	char *filepath;
 	char *screenshot_dir;
 	RImage *img = NULL;
@@ -802,7 +802,12 @@ void ScreenCapture(WScreen *scr, int mode)
 
 	s = time(NULL);
 	tm_info = localtime(&s);
-	strftime(filename_date_part, sizeof(filename_date_part), wPreferences.screenshot_filename_template, tm_info);
+	if (strftime(filename_date_part, sizeof(filename_date_part), wPreferences.screenshot_filename_template, tm_info) == 0
+	    && wPreferences.screenshot_filename_template[0] != '\0') {
+		wfree(screenshot_dir);
+		werror(_("The screenshot filename template gives no name, or one that is too long"));
+		return;
+	}
 
 	if (strchr(filename_date_part, '/') != NULL) {
 		wfree(screenshot_dir);
@@ -818,7 +823,7 @@ void ScreenCapture(WScreen *scr, int mode)
 		i++;
 		strcpy(filename, filename_date_part);
 		sprintf(index_str, "_%d", i);
-		strncat(filename, index_str, sizeof(filename) - strlen(filename) - 1);
+		strcat(filename, index_str);
 		wfree(filepath);
 		filepath = wstrconcat(screenshot_dir, strcat(filename, filetype));
 	}
