@@ -5,6 +5,7 @@ const common = @import("common.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
+const framewin = @import("framewin.zig");
 const freespace = @import("freespace.zig");
 const Area = freespace.Area;
 const Point = freespace.Point;
@@ -169,9 +170,7 @@ fn automatic(area: Area, start: Point, size: Size, others: Others) ?Point {
 
 /// A bit below the last one, and to the right.
 fn cascade(screen: *c.WScreen, area: Area, start: Point, size: Size) Point {
-    const height = cast(c_int, c.WMFontHeight(screen.title_font)) + (c.wPreferences.window_title_clearance + c.TITLEBAR_EXTEND_SPACE) * 2;
-    const title: i64 = @max(@min(height, c.wPreferences.window_title_max_height), c.wPreferences.window_title_min_height);
-    const offset = title * screen.cascade_index;
+    const offset = @as(i64, framewin.wWindowTitleHeight(screen)) * screen.cascade_index;
     const place: Point = .{ .x = start.x + offset, .y = start.y + offset };
     if (place.x + size.w <= area.x2 and place.y + size.h <= area.y2) return place;
     screen.cascade_index = 0;

@@ -261,8 +261,18 @@ fn repaint(frame: *Frame) void {
 
 /// As high as the settings allow. There is no title bar if that is nothing.
 fn titleHeight(frame: *const Frame) c_int {
-    const height = cast(c_int, c.WMFontHeight(frame.font.*)) + (frame.title_clearance.* + c.TITLEBAR_EXTEND_SPACE) * 2;
-    return @max(@min(height, frame.title_max_height.*), frame.title_min_height.*);
+    return heightFor(frame.font.*, frame.title_clearance.*, frame.title_min_height.*, frame.title_max_height.*);
+}
+
+/// The title bar of a window that has no frame yet. Zero if there will be none.
+pub export fn wWindowTitleHeight(screen: *const c.WScreen) c_int {
+    const settings = &c.wPreferences;
+    return heightFor(screen.title_font, settings.window_title_clearance, settings.window_title_min_height, settings.window_title_max_height);
+}
+
+fn heightFor(title_font: ?*c.WMFont, clearance: c_int, least: c_int, most: c_int) c_int {
+    const height = cast(c_int, c.WMFontHeight(title_font)) + (clearance + c.TITLEBAR_EXTEND_SPACE) * 2;
+    return @max(0, @min(height, most), least);
 }
 
 /// In a title bar of this height.

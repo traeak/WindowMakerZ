@@ -134,6 +134,9 @@ wFrameWindowCreate(WScreen *scr, int wlevel, int x, int y,
                    RColor *color, WMFont **font,
                    const WWindowInfo *like);
 
+/* The title bar of a window that has no frame yet, or 0 if there will be none */
+int wWindowTitleHeight(const WScreen *scr);
+
 void wFrameWindowUpdateBorders(WFrameWindow *fwin, int flags);
 
 void wFrameWindowShowBorder(WFrameWindow *fwin, Bool selected);
