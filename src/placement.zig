@@ -118,7 +118,7 @@ fn withFrame(window: *const c.WWindow, size: Size) Size {
     if (window.frame) |frame| {
         all.h += @as(i64, frame.*.top_width) + frame.*.bottom_width;
     } else {
-        if (common.hasTitlebar(window)) all.h += c.TITLEBAR_HEIGHT;
+        if (common.hasTitlebar(window)) all.h += framewin.wWindowTitleHeight(window.screen_ptr);
         if (common.hasResizebar(window)) all.h += c.RESIZEBAR_HEIGHT;
     }
     if (common.hasBorder(window)) {
