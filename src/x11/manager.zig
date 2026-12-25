@@ -55,7 +55,6 @@ export fn wStopManaging(screen: *const c.WScreen) void {
     if (@hasDecl(c, "USE_RANDR")) {
         if (c.w_global.xext.randr.supported != 0) c.XRRSelectInput(c.dpy, screen.root_win, 0);
     }
-    _ = c.XUndefineCursor(c.dpy, screen.root_win);
     if (screen.info_window != c.None) _ = c.XDestroyWindow(c.dpy, screen.info_window);
 }
 

@@ -66,13 +66,16 @@ fn manage(screen: *c.WScreen) bool {
     // Also if it has failed, or errors would never be shown again
     if (c.wHaveErrors() != 0 or !is_free) return false;
 
-    c.wShowCursor(screen.root_win, c.WCUR_ROOT);
     if (c.wInitColors(screen) == 0) return false;
     screen.wmscreen = c.wCreateToolkitScreen(screen);
-    if (screen.wmscreen != null) return true;
-    common.fatal(@src(), tr("could not initialize WINGs widget set"), .{});
-    c.RDestroyContext(screen.rcontext);
-    return false;
+    if (screen.wmscreen == null) {
+        common.fatal(@src(), tr("could not initialize WINGs widget set"), .{});
+        c.RDestroyContext(screen.rcontext);
+        return false;
+    }
+    // Not before: if it is not our screen, the cursor belongs to somebody else
+    c.wShowCursor(screen.root_win, c.WCUR_ROOT);
+    return true;
 }
 
 /// Another window manager may take the screen.
