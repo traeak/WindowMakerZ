@@ -334,6 +334,16 @@ void wScreenUpdateUsableArea(WScreen *scr)
 			scr->totalUsableArea[i].y2 = WMIN(scr->totalUsableArea[i].y2, area.y2);
 		}
 
+		/* the space that programs reserve may be all there is */
+		if (scr->totalUsableArea[i].x2 <= scr->totalUsableArea[i].x1) {
+			scr->totalUsableArea[i].x1 = rect.pos.x;
+			scr->totalUsableArea[i].x2 = rect.pos.x + rect.size.width;
+		}
+		if (scr->totalUsableArea[i].y2 <= scr->totalUsableArea[i].y1) {
+			scr->totalUsableArea[i].y1 = rect.pos.y;
+			scr->totalUsableArea[i].y2 = rect.pos.y + rect.size.height;
+		}
+
 		scr->usableArea[i] = scr->totalUsableArea[i];
 
 		if (wPreferences.no_window_over_icons) {
@@ -350,12 +360,12 @@ void wScreenUpdateUsableArea(WScreen *scr)
 			}
 		}
 
-		if (scr->totalUsableArea[i].x2 - scr->totalUsableArea[i].x1 < rect.size.width / 2) {
+		if (scr->totalUsableArea[i].x2 - scr->totalUsableArea[i].x1 < (int)rect.size.width / 2) {
 			scr->totalUsableArea[i].x1 = rect.pos.x;
 			scr->totalUsableArea[i].x2 = rect.pos.x + rect.size.width;
 		}
 
-		if (scr->totalUsableArea[i].y2 - scr->totalUsableArea[i].y1 < rect.size.height / 2) {
+		if (scr->totalUsableArea[i].y2 - scr->totalUsableArea[i].y1 < (int)rect.size.height / 2) {
 			scr->totalUsableArea[i].y1 = rect.pos.y;
 			scr->totalUsableArea[i].y2 = rect.pos.y + rect.size.height;
 		}
