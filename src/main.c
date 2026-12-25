@@ -488,7 +488,7 @@ int main(int argc, char **argv)
 
 	wPreferences.fallbackWMs = WMCreateArray(8);
 	alt = getenv("WINDOWMAKER_ALT_WM");
-	if (alt != NULL)
+	if (alt != NULL && alt[strspn(alt, " ")] != '\0')
 		WMAddToArray(wPreferences.fallbackWMs, wstrdup(alt));
 
 	WMAddToArray(wPreferences.fallbackWMs, wstrdup("blackbox"));
