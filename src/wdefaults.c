@@ -579,7 +579,7 @@ void wDefaultChangeIcon(const char *instance, const char *class, const char *fil
 		if (def_win != NULL)
 			def_icon = WMGetFromPLDictionary(def_win, AIcon);
 
-		if (def_icon && !strcmp(WMGetFromPLString(def_icon), file))
+		if (def_icon && WMIsPLString(def_icon) && !strcmp(WMGetFromPLString(def_icon), file))
 			same = 1;
 	}
 
