@@ -689,7 +689,7 @@ static int real_main(int argc, char **argv)
 	/* check if the user specified a complete display name (with screen).
 	 * If so, only manage the specified screen */
 	if (DisplayName)
-		pos = strchr(DisplayName, ':');
+		pos = strrchr(DisplayName, ':');	/* an ipv6 address has some, too */
 	else
 		pos = NULL;
 
