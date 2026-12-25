@@ -908,6 +908,9 @@ static int readmsg(int fd, char *buffer, int size)
 		count = read(fd, buffer, size);
 		if (count < 0)
 			return -1;
+		/* Window Maker is gone */
+		if (count == 0)
+			quit(0);
 		size -= count;
 		buffer += count;
 		*buffer = 0;
