@@ -2159,11 +2159,10 @@ void wWindowConfigure(WWindow *wwin, int req_x, int req_y, int req_width, int re
 		wwin->client.width = req_width;
 		wwin->client.height = req_height;
 	} else {
-		if (req_x != wwin->frame_x || req_y != wwin->frame_y) {
-			wwin->client.x = req_x;
-			wwin->client.y = req_y + wwin->frame->top_width;
+		wwin->client.x = req_x;
+		wwin->client.y = req_y + wwin->frame->top_width;
+		if (req_x != wwin->frame_x || req_y != wwin->frame_y)
 			wCoreMove(wwin->frame->core, req_x, req_y);
-		}
 		/*
 		 * if the window is being moved but not resized
 		 * or if we change nothing then
