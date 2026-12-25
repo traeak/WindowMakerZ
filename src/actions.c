@@ -625,10 +625,12 @@ void handleMaximize(WWindow *wwin, int directions)
 	if (!effective) {
 		/* allow wMaximizeWindow to restore the Maximusized size */
 		if ((wwin->flags.old_maximized & MAX_MAXIMUS) &&
-				!(requested & MAX_MAXIMUS))
+				!(requested & MAX_MAXIMUS)) {
 			wMaximizeWindow(wwin, MAX_MAXIMUS | flags, head);
+			return;
+		}
 
-		else if (wPreferences.alt_half_maximize &&
+		if (wPreferences.alt_half_maximize &&
 				current & MAX_HORIZONTAL && current & MAX_VERTICAL &&
 				requested & MAX_HORIZONTAL && requested & MAX_VERTICAL)
 			wUnmaximizeWindow(wwin);
