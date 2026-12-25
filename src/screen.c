@@ -577,13 +577,14 @@ int wScreenBringInside(WScreen * scr, int *x, int *y, int width, int height)
 	else
 		tol_h = 20;
 
-	if (*x + width < sx1 + 10)
-		*x = sx1 - tol_w, moved = 1;
+	/* small windows have to be completely visible */
+	if (*x + width < sx1 + WMIN(width, 10))
+		*x = width > 20 ? sx1 - tol_w : sx1, moved = 1;
 	else if (*x >= sx2 - 10)
 		*x = sx2 - tol_w - 1, moved = 1;
 
-	if (*y < sy1 - height + 10)
-		*y = sy1 - tol_h, moved = 1;
+	if (*y + height < sy1 + WMIN(height, 10))
+		*y = height > 20 ? sy1 - tol_h : sy1, moved = 1;
 	else if (*y >= sy2 - 10)
 		*y = sy2 - tol_h - 1, moved = 1;
 
