@@ -2105,7 +2105,9 @@ void wUnhideApplication(WApplication *wapp, Bool miniwindows, Bool bringToCurren
 	wapp->flags.skip_next_animation = 0;
 	wapp->flags.hidden = 0;
 
-	if (wapp->last_focused && wapp->last_focused->flags.mapped) {
+	/* It can have been closed since the application was hidden */
+	if (wapp->last_focused && wWindowIsThere(scr, wapp->last_focused)
+	    && wapp->last_focused->main_window == leader && wapp->last_focused->flags.mapped) {
 		wRaiseFrame(wapp->last_focused->frame->core);
 		wSetFocusTo(scr, wapp->last_focused);
 	} else if (focused) {
