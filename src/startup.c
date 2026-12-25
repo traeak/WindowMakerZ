@@ -218,6 +218,10 @@ void StartUp(Bool defaultScreenOnly)
 		wwarning(_("icon size is configured to %i, but it's too small. Using 16 instead"),
 			 wPreferences.icon_size);
 		wPreferences.icon_size = 16;
+	} else if (wPreferences.icon_size > 1024) {
+		wwarning(_("icon size is configured to %i, but it's too large. Using 1024 instead"),
+			 wPreferences.icon_size);
+		wPreferences.icon_size = 1024;
 	}
 
 	/* init other domains */
