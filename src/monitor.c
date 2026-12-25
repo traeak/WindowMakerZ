@@ -80,7 +80,7 @@ int MonitorLoop(int argc, char **argv)
 	char **child_argv = wmalloc(sizeof(char *) * (argc + 2));
 	int i, status;
 	time_t last_start;
-	Bool error = False;
+	int result;
 
 	for (i = 0; i < argc; i++)
 		child_argv[i] = argv[i];
@@ -105,13 +105,10 @@ int MonitorLoop(int argc, char **argv)
 			exited = waitpid(-1, &status, 0);
 			if (exited < 0) {
 				werror(_("Error during monitoring of Window Maker process."));
-				error = True;
-				break;
+				wfree(child_argv);
+				return 1;
 			}
 		} while (exited != pid);
-
-		if (error)
-			break;
 
 		child_argv[argc] = "--for-real-";
 
@@ -131,9 +128,12 @@ int MonitorLoop(int argc, char **argv)
 			}
 			wwarning(_("Window Maker exited due to a crash (signal %i) and will be restarted."),
 				 WTERMSIG(status));
-		} else
+		} else {
+			/* As a shell does */
+			result = WIFSIGNALED(status) ? 128 + WTERMSIG(status) : WEXITSTATUS(status);
 			break;
+		}
 	}
 	wfree(child_argv);
-	return 0;
+	return result;
 }
