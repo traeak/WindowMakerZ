@@ -35,6 +35,7 @@ comptime {
     _ = @import("superfluous.zig");
     _ = @import("switchmenu.zig");
     _ = @import("switchpanel.zig");
+    _ = @import("wdefaults.zig");
     _ = @import("winmenu.zig");
     _ = @import("rootmenu.zig");
     _ = @import("workspace.zig");
