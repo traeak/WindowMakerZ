@@ -495,7 +495,6 @@ int main(int argc, char **argv)
 	WMAddToArray(wPreferences.fallbackWMs, wstrdup("metacity"));
 	WMAddToArray(wPreferences.fallbackWMs, wstrdup("fvwm"));
 	WMAddToArray(wPreferences.fallbackWMs, wstrdup("twm"));
-	WMAddToArray(wPreferences.fallbackWMs, NULL);
 	WMAddToArray(wPreferences.fallbackWMs, wstrdup("rxvt"));
 	WMAddToArray(wPreferences.fallbackWMs, wstrdup("xterm"));
 
