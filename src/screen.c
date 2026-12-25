@@ -861,9 +861,10 @@ void ScreenCapture(WScreen *scr, int mode)
 					if (wwin->client.y > 0)
 						y_crop = wwin->client.y;
 
-					if (wwin->client.x + wwin->client.width > scr->scr_width)
+					/* the size is unsigned, and the sum may be negative */
+					if (wwin->client.x + (int)wwin->client.width > scr->scr_width)
 						w_crop = scr->scr_width - wwin->client.x;
-					if (wwin->client.y + wwin->client.height > scr->scr_height)
+					if (wwin->client.y + (int)wwin->client.height > scr->scr_height)
 						h_crop = scr->scr_height - wwin->client.y;
 
 					img = wGrabArea(scr, scr->root_win, x_crop, y_crop,
