@@ -568,41 +568,59 @@ static void updateShowDesktop(WScreen *scr, Bool show)
 
 static void wNETWMShowingDesktop(WScreen *scr, Bool show)
 {
+	/* Miniaturizing handles other events, and one of them can be the same message */
+	static Bool hiding = False;
+
+	if (hiding)
+		return;
+
 	if (show && scr->netdata->show_desktop == NULL) {
 		WWindow *tmp, **wins;
-		int i = 0;
+		int i, count = 0, hidden = 0;
 
-		wins = (WWindow **) wmalloc(sizeof(WWindow *) * (scr->window_count + 1));
+		/* Miniaturizing changes the focus and with it the order of the windows */
+		for (tmp = scr->focused_window; tmp; tmp = tmp->prev)
+			count++;
+		wins = (WWindow **) wmalloc(sizeof(WWindow *) * (count + 1));
+		for (tmp = scr->focused_window, i = 0; tmp; tmp = tmp->prev)
+			wins[i++] = tmp;
 
-		tmp = scr->focused_window;
-		while (tmp) {
-			if (!tmp->flags.hidden && !tmp->flags.miniaturized && !WFLAGP(tmp, skip_window_list)) {
+		hiding = True;
+		for (i = 0; i < count; i++) {
+			tmp = wins[i];
+			if (wWindowIsThere(scr, tmp)
+			    && !tmp->flags.hidden && !tmp->flags.miniaturized && !WFLAGP(tmp, skip_window_list)) {
 
-				wins[i++] = tmp;
+				wins[hidden++] = tmp;
 				tmp->flags.skip_next_animation = 1;
 				tmp->flags.net_show_desktop = 1;
 				wIconifyWindow(tmp);
 			}
-
-			tmp = tmp->prev;
 		}
-		wins[i++] = NULL;
+		wins[hidden] = NULL;
+		hiding = False;
 
 		scr->netdata->show_desktop = wins;
 		updateShowDesktop(scr, True);
 	} else if (scr->netdata->show_desktop != NULL) {
 		/* FIXME: get rid of workspace flashing ! */
 		int ws = scr->current_workspace;
-		WWindow **tmp;
-		for (tmp = scr->netdata->show_desktop; *tmp; ++tmp) {
+		WWindow **tmp, **wins = scr->netdata->show_desktop;
+
+		/* Other events are handled here too */
+		scr->netdata->show_desktop = NULL;
+		for (tmp = wins; *tmp; ++tmp) {
+			/* Any of them can have been closed since */
+			if (!wWindowIsThere(scr, *tmp) || !(*tmp)->flags.net_show_desktop)
+				continue;
 			wDeiconifyWindow(*tmp);
-			(*tmp)->flags.net_show_desktop = 0;
+			if (wWindowIsThere(scr, *tmp))
+				(*tmp)->flags.net_show_desktop = 0;
 		}
 		if (ws != scr->current_workspace)
 			wWorkspaceChange(scr, ws);
-		wfree(scr->netdata->show_desktop);
-		scr->netdata->show_desktop = NULL;
-		updateShowDesktop(scr, False);
+		wfree(wins);
+		updateShowDesktop(scr, scr->netdata->show_desktop != NULL);
 	}
 }
 
