@@ -356,7 +356,7 @@ void StartUp(Bool defaultScreenOnly)
 
 static Bool windowInList(Window window, Window * list, int count)
 {
-	for (; count >= 0; count--) {
+	while (--count >= 0) {
 		if (window == list[count])
 			return True;
 	}
