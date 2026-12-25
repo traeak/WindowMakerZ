@@ -1981,8 +1981,6 @@ void wDockReceiveDNDDrop(WScreen *scr, Window window)
 		return;
 
 	if (dock->icon_array[icon_pos]->dnd_command != NULL) {
-		scr->flags.dnd_data_convertion_status = 0;
-
 		btn = dock->icon_array[icon_pos];
 
 		if (!btn->forced_dock) {
@@ -2953,9 +2951,7 @@ static pid_t execCommand(WAppIcon *btn, const char *command, WSavedState *state)
 
 	cmdline = ExpandOptions(scr, command);
 
-	if (scr->flags.dnd_data_convertion_status || !cmdline) {
-		if (cmdline)
-			wfree(cmdline);
+	if (!cmdline) {
 		if (state)
 			wfree(state);
 		return 0;

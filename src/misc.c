@@ -539,10 +539,8 @@ char *ExpandOptions(WScreen *scr, const char *cmdline)
 
 #ifdef USE_DOCK_XDND
 			case 'd':
-				if (!scr->xdestring) {
-					scr->flags.dnd_data_convertion_status = 1;
+				if (!scr->xdestring)
 					goto error;
-				}
 				slen = strlen(scr->xdestring);
 				olen += slen;
 				nout = realloc(out, olen);

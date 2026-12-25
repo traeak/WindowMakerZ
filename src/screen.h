@@ -292,7 +292,6 @@ typedef struct _WScreen {
     struct {
         bool startup;	       /* during window manager startup */
         bool regenerate_icon_textures;
-        bool dnd_data_convertion_status;
         bool root_menu_changed_shortcuts;
         bool added_workspace_menu;
         bool added_windows_menu;
