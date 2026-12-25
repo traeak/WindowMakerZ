@@ -126,7 +126,7 @@ fn isShift(code: c_uint) bool {
 /// `window` is the one that has the focus. Returns when the user has chosen another one.
 export fn StartWindozeCycle(window: ?*Window, start: *const c.WEvent, next: c.Bool, class_only: c.Bool) void {
     const first = window orelse return;
-    const screen: *c.WScreen = c.wScreenForRootWindow(start.root);
+    const screen: *c.WScreen = c.wScreenForRootWindow(start.root) orelse first.screen_ptr;
     const forward = next != 0;
     const command: usize = if (class_only != 0)
         (if (forward) c.WKBD_GROUPNEXT else c.WKBD_GROUPPREV)

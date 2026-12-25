@@ -292,6 +292,8 @@ void wButtonPressed(WEvent *event)
 	WScreen *scr;
 
 	scr = wScreenForRootWindow(event->root);
+	if (!scr)
+		return;
 
 #ifdef BALLOON_TEXT
 	wBalloonHide(scr);
@@ -609,6 +611,9 @@ void wPointerEntered(WEvent *event)
 	WWindow *wwin;
 	WObjDescriptor *desc = NULL;
 	WScreen *scr = wScreenForRootWindow(event->root);
+
+	if (!scr)
+		return;
 
 	if ((desc = wObjectOf(event->window))) {
 		if (desc->handle_enternotify)
@@ -1380,12 +1385,19 @@ static void dispatchWKBDCommand(int command, WScreen *scr, WWindow *wwin, WEvent
 void wKeyPressed(WEvent *event)
 {
 	WScreen *scr = wScreenForRootWindow(event->root);
-	WWindow *wwin = scr->focused_window;
+	WWindow *wwin;
 	WKeyNode  *siblings;
 	WKeyNode  *match;
 	WKeyAction *act;
 	int modifiers;
 	unsigned int tree_version;
+
+	/* The pointer is on a screen that is not ours, but the key is for us */
+	if (!scr)
+		scr = wScreenForWindow(event->window);
+	if (!scr)
+		return;
+	wwin = scr->focused_window;
 
 	/* ignore CapsLock */
 	modifiers = event->state & w_global.shortcut.modifiers_mask;
@@ -1665,7 +1677,11 @@ void wPointerMoved(WEvent *event)
 	if (wPreferences.scrollable_menus || wPreferences.hot_corners) {
 		WScreen *scr = wScreenForRootWindow(event->root);
 		WMPoint p = wmkpoint(event->x_root, event->y_root);
-		WMRect rect = wGetRectForHead(scr, wGetHeadForPoint(scr, p));
+		WMRect rect;
+
+		if (!scr)
+			return;
+		rect = wGetRectForHead(scr, wGetHeadForPoint(scr, p));
 
 		if (wPreferences.hot_corners) {
 			if (!scr->flags.in_hot_corner) {

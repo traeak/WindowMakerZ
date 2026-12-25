@@ -88,7 +88,13 @@ WScreen *wScreenForRootWindow(Window window)
 		if (wScreen[i]->root_win == window)
 			return wScreen[i];
 
-	return wScreenForWindow(window);
+	/* It is not a root window, or not one of ours */
+	window = wRootOf(window);
+	for (i = 0; i < w_global.screen_count; i++)
+		if (wScreen[i]->root_win == window)
+			return wScreen[i];
+
+	return NULL;
 }
 
 WScreen *wScreenForWindow(Window window)
