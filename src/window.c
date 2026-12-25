@@ -2834,11 +2834,24 @@ static void titlebarDblClick(WCoreWindow *sender, void *data, WEvent *event)
 	}
 }
 
+/* For the mouse wheel. Our own dialogs have no size hints and cannot be resized */
+static void resizeBy(WWindow *wwin, int dw, int dh)
+{
+	unsigned int width = wwin->client.width + dw;
+	unsigned int height = wwin->client.height + dh;
+
+	if (!IS_RESIZABLE(wwin))
+		return;
+
+	wWindowConstrainSize(wwin, &width, &height);
+	wWindowConfigure(wwin, wwin->frame_x, wwin->frame_y, width, height);
+}
+
 static void frameMouseDown(WObjDescriptor *desc, WEvent *event)
 {
 	WWindow *wwin = desc->parent;
-	unsigned int new_width, w_scale;
-	unsigned int new_height, h_scale;
+	unsigned int w_scale;
+	unsigned int h_scale;
 	unsigned int resize_width_increment = 0;
 	unsigned int resize_height_increment = 0;
 
@@ -2864,16 +2877,10 @@ static void frameMouseDown(WObjDescriptor *desc, WEvent *event)
 		wRaiseFrame(wwin->frame->core);
 
 	if (event->state & ControlMask) {
-		if (event->button == Button4) {
-			new_width = wwin->client.width - resize_width_increment;
-			wWindowConstrainSize(wwin, &new_width, &wwin->client.height);
-			wWindowConfigure(wwin, wwin->frame_x, wwin->frame_y, new_width, wwin->client.height);
-		}
-		if (event->button == Button5) {
-			new_width = wwin->client.width + resize_width_increment;
-			wWindowConstrainSize(wwin, &new_width, &wwin->client.height);
-			wWindowConfigure(wwin, wwin->frame_x, wwin->frame_y, new_width, wwin->client.height);
-		}
+		if (event->button == Button4)
+			resizeBy(wwin, -resize_width_increment, 0);
+		if (event->button == Button5)
+			resizeBy(wwin, resize_width_increment, 0);
 	}
 
 	if (event->state & MOD_MASK) {
@@ -2884,13 +2891,9 @@ static void frameMouseDown(WObjDescriptor *desc, WEvent *event)
 		if (event->button == Button3) {
 			wMouseResizeWindow(wwin, event);
 		} else if (event->button == Button4) {
-			new_height = wwin->client.height - resize_height_increment;
-			wWindowConstrainSize(wwin, &wwin->client.width, &new_height);
-			wWindowConfigure(wwin, wwin->frame_x, wwin->frame_y, wwin->client.width, new_height);
+			resizeBy(wwin, 0, -resize_height_increment);
 		} else if (event->button == Button5) {
-			new_height = wwin->client.height + resize_height_increment;
-			wWindowConstrainSize(wwin, &wwin->client.width, &new_height);
-			wWindowConfigure(wwin, wwin->frame_x, wwin->frame_y, wwin->client.width, new_height);
+			resizeBy(wwin, 0, resize_height_increment);
 		} else if (event->button == Button1 || event->button == Button2) {
 			wMouseMoveWindow(wwin, event);
 		}
