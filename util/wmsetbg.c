@@ -932,7 +932,7 @@ static noreturn void helperLoop(RContext * rc)
 {
 	BackgroundTexture *textures[WORKSPACE_COUNT];
 	int maxTextures = 0;
-	char buffer[2048], buf[8];
+	char buffer[10000], buf[8];	/* the length has four digits */
 	int size;
 	int errcount = 4;
 
@@ -955,7 +955,7 @@ static noreturn void helperLoop(RContext * rc)
 		memcpy(buf, buffer, 4);
 		buf[4] = 0;
 		size = atoi(buf);
-		if (size < 0 || size > sizeof(buffer)) {
+		if (size < 0 || size >= sizeof(buffer)) {
 			wfatal("received invalid size %d for message from WindowMaker", size);
 			quit(1);
 		}

@@ -957,6 +957,10 @@ void SendHelperMessage(WScreen *scr, char type, int workspace, const char *msg)
 	}
 
 	len = (msg ? strlen(msg) : 0) + (workspace >= 0 ? 4 : 0) + 1;
+	if (len > 9999) {
+		wwarning(_("message to background image helper is too long"));
+		return;
+	}
 	buffer = wmalloc(len + 5);
 	snprintf(buf, sizeof(buf), "%4i", len);
 	memcpy(buffer, buf, 4);
