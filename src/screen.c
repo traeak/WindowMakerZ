@@ -642,6 +642,7 @@ static RImage *imageCaptureArea(WScreen *scr)
 	int yp = -1;
 	int w = 0, h = 0;
 	int x = xp, y = yp;
+	Bool drawn = False;
 
 	if (!wGrabPointer(scr->root_win, False, DRAG_EVENTS, WCUR_CAPTURE)) {
 		return NULL;
@@ -663,8 +664,9 @@ static RImage *imageCaptureArea(WScreen *scr)
 		case ButtonRelease:
 			if (event.button == Button1) {
 				quit = 1;
-				if (w > 0 && h > 0) {
+				if (drawn)
 					wToggleRectangle(scr, x, y, w, h);
+				if (w > 0 && h > 0) {
 					wUngrabServer();
 					wUngrabKeyboard();
 					wUngrabPointer();
@@ -677,7 +679,8 @@ static RImage *imageCaptureArea(WScreen *scr)
 			 * the grab, otherwise the rectangle anchors at (-1,-1) */
 			if (xp < 0)
 				break;
-			wToggleRectangle(scr, x, y, w, h);
+			if (drawn)
+				wToggleRectangle(scr, x, y, w, h);
 			x = event.x_root;
                         if (x < xp) {
                                 w = xp - x;
@@ -693,10 +696,11 @@ static RImage *imageCaptureArea(WScreen *scr)
                                 y = yp;
                         }
 			wToggleRectangle(scr, x, y, w, h);
+			drawn = True;
 			break;
 		case KeyPress:
 			if (wKeysymOf(event.keycode) == XK_Escape) {
-				if (w > 0 && h > 0)
+				if (drawn)
 					wToggleRectangle(scr, x, y, w, h);
 				quit = 1;
 			}
