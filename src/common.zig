@@ -53,6 +53,10 @@ pub fn keepMenuReachable(menu: *c.WMenu) void {
     if (menu.frame_x < leftmost) c.wMenuMove(menu, leftmost, menu.frame_y, c.False);
 }
 
+pub fn isMovable(window: *const c.WWindow) bool {
+    return !hasAttribute(window, "no_movable") and !window.flags.fullscreen;
+}
+
 pub fn isResizable(window: *const c.WWindow) bool {
     return !hasAttribute(window, "no_resizable") and !window.flags.fullscreen;
 }

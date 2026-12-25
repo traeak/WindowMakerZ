@@ -7,6 +7,7 @@ const hide = @import("hide.zig");
 const maximize = @import("maximize.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
+const isMovable = common.isMovable;
 const isResizable = common.isResizable;
 const marks = @import("marks.zig");
 
@@ -82,10 +83,6 @@ fn isShown(window: *const c.WWindow) bool {
 fn isFullscreen(screen: *const c.WScreen) bool {
     const window: *const c.WWindow = screen.focused_window orelse return false;
     return window.flags.fullscreen;
-}
-
-fn isMovable(window: *const c.WWindow) bool {
-    return !hasAttribute(window, "no_movable") and !window.flags.fullscreen;
 }
 
 /// Returns whether it is a command for the window that has the focus.

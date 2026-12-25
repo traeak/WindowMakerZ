@@ -119,8 +119,8 @@ fn moveOrResize(window: *c.WWindow, data: *const [5]c_long) void {
 
     const moves = direction == c._NET_WM_MOVERESIZE_MOVE;
     if (moves) {
-        if (hasAttribute(window, "no_movable")) return;
-    } else if (direction > c._NET_WM_MOVERESIZE_SIZE_LEFT or hasAttribute(window, "no_resizable")) return;
+        if (!common.isMovable(window)) return;
+    } else if (direction > c._NET_WM_MOVERESIZE_SIZE_LEFT or !common.isResizable(window) or window.flags.shaded) return;
 
     const events = c.ButtonReleaseMask | c.PointerMotionMask | c.ButtonPressMask;
     if (c.wGrabPointer(frame, c.False, events, c.WCUR_NORMAL) == 0) return;
