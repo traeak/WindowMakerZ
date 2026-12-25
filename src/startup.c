@@ -396,7 +396,8 @@ static void manageAllWindows(WScreen * scr, int crashRecovery)
 		wmhints = wGetHints(children[i]);
 		if (wmhints && (wmhints->flags & IconWindowHint)) {
 			for (j = 0; j < nchildren; j++) {
-				if (children[j] == wmhints->icon_window) {
+				/* A window that says that it is its own icon stays */
+				if (j != i && children[j] == wmhints->icon_window) {
 					wfree(wmhints);
 					wmhints = NULL;
 					children[j] = None;
