@@ -109,6 +109,11 @@ void wClientGetGravityOffsets(WWindow * wwin, int *ofs_x, int *ofs_y)
 		*ofs_x = 1;
 		*ofs_y = 1;
 		break;
+	default:
+		/* no such thing; as if there was none */
+		*ofs_x = -1;
+		*ofs_y = -1;
+		break;
 	}
 }
 
@@ -160,6 +165,9 @@ void wClientConfigure(WWindow * wwin, const WConfigureRequest *xcre)
 
 		if (xcre->value_mask & CWY) {
 			ny = xcre->y - ((ofs_y < 0) ? 0 : wwin->frame->top_width);
+			/* the lower edges are in the same place, see wManageWindow() */
+			if (ofs_y > 0)
+				ny -= wwin->frame->bottom_width;
 			/* Subtracting the border makes the window shift by 1 pixel -Dan */
 			/*if (HAS_BORDER(wwin)) {
 			   ny -= wwin->screen_ptr->frame_border_width;

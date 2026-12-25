@@ -1216,8 +1216,12 @@ WWindow *wManageWindow(WScreen *scr, Window window)
 		/* if gravity is to the south, account for the border sizes. The
 		 * position is already that of the frame if we chose it. After a crash
 		 * the window is where it was in the frame, see manageAllWindows() */
-		if (gy > 0 && !placed && !(scr->flags.startup && wPreferences.flags.restarting == 2))
-			y -= wwin->frame->top_width + wwin->frame->bottom_width;
+		if (!placed && !(scr->flags.startup && wPreferences.flags.restarting == 2)) {
+			if (gy > 0)
+				y -= wwin->frame->top_width + wwin->frame->bottom_width;
+			else if (wwin->normal_hints->win_gravity == StaticGravity)
+				y -= wwin->frame->top_width;
+		}
 	}
 
 	/*

@@ -79,12 +79,14 @@ export fn wClientEnterFrame(window: *const Window) void {
 }
 
 /// Back to the root window. Where wManageWindow() finds the same place for the frame
-/// again: gravity to the south means that the lower edges are in the same place.
+/// again: gravity to the south means that the lower edges are in the same place, and
+/// static gravity that the window itself is.
 export fn wClientRestore(window: *const Window) void {
     const screen: *const c.WScreen = window.screen_ptr;
     const frame: *const c.WFrameWindow = window.frame;
     const y = switch (window.normal_hints.*.win_gravity) {
         c.SouthWestGravity, c.SouthGravity, c.SouthEastGravity => window.frame_y +% frame.top_width +% frame.bottom_width,
+        c.StaticGravity => window.frame_y +% frame.top_width,
         else => window.frame_y,
     };
     _ = c.XSetWindowBorderWidth(c.dpy, window.client_win, @bitCast(@as(c_int, window.old_border_width)));
