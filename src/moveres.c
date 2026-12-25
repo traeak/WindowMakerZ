@@ -2058,7 +2058,9 @@ void wMouseResizeWindow(WWindow * wwin, WEvent * ev)
 						     || abs(orig_y - event.y_root) < HRESIZE_THRESHOLD))
 					flags |= HCONSTRAIN;
 
-				res = getResizeDirection(wwin, tx, ty, orig_y - event.y_root, flags);
+				/* or else the program has chosen it */
+				if (!wwin->moveresize.active)
+					res = getResizeDirection(wwin, tx, ty, orig_y - event.y_root, flags);
 
 				if (res == (UP | LEFT))
 					wChangeGrabCursor(WCUR_TOPLEFTRESIZE);
