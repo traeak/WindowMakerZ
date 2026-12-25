@@ -35,7 +35,11 @@ print the list of supported command line options, one per line, and exit
 .BI \-\-locale " locale"
 specify the locale (i18n language) to use; Window Maker will also set the variable
 .B LANG
-which will be inherited by all applications started from Window Maker
+which will be inherited by all applications started from Window Maker, and remove
+.B LC_ALL
+and
+.BR LC_MESSAGES ,
+which would take precedence
 .TP
 .B \-\-no\-autolaunch
 do not launch at start-up the applications that were marked in the configuration as autolaunched

@@ -642,16 +642,23 @@ static int real_main(int argc, char **argv)
 
 	if (w_global.locale) {
 		setenv("LANG", w_global.locale, 1);
+		/* these would count more */
+		unsetenv("LC_ALL");
+		unsetenv("LC_MESSAGES");
 	} else {
-		w_global.locale = getenv("LC_ALL");
-		if (!w_global.locale) {
-			w_global.locale = getenv("LANG");
+		/* the same order as for the messages */
+		static const char *const names[] = { "LC_ALL", "LC_MESSAGES", "LANG" };
+
+		for (i = 0; i < 3; i++) {
+			w_global.locale = getenv(names[i]);
+			if (w_global.locale && w_global.locale[0] != '\0')
+				break;
 		}
 	}
 
 	setlocale(LC_ALL, "");
 
-	if (!w_global.locale || strcmp(w_global.locale, "C") == 0 || strcmp(w_global.locale, "POSIX") == 0)
+	if (!w_global.locale || w_global.locale[0] == '\0' || strcmp(w_global.locale, "C") == 0 || strcmp(w_global.locale, "POSIX") == 0)
 		w_global.locale = NULL;
 #ifdef I18N
 	if (getenv("NLSPATH")) {
