@@ -80,7 +80,7 @@ fn findAtoms() void {
 }
 
 /// Does not return if there is nothing to manage.
-export fn StartUp(default_screen_only: c.Bool) void {
+pub fn manageScreens(default_screen_only: bool) void {
     const shortcut = &c.w_global.shortcut;
     // CapsLock, NumLock and ScrollLock do not matter for shortcuts
     shortcut.modifiers_mask = 0xff & ~@as(c_uint, c.LockMask) & ~c.wFindLockModifiers();
@@ -99,7 +99,7 @@ export fn StartUp(default_screen_only: c.Bool) void {
     c.wReportErrors();
     findExtensions();
 
-    initScreens(default_screen_only != 0);
+    initScreens(default_screen_only);
     c.InitializeSwitchMenu();
     for (known()) |screen| restore(screen);
     for (known()) |screen| c.wKeyTreeRebuild(screen);

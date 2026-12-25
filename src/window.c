@@ -65,7 +65,6 @@
 #include "rootmenu.h"
 #include "placement.h"
 #include "misc.h"
-#include "startup.h"
 #include "winmenu.h"
 #include "osdep.h"
 #include "switchmenu.h"

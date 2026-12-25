@@ -10,12 +10,11 @@ const tr = common.tr;
 /// After a crash that comes sooner than that the user has to decide.
 const soon = 3;
 
-/// Returns the exit status for the program.
-export fn MonitorLoop(argc: c_int, argv: [*]const ?[*:0]const u8) c_int {
-    const own = argv[0..cast(usize, argc)];
+/// Starts this program again with one more argument. Returns the exit status.
+pub fn watch(own: []const [*:0]const u8) c_int {
     const arguments = gpa.allocSentinel(?[*:0]const u8, own.len + 1, null) catch common.oom();
     defer gpa.free(arguments);
-    @memcpy(arguments[0..own.len], own);
+    for (arguments[0..own.len], own) |*copy, argument| copy.* = argument;
     // The window manager knows from the last one whether it is the first time
     const last = &arguments[own.len];
     last.* = "--for-real";

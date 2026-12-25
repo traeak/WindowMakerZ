@@ -265,11 +265,8 @@ typedef enum {
 
 /* notifications */
 
-#ifdef MAINFILE
-#define NOTIFICATION(n) const char WN##n [] = #n
-#else
+/* The variables of this file are in main.zig */
 #define NOTIFICATION(n) extern const char WN##n []
-#endif
 
 NOTIFICATION(WindowAppearanceSettingsChanged);
 

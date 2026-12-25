@@ -21,6 +21,8 @@
 #ifndef WMMAIN_H_
 #define WMMAIN_H_
 
+/* See main.zig */
+
 #include "config.h"
 
 #ifdef HAVE_STDNORETURN

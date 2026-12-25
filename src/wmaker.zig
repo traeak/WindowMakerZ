@@ -1,7 +1,6 @@
 //! The parts of the window manager that are in Zig.
 
-/// Still in main.c.
-pub extern fn main(argc: c_int, argv: [*:null]?[*:0]u8) c_int;
+pub const main = @import("main.zig").main;
 
 comptime {
     _ = @import("aboutpanels.zig");
@@ -27,7 +26,6 @@ comptime {
     _ = @import("loop.zig");
     _ = @import("menu.zig");
     _ = @import("menupaint.zig");
-    _ = @import("monitor.zig");
     _ = @import("motif.zig");
     _ = @import("pixmap.zig");
     _ = @import("placement.zig");
