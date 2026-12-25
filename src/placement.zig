@@ -7,6 +7,7 @@ const cast = common.cast;
 const gpa = common.gpa;
 const framewin = @import("framewin.zig");
 const freespace = @import("freespace.zig");
+const handplacement = @import("handplacement.zig");
 const Area = freespace.Area;
 const Point = freespace.Point;
 const Rect = freespace.Rect;
@@ -118,7 +119,7 @@ fn withFrame(window: *const c.WWindow, size: Size) Size {
     if (window.frame) |frame| {
         all.h += @as(i64, frame.*.top_width) + frame.*.bottom_width;
     } else {
-        if (common.hasTitlebar(window)) all.h += framewin.wWindowTitleHeight(window.screen_ptr);
+        if (common.hasTitlebar(window)) all.h += framewin.newTitleHeight(window.screen_ptr);
         if (common.hasResizebar(window)) all.h += c.RESIZEBAR_HEIGHT;
     }
     if (common.hasBorder(window)) {
@@ -170,7 +171,7 @@ fn automatic(area: Area, start: Point, size: Size, others: Others) ?Point {
 
 /// A bit below the last one, and to the right.
 fn cascade(screen: *c.WScreen, area: Area, start: Point, size: Size) Point {
-    const offset = @as(i64, framewin.wWindowTitleHeight(screen)) * screen.cascade_index;
+    const offset = @as(i64, framewin.newTitleHeight(screen)) * screen.cascade_index;
     const place: Point = .{ .x = start.x + offset, .y = start.y + offset };
     if (place.x + size.w <= area.x2 and place.y + size.h <= area.y2) return place;
     screen.cascade_index = 0;
@@ -211,12 +212,7 @@ fn choose(window: *c.WWindow, area: Area, client: Size) error{OutOfMemory}!Point
             const x = random(start.x, area.x2, size.w);
             return .{ .x = x, .y = random(start.y, area.y2, size.h) };
         },
-        else => {
-            var x: c_int = undefined;
-            var y: c_int = undefined;
-            c.InteractivePlaceWindow(window, &x, &y, @intCast(client.w), @intCast(client.h));
-            return .{ .x = x, .y = y };
-        },
+        else => return handplacement.ask(window, client),
     }
 }
 

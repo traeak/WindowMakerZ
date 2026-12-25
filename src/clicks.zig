@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const selectwindows = @import("selectwindows.zig");
 const c = common.c;
 
 /// Whether it belongs to the click before. The next one starts from the beginning then.
@@ -83,8 +84,8 @@ fn focusNeighbour(screen: *c.WScreen, forward: bool) void {
 fn act(screen: *c.WScreen, event: *c.WEvent, action: c_int) void {
     switch (action) {
         c.WA_SELECT_WINDOWS => {
-            c.wUnselectWindows(screen);
-            c.wSelectWindows(screen, event);
+            selectwindows.unselectAll(screen);
+            selectwindows.drawFrame(screen, event);
             if (c.wPreferences.close_rootmenu_left_right_click != 0) closeRootMenu(screen);
         },
         c.WA_OPEN_APPMENU => {

@@ -1,0 +1,268 @@
+//! What the user sees while a window is moved or resized: its outline, and its position
+//! or its size.
+
+const common = @import("common.zig");
+const c = common.c;
+const heads = @import("heads.zig");
+const framewin = @import("framewin.zig");
+const freespace = @import("freespace.zig");
+const Point = freespace.Point;
+const Rect = freespace.Rect;
+
+/// Programs can put their windows anywhere, also where our numbers end.
+pub fn int(number: i64) c_int {
+    return @truncate(number);
+}
+
+/// A window without a border has one while it is selected.
+pub fn borderOf(window: *const c.WWindow) i64 {
+    return if (window.flags.selected or common.hasBorder(window)) window.screen_ptr.*.frame_border_width else 0;
+}
+
+/// Without the border.
+pub fn rectOf(window: *const c.WWindow) Rect {
+    const core: *const c.WCoreWindow = window.frame.*.core;
+    return .{ .x = window.frame_x, .y = window.frame_y, .w = core.width, .h = core.height };
+}
+
+pub const Selected = struct {
+    list: ?*c.WMArray,
+    index: c_int = 0,
+
+    pub fn of(screen: *const c.WScreen) Selected {
+        return .{ .list = screen.selected_windows };
+    }
+
+    pub fn next(selected: *Selected) ?*c.WWindow {
+        const list = selected.list orelse return null;
+        if (selected.index >= c.WMGetArrayItemCount(list)) return null;
+        defer selected.index += 1;
+        return @ptrCast(@alignCast(c.WMGetFromArray(list, selected.index)));
+    }
+};
+
+/// Where it is after such a move. A part of it stays on the screen.
+fn moved(window: *const c.WWindow, dx: i64, dy: i64) Rect {
+    const screen: *const c.WScreen = window.screen_ptr;
+    var rect = rectOf(window);
+    rect.x = reachable(rect.x + dx, rect.w, screen.scr_width);
+    rect.y = reachable(rect.y + dy, rect.h, screen.scr_height);
+    return rect;
+}
+
+fn reachable(place: i64, size: i64, end: i64) i64 {
+    const least = 20;
+    return if (place + size < least) least - size else @min(place, end - least);
+}
+
+/// Moves all selected windows, or this one if there are none.
+pub fn moveWindows(window: *c.WWindow, dx: i64, dy: i64) void {
+    var selected: Selected = .of(window.screen_ptr);
+    if (selected.list == null or c.WMGetArrayItemCount(selected.list) == 0) {
+        return c.wWindowMove(window, int(window.frame_x + dx), int(window.frame_y + dy));
+    }
+    while (selected.next()) |one| {
+        const rect = moved(one, dx, dy);
+        c.wWindowMove(one, int(rect.x), int(rect.y));
+    }
+}
+
+/// The size of the frame that the program allows. `bars` is what is not for the program.
+pub fn constrain(window: *c.WWindow, width: i64, height: i64, bars: i64) freespace.Size {
+    var w: c_uint = @bitCast(int(width));
+    var h: c_uint = @bitCast(int(height - bars));
+    c.wWindowConstrainSize(window, &w, &h);
+    return .{ .w = @as(c_int, @bitCast(w)), .h = @as(c_int, @bitCast(h)) + bars };
+}
+
+/// After the user has chosen another width or height.
+pub fn forgetMaximized(window: *c.WWindow, width: bool, height: bool) void {
+    const both = c.MAX_MAXIMUS | c.MAX_CENTRAL;
+    var gone: u16 = 0;
+    if (width) gone |= c.MAX_HORIZONTAL | c.MAX_TOPHALF | c.MAX_BOTTOMHALF | both;
+    if (height) gone |= c.MAX_VERTICAL | c.MAX_LEFTHALF | c.MAX_RIGHTHALF | both;
+    window.flags.maximized &= ~gone;
+}
+
+// The outline. Drawing it again removes it.
+
+/// The size is without the border.
+pub fn toggleOutline(window: *const c.WWindow, rect: Rect) void {
+    const screen: *const c.WScreen = window.screen_ptr;
+    const border = borderOf(window);
+    const w = rect.w + 2 * border;
+    c.wToggleRectangle(screen, int(rect.x), int(rect.y), int(w - 1), int(rect.h + 2 * border - 1));
+    if (window.flags.shaded) return;
+
+    // There may be no frame yet
+    const title = if (common.hasTitlebar(window)) framewin.newTitleHeight(screen) else 0;
+    const top = rect.y + border;
+    if (title > 0) toggleLine(screen, rect.x, w, top + title - 1);
+    if (common.hasResizebar(window)) toggleLine(screen, rect.x, w, top + rect.h - c.RESIZEBAR_HEIGHT);
+}
+
+fn toggleLine(screen: *const c.WScreen, x: i64, w: i64, y: i64) void {
+    c.wToggleLine(screen, int(x), int(y), int(x + w), int(y));
+}
+
+/// Those of all windows that moveWindows() would move.
+pub fn toggleOutlines(window: *const c.WWindow, dx: i64, dy: i64) void {
+    var selected: Selected = .of(window.screen_ptr);
+    if (selected.list == null) {
+        var rect = rectOf(window);
+        rect.x += dx;
+        rect.y += dy;
+        return toggleOutline(window, rect);
+    }
+    while (selected.next()) |one| toggleOutline(one, moved(one, dx, dy));
+}
+
+// Position and size
+
+/// Around this point, but not outside of the monitor.
+pub fn centerDisplay(screen: *c.WScreen, x: i64, y: i64) void {
+    var w: c_uint = undefined;
+    var h: c_uint = undefined;
+    c.WGetGeometryViewSize(screen.gview, &w, &h);
+    const place: Point = .{ .x = x - w / 2, .y = y - h / 2 };
+
+    var area: Rect = .{ .x = 0, .y = 0, .w = screen.scr_width, .h = screen.scr_height };
+    if (screen.xine_info.count != 0) {
+        var flags: c_int = undefined;
+        const head = c.wGetRectPlacementInfo(screen, .{
+            .pos = .{ .x = int(place.x), .y = int(place.y) },
+            .size = .{ .width = w, .height = h },
+        }, &flags);
+        if (flags & (c.XFLAG_DEAD | c.XFLAG_PARTIAL) != 0) area = heads.rectOf(c.wGetRectForHead(screen, head));
+    }
+    c.WMoveGeometryView(screen.gview, int(inside(place.x, w, area.x, area.x + area.w)), int(inside(place.y, h, area.y, area.y + area.h)));
+}
+
+fn inside(place: i64, size: i64, start: i64, end: i64) i64 {
+    if (place <= start) return start + 1;
+    return if (size <= end) @min(place, end - size) else place;
+}
+
+/// `kind` is one of WDIS_...
+fn placeDisplay(window: *c.WWindow, kind: c_int, rect: Rect) void {
+    const screen: *c.WScreen = window.screen_ptr;
+    switch (kind) {
+        c.WDIS_CENTER => {
+            const head = headOf(window);
+            centerDisplay(screen, head.x + @divTrunc(head.w, 2), head.y + @divTrunc(head.h, 2));
+        },
+        c.WDIS_TOPLEFT => {
+            const head = headOf(window);
+            centerDisplay(screen, head.x + 1, head.y + 1);
+        },
+        c.WDIS_FRAME_CENTER => centerDisplay(screen, rect.x + @divTrunc(rect.w, 2), rect.y + @divTrunc(rect.h, 2)),
+        else => {},
+    }
+}
+
+fn headOf(window: *c.WWindow) Rect {
+    return heads.rectOf(c.wGetRectForHead(window.screen_ptr, c.wGetHeadForWindow(window)));
+}
+
+fn next(kind: i8) i8 {
+    return if (kind == c.WDIS_NONE) c.WDIS_NEW else kind + 1;
+}
+
+pub fn startPosition(window: *c.WWindow, rect: Rect) void {
+    const screen: *c.WScreen = window.screen_ptr;
+    const kind = c.wPreferences.move_display;
+    if (kind == c.WDIS_NEW or kind == c.WDIS_NONE) return;
+    placeDisplay(window, kind, rect);
+    c.WMapGeometryView(screen.gview);
+    c.WSetGeometryViewShownPosition(screen.gview, int(rect.x), int(rect.y));
+}
+
+pub fn showPosition(window: *const c.WWindow, x: i64, y: i64) void {
+    if (c.wPreferences.move_display != c.WDIS_NEW) c.WSetGeometryViewShownPosition(window.screen_ptr.*.gview, int(x), int(y));
+}
+
+/// The next kind. There is no position on the outline.
+pub fn cyclePosition(window: *c.WWindow, rect: Rect) void {
+    const screen: *c.WScreen = window.screen_ptr;
+    const kind = &c.wPreferences.move_display;
+    kind.* = next(kind.*);
+    if (kind.* == c.WDIS_NEW) kind.* = next(kind.*);
+    if (kind.* == c.WDIS_NONE) return c.WUnmapGeometryView(screen.gview);
+    placeDisplay(window, kind.*, rect);
+    c.WMapGeometryView(screen.gview);
+}
+
+pub fn startSize(window: *c.WWindow, rect: Rect) void {
+    const kind = c.wPreferences.size_display;
+    if (kind == c.WDIS_NEW or kind == c.WDIS_NONE) return;
+    placeDisplay(window, kind, rect);
+    c.WMapGeometryView(window.screen_ptr.*.gview);
+    showSize(window, rect, false);
+}
+
+/// In the units of the program. If it is shown on the outline, this also removes it.
+pub fn showSize(window: *const c.WWindow, rect: Rect, at_right: bool) void {
+    const screen: *const c.WScreen = window.screen_ptr;
+    const frame: *const c.WFrameWindow = window.frame;
+    const hints: *const c.XSizeHints = window.normal_hints;
+    const height = rect.h - frame.top_width - frame.bottom_width;
+    const columns = int(@divTrunc(rect.w - hints.base_width, hints.width_inc));
+    const rows = int(@divTrunc(height - hints.base_height, hints.height_inc));
+    if (c.wPreferences.size_display != c.WDIS_NEW) {
+        return c.WSetGeometryViewShownSize(screen.gview, @bitCast(columns), @bitCast(rows));
+    }
+    const border = borderOf(window);
+    const left = rect.x + border - 1;
+    const top = rect.y + border;
+    const inner = top + frame.top_width;
+    c.wToggleMeasures(
+        screen,
+        int(left),
+        int(left + rect.w),
+        int(top),
+        int(top + rect.h),
+        int(inner),
+        int(inner + height),
+        @intFromBool(at_right),
+        columns,
+        rows,
+    );
+}
+
+pub fn cycleSize(window: *c.WWindow, rect: Rect, at_right: bool) void {
+    const screen: *c.WScreen = window.screen_ptr;
+    const kind = &c.wPreferences.size_display;
+    kind.* = next(kind.*);
+    if (kind.* == c.WDIS_NEW or kind.* == c.WDIS_NONE) return c.WUnmapGeometryView(screen.gview);
+    placeDisplay(window, kind.*, rect);
+    c.WMapGeometryView(screen.gview);
+    showSize(window, rect, at_right);
+}
+
+// For the loops that follow the pointer
+
+var last_motion: c.Time = 0;
+
+/// Some mice tell more than we can show.
+pub fn isTooSoon(event: *const c.WEvent) bool {
+    if (event.type != c.MotionNotify) return false;
+    if (event.time -% last_motion < c.DELAY_BETWEEN_MOUSE_SAMPLING) return true;
+    last_motion = event.time;
+    return false;
+}
+
+/// Shift changes how the position and the size are shown.
+pub fn isShift(event: *const c.WEvent) bool {
+    return event.keycode == c.wKeycodeOf(c.XK_Shift_L) or event.keycode == c.wKeycodeOf(c.XK_Shift_R);
+}
+
+/// The monitor where the window is, if icons have to follow it to another one.
+pub fn monitorOf(window: *c.WWindow) ?c_int {
+    if (c.wPreferences.auto_arrange_icons == 0 or window.screen_ptr.*.xine_info.count <= 1) return null;
+    return c.wGetHeadForWindow(window);
+}
+
+pub fn arrangeIfMoved(window: *c.WWindow, before: ?c_int) void {
+    const monitor = before orelse return;
+    if (monitor != c.wGetHeadForWindow(window)) c.wArrangeIcons(window.screen_ptr, c.True);
+}

@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const keyboardmove = @import("keyboardmove.zig");
 const shortcuts = @import("shortcuts.zig");
 const c = common.c;
 const cast = common.cast;
@@ -207,7 +208,7 @@ fn commandChosen(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
         },
         .shade => if (window.flags.shaded) c.wUnshadeWindow(window) else c.wShadeWindow(window),
         .hide => c.wHideApplication(c.wApplicationOf(window.main_window)),
-        .move_resize => _ = c.wKeyboardMoveResizeWindow(window),
+        .move_resize => keyboardmove.run(window),
         .select => if (window.flags.miniaturized) {
             c.wIconSelect(window.icon);
         } else {

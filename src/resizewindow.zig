@@ -1,0 +1,242 @@
+//! Resizing windows with the mouse.
+
+const common = @import("common.zig");
+const c = common.c;
+const drag = @import("dragdisplay.zig");
+const Rect = @import("freespace.zig").Rect;
+const selectwindows = @import("selectwindows.zig");
+const settings = &c.wPreferences;
+
+/// The edges that move.
+const Sides = struct {
+    left: bool = false,
+    right: bool = false,
+    up: bool = false,
+    down: bool = false,
+
+    /// What a program has asked for with _NET_WM_MOVERESIZE.
+    fn wanted(direction: c_int) Sides {
+        return switch (direction) {
+            c._NET_WM_MOVERESIZE_SIZE_TOP => .{ .up = true },
+            c._NET_WM_MOVERESIZE_SIZE_BOTTOM => .{ .down = true },
+            c._NET_WM_MOVERESIZE_SIZE_LEFT => .{ .left = true },
+            c._NET_WM_MOVERESIZE_SIZE_RIGHT => .{ .right = true },
+            c._NET_WM_MOVERESIZE_SIZE_TOPLEFT => .{ .up = true, .left = true },
+            c._NET_WM_MOVERESIZE_SIZE_TOPRIGHT => .{ .up = true, .right = true },
+            c._NET_WM_MOVERESIZE_SIZE_BOTTOMLEFT => .{ .down = true, .left = true },
+            c._NET_WM_MOVERESIZE_SIZE_BOTTOMRIGHT => .{ .down = true, .right = true },
+            else => .{},
+        };
+    }
+
+    /// For a click at this place inside of the window. In the middle third of the width only
+    /// the height changes, and the other way round.
+    fn nearest(window: *const c.WWindow, x: c_int, y: c_int) Sides {
+        const w = window.client.width;
+        const h = window.client.height;
+        if (isInMiddle(@abs(x), w)) return .{ .up = @abs(y) < h / 2, .down = @abs(y) >= h / 2 };
+        const left = @abs(x) < w / 2;
+        if (isInMiddle(@abs(y), h)) return .{ .left = left, .right = !left };
+        return .{ .left = left, .right = !left, .up = @abs(y) < h / 2, .down = @abs(y) >= h / 2 };
+    }
+
+    fn isInMiddle(place: c_uint, size: c_uint) bool {
+        const half_third = size / 3 / 2;
+        return place > size / 2 - half_third and place < size / 2 +| half_third;
+    }
+
+    /// For a click on the resize bar.
+    fn ofResizebar(window: *const c.WWindow, x: c_int, only_width: bool) Sides {
+        const width = window.frame.*.core.*.width - 1;
+        const corner = window.frame.*.resizebar_corner_width;
+        // It may be too narrow for a middle part
+        if (@as(c_int, corner) * 2 >= width) return .{ .left = x < corner, .right = x >= corner, .down = !only_width };
+        if (x > corner and x < width - corner) return .{ .down = true };
+        return .{ .left = x < corner, .right = x >= corner, .down = !only_width };
+    }
+
+    fn cursor(sides: Sides) ?c.w_cursor {
+        if (sides.up and sides.left) return c.WCUR_TOPLEFTRESIZE;
+        if (sides.up and sides.right) return c.WCUR_TOPRIGHTRESIZE;
+        if (sides.down and sides.left) return c.WCUR_BOTTOMLEFTRESIZE;
+        if (sides.down and sides.right) return c.WCUR_BOTTOMRIGHTRESIZE;
+        if (sides.up or sides.down) return c.WCUR_VERTICALRESIZE;
+        if (sides.left or sides.right) return c.WCUR_HORIZONRESIZE;
+        return null;
+    }
+};
+
+export fn wMouseResizeWindow(window: *c.WWindow, press: *const c.WEvent) void {
+    if (!common.isResizable(window)) return;
+    if (window.flags.shaded) return common.warning(@src(), "internal error: tryein", .{});
+    selectwindows.unselectAll(window.screen_ptr);
+
+    var resize: Resize = .init(window, press);
+    var event: c.WEvent = undefined;
+    while (true) {
+        c.wWaitForEvent(c.KeyPressMask | c.ButtonMotionMask | c.ButtonReleaseMask |
+            c.PointerMotionHintMask | c.ButtonPressMask | c.ExposureMask, &event);
+        if (drag.isTooSoon(&event)) continue;
+        switch (event.type) {
+            c.KeyPress => resize.keyPressed(&event),
+            c.MotionNotify => resize.follow(&event),
+            c.ButtonPress => {},
+            c.ButtonRelease => {
+                if (window.moveresize.active == 0 and event.button != press.button) continue;
+                if (resize.started) resize.finish();
+                if (window.moveresize.active != 0) {
+                    c.wUngrabPointer();
+                    window.moveresize.active = 0;
+                }
+                return;
+            },
+            else => c.wHandleEvent(&event),
+        }
+    }
+}
+
+const Resize = struct {
+    window: *c.WWindow,
+    screen: *c.WScreen,
+    press: *const c.WEvent,
+    is_opaque: bool,
+    started: bool = false,
+    sides: Sides,
+
+    /// The height of the title bar and the resize bar.
+    bars: i64,
+    before: Rect,
+    rect: Rect,
+    /// The size without the limits that the program has set.
+    w: i64,
+    h: i64,
+    x_root: i64,
+    y_root: i64,
+
+    fn init(window: *c.WWindow, press: *const c.WEvent) Resize {
+        const rect = drag.rectOf(window);
+        const frame: *const c.WFrameWindow = window.frame;
+        return .{
+            .window = window,
+            .screen = window.screen_ptr,
+            .press = press,
+            .is_opaque = settings.opaque_resize != 0,
+            .sides = if (window.moveresize.active != 0) .wanted(window.moveresize.resize_edge) else .{},
+            .bars = @as(i64, frame.top_width) + frame.bottom_width,
+            .before = rect,
+            .rect = rect,
+            .w = rect.w,
+            .h = rect.h,
+            .x_root = press.x_root,
+            .y_root = press.y_root,
+        };
+    }
+
+    /// Draws or removes the outline.
+    fn toggle(resize: *const Resize) void {
+        if (!resize.is_opaque) drag.toggleOutline(resize.window, resize.rect);
+    }
+
+    fn showSize(resize: *const Resize) void {
+        drag.showSize(resize.window, resize.rect, resize.sides.left);
+    }
+
+    fn keyPressed(resize: *Resize, event: *const c.WEvent) void {
+        resize.showSize();
+        if (!resize.is_opaque and resize.started and drag.isShift(event)) {
+            resize.toggle();
+            drag.cycleSize(resize.window, resize.rect, resize.sides.left);
+            resize.toggle();
+        }
+        resize.showSize();
+    }
+
+    fn follow(resize: *Resize, event: *c.WEvent) void {
+        const old = resize.rect;
+        if (resize.started) {
+            while (c.wTakeEventOf(c.ButtonMotionMask, c.None, event) != 0) {}
+            resize.update(event);
+        } else if (@abs(resize.x_root - event.x_root) >= c.MOVE_THRESHOLD or @abs(resize.y_root - event.y_root) >= c.MOVE_THRESHOLD) {
+            resize.start(event);
+        } else return;
+
+        const rect = resize.rect;
+        if (!resize.is_opaque) drag.toggleOutline(resize.window, old);
+        if (settings.size_display == c.WDIS_FRAME_CENTER) resize.centerDisplay();
+        resize.toggle();
+        if (rect.w != old.w or rect.h != old.h) {
+            if (settings.size_display == c.WDIS_NEW) drag.showSize(resize.window, old, resize.sides.left);
+            resize.showSize();
+        }
+        if (resize.is_opaque) {
+            resize.showSize();
+            c.wUngrabServer();
+            resize.centerDisplay();
+            resize.configure();
+            resize.showSize();
+        }
+    }
+
+    fn centerDisplay(resize: *const Resize) void {
+        const rect = resize.rect;
+        drag.centerDisplay(resize.screen, rect.x + @divTrunc(rect.w, 2), rect.y + @divTrunc(rect.h, 2));
+    }
+
+    fn configure(resize: *const Resize) void {
+        const rect = resize.rect;
+        c.wWindowConfigure(resize.window, drag.int(rect.x), drag.int(rect.y), drag.int(rect.w), drag.int(rect.h - resize.bars));
+    }
+
+    fn start(resize: *Resize, event: *const c.WEvent) void {
+        const window = resize.window;
+        // Or else the program has chosen them
+        if (window.moveresize.active == 0) {
+            var x: c_int = undefined;
+            var y: c_int = undefined;
+            c.wCoreFromScreen(window.frame.*.core, resize.press.x_root, resize.press.y_root, &x, &y);
+            const resizebar: ?*const c.WCoreWindow = window.frame.*.resizebar;
+            if (resizebar != null and resize.press.window == resizebar.?.window) {
+                const only_width = resize.press.state & c.ShiftMask != 0 or @abs(resize.y_root - event.y_root) < c.HRESIZE_THRESHOLD;
+                resize.sides = .ofResizebar(window, x, only_width);
+            } else {
+                resize.sides = .nearest(window, x, y);
+            }
+        }
+        if (resize.sides.cursor()) |cursor| c.wChangeGrabCursor(cursor);
+        c.wGrabKeyboard(resize.screen.root_win, c.False);
+        c.wGrabServer();
+        drag.startSize(window, resize.rect);
+        resize.toggle();
+        resize.showSize();
+        resize.started = true;
+    }
+
+    fn update(resize: *Resize, event: *const c.WEvent) void {
+        const sides = resize.sides;
+        const dx = event.x_root - resize.x_root;
+        const dy = event.y_root - resize.y_root;
+        resize.x_root = event.x_root;
+        resize.y_root = event.y_root;
+        if (sides.left) resize.w -= dx else if (sides.right) resize.w += dx;
+        if (sides.up) resize.h -= dy else if (sides.down) resize.h += dy;
+
+        const size = drag.constrain(resize.window, resize.w, resize.h, resize.bars);
+        const before = resize.before;
+        resize.rect.w = size.w;
+        resize.rect.h = size.h;
+        // The opposite edge stays where it is
+        if (sides.left) resize.rect.x = before.x + before.w - size.w;
+        if (sides.up) resize.rect.y = before.y + before.h - size.h;
+    }
+
+    fn finish(resize: *Resize) void {
+        resize.showSize();
+        resize.toggle();
+        c.wUngrabKeyboard();
+        c.WUnmapGeometryView(resize.screen.gview);
+        c.wUngrabServer();
+        drag.forgetMaximized(resize.window, resize.rect.w != resize.before.w, resize.rect.h != resize.before.h);
+        resize.configure();
+        c.wWindowSynthConfigureNotify(resize.window);
+    }
+};

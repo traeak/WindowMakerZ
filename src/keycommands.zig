@@ -2,6 +2,8 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const keyboardmove = @import("keyboardmove.zig");
+const selectwindows = @import("selectwindows.zig");
 const focus = @import("focus.zig");
 const hide = @import("hide.zig");
 const maximize = @import("maximize.zig");
@@ -131,7 +133,7 @@ fn forFocused(command: c_int, screen: *c.WScreen, window: *c.WWindow, event: *co
         },
         c.WKBD_MOVERESIZE => if (isResizable(window) or isMovable(window)) {
             c.CloseWindowMenu(screen);
-            _ = c.wKeyboardMoveResizeWindow(window);
+            keyboardmove.run(window);
         },
         c.WKBD_CLOSE => if (!hasAttribute(window, "no_closable")) {
             c.CloseWindowMenu(screen);
@@ -246,7 +248,7 @@ fn showWindows(screen: *c.WScreen, windows: *?*c.WMArray) void {
     defer c.WMFreeArray(list);
     const several = c.WMGetArrayItemCount(list) > 1;
 
-    c.wUnselectWindows(screen);
+    selectwindows.unselectAll(screen);
     const workspace = screen.current_workspace;
     var i = c.WMGetArrayItemCount(list);
     while (i > 0) {

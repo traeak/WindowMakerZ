@@ -1,0 +1,76 @@
+//! Selecting several windows, to do something with all of them.
+
+const common = @import("common.zig");
+const c = common.c;
+
+pub fn unselectAll(screen: *c.WScreen) void {
+    const list: *c.WMArray = screen.selected_windows orelse return;
+    while (c.WMGetArrayItemCount(list) != 0) {
+        const window: *c.WWindow = @ptrCast(@alignCast(c.WMGetFromArray(list, 0)));
+        const icon: ?*c.WIcon = window.icon;
+        if (window.flags.miniaturized and icon != null and icon.?.selected) c.wIconSelect(icon);
+        c.wSelectWindow(window, c.False);
+    }
+    c.WMFreeArray(list);
+    screen.selected_windows = null;
+}
+
+/// The user draws a frame around them, beginning with this click.
+pub fn drawFrame(screen: *c.WScreen, press: *const c.WEvent) void {
+    if (c.wGrabPointer(screen.root_win, c.False, c.DRAG_EVENTS, c.WCUR_NORMAL) == 0) return;
+    c.wGrabServer();
+    unselectAll(screen);
+
+    var frame: Frame = .{ .x1 = press.x_root, .y1 = press.y_root, .x2 = press.x_root, .y2 = press.y_root };
+    frame.toggle(screen);
+    var event: c.WEvent = undefined;
+    while (true) {
+        c.wWaitForEvent(c.ButtonReleaseMask | c.PointerMotionMask | c.ButtonPressMask, &event);
+        switch (event.type) {
+            c.MotionNotify => {
+                frame.toggle(screen);
+                frame = .{
+                    .x1 = @min(press.x_root, event.x_root),
+                    .y1 = @min(press.y_root, event.y_root),
+                    .x2 = @max(press.x_root, event.x_root),
+                    .y2 = @max(press.y_root, event.y_root),
+                };
+                frame.toggle(screen);
+            },
+            c.ButtonPress => {},
+            c.ButtonRelease => if (event.button == press.button) break,
+            else => c.wHandleEvent(&event),
+        }
+    }
+    frame.toggle(screen);
+    c.wUngrabServer();
+    c.wUngrabPointer();
+    frame.select(screen);
+}
+
+const Frame = struct {
+    x1: c_int,
+    y1: c_int,
+    x2: c_int,
+    y2: c_int,
+
+    /// Drawing it again removes it.
+    fn toggle(frame: Frame, screen: *const c.WScreen) void {
+        c.wToggleRectangle(screen, frame.x1, frame.y1, frame.x2 - frame.x1, frame.y2 - frame.y1);
+    }
+
+    /// Those that are completely inside.
+    fn select(frame: Frame, screen: *const c.WScreen) void {
+        var next: ?*c.WWindow = screen.focused_window;
+        while (next) |window| : (next = window.prev) {
+            if (window.flags.miniaturized or window.flags.hidden) continue;
+            if (window.frame.*.workspace != screen.current_workspace and !common.isOmnipresent(window)) continue;
+            const core: *const c.WCoreWindow = window.frame.*.core;
+            if (window.frame_x >= frame.x1 and window.frame_y >= frame.y1 and
+                window.frame_x +| core.width <= frame.x2 and window.frame_y +| core.height <= frame.y2)
+            {
+                c.wSelectWindow(window, c.True);
+            }
+        }
+    }
+};

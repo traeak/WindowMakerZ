@@ -38,10 +38,12 @@ comptime {
     _ = @import("menu.zig");
     _ = @import("menupaint.zig");
     _ = @import("motif.zig");
+    _ = @import("movewindow.zig");
     _ = @import("names.zig");
     _ = @import("pixmap.zig");
     _ = @import("placement.zig");
     _ = @import("randr.zig");
+    _ = @import("resizewindow.zig");
     _ = @import("xinerama.zig");
     _ = @import("screen.zig");
     _ = @import("screenshot.zig");

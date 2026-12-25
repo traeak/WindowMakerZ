@@ -1,0 +1,61 @@
+//! The user chooses the place of a new window.
+
+const common = @import("common.zig");
+const c = common.c;
+const drag = @import("dragdisplay.zig");
+const framewin = @import("framewin.zig");
+const freespace = @import("freespace.zig");
+const Point = freespace.Point;
+const Rect = freespace.Rect;
+
+/// Returns after a click. The window has no frame yet; `client` is the size of what will be
+/// inside.
+pub fn ask(window: *c.WWindow, client: freespace.Size) Point {
+    const screen: *c.WScreen = window.screen_ptr;
+    if (c.wGrabPointer(screen.root_win, c.True, c.PointerMotionMask | c.ButtonPressMask, c.WCUR_NORMAL) == 0) return .{ .x = 0, .y = 0 };
+
+    // The pointer is in the middle of the title bar
+    const title: i64 = if (common.hasTitlebar(window)) framewin.newTitleHeight(screen) else 0;
+    var rect: Rect = .{ .x = 0, .y = 0, .w = client.w, .h = client.h + title };
+    if (common.hasResizebar(window)) rect.h += c.RESIZEBAR_HEIGHT;
+
+    c.wGrabKeyboard(screen.root_win, c.False);
+    var x: c_int = undefined;
+    var y: c_int = undefined;
+    _ = c.wQueryPointer(screen, null, &x, &y, null);
+    rect.x = x - @divTrunc(rect.w, 2);
+    rect.y = y - @divTrunc(title, 2);
+    drag.startPosition(window, rect);
+    drag.toggleOutline(window, rect);
+
+    var event: c.WEvent = undefined;
+    while (true) {
+        c.wWaitForEvent(c.PointerMotionMask | c.ButtonPressMask | c.ExposureMask | c.KeyPressMask, &event);
+        if (drag.isTooSoon(&event)) continue;
+        switch (event.type) {
+            c.KeyPress => if (drag.isShift(&event)) {
+                drag.toggleOutline(window, rect);
+                drag.cyclePosition(window, rect);
+                drag.toggleOutline(window, rect);
+            },
+            c.MotionNotify => {
+                drag.toggleOutline(window, rect);
+                rect.x = event.x_root - @divTrunc(rect.w, 2);
+                rect.y = event.y_root - @divTrunc(title, 2);
+                if (c.wPreferences.move_display == c.WDIS_FRAME_CENTER) {
+                    drag.centerDisplay(screen, event.x_root, event.y_root + @divTrunc(rect.h - title, 2));
+                }
+                drag.showPosition(window, rect.x, rect.y);
+                drag.toggleOutline(window, rect);
+            },
+            c.ButtonPress => break,
+            else => c.wHandleEvent(&event),
+        }
+    }
+    drag.toggleOutline(window, rect);
+    c.wWaitForServer();
+    c.wUngrabPointer();
+    c.wUngrabKeyboard();
+    c.WUnmapGeometryView(screen.gview);
+    return .{ .x = rect.x, .y = rect.y };
+}

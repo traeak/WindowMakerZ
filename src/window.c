@@ -2211,7 +2211,7 @@ void wWindowMove(WWindow *wwin, int req_x, int req_y)
 		synth_notify = True;
 #else
 	/* A single synthetic ConfigureNotify event is sent at the end of
-	 * a completed (opaque) movement in moveres.c */
+	 * a completed (opaque) movement in movewindow.zig */
 #endif
 
 	if (WFLAGP(wwin, dont_move_off))

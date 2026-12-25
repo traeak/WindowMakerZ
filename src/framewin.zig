@@ -265,7 +265,7 @@ fn titleHeight(frame: *const Frame) c_int {
 }
 
 /// The title bar of a window that has no frame yet. Zero if there will be none.
-pub export fn wWindowTitleHeight(screen: *const c.WScreen) c_int {
+pub fn newTitleHeight(screen: *const c.WScreen) c_int {
     const settings = &c.wPreferences;
     return heightFor(screen.title_font, settings.window_title_clearance, settings.window_title_min_height, settings.window_title_max_height);
 }
