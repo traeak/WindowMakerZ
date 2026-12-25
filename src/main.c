@@ -499,6 +499,14 @@ int main(int argc, char **argv)
 	WMAddToArray(wPreferences.fallbackWMs, wstrdup("rxvt"));
 	WMAddToArray(wPreferences.fallbackWMs, wstrdup("xterm"));
 
+	/* the options can have mistakes, which we want to explain */
+	setlocale(LC_ALL, "");
+#ifdef I18N
+	bindtextdomain("WindowMaker", getenv("NLSPATH") ? getenv("NLSPATH") : LOCALEDIR);
+	bind_textdomain_codeset("WindowMaker", "UTF-8");
+	textdomain("WindowMaker");
+#endif
+
 	i_am_the_monitor = 1;
 
 	for (i = 1; i < argc; i++) {
@@ -537,7 +545,6 @@ static int real_main(int argc, char **argv)
 	char *pos;
 	int d, s;
 
-	setlocale(LC_ALL, "");
 	wsetabort(wAbort);
 
 	/* for telling WPrefs what's the name of the wmaker binary being ran */
@@ -661,14 +668,6 @@ static int real_main(int argc, char **argv)
 	if (!w_global.locale || w_global.locale[0] == '\0' || strcmp(w_global.locale, "C") == 0 || strcmp(w_global.locale, "POSIX") == 0)
 		w_global.locale = NULL;
 #ifdef I18N
-	if (getenv("NLSPATH")) {
-		bindtextdomain("WindowMaker", getenv("NLSPATH"));
-	} else {
-		bindtextdomain("WindowMaker", LOCALEDIR);
-	}
-	bind_textdomain_codeset("WindowMaker", "UTF-8");
-	textdomain("WindowMaker");
-
 	wUseLocaleForInput();
 #endif
 
