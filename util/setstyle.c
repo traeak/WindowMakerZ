@@ -530,7 +530,8 @@ int main(int argc, char **argv)
 		strncpy(ev.xclient.data.b, "Reconfigure", sizeof(ev.xclient.data.b));
 
 		XSendEvent(dpy, DefaultRootWindow(dpy), False, SubstructureRedirectMask, &ev);
-		XFlush(dpy);
+		/* we end now, and then the X server may drop what it has not read */
+		XSync(dpy, False);
 	}
 
 	return 0;
