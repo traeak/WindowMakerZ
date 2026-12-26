@@ -196,7 +196,7 @@ static void parse_wmconfig_line(char **label, char **key, char **value, const ch
 
 	/* label */
 	*label = wstrndup(p + kstart, kend - kstart);
-	kstart = kend + 1;
+	kstart = kend;
 
 	/* skip whitespace */
 	while (isspace(*(p + kstart)))
@@ -209,12 +209,13 @@ static void parse_wmconfig_line(char **label, char **key, char **value, const ch
 
 	/* key */
 	*key = wstrndup(p + kstart, kend - kstart);
-	kstart = kend + 1;
+	kstart = kend;
 
 	/* skip until after " */
 	while (*(p + kstart) && *(p + kstart) != '"')
 		kstart++;
-	kstart++;
+	if (*(p + kstart))
+		kstart++;
 
 	kend = kstart;
 	/* skip until " */
