@@ -3594,7 +3594,6 @@ static void openDockMenu(WDock *dock, WAppIcon *aicon, WEvent *event)
 		entry->clientdata = aicon;
 
 		dock->menu->flags.realized = 0;
-		wMenuRealize(dock->menu);
 	}
 
 	if (aicon->icon->owner)
