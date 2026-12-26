@@ -399,6 +399,7 @@ static void getStringValue(char **target, const char *line)
 			case 't':  *q++ = '\t'; break;
 			case 'r':  *q++ = '\r'; break;
 			case '\\': *q++ = '\\'; break;
+			case '\0': p--; break;
 			default:
 				/*
 				 * Skip invalid escape.
