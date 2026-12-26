@@ -1756,12 +1756,6 @@ static void handle_expose_callback(DndClass *dnd, XEvent *event)
 */
 static void init_dnd_send(void) {
 	if (!dnd_initialized) {
-		Atom typelist[] = {
-			XInternAtom(dpy, "text/uri-list", False),
-			XInternAtom(dpy, "text/plain", False),
-			None
-		};
-
 		xdnd_init(&send_dnd, dpy);
 
 		send_dnd.widget_get_data = widget_get_data_callback;
@@ -1769,7 +1763,6 @@ static void init_dnd_send(void) {
 		/* Otherwise it stays in the last window that wants files */
 		send_dnd.options = XDND_OPTION_NO_HYSTERESIS;
 		dnd_initialized = True;
-		xdnd_set_dnd_aware(&send_dnd, win, typelist);
 	}
 }
 
