@@ -23,6 +23,7 @@
 #include <unistd.h>
 #include <string.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <poll.h>
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
@@ -226,6 +227,11 @@ int main(int argc, char **argv)
 			fprintf(stderr, "Try '%s --help' for more information.\n", prog_name);
 			exit(1);
 		}
+	}
+	if (fcntl(STDOUT_FILENO, F_GETFD) == -1) {
+		/* else the connection to the X server could get its number, and our data */
+		fprintf(stderr, "%s: could not write, %s\n", prog_name, strerror(errno));
+		exit(1);
 	}
 	dpy = XOpenDisplay(display_name);
 	if (!dpy) {
