@@ -731,6 +731,13 @@ static void storeData(_Panel * panel)
 
 	if (!WMGetUDBoolForKey(udb, "NoXSetStuff")) {
 		int threshold;
+		float accel;
+
+		/* it may have been typed without leaving the field */
+		tmp = WMGetTextFieldText(panel->acceT);
+		if (sscanf(tmp, "%f", &accel) == 1 && accel >= 0)
+			panel->acceleration = accel;
+		wfree(tmp);
 
 		tmp = WMGetTextFieldText(panel->threT);
 		if (sscanf(tmp, "%i", &threshold) != 1 || threshold < 0)
