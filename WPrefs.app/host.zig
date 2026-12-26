@@ -1,0 +1,507 @@
+//! Shows sections that are made of the widgets of the window manager in the window of WPrefs,
+//! where the others still have those of WINGs.
+
+const std = @import("std");
+const common = @import("common.zig");
+const fontsettings = @import("fontsettings");
+const inputmethod = @import("inputmethod.zig");
+const selection = @import("selection.zig");
+const render = @import("render");
+const ui = @import("ui");
+const c = common.c;
+const gpa = common.gpa;
+const Rect = render.Rect;
+
+/// The one that is visible, unless it is one of WINGs.
+var current: ?*Host = null;
+/// All that have been visible.
+var hosts: std.ArrayList(*Host) = .empty;
+/// Whether the window of WPrefs gets the keys.
+var has_keys = false;
+
+/// Makes a section out of its contents, which have to have these declarations:
+/// `title`, `description`, `icon`, `create`, `load` and `store`.
+pub fn Section(comptime Contents: type) type {
+    return struct {
+        /// What the shell sees.
+        record: c.PanelRec,
+        parent: ?*anyopaque,
+        host: Host = undefined,
+        contents: Contents = undefined,
+
+        const Self = @This();
+
+        pub fn add(parent: ?*anyopaque) *c.Panel {
+            const section = gpa.create(Self) catch common.oom();
+            section.* = .{ .record = std.mem.zeroes(c.PanelRec), .parent = parent };
+            section.record.sectionName = @constCast(common.tr(Contents.title).ptr);
+            section.record.description = @constCast(common.tr(Contents.description).ptr);
+            section.record.callbacks.createWidgets = create;
+            section.record.callbacks.updateDomain = store;
+            section.record.callbacks.showPanel = show;
+            section.record.callbacks.hidePanel = hide;
+            const panel: *c.Panel = @ptrCast(&section.record);
+            c.AddSection(panel, Contents.icon);
+            return panel;
+        }
+
+        fn of(panel: ?*c.Panel) *Self {
+            const record: *c.PanelRec = @ptrCast(@alignCast(panel.?));
+            return @fieldParentPtr("record", record);
+        }
+
+        fn create(panel: ?*c.Panel) callconv(.c) void {
+            const section = of(panel);
+            section.host.init(section.parent) catch common.oom();
+            section.record.box = section.host.box;
+            section.contents.create(&section.host) catch common.oom();
+            section.contents.load() catch common.oom();
+            section.host.finish();
+        }
+
+        fn store(panel: ?*c.Panel) callconv(.c) void {
+            of(panel).contents.store();
+        }
+
+        fn show(panel: ?*c.Panel) callconv(.c) void {
+            const host = &of(panel).host;
+            current = host;
+            host.handleFocus(has_keys);
+        }
+
+        /// The next one is visible already.
+        fn hide(panel: ?*c.Panel) callconv(.c) void {
+            const host = &of(panel).host;
+            if (current == host) current = null;
+            host.handleFocus(false);
+            host.panel.focus = null;
+            host.setHint(null);
+        }
+    };
+}
+
+pub const Host = struct {
+    screen: *c.WMScreen,
+    context: *c.RContext,
+    display: *c.Display,
+    box: *c.WMBox,
+    panel: ui.Panel,
+    font: *render.Font,
+    /// Inside of the box.
+    window: c.Window = c.None,
+    /// What it shows. The server repaints it.
+    pixmap: c.Pixmap = c.None,
+    /// The list of a pop-up button.
+    menu: c.Window = c.None,
+    input: ?inputmethod.Context = null,
+    blink_timer: c.WMHandlerID = null,
+    /// For what is repeated while the mouse holds something.
+    tick_timer: c.WMHandlerID = null,
+    cursor: Cursor = .normal,
+    /// The balloons of WINGs need widgets of WINGs, which are never visible.
+    hints: std.AutoHashMapUnmanaged(*ui.Widget, *c.WMView) = .empty,
+    hint: ?*c.WMView = null,
+    last_press: struct { time: c.Time = 0, x: i32 = 0, y: i32 = 0, clicks: u32 = 0 } = .{},
+
+    const events = c.ButtonPressMask | c.ButtonReleaseMask | c.PointerMotionMask | c.LeaveWindowMask;
+
+    fn init(host: *Host, parent: ?*anyopaque) error{OutOfMemory}!void {
+        const screen = c.WMWidgetScreen(parent).?;
+        const box = c.WMCreateBox(parent) orelse return error.OutOfMemory;
+        c.WMSetViewExpandsToParent(viewOf(box), 2, 2, 2, 2);
+        host.* = .{
+            .screen = screen,
+            .context = c.WMScreenRContext(screen),
+            .display = c.WMScreenDisplay(screen).?,
+            .box = box,
+            .panel = undefined,
+            .font = systemFont(screen, 0),
+        };
+        try host.panel.init(@intCast(c.WMWidgetWidth(box)), @intCast(c.WMWidgetHeight(box)));
+        host.panel.host = .{
+            .context = @ptrCast(host),
+            .ownSelection = ownSelection,
+            .requestSelection = requestSelection,
+            .openMenu = openMenu,
+            .updateMenu = updateMenu,
+            .closeMenu = closeMenu,
+        };
+    }
+
+    /// After all widgets are there.
+    fn finish(host: *Host) void {
+        // No field has the keys before a click
+        host.panel.focus = null;
+        c.WMRealizeWidget(host.box);
+        const image = host.panel.image;
+        host.window = host.createWindow(c.WMWidgetXID(host.box), .{ .x = 0, .y = 0, .w = image.width, .h = image.height }, false, events);
+        host.pixmap = host.upload(image);
+        _ = host.panel.takeDamage();
+        _ = c.XSetWindowBackgroundPixmap(host.display, host.window, host.pixmap);
+        _ = c.XMapWindow(host.display, host.window);
+        hosts.append(gpa, host) catch common.oom();
+    }
+
+    // For the contents
+
+    /// A frame. The result gives the places of what is inside.
+    pub fn addFrame(host: *Host, place: Rect, title: [*:0]const u8) error{OutOfMemory}!Group {
+        const text = if (title[0] == 0) "" else common.tr(title);
+        return .{ .host = host, .frame = try host.panel.addFrame(place, text, host.font) };
+    }
+
+    /// One of those that come with WPrefs.
+    pub fn loadImage(host: *Host, name: [*:0]const u8) ?*render.Image {
+        const path = c.LocateImage(name);
+        if (path == null) return null;
+        defer c.wfree(path);
+        const image = c.RLoadImage(host.context, path, 0);
+        if (image == null) common.warning(@src(), common.tr("could not load icon file %s"), .{path});
+        return @ptrCast(image);
+    }
+
+    /// The font for text of this size, which stays open.
+    pub fn fontOfSize(host: *Host, size: c_int) *render.Font {
+        return systemFont(host.screen, size);
+    }
+
+    // Windows
+
+    fn createWindow(host: *Host, parent: c.Window, place: Rect, is_popup: bool, mask: c_long) c.Window {
+        var attributes: c.XSetWindowAttributes = undefined;
+        attributes.override_redirect = @intFromBool(is_popup);
+        attributes.event_mask = mask;
+        attributes.colormap = host.context.cmap;
+        attributes.background_pixel = host.context.black;
+        attributes.border_pixel = host.context.black;
+        return c.XCreateWindow(
+            host.display,
+            parent,
+            place.x,
+            place.y,
+            @intCast(place.w),
+            @intCast(place.h),
+            0,
+            host.context.depth,
+            c.InputOutput,
+            host.context.visual,
+            c.CWOverrideRedirect | c.CWEventMask | c.CWColormap | c.CWBackPixel | c.CWBorderPixel,
+            &attributes,
+        );
+    }
+
+    fn upload(host: *Host, image: *render.Image) c.Pixmap {
+        var pixmap: c.Pixmap = c.None;
+        if (c.RConvertImage(host.context, @ptrCast(image), &pixmap) == 0) common.oom();
+        return pixmap;
+    }
+
+    /// Shows what has changed.
+    fn update(host: *Host) void {
+        const part = host.panel.takeDamage() orelse return;
+        const image = host.panel.image;
+        const r = part.intersect(.{ .x = 0, .y = 0, .w = image.width, .h = image.height });
+        if (r.isEmpty() or host.window == c.None) return;
+        const w: c_uint = @intCast(r.w);
+        const h: c_uint = @intCast(r.h);
+        const copy = c.RGetSubImage(@ptrCast(image), r.x, r.y, w, h) orelse common.oom();
+        defer c.RReleaseImage(copy);
+        const pixmap = host.upload(@ptrCast(copy));
+        defer _ = c.XFreePixmap(host.display, pixmap);
+        _ = c.XCopyArea(host.display, pixmap, host.pixmap, host.context.copy_gc, 0, 0, w, h, r.x, r.y);
+        // Setting it again makes the server notice that it is different
+        _ = c.XSetWindowBackgroundPixmap(host.display, host.window, host.pixmap);
+        _ = c.XClearArea(host.display, host.window, r.x, r.y, w, h, c.False);
+    }
+
+    const Cursor = enum { normal, text, hidden };
+
+    fn setCursor(host: *Host, cursor: Cursor) void {
+        if (host.cursor == cursor) return;
+        host.cursor = cursor;
+        const shape = switch (cursor) {
+            .normal => {
+                _ = c.XUndefineCursor(host.display, host.window);
+                return;
+            },
+            .text => c.XCreateFontCursor(host.display, c.XC_xterm),
+            .hidden => blk: {
+                const empty = c.XCreateBitmapFromData(host.display, host.window, &[_]u8{0}, 1, 1);
+                defer _ = c.XFreePixmap(host.display, empty);
+                var color = std.mem.zeroes(c.XColor);
+                break :blk c.XCreatePixmapCursor(host.display, empty, empty, &color, &color, 0, 0);
+            },
+        };
+        _ = c.XDefineCursor(host.display, host.window, shape);
+        // The window keeps it
+        _ = c.XFreeCursor(host.display, shape);
+    }
+
+    // Events
+
+    fn handle(host: *Host, event: ui.Event) void {
+        host.panel.handle(event) catch common.oom();
+        host.update();
+        host.setTick(host.panel.delay());
+        if (has_keys and host.blink_timer == null) host.startBlinking();
+    }
+
+    fn setTick(host: *Host, delay: ?c_int) void {
+        // Not from the beginning whenever the mouse moves
+        if (delay != null and host.tick_timer != null) return;
+        if (host.tick_timer != null) c.WMDeleteTimerHandler(host.tick_timer);
+        host.tick_timer = if (delay) |time| c.WMAddTimerHandler(time, tick, host) else null;
+    }
+
+    fn tick(data: ?*anyopaque) callconv(.c) void {
+        const host: *Host = @ptrCast(@alignCast(data));
+        host.tick_timer = null;
+        host.handle(.tick);
+    }
+
+    /// How many there were at the same place without a pause.
+    fn countClicks(host: *Host, event: *const c.XButtonEvent) u32 {
+        const last = host.last_press;
+        const soon = event.time -% last.time <= @as(c.Time, @intCast(c.WINGsConfiguration.doubleClickDelay));
+        const near = @abs(event.x - last.x) < 4 and @abs(event.y - last.y) < 4;
+        const clicks = if (soon and near) last.clicks + 1 else 1;
+        host.last_press = .{ .time = event.time, .x = event.x, .y = event.y, .clicks = clicks };
+        return clicks;
+    }
+
+    fn handlePress(host: *Host, event: *const c.XButtonEvent) void {
+        host.setHint(null);
+        switch (event.button) {
+            c.Button1 => host.handle(.{ .press = .{ .x = event.x, .y = event.y, .clicks = host.countClicks(event) } }),
+            c.Button2 => host.handle(.{ .middle = .{ .x = event.x, .y = event.y } }),
+            c.Button4, c.Button5 => host.handle(.{ .wheel = .{
+                .x = event.x,
+                .y = event.y,
+                .up = event.button == c.Button4,
+                .step = if (event.state & c.ControlMask != 0) .page else if (event.state & c.ShiftMask != 0) .line else .some,
+            } }),
+            else => {},
+        }
+    }
+
+    fn handleMotion(host: *Host, event: *const c.XMotionEvent) void {
+        const point: ui.Event.Point = .{ .x = event.x, .y = event.y, .clicks = host.last_press.clicks };
+        host.setCursor(switch (host.panel.pointerAt(point)) {
+            .normal => .normal,
+            .text => .text,
+        });
+        if (host.panel.held == null) host.setHint(host.panel.hintAt(point));
+        host.handle(.{ .motion = point });
+    }
+
+    fn handleKey(host: *Host, event: *c.XKeyEvent) void {
+        if (host.input == null) host.input = .init(host.display, c.WMWidgetXID(c.GetWindow()));
+        var buffer: [64]u8 = undefined;
+        const key = host.input.?.lookup(event, &buffer);
+        defer inputmethod.Context.free(key.text, &buffer);
+        if (host.panel.focus != null and host.cursor == .text) host.setCursor(.hidden);
+        if (host.blink_timer != null) host.startBlinking();
+        host.handle(.{ .key = key });
+    }
+
+    fn handleFocus(host: *Host, focus: bool) void {
+        if (host.input) |input| input.setFocus(focus);
+        if (!focus) host.stopBlinking();
+        host.handle(.{ .focus = focus });
+    }
+
+    /// It is visible at first.
+    fn startBlinking(host: *Host) void {
+        host.stopBlinking();
+        if (host.panel.focus != null) host.blink_timer = c.WMAddTimerHandler(ui.Panel.blink_on_ms, blink, host);
+    }
+
+    fn stopBlinking(host: *Host) void {
+        if (host.blink_timer != null) c.WMDeleteTimerHandler(host.blink_timer);
+        host.blink_timer = null;
+    }
+
+    fn blink(data: ?*anyopaque) callconv(.c) void {
+        const host: *Host = @ptrCast(@alignCast(data));
+        host.blink_timer = c.WMAddTimerHandler(host.panel.blink(), blink, host);
+        host.update();
+    }
+
+    fn setHint(host: *Host, wanted: ?*ui.Widget) void {
+        const view = if (wanted) |widget| host.viewForHint(widget) else null;
+        if (host.hint == view) return;
+        if (host.hint) |old| c.W_BalloonHandleLeaveView(old);
+        host.hint = view;
+        if (view) |new| c.W_BalloonHandleEnterView(new);
+    }
+
+    fn viewForHint(host: *Host, widget: *ui.Widget) *c.WMView {
+        const entry = host.hints.getOrPut(gpa, widget) catch common.oom();
+        if (!entry.found_existing) {
+            const frame = c.WMCreateFrame(host.box) orelse common.oom();
+            const place = widget.place;
+            c.WMMoveWidget(frame, place.x, place.y);
+            c.WMResizeWidget(frame, @intCast(place.w), @intCast(place.h));
+            c.WMRealizeWidget(frame);
+            const view = viewOf(frame);
+            const text = gpa.dupeSentinel(u8, widget.hint, 0) catch common.oom();
+            defer gpa.free(text);
+            c.WMSetBalloonTextForView(text, view);
+            entry.value_ptr.* = view;
+        }
+        return entry.value_ptr.*;
+    }
+
+    // The list of a pop-up button. The section keeps getting the events of the mouse, because the
+    // button was pressed in its window.
+
+    fn openMenu(context: *anyopaque, image: *render.Image, wanted: Rect) Rect {
+        const host: *Host = @ptrCast(@alignCast(context));
+        const root = c.XRootWindow(host.display, host.context.screen_number);
+        var x: c_int = 0;
+        var y: c_int = 0;
+        var child: c.Window = c.None;
+        _ = c.XTranslateCoordinates(host.display, host.window, root, 0, 0, &x, &y, &child);
+        var place = wanted;
+        // All of it has to be visible
+        const space = c.XDisplayHeight(host.display, host.context.screen_number) - wanted.h;
+        place.y = @max(0, @min(y + wanted.y, space)) - y;
+        host.menu = host.createWindow(root, .{ .x = x + place.x, .y = y + place.y, .w = place.w, .h = place.h }, true, 0);
+        host.showMenu(image);
+        _ = c.XMapRaised(host.display, host.menu);
+        return place;
+    }
+
+    /// The server keeps the picture as long as the window shows it.
+    fn showMenu(host: *Host, image: *render.Image) void {
+        const pixmap = host.upload(image);
+        _ = c.XSetWindowBackgroundPixmap(host.display, host.menu, pixmap);
+        _ = c.XFreePixmap(host.display, pixmap);
+        _ = c.XClearWindow(host.display, host.menu);
+    }
+
+    fn updateMenu(context: *anyopaque, image: *render.Image, _: Rect) void {
+        const host: *Host = @ptrCast(@alignCast(context));
+        host.showMenu(image);
+    }
+
+    fn closeMenu(context: *anyopaque) void {
+        const host: *Host = @ptrCast(@alignCast(context));
+        _ = c.XDestroyWindow(host.display, host.menu);
+        host.menu = c.None;
+    }
+
+    // The selection
+
+    fn ownSelection(context: *anyopaque) void {
+        const host: *Host = @ptrCast(@alignCast(context));
+        selection.own(host.display, host.window);
+    }
+
+    fn requestSelection(context: *anyopaque) void {
+        const host: *Host = @ptrCast(@alignCast(context));
+        selection.request(host.display, host.window);
+    }
+};
+
+/// What is inside of a frame.
+pub const Group = struct {
+    host: *Host,
+    frame: *ui.Widget,
+
+    /// The place is relative to the frame.
+    pub fn at(group: Group, x: i32, y: i32, w: i32, h: i32) Rect {
+        return .{ .x = group.frame.place.x + x, .y = group.frame.place.y + y, .w = w, .h = h };
+    }
+
+    pub fn addSwitch(group: Group, place: Rect, text: [*:0]const u8) error{OutOfMemory}!*ui.Widget {
+        return group.host.panel.addButton(place, .{ .kind = .@"switch", .text = common.tr(text), .font = group.host.font }, null);
+    }
+
+    pub fn addRadio(group: Group, place: Rect, number: usize, text: [*:0]const u8) error{OutOfMemory}!*ui.Widget {
+        return group.host.panel.addButton(place, .{ .kind = .radio, .group = number, .text = common.tr(text), .font = group.host.font }, null);
+    }
+
+    /// One of several pictures of which one is selected.
+    pub fn addPicture(group: Group, place: Rect, number: usize, images: ui.Button.Images, action: ?ui.Action) error{OutOfMemory}!*ui.Widget {
+        return group.host.panel.addButton(place, .{ .kind = .radio, .group = number, .text = "", .font = group.host.font, .images = images }, action);
+    }
+
+    pub fn addImage(group: Group, place: Rect, name: [*:0]const u8) error{OutOfMemory}!void {
+        _ = try group.host.panel.addLabel(place, .{ .font = group.host.font, .image = group.host.loadImage(name) });
+    }
+};
+
+fn viewOf(widget: *anyopaque) *c.WMView {
+    const any: *c.W_WidgetType = @ptrCast(@alignCast(widget));
+    return any.view.?;
+}
+
+var opened: std.StringHashMapUnmanaged(*render.Font) = .empty;
+
+/// The one of WINGs. Size 0 is the usual one.
+fn systemFont(screen: *c.WMScreen, size: c_int) *render.Font {
+    const font = c.WMSystemFontOfSize(screen, size) orelse c.WMDefaultSystemFont(screen).?;
+    defer c.WMReleaseFont(font);
+    const name = std.mem.span(@as([*:0]const u8, c.WMGetFontName(font)));
+    if (opened.get(name)) |old| return old;
+    const display = c.WMScreenDisplay(screen).?;
+    if (opened.count() == 0) render.setFontSettings(fontsettings.read(display, c.XDefaultScreen(display)));
+    const suffix = if (c.WMIsAntialiasingEnabled(screen) != 0 or std.mem.find(u8, name, ":antialias=") != null) "" else ":antialias=false";
+    const complete = std.fmt.allocPrintSentinel(gpa, "{s}{s}", .{ name, suffix }, 0) catch common.oom();
+    defer gpa.free(complete);
+    const new = render.Font.open(complete) catch render.Font.open("sans serif:pixelsize=12") catch {
+        common.warning(@src(), common.tr("could not load font: %s."), .{complete.ptr});
+        c.exit(1);
+    };
+    opened.put(gpa, gpa.dupe(u8, name) catch common.oom(), new) catch common.oom();
+    return new;
+}
+
+/// Whether the event was for a section of this kind, and not for WINGs.
+export fn HandleSectionEvent(event: *c.XEvent) c.Bool {
+    switch (event.type) {
+        c.ButtonPress, c.ButtonRelease => selection.last_time = event.xbutton.time,
+        c.KeyPress => {
+            selection.last_time = event.xkey.time;
+            const host = current orelse return c.False;
+            if (!isInside(host.display, event.xkey.window)) return c.False;
+            if (c.XFilterEvent(event, c.None) == 0) host.handleKey(&event.xkey);
+            return c.True;
+        },
+        c.FocusIn, c.FocusOut => {
+            const change = event.xfocus;
+            if (change.window != c.WMWidgetXID(c.GetWindow())) return c.False;
+            // The keys may move between the windows inside
+            if (change.detail == c.NotifyInferior or change.detail == c.NotifyPointer) return c.False;
+            has_keys = event.type == c.FocusIn;
+            if (current) |host| host.handleFocus(has_keys);
+            return c.False;
+        },
+        else => {},
+    }
+    const host = for (hosts.items) |host| {
+        if (host.window == event.xany.window) break host;
+    } else return c.False;
+    switch (event.type) {
+        c.ButtonPress => host.handlePress(&event.xbutton),
+        c.ButtonRelease => if (event.xbutton.button == c.Button1)
+            host.handle(.{ .release = .{ .x = event.xbutton.x, .y = event.xbutton.y } }),
+        c.MotionNotify => host.handleMotion(&event.xmotion),
+        c.LeaveNotify => host.setHint(null),
+        c.SelectionNotify => {
+            var buffer: selection.Buffer = undefined;
+            if (selection.receive(&event.xselection, &buffer)) |text| host.handle(.{ .paste = text });
+        },
+        c.SelectionRequest => selection.send(&event.xselectionrequest, host.panel.selectedText()),
+        c.SelectionClear => host.handle(.selection_lost),
+        else => {},
+    }
+    return c.True;
+}
+
+/// Text fields of WINGs take the keys to their own windows.
+fn isInside(display: *c.Display, window: c.Window) bool {
+    const view = c.W_GetViewForXWindow(display, window) orelse return false;
+    return c.WMViewXID(c.W_TopLevelOfView(view)) == c.WMWidgetXID(c.GetWindow());
+}

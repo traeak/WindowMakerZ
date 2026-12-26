@@ -174,6 +174,7 @@ int main(int argc, char **argv)
 			}
 		}
 
-		WMHandleEvent(&event);
+		if (!HandleSectionEvent(&event))
+			WMHandleEvent(&event);
 	}
 }

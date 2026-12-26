@@ -139,6 +139,12 @@ DoubleTest *CreateDoubleTest(WMWidget *parent, const char *text);
 void AddDeadChildHandler(pid_t pid, void (*handler)(void*), void *data);
 
 
+/* ---[ host.zig ] ------------------------------------------------------- */
+
+/* True if the event was for a section that is not made of WINGs widgets */
+Bool HandleSectionEvent(XEvent *event);
+
+
 /* ---[ xmodifier.c ] ---------------------------------------------------- */
 int ModifierFromKey(Display * dpy, const char *key);
 
