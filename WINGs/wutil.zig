@@ -18,6 +18,5 @@ comptime {
     _ = @import("paths.zig");
     _ = @import("proplist.zig");
     _ = @import("strings.zig");
-    _ = @import("tree.zig");
     _ = @import("userdefaults.zig");
 }

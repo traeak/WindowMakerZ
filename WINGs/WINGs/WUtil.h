@@ -102,7 +102,6 @@ enum {
 typedef struct W_Array WMArray;
 typedef struct W_Bag WMBag;
 typedef struct W_Data WMData;
-typedef struct W_TreeNode WMTreeNode;
 typedef struct W_HashTable WMHashTable;
 typedef struct W_UserDefaults WMUserDefaults;
 typedef struct W_Notification WMNotification;
@@ -118,8 +117,6 @@ typedef void WMCallback(void *data);
 
 
 typedef int WMCompareDataProc(const void *item1, const void *item2);
-typedef void WMTreeWalkProc(WMTreeNode *aNode, void *data);
-
 typedef void WMFreeDataProc(void *data);
 
 /* Used by WMArray for matching data */
@@ -480,29 +477,6 @@ unsigned WMGetDataLength(WMData *aData);
 void WMSetDataFormat(WMData *aData, unsigned format);
 
 unsigned WMGetDataFormat(WMData *aData);
-
-/* ---[ WINGs/tree.zig ]-------------------------------------------------- */
-
-WMTreeNode* WMCreateTreeNode(void *data);
-
-/* Both add it as the last one and return its node */
-WMTreeNode* WMAddItemToTree(WMTreeNode *parent, void *item);
-
-WMTreeNode* WMAddNodeToTree(WMTreeNode *parent, WMTreeNode *aNode);
-
-void* WMGetDataForTreeNode(WMTreeNode *aNode);
-
-int WMGetTreeNodeDepth(WMTreeNode *aNode);
-
-/* Sort all tree recursively starting from the passed node */
-void WMSortTree(WMTreeNode *aNode, WMCompareDataProc *comparer);
-
-/* Returns the first node where node's data matches cdata by 'match' and node is
- * at most `limit' depths down from `aTree'. */
-WMTreeNode *WMFindInTreeWithDepthLimit(WMTreeNode * aTree, WMMatchDataProc * match, void *cdata, int limit);
-
-/* Walk every node of aNode with `walk' */
-void WMTreeWalk(WMTreeNode *aNode, WMTreeWalkProc * walk, void *data, Bool DepthFirst);
 
 /* ---[ WINGs/notification.zig ]------------------------------------------ */
 
