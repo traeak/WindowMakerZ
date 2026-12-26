@@ -3313,7 +3313,8 @@ static int setSwPOptions(WScreen * scr, WDefaultEntry * entry, void *tdata, void
 
 	switch (WMGetPropListItemCount(array)) {
 	case 4:
-		if (!WMIsPLString(WMGetFromPLArray(array, 1))) {
+		if (!WMIsPLString(WMGetFromPLArray(array, 1)) ||
+		    !WMIsPLString(WMGetFromPLArray(array, 2)) || !WMIsPLString(WMGetFromPLArray(array, 3))) {
 			wwarning(_("Invalid arguments for option \"%s\""), entry->key);
 			break;
 		} else
