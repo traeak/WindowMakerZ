@@ -1087,7 +1087,7 @@ Atom xdnd_drag (DndClass * dnd, Window from, Atom action, Atom * typelist)
                     dnd->rectangle.width = dnd->rectangle.height = 0;
                     dnd->dropper_window = over_window;
 /* we want an additional motion event in case the pointer enters and then stops */
-                    XSendEvent (dnd->display, from, 0, ButtonMotionMask, &xevent_temp);
+                    XSendEvent (dnd->display, from, 0, PointerMotionMask, &xevent_temp);
                     XSync (dnd->display, 0);
                 }
 #if XDND_VERSION >= 3
