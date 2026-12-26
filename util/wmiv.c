@@ -88,8 +88,8 @@ int max_width = 0;
 int max_height = 0;
 
 /* Archive support */
-static char *temp_dir = NULL;
-static Bool is_archive = False;
+static char **temp_dirs = NULL;
+static int temp_dir_count = 0;
 
 Bool fullscreen_flag = False;
 Bool focus = True;
@@ -336,18 +336,20 @@ static int remove_temp_file(const char *fpath, const struct stat *sb, int typefl
 }
 
 /*
-	Remove the temporary directory and its contents
+	Remove the temporary directories and their contents
 */
 static void cleanup_temp_dir(void)
 {
-	if (temp_dir) {
+	while (temp_dir_count > 0) {
+		char *temp_dir = temp_dirs[--temp_dir_count];
+
 		if (WMIV_DEBUG)
 			fprintf(stderr, "Cleaning up temporary directory: %s\n", temp_dir);
 		nftw(temp_dir, remove_temp_file, 64, FTW_DEPTH | FTW_PHYS);
 		free(temp_dir);
-		temp_dir = NULL;
 	}
-	is_archive = False;
+	free(temp_dirs);
+	temp_dirs = NULL;
 }
 
 /*
@@ -557,6 +559,8 @@ static char *extract_archive(const char *filename)
 {
 #ifdef HAVE_LIBARCHIVE
 	char *temp_template = NULL;
+	char *temp_dir;
+	char **dirs;
 	int result;
 
 	/* Create temporary directory template */
@@ -573,6 +577,16 @@ static char *extract_archive(const char *filename)
 		return NULL;
 	}
 
+	dirs = realloc(temp_dirs, (temp_dir_count + 1) * sizeof(*dirs));
+	if (!dirs) {
+		fprintf(stderr, "Error: failed to allocate memory\n");
+		rmdir(temp_dir);
+		free(temp_dir);
+		return NULL;
+	}
+	temp_dirs = dirs;
+	temp_dirs[temp_dir_count++] = temp_dir;
+
 	if (WMIV_DEBUG)
 		fprintf(stderr, "Created temporary directory: %s\n", temp_dir);
 
@@ -581,14 +595,11 @@ static char *extract_archive(const char *filename)
 		result = extract_archive_libarchive(filename, temp_dir);
 	} else {
 		fprintf(stderr, "Error: unknown archive type\n");
-		cleanup_temp_dir();
 		return NULL;
 	}
 
-	if (result != 0) {
-		cleanup_temp_dir();
+	if (result != 0)
 		return NULL;
-	}
 
 	/* Check if extraction resulted in nested directories - find the one with actual images */
 	char *image_dir = find_image_directory(temp_dir);
@@ -598,14 +609,12 @@ static char *extract_archive(const char *filename)
 
 		char *result_dir = strdup(image_dir);
 		free(image_dir);
-		is_archive = True;
 		return result_dir;
 	}
 
 	if (image_dir)
 		free(image_dir);
 
-	is_archive = True;
 	return strdup(temp_dir);
 #else
 	(void) filename;
