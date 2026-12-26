@@ -646,7 +646,6 @@ static void storeCommandInScript(const char *cmd, const char *line)
 {
 	char *path;
 	FILE *f;
-	char buffer[128];
 	mode_t permissions;
 
 	/* Calculate permission to be Executable but taking into account user's umask */
@@ -665,12 +664,15 @@ static void storeCommandInScript(const char *cmd, const char *line)
 		}
 		fprintf(f, "#!/bin/sh\n");
 		fputs(line, f);
-		fputs("\n", f);
 	} else {
 		int len = strlen(cmd);
 		int ok = 0;
+		int failed;
 		char *tmppath;
 		FILE *fo;
+		char *entry = NULL;
+		size_t size = 0;
+		ssize_t length;
 
 		tmppath = wstrconcat(wuserconfigpath(), "/autostart.tmp");
 		fo = fopen(tmppath, "wb");
@@ -680,35 +682,32 @@ static void storeCommandInScript(const char *cmd, const char *line)
 			goto end;
 		}
 
-		while (!feof(f)) {
-			if (!fgets(buffer, 127, f)) {
-				break;
-			}
-			if (buffer[0] == '\n') {
-				/* don't write empty lines, else the file will grow
-				 * indefinitely (one '\n' added at end of file on each save).
-				 */
-				continue;
-			}
-			if (strncmp(buffer, cmd, len) == 0) {
+		while ((length = getline(&entry, &size, f)) > 0) {
+			if (strncmp(entry, cmd, len) == 0) {
 				if (!ok) {
 					fputs(line, fo);
-					fputs("\n", fo);
 					ok = 1;
 				}
 			} else {
-				fputs(buffer, fo);
+				fwrite(entry, 1, length, fo);
+				/* the last line may be without one */
+				if (entry[length - 1] != '\n')
+					fputc('\n', fo);
 			}
 		}
-		if (!ok) {
+		free(entry);
+		if (!ok)
 			fputs(line, fo);
-			fputs("\n", fo);
-		}
+		fflush(fo);
 		fsync(fileno(fo));
-		fclose(fo);
+		failed = ferror(fo);
+		if (fclose(fo) != 0)
+			failed = 1;
 
-		if (rename(tmppath, path) != 0) {
+		/* keep the old one if the disk is full */
+		if (failed || rename(tmppath, path) != 0) {
 			werror(_("could not rename file %s to %s"), tmppath, path);
+			unlink(tmppath);
 		}
 		wfree(tmppath);
 	}
