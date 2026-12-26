@@ -1124,6 +1124,18 @@ int maximize_image(void)
 }
 
 /*
+	Ignore the sizes that the window had until now
+*/
+static void forget_old_sizes(void)
+{
+	XEvent event;
+
+	XSync(dpy, False);
+	while (XCheckTypedWindowEvent(dpy, win, ConfigureNotify, &event))
+		;
+}
+
+/*
 	Draw the window again
 */
 static void redraw(void)
@@ -2007,7 +2019,7 @@ int main(int argc, char **argv)
 	rescale_image();
 	XCopyArea(dpy, pix, win, ctx->copy_gc, 0, 0, img->width, img->height, 0, 0);
 	XResizeWindow(dpy, win, img->width, img->height);
-	XSync(dpy, True);
+	forget_old_sizes();
 
 	/* Main event loop */
 	while (!quit) {
@@ -2158,7 +2170,7 @@ int main(int argc, char **argv)
 					merge_with_background(img);
 					if (update_pixmap(img) == EXIT_SUCCESS) {
 						change_title(&title_property, (char *)current_link->data);
-						XSync(dpy, True);
+						forget_old_sizes();
 						rescale_image();
 						XResizeWindow(dpy, win, img->width, img->height);
 						XCopyArea(dpy, pix, win, ctx->copy_gc, 0, 0,
