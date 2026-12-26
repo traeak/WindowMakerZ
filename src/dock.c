@@ -1292,6 +1292,8 @@ WDock *wDockCreate(WScreen *scr, int type, const char *name)
 	if (type == WM_DRAWER) {
 		drawerAppendToChain(scr, dock);
 		dock->auto_collapse = 1;
+		/* Unlike a clip, it never disappears with its workspace */
+		dock->mapped = 1;
 	}
 
 	return dock;
