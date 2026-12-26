@@ -3527,7 +3527,7 @@ static int setDoubleClick(WScreen *scr, WDefaultEntry *entry, void *tdata, void 
 	(void) scr;
 
 	if (*value <= 0)
-		*(int *)foo = 1;
+		*value = *(int *)foo = 1;
 
 	W_setconf_doubleClickDelay(*value);
 
