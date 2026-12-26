@@ -202,14 +202,14 @@ int main(int argc, char **argv)
 					display_name = argv[++i];
 				} else {
 					fprintf(stderr, "%s: missing argument for '%s'\n", prog_name, argv[i]);
-					fprintf(stderr, "Try '%s --help' for more information.\n", prog_name);
+					fprintf(stderr, "Try '%s --help' for more information\n", prog_name);
 					exit(1);
 				}
 			} else if (strcmp(argv[i], "-cutbuffer") == 0 || strcmp(argv[i], "--cutbuffer") == 0) {
 				if (i < argc - 1) {
 					i++;
 					if (sscanf(argv[i], "%i", &buffer) != 1) {
-						fprintf(stderr, "%s: could not convert \"%s\" to int\n",
+						fprintf(stderr, "%s: could not convert '%s' to int\n",
 						        prog_name, argv[i]);
 						exit(1);
 					}
@@ -219,17 +219,17 @@ int main(int argc, char **argv)
 					}
 				} else {
 					fprintf(stderr, "%s: missing argument for '%s'\n", prog_name, argv[i]);
-					fprintf(stderr, "Try '%s --help' for more information.\n", prog_name);
+					fprintf(stderr, "Try '%s --help' for more information\n", prog_name);
 					exit(1);
 				}
 			} else {
 				fprintf(stderr, "%s: invalid argument '%s'\n", prog_name, argv[i]);
-				fprintf(stderr, "Try '%s --help' for more information.\n", prog_name);
+				fprintf(stderr, "Try '%s --help' for more information\n", prog_name);
 				exit(1);
 			}
 		} else {
 			fprintf(stderr, "%s: invalid argument '%s'\n", prog_name, argv[i]);
-			fprintf(stderr, "Try '%s --help' for more information.\n", prog_name);
+			fprintf(stderr, "Try '%s --help' for more information\n", prog_name);
 			exit(1);
 		}
 	}
