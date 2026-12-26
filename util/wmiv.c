@@ -37,12 +37,10 @@
 #include <math.h>
 #include <ftw.h>
 #include <libgen.h>
+#include <poll.h>
+#include <time.h>
 #include "config.h"
 #include "xdnd.h"
-
-#ifdef HAVE_PTHREAD
-#include <pthread.h>
-#endif
 
 #ifdef HAVE_LIBARCHIVE
 #include <archive.h>
@@ -96,11 +94,10 @@ Bool focus = True;
 Bool back_from_fullscreen = False;
 Bool ignore_unknown_file_format = False;
 
-#ifdef HAVE_PTHREAD
 Bool slideshow_flag = False;
 int slideshow_delay = 5;
-pthread_t tid = 0;
-#endif
+/* When the next image is due */
+static long long slideshow_time;
 XTextProperty title_property;
 XTextProperty icon_property;
 unsigned current_index = 1;
@@ -1574,42 +1571,50 @@ next_image:
 	return EXIT_FAILURE;
 }
 
-#ifdef HAVE_PTHREAD
+
 /*
-	Send an X event to display the next image at every delay set to slideshow_delay
+	Milliseconds since some time in the past
 */
-void *slideshow(void *arg)
+static long long milliseconds(void)
 {
-	(void) arg;
+	struct timespec now;
 
-	XKeyEvent event;
-	event.display = dpy;
-	event.window = win;
-	event.root = DefaultRootWindow(dpy);
-	event.subwindow = None;
-	event.time = CurrentTime;
-	event.x = 1;
-	event.y = 1;
-	event.x_root = 1;
-	event.y_root = 1;
-	event.same_screen = True;
-	event.keycode = XKeysymToKeycode(dpy, XK_Right);
-	event.state = 0;
-	event.type = KeyPress;
-
-	while (slideshow_flag) {
-		int r;
-		r = XSendEvent(event.display, event.window, True, KeyPressMask, (XEvent *)&event);
-		if (!r)
-			fprintf(stderr, "Error: can't send event\n");
-		XFlush(dpy);
-		/* default sleep time between moving to next image */
-		sleep(slideshow_delay);
-	}
-	tid = 0;
-	return arg;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	return now.tv_sec * 1000LL + now.tv_nsec / 1000000;
 }
-#endif
+
+/*
+	Show the next image of the slideshow
+*/
+static void continue_slideshow(void)
+{
+	if (change_image(NEXT) != EXIT_SUCCESS)
+		slideshow_flag = False;
+	slideshow_time = milliseconds() + slideshow_delay * 1000;
+}
+
+/*
+	Wait for an event, and go on with the slideshow until there is one
+*/
+static void next_event(XEvent *event)
+{
+	while (!XPending(dpy)) {
+		struct pollfd connection = { .fd = ConnectionNumber(dpy), .events = POLLIN };
+		int left = -1;
+
+		if (slideshow_flag) {
+			long long now = milliseconds();
+
+			if (now >= slideshow_time) {
+				continue_slideshow();
+				continue;
+			}
+			left = slideshow_time - now;
+		}
+		poll(&connection, 1, left);
+	}
+	XNextEvent(dpy, event);
+}
 
 /*
 	List and sort by name all files from a given directory
@@ -1849,9 +1854,7 @@ int main(int argc, char **argv)
 			"  [▴]            first image\n"
 			"  [▾]            last image\n"
 			"  [Ctrl+C]       copy image to clipboard\n"
-#ifdef HAVE_PTHREAD
 			"  [D]            start slideshow\n"
-#endif
 			"  [Esc]          actual size\n"
 			"  [F]            toggle full-screen mode\n"
 			"  [L]            rotate image on the left\n"
@@ -2023,7 +2026,7 @@ int main(int argc, char **argv)
 
 	/* Main event loop */
 	while (!quit) {
-		XNextEvent(dpy, &e);
+		next_event(&e);
 		if (e.type == ClientMessage) {
 			unsigned char *dropBuffer;
 			Atom typelist[] = {
@@ -2240,10 +2243,10 @@ int main(int argc, char **argv)
 		}
 		if (e.type == KeyPress) {
 			keysym = W_KeycodeToKeysym(dpy, e.xkey.keycode, e.xkey.state & ShiftMask?1:0);
-#ifdef HAVE_PTHREAD
+			Bool slideshow_was_running = slideshow_flag;
+
 			if (keysym != XK_Right)
 				slideshow_flag = False;
-#endif
 			/* Detect Ctrl+C: state contains ControlMask */
 			if ((e.xkey.state & ControlMask) && (keysym == XK_c || keysym == XK_C)) {
 				copy_current_image_to_clipboard();
@@ -2269,19 +2272,17 @@ int main(int argc, char **argv)
 				change_image(PREV);
 				}
 				break;
-#ifdef HAVE_PTHREAD
 			case XK_F5:
 			case XK_d:
-				if (!tid) {
-					if (current_link && !slideshow_flag) {
-						slideshow_flag = True;
-						pthread_create(&tid, NULL, &slideshow, NULL);
-					} else {
-						fprintf(stderr, "Error: can't start slideshow\n");
-					}
+				if (slideshow_was_running)
+					break;
+				if (current_link) {
+					slideshow_flag = True;
+					continue_slideshow();
+				} else {
+					fprintf(stderr, "Error: can't start slideshow\n");
 				}
 				break;
-#endif
 			case XK_q:
 				quit = 1;
 				break;
