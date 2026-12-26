@@ -4644,6 +4644,33 @@ static void drawerConsolidateIcons(WDock *drawer)
 
 
 
+/* The saved state may have gaps, because an icon that had no command was left out, or two
+ * icons at the same place. All code that moves icons expects them to be numbered. */
+static void drawerNumberIcons(WDock *drawer)
+{
+	WAppIcon *sorted[drawer->icon_count];
+	WAppIcon *ai;
+	int i, j, n = 0;
+
+	for (i = 1; i < drawer->max_icons; i++) {
+		ai = drawer->icon_array[i];
+		if (ai == NULL)
+			continue;
+		for (j = n++; j > 0 && abs(sorted[j - 1]->xindex) > abs(ai->xindex); j--)
+			sorted[j] = sorted[j - 1];
+		sorted[j] = ai;
+	}
+	for (i = 0; i < n; i++) {
+		ai = sorted[i];
+		ai->xindex = drawer->on_right_side ? -(i + 1) : i + 1;
+		ai->yindex = 0;
+		ai->x_pos = drawer->x_pos + ai->xindex * ICON_SIZE;
+		ai->y_pos = drawer->y_pos;
+		wCoreMove(ai->icon->core, ai->x_pos, ai->y_pos);
+	}
+}
+
+
 /* similar to wDockRestoreState, but a lot a specific stuff too... */
 static WDock * drawerRestoreState(WScreen *scr, WMPropList *drawer_state)
 {
@@ -4787,6 +4814,7 @@ static WDock * drawerRestoreState(WScreen *scr, WMPropList *drawer_state)
 			drawer->icon_count++;
 		}
 	}
+	drawerNumberIcons(drawer);
 
 finish:
 	WMReleasePropList(drawer_state);
