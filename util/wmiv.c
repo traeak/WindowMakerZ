@@ -1742,6 +1742,8 @@ static void init_dnd_send(void) {
 		xdnd_init(&send_dnd, dpy);
 
 		send_dnd.widget_get_data = widget_get_data_callback;
+		/* Otherwise it stays in the last window that wants files */
+		send_dnd.options = XDND_OPTION_NO_HYSTERESIS;
 		dnd_initialized = True;
 		xdnd_set_dnd_aware(&send_dnd, win, typelist);
 	}

@@ -1212,6 +1212,8 @@ Atom xdnd_drag (DndClass * dnd, Window from, Atom action, Atom * typelist)
         if (!dnd->internal_drag)
             result = dnd->supported_action;
     } else {
+        if (dnd->stage == XDND_DRAG_STAGE_ENTERED && !dnd->internal_drag)
+            xdnd_send_leave (dnd, last_dropper_toplevel, from);
         dnd_debug1 ("not ready_to_drop - ungrabbing pointer");
     }
     XUngrabPointer (dnd->display, CurrentTime);
