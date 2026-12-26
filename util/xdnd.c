@@ -1269,6 +1269,13 @@ int xdnd_handle_drop_events (DndClass * dnd, XEvent * xevent)
             xdnd_reset (dnd);
             dnd->stage = XDND_DROP_STAGE_IDLE;
             result = 1;
+        } else if (xevent->xselection.property == None && xevent->xselection.selection == dnd->XdndSelection
+                   && dnd->stage == XDND_DROP_STAGE_CONVERTING) {
+            dnd_debug1 ("  refused");
+            xdnd_send_finished (dnd, dnd->dragger_window, dnd->dropper_toplevel, 1);
+            xdnd_xfree (dnd->dragger_typelist);
+            xdnd_reset (dnd);
+            result = 1;
         } else {
             dnd_debug1 ("  property is not Xdnd_NON_PROTOCOL_ATOM - ignoring");
         }
@@ -1555,17 +1562,18 @@ Atom xdnd_get_drop (Display * display, XEvent * xevent, Atom * typelist, Atom * 
     Atom action = 0;
     static int initialised = 0;
     static DndClass dnd;
+/* lives as long as something is dragged over the window */
+    static struct xdnd_get_drop_info i;
     if (!initialised) {
         xdnd_init (&dnd, display);
         initialised = 1;
     }
-    if (xevent->type != ClientMessage || xevent->xclient.message_type != dnd.XdndEnter) {
+    if (xevent->type != ClientMessage && xevent->type != SelectionNotify) {
         return 0;
     } else {
-        struct xdnd_get_drop_info i;
-
 /* setup user structure */
-        memset (&i, 0, sizeof (i));
+        if (xevent->type == ClientMessage && xevent->xclient.message_type == dnd.XdndEnter)
+            memset (&i, 0, sizeof (i));
         i.actionlist = actionlist;
         i.typelist = typelist;
         dnd.user_hook1 = &i;
@@ -1574,22 +1582,17 @@ Atom xdnd_get_drop (Display * display, XEvent * xevent, Atom * typelist, Atom * 
         dnd.widget_insert_drop = widget_insert_drop;
         dnd.widget_apply_position = widget_apply_position;
 
-/* main loop */
-        for (;;) {
-            xdnd_handle_drop_events (&dnd, xevent);
-            if (dnd.stage == XDND_DROP_STAGE_IDLE)
-                break;
-            XNextEvent (dnd.display, xevent);
-        }
+        xdnd_handle_drop_events (&dnd, xevent);
 
 /* return results */
-        if (i.drop_data) {
+        if (dnd.stage == XDND_DROP_STAGE_IDLE && i.drop_data) {
             *length = i.drop_data_length;
             *data = i.drop_data;
             action = i.return_action;
             *type = i.return_type;
             *x = i.x;
             *y = i.y;
+            i.drop_data = 0;
         }
     }
     return action;

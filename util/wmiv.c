@@ -1989,7 +1989,7 @@ int main(int argc, char **argv)
 	/* Main event loop */
 	while (!quit) {
 		next_event(&e);
-		if (e.type == ClientMessage) {
+		if (e.type == ClientMessage || e.type == SelectionNotify) {
 			unsigned char *dropBuffer;
 			Atom typelist[] = {
 				XInternAtom(dpy, "text/uri-list", False),
@@ -2043,7 +2043,7 @@ int main(int argc, char **argv)
 					XClearArea(dpy, win, 0, 0, 0, 0, True);
 				}
 			}
-			if (e.xclient.data.l[0] == delWindow)
+			if (e.type == ClientMessage && e.xclient.data.l[0] == delWindow)
 				quit = 1;
 			continue;
 		}
