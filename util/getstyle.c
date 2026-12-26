@@ -379,11 +379,17 @@ int main(int argc, char **argv)
 		path = wmalloc(strlen(ThemePath) + 32);
 		strcpy(path, ThemePath);
 		strcat(path, "/style");
-		WMWritePropListToFile(style, path);
+		if (!WMWritePropListToFile(style, path)) {
+			fprintf(stderr, "%s: could not write \"%s\"\n", prog_name, path);
+			return 1;
+		}
 		wfree(path);
 	} else {
 		if (style_file) {
-			WMWritePropListToFile(style, style_file);
+			if (!WMWritePropListToFile(style, style_file)) {
+				fprintf(stderr, "%s: could not write \"%s\"\n", prog_name, style_file);
+				return 1;
+			}
 		} else {
 			puts(WMGetPropListDescription(style, True));
 		}

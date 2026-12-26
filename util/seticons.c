@@ -131,7 +131,10 @@ int main(int argc, char **argv)
 		}
 	}
 
-	WMWritePropListToFile(all_windows, path);
+	if (!WMWritePropListToFile(all_windows, path)) {
+		fprintf(stderr, "%s: could not write \"%s\"\n", prog_name, path);
+		return 1;
+	}
 
 	return 0;
 }

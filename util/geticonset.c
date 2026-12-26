@@ -120,7 +120,10 @@ int main(int argc, char **argv)
 	}
 
 	if (argc == 1) {
-		WMWritePropListToFile(iconset, argv[0]);
+		if (!WMWritePropListToFile(iconset, argv[0])) {
+			fprintf(stderr, "%s: could not write \"%s\"\n", prog_name, argv[0]);
+			return 1;
+		}
 	} else {
 		puts(WMGetPropListDescription(iconset, True));
 	}

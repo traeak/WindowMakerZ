@@ -160,7 +160,10 @@ int main(int argc, char **argv)
 		WMReleasePropList(key);
 	}
 
-	WMWritePropListToFile(style, file);
+	if (!WMWritePropListToFile(style, file)) {
+		fprintf(stderr, "%s: could not write \"%s\"\n", prog_name, file);
+		return 1;
+	}
 
 	return 0;
 }

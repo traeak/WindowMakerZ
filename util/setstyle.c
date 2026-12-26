@@ -514,7 +514,10 @@ int main(int argc, char **argv)
 
 	WMMergePLDictionaries(prop, style, True);
 
-	WMWritePropListToFile(prop, path);
+	if (!WMWritePropListToFile(prop, path)) {
+		fprintf(stderr, "%s: could not write \"%s\"\n", prog_name, path);
+		return 1;
+	}
 
 	dpy = XOpenDisplay("");
 	if (dpy) {
