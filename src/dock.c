@@ -1302,6 +1302,19 @@ WDock *wDockCreate(WScreen *scr, int type, const char *name)
 	return dock;
 }
 
+static void deleteTimers(WDock *dock)
+{
+	WMagicNumber *timers[] = { &dock->auto_expand_magic, &dock->auto_collapse_magic,
+				   &dock->auto_raise_magic, &dock->auto_lower_magic };
+	int i;
+
+	for (i = 0; i < 4; i++) {
+		if (*timers[i])
+			WMDeleteTimerHandler(*timers[i]);
+		*timers[i] = NULL;
+	}
+}
+
 void wDockDestroy(WDock *dock)
 {
 	int i;
@@ -1324,6 +1337,7 @@ void wDockDestroy(WDock *dock)
 	}
 	if (wPreferences.auto_arrange_icons)
 		wArrangeIcons(dock->screen_ptr, True);
+	deleteTimers(dock);
 	wfree(dock->icon_array);
 	if (dock->menu && dock->type != WM_CLIP)
 		wMenuDestroy(dock->menu, True);
@@ -4392,14 +4406,7 @@ static void drawerDestroy(WDock *drawer)
 		removeIcons(icons, drawer);
 	}
 
-	if (drawer->auto_collapse_magic) {
-		WMDeleteTimerHandler(drawer->auto_collapse_magic);
-		drawer->auto_collapse_magic = NULL;
-	}
-	if (drawer->auto_lower_magic) {
-		WMDeleteTimerHandler(drawer->auto_lower_magic);
-		drawer->auto_lower_magic = NULL;
-	}
+	deleteTimers(drawer);
 
 	wAppIconDestroy(drawer->icon_array[0]);
 	wfree(drawer->icon_array);
