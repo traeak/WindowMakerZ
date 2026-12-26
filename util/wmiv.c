@@ -2080,8 +2080,9 @@ int main(int argc, char **argv)
 			continue;
 		}
 		if (e.type == SelectionClear) {
-			/* we lost ownership */
-			handle_selection_clear();
+			/* we lost ownership. A drag has a selection too */
+			if (e.xselectionclear.selection == clipboard_atom)
+				handle_selection_clear();
 			continue;
 		}
 		if (e.type == PropertyNotify) {
