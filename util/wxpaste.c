@@ -185,10 +185,10 @@ int main(int argc, char **argv)
 	prog_name = argv[0];
 	for (i = 1; i < argc; i++) {
 		if (argv[i][0] == '-') {
-			if (argv[i][1] == 'h' || strcmp(argv[i], "--help") == 0) {
+			if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
 				print_help();
 				exit(0);
-			} else if (argv[i][1] == 'v' || strcmp(argv[i], "--version") == 0) {
+			} else if (strcmp(argv[i], "-v") == 0 || strcmp(argv[i], "--version") == 0) {
 				printf("%s (Window Maker %s)\n", prog_name, VERSION);
 				exit(0);
 			} else if (strcmp(argv[i], "-selection") == 0 || strcmp(argv[i], "--selection") == 0) {
@@ -201,8 +201,9 @@ int main(int argc, char **argv)
 				if (i < argc - 1) {
 					display_name = argv[++i];
 				} else {
-					print_help();
-					exit(0);
+					fprintf(stderr, "%s: missing argument for '%s'\n", prog_name, argv[i]);
+					fprintf(stderr, "Try '%s --help' for more information.\n", prog_name);
+					exit(1);
 				}
 			} else if (strcmp(argv[i], "-cutbuffer") == 0 || strcmp(argv[i], "--cutbuffer") == 0) {
 				if (i < argc - 1) {
@@ -217,10 +218,14 @@ int main(int argc, char **argv)
 						exit(1);
 					}
 				} else {
-					fprintf(stderr, "%s: invalid argument '%s'\n", prog_name, argv[i]);
+					fprintf(stderr, "%s: missing argument for '%s'\n", prog_name, argv[i]);
 					fprintf(stderr, "Try '%s --help' for more information.\n", prog_name);
 					exit(1);
 				}
+			} else {
+				fprintf(stderr, "%s: invalid argument '%s'\n", prog_name, argv[i]);
+				fprintf(stderr, "Try '%s --help' for more information.\n", prog_name);
+				exit(1);
 			}
 		} else {
 			fprintf(stderr, "%s: invalid argument '%s'\n", prog_name, argv[i]);
