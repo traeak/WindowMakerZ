@@ -555,6 +555,9 @@ WDefaultEntry optionList[] = {
 	    &wPreferences.menu_style, getEnum, setMenuStyle, NULL, NULL},
 	{"WidgetColor", "(solid, gray)", NULL,
 	    NULL, getTexture, setWidgetColor, NULL, NULL},
+	/* Used when the backgrounds are set */
+	{"SmoothWorkspaceBack", "NO", NULL,
+	    &wPreferences.smooth_workspace_back, getBool, NULL, NULL, NULL},
 	{"WorkspaceSpecificBack", "()", NULL,
 	    NULL, getWSSpecificBackground, setWorkspaceSpecificBack, NULL, NULL},
 	/* WorkspaceBack must come after WorkspaceSpecificBack or
@@ -562,8 +565,6 @@ WDefaultEntry optionList[] = {
 	 * specified and 2 copies of wmsetbg will be launched */
 	{"WorkspaceBack", "(solid, \"rgb:50/50/75\")", NULL,
 	    NULL, getWSBackground, setWorkspaceBack, NULL, NULL},
-	{"SmoothWorkspaceBack", "NO", NULL,
-	    NULL, getBool, NULL, NULL, NULL},
 	{"IconBack", "(dgradient, \"rgb:a6/a6/b6\", \"rgb:51/55/61\")", NULL,
 	    NULL, getTexture, setIconTile, NULL, NULL},
 	{"TitleJustify", "center", seJustifications,
