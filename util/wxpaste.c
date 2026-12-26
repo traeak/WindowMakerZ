@@ -79,7 +79,7 @@ static Time getTimestamp(Display * dpy, Window win)
 	return ev.xproperty.time;
 }
 
-static char *fetchSelection(Display *dpy, const char *selection)
+static char *fetchSelection(Display *dpy, const char *selection, int *length)
 {
 	Atom selatom = XInternAtom(dpy, selection, False);
 	Atom clipatom = XInternAtom(dpy, "CLIPBOARD", False);
@@ -104,8 +104,8 @@ static char *fetchSelection(Display *dpy, const char *selection)
 	timeout.tv_usec = 0;
 
 	/* wait for the convertion */
-	while (0) {
-		int res;
+	while (1) {
+		int res = 0;
 
 		if (XPending(dpy) == 0) {
 			FD_ZERO(&fdset);
@@ -119,7 +119,8 @@ static char *fetchSelection(Display *dpy, const char *selection)
 		if (res > 0 || XPending(dpy) > 0) {
 			XNextEvent(dpy, &ev);
 			if (ev.type == SelectionNotify && ev.xany.window == win) {
-				ok = 1;
+				/* the owner refuses with None */
+				ok = ev.xselection.property != None;
 				break;
 			}
 		}
@@ -137,8 +138,11 @@ static char *fetchSelection(Display *dpy, const char *selection)
 			return NULL;
 
 		if ((rtype != XA_STRING) || (bits != 8)) {
+			if (data)
+				XFree(data);
 			return NULL;
 		} else {
+			*length = len;
 			return (char *)data;
 		}
 	}
@@ -208,7 +212,7 @@ int main(int argc, char **argv)
 	}
 
 	if (selection_name) {
-		buf = fetchSelection(dpy, selection_name);
+		buf = fetchSelection(dpy, selection_name, &l);
 	} else {
 		buf = NULL;
 	}
