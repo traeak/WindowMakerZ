@@ -154,7 +154,7 @@ static int drawpoint(BufferData * data, unsigned long pixel, int x, int y)
 		data->rects[data->rectP].height = data->magfactor;
 		data->rectP++;
 
-		return 0;
+		return 1;
 	}
 	XSetForeground(dpy, gc, data->lastpixel);
 	XFillRectangles(dpy, data->d, gc, data->rects, data->rectP);
