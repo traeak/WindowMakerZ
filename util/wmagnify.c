@@ -406,6 +406,18 @@ static BufferData *newWindow(int magfactor)
 	return data;
 }
 
+static void tryHelp(const char *program)
+{
+	fprintf(stderr, "Try '%s --help' for more information\n", program);
+	exit(1);
+}
+
+static void missingArgument(const char *program, const char *option)
+{
+	fprintf(stderr, "%s: missing argument for '%s'\n", program, option);
+	tryHelp(program);
+}
+
 int main(int argc, char **argv)
 {
 	int i;
@@ -421,37 +433,35 @@ int main(int argc, char **argv)
 		if (strcmp(argv[i], "-display") == 0) {
 			i++;
 			if (i >= argc)
-				goto help;
+				missingArgument(argv[0], argv[i - 1]);
 			display = argv[i];
 		} else if (strcmp(argv[i], "-vdisplay") == 0) {
 			i++;
 			if (i >= argc)
-				goto help;
+				missingArgument(argv[0], argv[i - 1]);
 			vdisplay = argv[i];
 		} else if (strcmp(argv[i], "-m") == 0) {
 			i++;
 			if (i >= argc)
-				goto help;
+				missingArgument(argv[0], argv[i - 1]);
 			magfactor = atoi(argv[i]);
 			if (magfactor < 1 || magfactor > 32) {
-				printf("%s:invalid magnification factor ``%s''\n", argv[0], argv[i]);
+				fprintf(stderr, "%s: invalid magnification factor ``%s''\n", argv[0], argv[i]);
 				exit(1);
 			}
 		} else if (strcmp(argv[i], "-r") == 0) {
 			i++;
 			if (i >= argc)
-				goto help;
+				missingArgument(argv[0], argv[i - 1]);
 			refreshrate = atoi(argv[i]);
 			if (refreshrate < 1) {
-				printf("%s:invalid refresh rate ``%s''\n", argv[0], argv[i]);
+				fprintf(stderr, "%s: invalid refresh rate ``%s''\n", argv[0], argv[i]);
 				exit(1);
 			}
 		} else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
- help:
-
 			printf("Usage: %s [options]\n", argv[0]);
 			puts("Options:");
-			puts("  -display <display>\tdisplay where to magnification is shown");
+			puts("  -display <display>\tdisplay where the magnification is shown");
 			puts("  -m <number>\t\tchange magnification factor (default 2)");
 			puts("  -r <number>\t\tchange refresh delay, in milliseconds (default 200)");
 			puts("  -vdisplay <display>\tdisplay from which the magnification is taken");
@@ -463,19 +473,22 @@ int main(int argc, char **argv)
 			puts("  n			create a new window");
 			puts("  m			show/hide the pointer hotspot mark");
 			exit(0);
+		} else {
+			fprintf(stderr, "%s: invalid argument '%s'\n", argv[0], argv[i]);
+			tryHelp(argv[0]);
 		}
 	}
 
 	dpy = XOpenDisplay(display);
 	if (!dpy) {
-		puts("could not open display");
+		fprintf(stderr, "%s: could not open display \"%s\"\n", argv[0], XDisplayName(display));
 		exit(1);
 	}
 
 	if (vdisplay) {
 		vdpy = XOpenDisplay(vdisplay);
 		if (!vdpy) {
-			puts("could not open display to be viewed");
+			fprintf(stderr, "%s: could not open display \"%s\" to be viewed\n", argv[0], XDisplayName(vdisplay));
 			exit(1);
 		}
 	} else {
