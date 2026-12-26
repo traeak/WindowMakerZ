@@ -245,6 +245,23 @@ static void addWMMenuEntryCallback(WMMenuEntry *aEntry)
 
 }
 
+/* lets a terminal run the command. the result should be wfreed later.
+ */
+static char *in_terminal(const char *command)
+{
+	char *result, *dst;
+
+	result = wmalloc(strlen(terminal) + 2 * strlen(command) + sizeof(" -e \"\""));
+	dst = result + sprintf(result, "%s -e \"", terminal);
+	for (; *command; command++) {
+		if (strchr("\"`$\\", *command))
+			*dst++ = '\\';
+		*dst++ = *command;
+	}
+	strcpy(dst, "\"");
+	return result;
+}
+
 /* creates the proplist menu out of the abstract menu representation in `menu'.
  */
 static void assemblePLMenuFunc(WMTreeNode *aNode, void *data)
@@ -294,17 +311,17 @@ static void assemblePLMenuFunc(WMTreeNode *aNode, void *data)
 			tmp2 = WMCreatePLString("EXIT");
 			WMAddToPLArray(pl, WMCreatePLArray(tmp1, tmp2, NULL));
 		} else {				/* plain simple command */
-			char buf[1024];
+			char *command;
 			WMPropList *tmp3;
 
-			memset(buf, 0, sizeof(buf));
-			if (wm->Flags & F_TERMINAL)	/* XXX: quoting! */
-				snprintf(buf, sizeof(buf), "%s -e \"%s\"", terminal, wm->CmdLine);
+			if (wm->Flags & F_TERMINAL)
+				command = in_terminal(wm->CmdLine);
 			else
-				snprintf(buf, sizeof(buf), "%s", wm->CmdLine);
+				command = wstrdup(wm->CmdLine);
 			tmp1 = WMCreatePLString(wm->Name);
 			tmp2 = WMCreatePLString("SHEXEC");
-			tmp3 = WMCreatePLString(buf);
+			tmp3 = WMCreatePLString(command);
+			wfree(command);
 			WMAddToPLArray(pl, WMCreatePLArray(tmp1, tmp2, tmp3, NULL));
 			WMReleasePropList(tmp3);
 		}

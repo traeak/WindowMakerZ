@@ -57,7 +57,7 @@ char *find_terminal_emulator(void)
 
 	path = getenv("PATH");
 	if (!path)
-		return NULL;
+		return wstrdup("xterm");
 
 	for (i = 0; i < wlengthof(terminals); i++) {
 		t = wfindfile(path, terminals[i]);
@@ -67,7 +67,7 @@ char *find_terminal_emulator(void)
 		}
 	}
 
-	return NULL;
+	return wstrdup("xterm");
 }
 
 /* tokenize `what' (LC_MESSAGES or LANG if `what' is NULL) in the form of
