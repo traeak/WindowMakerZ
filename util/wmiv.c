@@ -1642,6 +1642,20 @@ void get_monitor_dimensions(Display *dpy, int screen_num, Window win, int *width
 #endif
 
 /*
+	Find the path in the address of a file: file:///path, file://computer/path or file:/path
+	Returns NULL if it is something else
+*/
+static char *path_of_uri(char *uri)
+{
+	if (strncasecmp(uri, "file:", 5) != 0)
+		return NULL;
+	uri += 5;
+	if (strncmp(uri, "//", 2) == 0)
+		return strchr(uri + 2, '/');
+	return *uri == '/' ? uri : NULL;
+}
+
+/*
 	Transform the given URI to UTF-8 string
 */
 void decode_uri(char *uri)
@@ -2009,7 +2023,6 @@ int main(int argc, char **argv)
 			int x, y;
 
 			if (xdnd_get_drop(dpy, &e, typelist, actionlist, &dropBuffer, &length, &type, &x, &y)) {
-				char *handled_uri_header = "file://";
 				char *filename_separator = "\n";
 				char *ptr = strtok((char *)dropBuffer, filename_separator);
 
@@ -2020,12 +2033,12 @@ int main(int argc, char **argv)
 
 				linked_list_init(&dropped);
 				while (ptr != NULL) {
-					if (strstr(ptr, handled_uri_header) == ptr) {
-						char *tmp_file;
-						if (ptr[strlen(ptr) - 1] == '\r')
-							ptr[strlen(ptr) - 1] = '\0';
-						tmp_file = ptr + strlen(handled_uri_header);
+					char *tmp_file;
 
+					if (ptr[strlen(ptr) - 1] == '\r')
+						ptr[strlen(ptr) - 1] = '\0';
+					tmp_file = path_of_uri(ptr);
+					if (tmp_file) {
 						/* drag-and-drop file name format as per the spec is encoded as an URI */
 						decode_uri(tmp_file);
 						connect_dir(tmp_file, &dropped);
