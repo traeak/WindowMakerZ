@@ -1,0 +1,248 @@
+//! What clicks on a window and its frame do.
+
+const common = @import("common.zig");
+const c = common.c;
+const hasAttribute = common.hasAttribute;
+const settings = &c.wPreferences;
+
+const Window = c.WWindow;
+const Core = c.WCoreWindow;
+
+fn windowOf(data: ?*anyopaque) *Window {
+    return @ptrCast(@alignCast(data));
+}
+
+/// Without the state of keys like NumLock. The menu of the window disappears.
+fn begin(window: *Window, event: *c.WEvent) void {
+    event.state &= c.w_global.shortcut.modifiers_mask;
+    c.CloseWindowMenu(window.screen_ptr);
+}
+
+fn focusIfClicked(window: *Window, event: *const c.WEvent) void {
+    if (settings.focus_mode != c.WKF_CLICK or event.state & c.ControlMask != 0) return;
+    if (!hasAttribute(window, "no_focusable")) c.wSetFocusTo(window.screen_ptr, window);
+}
+
+fn hasModifier(event: *const c.WEvent) bool {
+    return event.state & settings.modifier_mask != 0;
+}
+
+/// The click may have been on a part that is not the one that gets the events now.
+fn grab(event: *const c.WEvent, core: *const Core, by_owner: c.Bool) bool {
+    return event.window == core.window or c.wGrabPointer(core.window, by_owner, c.DRAG_EVENTS, c.WCUR_NORMAL) != 0;
+}
+
+pub fn resizebarPressed(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callconv(.c) void {
+    const window = windowOf(data);
+    const event: *c.WEvent = event_;
+    begin(window, event);
+    focusIfClicked(window, event);
+    if (event.button == c.Button1) c.wRaiseFrame(window.frame.*.core);
+    if (!grab(event, window.frame.*.resizebar, c.True)) return;
+    if (hasModifier(event)) {
+        _ = c.wMouseMoveWindow(window, event);
+    } else {
+        c.wMouseResizeWindow(window, event);
+    }
+    c.wUngrabPointer();
+}
+
+pub fn titlePressed(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callconv(.c) void {
+    const window = windowOf(data);
+    const event: *c.WEvent = event_;
+    const frame: *c.WFrameWindow = window.frame;
+    begin(window, event);
+    focusIfClicked(window, event);
+
+    switch (event.button) {
+        c.Button1, c.Button2 => {
+            if (event.button == c.Button1) {
+                if (hasModifier(event)) c.wLowerFrame(frame.core) else c.wRaiseFrame(frame.core);
+            }
+            if (event.state & c.ShiftMask != 0 and event.state & c.ControlMask == 0) return toggleSelection(window);
+            if (!grab(event, frame.titlebar, c.False)) return;
+            _ = c.wMouseMoveWindow(window, event);
+        },
+        c.Button3 => {
+            if (event.state != 0 or window.flags.internal_window or c.w_global.program.state == c.WSTATE_MODAL) return;
+            if (!grab(event, frame.titlebar, c.False)) return;
+            c.OpenWindowMenu(window, event.x_root, window.frame_y + frame.top_width, c.False);
+            // The user can keep the button and choose with it
+            const menu = &window.screen_ptr.*.window_menu.*.menu.*.descriptor;
+            event.send_event = c.True;
+            menu.handle_mousedown.?(menu, event);
+        },
+        else => return,
+    }
+    c.wUngrabPointer();
+}
+
+fn toggleSelection(window: *Window) void {
+    c.wSelectWindow(window, @intFromBool(!window.flags.selected));
+}
+
+pub fn titleDoubleClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callconv(.c) void {
+    const window = windowOf(data);
+    const event: *c.WEvent = event_;
+    event.state &= c.w_global.shortcut.modifiers_mask;
+    const button = event.button;
+    if (button == c.Button1) {
+        enlarge(window, event.state);
+    } else if (button == c.Button3) {
+        if (hasModifier(event)) c.wHideOtherApplications(window);
+    } else if (button == c.Button2) {
+        toggleSelection(window);
+    } else if (button == c.W_getconf_mouseWheelUp()) {
+        c.wShadeWindow(window);
+    } else if (button == c.W_getconf_mouseWheelDown()) {
+        c.wUnshadeWindow(window);
+    }
+}
+
+/// Or shades it. Another double click does the opposite.
+fn enlarge(window: *Window, state: c_uint) void {
+    if (settings.double_click_fullscreen != 0) {
+        if (state == 0) toggleMaximized(window, c.MAX_VERTICAL | c.MAX_HORIZONTAL);
+        return;
+    }
+    if (state == 0 and !hasAttribute(window, "no_shadeable")) {
+        if (window.flags.shaded) c.wUnshadeWindow(window) else c.wShadeWindow(window);
+    }
+    var directions: c_int = 0;
+    if (state & c.ControlMask != 0) directions |= c.MAX_VERTICAL;
+    if (state & c.ShiftMask != 0) {
+        directions |= c.MAX_HORIZONTAL;
+        if (state & c.ControlMask == 0) toggleSelection(window);
+    }
+    if (directions != 0 and common.isResizable(window)) toggleMaximized(window, directions);
+}
+
+fn toggleMaximized(window: *Window, directions: c_int) void {
+    const wanted = directions ^ window.flags.maximized;
+    if (wanted != 0) c.wMaximizeWindow(window, wanted, c.wGetHeadForWindow(window)) else c.wUnmaximizeWindow(window);
+}
+
+/// Inside of the window, with a modifier or because it does not have the focus.
+pub fn pressed(object: [*c]c.WObjDescriptor, event_: [*c]c.WEvent) callconv(.c) void {
+    const window = windowOf(object.*.parent);
+    const event: *c.WEvent = event_;
+    begin(window, event);
+    const button = event.button;
+    const is_wheel = button == c.Button4 or button == c.Button5;
+    const with_control = event.state & c.ControlMask != 0;
+    if ((settings.mouse_wheel_focus != 0 or !is_wheel) and !with_control and !hasAttribute(window, "no_focusable")) {
+        c.wSetFocusTo(window.screen_ptr, window);
+    }
+    if (button == c.Button1) c.wRaiseFrame(window.frame.*.core);
+
+    const step: Step = .of(window);
+    const direction: c_int = if (button == c.Button4) -1 else 1;
+    if (with_control and is_wheel) resizeBy(window, direction *% step.width, 0);
+    if (!hasModifier(event)) return;
+
+    if (c.wGrabPointer(window.client_win, c.False, c.DRAG_EVENTS, c.WCUR_NORMAL) == 0) return;
+    if (is_wheel) {
+        resizeBy(window, 0, direction *% step.height);
+    } else if (button == c.Button3) {
+        c.wMouseResizeWindow(window, event);
+    } else if (button == c.Button1 or button == c.Button2) {
+        _ = c.wMouseMoveWindow(window, event);
+    }
+    c.wUngrabPointer();
+}
+
+/// How much the mouse wheel changes: at least as much as the user wants, in the steps of
+/// the program.
+const Step = struct {
+    width: c_int = 0,
+    height: c_int = 0,
+
+    fn of(window: *const Window) Step {
+        const wanted = settings.resize_increment;
+        var step: Step = .{};
+        if (@as(?*const c.XSizeHints, window.normal_hints)) |hints| {
+            step = .{ .width = roundUp(wanted, hints.width_inc), .height = roundUp(wanted, hints.height_inc) };
+        }
+        return if (isSmall(step.width) and isSmall(step.height)) .{ .width = wanted, .height = wanted } else step;
+    }
+
+    fn roundUp(wanted: c_int, step: c_int) c_int {
+        return step *% @divTrunc(wanted +% step -% 1, step);
+    }
+
+    fn isSmall(length: c_int) bool {
+        return length == 0 or length == 1;
+    }
+};
+
+fn resizeBy(window: *Window, dw: c_int, dh: c_int) void {
+    // Our own dialogs have no size hints
+    if (!common.isResizable(window)) return;
+    var width = window.client.width +% @as(c_uint, @bitCast(dw));
+    var height = window.client.height +% @as(c_uint, @bitCast(dh));
+    c.wWindowConstrainSize(window, &width, &height);
+    c.wWindowConfigure(window, window.frame_x, window.frame_y, @bitCast(width), @bitCast(height));
+}
+
+// The buttons in the title bar
+
+fn isMouseButton(event: *const c.WEvent) bool {
+    return event.button >= c.Button1 and event.button <= c.Button3;
+}
+
+fn askToClose(window: *const Window) void {
+    c.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, c.w_global.timestamp.last_event);
+}
+
+pub fn closeClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callconv(.c) void {
+    const window = windowOf(data);
+    const event: *c.WEvent = event_;
+    begin(window, event);
+    if (!isMouseButton(event)) return;
+    if (event.state & c.ControlMask != 0) {
+        c.wClientKill(window);
+    } else if (window.protocols.DELETE_WINDOW and event.state == 0) {
+        askToClose(window);
+    }
+}
+
+pub fn closeDoubleClicked(_: [*c]Core, data: ?*anyopaque, event: [*c]c.WEvent) callconv(.c) void {
+    const window = windowOf(data);
+    c.CloseWindowMenu(window.screen_ptr);
+    if (!isMouseButton(event)) return;
+    if (window.protocols.DELETE_WINDOW) askToClose(window) else c.wClientKill(window);
+}
+
+pub fn miniaturizeClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callconv(.c) void {
+    const window = windowOf(data);
+    const event: *c.WEvent = event_;
+    begin(window, event);
+    if (!isMouseButton(event)) return;
+    if (window.protocols.MINIATURIZE_WINDOW and event.state == 0) {
+        c.wClientSendProtocol(window, c.w_global.atom.gnustep.wm_miniaturize_window, c.w_global.timestamp.last_event);
+    } else if (event.state & c.ControlMask != 0 or event.button == c.Button3) {
+        const application = c.wApplicationOf(window.main_window);
+        if (application != null and !hasAttribute(window, "no_appicon")) c.wHideApplication(application);
+    } else if (event.state == 0) {
+        c.wIconifyWindow(window);
+    }
+}
+
+/// The next layout of the keyboard, or the one before if there is no other.
+pub fn languageClicked(_: [*c]Core, data: ?*anyopaque, event: [*c]c.WEvent) callconv(.c) void {
+    const window = windowOf(data);
+    const frame: *c.WFrameWindow = window.frame;
+    const button = event.*.button;
+    if (button != c.Button1 and button != c.Button3) return;
+
+    const old = frame.languagemode;
+    const next = c.wNextLanguage(old);
+    frame.languagemode = if (next >= 0) next else frame.last_languagemode;
+    frame.last_languagemode = old;
+    c.wUseLanguage(frame.languagemode);
+    c.wLanguageLabel(frame.languagemode, &frame.language_label);
+
+    c.wSetFocusTo(frame.screen_ptr, window);
+    c.wFrameWindowPaint(frame);
+    if (button == c.Button1) c.wRaiseFrame(frame.core);
+}

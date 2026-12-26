@@ -313,7 +313,7 @@ typedef struct WWindow {
 #define WINDOW_LEVEL(w)		((w)->frame->core->stacking->window_level)
 
 /*
- * Changes to this must update wWindowSaveState/getSavedState
+ * Changes to this must update savedstates.zig
  */
 typedef struct WSavedState {
     int workspace;
@@ -328,15 +328,6 @@ typedef struct WSavedState {
     unsigned window_shortcuts; /* mask like 1<<shortcut_number */
 	char *mark_key;	/* serialised mark key label */
 } WSavedState;
-
-typedef struct WWindowState {
-    char *instance;
-    char *class;
-    char *command;
-    pid_t pid;
-    WSavedState *state;
-    struct WWindowState *next;
-} WWindowState;
 
 typedef void* WMagicNumber;
 
@@ -401,14 +392,9 @@ void wWindowMap(WWindow *wwin);
 
 void wWindowUnmap(WWindow *wwin);
 
-void wWindowDeleteSavedStatesForPID(pid_t pid);
-
-WMagicNumber wWindowAddSavedState(const char *instance, const char *class, const char *command,
-                                  pid_t pid, WSavedState *state);
-
-WMagicNumber wWindowGetSavedState(Window win);
-
-void wWindowDeleteSavedState(WMagicNumber id);
+/* Takes the state, see savedstates.zig */
+void wWindowAddSavedState(const char *instance, const char *class, const char *command,
+                          pid_t pid, WSavedState *state);
 
 Bool wWindowIsFullyCovered(WWindow *wwin);
 Bool wWindowObscuresWindow(WWindow *wwin, WWindow *obscured);
@@ -418,8 +404,5 @@ void wWindowSetOmnipresent(WWindow *wwin, Bool flag);
 /* Vim-like window marking management */
 void wWindowSetMark(WWindow *wwin, const char *label);
 void wWindowUnsetMark(WWindow *wwin);
-
-#ifdef XKB_BUTTON_HINT
-#endif
 
 #endif

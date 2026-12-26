@@ -1,0 +1,97 @@
+//! What changes for the windows when one gets the focus. See focus.zig, which gives it.
+
+const common = @import("common.zig");
+const c = common.c;
+const windows = @import("window.zig");
+
+const Window = c.WWindow;
+
+/// The user has chosen it from a list.
+pub export fn wWindowSingleFocus(maybe: ?*Window) void {
+    const window = maybe orelse return;
+    if (c.wMakeWindowVisible(window) == 0) return;
+    const core = window.frame.*.core;
+    var x = window.frame_x;
+    var y = window.frame_y;
+    if (c.wScreenBringInside(window.screen_ptr, &x, &y, core.*.width, core.*.height) != 0) {
+        c.wWindowConfigure(window, x, y, @bitCast(window.client.width), @bitCast(window.client.height));
+    }
+}
+
+/// The one that had it longest ago.
+export fn wWindowFocusPrev(maybe: ?*Window, same_workspace: c.Bool) void {
+    const window = maybe orelse return;
+    if (window.prev == null) return;
+    var next: ?*Window = windows.lastFrom(window);
+    if (same_workspace != 0) {
+        while (next) |other| : (next = other.next) if (other.frame.*.workspace == window.frame.*.workspace) break;
+    }
+    wWindowSingleFocus(next);
+}
+
+/// The one that had it before.
+export fn wWindowFocusNext(maybe: ?*Window, same_workspace: c.Bool) void {
+    const window = maybe orelse return;
+    var next: ?*Window = window.prev;
+    if (same_workspace != 0) {
+        while (next) |other| : (next = other.prev) if (other.frame.*.workspace == window.frame.*.workspace) break;
+    }
+    wWindowSingleFocus(next);
+}
+
+/// It has the focus now, and `before` has lost it. The owner of a dialog keeps half of it.
+export fn wWindowFocus(window: *Window, before: ?*Window) void {
+    if (@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) {
+        if (c.wPreferences.modelock != 0) c.wUseLanguage(window.frame.*.languagemode);
+    }
+    window.flags.semi_focused = false;
+    show(window, c.WS_FOCUSED);
+    window.flags.focused = true;
+    c.wWindowResetMouseGrabs(window);
+    c.WMPostNotificationName(c.WMNChangedFocus, window, @ptrFromInt(c.True));
+
+    const old = before orelse return;
+    if (old == window) return;
+    const owner: ?*Window = c.wWindowFor(window.transient_for);
+    if (owner == old) {
+        old.flags.semi_focused = true;
+        return wWindowUnfocus(old);
+    }
+    const old_owner: ?*Window = c.wWindowFor(old.transient_for);
+    const known = owner orelse return wWindowUnfocus(old);
+    if (old_owner == window) return wWindowUnfocus(old);
+    if (old_owner == known) {
+        // It would lose its half with the other dialog
+        known.flags.semi_focused = false;
+        wWindowUnfocus(old);
+        known.flags.semi_focused = true;
+        return;
+    }
+    known.flags.semi_focused = true;
+    wWindowUnfocus(known);
+    wWindowUnfocus(old);
+}
+
+pub export fn wWindowUnfocus(window: *Window) void {
+    c.CloseWindowMenu(window.screen_ptr);
+    show(window, if (window.flags.semi_focused) c.WS_PFOCUSED else c.WS_UNFOCUSED);
+
+    if (window.transient_for != c.None and window.transient_for != window.screen_ptr.*.root_win) {
+        const owner: ?*Window = c.wWindowFor(window.transient_for);
+        if (owner) |known| if (known.flags.semi_focused) {
+            known.flags.semi_focused = false;
+            if (known.flags.mapped or known.flags.shaded) {
+                wWindowUnfocus(known);
+                c.wFrameWindowPaint(known.frame);
+            }
+        };
+    }
+    window.flags.focused = false;
+    c.wWindowResetMouseGrabs(window);
+    c.WMPostNotificationName(c.WMNChangedFocus, window, null);
+}
+
+/// Programs with GNUstep paint their title bars themselves.
+fn show(window: *Window, state: c_int) void {
+    if (!window.flags.is_gnustep) c.wFrameWindowChangeState(window.frame, state);
+}

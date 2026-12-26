@@ -1,0 +1,204 @@
+//! The size and the place of a window, and its workspace.
+
+const std = @import("std");
+const common = @import("common.zig");
+const c = common.c;
+const hasAttribute = common.hasAttribute;
+const isOmnipresent = common.isOmnipresent;
+const windowsize = @import("windowsize.zig");
+const Size = windowsize.Size;
+const settings = &c.wPreferences;
+
+const Window = c.WWindow;
+
+pub export fn wWindowMap(window: *Window) void {
+    c.wCoreMap(window.frame.*.core);
+    if (window.flags.shaded) return;
+    c.wClientMapQuietly(window);
+    window.flags.mapped = true;
+}
+
+pub export fn wWindowUnmap(window: *Window) void {
+    window.flags.mapped = false;
+    // Without an event, which would mean that the program does not want it anymore
+    c.wClientUnmapQuietly(window);
+    c.wCoreUnmap(window.frame.*.core);
+}
+
+// Its size
+
+/// The nearest size that the program allows, without the frame.
+pub export fn wWindowConstrainSize(window: *const Window, width: *c_uint, height: *c_uint) void {
+    const screen: *const c.WScreen = window.screen_ptr;
+    const icon: i64 = settings.icon_size;
+    var limits: windowsize.Limits = .{
+        .max = .{ .w = @as(i64, screen.scr_width) * 2, .h = @as(i64, screen.scr_height) * 2 },
+        .fallback = .{ .w = screen.scr_width - 2 * icon, .h = screen.scr_height - 2 * icon },
+    };
+    if (@as(?*const c.XSizeHints, window.normal_hints)) |hints| {
+        limits.min = .{ .w = @max(1, hints.min_width), .h = @max(1, hints.min_height) };
+        limits.max = .{ .w = @min(limits.max.w, hints.max_width), .h = @min(limits.max.h, hints.max_height) };
+        if (hints.flags & c.PAspect != 0 and hints.min_aspect.x > 0) limits.ratio = .{
+            .min = .{ .w = hints.min_aspect.x, .h = hints.min_aspect.y },
+            .max = .{ .w = hints.max_aspect.x, .h = hints.max_aspect.y },
+        };
+        if (window.flags.maximized == 0) {
+            limits.step = .{ .w = hints.width_inc, .h = hints.height_inc };
+            limits.base = .{ .w = hints.base_width, .h = hints.base_height };
+        }
+    }
+    const size = windowsize.constrain(.{ .w = @as(c_int, @bitCast(width.*)), .h = @as(c_int, @bitCast(height.*)) }, limits);
+    if (size.w > 0) width.* = @intCast(@min(size.w, std.math.maxInt(c_int)));
+    if (size.h > 0) height.* = @intCast(@min(size.h, std.math.maxInt(c_int)));
+}
+
+/// Not larger than this, and as many steps as the program wants.
+export fn wWindowCropSize(window: *const Window, max_width: c_uint, max_height: c_uint, width: *c_uint, height: *c_uint) void {
+    const hints: ?*const c.XSizeHints = window.normal_hints;
+    width.* = windowsize.crop(
+        width.*,
+        max_width,
+        if (hints) |known| @bitCast(known.base_width) else 0,
+        if (hints) |known| @bitCast(known.width_inc) else 1,
+    );
+    height.* = windowsize.crop(
+        height.*,
+        max_height,
+        if (hints) |known| @bitCast(known.base_height) else 0,
+        if (hints) |known| @bitCast(known.height_inc) else 1,
+    );
+}
+
+/// The place is that of the frame, the size is that of the program. wWindowConstrainSize()
+/// has to check the size before.
+pub export fn wWindowConfigure(window: *Window, wanted_x: c_int, wanted_y: c_int, wanted_width: c_int, wanted_height: c_int) void {
+    const frame: *c.WFrameWindow = window.frame;
+    const core: *c.WCoreWindow = frame.core;
+    var x = wanted_x;
+    var y = wanted_y;
+    const resizes = wanted_width != @as(c_int, @bitCast(window.client.width)) or wanted_height != @as(c_int, @bitCast(window.client.height));
+    if (hasAttribute(window, "dont_move_off")) _ = c.wScreenBringInside(window.screen_ptr, &x, &y, wanted_width, wanted_height);
+
+    if (resizes) {
+        const width: c_int = @max(wanted_width, c.MIN_WINDOW_SIZE);
+        const height: c_int = @max(wanted_height, c.MIN_WINDOW_SIZE);
+        // The larger one first, or the frame could be seen behind the program
+        if (height > core.height or width > core.width) c.wClientResize(window, width, height);
+        if (window.flags.shaded) {
+            c.wFrameWindowConfigure(frame, x, y, width, core.height);
+            window.old_geometry.height = @bitCast(height);
+        } else {
+            c.wFrameWindowConfigure(frame, x, y, width, height +% frame.top_width +% frame.bottom_width);
+        }
+        // With another gravity, X has moved it inside of the frame
+        if (window.normal_hints != null and window.normal_hints.*.win_gravity != c.NorthWestGravity) {
+            c.wClientMove(window, 0, frame.top_width);
+        }
+        if (height <= core.height and width <= core.width) c.wClientResize(window, width, height);
+        window.client.width = @bitCast(width);
+        window.client.height = @bitCast(height);
+    } else if (x != window.frame_x or y != window.frame_y) {
+        c.wCoreMove(core, x, y);
+    }
+    setPlace(window, x, y);
+
+    if (resizes and window.flags.shaped and c.w_global.xext.shape.supported != 0) c.wWindowSetShape(window);
+    if (!resizes) c.wWindowSynthConfigureNotify(window);
+    c.wNETFrameExtents(window);
+    c.wSendRequests();
+}
+
+fn setPlace(window: *Window, x: c_int, y: c_int) void {
+    const border = if (common.hasBorder(window)) window.screen_ptr.*.frame_border_width else 0;
+    window.frame_x = x;
+    window.frame_y = y;
+    window.client.x = x +% border;
+    window.client.y = y +% window.frame.*.top_width +% border;
+}
+
+/// The program does not hear of it. That is for the end of a move, with
+/// wWindowSynthConfigureNotify().
+pub export fn wWindowMove(window: *Window, wanted_x: c_int, wanted_y: c_int) void {
+    const core: *c.WCoreWindow = window.frame.*.core;
+    var x = wanted_x;
+    var y = wanted_y;
+    if (hasAttribute(window, "dont_move_off")) _ = c.wScreenBringInside(window.screen_ptr, &x, &y, core.width, core.height);
+    c.wCoreMove(core, x, y);
+    setPlace(window, x, y);
+}
+
+/// Its monitor may be gone.
+export fn wWindowSnapToHead(window: *Window) void {
+    const core: *const c.WCoreWindow = window.frame.*.core;
+    const border = if (common.hasBorder(window)) window.screen_ptr.*.frame_border_width else 0;
+    var x = window.frame_x -% border;
+    var y = window.frame_y -% border;
+    if (c.wScreenBringInside(window.screen_ptr, &x, &y, core.width +% 2 * border, core.height +% 2 * border) != 0) {
+        c.wWindowMove(window, x +% border, y +% border);
+    }
+}
+
+// Its workspace
+
+pub export fn wWindowChangeWorkspace(window: *Window, workspace: c_int) void {
+    const screen: *c.WScreen = window.screen_ptr;
+    const frame: *c.WFrameWindow = window.frame;
+    const flags = &window.flags;
+    if (workspace >= screen.workspace_count or workspace < 0 or workspace == frame.workspace) return;
+
+    var disappears = false;
+    const icon_changes = flags.miniaturized and settings.sticky_icons == 0;
+    if (workspace == screen.current_workspace) {
+        if (icon_changes) {
+            showIcon(window, true);
+        } else if (!flags.mapped and !flags.miniaturized and !flags.hidden) {
+            c.wWindowMap(window);
+        }
+    } else if ((flags.mapped or flags.shaded or icon_changes) and !isOmnipresent(window) and !flags.changing_workspace) {
+        const application: ?*c.WApplication = c.wApplicationOf(window.main_window);
+        if (application) |known| known.last_workspace = workspace;
+        if (flags.miniaturized) {
+            showIcon(window, false);
+        } else {
+            disappears = true;
+            if (flags.focused) c.wSetFocusTo(screen, null);
+        }
+    }
+    if (!isOmnipresent(window)) {
+        const old = frame.workspace;
+        frame.workspace = @truncate(workspace);
+        c.WMPostNotificationName(c.WMNChangedWorkspace, window, @ptrFromInt(@as(usize, @bitCast(@as(isize, old)))));
+    }
+    if (disappears) c.wWindowUnmap(window);
+}
+
+fn showIcon(window: *const Window, there: bool) void {
+    const icon: *c.WIcon = window.icon orelse return;
+    if (there) c.wCoreMap(icon.core) else c.wCoreUnmap(icon.core);
+    icon.mapped = there;
+}
+
+/// Counted from the current one.
+export fn wWindowChangeWorkspaceRelative(window: *Window, amount: c_int) void {
+    const screen: *c.WScreen = window.screen_ptr;
+    const count = screen.workspace_count;
+    const workspace = screen.current_workspace + amount;
+    const cycles = settings.ws_cycle != 0;
+    if (amount < 0) {
+        if (workspace >= 0) {
+            c.wWindowChangeWorkspace(window, workspace);
+        } else if (cycles) {
+            c.wWindowChangeWorkspace(window, count + workspace);
+        }
+    } else if (amount > 0) {
+        if (workspace < count) {
+            c.wWindowChangeWorkspace(window, workspace);
+        } else if (settings.ws_advance != 0) {
+            const last = @min(workspace, c.MAX_WORKSPACES - 1);
+            c.wWorkspaceMake(screen, last - count + 1);
+            c.wWindowChangeWorkspace(window, last);
+        } else if (cycles) {
+            c.wWindowChangeWorkspace(window, @rem(workspace, count));
+        }
+    }
+}

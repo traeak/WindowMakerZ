@@ -1,0 +1,148 @@
+//! What a window has and what it can do: from the hints of the program, and from the
+//! settings of the user, which matter more.
+
+const std = @import("std");
+const common = @import("common.zig");
+const c = common.c;
+const hasAttribute = common.hasAttribute;
+
+const Attributes = c.WWindowAttributes;
+
+/// Not the root window, which some programs use to say that it belongs to all of theirs.
+fn hasOwner(window: *const c.WWindow) bool {
+    return window.transient_for != c.None and window.transient_for != window.screen_ptr.*.root_win;
+}
+
+/// `workspace` stays the same if the program has no wish.
+pub export fn wWindowSetupInitialAttributes(window: *c.WWindow, level: *c_int, workspace: *c_int) void {
+    c.wDefaultFillAttributes(window.wm_instance, window.wm_class, &window.user_flags, null, c.True);
+    window.defined_user_flags = window.user_flags;
+
+    const client = &window.client_flags;
+    client.broken_close = false;
+    client.kill_close = !window.protocols.DELETE_WINDOW;
+    if (hasOwner(window)) {
+        client.no_miniaturizable = true;
+        client.no_miniaturize_button = true;
+    }
+    const hints: *const c.XSizeHints = window.normal_hints;
+    if (hints.flags & (c.PMinSize | c.PMaxSize) != 0 and hints.min_width == hints.max_width and hints.min_height == hints.max_height) {
+        client.no_resizable = true;
+        client.no_resizebar = true;
+    }
+
+    const gnustep: ?*const c.GNUstepWMAttributes = window.wm_gnustep_attr;
+    if (gnustep) |wanted| {
+        useGnustep(client, wanted);
+        level.* = if (wanted.flags & c.GSWindowLevelAttr == 0)
+            c.WMNormalLevel
+        else
+            // The smallest number is not a level
+            @max(@as(c_int, @bitCast(@as(u32, @truncate(wanted.window_level)))), none + 1);
+    } else {
+        useHints(window, level, workspace);
+    }
+
+    // Again, now only what is set for this window
+    c.wDefaultFillAttributes(window.wm_instance, window.wm_class, &window.user_flags, &window.defined_user_flags, c.False);
+    const user = &window.user_flags;
+    const defined = &window.defined_user_flags;
+    if (user.ignore_decoration_changes) {
+        inline for (.{ "no_titlebar", "no_resizable", "no_miniaturizable", "no_resizebar", "no_close_button", "no_miniaturize_button", "no_border", "no_movable" }) |name| {
+            @field(user, name) = false;
+            @field(defined, name) = true;
+        }
+    }
+
+    // Some do not go together
+    if (user.no_appicon and defined.no_appicon) user.emulate_appicon = false;
+    if (window.main_window != c.None) {
+        const application: ?*const c.WApplication = c.wApplicationOf(window.main_window);
+        if (application) |known| if (!known.flags.emulated) {
+            user.emulate_appicon = false;
+        };
+    }
+    if (hasOwner(window)) user.emulate_appicon = false;
+    if (user.sunken and defined.sunken and user.floating and defined.floating) user.sunken = false;
+
+    // Only the title bar would be left
+    client.no_shadeable = hasAttribute(window, "no_titlebar");
+    defined.no_shadeable = false;
+    if (window.focus_mode == c.WFM_NO_INPUT) client.no_focusable = true;
+}
+
+/// No window has this level.
+const none = std.math.minInt(c_int);
+
+fn useHints(window: *c.WWindow, level: *c_int, workspace: *c_int) void {
+    var wanted_workspace: c_int = -1;
+    var wanted_level: c_int = none;
+    if (@hasDecl(c, "USE_MWM_HINTS")) c.wMWMCheckClientHints(window);
+    c.wNETWMCheckClientHints(window, &wanted_level, &wanted_workspace);
+    if (c.wPreferences.ignore_gtk_decoration_hints != 0) ignoreGtk(window);
+
+    level.* = if (wanted_level != none)
+        wanted_level
+    else if (hasAttribute(window, "floating"))
+        c.WMFloatingLevel
+    else if (hasAttribute(window, "sunken"))
+        c.WMSunkenLevel
+    else
+        c.WMNormalLevel;
+    if (hasOwner(window)) {
+        const owner: ?*const c.WWindow = c.wWindowFor(window.transient_for);
+        if (owner) |known| level.* = @max(level.*, known.frame.*.core.*.stacking.*.window_level);
+    }
+    if (wanted_workspace >= 0) workspace.* = @rem(wanted_workspace, window.screen_ptr.*.workspace_count);
+}
+
+fn useGnustep(client: *Attributes, wanted: *const c.GNUstepWMAttributes) void {
+    if (wanted.flags & c.GSWindowStyleAttr != 0) {
+        const style = wanted.window_style;
+        const plain = style == c.WMBorderlessWindowMask;
+        if (plain) client.no_border = true;
+        client.no_close_button = style & c.WMClosableWindowMask == 0;
+        client.no_closable = client.no_close_button;
+        client.no_miniaturize_button = style & c.WMMiniaturizableWindowMask == 0;
+        client.no_miniaturizable = client.no_miniaturize_button;
+        client.no_resizebar = style & c.WMResizableWindowMask == 0;
+        client.no_resizable = client.no_resizebar;
+        // The others need a title bar
+        const with_title = c.WMTitledWindowMask | c.WMResizableWindowMask | c.WMClosableWindowMask | c.WMMiniaturizableWindowMask;
+        client.no_titlebar = style & with_title == 0;
+    } else {
+        inline for (.{ "no_border", "no_titlebar", "no_closable", "no_miniaturizable", "no_resizable", "no_close_button", "no_miniaturize_button", "no_resizebar" }) |name| {
+            @field(client, name) = false;
+        }
+    }
+    if (wanted.extra_flags & c.GSNoApplicationIconFlag != 0) client.no_appicon = true;
+}
+
+/// Programs with GTK draw their own title bar and want none from us.
+fn ignoreGtk(window: *c.WWindow) void {
+    if (c.wHasProperty(window.client_win, c.w_global.atom.desktop.gtk_object_path) == 0) return;
+    const client = &window.client_flags;
+    client.no_titlebar = false;
+    client.no_close_button = false;
+    client.no_miniaturize_button = false;
+    client.no_resizebar = false;
+}
+
+/// How the program gets the focus.
+pub fn focusMode(window: *const c.WWindow) c.FocusMode {
+    const hints: *const c.XWMHints = window.wm_hints orelse return c.WFM_PASSIVE;
+    if (hints.flags & c.InputHint == 0) return c.WFM_PASSIVE;
+    const takes = window.protocols.TAKE_FOCUS;
+    if (hints.input == c.True) return if (takes) c.WFM_LOCALLY_ACTIVE else c.WFM_PASSIVE;
+    return if (takes) c.WFM_GLOBALLY_ACTIVE else c.WFM_NO_INPUT;
+}
+
+/// The program tells whether its document has changes that are not saved.
+export fn wWindowUpdateGNUstepAttr(window: *c.WWindow, attributes: *const c.GNUstepWMAttributes) void {
+    if (attributes.flags & c.GSExtraFlagsAttr == 0) return;
+    const has_changes = attributes.extra_flags & c.GSDocumentEditedFlag != 0;
+    if (window.client_flags.broken_close == has_changes) return;
+    window.client_flags.broken_close = has_changes;
+    // The description of a main window has no frame
+    if (window.frame != null) c.wWindowUpdateButtonImages(window);
+}

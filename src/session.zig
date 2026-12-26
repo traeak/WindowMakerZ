@@ -275,7 +275,7 @@ fn restore(screen: *c.WScreen, saved: *c.WMPropList) void {
 
     const pid = start(screen, command);
     if (pid > 0) {
-        _ = c.wWindowAddSavedState(instance, class, command, pid, state);
+        c.wWindowAddSavedState(instance, class, command, pid, state);
     } else {
         c.wfree(state.mark_key);
         gpa.destroy(state);

@@ -58,7 +58,15 @@ comptime {
     _ = @import("switchpanel.zig");
     _ = @import("texture.zig");
     _ = @import("wdefaults.zig");
+    _ = @import("attributes.zig");
+    _ = @import("manage.zig");
+    _ = @import("savedstates.zig");
+    _ = @import("unmanage.zig");
+    _ = @import("window.zig");
+    _ = @import("windowfocus.zig");
+    _ = @import("windowframe.zig");
     _ = @import("windowhints.zig");
+    _ = @import("windowplace.zig");
     _ = @import("windowtypes.zig");
     _ = @import("winmenu.zig");
     _ = @import("rootmenu.zig");

@@ -9,6 +9,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const events = @import("x11/events.zig");
+const savedstates = @import("savedstates.zig");
 const c = common.c;
 const tr = common.tr;
 const linux = std.os.linux;
@@ -146,7 +147,7 @@ fn buryChildren() void {
         var status: c_int = 0;
         const pid = std.c.waitpid(-1, &status, std.c.W.NOHANG);
         if (pid <= 0) return;
-        c.wWindowDeleteSavedStatesForPID(pid);
+        savedstates.forgetProcess(pid);
         // A callback may start another child, or open a dialog
         while (takeHandler(pid)) |handler| handler.callback(pid, exitCode(status), handler.data);
     }

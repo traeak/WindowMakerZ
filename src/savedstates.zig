@@ -1,0 +1,146 @@
+//! What is known about windows before they appear: from the last session, or from before
+//! a restart.
+
+const std = @import("std");
+const common = @import("common.zig");
+const c = common.c;
+const gpa = common.gpa;
+
+/// For the windows of one program that was started again.
+pub const Saved = struct {
+    /// Null if that was not known.
+    instance: ?[*:0]u8,
+    class: ?[*:0]u8,
+    command: ?[*:0]u8,
+    process: c.pid_t,
+    state: *c.WSavedState,
+    next: ?*Saved,
+
+    fn destroy(saved: *Saved) void {
+        c.wfree(saved.instance);
+        c.wfree(saved.class);
+        c.wfree(saved.command);
+        c.wfree(saved.state.mark_key);
+        c.wfree(saved.state);
+        gpa.destroy(saved);
+    }
+};
+
+/// The newest one first.
+var first: ?*Saved = null;
+
+/// Copies the texts and takes the state, which wfree() can free.
+pub export fn wWindowAddSavedState(instance: ?[*:0]const u8, class: ?[*:0]const u8, command: ?[*:0]const u8, process: c.pid_t, state: *c.WSavedState) void {
+    const saved = gpa.create(Saved) catch common.oom();
+    saved.* = .{
+        .instance = copy(instance),
+        .class = copy(class),
+        .command = copy(command),
+        .process = process,
+        .state = state,
+        .next = first,
+    };
+    first = saved;
+}
+
+fn copy(text: ?[*:0]const u8) ?[*:0]u8 {
+    return if (text) |known| c.wstrdup(known) else null;
+}
+
+/// The one for a window with this command and this class, or null.
+pub fn find(window: c.Window) ?*Saved {
+    if (first == null) return null;
+    const command = c.GetCommandForWindow(window) orelse return null;
+    defer c.wfree(command);
+    var class: [*c]u8 = null;
+    var instance: [*c]u8 = null;
+    const has_class = c.PropGetWMClass(window, &class, &instance) != 0;
+    defer c.wfree(class);
+    defer c.wfree(instance);
+    if (!has_class) return null;
+
+    var next = first;
+    while (next) |saved| : (next = saved.next) {
+        // The leader may have another class
+        if (saved.instance != null and c.WMStrEqual(instance, saved.instance) == 0) continue;
+        if (saved.class != null and c.WMStrEqual(class, saved.class) == 0) continue;
+        if (c.WMStrEqual(command, saved.command) != 0) return saved;
+    }
+    return null;
+}
+
+pub fn remove(unwanted: *Saved) void {
+    var link = &first;
+    while (link.*) |saved| : (link = &saved.next) {
+        if (saved != unwanted) continue;
+        link.* = saved.next;
+        return saved.destroy();
+    }
+}
+
+/// The program has ended.
+pub fn forgetProcess(process: c.pid_t) void {
+    var next = first;
+    while (next) |saved| : (next = saved.next) {
+        if (saved.process == process) return remove(saved);
+    }
+}
+
+// Properties, for a restart of the window manager
+
+/// Free the mark with wfree().
+pub fn beforeRestart(window: c.Window) ?c.WSavedState {
+    const atoms = &c.w_global.atom.wmaker;
+    const data = c.wTakeNumbers(window, atoms.state, atoms.state, 10, null) orelse return null;
+    defer c.wfree(data);
+    var state: c.WSavedState = .{
+        .workspace = @truncate(data[0]),
+        .miniaturized = @truncate(data[1]),
+        .shaded = @truncate(data[2]),
+        .hidden = @truncate(data[3]),
+        .maximized = @truncate(data[4]),
+        .x = @truncate(data[5]),
+        .y = @truncate(data[6]),
+        .w = @truncate(@as(c_ulong, @bitCast(data[7]))),
+        .h = @truncate(@as(c_ulong, @bitCast(data[8]))),
+        .window_shortcuts = @truncate(@as(c_ulong, @bitCast(data[9]))),
+        .mark_key = c.wTakeText(window, atoms.mark_key, c.XA_STRING, null),
+    };
+    if (state.mark_key != null and state.mark_key[0] == 0) {
+        c.wfree(state.mark_key);
+        state.mark_key = null;
+    }
+    return state;
+}
+
+export fn wWindowSaveState(window: *const c.WWindow) void {
+    const atoms = &c.w_global.atom.wmaker;
+    const flags = &window.flags;
+    const core: *const c.WCoreWindow = window.frame.*.core;
+    const old = &window.old_geometry;
+    const own_size = flags.maximized == 0;
+    var shortcuts: c_long = 0;
+    for (window.screen_ptr.*.shortcutWindows, 0..) |windows, i| {
+        if (windows != null and c.WMCountInArray(windows, @constCast(window)) != 0) shortcuts |= @as(c_long, 1) << @intCast(i);
+    }
+    const data = [10]c_long{
+        window.frame.*.workspace,
+        @intFromBool(flags.miniaturized),
+        @intFromBool(flags.shaded),
+        @intFromBool(flags.hidden),
+        flags.maximized,
+        if (own_size) window.frame_x else old.x,
+        if (own_size) window.frame_y else old.y,
+        if (own_size) core.width else old.width,
+        if (own_size) core.height else old.height,
+        shortcuts,
+    };
+    c.wSetNumbers(window.client_win, atoms.state, atoms.state, &data, data.len);
+
+    const mark: ?[*:0]const u8 = window.mark_key_label;
+    if (mark) |label| {
+        c.wSetText(window.client_win, atoms.mark_key, c.XA_STRING, label, @intCast(std.mem.len(label)));
+    } else {
+        c.wDeleteProperty(window.client_win, atoms.mark_key);
+    }
+}

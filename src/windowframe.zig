@@ -1,0 +1,204 @@
+//! The frame around the window of a program: which parts it has, and what they show.
+
+const common = @import("common.zig");
+const c = common.c;
+const hasAttribute = common.hasAttribute;
+const has_language = @import("framepaint.zig").has_language;
+const windowclicks = @import("windowclicks.zig");
+
+const Window = c.WWindow;
+const Frame = c.WFrameWindow;
+
+/// `like` is what is known about the window of the program, or null for our own ones.
+pub fn create(window: *Window, level: c_int, place: common.c.WMRect, parts: c_int, like: ?*const c.WWindowInfo) *Frame {
+    const screen: *c.WScreen = window.screen_ptr;
+    const settings = &c.wPreferences;
+    var flags = parts;
+    if (has_language and settings.modelock != 0) flags |= c.WFF_LANGUAGE_BUTTON;
+    const frame: *Frame = c.wFrameWindowCreate(
+        screen,
+        level,
+        place.pos.x,
+        place.pos.y,
+        @bitCast(place.size.width),
+        @bitCast(place.size.height),
+        &settings.window_title_clearance,
+        &settings.window_title_min_height,
+        &settings.window_title_max_height,
+        flags,
+        &screen.window_title_texture,
+        &screen.resizebar_texture,
+        &screen.window_title_color,
+        &screen.title_font,
+        like,
+    );
+    window.frame = frame;
+    frame.flags.is_client_window_frame = true;
+    frame.flags.justification = @truncate(@as(c_uint, @bitCast(@as(c_int, settings.title_justification))));
+    return frame;
+}
+
+/// Only now, because the buttons look different after that.
+pub fn listen(window: *Window) void {
+    const frame: *Frame = window.frame;
+    frame.child = window;
+    if (has_language and c.wPreferences.modelock != 0) frame.on_click_language = windowclicks.languageClicked;
+    frame.on_click_right = windowclicks.closeClicked;
+    frame.on_mousedown_titlebar = windowclicks.titlePressed;
+    frame.on_dblclick_titlebar = windowclicks.titleDoubleClicked;
+    frame.on_mousedown_resizebar = windowclicks.resizebarPressed;
+}
+
+/// Only for windows of programs.
+pub fn listenToButtons(window: *Window) void {
+    const frame: *Frame = window.frame;
+    frame.on_click_left = windowclicks.miniaturizeClicked;
+    frame.on_dblclick_right = windowclicks.closeDoubleClicked;
+}
+
+/// Those that a new window does not have.
+pub fn hideButtons(window: *Window) void {
+    var buttons: c_int = 0;
+    if (hasAttribute(window, "no_close_button")) buttons |= c.WFF_RIGHT_BUTTON;
+    if (hasAttribute(window, "no_miniaturize_button")) buttons |= c.WFF_LEFT_BUTTON;
+    if (has_language and (hasAttribute(window, "no_language_button") or hasAttribute(window, "no_focusable"))) buttons |= c.WFF_LANGUAGE_BUTTON;
+    if (buttons != 0) c.wFrameWindowHideButton(window.frame, buttons);
+}
+
+/// Clicks beside the parts of the frame.
+pub fn listenToCore(window: *Window) void {
+    const object = &window.frame.*.core.*.descriptor;
+    object.handle_mousedown = windowclicks.pressed;
+    object.parent = window;
+    object.parent_type = c.WCLASS_WINDOW;
+}
+
+/// After a change of the settings.
+pub fn settingsChanged(data: ?*anyopaque, notification: ?*c.WMNotification) callconv(.c) void {
+    const window: *Window = @ptrCast(@alignCast(data));
+    const changes = @intFromPtr(c.WMGetNotificationClientData(notification));
+    const frame: *Frame = window.frame orelse return;
+    if (frame.titlebar == null and frame.resizebar == null) return;
+
+    if (changes & c.WFontSettings != 0) {
+        c.wWindowConfigureBorders(window);
+        if (window.flags.shaded) {
+            c.wFrameWindowResize(frame, frame.core.*.width, frame.top_width - 1);
+            window.client.y = window.frame_y -% @as(c_int, @bitCast(window.client.height)) +% frame.top_width;
+            c.wWindowSynthConfigureNotify(window);
+        }
+    }
+    if (changes & c.WTextureSettings != 0) frame.flags.need_texture_remake = true;
+    if (changes & (c.WTextureSettings | c.WColorSettings) != 0) c.wFrameWindowPaint(frame);
+}
+
+export fn wWindowUpdateName(window: *Window, title: ?[*:0]const u8) void {
+    if (window.frame == null) return;
+    // The program may have removed it
+    if (c.wFrameWindowChangeTitle(window.frame, title orelse c.DEF_WINDOW_TITLE) != 0) {
+        c.WMPostNotificationName(c.WMNChangedName, window, null);
+    }
+    // A miniwindow shows it if there is no other name for the icon
+    if (window.icon != null) {
+        c.wIconChangeTitle(window.icon, window);
+        c.wIconPaint(window.icon);
+    }
+}
+
+// The buttons
+
+export fn wWindowUpdateButtonImages(window: *Window) void {
+    if (!common.hasTitlebar(window)) return;
+    const screen: *c.WScreen = window.screen_ptr;
+    const frame: *Frame = window.frame;
+    const own: ?*const c.GNUstepWMAttributes = window.wm_gnustep_attr;
+
+    if (!hasAttribute(window, "no_miniaturize_button")) {
+        const image: ?*c.WPixmap = if (own) |known|
+            ownImage(screen, frame.lbutton_image, known, c.GSMiniaturizePixmapAttr, known.miniaturize_pixmap, c.GSMiniaturizeMaskAttr, known.miniaturize_mask)
+        else
+            null;
+        setImage(&frame.lbutton_image, image orelse screen.b_pixmaps[c.WBUT_ICONIFY]);
+    }
+    if (!hasAttribute(window, "no_close_button")) {
+        const image: ?*c.WPixmap = if (own) |known|
+            ownImage(screen, frame.rbutton_image, known, c.GSClosePixmapAttr, known.close_pixmap, c.GSCloseMaskAttr, known.close_mask)
+        else
+            null;
+        setImage(&frame.rbutton_image, image orelse screen.b_pixmaps[
+            if (hasAttribute(window, "kill_close"))
+                c.WBUT_KILL
+            else if (window.client_flags.broken_close)
+                c.WBUT_BROKENCLOSE
+            else
+                c.WBUT_CLOSE
+        ]);
+    }
+    c.wFrameWindowPaint(frame);
+}
+
+/// From the program. Null if it has none for this button. If it is still the same, nothing
+/// is read again.
+fn ownImage(
+    screen: *c.WScreen,
+    old: ?*c.WPixmap,
+    attributes: *const c.GNUstepWMAttributes,
+    image_flag: c_int,
+    image: c.Pixmap,
+    mask_flag: c_int,
+    wanted_mask: c.Pixmap,
+) ?*c.WPixmap {
+    if (attributes.flags & @as(c_uint, @intCast(image_flag)) == 0) return null;
+    const mask = if (attributes.flags & @as(c_uint, @intCast(mask_flag)) != 0) wanted_mask else c.None;
+    if (old) |known| if (image != c.None and known.client_image == image and known.client_mask == mask) return known;
+    return c.wPixmapCreateFromClient(screen, image, mask);
+}
+
+fn setImage(button: *[*c]c.WPixmap, image: ?*c.WPixmap) void {
+    if (button.* == image) return;
+    if (button.* != null and !button.*.*.shared) c.wPixmapDestroy(button.*);
+    button.* = image;
+}
+
+/// After a change of what the window has.
+pub export fn wWindowConfigureBorders(window: *Window) void {
+    const frame: *Frame = window.frame orelse return;
+    var parts: c_int = c.WFF_LEFT_BUTTON | c.WFF_RIGHT_BUTTON;
+    if (has_language and c.wPreferences.modelock != 0) parts |= c.WFF_LANGUAGE_BUTTON;
+    if (common.hasTitlebar(window)) parts |= c.WFF_TITLEBAR;
+    if (common.hasResizebar(window) and common.isResizable(window)) parts |= c.WFF_RESIZEBAR;
+    if (common.hasBorder(window)) parts |= c.WFF_BORDER;
+    if (window.flags.shaded) parts |= c.WFF_IS_SHADED;
+    if (window.flags.selected) parts |= c.WFF_SELECTED;
+
+    const old_height = frame.top_width;
+    c.wFrameWindowUpdateBorders(frame, parts);
+    if (frame.top_width != old_height) {
+        // The program stays where it is
+        const y = window.frame_y +% old_height -% frame.top_width;
+        c.wClientMove(window, 0, frame.top_width);
+        c.wWindowConfigure(window, window.frame_x, y, @bitCast(window.client.width), @bitCast(window.client.height));
+    }
+
+    const appear = buttonsWhere(window, true);
+    if (appear != 0) {
+        c.wWindowUpdateButtonImages(window);
+        c.wFrameWindowShowButton(frame, appear);
+    }
+    const disappear = buttonsWhere(window, false);
+    if (disappear != 0) c.wFrameWindowHideButton(frame, disappear);
+
+    if (window.flags.shaped and c.w_global.xext.shape.supported != 0) c.wWindowSetShape(window);
+}
+
+/// Those that should appear, or those that should disappear.
+fn buttonsWhere(window: *const Window, appear: bool) c_int {
+    const flags = &window.frame.*.flags;
+    var buttons: c_int = 0;
+    if (hasAttribute(window, "no_miniaturize_button") != appear and flags.hide_left_button == appear) buttons |= c.WFF_LEFT_BUTTON;
+    if (has_language) if (hasAttribute(window, "no_language_button") != appear and flags.hide_language_button == appear) {
+        buttons |= c.WFF_LANGUAGE_BUTTON;
+    };
+    if (hasAttribute(window, "no_close_button") != appear and flags.hide_right_button == appear) buttons |= c.WFF_RIGHT_BUTTON;
+    return buttons;
+}

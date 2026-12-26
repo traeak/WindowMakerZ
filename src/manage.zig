@@ -1,0 +1,493 @@
+//! When a window appears: what is known about it, where it goes, and its frame.
+
+const std = @import("std");
+const common = @import("common.zig");
+const c = common.c;
+const hasAttribute = common.hasAttribute;
+const isOmnipresent = common.isOmnipresent;
+const attributes = @import("attributes.zig");
+const leaders = @import("leaders.zig");
+const savedstates = @import("savedstates.zig");
+const windowframe = @import("windowframe.zig");
+const windows = @import("window.zig");
+const settings = &c.wPreferences;
+
+const Window = c.WWindow;
+
+/// A window of a program. Null if nobody should manage it, or if it is gone already.
+export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
+    c.wGrabServer();
+    c.wAskForProperties(id);
+    var info: c.WWindowInfo = undefined;
+    if (c.wGetWindowInfo(id, &info) == 0 or info.unmanaged != 0) {
+        c.wUngrabServer();
+        return null;
+    }
+    const old_state = c.PropGetWindowState(id);
+    // At the start, only those that somebody can see or that were managed before
+    if (screen.flags.startup and old_state < 0 and info.mapped == 0) {
+        c.wUngrabServer();
+        return null;
+    }
+
+    const window: *Window = c.wWindowCreate();
+    var title: ?[*:0]u8 = c.wNETWMGetWindowName(id);
+    if (title != null) window.flags.net_has_title = true else title = c.wGetName(id);
+
+    // Those of the dock only pass through here
+    var withdraw = readProperties(screen, window, id, &info);
+    const owner = readOwner(screen, window);
+    window.focus_mode = attributes.focusMode(window);
+    var place: Place = undefined;
+    c.wClientGetNormalHints(window, &info, c.True, &place.x, &place.y, &place.width, &place.height);
+    c.GetColormapWindows(window);
+
+    var level: c_int = undefined;
+    var workspace: c_int = -1;
+    c.wWindowSetupInitialAttributes(window, &level, &workspace);
+    findLeader(window, withdraw);
+
+    setInitialState(window);
+    if (screen.flags.startup and old_state >= 0) {
+        if (old_state == c.IconicState) {
+            window.flags.miniaturized = true;
+        } else if (old_state == c.WithdrawnState) {
+            withdraw = true;
+        }
+    }
+    const saved = savedstates.find(if (window.main_window != c.None) window.main_window else id);
+    restoreStates(screen, window, saved, withdraw, &workspace);
+
+    // A dialog of a window that is not miniaturized
+    if (owner) |known| if (!known.flags.miniaturized and window.flags.miniaturized and !withdraw) {
+        window.flags.miniaturized = false;
+        if (window.wm_hints != null) window.wm_hints.*.initial_state = c.NormalState;
+    };
+    workspace = startWorkspace(screen, window, owner, workspace);
+
+    const old_size: ?*const c.WSavedState = if (saved) |known| (if (known.state.w > 0) known.state else null) else null;
+    if (old_size) |state| {
+        place.width = state.w;
+        place.height = state.h;
+    }
+    c.wWindowConstrainSize(window, &place.width, &place.height);
+    const placed = place.choose(screen, window, owner, old_size);
+    c.wNETWMPositionSplash(window, &place.x, &place.y, @bitCast(place.width), @bitCast(place.height));
+    if (window.flags.urgent and !isOmnipresent(window)) window.flags.omnipresent = true;
+
+    addFrame(window, level, workspace, place, &info);
+    if (!placed) place.addFrame(screen, window);
+    c.wWindowConfigure(window, place.x, place.y, @bitCast(place.width), @bitCast(place.height));
+    // It has another parent now
+    c.wWindowSynthConfigureNotify(window);
+
+    const raise = window.main_window != c.None and joinApplication(window, workspace);
+    windowframe.listenToCore(window);
+    c.wClientKeepAlive(window);
+    c.wClientLower(window);
+
+    const flags = &window.flags;
+    if (!flags.miniaturized and (workspace == screen.current_workspace or isOmnipresent(window)) and !flags.hidden and !withdraw) {
+        show(screen, window);
+    }
+    window.frame.*.core.*.stacking.*.child_of = if (owner) |known| known.frame.*.core else null;
+    windows.addToList(screen, window);
+    // Or the old windows of the program would be above it
+    if (raise) c.wRaiseFrame(window.frame.*.core);
+
+    // The application has to be there for this
+    c.wWindowUpdateName(window, title);
+    if (title != null) c.wfree(title);
+    c.wUngrabServer();
+
+    c.wFrameWindowChangeState(window.frame, c.WS_UNFOCUSED);
+    if (!flags.miniaturized and workspace == screen.current_workspace and !flags.hidden) {
+        const wants = settings.auto_focus != 0 or (owner != null and owner.?.flags.focused);
+        // Not if the pointer is on another screen
+        if (wants and !hasAttribute(window, "no_focusable") and c.wQueryPointer(screen, null, null, null, null) != 0) {
+            c.wSetFocusTo(screen, window);
+        }
+    }
+    c.wWindowResetMouseGrabs(window);
+    if (!hasAttribute(window, "no_bind_keys")) c.wWindowSetKeyGrabs(window);
+    c.WMPostNotificationName(c.WMNManaged, window, null);
+    c.wColormapInstallForWindow(screen, screen.cmap_window);
+    c.WMAddNotificationObserver(windowframe.settingsChanged, window, c.WNWindowAppearanceSettingsChanged, window);
+    if (saved) |known| savedstates.remove(known);
+
+    if (withdraw) {
+        flags.mapped = false;
+        c.wClientSetState(window, c.WithdrawnState, c.None);
+        c.wUnmanageWindow(window, c.True, c.False);
+        return null;
+    }
+    return window;
+}
+
+/// Whether it does not want to be shown, because it is for the dock.
+fn readProperties(screen: *c.WScreen, window: *Window, id: c.Window, info: *const c.WWindowInfo) bool {
+    const flags = &window.flags;
+    c.wObjectAdd(id, &window.client_descriptor);
+    flags.shaped = c.wClientIsShaped(id) != 0;
+    _ = c.PropGetWMClass(id, &window.wm_class, &window.wm_instance);
+    window.client_win = id;
+    window.screen_ptr = screen;
+    window.old_border_width = @truncate(info.border_width);
+    c.wClientTakeOver(window);
+
+    if (window.wm_class != null) {
+        const class = std.mem.span(@as([*:0]const u8, window.wm_class));
+        flags.is_dockapp = std.mem.eql(u8, class, "DockApp");
+        flags.is_gnustep = std.mem.eql(u8, class, "GNUstep");
+        if (!flags.is_dockapp) flags.fullscreen_monitors[0] = -1;
+    }
+    if (c.PropGetGNUstepWMAttr(id, &window.wm_gnustep_attr) == 0) window.wm_gnustep_attr = null;
+
+    window.client_leader = c.PropGetClientLeader(id);
+    if (window.client_leader != c.None) window.main_window = window.client_leader;
+    window.group_id = c.None;
+    window.wm_hints = c.wGetHints(id);
+    if (@as(?*const c.XWMHints, window.wm_hints)) |hints| {
+        if (hints.flags & c.StateHint != 0) {
+            if (hints.initial_state == c.IconicState) {
+                flags.miniaturized = true;
+            } else if (hints.initial_state == c.WithdrawnState) {
+                flags.is_dockapp = true;
+            }
+        }
+        if (hints.flags & c.WindowGroupHint != 0) {
+            window.group_id = hints.window_group;
+            // It matters more than the other leader
+            window.main_window = window.group_id;
+        }
+        if (hints.flags & c.XUrgencyHint != 0) {
+            flags.urgent = true;
+            c.wAppBounceWhileUrgent(c.wApplicationOf(window.main_window));
+        }
+    }
+    c.PropGetProtocols(id, &window.protocols);
+    return flags.is_dockapp;
+}
+
+/// For a dialog, the window that it belongs to if we manage that.
+fn readOwner(screen: *const c.WScreen, window: *Window) ?*Window {
+    if (c.wGetTransientFor(window.client_win, &window.transient_for) == 0) {
+        window.transient_for = c.None;
+        return null;
+    }
+    if (window.transient_for == c.None or window.transient_for == window.client_win) {
+        window.transient_for = screen.root_win;
+        return null;
+    }
+    const owner: *Window = c.wWindowFor(window.transient_for) orelse return null;
+    if (owner.main_window != c.None) window.main_window = owner.main_window;
+    return owner;
+}
+
+fn findLeader(window: *Window, withdraw: bool) void {
+    // For programs that do not know about such things
+    if (hasAttribute(window, "emulate_appicon")) window.main_window = window.client_win;
+    leaders.completeProperties(window);
+    window.orig_main_window = window.main_window;
+
+    const main = window.main_window;
+    const client = &window.client_flags;
+    if (window.flags.is_gnustep or window.flags.is_dockapp) client.shared_appicon = false;
+    if (main == c.None) return;
+    if (c.wHasProperty(main, c.w_global.atom.wmaker.menu) != 0) client.shared_appicon = false;
+    const application: ?*const c.WApplication = c.wApplicationOf(main);
+    if (application) |known| if (known.app_icon != null) {
+        client.shared_appicon = false;
+    };
+    if (!withdraw and hasAttribute(window, "shared_appicon")) leaders.share(window);
+}
+
+fn setInitialState(window: *Window) void {
+    const flags = &window.flags;
+    if (hasAttribute(window, "start_miniaturized") and !hasAttribute(window, "no_miniaturizable")) flags.miniaturized = true;
+    if (hasAttribute(window, "start_maximized") and common.isResizable(window)) flags.maximized = c.MAX_VERTICAL | c.MAX_HORIZONTAL;
+    c.wNETWMCheckInitialClientState(window);
+}
+
+/// `saved` is from the last session.
+fn restoreStates(screen: *c.WScreen, window: *Window, saved: ?*const savedstates.Saved, withdraw: bool, workspace: *c_int) void {
+    const flags = &window.flags;
+    const session: ?*const c.WSavedState = if (saved) |known| known.state else null;
+    if (session) |state| if (!withdraw) {
+        if (state.hidden > 0) flags.hidden = true;
+        if (state.shaded > 0 and !hasAttribute(window, "no_shadeable")) flags.shaded = true;
+        if (state.miniaturized > 0 and !hasAttribute(window, "no_miniaturizable")) flags.miniaturized = true;
+        if (state.maximized > 0) flags.maximized = lowBits(state.maximized);
+        workspace.* = sessionWorkspace(screen, window, state);
+    };
+
+    // This matters more
+    const restart = savedstates.beforeRestart(window.client_win);
+    defer if (restart) |state| c.wfree(state.mark_key);
+    if (restart) |state| {
+        flags.shaded = state.shaded != 0;
+        flags.hidden = state.hidden != 0;
+        flags.miniaturized = state.miniaturized != 0;
+        flags.maximized = lowBits(state.maximized);
+        if (flags.maximized != 0) window.old_geometry = .{ .x = state.x, .y = state.y, .width = state.w, .height = state.h };
+        workspace.* = state.workspace;
+    }
+
+    var shortcuts: c_uint = if (session) |state| state.window_shortcuts else 0;
+    if (shortcuts == 0) if (restart) |state| {
+        shortcuts = state.window_shortcuts;
+    };
+    for (&screen.shortcutWindows, 0..) |*list, i| {
+        if (shortcuts & @as(c_uint, 1) << @intCast(i) == 0) continue;
+        if (list.* == null) list.* = c.WMCreateArray(4);
+        c.WMAddToArray(list.*, window);
+    }
+
+    const session_mark: ?[*:0]const u8 = if (session) |state| state.mark_key else null;
+    const restart_mark: ?[*:0]const u8 = if (restart) |state| state.mark_key else null;
+    if (session_mark orelse restart_mark) |mark| c.wWindowSetMark(window, mark);
+}
+
+fn lowBits(directions: c_int) u16 {
+    return @truncate(@as(c_uint, @bitCast(directions)));
+}
+
+fn sessionWorkspace(screen: *c.WScreen, window: *const Window, state: *const c.WSavedState) c_int {
+    if (isOmnipresent(window)) return screen.current_workspace;
+    const wanted = c.wDefaultGetStartWorkspace(screen, window.wm_instance, window.wm_class);
+    if (wanted >= 0 and wanted < screen.workspace_count) return wanted;
+    return if (state.workspace >= screen.workspace_count) screen.current_workspace else state.workspace;
+}
+
+/// `known` is negative if nothing said so far where the window belongs.
+fn startWorkspace(screen: *c.WScreen, window: *const Window, owner: ?*const Window, known: c_int) c_int {
+    const count = screen.workspace_count;
+    if (known >= 0) return @rem(known, count);
+    const wanted = c.wDefaultGetStartWorkspace(screen, window.wm_instance, window.wm_class);
+    if (wanted >= 0 and wanted < count and !isOmnipresent(window)) return wanted;
+    if (settings.open_transients_with_parent != 0) if (owner) |parent| return parent.frame.*.workspace;
+    return screen.current_workspace;
+}
+
+/// That of the frame, but the size is without it.
+const Place = struct {
+    x: c_int,
+    y: c_int,
+    width: c_uint,
+    height: c_uint,
+
+    fn rect(place: Place) c.WMRect {
+        return .{ .pos = .{ .x = place.x, .y = place.y }, .size = .{ .width = place.width, .height = place.height } };
+    }
+
+    /// False if it stays where the program wants it.
+    fn choose(place: *Place, screen: *c.WScreen, window: *Window, owner: ?*const Window, old_size: ?*const c.WSavedState) bool {
+        const flags = &window.flags;
+        const by_hand = settings.window_placement == c.WPM_MANUAL;
+        const wishes = window.normal_hints.*.flags;
+        var where: c_int = undefined;
+        if (old_size) |state| {
+            place.x = state.x;
+            place.y = state.y;
+            // Its monitor may be gone
+            const head = c.wGetRectPlacementInfo(screen, place.rect(), &where);
+            if (where & c.XFLAG_DEAD != 0) place.bringTo(screen, head);
+            return true;
+        }
+        if ((window.transient_for == c.None or !by_hand) and !screen.flags.startup and
+            !flags.miniaturized and flags.maximized == 0 and wishes & (c.USPosition | c.PPosition) == 0)
+        {
+            if (owner != null and owner.?.flags.mapped) {
+                place.putOn(screen, owner.?);
+            } else {
+                c.PlaceWindow(window, &place.x, &place.y, place.width, place.height);
+            }
+            if (by_hand and hasAttribute(window, "dont_move_off")) place.bringInside(screen);
+            return true;
+        }
+        if (screen.xine_info.count != 0 and wishes & c.PPosition != 0) {
+            const head = c.wGetRectPlacementInfo(screen, place.rect(), &where);
+            if (where & c.XFLAG_MULTIPLE != 0) {
+                place.limitTo(c.wGetRectForHead(screen, head));
+            } else if (where & c.XFLAG_DEAD != 0) {
+                place.bringTo(screen, c.wGetHeadForPointerLocation(screen));
+            }
+        }
+        return false;
+    }
+
+    /// Near the middle of its owner, on the same monitor.
+    fn putOn(place: *Place, screen: *c.WScreen, owner: *const Window) void {
+        const frame: *const c.WFrameWindow = owner.frame;
+        const core: *const c.WCoreWindow = frame.core;
+        const offset = @max(20, 2 * @as(c_int, frame.top_width));
+        place.x = owner.frame_x +% distance(core.width, place.width, 2) +% offset;
+        place.y = owner.frame_y +% distance(core.height, place.height, 3) +% offset;
+        const head = c.wGetHeadForRect(screen, .{
+            .pos = .{ .x = owner.frame_x, .y = owner.frame_y },
+            .size = .{ .width = @bitCast(core.width), .height = @bitCast(core.height) },
+        });
+        place.limitTo(c.wGetRectForHead(screen, head));
+    }
+
+    fn distance(outer: c_int, inner: c_uint, part: c_int) c_int {
+        return @intCast(@abs(@divTrunc(outer -% @as(c_int, @bitCast(inner)), part)));
+    }
+
+    /// Of a window that is too large, the right and the lower edge count.
+    fn limitTo(place: *Place, area: c.WMRect) void {
+        limit(&place.x, place.width, area.pos.x, area.size.width);
+        limit(&place.y, place.height, area.pos.y, area.size.height);
+    }
+
+    fn limit(position: *c_int, length: c_uint, start: c_int, available: c_uint) void {
+        const end = @as(c_uint, @bitCast(start)) +% available;
+        if (position.* < start) {
+            position.* = start;
+        } else if (@as(c_uint, @bitCast(position.*)) +% length > end) {
+            position.* = @bitCast(end -% length);
+        }
+    }
+
+    /// From a place that is on no monitor. It may be to the left of all, or above.
+    fn bringTo(place: *Place, screen: *c.WScreen, head: c_int) void {
+        const area = c.wGetRectForHead(screen, head);
+        place.x = scaled(place.x, area.pos.x, area.size.width, screen.scr_width);
+        place.y = scaled(place.y, area.pos.y, area.size.height, screen.scr_height);
+        place.bringInside(screen);
+    }
+
+    fn scaled(position: c_int, start: c_int, length: c_uint, whole: c_int) c_int {
+        return @truncate(start + @divTrunc(@as(i64, position) * @as(c_int, @bitCast(length)), whole));
+    }
+
+    fn bringInside(place: *Place, screen: *c.WScreen) void {
+        _ = c.wScreenBringInside(screen, &place.x, &place.y, @bitCast(place.width), @bitCast(place.height));
+    }
+
+    /// The program does not know of the frame. With some gravities, its window should stay
+    /// where it is.
+    fn addFrame(place: *Place, screen: *const c.WScreen, window: *Window) void {
+        // After a crash, it is where it was in its old frame. See startup.zig
+        if (screen.flags.startup and settings.flags.restarting == 2) return;
+        var x: c_int = undefined;
+        var y: c_int = undefined;
+        c.wClientGetGravityOffsets(window, &x, &y);
+        const frame: *const c.WFrameWindow = window.frame;
+        if (y > 0) {
+            place.y -%= @as(c_int, frame.top_width) + frame.bottom_width;
+        } else if (window.normal_hints.*.win_gravity == c.StaticGravity) {
+            place.y -%= frame.top_width;
+        }
+    }
+};
+
+fn addFrame(window: *Window, level: c_int, workspace: c_int, place: Place, info: *const c.WWindowInfo) void {
+    var parts: c_int = c.WFF_LEFT_BUTTON | c.WFF_RIGHT_BUTTON;
+    if (common.hasTitlebar(window)) parts |= c.WFF_TITLEBAR;
+    if (common.hasResizebar(window)) parts |= c.WFF_RESIZEBAR;
+    if (common.hasBorder(window)) parts |= c.WFF_BORDER;
+    const frame = windowframe.create(window, level, place.rect(), parts, info);
+    c.wNETWMCheckInitialFrameState(window);
+    c.wWindowUpdateButtonImages(window);
+    windowframe.hideButtons(window);
+    windowframe.listen(window);
+    windowframe.listenToButtons(window);
+    frame.workspace = @truncate(workspace);
+    c.wClientEnterFrameQuietly(window);
+}
+
+/// Whether other windows of it have appeared.
+fn joinApplication(window: *Window, workspace: c_int) bool {
+    // Not all leaders know that they are
+    const leader: ?*Window = c.wWindowFor(window.main_window);
+    if (leader) |known| if (known.main_window == c.None) {
+        known.main_window = known.client_win;
+    };
+
+    const application: *c.WApplication = c.wApplicationCreate(window) orelse return false;
+    application.last_workspace = workspace;
+    var appeared = false;
+    if (window.flags.hidden) {
+        // It was, before a restart
+        application.flags.hidden = true;
+    } else if (application.flags.hidden) {
+        if (hasAttribute(application.main_window_desc, "start_hidden")) {
+            window.flags.hidden = true;
+        } else {
+            c.wUnhideApplication(application, c.False, c.False);
+            appeared = true;
+        }
+    }
+    c.wAppBounce(application);
+    return appeared;
+}
+
+fn show(screen: *const c.WScreen, window: *Window) void {
+    // Some programs crash if this comes later
+    const hints: ?*const c.XWMHints = window.wm_hints;
+    const has_wish = hints != null and hints.?.flags & c.StateHint != 0;
+    c.wClientSetState(window, if (has_wish) hints.?.initial_state else c.NormalState, c.None);
+
+    const is_dialog = window.transient_for != c.None and window.transient_for != screen.root_win;
+    // If the focus follows the pointer, the window would get it too late, after the animation
+    const can_wait = settings.focus_mode == c.WKF_CLICK or settings.auto_focus != 0;
+    if (settings.superfluous != 0 and settings.no_animations == 0 and !screen.flags.startup and !is_dialog and can_wait) {
+        c.DoWindowBirth(window);
+    }
+    c.wWindowMap(window);
+}
+
+/// One of our own dialogs. `owner` can be None.
+export fn wManageInternalWindow(
+    screen: *c.WScreen,
+    id: c.Window,
+    owner: c.Window,
+    title: ?[*:0]const u8,
+    x: c_int,
+    y: c_int,
+    width: c_int,
+    height: c_int,
+) *Window {
+    const window: *Window = c.wWindowCreate();
+    c.WMAddNotificationObserver(windowframe.settingsChanged, window, c.WNWindowAppearanceSettingsChanged, window);
+    window.flags.internal_window = true;
+    const client = &window.client_flags;
+    client.omnipresent = true;
+    client.no_shadeable = true;
+    client.no_resizable = true;
+    client.no_miniaturizable = true;
+    window.focus_mode = c.WFM_PASSIVE;
+    window.client_win = id;
+    window.screen_ptr = screen;
+    window.transient_for = owner;
+    window.client = .{ .x = x, .y = y, .width = @bitCast(width), .height = @bitCast(height) };
+    window.frame_x = x;
+    window.frame_y = y;
+
+    const place: Place = .{ .x = x, .y = y, .width = @bitCast(width), .height = @bitCast(height) };
+    const frame = windowframe.create(window, c.WMFloatingLevel, place.rect(), c.WFF_RIGHT_BUTTON | c.WFF_BORDER | c.WFF_TITLEBAR, null);
+    c.wObjectAdd(id, &window.client_descriptor);
+    _ = c.wFrameWindowChangeTitle(frame, title);
+    c.wWindowUpdateButtonImages(window);
+    c.wFrameWindowHideButton(frame, c.WFF_RIGHT_BUTTON);
+    windowframe.listen(window);
+    frame.workspace = @truncate(screen.current_workspace);
+    window.client.y +%= frame.top_width;
+
+    c.wClientEnterFrame(window);
+    c.wWindowConfigure(window, x, y, width, height);
+    windowframe.listenToCore(window);
+    c.wClientLower(window);
+    c.wCoreMapChildren(frame.core);
+
+    const parent: ?*const Window = if (owner != screen.root_win) c.wWindowFor(owner) else null;
+    frame.core.*.stacking.*.child_of = if (parent) |known| known.frame.*.core else null;
+    windows.addToList(screen, window);
+
+    c.wFrameWindowChangeState(frame, c.WS_UNFOCUSED);
+    c.wSetFocusTo(screen, window);
+    c.wWindowResetMouseGrabs(window);
+    c.wWindowSetKeyGrabs(window);
+    return window;
+}

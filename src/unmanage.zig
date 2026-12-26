@@ -1,0 +1,132 @@
+//! When a window goes away, or when we do.
+
+const common = @import("common.zig");
+const c = common.c;
+const gpa = common.gpa;
+const hasAttribute = common.hasAttribute;
+const leaders = @import("leaders.zig");
+
+const Window = c.WWindow;
+
+/// The window goes back to the root window with `restore`. `destroyed` means that it does
+/// not exist anymore.
+export fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) void {
+    const screen: *c.WScreen = window.screen_ptr;
+    const frame: *c.WFrameWindow = window.frame;
+    if (window.flags.inspector_open) c.wCloseInspectorForWindow(window);
+    if (window.flags.menu_open_for_me) c.CloseWindowMenu(screen);
+    if (screen.bfs_focused_window == window) screen.bfs_focused_window = null;
+
+    // Of a leader we still want to know when it is destroyed
+    if (destroyed == 0) c.wClientLetGo(window, @intFromBool(c.wApplicationOf(window.client_win) != null));
+    c.wCoreUnmap(frame.core);
+    c.wClientUnmap(window);
+    c.wSelectWindow(window, c.False);
+    // The timer that raises it
+    if (c.wPreferences.raise_delay != 0) c.WMDeleteTimerWithClientData(frame.core);
+    c.wSendRequests();
+    if (restore != 0) c.wClientRestore(window);
+
+    const half_focused = ownerWithHalfFocus(window);
+    const had_focus = window.flags.focused;
+    removeFromList(screen, window);
+    const next = if (screen.focused_window != null) nextFocus(screen, window) else null;
+
+    if (!window.flags.internal_window) c.WMPostNotificationName(c.WMNUnmanaged, window, null);
+    if (had_focus) {
+        if (half_focused) |owner| if (owner != next and !window.flags.is_gnustep) {
+            c.wFrameWindowChangeState(owner.frame, c.WS_UNFOCUSED);
+        };
+        c.wSetFocusTo(screen, next);
+    }
+
+    const old: ?*c.WApplication = c.wApplicationOf(window.main_window);
+    const first: ?*const Window = screen.focused_window;
+    const current: ?*c.WApplication = if (first) |known| c.wApplicationOf(known.main_window) else null;
+    if (old) |application| if (application != current) {
+        c.wAppMenuUnmap(application.menu);
+        if (c.wPreferences.highlight_active_app != 0) c.wApplicationDeactivate(application);
+    };
+
+    c.wNETCleanupFrameExtents(window);
+    c.wWindowDestroy(window);
+    c.wSendRequests();
+}
+
+/// It has to lose that too.
+fn ownerWithHalfFocus(window: *const Window) ?*Window {
+    if (window.transient_for == window.screen_ptr.*.root_win) return null;
+    const owner: *Window = c.wWindowFor(window.transient_for) orelse return null;
+    if (!owner.flags.semi_focused) return null;
+    owner.flags.semi_focused = false;
+    return owner;
+}
+
+fn removeFromList(screen: *c.WScreen, window: *Window) void {
+    if (window.prev != null) window.prev.*.next = window.next;
+    if (window.next != null) {
+        window.next.*.prev = window.prev;
+    } else {
+        screen.focused_window = window.prev;
+    }
+}
+
+fn nextFocus(screen: *c.WScreen, window: *const Window) ?*Window {
+    switch (c.wPreferences.focus_mode) {
+        c.WKF_CLICK => {
+            const owner: ?*Window = c.wWindowFor(window.transient_for);
+            if (owner) |known| if (known.flags.mapped and !hasAttribute(known, "no_focusable")) return known;
+            return findFocusable(screen, true) orelse findFocusable(screen, false);
+        },
+        c.WKF_SLOPPY => {
+            // Without any window, the root window needs the focus for the shortcuts
+            var below: c.Window = undefined;
+            if (c.wQueryPointer(screen, &below, null, null, null) == 0) return null;
+            const found: ?*Window = c.wWindowFor(below);
+            return if (found == window) null else found;
+        },
+        else => return null,
+    }
+}
+
+fn findFocusable(screen: *const c.WScreen, in_list: bool) ?*Window {
+    var next: ?*Window = screen.focused_window;
+    while (next) |window| : (next = window.prev) {
+        if (hasAttribute(window, "no_focusable") or !(window.flags.mapped or window.flags.shaded)) continue;
+        if (!in_list or !hasAttribute(window, "skip_window_list")) return window;
+    }
+    return null;
+}
+
+/// Frees everything that belongs to it.
+pub export fn wWindowDestroy(window: *Window) void {
+    const screen: *c.WScreen = window.screen_ptr;
+    if (screen.cmap_window == window) screen.cmap_window = null;
+    c.WMRemoveNotificationObserver(window);
+    window.flags.destroyed = true;
+    for (&screen.shortcutWindows) |*windows| {
+        if (windows.* == null) continue;
+        _ = c.WMRemoveFromArrayMatching(windows.*, null, window);
+        if (c.WMGetArrayItemCount(windows.*) != 0) continue;
+        c.WMFreeArray(windows.*);
+        windows.* = null;
+    }
+    c.wWindowUnsetMark(window);
+    leaders.leave(window);
+
+    c.wfree(window.normal_hints);
+    c.wfree(window.wm_hints);
+    c.wfree(window.wm_instance);
+    c.wfree(window.wm_class);
+    c.wfree(window.wm_gnustep_attr);
+    c.wfree(window.cmap_windows);
+    c.wObjectRemove(window.client_win);
+    if (window.frame != null) c.wFrameWindowDestroy(window.frame);
+    if (window.icon != null) {
+        c.RemoveFromStackList(window.icon.*.core);
+        c.wIconDestroy(window.icon);
+        if (c.wPreferences.auto_arrange_icons != 0) c.wArrangeIcons(screen, c.True);
+    }
+    if (window.net_icon_image != null) c.RReleaseImage(window.net_icon_image);
+    c.wrelease(window);
+}
