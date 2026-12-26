@@ -164,9 +164,8 @@ static WDECallbackUpdate updateDock;
  * Values stored are char
  */
 
-/* WARNING: sum of length of all value strings must not exceed
- * this value */
-#define TOTAL_VALUES_LENGTH	80
+/* A longer list of values is cut in the warning */
+#define TOTAL_VALUES_LENGTH	256
 
 #define REFRESH_WINDOW_TEXTURES	(1<<0)
 #define REFRESH_MENU_TEXTURE	(1<<1)
@@ -1490,38 +1489,43 @@ void wKeyTreeRebuild(WScreen *scr)
     } else var = WMGetFromPLString(value)\
 
 
+static int valueNamed(const char *name, const WOptionEnumeration *values)
+{
+	const WOptionEnumeration *v;
+
+	for (v = values; v->string != NULL; v++) {
+		if (strcasecmp(v->string, name) == 0)
+			return v->value;
+	}
+	return -1;
+}
+
 static int string2index(WMPropList *key, WMPropList *val, const char *def, WOptionEnumeration * values)
 {
-	char *str;
 	WOptionEnumeration *v;
 	char buffer[TOTAL_VALUES_LENGTH];
+	size_t len = 0;
 
-	if (WMIsPLString(val) && (str = WMGetFromPLString(val))) {
-		for (v = values; v->string != NULL; v++) {
-			if (strcasecmp(v->string, str) == 0)
-				return v->value;
-		}
+	if (WMIsPLString(val)) {
+		int value = valueNamed(WMGetFromPLString(val), values);
+
+		if (value >= 0)
+			return value;
 	}
 
 	buffer[0] = 0;
 	for (v = values; v->string != NULL; v++) {
-		if (!v->is_alias) {
-			if (buffer[0] != 0)
-				strcat(buffer, ", ");
-			snprintf(buffer+strlen(buffer),
-				sizeof(buffer)-strlen(buffer)-1, "\"%s\"", v->string);
-		}
+		if (!v->is_alias && len < sizeof(buffer))
+			len += snprintf(buffer + len, sizeof(buffer) - len, "%s\"%s\"", len ? ", " : "", v->string);
 	}
 	wwarning(_("wrong option value for key \"%s\"; got \"%s\", should be one of %s."),
 		WMGetFromPLString(key),
 		WMIsPLString(val) ? WMGetFromPLString(val) : "(unknown)",
 		buffer);
 
-	if (def) {
-		return string2index(key, val, NULL, values);
-	}
+	wwarning(_("using default \"%s\" instead"), def);
 
-	return -1;
+	return valueNamed(def, values);
 }
 
 /*
