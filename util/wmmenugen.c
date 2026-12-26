@@ -179,11 +179,8 @@ int main(int argc, char **argv)
 	WMSortTree(menu, menuSortFunc);
 	WMTreeWalk(menu, assemblePLMenuFunc, previousDepth, True);
 
-	i = WMGetArrayItemCount(plMenuNodes);
-	if (i > 2) { /* more than one submenu unprocessed is almost certainly an error */
-		fprintf(stderr, "%s: unprocessed levels on the stack. fishy.\n", prog_name);
-		return 3;
-	} else if (i > 1 ) { /* possibly the top-level attachment is not yet done */
+	/* the submenus that the last entry was in are not yet attached */
+	for (i = WMGetArrayItemCount(plMenuNodes); i > 1; i--) {
 		WMPropList *first, *next;
 
 		next = WMPopFromArray(plMenuNodes);
