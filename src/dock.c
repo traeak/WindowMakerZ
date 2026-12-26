@@ -604,7 +604,7 @@ static void toggleAutoAttractCallback(WMenu *menu, WMenuEntry *entry)
 					/* dock menu will be updated later, when opened */
 			}
 
-			if (scr->attracting_drawer != NULL)
+			if (scr->attracting_drawer != NULL && scr->attracting_drawer != dock)
 				scr->attracting_drawer->attract_icons = False;
 			scr->attracting_drawer = dock;
 		} else {
