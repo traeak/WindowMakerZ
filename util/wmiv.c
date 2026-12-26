@@ -1535,13 +1535,13 @@ next_image:
 					XResizeWindow(dpy, win, img->width, img->height);
 				else
 					XCopyArea(dpy, pix, win, ctx->copy_gc, 0, 0, img->width, img->height, 0, 0);
-				if (current_link)
-					change_title(&title_property, (char *)current_link->data);
 			} else {
 				XClearWindow(dpy, win);
 				XCopyArea(dpy, pix, win, ctx->copy_gc, 0, 0,
 					img->width, img->height, max_width/2-img->width/2, max_height/2-img->height/2);
 			}
+			if (current_link)
+				change_title(&title_property, (char *)current_link->data);
 		}
 		return current_link ? EXIT_SUCCESS : EXIT_FAILURE;
 	}
