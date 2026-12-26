@@ -257,7 +257,8 @@ static WMPropList *getColor(WMPropList * texture)
 		value = WMGetFromPLArray(texture, 1);
 
 	} else if (strcasecmp(str, "tpixmap") == 0
-		   || strcasecmp(str, "cpixmap") == 0 || strcasecmp(str, "spixmap") == 0) {
+		   || strcasecmp(str, "cpixmap") == 0 || strcasecmp(str, "spixmap") == 0
+		   || strcasecmp(str, "mpixmap") == 0 || strcasecmp(str, "fpixmap") == 0) {
 
 		value = WMGetFromPLArray(texture, 2);
 	}
