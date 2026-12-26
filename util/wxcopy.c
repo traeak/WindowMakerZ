@@ -21,6 +21,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
 
@@ -151,6 +152,12 @@ int main(int argc, char **argv)
 			        prog_name, filename, strerror(errno));
 			exit(1);
 		}
+	}
+
+	if (fileno(file) == STDIN_FILENO && fcntl(STDIN_FILENO, F_GETFD) == -1) {
+		/* else the connection to the X server gets its number, and would be read */
+		fprintf(stderr, "%s: could not read \"stdin\", %s\n", prog_name, strerror(errno));
+		exit(1);
 	}
 
 	dpy = XOpenDisplay(display_name);
