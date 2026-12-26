@@ -456,7 +456,12 @@ static void getLocalizedStringValue(char **target, const char *line, int *match_
 		return;
 	}
 
+	/* any translation is better than the default */
+	if (!locale)
+		return;
+
 	if (compare_matchlevel(match_level, locale)) {
+		wfree(*target);
 		*target = wstrdup(p + kstart);
 	}
 

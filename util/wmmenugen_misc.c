@@ -82,12 +82,14 @@ void parse_locale(const char *what, char **language, char **country, char **enco
 	*language = *country = *encoding = *modifier = NULL;
 
 	if (what == NULL) {
-		e = getenv("LC_MESSAGES");
-		if (e == NULL) {
-			e = getenv("LANG");	/* this violates the spec */
-			if (e == NULL)
-				return;
-		}
+		static const char *const variables[] = { "LC_ALL", "LC_MESSAGES", "LANG" };
+		int i;
+
+		e = NULL;
+		for (i = 0; i < wlengthof(variables) && (!e || !*e); i++)
+			e = getenv(variables[i]);
+		if (e == NULL)
+			return;
 		e = wstrdup(e);
 	} else {
 		e = wstrdup(what);
