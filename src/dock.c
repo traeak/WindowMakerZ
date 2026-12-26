@@ -3150,6 +3150,10 @@ void wDockTrackWindowLaunch(WDock *dock, Window window)
 			break;
 		}
 
+		/* The tile of the dock, the clip or a drawer is no program */
+		if (i == 0 && icon->command == NULL)
+			continue;
+
 		if ((icon->wm_instance || icon->wm_class)
 		    && (icon->launching || !icon->running)) {
 
@@ -3159,7 +3163,7 @@ void wDockTrackWindowLaunch(WDock *dock, Window window)
 			if (icon->wm_class && wm_class && strcmp(icon->wm_class, wm_class) != 0)
 				continue;
 
-			if (firstPass && command && strcmp(icon->command, command) != 0)
+			if (firstPass && command && (!icon->command || strcmp(icon->command, command) != 0))
 				continue;
 
 			if (!icon->relaunching) {
