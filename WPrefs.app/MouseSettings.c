@@ -730,13 +730,13 @@ static void storeData(_Panel * panel)
 	WMUserDefaults *udb = WMGetStandardUserDefaults();
 
 	if (!WMGetUDBoolForKey(udb, "NoXSetStuff")) {
-		tmp = WMGetTextFieldText(panel->threT);
-		if (strlen(tmp) == 0) {
-			wfree(tmp);
-			tmp = wstrdup("4");
-		}
+		int threshold;
 
-		sprintf(buffer, XSET " m %i/%i %s\n", (int)(panel->acceleration * 10), 10, tmp);
+		tmp = WMGetTextFieldText(panel->threT);
+		if (sscanf(tmp, "%i", &threshold) != 1 || threshold < 0)
+			threshold = 4;
+
+		sprintf(buffer, XSET " m %i/%i %i\n", (int)(panel->acceleration * 10), 10, threshold);
 		storeCommandInScript(XSET " m", buffer);
 
 		wfree(tmp);
