@@ -37,8 +37,7 @@ pub const Command = struct {
 pub fn commandOf(process: c_int) ?Command {
     const text = (switch (system) {
         .linux => readFile(process),
-        .freebsd => ask(&.{ kern, 14, 7, process }),
-        .dragonfly => ask(&.{ kern, 14, 9, process }),
+        .freebsd, .dragonfly => ask(&.{ kern, 14, 7, process }),
         .netbsd => ask(&.{ kern, 48, process, 1 }),
         .openbsd => askOpenBsd(process),
         .macos => askMac(process),
