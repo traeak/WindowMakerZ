@@ -35,7 +35,6 @@ fn grow(length: c_int, factor: f32) i64 {
     return length + @as(i64, std.math.lossyCast(c_int, @as(f32, @floatFromInt(length)) * factor));
 }
 
-/// Very flat pictures still have one row, or one column.
 fn side(length: i64) c_int {
     return @intCast(std.math.clamp(length, 1, std.math.maxInt(c_int)));
 }
@@ -52,6 +51,8 @@ fn shrink(size: [2]i64, room: [2]i64) [2]i64 {
 /// first one again.
 fn scale(size: [2]i64, length: i64) [2]i64 {
     const second = @divTrunc(size[1] * length, size[0]);
+    // Very flat pictures still have one row, or one column
+    if (second == 0) return .{ length, 1 };
     const first = @as(f64, @floatFromInt(size[0] * second)) / @as(f64, @floatFromInt(size[1]));
     return .{ @trunc(@ceil(first)), second };
 }
@@ -64,8 +65,8 @@ test "pictures get smaller but not larger" {
         .{ .{ 2000, 1000 }, .{ 1000, 500 } },
         .{ .{ 1000, 2000 }, .{ 400, 800 } },
         .{ .{ 1100, 1000 }, .{ 880, 800 } },
-        .{ .{ 3000, 2 }, .{ 1, 1 } },
-        .{ .{ 2, 3000 }, .{ 1, 1 } },
+        .{ .{ 3000, 2 }, .{ 1000, 1 } },
+        .{ .{ 2, 3000 }, .{ 1, 800 } },
     };
     for (cases) |case| {
         const size: Size = .{ .width = case[0][0], .height = case[0][1] };
