@@ -694,6 +694,7 @@ static BackgroundTexture *parseTexture(RContext * rc, char *text)
 	}
 
 	texture->spec = wstrdup(text);
+	WMReleasePropList(texarray);
 
 	return texture;
 
@@ -1080,6 +1081,8 @@ static WMPropList *getValueForKey(const char *domain, const char *keyName)
 	}
 	/* try to find PixmapPath in global defaults */
 	if (!val) {
+		if (d)
+			WMReleasePropList(d);
 		path = wglobaldefaultspathfordomain(domain);
 		if (!path) {
 			wwarning("could not locate file for domain %s", domain);
