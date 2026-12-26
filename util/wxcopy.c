@@ -118,16 +118,16 @@ int main(int argc, char **argv)
 						exit(1);
 					}
 				} else {
-					printf("%s: missing argument for '%s'\n", prog_name, argv[i]);
-					printf("Try '%s --help' for more information\n", prog_name);
+					fprintf(stderr, "%s: missing argument for '%s'\n", prog_name, argv[i]);
+					fprintf(stderr, "Try '%s --help' for more information\n", prog_name);
 					exit(1);
 				}
 			} else if (strcmp(argv[i], "-display") == 0) {
 				if (i < argc - 1) {
 					display_name = argv[++i];
 				} else {
-					printf("%s: missing argument for '%s'\n", prog_name, argv[i]);
-					printf("Try '%s --help' for more information\n", prog_name);
+					fprintf(stderr, "%s: missing argument for '%s'\n", prog_name, argv[i]);
+					fprintf(stderr, "Try '%s --help' for more information\n", prog_name);
 					exit(1);
 				}
 			} else if (strcmp(argv[i], "-clearselection") == 0
@@ -136,8 +136,8 @@ int main(int argc, char **argv)
 			} else if (strcmp(argv[i], "-nolimit") == 0 || strcmp(argv[i], "--no-limit") == 0) {
 				limit_check = 0;
 			} else {
-				printf("%s: invalid argument '%s'\n", prog_name, argv[i]);
-				printf("Try '%s --help' for more information\n", prog_name);
+				fprintf(stderr, "%s: invalid argument '%s'\n", prog_name, argv[i]);
+				fprintf(stderr, "Try '%s --help' for more information\n", prog_name);
 				exit(1);
 			}
 		} else {
