@@ -1112,6 +1112,8 @@ static void redraw(void)
 */
 int merge_with_background(RImage *i)
 {
+	if (i && i->format != RRGBAFormat)
+		return EXIT_SUCCESS;
 	if (i) {
 		RImage *back;
 		back = RCreateImage(i->width, i->height, True);
