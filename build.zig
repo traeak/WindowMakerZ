@@ -221,6 +221,9 @@ pub fn build(b: *Build) void {
     render_m.addImport("text_c", text_c.createModule());
     render_m.addImport("image", image_m);
 
+    const fontsettings_m = b.createModule(.{ .root_source_file = b.path("lib/fontsettings.zig"), .target = target, .optimize = optimize });
+    fontsettings_m.addImport("render", render_m);
+
     // The same goes for the widgets of the dialogs
     const ui_m = b.createModule(.{ .root_source_file = b.path("ui/ui.zig"), .target = target, .optimize = optimize, .link_libc = true });
     ui_m.addImport("render", render_m);
@@ -245,6 +248,7 @@ pub fn build(b: *Build) void {
     wmaker_m.addImport("cast", cast_m);
     wmaker_m.addImport("render", render_m);
     wmaker_m.addImport("ui", ui_m);
+    wmaker_m.addImport("fontsettings", fontsettings_m);
     pkg(wmaker_m, &.{ "x11", "x11-xcb", "xcb", "xcb-res", "xext", "xrandr", "xinerama", "xrender", "fontconfig", "pango" });
     wmaker_m.linkLibrary(wings);
     wmaker_m.linkLibrary(wutil);

@@ -5,6 +5,7 @@ const common = @import("common.zig");
 const c = common.c;
 const display = @import("x11/display.zig");
 const gpa = common.gpa;
+const fontsettings = @import("fontsettings");
 const render = @import("render");
 const shortening = @import("shorten.zig");
 
@@ -92,7 +93,7 @@ pub fn named(name: [:0]const u8) *render.Font {
 
 fn byName(name: [:0]const u8) *render.Font {
     if (opened.get(name)) |font| return font;
-    if (opened.count() == 0) render.setFontSettings(settings());
+    if (opened.count() == 0) render.setFontSettings(fontsettings.read(c.dpy.?, display.wDefaultScreen()));
     const font = render.Font.open(name) catch fallback: {
         const other = "sans serif:pixelsize=12";
         common.warning(@src(), common.tr("could not load font: %s."), .{name.ptr});
@@ -104,48 +105,4 @@ fn byName(name: [:0]const u8) *render.Font {
     const key = gpa.dupe(u8, name) catch common.oom();
     opened.put(gpa, key, font) catch common.oom();
     return font;
-}
-
-/// The X resources that Xft looks at.
-fn settings() render.FontSettings {
-    return .{
-        .dpi = number(f64, "dpi") orelse display.dotsPerInch(),
-        .antialias = boolean("antialias"),
-        .hinting = boolean("hinting"),
-        .autohint = boolean("autohint"),
-        .hint_style = constant("hintstyle"),
-        .rgba = constant("rgba") orelse display.subpixelOrder(),
-        .lcd_filter = constant("lcdfilter"),
-    };
-}
-
-fn resource(name: [*:0]const u8) ?[:0]const u8 {
-    return display.resource("Xft", name);
-}
-
-fn number(comptime T: type, name: [*:0]const u8) ?T {
-    const value = resource(name) orelse return null;
-    return switch (T) {
-        f64 => std.fmt.parseFloat(f64, value) catch null,
-        else => std.fmt.parseInt(T, value, 0) catch null,
-    };
-}
-
-fn boolean(name: [*:0]const u8) ?bool {
-    const value = resource(name) orelse return null;
-    if (value.len == 0) return null;
-    return switch (std.ascii.toLower(value[0])) {
-        't', 'y', '1' => true,
-        'f', 'n', '0' => false,
-        'o' => value.len > 1 and std.ascii.toLower(value[1]) == 'n',
-        else => null,
-    };
-}
-
-/// A number, or one of the names that fontconfig has for it.
-fn constant(name: [*:0]const u8) ?c_int {
-    const value = resource(name) orelse return null;
-    var result: c_int = 0;
-    if (c.FcNameConstant(value.ptr, &result) != 0) return result;
-    return number(c_int, name);
 }

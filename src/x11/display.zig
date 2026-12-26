@@ -85,23 +85,3 @@ export fn wGetRootWindow(number: c_int) c.Window {
 export fn wCreateToolkitScreen(screen: *const c.WScreen) ?*c.WMScreen {
     return c.WMCreateScreenWithRContext(dpy, screen.screen, screen.rcontext);
 }
-
-// Fonts
-
-pub fn dotsPerInch() f64 {
-    const screen = wDefaultScreen();
-    const height: f64 = @floatFromInt(c.XDisplayHeight(dpy, screen));
-    const mm: f64 = @floatFromInt(@max(1, c.XDisplayHeightMM(dpy, screen)));
-    return height * 25.4 / mm;
-}
-
-/// The order of the colors in a pixel of the monitor. The numbers of XRender are
-/// those of fontconfig.
-pub fn subpixelOrder() c_int {
-    return c.XRenderQuerySubpixelOrder(dpy, wDefaultScreen());
-}
-
-/// What the user has set for all programs with xrdb, if anything.
-pub fn resource(program: [*:0]const u8, name: [*:0]const u8) ?[:0]const u8 {
-    return std.mem.span(@as([*:0]const u8, c.XGetDefault(dpy, program, name) orelse return null));
-}
