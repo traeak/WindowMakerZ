@@ -104,6 +104,8 @@ fn newClip(screen: *c.WScreen) *c.WDock {
 /// there are windows on it.
 export fn wWorkspaceDelete(screen: *c.WScreen, number: c_int) c.Bool {
     if (number <= 0) return c.False;
+    // The user answers a question about an icon, maybe about one in the clip of the workspace
+    if (c.w_global.program.state == c.WSTATE_MODAL) return c.False;
     const workspace: *c.WWorkspace = screen.workspaces[@intCast(number)];
 
     var next: ?*c.WWindow = screen.focused_window;

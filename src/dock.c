@@ -162,6 +162,41 @@ static void make_keys(void)
 	dDrawers = WMCreatePLString("Drawers");
 }
 
+/* While the user answers a question, the docks do not react and no workspace is deleted, so
+ * that all docks stay. Programs can end, and their icons with them if they are not docked or
+ * only attracted: use wretain() for an icon and look at destroyed. */
+static int beginQuestion(void)
+{
+	int state = w_global.program.state;
+
+	if (state == WSTATE_NORMAL)
+		WCHANGE_STATE(WSTATE_MODAL);
+	return state;
+}
+
+static void endQuestion(int state)
+{
+	WCHANGE_STATE(state);
+}
+
+static int askForText(WScreen *scr, const char *title, const char *message, char **text)
+{
+	int state = beginQuestion();
+	int answered = wInputDialog(scr, title, message, text);
+
+	endQuestion(state);
+	return answered;
+}
+
+static Bool confirms(WScreen *scr, const char *title, const char *message)
+{
+	int state = beginQuestion();
+	int answer = wMessageDialog(scr, title, message, _("OK"), _("Cancel"), NULL);
+
+	endQuestion(state);
+	return answer == WAPRDefault;
+}
+
 static void renameCallback(WMenu *menu, WMenuEntry *entry)
 {
 	WDock *dock = entry->clientdata;
@@ -179,7 +214,7 @@ static void renameCallback(WMenu *menu, WMenuEntry *entry)
 	name = wstrdup(dock->screen_ptr->workspaces[wspace]->name);
 
 	snprintf(buffer, sizeof(buffer), _("Type the name for workspace %i:"), wspace + 1);
-	if (wInputDialog(dock->screen_ptr, _("Rename Workspace"), buffer, &name))
+	if (askForText(dock->screen_ptr, _("Rename Workspace"), buffer, &name))
 		wWorkspaceRename(dock->screen_ptr, wspace, name);
 
 	wfree(name);
@@ -246,6 +281,8 @@ static void killCallback(WMenu *menu, WMenuEntry *entry)
 			fPtr = NULL;
 	}
 
+	/* The program may end while we ask */
+	wretain(icon);
 	if (wPreferences.dont_confirm_kill
 	    || wMessageDialog(menu->frame->screen_ptr, _("Kill Application"),
 			      buffer, _("Yes"), _("No"), NULL) == WAPRDefault) {
@@ -260,7 +297,7 @@ static void killCallback(WMenu *menu, WMenuEntry *entry)
 
 				wwin = twin;
 			}
-		} else if (icon->icon && icon->icon->owner) {
+		} else if (!icon->destroyed && icon->icon && icon->icon->owner) {
 			wClientKill(icon->icon->owner);
 		}
 	}
@@ -269,6 +306,7 @@ static void killCallback(WMenu *menu, WMenuEntry *entry)
 	wtokenfree(argv, argc);
 
 	icon->editing = 0;
+	wrelease(icon);
 
 	WCHANGE_STATE(WSTATE_NORMAL);
 }
@@ -436,10 +474,23 @@ static void removeIconsCallback(WMenu *menu, WMenuEntry *entry)
 	selectedIcons = getSelected(dock);
 
 	if (WMGetArrayItemCount(selectedIcons)) {
-		if (wMessageDialog(dock->screen_ptr,
-					dock->type == WM_CLIP ? _("Workspace Clip") : _("Drawer"),
-					_("All selected icons will be removed!"),
-					_("OK"), _("Cancel"), NULL) != WAPRDefault) {
+		WMArray *remaining = WMCreateArray(8);
+		WMArrayIterator it;
+		WAppIcon *aicon;
+		Bool confirmed;
+
+		WM_ITERATE_ARRAY(selectedIcons, aicon, it)
+			wretain(aicon);
+		confirmed = confirms(dock->screen_ptr, dock->type == WM_CLIP ? _("Workspace Clip") : _("Drawer"),
+				     _("All selected icons will be removed!"));
+		WM_ITERATE_ARRAY(selectedIcons, aicon, it) {
+			if (!aicon->destroyed)
+				WMAddToArray(remaining, aicon);
+			wrelease(aicon);
+		}
+		WMFreeArray(selectedIcons);
+		selectedIcons = remaining;
+		if (!confirmed) {
 			WMFreeArray(selectedIcons);
 			return;
 		}
@@ -479,9 +530,21 @@ static void keepIconsCallback(WMenu *menu, WMenuEntry *entry)
 		char *command = NULL;
 
 		if (!clickedIcon->command && !clickedIcon->editing) {
+			Bool answered, destroyed;
+
 			clickedIcon->editing = 1;
-			if (wInputDialog(dock->screen_ptr, _("Keep Icon"),
-					 _("Type the command used to launch the application"), &command)) {
+			wretain(clickedIcon);
+			answered = askForText(dock->screen_ptr, _("Keep Icon"),
+					      _("Type the command used to launch the application"), &command);
+			destroyed = clickedIcon->destroyed;
+			wrelease(clickedIcon);
+			if (destroyed) {
+				if (command)
+					wfree(command);
+				WMFreeArray(selectedIcons);
+				return;
+			}
+			if (answered) {
 				if (command && (command[0] == 0 || (command[0] == '-' && command[1] == 0))) {
 					wfree(command);
 					command = NULL;
@@ -2062,7 +2125,7 @@ Bool wDockAttachIcon(WDock *dock, WAppIcon *icon, int x, int y)
 				icon->editing = 1;
 				/* The application may end while we ask */
 				wretain(icon);
-				answered = wInputDialog(dock->screen_ptr, _("Dock Icon"),
+				answered = askForText(dock->screen_ptr, _("Dock Icon"),
 							_("Type the command used to launch the application"), &command);
 				destroyed = icon->destroyed;
 				wrelease(icon);
@@ -2202,7 +2265,7 @@ Bool wDockMoveIconBetweenDocks(WDock *src, WDock *dest, WAppIcon *icon, int x, i
 			icon->editing = 1;
 			/* icon->forced_dock = 1; */
 			wretain(icon);
-			answered = wInputDialog(src->screen_ptr, _("Dock Icon"),
+			answered = askForText(src->screen_ptr, _("Dock Icon"),
 						_("Type the command used to launch the application"), &command);
 			destroyed = icon->destroyed;
 			wrelease(icon);
@@ -4432,9 +4495,7 @@ static void removeDrawerCallback(WMenu *menu, WMenuEntry *entry)
 	assert(dock != NULL);
 
 	if (dock->icon_count > 2) {
-		if (wMessageDialog(dock->screen_ptr, _("Drawer"),
-					_("All icons in this drawer will be detached!"),
-					_("OK"), _("Cancel"), NULL) != WAPRDefault)
+		if (!confirms(dock->screen_ptr, _("Drawer"), _("All icons in this drawer will be detached!")))
 			return;
 	}
 	drawerDestroy(dock);
