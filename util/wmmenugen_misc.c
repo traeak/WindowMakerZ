@@ -141,13 +141,6 @@ Bool fileInPath(const char *file)
 	if (*file == '/')
 		return True;
 
-	/* if it has a directory separator at random places,
-	 * we might know better.
-	 */
-	p = strchr(file, '/');
-	if (p)
-		return False;
-
 	if (!path) {
 		path = getenv("PATH");
 		if (!path)
@@ -158,6 +151,14 @@ Bool fileInPath(const char *file)
 	t = strpbrk(p, " \t");
 	if (t)
 		*t = '\0';
+
+	/* if it has a directory separator at random places,
+	 * we might know better.
+	 */
+	if (strchr(p, '/')) {
+		wfree(p);
+		return False;
+	}
 
 	t = wfindfile(path, p);
 	wfree(p);
