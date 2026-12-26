@@ -271,8 +271,8 @@ pub const Viewer = struct {
     pub fn onResize(viewer: *Viewer, width: c_int, height: c_int) void {
         const wanted: Size = .{ .width = width, .height = height };
         if (viewer.is_fullscreen) {
-            if (wanted.eql(viewer.size())) return;
             viewer.fit();
+            _ = c.XClearWindow(viewer.display, viewer.window);
             return viewer.draw();
         }
         if (viewer.files.count() == 0) return viewer.resizeWindow();
