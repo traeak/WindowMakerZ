@@ -331,10 +331,12 @@ static void keyHandler(XEvent * event, void *d)
 			break;
 		case 'm':
 			data->markPointerHotspot = !data->markPointerHotspot;
+			data->firstDraw = True;
 			break;
 		case 'f':
 		case ' ':
 			data->frozen = !data->frozen;
+			data->firstDraw = True;
 			if (data->frozen) {
 				data->x = event->xkey.x_root;
 				data->y = event->xkey.y_root;
