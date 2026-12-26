@@ -257,26 +257,22 @@ static char *parse_xdg_exec(char *exec)
 	cmd_line = wstrdup(exec);
 
 	for (dst = src = cmd_line; *src; src++) {
+		/* the shell has the same rules for what is quoted, so all of
+		 * it stays */
 		if (quoted) {
 			if (*src == '"')
 				quoted = False;
-			else if (*src == '\\')
-				switch (*++src) {
-				case '"':
-				case '`':
-				case '$':
-				case '\\':
-					*dst++ = *src;
-					break;
-				default:
+			else if (*src == '\\') {
+				*dst++ = *src++;
+				if (!*src || !strchr("\"`$\\", *src))
 					goto err_out;
-				}
-			else
-				*dst++ = *src;
+			}
+			*dst++ = *src;
 		} else {
-			if (*src == '"')
+			if (*src == '"') {
 				quoted = True;
-			else if (*src == '%') {
+				*dst++ = *src;
+			} else if (*src == '%') {
 				src++;
 				if (!*src)
 					break;
