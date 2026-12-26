@@ -1685,7 +1685,8 @@ static void widget_get_data_callback(DndClass *dnd, Window window, unsigned char
 	/* Mark unused parameters to suppress compiler warnings */
 	(void)dnd;
 	(void)window;
-	char *full_path, *uri_data;
+	char *full_path, *uri_data, *end;
+	const char *c;
 	int uri_length = 0;
 	static char *last_provided_data = NULL;
 
@@ -1705,7 +1706,7 @@ static void widget_get_data_callback(DndClass *dnd, Window window, unsigned char
 	}
 
 	/* Create file:// URI for the current file */
-	uri_length = strlen("file://") + strlen(full_path) + 1;
+	uri_length = strlen("file://") + 3 * strlen(full_path) + strlen("\r\n") + 1;
 	uri_data = malloc(uri_length);
 	if (!uri_data) {
 		free(full_path);
@@ -1714,7 +1715,16 @@ static void widget_get_data_callback(DndClass *dnd, Window window, unsigned char
 		return;
 	}
 
-	snprintf(uri_data, uri_length, "file://%s", full_path);
+	end = stpcpy(uri_data, "file://");
+	for (c = full_path; *c; c++) {
+		if ((*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || strchr("/-._~", *c))
+			*end++ = *c;
+		else
+			end += sprintf(end, "%%%02X", (unsigned char)*c);
+	}
+	*end = '\0';
+	if (type == XInternAtom(dpy, "text/uri-list", False))
+		strcpy(end, "\r\n");
 	*data = (unsigned char *)uri_data;
 	*length = strlen(uri_data);
 
