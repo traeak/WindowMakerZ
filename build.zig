@@ -236,7 +236,6 @@ pub fn build(b: *Build) void {
     wmaker_m.addImport("cast", cast_m);
     wmaker_m.addImport("render", render_m);
     wmaker_m.addImport("ui", ui_m);
-    sources(wmaker_m, b, "src", &wmaker_sources, &.{});
     pkg(wmaker_m, &.{ "x11", "x11-xcb", "xcb", "xcb-res", "xext", "xrandr", "xinerama", "xrender", "fontconfig", "pango" });
     wmaker_m.linkLibrary(wings);
     wmaker_m.linkLibrary(wutil);
@@ -313,8 +312,9 @@ pub fn build(b: *Build) void {
     const corners_m = b.createModule(.{ .root_source_file = b.path("src/corners.zig"), .target = target, .optimize = optimize });
     const shorten_m = b.createModule(.{ .root_source_file = b.path("src/shorten.zig"), .target = target, .optimize = optimize });
     const windowsize_m = b.createModule(.{ .root_source_file = b.path("src/windowsize.zig"), .target = target, .optimize = optimize });
+    const processes_m = b.createModule(.{ .root_source_file = b.path("src/processes.zig"), .target = target, .optimize = optimize, .link_libc = true });
     const slots_m = b.createModule(.{ .root_source_file = b.path("src/slots.zig"), .target = target, .optimize = optimize });
-    for ([_]*Module{ slots_m, windowsize_m, structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, orientation_m, freespace_m, heads_m, stack_m, directions_m, iconchoice_m, resistance_m, classname_m, corners_m, shorten_m }) |m| {
+    for ([_]*Module{ processes_m, slots_m, windowsize_m, structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, orientation_m, freespace_m, heads_m, stack_m, directions_m, iconchoice_m, resistance_m, classname_m, corners_m, shorten_m }) |m| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 
@@ -496,10 +496,6 @@ const utility_names = blk: {
         n += 1;
     }
     break :blk names;
-};
-
-const wmaker_sources = [_][]const u8{
-    "osdep_linux.c",
 };
 
 const wings_sources = [_][]const u8{

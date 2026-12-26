@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const processes = @import("processes.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -17,15 +18,10 @@ pub fn completeProperties(window: *const c.WWindow) void {
     const hints = c.wGetHints(client);
     defer c.wfree(hints);
 
-    var words: [*c][*c]u8 = null;
-    var count: c_int = 0;
     const process = processOf(client);
-    const command: ?Command = if (process > 0 and c.GetCommandForPid(process, &words, &count) != 0)
-        .{ .words = words, .count = count }
-    else
-        null;
-    defer if (command != null) c.wfree(@ptrCast(words));
-    if (command) |known| known.give(client);
+    const command = if (process > 0) processes.commandOf(process) else null;
+    defer if (command) |known| known.free();
+    if (command) |known| give(known, client);
 
     for ([_]c.Window{ window.client_leader, window.group_id }) |leader| {
         if (leader == c.None) continue;
@@ -35,22 +31,17 @@ pub fn completeProperties(window: *const c.WWindow) void {
         const own_hints = c.wGetHints(leader);
         if (own_hints != null) c.wfree(own_hints) else if (hints != null) lead(leader, hints);
 
-        if (command) |known| known.give(leader);
+        if (command) |known| give(known, leader);
         // Tells us when it is destroyed
         _ = c.wListenToLeader(leader);
     }
 }
 
-const Command = struct {
-    words: [*c][*c]u8,
-    count: c_int,
-
-    /// Unless it has one.
-    fn give(command: Command, window: c.Window) void {
-        const known = c.GetCommandForWindow(window);
-        if (known != null) c.wfree(known) else c.wSetCommand(window, command.words, command.count);
-    }
-};
+/// Unless it has one.
+fn give(command: processes.Command, window: c.Window) void {
+    const known = c.GetCommandForWindow(window);
+    if (known != null) c.wfree(known) else c.wSetCommand(window, @ptrCast(command.words.ptr), common.cast(c_int, command.words.len));
+}
 
 /// It leads itself.
 fn lead(leader: c.Window, hints: *c.XWMHints) void {

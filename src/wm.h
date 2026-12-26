@@ -47,7 +47,6 @@
 #include "menu.h"
 #include "misc.h"
 #include "motif.h"
-#include "osdep.h"
 #include "pixmap.h"
 #include "session.h"
 #include "workspace.h"
