@@ -66,6 +66,12 @@ WMColor *cursorColor1;
 WMColor *cursorColor2;
 
 
+/* The magnified pixels that are needed to fill the size, also if the last one is cut */
+static int partsIn(int size, int magfactor)
+{
+	return (size + magfactor - 1) / magfactor;
+}
+
 static BufferData *makeBufferData(WMWindow * win, WMLabel * label, int width, int height, int magfactor)
 {
 	BufferData *data;
@@ -94,8 +100,8 @@ static BufferData *makeBufferData(WMWindow * win, WMLabel * label, int width, in
 
 	data->frozen = False;
 
-	width /= magfactor;
-	height /= magfactor;
+	width = partsIn(width, magfactor);
+	height = partsIn(height, magfactor);
 	data->buffer = wmalloc(sizeof(unsigned long) * width * height);
 	data->width = width;
 	data->height = height;
@@ -105,8 +111,8 @@ static BufferData *makeBufferData(WMWindow * win, WMLabel * label, int width, in
 
 static void resizeBufferData(BufferData * data, int width, int height, int magfactor)
 {
-	int w = width / magfactor;
-	int h = height / magfactor;
+	int w = partsIn(width, magfactor);
+	int h = partsIn(height, magfactor);
 
 	data->rwidth = width;
 	data->rheight = height;
