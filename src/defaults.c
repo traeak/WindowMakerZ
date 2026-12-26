@@ -1744,9 +1744,15 @@ static int getPathList(WScreen * scr, WDefaultEntry * entry, WMPropList * value,
 		return False;
 	}
 
-	i = 0;
-	count = WMGetPropListItemCount(value);
+	/* What comes after something that is no string is not used */
+	count = 0;
+	len = 0;
+	while ((d = WMGetFromPLArray(value, count)) != NULL && WMIsPLString(d)) {
+		len += strlen(WMGetFromPLString(d)) + 1;
+		count++;
+	}
 	if (count < 1) {
+		wwarning(_("Wrong option format for key \"%s\". Should be %s."), entry->key, "an array of paths");
 		if (changed == 0) {
 			value = entry->plvalue;
 			changed = 1;
@@ -1756,23 +1762,10 @@ static int getPathList(WScreen * scr, WDefaultEntry * entry, WMPropList * value,
 		return False;
 	}
 
-	len = 0;
-	for (i = 0; i < count; i++) {
-		d = WMGetFromPLArray(value, i);
-		if (!d || !WMIsPLString(d)) {
-			count = i;
-			break;
-		}
-		len += strlen(WMGetFromPLString(d)) + 1;
-	}
-
 	ptr = data = wmalloc(len + 1);
 
 	for (i = 0; i < count; i++) {
 		d = WMGetFromPLArray(value, i);
-		if (!d || !WMIsPLString(d)) {
-			break;
-		}
 		strcpy(ptr, WMGetFromPLString(d));
 		ptr += strlen(WMGetFromPLString(d));
 		*ptr = ':';
