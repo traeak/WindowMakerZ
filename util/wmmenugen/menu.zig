@@ -22,8 +22,8 @@ pub const Program = struct {
         const name = try arena.dupeSentinel(u8, program.name, 0);
         const command = try arena.dupeSentinel(u8, program.command, 0);
         return switch (program.kind) {
-            .start => plist.newList(&.{ name, "SHEXEC", command }),
-            .start_in_terminal => plist.newList(&.{ name, "SHEXEC", try inTerminal(arena, terminal, command) }),
+            .start => plist.newList(&.{ name, "SHEXEC", try escaped(arena, command, "\\%") }),
+            .start_in_terminal => plist.newList(&.{ name, "SHEXEC", try escaped(arena, try inTerminal(arena, terminal, command), "\\%") }),
             .restart => plist.newList(&.{ tr("Restart Window Maker"), "RESTART" }),
             .restart_other => plist.newList(&.{
                 try std.fmt.allocPrintSentinel(arena, "{s} {s}", .{ tr("Restart"), name }, 0),
@@ -41,13 +41,18 @@ pub const Program = struct {
 
 /// The shell that starts the terminal must leave the command as it is.
 fn inTerminal(arena: Allocator, terminal: []const u8, command: []const u8) Error![:0]u8 {
+    const quoted = try escaped(arena, command, "\"`$\\");
+    return std.fmt.allocPrintSentinel(arena, "{s} -e \"{s}\"", .{ terminal, quoted }, 0);
+}
+
+/// With a backslash before these characters. Window Maker itself has a meaning for backslashes
+/// and % in SHEXEC, before the shell gets the command.
+fn escaped(arena: Allocator, command: []const u8, special: []const u8) Error![:0]u8 {
     var text: std.ArrayList(u8) = .empty;
-    try text.print(arena, "{s} -e \"", .{terminal});
     for (command) |char| {
-        if (std.mem.findScalar(u8, "\"`$\\", char) != null) try text.append(arena, '\\');
+        if (std.mem.findScalar(u8, special, char) != null) try text.append(arena, '\\');
         try text.append(arena, char);
     }
-    try text.append(arena, '"');
     return text.toOwnedSliceSentinel(arena, 0);
 }
 
@@ -101,6 +106,12 @@ test inTerminal {
         "my -t -e \"sh -c \\\"echo \\$HOME\\\"\"",
         try inTerminal(arena.allocator(), "my -t", "sh -c \"echo $HOME\""),
     );
+}
+
+test escaped {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    try std.testing.expectEqualStrings("a \\\\\"b\\\\\" 100\\%", try escaped(arena.allocator(), "a \\\"b\\\" 100%", "\\%"));
 }
 
 test Menu {
