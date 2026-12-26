@@ -232,6 +232,12 @@ int main(int argc, char **argv)
 		}
 	}
 
+	if (ferror(file)) {
+		fprintf(stderr, "%s: could not read \"%s\", %s\n",
+		        prog_name, filename ? filename : "stdin", strerror(errno));
+		exit(1);
+	}
+
 	if (clear_selection) {
 		XSetSelectionOwner(dpy, XA_PRIMARY, None, CurrentTime);
 	}
@@ -240,5 +246,5 @@ int main(int argc, char **argv)
 	}
 	XFlush(dpy);
 	XCloseDisplay(dpy);
-	exit(buf == NULL || errno != 0);
+	exit(buf == NULL);
 }
