@@ -172,7 +172,7 @@ static int drawpoint(BufferData * data, unsigned long pixel, int x, int y)
 
 static inline unsigned long getpix(XImage * image, int x, int y, int xoffs, int yoffs)
 {
-	if (x < xoffs || y < yoffs || x >= xoffs + image->width || y >= yoffs + image->height) {
+	if (!image || x < xoffs || y < yoffs || x >= xoffs + image->width || y >= yoffs + image->height) {
 		return black;
 	}
 	return XGetPixel(image, x - xoffs, y - yoffs);
@@ -210,7 +210,10 @@ static void updateImage(BufferData * data, int rx, int ry)
 		gh = HeightOfScreen(DefaultScreenOfDisplay(vdpy)) - gy;
 	}
 
-	image = XGetImage(vdpy, DefaultRootWindow(vdpy), gx, gy, gw, gh, AllPlanes, ZPixmap);
+	/* the pointer can be outside of the display to be viewed */
+	image = NULL;
+	if (gw > 0 && gh > 0)
+		image = XGetImage(vdpy, DefaultRootWindow(vdpy), gx, gy, gw, gh, AllPlanes, ZPixmap);
 
 	for (y = 0; y < data->height; y++) {
 		for (x = 0; x < data->width; x++) {
@@ -225,7 +228,8 @@ static void updateImage(BufferData * data, int rx, int ry)
 	/* flush the point cache */
 	drawpoint(data, 0, -1, -1);
 
-	XDestroyImage(image);
+	if (image)
+		XDestroyImage(image);
 
 	if (data->markPointerHotspot && !data->frozen) {
 		XRectangle rects[4];
