@@ -6,8 +6,8 @@ const Reader = std.Io.Reader;
 const io = std.Io.Threaded.global_single_threaded.io();
 
 /// 1 to 8 as Exif defines them, or 0 if the file does not tell.
-export fn wmivOrientation(path: [*:0]const u8) c_int {
-    const file = std.Io.Dir.cwd().openFile(io, std.mem.span(path), .{}) catch return 0;
+pub fn ofFile(path: []const u8) u8 {
+    const file = std.Io.Dir.cwd().openFile(io, path, .{}) catch return 0;
     defer file.close(io);
     var buffer: [4096]u8 = undefined;
     var reader = file.reader(io, &buffer);

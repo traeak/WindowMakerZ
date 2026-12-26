@@ -47,6 +47,15 @@ const Context = struct {
     }
 };
 
+/// The module c of the utilities.
+fn utilityHeaders(b: *Build, cx: Context, path: []const u8) *Module {
+    const headers = b.addTranslateC(.{ .root_source_file = b.path(path), .target = cx.target, .optimize = cx.optimize });
+    for ([_]LazyPath{ cx.gen.path(b, "src"), cx.gen, cx.gen.path(b, "wraster"), b.path("WINGs") }) |dir| headers.addIncludePath(dir);
+    headers.defineCMacro("_GNU_SOURCE", "1");
+    headers.linkSystemLibrary("pango", .{ .use_pkg_config = .force });
+    return headers.createModule();
+}
+
 fn sources(m: *Module, b: *Build, dir: []const u8, files: []const []const u8, extra: []const []const u8) void {
     m.addCSourceFiles(.{
         .root = b.path(dir),
@@ -253,18 +262,11 @@ pub fn build(b: *Build) void {
     b.installArtifact(b.addExecutable(.{ .name = "WPrefs", .root_module = wprefs_m }));
 
     // Command line utilities
-    const util_headers = b.addTranslateC(.{ .root_source_file = b.path("util/util.h"), .target = target, .optimize = optimize });
-    for ([_]LazyPath{ cx.gen.path(b, "src"), cx.gen, cx.gen.path(b, "wraster"), b.path("WINGs") }) |dir| util_headers.addIncludePath(dir);
-    util_headers.defineCMacro("_GNU_SOURCE", "1");
-    util_headers.linkSystemLibrary("pango", .{ .use_pkg_config = .force });
-    const util_c = util_headers.createModule();
+    const util_c = utilityHeaders(b, cx, "util/util.h");
     for (utilities) |u| {
         const m = cx.module(&.{});
-        if (u.root) |root| {
-            m.root_source_file = b.path(root);
-            m.addImport("c", util_c);
-        }
-        sources(m, b, "util", u.files, &.{});
+        m.root_source_file = b.path(u.root);
+        m.addImport("c", if (u.headers) |path| utilityHeaders(b, cx, path) else util_c);
         pkg(m, u.libs);
         if (u.wings) {
             m.linkLibrary(wings);
@@ -294,7 +296,6 @@ pub fn build(b: *Build) void {
     pkg(structs_m, &.{ "x11", "pango" });
     const test_step = b.step("test", "Run the unit tests");
     test_step.dependOn(&wmaker.step);
-    const orientation_m = b.createModule(.{ .root_source_file = b.path("util/orientation.zig"), .target = target, .optimize = optimize, .link_libc = true });
     const freespace_m = b.createModule(.{ .root_source_file = b.path("src/freespace.zig"), .target = target, .optimize = optimize });
     const heads_m = b.createModule(.{
         .root_source_file = b.path("src/heads.zig"),
@@ -330,7 +331,7 @@ pub fn build(b: *Build) void {
     });
     util_m.linkLibrary(wutil);
     const slots_m = b.createModule(.{ .root_source_file = b.path("src/slots.zig"), .target = target, .optimize = optimize });
-    for ([_]*Module{ util_m, processes_m, slots_m, windowsize_m, structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, orientation_m, freespace_m, heads_m, stack_m, directions_m, iconchoice_m, resistance_m, classname_m, corners_m, shorten_m }) |m| {
+    for ([_]*Module{ util_m, processes_m, slots_m, windowsize_m, structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, freespace_m, heads_m, stack_m, directions_m, iconchoice_m, resistance_m, classname_m, corners_m, shorten_m }) |m| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 
@@ -478,11 +479,11 @@ fn installData(b: *Build) void {
 
 const Utility = struct {
     name: []const u8,
-    files: []const []const u8 = &.{},
     libs: []const []const u8 = &.{"x11"},
     wings: bool = false,
-    /// For the parts that are in Zig
-    root: ?[]const u8 = null,
+    root: []const u8,
+    /// For the module c, if util.h does not have everything
+    headers: ?[]const u8 = null,
 };
 
 const utilities = [_]Utility{
@@ -499,7 +500,7 @@ const utilities = [_]Utility{
     .{ .name = "wmagnify", .libs = &.{ "x11", "pango" }, .wings = true, .root = "util/wmagnify.zig" },
     .{ .name = "wmgenmenu", .root = "util/wmgenmenu.zig" },
     .{ .name = "wmmenugen", .root = "util/wmmenugen.zig" },
-    .{ .name = "wmiv", .files = &.{ "wmiv.c", "xdnd.c" }, .libs = &.{ "x11", "xrandr", "pangoxft", "xft", "libarchive" }, .wings = true, .root = "util/wmiv.zig" },
+    .{ .name = "wmiv", .libs = &.{ "x11", "xrandr", "pango", "libarchive" }, .wings = true, .root = "util/wmiv.zig", .headers = "util/wmiv/headers.h" },
 };
 
 /// convertfonts has no man page.
