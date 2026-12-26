@@ -1486,7 +1486,7 @@ void wKeyTreeRebuild(WScreen *scr)
     wwarning(_("Wrong option format for key \"%s\". Should be %s."), \
     entry->key, x); \
     wwarning(_("using default \"%s\" instead"), entry->default_value); \
-    var = entry->default_value;\
+    var = WMGetFromPLString(entry->plvalue);\
     } else var = WMGetFromPLString(value)\
 
 
