@@ -4455,10 +4455,18 @@ static void drawerDestroy(WDock *drawer)
 				break;
 		}
 
-		wDockMoveIconBetweenDocks(drawer, scr->dock, aicon,
-					0, (drawer->y_pos - scr->dock->y_pos) / ICON_SIZE);
-		wCoreMove(aicon->icon->core, drawer->x_pos, drawer->y_pos);
-		wCoreMap(aicon->icon->core);
+		/* It may have to ask for the command, and the program may end meanwhile */
+		wretain(aicon);
+		if (wDockMoveIconBetweenDocks(drawer, scr->dock, aicon,
+					      0, (drawer->y_pos - scr->dock->y_pos) / ICON_SIZE)) {
+			wCoreMove(aicon->icon->core, drawer->x_pos, drawer->y_pos);
+			wCoreMap(aicon->icon->core);
+		} else if (!aicon->destroyed) {
+			icons = WMCreateArray(1);
+			WMAddToArray(icons, aicon);
+			removeIcons(icons, drawer);
+		}
+		wrelease(aicon);
 	} else if (drawer->icon_count > 2) {
 		icons = WMCreateArray(drawer->icon_count - 1);
 		for (i = 1; i < drawer->max_icons; i++) {
