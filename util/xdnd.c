@@ -1549,7 +1549,8 @@ static int widget_apply_position (DndClass * dnd, Window widgets_window, Window 
     rectangle->x = rectangle->y = 0;
     rectangle->width = rectangle->height = 0;
 
-    info->return_action = *supported_action_return = supported_action;
+/* the protocol allows this answer to everything, and nobody deletes the original then */
+    info->return_action = *supported_action_return = dnd->XdndActionCopy;
     info->return_type = *desired_type = supported_type;
     info->x = x;
     info->y = y;

@@ -1999,6 +1999,9 @@ int main(int argc, char **argv)
 			Atom actionlist[] = {
 				XInternAtom(dpy, "XdndActionCopy", False),
 				XInternAtom(dpy, "XdndActionMove", False),
+				XInternAtom(dpy, "XdndActionLink", False),
+				XInternAtom(dpy, "XdndActionAsk", False),
+				XInternAtom(dpy, "XdndActionPrivate", False),
 				None
 			};
 			int length;
