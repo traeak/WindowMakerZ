@@ -28,6 +28,7 @@
 
 #define LINESIZE	(4*1024)
 #define MAXDATA		(64*1024)
+#define PARTSIZE	(128*1024)
 
 static const char *prog_name;
 
@@ -44,14 +45,41 @@ static void print_help(void)
 	puts("  -v, --version                   output version information and exit");
 }
 
+static int last_error = Success;
+
 static int errorHandler(Display * dpy, XErrorEvent * err)
 {
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) dpy;
-	(void) err;
 
-	/* ignore all errors */
+	last_error = err->error_code;
 	return 0;
+}
+
+/* In parts, because the length of a request is limited. Returns the error */
+static int store(Display *dpy, int buffer, const char *data, int length)
+{
+	static const Atom buffers[] = {
+		XA_CUT_BUFFER0, XA_CUT_BUFFER1, XA_CUT_BUFFER2, XA_CUT_BUFFER3,
+		XA_CUT_BUFFER4, XA_CUT_BUFFER5, XA_CUT_BUFFER6, XA_CUT_BUFFER7
+	};
+	int done = 0;
+
+	XSync(dpy, False);
+	last_error = Success;
+	/* nobody should see only the first parts */
+	XGrabServer(dpy);
+	do {
+		int part = length - done < PARTSIZE ? length - done : PARTSIZE;
+
+		XChangeProperty(dpy, DefaultRootWindow(dpy), buffers[buffer], XA_STRING, 8,
+		                done == 0 ? PropModeReplace : PropModeAppend,
+		                (const unsigned char *)data + done, part);
+		done += part;
+	} while (done < length);
+	XUngrabServer(dpy);
+	XSync(dpy, False);
+	return last_error;
 }
 
 int main(int argc, char **argv)
@@ -242,7 +270,15 @@ int main(int argc, char **argv)
 	}
 
 	if (buf) {
-		XStoreBuffer(dpy, buf, l, buffer);
+		int error = store(dpy, buffer, buf, l);
+
+		if (error != Success) {
+			char text[256];
+
+			XGetErrorText(dpy, error, text, sizeof(text));
+			fprintf(stderr, "%s: could not store the data, %s\n", prog_name, text);
+			exit(1);
+		}
 	}
 	XFlush(dpy);
 	XCloseDisplay(dpy);
