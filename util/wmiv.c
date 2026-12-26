@@ -358,18 +358,18 @@ static void cleanup_temp_dir(void)
 */
 static Bool is_archive_file(const char *filename)
 {
-	const char *ext = strrchr(filename, '.');
+	static const char *const extensions[] = {
+		".cbz", ".zip", ".cbr", ".rar", ".cbt", ".cb7", ".tar", ".7z", ".tar.gz", ".tar.bz2"
+	};
+	size_t length = strlen(filename);
 
-	return (ext && (strcasecmp(ext, ".cbz") == 0 ||
-					strcasecmp(ext, ".zip") == 0 ||
-					strcasecmp(ext, ".cbr") == 0 ||
-					strcasecmp(ext, ".rar") == 0 ||
-					strcasecmp(ext, ".cbt") == 0 ||
-					strcasecmp(ext, ".cb7") == 0 ||
-					strcasecmp(ext, ".tar") == 0 ||
-					strcasecmp(ext, ".7z") == 0 ||
-					strcasecmp(ext, ".tar.gz") == 0 ||
-					strcasecmp(ext, ".tar.bz2") == 0));
+	for (size_t i = 0; i < sizeof(extensions) / sizeof(extensions[0]); i++) {
+		size_t extension = strlen(extensions[i]);
+
+		if (length >= extension && strcasecmp(filename + length - extension, extensions[i]) == 0)
+			return True;
+	}
+	return False;
 }
 
 #ifdef HAVE_LIBARCHIVE
