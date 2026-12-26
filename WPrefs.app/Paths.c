@@ -84,7 +84,8 @@ static void showData(_Panel * panel)
 	} else {
 		for (i = 0; i < WMGetPropListItemCount(array); i++) {
 			val = WMGetFromPLArray(array, i);
-			addPathToList(panel->icoL, -1, WMGetFromPLString(val));
+			if (WMIsPLString(val))
+				addPathToList(panel->icoL, -1, WMGetFromPLString(val));
 		}
 	}
 
@@ -98,7 +99,8 @@ static void showData(_Panel * panel)
 	} else {
 		for (i = 0; i < WMGetPropListItemCount(array); i++) {
 			val = WMGetFromPLArray(array, i);
-			addPathToList(panel->pixL, -1, WMGetFromPLString(val));
+			if (WMIsPLString(val))
+				addPathToList(panel->pixL, -1, WMGetFromPLString(val));
 		}
 	}
 }
