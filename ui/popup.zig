@@ -47,6 +47,10 @@ pub const Menu = struct {
     /// Relative to the panel.
     place: Rect,
     highlighted: ?usize,
+    /// Where it was the last time, relative to the panel.
+    mouse: ?[2]i32 = null,
+    /// It goes on moving while the mouse rests.
+    scrolls: bool = false,
 
     /// The choice that is valid now is above the button.
     pub fn open(popup: *const PopUp, button: Rect) error{OutOfMemory}!Menu {
@@ -84,6 +88,7 @@ pub const Menu = struct {
 
     /// The point is relative to the panel. Returns the parts that have changed.
     pub fn move(menu: *Menu, x: i32, y: i32) [2]?Rect {
+        menu.mouse = .{ x, y };
         const h = @divExact(menu.place.h, @as(i32, @intCast(menu.popup.items.len)));
         const now: ?usize = if (menu.place.contains(x, y)) @intCast(@divTrunc(y - menu.place.y, h)) else null;
         const old = menu.highlighted;

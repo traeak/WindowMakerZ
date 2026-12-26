@@ -41,8 +41,8 @@ const MenuPreferences = struct {
 
         const alignment = try host.addFrame(.{ .x = 280, .y = 20, .w = 220, .h = 90 }, N_("Submenu Alignment"));
         const group = @backingInt(RadioGroup.alignment);
-        preferences.not_aligned = try alignment.addPicture(alignment.at(56, 25, 48, 48), group, .{ .normal = host.loadImage("menualign1"), .has_edge = true }, null);
-        preferences.aligned = try alignment.addPicture(alignment.at(120, 25, 48, 48), group, .{ .normal = host.loadImage("menualign2"), .has_edge = true }, null);
+        preferences.not_aligned = try alignment.addPicture(alignment.at(56, 25, 48, 48), group, .{ .normal = host.loadImage("menualign1"), .edge = .white }, null);
+        preferences.aligned = try alignment.addPicture(alignment.at(120, 25, 48, 48), group, .{ .normal = host.loadImage("menualign2"), .edge = .white }, null);
 
         const options = try host.addFrame(.{ .x = 25, .y = 120, .w = 475, .h = 96 }, "");
         preferences.wraps = try options.addSwitch(options.at(25, 8, 440, 32), N_("Always open submenus inside the screen, instead of scrolling."));

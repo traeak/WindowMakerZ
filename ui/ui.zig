@@ -10,6 +10,7 @@ const field_zig = @import("field.zig");
 const list_zig = @import("list.zig");
 const pictures = @import("pictures.zig");
 const popup_zig = @import("popup.zig");
+const slider_zig = @import("slider.zig");
 const Canvas = render.Canvas;
 const Font = render.Font;
 const Image = render.Image;
@@ -23,7 +24,9 @@ pub const RowPainter = list_zig.RowPainter;
 pub const PopUp = popup_zig.PopUp;
 pub const Relief = draw.Relief;
 pub const drawRelief = draw.drawRelief;
+pub const Slider = slider_zig.Slider;
 pub const Picture = pictures.Picture;
+pub const Color = render.Color;
 pub const colors = draw.colors;
 pub const arrow = &pictures.arrow;
 pub const pushed_arrow = &pictures.pushed_arrow;
@@ -67,6 +70,10 @@ pub const Host = struct {
     openMenu: *const fn (context: *anyopaque, image: *Image, place: Rect) Rect,
     updateMenu: *const fn (context: *anyopaque, image: *Image, part: Rect) void,
     closeMenu: *const fn (context: *anyopaque) void,
+    /// Moves the image if a part of it is outside of the screen and the mouse,
+    /// which is at this place of the panel, wants to go there. The result is how
+    /// far, and there is a `tick` event for the next step unless it is 0.
+    scrollMenu: ?*const fn (context: *anyopaque, place: Rect, y: i32) i32 = null,
 };
 
 /// Gets the keys before the field does. Those for which it returns true do not
@@ -108,7 +115,7 @@ pub const Widget = struct {
     /// What the host shows when the mouse rests on it. It has to stay valid.
     hint: []const u8 = "",
 
-    const Kind = union(enum) { label: Label, button: Button, line: Relief, bar: render.Color, frame: Frame, field: Field, popup: PopUp, list: List };
+    const Kind = union(enum) { label: Label, button: Button, line: Relief, bar: render.Color, frame: Frame, field: Field, popup: PopUp, list: List, slider: Slider };
 
     pub fn isVisible(widget: *const Widget) bool {
         return widget.page == null or widget.page == widget.panel.page;
@@ -185,6 +192,17 @@ pub const Widget = struct {
         widget.paint();
     }
 
+    /// For sliders.
+    pub fn value(widget: *const Widget) i32 {
+        return widget.kind.slider.value;
+    }
+
+    /// The nearest one that is possible.
+    pub fn setValue(widget: *Widget, new: i32) void {
+        widget.kind.slider.set(new);
+        widget.paint();
+    }
+
     fn chooseNeighbour(widget: *Widget, up: bool) void {
         if (!widget.enabled) return;
         widget.choose(widget.kind.popup.neighbour(up) orelse return);
@@ -211,6 +229,7 @@ pub const Widget = struct {
             .field => |*field| field.paint(canvas, widget.place),
             .popup => |popup| popup.paint(canvas, widget.place, widget.enabled),
             .list => |*list| list.paint(canvas, widget.place),
+            .slider => |slider| slider.paint(canvas, widget.place),
         }
         widget.panel.damage(widget.place);
     }
@@ -259,7 +278,7 @@ pub const Frame = struct {
         draw.drawRelief(canvas, .{ .x = r.x, .y = r.y + top, .w = r.w, .h = r.h - top }, .groove);
         if (frame.title.len == 0) return;
         const w = frame.font.width(frame.title);
-        const x = r.x + @divTrunc(r.w - w, 2);
+        const x = r.x + @divFloor(r.w - w, 2);
         canvas.fill(.{ .x = x, .y = r.y, .w = w, .h = h }, colors.gray);
         canvas.text(frame.font, x, r.y, frame.title, frame.color);
     }
@@ -273,7 +292,8 @@ pub const Button = struct {
     font: *Font,
     /// At the right, for commands. The second one is there while it is pushed.
     picture: ?[2]*const Picture = null,
-    /// Of a switch or radio button, instead of the usual one and the text.
+    /// Of a switch or radio button, instead of the usual one. There is no text
+    /// then, except below an image with the edge `sunken`.
     images: ?Images = null,
     selected: bool = false,
     pushed: bool = false,
@@ -284,15 +304,36 @@ pub const Button = struct {
         normal: ?*Image,
         /// Null is for the other one.
         selected: ?*Image = null,
-        /// It is also white while it is selected then.
-        has_edge: bool = false,
+        edge: Edge = .none,
 
-        fn paint(images: Images, canvas: Canvas, r: Rect, is_selected: bool) void {
-            if (images.has_edge and is_selected) canvas.fill(r, colors.white);
-            const other = if (is_selected) images.selected else null;
-            if (other orelse images.normal) |image|
-                canvas.draw(image, r.x + @divTrunc(r.w - image.width, 2), r.y + @divTrunc(r.h - image.height, 2));
-            if (images.has_edge) draw.drawRelief(canvas, r, .raised);
+        /// How it looks while it is selected: white, or as if it was pushed.
+        pub const Edge = enum { none, white, sunken };
+
+        fn paint(images: Images, canvas: Canvas, r: Rect, button: Button) void {
+            if (images.edge == .white and button.selected) canvas.fill(r, colors.white);
+            const is_down = images.edge == .sunken and (button.selected or button.pushed);
+            const offset: i32 = @intFromBool(is_down);
+            const other = if (button.selected) images.selected else null;
+            var place = inside(r, true);
+            if (other orelse images.normal) |image| {
+                const x = r.x + @divTrunc(r.w - image.width, 2) + offset;
+                if (button.text.len == 0) {
+                    canvas.draw(image, x, r.y + @divTrunc(r.h - image.height, 2) + offset);
+                } else {
+                    canvas.draw(image, x, place.y + offset);
+                    place.y = r.y + image.height;
+                    place.h -= image.height;
+                }
+            }
+            place.x += offset;
+            place.y += offset;
+            const text: draw.Text = .{ .string = button.text, .font = button.font, .alignment = .center, .wrap = true };
+            text.draw(canvas, place);
+            draw.drawRelief(canvas, r, switch (images.edge) {
+                .none => .flat,
+                .white => .raised,
+                .sunken => if (button.pushed) .pushed else if (button.selected) .sunken else .raised,
+            });
         }
 
         fn release(images: Images) void {
@@ -302,7 +343,7 @@ pub const Button = struct {
     };
 
     fn paint(button: Button, canvas: Canvas, r: Rect, enabled: bool) void {
-        if (button.images) |images| return images.paint(canvas, r, button.selected);
+        if (button.images) |images| return images.paint(canvas, r, button);
         var text: draw.Text = .{
             .string = button.text,
             .font = button.font,
@@ -434,6 +475,13 @@ pub const Panel = struct {
         own.items = try panel.arena.allocator().dupe(PopUp.Item, popup.items);
         for (own.items) |*item| item.text = try panel.arena.allocator().dupe(u8, item.text);
         const widget = try panel.add(place, .{ .popup = own });
+        widget.action = action;
+        return widget;
+    }
+
+    /// The action is for changes by the user.
+    pub fn addSlider(panel: *Panel, place: Rect, slider: Slider, action: ?Action) error{OutOfMemory}!*Widget {
+        const widget = try panel.add(place, .{ .slider = slider });
         widget.action = action;
         return widget;
     }
@@ -585,6 +633,7 @@ pub const Panel = struct {
                         list.press(widget.place, point.x, point.y);
                         widget.paint();
                     },
+                    .slider => return panel.pressSlider(widget, point.x, false),
                     .label, .line, .bar, .frame => return,
                 }
                 panel.held = widget;
@@ -601,17 +650,26 @@ pub const Panel = struct {
                     list.drag(widget.place, point.x, point.y);
                     widget.paint();
                 },
-                .popup => if (panel.menu) |*menu| for (menu.move(point.x, point.y)) |changed| {
-                    const part = changed orelse continue;
-                    if (panel.host) |host| host.updateMenu(host.context, menu.image, part);
+                .popup => {
+                    panel.moveMenu(point);
+                    panel.scrollMenu();
+                },
+                .slider => |*slider| if (slider.drag(widget.place, point.x)) {
+                    widget.paint();
+                    widget.click();
                 },
                 .label, .line, .bar, .frame => unreachable,
             },
             .tick => {
                 const widget = panel.held orelse return;
-                if (widget.kind != .list) return;
-                widget.kind.list.tick(widget.place);
-                widget.paint();
+                switch (widget.kind) {
+                    .list => |*list| {
+                        list.tick(widget.place);
+                        widget.paint();
+                    },
+                    .popup => panel.scrollMenu(),
+                    else => {},
+                }
             },
             .release => {
                 const widget = panel.held orelse return;
@@ -636,12 +694,17 @@ pub const Panel = struct {
                         widget.paint();
                         if (!chosen) return;
                     },
+                    .slider => |*slider| {
+                        slider.dragging = false;
+                        return;
+                    },
                     .label, .line, .bar, .frame => unreachable,
                 }
                 widget.click();
             },
             .middle => |point| {
                 const widget = panel.at(point) orelse return;
+                if (widget.kind == .slider and widget.enabled and panel.held == null) return panel.pressSlider(widget, point.x, true);
                 if (widget.kind != .field or !widget.kind.field.editable) return;
                 panel.setFocus(widget);
                 if (panel.host) |host| host.requestSelection(host.context);
@@ -654,6 +717,10 @@ pub const Panel = struct {
                     .list => |*list| {
                         list.wheel(widget.place, wheel.up, wheel.step);
                         widget.paint();
+                    },
+                    .slider => |*slider| if (widget.enabled and slider.wheel(wheel.up)) {
+                        widget.paint();
+                        widget.click();
                     },
                     else => {},
                 }
@@ -710,7 +777,40 @@ pub const Panel = struct {
     /// After how much time there has to be a `tick` event, in ms.
     pub fn delay(panel: *const Panel) ?c_int {
         const widget = panel.held orelse return null;
-        return if (widget.kind == .list) widget.kind.list.delay() else null;
+        return switch (widget.kind) {
+            .list => |*list| list.delay(),
+            .popup => if (panel.menu != null and panel.menu.?.scrolls) 10 else null,
+            else => null,
+        };
+    }
+
+    fn pressSlider(panel: *Panel, widget: *Widget, x: i32, jump: bool) void {
+        panel.held = widget;
+        if (!widget.kind.slider.press(widget.place, x, jump)) return;
+        widget.paint();
+        widget.click();
+    }
+
+    fn moveMenu(panel: *Panel, point: Event.Point) void {
+        const menu = if (panel.menu) |*open| open else return;
+        for (menu.move(point.x, point.y)) |changed| {
+            const part = changed orelse continue;
+            if (panel.host) |host| host.updateMenu(host.context, menu.image, part);
+        }
+    }
+
+    fn scrollMenu(panel: *Panel) void {
+        const menu = if (panel.menu) |*open| open else return;
+        menu.scrolls = false;
+        const mouse = menu.mouse orelse return;
+        if (menu.highlighted == null) return;
+        const host = panel.host orelse return;
+        const scroll = host.scrollMenu orelse return;
+        const distance = scroll(host.context, menu.place, mouse[1]);
+        if (distance == 0) return;
+        menu.scrolls = true;
+        menu.place.y += distance;
+        panel.moveMenu(.{ .x = mouse[0], .y = mouse[1] });
     }
 
     fn closeMenu(panel: *Panel) void {
@@ -817,7 +917,7 @@ test "groups of radio buttons" {
             .group = i / 2,
             .text = "",
             .font = font,
-            .images = .{ .normal = image, .has_edge = true },
+            .images = .{ .normal = image, .edge = .white },
         }, null);
     }
     buttons[0].select();
@@ -830,6 +930,53 @@ test "groups of radio buttons" {
     try panel.handle(.{ .press = .{ .x = 70, .y = 10 } });
     try panel.handle(.{ .release = .{ .x = 70, .y = 10 } });
     for (buttons, [_]bool{ true, false, false, true }) |button, selected| try testing.expectEqual(selected, button.isSelected());
+}
+
+test "buttons that stay pushed" {
+    const font = try Font.open("sans serif:pixelsize=12");
+    defer font.close();
+    var panel: Panel = undefined;
+    try panel.init(200, 100);
+    defer panel.deinit();
+    const image = try Image.create(4, 4, .rgb);
+    image.fill(colors.white);
+    const button = try panel.addButton(.{ .x = 0, .y = 0, .w = 20, .h = 20 }, .{
+        .kind = .@"switch",
+        .text = "",
+        .font = font,
+        .images = .{ .normal = image, .edge = .sunken },
+    }, null);
+    try testing.expectEqualSlices(u8, &.{ 255, 255, 255 }, panel.image.pixel(8, 8));
+    try panel.handle(.{ .press = .{ .x = 5, .y = 5 } });
+    try panel.handle(.{ .release = .{ .x = 5, .y = 5 } });
+    try testing.expect(button.isSelected());
+    // The picture moves with it
+    try testing.expectEqualSlices(u8, &colors.gray.rgb(), panel.image.pixel(8, 8));
+    try testing.expectEqualSlices(u8, &.{ 255, 255, 255 }, panel.image.pixel(12, 12));
+}
+
+test "sliders" {
+    var panel: Panel = undefined;
+    try panel.init(200, 100);
+    defer panel.deinit();
+    var clicks: Clicks = .{};
+    const slider = try panel.addSlider(.{ .x = 0, .y = 0, .w = 122, .h = 15 }, .{ .min = 0, .max = 50, .value = 0 }, .init(&clicks, Clicks.note));
+    slider.setValue(99);
+    try testing.expectEqual(50, slider.value());
+    try testing.expectEqual(0, clicks.count);
+    try panel.handle(.{ .press = .{ .x = 110, .y = 5 } });
+    try testing.expectEqual(0, clicks.count);
+    try panel.handle(.{ .motion = .{ .x = 60, .y = 90 } });
+    try panel.handle(.{ .release = .{ .x = 60, .y = 90 } });
+    try testing.expectEqual(25, slider.value());
+    try panel.handle(.{ .motion = .{ .x = 10, .y = 5 } });
+    try testing.expectEqual(1, clicks.count);
+    try panel.handle(.{ .wheel = .{ .x = 10, .y = 5, .up = true } });
+    try testing.expectEqual(24, slider.value());
+    try panel.handle(.{ .middle = .{ .x = 110, .y = 5 } });
+    try panel.handle(.{ .release = .{ .x = 110, .y = 5 } });
+    try testing.expectEqual(50, slider.value());
+    try testing.expectEqual(3, clicks.count);
 }
 
 test "changes of a field" {
@@ -891,8 +1038,42 @@ test "pop-up buttons" {
     try testing.expectEqual(3, clicks.count);
 }
 
+test "a list that does not fit on the screen" {
+    const font = try Font.open("sans serif:pixelsize=12");
+    defer font.close();
+    var panel: Panel = undefined;
+    try panel.init(200, 100);
+    defer panel.deinit();
+    var board: Pasteboard = .{ .hidden = 25 };
+    panel.host = .{
+        .context = &board,
+        .ownSelection = Pasteboard.own,
+        .requestSelection = Pasteboard.request,
+        .openMenu = Pasteboard.openMenu,
+        .updateMenu = Pasteboard.updateMenu,
+        .closeMenu = Pasteboard.closeMenu,
+        .scrollMenu = Pasteboard.scrollMenu,
+    };
+    var items: [6]PopUp.Item = @splat(.{ .text = "item" });
+    const popup = try panel.addPopUp(.{ .x = 0, .y = 0, .w = 100, .h = 20 }, .{ .font = font, .items = &items }, null);
+    try panel.handle(.{ .press = .{ .x = 20, .y = 10 } });
+    try testing.expectEqual(null, panel.delay());
+    try panel.handle(.{ .motion = .{ .x = 20, .y = 92 } });
+    // The first step comes at once
+    try testing.expectEqual(-10, panel.menu.?.place.y);
+    try testing.expectEqual(5, panel.menu.?.highlighted);
+    var steps: usize = 0;
+    while (panel.delay() != null) : (steps += 1) try panel.handle(.tick);
+    try testing.expectEqual(3, steps);
+    try testing.expectEqual(-25, panel.menu.?.place.y);
+    try panel.handle(.{ .release = .{ .x = 20, .y = 92 } });
+    try testing.expectEqual(5, popup.choice());
+}
+
 const Pasteboard = struct {
     owned: usize = 0,
+    /// How much of a list is below the screen.
+    hidden: i32 = 0,
     requested: usize = 0,
 
     fn openMenu(_: *anyopaque, _: *Image, place: Rect) Rect {
@@ -902,6 +1083,13 @@ const Pasteboard = struct {
     fn updateMenu(_: *anyopaque, _: *Image, _: Rect) void {}
 
     fn closeMenu(_: *anyopaque) void {}
+
+    fn scrollMenu(context: *anyopaque, _: Rect, y: i32) i32 {
+        const board: *Pasteboard = @ptrCast(@alignCast(context));
+        const step: i32 = if (y > 90) @min(10, board.hidden) else 0;
+        board.hidden -= step;
+        return -step;
+    }
 
     fn own(context: *anyopaque) void {
         const board: *Pasteboard = @ptrCast(@alignCast(context));

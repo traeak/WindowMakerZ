@@ -1,0 +1,126 @@
+//! A line with a knob on it, which the mouse moves to choose a number.
+
+const std = @import("std");
+const render = @import("render");
+const draw = @import("draw.zig");
+const Canvas = render.Canvas;
+const Rect = render.Rect;
+const colors = draw.colors;
+
+pub const Slider = struct {
+    /// It has to be less than `max`.
+    min: i32,
+    max: i32,
+    value: i32,
+    /// The knob follows the mouse.
+    dragging: bool = false,
+
+    const knob_width = 20;
+
+    pub fn set(slider: *Slider, value: i32) void {
+        slider.value = @max(slider.min, @min(value, slider.max));
+    }
+
+    /// How far the knob can move.
+    fn space(r: Rect) i32 {
+        return r.w - 2 - knob_width;
+    }
+
+    /// The left side of the knob, without the edge.
+    fn knobPlace(slider: Slider, r: Rect) i32 {
+        return r.x + @divTrunc(space(r) * (slider.value - slider.min), slider.max - slider.min);
+    }
+
+    fn valueAt(slider: Slider, r: Rect, x: i32) i32 {
+        return slider.min + @divTrunc((x - r.x - knob_width / 2) * (slider.max - slider.min), space(r));
+    }
+
+    /// Beside the knob, the value changes by one, or the knob jumps there and
+    /// follows the mouse. Returns whether something has been chosen.
+    pub fn press(slider: *Slider, r: Rect, x: i32, jump: bool) bool {
+        const knob = slider.knobPlace(r);
+        const on_knob = x >= knob and x <= knob + knob_width;
+        slider.dragging = on_knob or jump;
+        if (on_knob) return false;
+        const wanted = slider.valueAt(r, x);
+        slider.set(if (jump) wanted else if (wanted < slider.value) slider.value - 1 else slider.value + 1);
+        return true;
+    }
+
+    pub fn drag(slider: *Slider, r: Rect, x: i32) bool {
+        if (slider.dragging) slider.set(slider.valueAt(r, x));
+        return slider.dragging;
+    }
+
+    pub fn wheel(slider: *Slider, up: bool) bool {
+        const old = slider.value;
+        slider.set(if (up) old - 1 else old + 1);
+        return slider.value != old;
+    }
+
+    pub fn paint(slider: Slider, canvas: Canvas, r: Rect) void {
+        const right = r.x + r.w - 1;
+        const bottom = r.y + r.h - 1;
+        var y = r.y;
+        while (y <= bottom) : (y += 1) {
+            var x = r.x + 1 - @mod(y - r.y, 2);
+            while (x <= right) : (x += 2) canvas.fill(.{ .x = x, .y = y, .w = 1, .h = 1 }, colors.dark_gray);
+        }
+        paintKnob(canvas, .{ .x = slider.knobPlace(r) + 1, .y = r.y + 1, .w = knob_width, .h = r.h - 2 });
+        canvas.line(r.x, r.y, r.x, bottom, colors.black);
+        canvas.line(r.x, r.y, right, r.y, colors.black);
+        canvas.line(right, r.y, right, bottom, colors.white);
+        canvas.line(r.x, bottom, right, bottom, colors.white);
+    }
+
+    /// It has a notch in the middle.
+    fn paintKnob(canvas: Canvas, r: Rect) void {
+        const right = r.x + r.w - 1;
+        const bottom = r.y + r.h - 1;
+        const middle = r.x + @divTrunc(r.w, 2);
+        canvas.fill(r, colors.gray);
+        canvas.line(r.x, r.y, right - 2, r.y, colors.white);
+        canvas.line(r.x, r.y, r.x, bottom - 1, colors.white);
+        canvas.line(r.x + 1, r.y, r.x + 1, bottom - 2, colors.white);
+        canvas.line(middle - 2, r.y + 1, middle - 2, bottom - 2, colors.dark_gray);
+        canvas.line(middle - 1, r.y, middle - 1, bottom - 2, colors.white);
+        canvas.line(right - 2, r.y, right - 2, bottom - 1, colors.dark_gray);
+        canvas.line(right - 1, r.y, right - 1, bottom - 1, colors.black);
+        canvas.line(right, r.y, right, bottom, colors.dark_gray);
+        canvas.line(r.x + 1, bottom - 1, middle - 2, bottom - 1, colors.dark_gray);
+        canvas.line(middle, bottom - 1, right - 2, bottom - 1, colors.dark_gray);
+        canvas.line(r.x, bottom, right - 1, bottom, colors.black);
+    }
+};
+
+const testing = std.testing;
+
+test "where the knob is and what the mouse chooses" {
+    const r: Rect = .{ .x = 100, .y = 0, .w = 122, .h = 15 };
+    var slider: Slider = .{ .min = 10, .max = 60, .value = 10 };
+    // Beside the knob it goes one step, also when there is none left
+    try testing.expect(slider.press(r, 180, false));
+    try testing.expectEqual(11, slider.value);
+    try testing.expect(!slider.drag(r, 200));
+    try testing.expectEqual(11, slider.value);
+
+    // The middle of the knob is where the mouse is
+    try testing.expect(!slider.press(r, 110, false));
+    try testing.expect(slider.drag(r, 160));
+    try testing.expectEqual(35, slider.value);
+    try testing.expect(slider.drag(r, 1000));
+    try testing.expectEqual(60, slider.value);
+    try testing.expectEqual(200, slider.knobPlace(r));
+    try testing.expect(slider.drag(r, -1000));
+    try testing.expectEqual(10, slider.value);
+
+    slider.dragging = false;
+    try testing.expect(slider.press(r, 160, true));
+    try testing.expectEqual(35, slider.value);
+    try testing.expect(slider.dragging);
+
+    slider.set(59);
+    try testing.expect(slider.wheel(false));
+    try testing.expect(!slider.wheel(false));
+    try testing.expectEqual(60, slider.value);
+}
