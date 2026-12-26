@@ -25,9 +25,8 @@
  *
  * We will only deal with Type == "Application" entries in [Desktop Entry]
  * groups. Since there is no passing of file name arguments or anything of
- * the sort to applications from the menu, execname is determined as follows:
- * - If `TryExec' is present, use that;
- * - else use `Exec' with any switches stripped
+ * the sort to applications from the menu, `Exec' is used without its field
+ * codes. If `TryExec' is present, that program must exist.
  *
  * Only the (first, though there should not be more than one) `Main Category'
  * is used to place the entry in a submenu.
@@ -46,6 +45,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "wmmenugen.h"
 
@@ -76,6 +76,7 @@ static void  getMenuHierarchyFor(char **xdgmenuspec);
 static int   compare_matchlevel(int *current_level, const char *found_locale);
 static Bool  xdg_to_wm(XDGMenuEntry *xdg, WMMenuEntry *wmentry);
 static char *parse_xdg_exec(char *exec);
+static Bool  is_installed(const char *program);
 static void  init_xdg_storage(XDGMenuEntry *xdg);
 static void  init_wm_storage(WMMenuEntry *wm);
 
@@ -196,6 +197,14 @@ void parse_xdg(const char *file, cb_add_menu_entry *addWMMenuEntryCallback)
 }
 
 
+static Bool is_installed(const char *program)
+{
+	if (*program == '/')
+		return access(program, X_OK) == 0;
+
+	return fileInPath(program);
+}
+
 /* coerce an xdg entry type into a wm entry type
  */
 static Bool xdg_to_wm(XDGMenuEntry *xdg, WMMenuEntry *wm)
@@ -206,27 +215,30 @@ static Bool xdg_to_wm(XDGMenuEntry *xdg, WMMenuEntry *wm)
 	if (!(xdg->Exec || xdg->TryExec))
 		return False;
 
+	if (xdg->TryExec && *xdg->TryExec && !is_installed(xdg->TryExec))
+		return False;
+
 	/* if there's no Name, use the first word of Exec or TryExec
 	 */
 	if (xdg->Name) {
 		wm->Name = xdg->Name;
 	} else  {
-		if (xdg->TryExec)
-			wm->Name = wstrdup(xdg->TryExec);
-		else /* xdg->Exec */
+		if (xdg->Exec)
 			wm->Name = wstrdup(xdg->Exec);
+		else /* xdg->TryExec */
+			wm->Name = wstrdup(xdg->TryExec);
 
 		p = strchr(wm->Name, ' ');
 		if (p)
 			*p = '\0';
 	}
 
-	if (xdg->TryExec)
-		wm->CmdLine = xdg->TryExec;
-	else { /* xdg->Exec */
+	if (xdg->Exec) {
 		wm->CmdLine = parse_xdg_exec(xdg->Exec);
 		if (!wm->CmdLine)
 			return False;
+	} else {
+		wm->CmdLine = xdg->TryExec;
 	}
 
 	wm->SubMenu = xdg->Category;
