@@ -34,6 +34,8 @@ print the version of Window Maker from which the program comes.
 When used without a selection name, the \fI\-\-selection\fP option must be the last one.
 The syntax could be cleaned, but backwards compatibility prevents that...
 
+Text is read as UTF-8. If the owner of the selection does not know that, it is Latin-1, without conversion.
+
 \fIINCR\fP and \fIMULTIPLE\fP selection types are not handled. Actually, only simple
 text selections are handled, which should be enough for most uses of a
 utility such as this.

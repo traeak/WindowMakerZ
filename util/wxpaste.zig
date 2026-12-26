@@ -63,17 +63,28 @@ fn read(display: *c.Display, name: [:0]const u8) ?[]const u8 {
     const selection = c.XInternAtom(display, name, c.False);
     const property = c.XInternAtom(display, "CLIPBOARD", c.False);
     const window = c.XCreateSimpleWindow(display, c.XDefaultRootWindow(display), 0, 0, 1, 1, 0, 0, 0);
-    _ = c.XConvertSelection(display, selection, c.XA_STRING, property, window, now(display, window));
-    if (!isAnswered(display, window)) return null;
+    const time = now(display, window);
+    // Old programs only know the second one, which has no characters outside of Latin-1
+    const kinds = [_]c.Atom{ c.XInternAtom(display, "UTF8_STRING", c.False), c.XA_STRING };
+    for (kinds) |kind| {
+        _ = c.XConvertSelection(display, selection, kind, property, window, time);
+        switch (waitForAnswer(display, window, kind)) {
+            .sent => return receive(display, window, property, kind),
+            .refused, .silent => {},
+        }
+    }
+    return null;
+}
 
+fn receive(display: *c.Display, window: c.Window, property: c.Atom, wanted: c.Atom) ?[]const u8 {
     var kind: c.Atom = c.None;
     var bits: c_int = 0;
     var length: c_ulong = 0;
     var rest: c_ulong = 0;
     var data: [*c]u8 = null;
     const longest = 4 * 1024 * 1024;
-    if (c.XGetWindowProperty(display, window, property, 0, longest / 4, c.False, c.XA_STRING, &kind, &bits, &length, &rest, &data) != c.Success) return null;
-    if (kind != c.XA_STRING or bits != 8) return null;
+    if (c.XGetWindowProperty(display, window, property, 0, longest / 4, c.False, wanted, &kind, &bits, &length, &rest, &data) != c.Success) return null;
+    if (kind != wanted or bits != 8) return null;
     return data[0..length];
 }
 
@@ -89,17 +100,20 @@ fn now(display: *c.Display, window: c.Window) c.Time {
     }
 }
 
-/// Waits for a second. The owner can also refuse.
-fn isAnswered(display: *c.Display, window: c.Window) bool {
+const Answer = enum { sent, refused, silent };
+
+/// Waits for a second.
+fn waitForAnswer(display: *c.Display, window: c.Window, kind: c.Atom) Answer {
     const end = milliseconds() + 1000;
     while (true) {
         while (c.XPending(display) > 0) {
             var event: c.XEvent = undefined;
             _ = c.XNextEvent(display, &event);
-            if (event.type == c.SelectionNotify and event.xany.window == window) return event.xselection.property != c.None;
+            if (event.type == c.SelectionNotify and event.xselection.requestor == window and event.xselection.target == kind)
+                return if (event.xselection.property != c.None) .sent else .refused;
         }
         const left = end - milliseconds();
-        if (left <= 0) return false;
+        if (left <= 0) return .silent;
         var connection: c.struct_pollfd = .{ .fd = c.XConnectionNumber(display), .events = c.POLLIN, .revents = 0 };
         _ = c.poll(&connection, 1, @intCast(left));
     }
