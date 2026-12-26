@@ -1124,6 +1124,20 @@ int maximize_image(void)
 }
 
 /*
+	Draw the window again
+*/
+static void redraw(void)
+{
+	int x = 0, y = 0;
+
+	if (fullscreen_flag) {
+		x = max_width/2 - img->width/2;
+		y = max_height/2 - img->height/2;
+	}
+	XCopyArea(dpy, pix, win, ctx->copy_gc, 0, 0, img->width, img->height, x, y);
+}
+
+/*
 	Merge the current image with a checkerboard background
 	Returns EXIT_SUCCESS on success, EXIT_FAILURE on failure
 */
@@ -2105,10 +2119,9 @@ int main(int argc, char **argv)
 			focus = False;
 			continue;
 		}
-		if (!fullscreen_flag && (e.type == Expose)) {
-			XExposeEvent xev = e.xexpose;
-			if (xev.count == 0)
-				XCopyArea(dpy, pix, win, ctx->copy_gc, 0, 0, img->width, img->height, 0, 0);
+		if (e.type == Expose) {
+			if (e.xexpose.count == 0)
+				redraw();
 			continue;
 		}
 		if (!fullscreen_flag && e.type == ConfigureNotify) {
