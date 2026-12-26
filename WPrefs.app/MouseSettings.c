@@ -344,6 +344,15 @@ static void showData(_Panel * panel)
 	}
 }
 
+static void addAllModifiers(WMPopUpButton *pop)
+{
+	WMAddPopUpButtonItem(pop, "Mod1");
+	WMAddPopUpButtonItem(pop, "Mod2");
+	WMAddPopUpButtonItem(pop, "Mod3");
+	WMAddPopUpButtonItem(pop, "Mod4");
+	WMAddPopUpButtonItem(pop, "Mod5");
+}
+
 static void fillModifierPopUp(WMPopUpButton * pop)
 {
 	XModifierKeymap *mapping;
@@ -355,11 +364,7 @@ static void fillModifierPopUp(WMPopUpButton * pop)
 	mapping = XGetModifierMapping(dpy);
 
 	if (!mapping || mapping->max_keypermod == 0) {
-		WMAddPopUpButtonItem(pop, "Mod1");
-		WMAddPopUpButtonItem(pop, "Mod2");
-		WMAddPopUpButtonItem(pop, "Mod3");
-		WMAddPopUpButtonItem(pop, "Mod4");
-		WMAddPopUpButtonItem(pop, "Mod5");
+		addAllModifiers(pop);
 		wwarning(_("could not retrieve keyboard modifier mapping"));
 		return;
 	}
@@ -426,8 +431,11 @@ static void fillModifierPopUp(WMPopUpButton * pop)
 		}
 	}
 
-	if (mapping)
-		XFreeModifiermap(mapping);
+	/* No key is a modifier, but there has to be something to choose */
+	if (WMGetPopUpButtonNumberOfItems(pop) == 0)
+		addAllModifiers(pop);
+
+	XFreeModifiermap(mapping);
 }
 
 static void createPanel(Panel * p)

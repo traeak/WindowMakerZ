@@ -209,7 +209,8 @@ static void showData(_Panel * panel)
 
 	x = 0;
 	y = 0;
-	if (arr && (!WMIsPLArray(arr) || WMGetPropListItemCount(arr) != 2)) {
+	if (arr && (!WMIsPLArray(arr) || WMGetPropListItemCount(arr) != 2 ||
+		    !WMIsPLString(WMGetFromPLArray(arr, 0)) || !WMIsPLString(WMGetFromPLArray(arr, 1)))) {
 		wwarning(_("invalid data in option WindowPlaceOrigin. Using default (0,0)"));
 	} else {
 		if (arr) {

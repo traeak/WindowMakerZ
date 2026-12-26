@@ -127,7 +127,9 @@ static void showData(_Panel * panel)
 	} else {
 		if (array) {
 			for (i = 0; i < sizeof(panel->hcactionsT) / sizeof(WMTextField *); i++)
-				if (strcasecmp(WMGetFromPLString(WMGetFromPLArray(array, i)), "None") != 0)
+				if (!WMIsPLString(WMGetFromPLArray(array, i)))
+					wwarning(_("invalid data in option HotCornerActions."));
+				else if (strcasecmp(WMGetFromPLString(WMGetFromPLArray(array, i)), "None") != 0)
 					WMSetTextFieldText(panel->hcactionsT[i], WMGetFromPLString(WMGetFromPLArray(array, i)));
 		}
 	}
