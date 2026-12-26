@@ -1435,13 +1435,20 @@ int main(int argc, char **argv)
 		helperLoop(rc);
 	} else {
 		BackgroundTexture *tex;
-		char buffer[4098];
 
 		if (!texture) {
 			char *image_path = getFullPixmapPath(image_name);
-			snprintf(buffer, sizeof(buffer), "(%s, \"%s\", %s)", style, image_path, back_color);
+			WMPropList *color = NULL, *list;
+
+			/* it can also have the quotes that it needs in a texture */
+			if (back_color[0] == '"')
+				color = WMCreatePropListFromDescription(back_color);
+			if (!color)
+				color = WMCreatePLString(back_color);
+			list = WMCreatePLArray(WMCreatePLString(style), WMCreatePLString(image_path), color, NULL);
+			texture = WMGetPropListDescription(list, False);
+			WMReleasePropList(list);
 			wfree(image_path);
-			texture = (char *)buffer;
 		}
 
 		if (update && workspace < 0) {

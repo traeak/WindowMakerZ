@@ -25,8 +25,8 @@ the specified \fIcolor\fP is used as the background color for the
 \fItexture\fP.  Window Maker temporary sets the background to this
 color while loading and processing the texture.  You can specify colors
 using their X11 names or as an RGB triplet (either as "rgb:RR/GG/BB" or
-"#RRGGBB") (reference to appropriate manpage should be here).  In the
-later case \fIcolor\fB is a quoted string.
+"#RRGGBB") (reference to appropriate manpage should be here).  It
+can also be a quoted string.
 .TP
 .BR \-\-center | \-e
 centers the \fIimage\fP in the screen
