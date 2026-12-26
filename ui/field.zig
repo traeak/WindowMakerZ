@@ -40,6 +40,8 @@ pub const Field = struct {
     focused: bool = false,
     /// It blinks.
     cursor_on: bool = true,
+    /// How often the user has inserted or removed something.
+    changes: u32 = 0,
 
     pub fn deinit(field: *Field) void {
         field.text.deinit(gpa);
@@ -70,12 +72,16 @@ pub const Field = struct {
     pub fn insert(field: *Field, r: Rect, text: []const u8) error{OutOfMemory}!void {
         const line = text[0 .. std.mem.findAny(u8, text, "\r\n\x00") orelse text.len];
         if (!std.unicode.utf8ValidateSlice(line)) return;
+        if (line.len == 0) return;
         try field.text.insertSlice(gpa, field.cursor, line);
+        field.changes +%= 1;
         field.setCursor(r, field.cursor + line.len);
     }
 
     fn remove(field: *Field, r: Rect, from: usize, to: usize) void {
+        if (from == to) return;
         field.text.replaceRangeAssumeCapacity(from, to - from, "");
+        field.changes +%= 1;
         field.setCursor(r, from);
     }
 

@@ -100,6 +100,7 @@ pub const Widget = struct {
     place: Rect,
     kind: Kind,
     enabled: bool = true,
+    /// Of a field, it is for changes by the user.
     action: ?Action = null,
     key_filter: ?KeyFilter = null,
     /// Only visible while the panel shows this page.
@@ -126,6 +127,17 @@ pub const Widget = struct {
     pub fn setSelected(widget: *Widget, selected: bool) void {
         widget.kind.button.selected = selected;
         widget.paint();
+    }
+
+    /// For radio buttons: the others of the group are not selected any more.
+    pub fn select(widget: *Widget) void {
+        const group = widget.kind.button.group;
+        for (widget.panel.widgets.items) |other| {
+            if (other == widget or other.page != widget.page or other.kind != .button) continue;
+            const button = other.kind.button;
+            if (button.kind == .radio and button.group == group and button.selected) other.setSelected(false);
+        }
+        widget.setSelected(true);
     }
 
     /// For labels. It has to stay valid.
@@ -254,17 +266,43 @@ pub const Frame = struct {
 };
 
 pub const Button = struct {
-    /// Only one of the radio buttons on a page is selected.
+    /// Only one of the radio buttons of a group on a page is selected.
     kind: enum { command, @"switch", radio } = .command,
+    group: usize = 0,
     text: []const u8,
     font: *Font,
     /// At the right, for commands. The second one is there while it is pushed.
     picture: ?[2]*const Picture = null,
+    /// Of a switch or radio button, instead of the usual one and the text.
+    images: ?Images = null,
     selected: bool = false,
     pushed: bool = false,
     was_selected: bool = false,
 
+    /// The button keeps them.
+    pub const Images = struct {
+        normal: ?*Image,
+        /// Null is for the other one.
+        selected: ?*Image = null,
+        /// It is also white while it is selected then.
+        has_edge: bool = false,
+
+        fn paint(images: Images, canvas: Canvas, r: Rect, is_selected: bool) void {
+            if (images.has_edge and is_selected) canvas.fill(r, colors.white);
+            const other = if (is_selected) images.selected else null;
+            if (other orelse images.normal) |image|
+                canvas.draw(image, r.x + @divTrunc(r.w - image.width, 2), r.y + @divTrunc(r.h - image.height, 2));
+            if (images.has_edge) draw.drawRelief(canvas, r, .raised);
+        }
+
+        fn release(images: Images) void {
+            if (images.normal) |image| image.release();
+            if (images.selected) |image| image.release();
+        }
+    };
+
     fn paint(button: Button, canvas: Canvas, r: Rect, enabled: bool) void {
+        if (button.images) |images| return images.paint(canvas, r, button.selected);
         var text: draw.Text = .{
             .string = button.text,
             .font = button.font,
@@ -347,6 +385,7 @@ pub const Panel = struct {
         panel.closeMenu();
         for (panel.widgets.items) |widget| switch (widget.kind) {
             .label => |label| if (label.image) |image| image.release(),
+            .button => |button| if (button.images) |images| images.release(),
             .field => |*field| field.deinit(),
             .list => |*list| list.deinit(),
             else => {},
@@ -582,11 +621,7 @@ pub const Panel = struct {
                     .button => |*button| {
                         if (!button.pushed) return;
                         button.pushed = false;
-                        widget.paint();
-                        if (button.kind == .radio) for (panel.widgets.items) |other| {
-                            if (other == widget or other.page != widget.page) continue;
-                            if (other.kind == .button and other.kind.button.kind == .radio) other.setSelected(false);
-                        };
+                        if (button.kind == .radio) widget.select() else widget.paint();
                     },
                     .popup => |popup| {
                         const menu = panel.menu orelse return;
@@ -627,8 +662,10 @@ pub const Panel = struct {
                 const widget = panel.focus orelse return;
                 const field = &widget.kind.field;
                 field.unselect();
+                const before = field.changes;
                 try field.insert(widget.place, text);
                 widget.paint();
+                if (field.changes != before) widget.click();
             },
             .selection_lost => {
                 const widget = panel.focus orelse return;
@@ -644,10 +681,13 @@ pub const Panel = struct {
                 if (panel.focus) |widget| {
                     if (widget.key_filter) |filter| if (filter.call(filter.context, widget, key)) return;
                     const field = &widget.kind.field;
+                    const before = field.changes;
                     if (try field.press(widget.place, key)) {
                         field.cursor_on = true;
                         widget.paint();
-                        return panel.offerSelection();
+                        panel.offerSelection();
+                        if (field.changes != before) widget.click();
+                        return;
                     }
                 } else if (panel.hovered) |widget| if (widget.kind == .list) {
                     if (widget.kind.list.key(widget.place, key)) {
@@ -760,6 +800,54 @@ test "buttons" {
     command.setEnabled(true);
     try panel.handle(.{ .key = .{ .symbol = .enter } });
     try testing.expectEqual(3, clicks.count);
+}
+
+test "groups of radio buttons" {
+    const font = try Font.open("sans serif:pixelsize=12");
+    defer font.close();
+    var panel: Panel = undefined;
+    try panel.init(200, 100);
+    defer panel.deinit();
+    var buttons: [4]*Widget = undefined;
+    for (&buttons, 0..) |*button, i| {
+        const image = try Image.create(4, 4, .rgb);
+        image.fill(colors.black);
+        button.* = try panel.addButton(.{ .x = @intCast(20 * i), .y = 0, .w = 20, .h = 20 }, .{
+            .kind = .radio,
+            .group = i / 2,
+            .text = "",
+            .font = font,
+            .images = .{ .normal = image, .has_edge = true },
+        }, null);
+    }
+    buttons[0].select();
+    buttons[2].select();
+    try testing.expect(buttons[0].isSelected());
+    // The edge, and then what is around the image
+    try testing.expectEqualSlices(u8, &.{ 255, 255, 255 }, panel.image.pixel(5, 5));
+    try testing.expectEqualSlices(u8, &colors.gray.rgb(), panel.image.pixel(25, 5));
+    try testing.expectEqualSlices(u8, &.{ 0, 0, 0 }, panel.image.pixel(30, 10));
+    try panel.handle(.{ .press = .{ .x = 70, .y = 10 } });
+    try panel.handle(.{ .release = .{ .x = 70, .y = 10 } });
+    for (buttons, [_]bool{ true, false, false, true }) |button, selected| try testing.expectEqual(selected, button.isSelected());
+}
+
+test "changes of a field" {
+    const font = try Font.open("sans serif:pixelsize=12");
+    defer font.close();
+    var panel: Panel = undefined;
+    try panel.init(200, 100);
+    defer panel.deinit();
+    var clicks: Clicks = .{};
+    const field = try panel.addField(.{ .x = 0, .y = 0, .w = 100, .h = 20 }, font, "ab", true);
+    field.action = .init(&clicks, Clicks.note);
+    try field.setText("abc");
+    try panel.handle(.{ .key = .{ .symbol = .left } });
+    try testing.expectEqual(0, clicks.count);
+    try panel.handle(.{ .key = .{ .symbol = .backspace } });
+    try panel.handle(.{ .paste = "x" });
+    try testing.expectEqual(2, clicks.count);
+    try testing.expectEqualStrings("axc", field.text());
 }
 
 test "pop-up buttons" {
