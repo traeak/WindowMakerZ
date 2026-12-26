@@ -62,15 +62,18 @@ pub const Viewer = struct {
     }
 
     fn sizeOfCross(viewer: Viewer) Size {
+        return viewer.windowSize() orelse .{ .width = 50, .height = 50 };
+    }
+
+    pub fn windowSize(viewer: Viewer) ?Size {
         var attributes: c.XWindowAttributes = undefined;
-        if (viewer.window == c.None or c.XGetWindowAttributes(viewer.display, viewer.window, &attributes) == 0)
-            return .{ .width = 50, .height = 50 };
+        if (viewer.window == c.None or c.XGetWindowAttributes(viewer.display, viewer.window, &attributes) == 0) return null;
         return .{ .width = attributes.width, .height = attributes.height };
     }
 
     /// After the window is there.
     pub fn show(viewer: *Viewer) void {
-        viewer.fit();
+        viewer.fitNew();
         viewer.draw();
         viewer.resizeWindow();
         viewer.forgetOldSizes();
@@ -97,16 +100,32 @@ pub const Viewer = struct {
         return c.RScaleImage(image, @intCast(to.width), @intCast(to.height));
     }
 
+    /// The largest size that a window can have.
+    fn room(viewer: Viewer) Size {
+        if (viewer.is_fullscreen) return viewer.screen;
+        return .{
+            .width = @max(viewer.screen.width - viewer.frame.width, 1),
+            .height = @max(viewer.screen.height - viewer.frame.height, 1),
+        };
+    }
+
+    /// Only the middle of the picture is visible.
+    fn isCropped(viewer: Viewer) bool {
+        return !viewer.size().fits(viewer.room());
+    }
+
     /// Makes the picture smaller if it does not fit on the screen.
     fn fit(viewer: *Viewer) void {
-        var room = viewer.screen;
-        if (!viewer.is_fullscreen) {
-            room.width = @max(room.width - viewer.frame.width, 1);
-            room.height = @max(room.height - viewer.frame.height, 1);
-        }
-        const wanted = viewer.size().inside(room);
+        const wanted = viewer.size().inside(viewer.room());
         if (!wanted.eql(viewer.size())) viewer.setImage(scaled(viewer.image, wanted) orelse return);
         _ = viewer.updatePixmap();
+    }
+
+    /// Like `fit`, for a picture that has the size of its file. Zooming goes on from there.
+    fn fitNew(viewer: *Viewer) void {
+        const original = viewer.size();
+        viewer.fit();
+        viewer.zoom = viewer.size().zoomFrom(original);
     }
 
     fn updatePixmap(viewer: *Viewer) bool {
@@ -120,18 +139,23 @@ pub const Viewer = struct {
         return true;
     }
 
-    /// It is in the middle of the screen in full-screen mode.
+    /// It is in the middle of the screen in full-screen mode, and in the middle of the window if
+    /// that can not be large enough.
     pub fn draw(viewer: *Viewer) void {
         const now = viewer.size();
-        const x, const y = if (viewer.is_fullscreen) .{
-            @divTrunc(viewer.screen.width, 2) - @divTrunc(now.width, 2),
-            @divTrunc(viewer.screen.height, 2) - @divTrunc(now.height, 2),
-        } else .{ 0, 0 };
+        const space = if (viewer.is_fullscreen)
+            viewer.screen
+        else if (viewer.isCropped())
+            viewer.windowSize() orelse now
+        else
+            now;
+        const x = @divTrunc(space.width, 2) - @divTrunc(now.width, 2);
+        const y = @divTrunc(space.height, 2) - @divTrunc(now.height, 2);
         _ = c.XCopyArea(viewer.display, viewer.pixmap, viewer.window, viewer.context.copy_gc, 0, 0, @intCast(now.width), @intCast(now.height), x, y);
     }
 
     fn resizeWindow(viewer: Viewer) void {
-        const now = viewer.size();
+        const now = viewer.size().cut(viewer.room());
         _ = c.XResizeWindow(viewer.display, viewer.window, @intCast(now.width), @intCast(now.height));
     }
 
@@ -172,7 +196,7 @@ pub const Viewer = struct {
             if (!viewer.skips_unknown) break viewer.cross();
             viewer.files.removeCurrent(way);
         } else viewer.cross());
-        viewer.fit();
+        viewer.fitNew();
 
         if (viewer.window != c.None) {
             if (viewer.is_fullscreen) {
@@ -220,40 +244,45 @@ pub const Viewer = struct {
         const image = viewer.load() orelse return;
         defer c.RReleaseImage(image);
         const wanted = picture.sizeOf(image).zoomed(zoom) orelse return;
-        viewer.zoom = zoom;
         viewer.setImage(scaled(image, wanted) orelse return);
+        viewer.zoom = zoom;
         picture.addBackground(viewer.image);
-        if (viewer.updatePixmap()) viewer.resizeWindow();
+        if (!viewer.updatePixmap()) return;
+        if (!viewer.is_fullscreen) viewer.resizeWindow();
+        // The window may have the same size as before
+        viewer.redraw();
+    }
+
+    fn redraw(viewer: *Viewer) void {
+        if (viewer.is_fullscreen or viewer.isCropped()) _ = c.XClearWindow(viewer.display, viewer.window);
+        viewer.draw();
     }
 
     /// Actual size, or the end of full-screen mode.
     pub fn onEscape(viewer: *Viewer) void {
         if (viewer.is_fullscreen) return viewer.toggleFullscreen();
-        viewer.zoom = -zoom_step;
-        viewer.zoomIn();
+        viewer.changeZoom(0);
     }
 
     pub fn rotate(viewer: *Viewer, way: enum { left, right }) void {
         viewer.setImage(c.RRotateImage(viewer.image, if (way == .right) 90 else -90) orelse return);
         viewer.turns +%= if (way == .right) 1 else 3;
+        const old_size = viewer.size();
         viewer.fit();
+        viewer.zoom = (1 + viewer.zoom) * (1 + viewer.size().zoomFrom(old_size)) - 1;
         if (!viewer.is_fullscreen) viewer.resizeWindow();
-        if (viewer.is_fullscreen) _ = c.XClearWindow(viewer.display, viewer.window);
-        viewer.draw();
+        viewer.redraw();
     }
 
     pub fn toggleFullscreen(viewer: *Viewer) void {
         viewer.is_fullscreen = !viewer.is_fullscreen;
         if (viewer.is_fullscreen) {
-            viewer.zoom = 1000;
             if (viewer.load()) |image| {
                 viewer.setImage(image);
                 picture.addBackground(image);
             } else viewer.setImage(viewer.cross());
-        } else {
-            viewer.zoom = 0;
-            viewer.was_fullscreen = true;
-        }
+            viewer.fitNew();
+        } else viewer.was_fullscreen = true;
 
         var event = std.mem.zeroes(c.XEvent);
         event.xclient = .{
@@ -270,14 +299,14 @@ pub const Viewer = struct {
     /// The window has another size.
     pub fn onResize(viewer: *Viewer, width: c_int, height: c_int) void {
         const wanted: Size = .{ .width = width, .height = height };
-        if (viewer.is_fullscreen) {
-            viewer.fit();
-            _ = c.XClearWindow(viewer.display, viewer.window);
-            return viewer.draw();
-        }
+        if (viewer.is_fullscreen) return viewer.redraw();
         if (viewer.files.count() == 0) return viewer.resizeWindow();
-        if (wanted.eql(viewer.size())) return;
+        if (!viewer.was_fullscreen) {
+            if (wanted.eql(viewer.size())) return;
+            if (viewer.isCropped()) return viewer.redraw();
+        }
         viewer.setImage(viewer.load() orelse return viewer.resizeWindow());
+        const original = viewer.size();
         if (viewer.was_fullscreen) {
             // It has the size of the file again
             viewer.was_fullscreen = false;
@@ -288,6 +317,7 @@ pub const Viewer = struct {
         viewer.showTitle();
         viewer.forgetOldSizes();
         viewer.fit();
+        viewer.zoom = viewer.size().zoomFrom(original);
         viewer.resizeWindow();
         viewer.draw();
     }

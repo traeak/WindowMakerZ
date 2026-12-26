@@ -304,7 +304,8 @@ const Program = struct {
         if (event.button != c.Button1) return;
         const x, _ = program.pressed_at orelse return;
         program.pressed_at = null;
-        if (program.has_focus) _ = program.viewer.change(if (x > @divTrunc(program.viewer.image.width, 2)) .next else .previous);
+        const size = program.viewer.windowSize() orelse return;
+        if (program.has_focus) _ = program.viewer.change(if (x > @divTrunc(size.width, 2)) .next else .previous);
     }
 
     /// The file can be dragged to another program.
