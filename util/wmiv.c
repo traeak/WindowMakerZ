@@ -148,20 +148,18 @@ static unsigned char *clipboard_jpeg_data = NULL;
 static size_t clipboard_jpeg_size = 0;
 static Bool we_own_clipboard = False;
 
-/* INCR transfer state */
-typedef struct {
-	Bool active;
+/* A picture that is sent in parts */
+typedef struct transfer {
+	struct transfer *next;
 	Window requestor;
-	Atom property;      /* property name the requestor asked for (req->property) */
-	Atom target;        /* requested target (png_atom or jpeg_atom) */
-	size_t total_size;
+	Atom property;
+	Atom target;
+	unsigned char *data;	/* our own copy */
+	size_t size;
 	size_t offset;
-	size_t chunk_size;
-	long saved_event_mask; /* to restore previous event mask on requestor window */
-	unsigned char *data; /* pointer to either PNG or JPEG data */
-} incr_transfer_t;
+} transfer_t;
 
-static incr_transfer_t incr = { .active = False };
+static transfer_t *transfers = NULL;
 
 /* End clipboard globals */
 
@@ -660,44 +658,62 @@ static void free_clipboard_data(void)
 }
 
 /*
-	Send the next chunk for INCR transfer (called when requestor deletes the property)
+	Forget a transfer, whether it is complete or not
 */
-static void send_next_incr_chunk(void)
+static void end_transfer(transfer_t *transfer)
 {
-	size_t remaining, to_send;
+	transfer_t **link = &transfers;
+	transfer_t *other;
 
-	if (!incr.active)
+	while (*link != transfer)
+		link = &(*link)->next;
+	*link = transfer->next;
+
+	for (other = transfers; other; other = other->next)
+		if (other->requestor == transfer->requestor)
+			break;
+	if (!other)
+		XSelectInput(dpy, transfer->requestor, NoEventMask);
+
+	free(transfer->data);
+	free(transfer);
+}
+
+/*
+	The requestor deleted the property, so it wants the next part. An empty one is the end
+*/
+static void continue_transfer(const XPropertyEvent *event)
+{
+	transfer_t *transfer;
+	size_t length;
+
+	for (transfer = transfers; transfer; transfer = transfer->next)
+		if (transfer->requestor == event->window && transfer->property == event->atom)
+			break;
+	if (!transfer || event->state != PropertyDelete)
 		return;
 
-	if (!incr.data || incr.total_size == 0) {
-		/* Nothing to send: finish with zero-length property */
-		XChangeProperty(dpy, incr.requestor, incr.property, incr.target, 8, PropModeReplace, NULL, 0);
-		/* Clean up: remove PropertyChangeMask from requestor window */
-		XSelectInput(dpy, incr.requestor, NoEventMask);
-		incr.active = False;
-		we_own_clipboard = False;
-		return;
-	}
+	length = transfer->size - transfer->offset;
+	if (length > CHUNK_SIZE)
+		length = CHUNK_SIZE;
+	XChangeProperty(dpy, transfer->requestor, transfer->property, transfer->target, 8, PropModeReplace,
+			transfer->data + transfer->offset, (int)length);
+	transfer->offset += length;
+	if (length == 0)
+		end_transfer(transfer);
+}
 
-	remaining = incr.total_size - incr.offset;
-	to_send = remaining;
+/*
+	The window is gone
+*/
+static void end_transfers_to(Window requestor)
+{
+	transfer_t *transfer, *next;
 
-	if (to_send > incr.chunk_size)
-		to_send = incr.chunk_size;
-
-	XChangeProperty(dpy, incr.requestor, incr.property, incr.target, 8, PropModeReplace,
-				incr.data + incr.offset, (int)to_send);
-	XFlush(dpy);
-
-	incr.offset += to_send;
-
-	if (incr.offset >= incr.total_size) {
-		/* finished: next deletion by client -> we'll send zero-length and finish */
-		if (WMIV_DEBUG)
-			fprintf(stderr, "INCR: all data sent (%zu bytes), awaiting final property deletion\n", incr.total_size);
-	} else {
-		if (WMIV_DEBUG)
-			fprintf(stderr, "INCR: sent chunk %zu/%zu\n", incr.offset, incr.total_size);
+	for (transfer = transfers; transfer; transfer = next) {
+		next = transfer->next;
+		if (transfer->requestor == requestor)
+			end_transfer(transfer);
 	}
 }
 
@@ -748,24 +764,77 @@ static void copy_current_image_to_clipboard(void)
 }
 
 /*
-	Handle SelectionRequest events: serve TARGETS and image formats (with INCR when needed)
+	Send the data, or start to send it in parts
+	Returns True on success, False on failure
 */
-static void handle_selection_request(XSelectionRequestEvent *req)
+static Bool send_picture(const XSelectionRequestEvent *req, Atom property, const unsigned char *data, size_t size)
 {
-	if (WMIV_DEBUG) {
-		char *target_name = XGetAtomName(req->display, req->target);
-		char *selection_name = XGetAtomName(req->display, req->selection);
+	transfer_t *transfer, *next;
+	unsigned long total = size;
 
-		fprintf(stderr, "SelectionRequest received: target=%s, selection=%s\n",
-				target_name ? target_name : "unknown",
-				selection_name ? selection_name : "unknown");
-		if (target_name)
-			XFree(target_name);
-		if (selection_name)
-			XFree(selection_name);
+	if (!data || size == 0)
+		return False;
+	if (size <= CHUNK_SIZE) {
+		XChangeProperty(dpy, req->requestor, property, req->target, 8, PropModeReplace, data, (int)size);
+		return True;
 	}
 
+	/* It started again */
+	for (transfer = transfers; transfer; transfer = next) {
+		next = transfer->next;
+		if (transfer->requestor == req->requestor && transfer->property == property)
+			end_transfer(transfer);
+	}
+
+	transfer = calloc(1, sizeof(*transfer));
+	if (!transfer)
+		return False;
+	transfer->data = malloc(size);
+	if (!transfer->data) {
+		free(transfer);
+		return False;
+	}
+	memcpy(transfer->data, data, size);
+	transfer->size = size;
+	transfer->requestor = req->requestor;
+	transfer->property = property;
+	transfer->target = req->target;
+	transfer->next = transfers;
+	transfers = transfer;
+
+	/* It deletes the property when it wants the first part */
+	XSelectInput(dpy, req->requestor, PropertyChangeMask | StructureNotifyMask);
+	XChangeProperty(dpy, req->requestor, property, incr_atom, 32, PropModeReplace, (unsigned char *)&total, 1);
+	return True;
+}
+
+/*
+	Handle SelectionRequest events: serve TARGETS and image formats
+*/
+static void handle_selection_request(const XSelectionRequestEvent *req)
+{
+	/* Old programs do not name a property */
+	Atom property = req->property != None ? req->property : req->target;
+	Bool sent = False;
 	XEvent ev;
+
+	if (req->target == targets_atom) {
+		Atom types[2];
+		int count = 0;
+
+		if (clipboard_png_data)
+			types[count++] = png_atom;
+		if (clipboard_jpeg_data)
+			types[count++] = jpeg_atom;
+		XChangeProperty(dpy, req->requestor, property, XA_ATOM, 32, PropModeReplace,
+				(unsigned char *)types, count);
+		sent = True;
+	} else if (req->target == png_atom) {
+		sent = send_picture(req, property, clipboard_png_data, clipboard_png_size);
+	} else if (req->target == jpeg_atom) {
+		sent = send_picture(req, property, clipboard_jpeg_data, clipboard_jpeg_size);
+	}
+
 	memset(&ev, 0, sizeof(ev));
 	ev.xselection.type = SelectionNotify;
 	ev.xselection.display = req->display;
@@ -773,140 +842,19 @@ static void handle_selection_request(XSelectionRequestEvent *req)
 	ev.xselection.selection = req->selection;
 	ev.xselection.target = req->target;
 	ev.xselection.time = req->time;
-	ev.xselection.property = None;
-
-	if (req->target == targets_atom) {
-		/* advertise supported targets (image/png and image/jpeg) */
-#if defined(USE_PNG) && defined(USE_JPEG)
-		Atom types[2];
-		types[0] = png_atom;
-		types[1] = jpeg_atom;
-#else
-#if defined(USE_JPEG)
-		Atom types[1];
-		types[0] = jpeg_atom;
-#else
-		Atom types[1];
-		types[0] = png_atom;
-#endif
-#endif
-
-		XChangeProperty(dpy, req->requestor, req->property, XA_ATOM, 32, PropModeReplace,
-				(unsigned char *)types, 2);
-		ev.xselection.property = req->property;
-	}
-	else if (req->target == png_atom) {
-		if (!clipboard_png_data || clipboard_png_size == 0) {
-			ev.xselection.property = None;
-		} else {
-			/* Decide whether to use INCR */
-			if (clipboard_png_size > CHUNK_SIZE) {
-				/* Start INCR transfer */
-				if (WMIV_DEBUG)
-					fprintf(stderr, "Starting INCR for PNG %zu bytes\n", clipboard_png_size);
-
-				/* Prepare incr state */
-				incr.active = True;
-				incr.requestor = req->requestor;
-				incr.property = req->property;
-				incr.target = req->target;
-				incr.total_size = clipboard_png_size;
-				incr.offset = 0;
-				incr.chunk_size = CHUNK_SIZE;
-				incr.data = clipboard_png_data;
-
-				/* Announce INCR by writing a 32-bit size to the property of type INCR */
-				unsigned long size32 = (unsigned long)incr.total_size;
-				XChangeProperty(dpy, req->requestor, req->property, incr_atom, 32, PropModeReplace,
-				(unsigned char *)&size32, 1);
-				ev.xselection.property = req->property;
-
-				/* Send SelectionNotify now to tell client INCR was used */
-				XSendEvent(dpy, req->requestor, False, 0, (XEvent *)&ev);
-				XFlush(dpy);
-
-				/* Now select PropertyChangeMask on the requestor window to see property deletions.
-				The client should delete the property when ready for the first chunk. */
-				XSelectInput(dpy, req->requestor, PropertyChangeMask);
-				return; /* we already sent SelectionNotify above */
-			} else {
-				/* Small transfer: send whole PNG in one property set */
-				XChangeProperty(dpy, req->requestor, req->property, png_atom, 8, PropModeReplace,
-				clipboard_png_data, (int)clipboard_png_size);
-				ev.xselection.property = req->property;
-			}
-		}
-	}
-	else if (req->target == jpeg_atom) {
-		if (!clipboard_jpeg_data || clipboard_jpeg_size == 0) {
-			ev.xselection.property = None;
-		} else {
-			/* Decide whether to use INCR */
-			if (clipboard_jpeg_size > CHUNK_SIZE) {
-				/* Start INCR transfer */
-				if (WMIV_DEBUG)
-					fprintf(stderr, "Starting INCR for JPEG %zu bytes\n", clipboard_jpeg_size);
-
-				/* Prepare incr state */
-				incr.active = True;
-				incr.requestor = req->requestor;
-				incr.property = req->property;
-				incr.target = req->target;
-				incr.total_size = clipboard_jpeg_size;
-				incr.offset = 0;
-				incr.chunk_size = CHUNK_SIZE;
-				incr.data = clipboard_jpeg_data;
-
-				/* Announce INCR by writing a 32-bit size to the property of type INCR */
-				unsigned long size32 = (unsigned long)incr.total_size;
-				XChangeProperty(dpy, req->requestor, req->property, incr_atom, 32, PropModeReplace,
-				(unsigned char *)&size32, 1);
-				ev.xselection.property = req->property;
-
-				/* Send SelectionNotify now to tell client INCR was used */
-				XSendEvent(dpy, req->requestor, False, 0, (XEvent *)&ev);
-				XFlush(dpy);
-
-				/* Now select PropertyChangeMask on the requestor window to see property deletions.
-				The client should delete the property when ready for the first chunk. */
-				XSelectInput(dpy, req->requestor, PropertyChangeMask);
-				return; /* we already sent SelectionNotify above */
-			} else {
-				/* Small transfer: send whole JPEG in one property set */
-				XChangeProperty(dpy, req->requestor, req->property, jpeg_atom, 8, PropModeReplace,
-				clipboard_jpeg_data, (int)clipboard_jpeg_size);
-				ev.xselection.property = req->property;
-			}
-		}
-	} else {
-		ev.xselection.property = None;
-	}
-
+	ev.xselection.property = sent ? property : None;
 	XSendEvent(dpy, req->requestor, False, 0, &ev);
 	XFlush(dpy);
 }
 
 /*
-	Called when the owner loses the selection
+	Called when the owner loses the selection. What is being sent goes on
 */
 static void handle_selection_clear(void)
 {
 	if (we_own_clipboard) {
 		we_own_clipboard = False;
 		free_clipboard_data();
-	}
-	if (incr.active) {
-		/* Cancel any active INCR transfer and clean up */
-		if (incr.requestor != None) {
-			/* Remove PropertyChangeMask from requestor window */
-			XSelectInput(dpy, incr.requestor, NoEventMask);
-		}
-		incr.active = False;
-		incr.offset = 0;
-		incr.total_size = 0;
-		incr.requestor = None;
-		incr.property = None;
-		incr.target = None;
 	}
 }
 
@@ -2096,34 +2044,11 @@ int main(int argc, char **argv)
 			continue;
 		}
 		if (e.type == PropertyNotify) {
-			XPropertyEvent *pe = &e.xproperty;
-			if (incr.active &&
-				(pe->window == incr.requestor) &&
-				(pe->atom == incr.property) &&
-				(pe->state == PropertyDelete)) {
-
-				if (WMIV_DEBUG)
-					fprintf(stderr, "INCR: property delete observed, sending next chunk\n");
-
-				/* Check if we've already sent all data */
-				if (incr.offset >= incr.total_size) {
-					/* Send zero-length termination to signal end of transfer */
-					XChangeProperty(dpy, incr.requestor, incr.property, incr.target, 8, PropModeReplace, NULL, 0);
-					XFlush(dpy);
-					/* Remove PropertyChangeMask from requestor window to clean up */
-					XSelectInput(dpy, incr.requestor, NoEventMask);
-					incr.active = False;
-					if (WMIV_DEBUG)
-						fprintf(stderr, "INCR: transfer complete\n");
-				} else {
-					/* Send next data chunk */
-					send_next_incr_chunk();
-				}
-			} else if (pe->window == win) {
-				if (WMIV_DEBUG && incr.active) {
-					fprintf(stderr, "Ignoring PropertyNotify on main window during INCR\n");
-				}
-			}
+			continue_transfer(&e.xproperty);
+			continue;
+		}
+		if (e.type == DestroyNotify) {
+			end_transfers_to(e.xdestroywindow.window);
 			continue;
 		}
 		if (e.type == FocusIn) {
