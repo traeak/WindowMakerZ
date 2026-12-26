@@ -933,7 +933,13 @@ static void launchDockedApplication(WAppIcon *btn, Bool withSelection)
 		btn->drop_launch = 0;
 		btn->paste_launch = withSelection;
 		scr->last_dock = btn->dock;
+		wretain(btn);
 		btn->pid = execCommand(btn, (withSelection ? btn->paste_command : btn->command), NULL);
+		if (btn->destroyed) {
+			wrelease(btn);
+			return;
+		}
+		wrelease(btn);
 		if (btn->pid > 0) {
 			if (btn->buggy_app) {
 				/* give feedback that the app was launched */
@@ -1980,14 +1986,16 @@ void wDockLaunchWithState(WAppIcon *btn, WSavedState *state)
 		btn->drop_launch = 0;
 		btn->paste_launch = 0;
 
+		wretain(btn);
 		btn->pid = execCommand(btn, btn->command, state);
 
-		if (btn->pid > 0) {
+		if (!btn->destroyed && btn->pid > 0) {
 			if (!btn->forced_dock && !btn->buggy_app) {
 				btn->launching = 1;
 				dockIconPaint(btn);
 			}
 		}
+		wrelease(btn);
 	} else {
 		wfree(state);
 	}
@@ -2088,14 +2096,18 @@ void wDockReceiveDNDDrop(WScreen *scr, Window window)
 		btn->paste_launch = 0;
 		btn->drop_launch = 1;
 		scr->last_dock = dock;
+		wretain(btn);
 		btn->pid = execCommand(btn, btn->dnd_command, NULL);
-		if (btn->pid > 0) {
+		if (btn->destroyed) {
+			/* Its program ended while we asked */
+		} else if (btn->pid > 0) {
 			dockIconPaint(btn);
 		} else {
 			btn->launching = 0;
 			if (!btn->relaunching)
 				btn->running = 0;
 		}
+		wrelease(btn);
 	}
 }
 #endif	/* USE_DOCK_XDND */
@@ -3032,6 +3044,7 @@ void wClipSnapToHead(WDock *clip)
 	moveDock(clip, x, y);
 }
 
+/* The icon may be destroyed after this: use wretain() */
 static pid_t execCommand(WAppIcon *btn, const char *command, WSavedState *state)
 {
 	WScreen *scr = btn->icon->core->screen_ptr;
@@ -3039,8 +3052,18 @@ static pid_t execCommand(WAppIcon *btn, const char *command, WSavedState *state)
 	char **argv;
 	int argc;
 	char *cmdline;
+	char *copy = wstrdup(command);
+	int question = beginQuestion();
 
-	cmdline = ExpandOptions(scr, command);
+	/* It may ask the user, and the command may get another one in the settings meanwhile */
+	cmdline = ExpandOptions(scr, copy);
+	endQuestion(question);
+	wfree(copy);
+	if (btn->destroyed) {
+		if (cmdline)
+			wfree(cmdline);
+		cmdline = NULL;
+	}
 
 	if (!cmdline) {
 		if (state)
