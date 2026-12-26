@@ -364,11 +364,10 @@ static WMTreeNode *findPositionInMenu(const char *submenu)
 	char *q;
 	WMMenuEntry *wm;
 	WMTreeNode *node, *pnode;
-	char buf[1024];
+	char *buf;
 
 	/* qualify submenu with "Applications/" (the root node) */
-	memset(buf, 0, sizeof(buf));
-	snprintf(buf, sizeof(buf), "Applications/%s", submenu);
+	buf = wstrconcat("Applications/", submenu);
 
 	/* start at the root */
 	node = menu;
@@ -387,6 +386,7 @@ static WMTreeNode *findPositionInMenu(const char *submenu)
 		}
 		q = strtok(NULL, "/");
 	}
+	wfree(buf);
 
 	return node;
 }

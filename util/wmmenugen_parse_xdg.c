@@ -84,7 +84,8 @@ static void  init_wm_storage(WMMenuEntry *wm);
 void parse_xdg(const char *file, cb_add_menu_entry *addWMMenuEntryCallback)
 {
 	FILE *fp;
-	char buf[1024];
+	char *buf = NULL;
+	size_t size = 0;
 	char *p, *tmp, *key;
 	WMMenuEntry *wm;
 	XDGMenuEntry *xdg;
@@ -101,9 +102,8 @@ void parse_xdg(const char *file, cb_add_menu_entry *addWMMenuEntryCallback)
 	xdg = (XDGMenuEntry *)wmalloc(sizeof(XDGMenuEntry));
 	wm = (WMMenuEntry *)wmalloc(sizeof(WMMenuEntry));
 	InGroup = 0;
-	memset(buf, 0, sizeof(buf));
 
-	while (fgets(buf, sizeof(buf), fp)) {
+	while (getline(&buf, &size, fp) != -1) {
 
 		p = buf;
 
@@ -112,7 +112,6 @@ void parse_xdg(const char *file, cb_add_menu_entry *addWMMenuEntryCallback)
 			p++;
 		/* skip comments, empty lines */
 		if (*p == '\r' || *p == '\n' || *p == '#') {
-			memset(buf, 0, sizeof(buf));
 			continue;
 		}
 		/* trim crlf */
@@ -131,7 +130,6 @@ void parse_xdg(const char *file, cb_add_menu_entry *addWMMenuEntryCallback)
 			init_wm_storage(wm);
 			InGroup = 1;
 			/* start processing group */
-			memset(buf, 0, sizeof(buf));
 			continue;
 		} else if (p[0] == '[') {
 			/* If we find a new group and the previous group was the main one,
@@ -141,13 +139,11 @@ void parse_xdg(const char *file, cb_add_menu_entry *addWMMenuEntryCallback)
 		}
 
 		if (!InGroup) {
-			memset(buf, 0, sizeof(buf));
 			continue;
 		}
 
 		getKey(&key, p);
 		if (key == NULL) { /* not `key' = `value' */
-			memset(buf, 0, sizeof(buf));
 			continue;
 		}
 
@@ -186,6 +182,7 @@ void parse_xdg(const char *file, cb_add_menu_entry *addWMMenuEntryCallback)
 		key = NULL;
 	}
 
+	free(buf);
 	fclose(fp);
 
 	/* at the end of the file, might as well try to menuize what we have

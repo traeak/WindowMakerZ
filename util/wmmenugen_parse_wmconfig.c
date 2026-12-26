@@ -50,7 +50,8 @@ static void init_wmconfig_storage(WMConfigMenuEntry **wmc);
 void parse_wmconfig(const char *file, cb_add_menu_entry *addWMMenuEntryCallback)
 {
 	FILE *fp;
-	char buf[1024];
+	char *buf = NULL;
+	size_t size = 0;
 	char *p, *lastlabel, *label, *key, *value;
 	WMConfigMenuEntry *wmc;
 	WMMenuEntry *wm;
@@ -74,9 +75,8 @@ void parse_wmconfig(const char *file, cb_add_menu_entry *addWMMenuEntryCallback)
 
 	wm = (WMMenuEntry *)wmalloc(sizeof(WMMenuEntry));
 
-	memset(buf, 0, sizeof(buf));
 
-	while (fgets(buf, sizeof(buf), fp)) {
+	while (getline(&buf, &size, fp) != -1) {
 
 		p = buf;
 
@@ -85,7 +85,6 @@ void parse_wmconfig(const char *file, cb_add_menu_entry *addWMMenuEntryCallback)
 			p++;
 		/* skip comments, empty lines */
 		if (*p == '\r' || *p == '\n' || *p == '#') {
-			memset(buf, 0, sizeof(buf));
 			continue;
 		}
 		/* trim crlf */
@@ -128,6 +127,7 @@ void parse_wmconfig(const char *file, cb_add_menu_entry *addWMMenuEntryCallback)
 		wfree(key);
 	}
 
+	free(buf);
 	fclose(fp);
 
 	wfree(lastlabel);
