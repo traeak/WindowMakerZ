@@ -742,14 +742,14 @@ static void setupTexture(RContext * rc, BackgroundTexture ** textures, int *maxT
 	}
 
 	if (textures[workspace]
-	    && strcasecmp(textures[workspace]->spec, texture) == 0) {
+	    && strcmp(textures[workspace]->spec, texture) == 0) {
 		/* texture did not change */
 		return;
 	}
 
 	/* check if the same texture is already created */
 	for (i = 0; i < *maxTextures; i++) {
-		if (textures[i] && strcasecmp(textures[i]->spec, texture) == 0) {
+		if (textures[i] && strcmp(textures[i]->spec, texture) == 0) {
 			newTexture = textures[i];
 			break;
 		}
