@@ -26,19 +26,20 @@
  */
 Bool GetCommandForPid(int pid, char ***argv, int *argc)
 {
-	static char buf[_POSIX_ARG_MAX];
+	static char *buf = NULL;
+	char path[32];
 	int fd, i, j;
-	ssize_t count;
+	ssize_t count, size, got;
 
 	*argv = NULL;
 	*argc = 0;
 
 	/* cmdline is a flattened series of null-terminated strings */
-	snprintf(buf, sizeof(buf), "/proc/%d/cmdline", pid);
+	snprintf(path, sizeof(path), "/proc/%d/cmdline", pid);
 	while (1) {
 		/* not switching this to stdio yet, as this does not need
 		 * to be portable, and i'm lazy */
-		fd = open(buf, O_RDONLY);
+		fd = open(path, O_RDONLY);
 		if (fd != -1)
 			break;
 		if (errno == EINTR)
@@ -46,10 +47,21 @@ Bool GetCommandForPid(int pid, char ***argv, int *argc)
 		return False;
 	}
 
+	/* it can be very long */
+	count = 0;
+	size = 0;
 	while (1) {
-		count = read(fd, buf, sizeof(buf));
-		if (count != -1)
+		if (count == size) {
+			size += _POSIX_ARG_MAX;
+			buf = wrealloc(buf, size);
+		}
+		got = read(fd, buf + count, size - count);
+		if (got == 0)
 			break;
+		if (got > 0) {
+			count += got;
+			continue;
+		}
 		if (errno == EINTR)
 			continue;
 		close(fd);
