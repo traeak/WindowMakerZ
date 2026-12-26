@@ -1264,7 +1264,9 @@ int full_screen(void)
 		fullscreen_flag = True;
 		zoom_factor = 1000;
 		RReleaseImage(img);
-		img = load_oriented_image(ctx, current_link->data, 0);
+		img = NULL;
+		if (current_link)
+			img = load_oriented_image(ctx, current_link->data, 0);
 		if (!img)
 			img = draw_failed_image();
 		else
@@ -1384,7 +1386,10 @@ void linked_list_free(linked_list_t *list)
 int zoom_in_out(int z)
 {
 	RImage *old_img = img;
-	RImage *tmp = load_oriented_image(ctx, current_link->data, 0);
+	RImage *tmp = NULL;
+
+	if (current_link)
+		tmp = load_oriented_image(ctx, current_link->data, 0);
 	if (!tmp)
 		return EXIT_FAILURE;
 
@@ -1458,6 +1463,7 @@ int change_image(int way)
 		int old_img_width = img->width;
 		int old_img_height = img->height;
 
+next_image:
 		RReleaseImage(img);
 
 		if (way == NEXT) {
@@ -1500,9 +1506,13 @@ int change_image(int way)
 					else
 						tmp_link = current_link->next;
 				linked_list_del(&list, current_link);
-				current_link = tmp_link;
 				max_index = list.count;
-				return change_image(way);
+				if (max_index > 0) {
+					current_link = tmp_link;
+					goto next_image;
+				}
+				/* the crossed image stays */
+				current_link = NULL;
 			}
 		} else {
 			merge_with_background(img);
@@ -1514,14 +1524,15 @@ int change_image(int way)
 					XResizeWindow(dpy, win, img->width, img->height);
 				else
 					XCopyArea(dpy, pix, win, ctx->copy_gc, 0, 0, img->width, img->height, 0, 0);
-				change_title(&title_property, (char *)current_link->data);
+				if (current_link)
+					change_title(&title_property, (char *)current_link->data);
 			} else {
 				XClearWindow(dpy, win);
 				XCopyArea(dpy, pix, win, ctx->copy_gc, 0, 0,
 					img->width, img->height, max_width/2-img->width/2, max_height/2-img->height/2);
 			}
 		}
-		return EXIT_SUCCESS;
+		return current_link ? EXIT_SUCCESS : EXIT_FAILURE;
 	}
 	return EXIT_FAILURE;
 }
