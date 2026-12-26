@@ -4845,7 +4845,7 @@ static WDock * drawerRestoreState(WScreen *scr, WMPropList *drawer_state)
 	if (!value || !WMIsPLString(value))
 		COMPLAIN("Position");
 	else {
-		int x, y = 0, y_index;
+		int x = 0, y = 0, y_index;
 		if (sscanf(WMGetFromPLString(value), "%i,%i", &x, &y) != 2)
 			COMPLAIN("Position");
 
