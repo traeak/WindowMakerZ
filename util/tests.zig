@@ -2,6 +2,7 @@
 
 test {
     _ = @import("fonts.zig");
+    _ = @import("wmagnify/area.zig");
     _ = @import("wmmenugen/desktop_entry.zig");
     _ = @import("wmmenugen/lines.zig");
     _ = @import("wmmenugen/locale.zig");

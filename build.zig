@@ -486,8 +486,8 @@ const Utility = struct {
 };
 
 const utilities = [_]Utility{
-    .{ .name = "wxcopy", .files = &.{"wxcopy.c"} },
-    .{ .name = "wxpaste", .files = &.{"wxpaste.c"} },
+    .{ .name = "wxcopy", .root = "util/wxcopy.zig" },
+    .{ .name = "wxpaste", .root = "util/wxpaste.zig" },
     .{ .name = "wdwrite", .root = "util/wdwrite.zig" },
     .{ .name = "wdread", .root = "util/wdread.zig" },
     .{ .name = "getstyle", .root = "util/getstyle.zig" },
@@ -496,7 +496,7 @@ const utilities = [_]Utility{
     .{ .name = "seticons", .root = "util/seticons.zig" },
     .{ .name = "geticonset", .root = "util/geticonset.zig" },
     .{ .name = "wmsetbg", .libs = &.{ "x11", "xinerama", "pango" }, .wings = true, .root = "util/wmsetbg.zig" },
-    .{ .name = "wmagnify", .files = &.{"wmagnify.c"}, .libs = &.{ "x11", "pango" }, .wings = true },
+    .{ .name = "wmagnify", .libs = &.{ "x11", "pango" }, .wings = true, .root = "util/wmagnify.zig" },
     .{ .name = "wmgenmenu", .root = "util/wmgenmenu.zig" },
     .{ .name = "wmmenugen", .root = "util/wmmenugen.zig" },
     .{ .name = "wmiv", .files = &.{ "wmiv.c", "xdnd.c" }, .libs = &.{ "x11", "xrandr", "pangoxft", "xft", "libarchive" }, .wings = true, .root = "util/wmiv.zig" },
