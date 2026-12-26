@@ -108,6 +108,48 @@ static char *makeFontOfSize(const char *font, int size, const char *fallback)
 	return result;
 }
 
+/* In pixels. No screen has room for a menu with larger letters. */
+#define LARGEST_SIZE 500
+
+static Bool isPossibleSize(FcPattern *pattern, const char *property)
+{
+	double size;
+
+	return FcPatternGetDouble(pattern, property, 0, &size) != FcResultMatch || (size >= 0 && size <= LARGEST_SIZE);
+}
+
+/* Pango ends the program if there is no family. Returns the name that was given if it can be used. */
+static char *makeUsable(char *fname)
+{
+	FcPattern *pattern = FcNameParse((FcChar8 *) fname);
+	Bool hasFamily, hasSize;
+	FcChar8 *usable = NULL;
+
+	if (!pattern)
+		return fname;
+
+	hasFamily = hasProperty(pattern, FC_FAMILY);
+	hasSize = isPossibleSize(pattern, FC_PIXEL_SIZE) && isPossibleSize(pattern, FC_SIZE);
+	if (!hasFamily)
+		FcPatternAddString(pattern, FC_FAMILY, (const FcChar8 *) "sans serif");
+	if (!hasSize) {
+		wwarning(_("font \"%s\" has an impossible size"), fname);
+		FcPatternDel(pattern, FC_SIZE);
+		FcPatternDel(pattern, FC_PIXEL_SIZE);
+		FcPatternAddDouble(pattern, FC_PIXEL_SIZE, (double)DEFAULT_SIZE);
+	}
+	if (!hasFamily || !hasSize)
+		usable = FcNameUnparse(pattern);
+	FcPatternDestroy(pattern);
+	if (!usable)
+		return fname;
+
+	wfree(fname);
+	fname = wstrdup((char *) usable);
+	free(usable);
+	return fname;
+}
+
 WMFont *WMCreateFont(WMScreen * scrPtr, const char *fontName)
 {
 	Display *display = scrPtr->display;
@@ -127,6 +169,7 @@ WMFont *WMCreateFont(WMScreen * scrPtr, const char *fontName)
 	} else {
 		fname = wstrdup(fontName);
 	}
+	fname = makeUsable(fname);
 
 	if (!WINGsConfiguration.antialiasedText && !strstr(fname, ":antialias=")) {
 		fname = wstrappend(fname, ":antialias=false");
