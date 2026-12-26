@@ -220,12 +220,15 @@ static void killCallback(WMenu *menu, WMenuEntry *entry)
 
 	WCHANGE_STATE(WSTATE_MODAL);
 
-	/* strip away dir names */
-	shortname = basename(icon->command);
 	/* separate out command options */
-	wtokensplit(shortname, &argv, &argc);
+	wtokensplit(icon->command ? icon->command : "", &argv, &argc);
+	/* strip away dir names */
+	if (argc > 0)
+		shortname = basename(argv[0]);
+	else
+		shortname = icon->wm_instance ? icon->wm_instance : "";
 
-	buffer = wstrconcat(argv[0],
+	buffer = wstrconcat(shortname,
 			    _(" will be forcibly closed.\n"
 			      "Any unsaved changes will be lost.\n" "Please confirm."));
 
