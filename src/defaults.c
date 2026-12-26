@@ -2025,12 +2025,9 @@ static WTexture *parse_texture(WScreen * scr, WMPropList * pl)
 
 		/* get opacity */
 		elem = WMGetFromPLArray(pl, 2);
-		if (!elem || !WMIsPLString(elem))
-			opacity = 128;
-		else
-			val = WMGetFromPLString(elem);
+		val = elem && WMIsPLString(elem) ? WMGetFromPLString(elem) : "";
 
-		if (!val || (opacity = atoi(val)) < 0 || opacity > 255) {
+		if (!*val || (opacity = atoi(val)) < 0 || opacity > 255) {
 			wwarning(_("bad opacity value for tgradient texture \"%s\". Should be [0..255]"), val);
 			opacity = 128;
 		}
