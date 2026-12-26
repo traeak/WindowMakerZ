@@ -519,18 +519,14 @@ static BackgroundTexture *parseTexture(RContext * rc, char *text)
 			RReleaseImage(image);
 			goto error;
 		}
+		rcolor.red = color.red >> 8;
+		rcolor.green = color.green >> 8;
+		rcolor.blue = color.blue >> 8;
 		if (!XAllocColor(dpy, DefaultColormap(dpy, scr), &color)) {
-			rcolor.red = color.red >> 8;
-			rcolor.green = color.green >> 8;
-			rcolor.blue = color.blue >> 8;
 			RGetClosestXColor(rc, &rcolor, &color);
-		} else {
-			rcolor.red = 0;
-			rcolor.green = 0;
-			rcolor.blue = 0;
 		}
 		/* for images with a transparent color */
-		if (image && image->data[3])
+		if (image)
 			RCombineImageWithColor(image, &rcolor);
 
 		switch (toupper(type[0])) {
