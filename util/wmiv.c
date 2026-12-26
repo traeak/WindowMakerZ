@@ -1035,6 +1035,24 @@ int change_title(XTextProperty *prop, char *filename)
 }
 
 /*
+	Convert the image to the pixmap for the window, instead of the old one
+	Returns EXIT_SUCCESS on success, EXIT_FAILURE on failure
+*/
+static int update_pixmap(RImage *image)
+{
+	Pixmap new_pix;
+
+	if (!RConvertImage(ctx, image, &new_pix)) {
+		fprintf(stderr, "Error: %s\n", RMessageForError(RErrorCode));
+		return EXIT_FAILURE;
+	}
+	if (pix)
+		XFreePixmap(dpy, pix);
+	pix = new_pix;
+	return EXIT_SUCCESS;
+}
+
+/*
 	Rescale the current image based on the screen size
 	Returns EXIT_SUCCESS on success, EXIT_FAILURE on failure
 */
@@ -1090,11 +1108,7 @@ int rescale_image(void)
 		}
 		RReleaseImage(old_img);
 	}
-	if (!RConvertImage(ctx, img, &pix)) {
-		fprintf(stderr, "Error: %s\n", RMessageForError(RErrorCode));
-		return EXIT_FAILURE;
-	}
-	return EXIT_SUCCESS;
+	return update_pixmap(img);
 }
 
 /*
@@ -1420,13 +1434,10 @@ int zoom_in_out(int z)
 	}
 	RReleaseImage(old_img);
 	RReleaseImage(tmp);
-	XFreePixmap(dpy, pix);
 
 	merge_with_background(img);
-	if (!RConvertImage(ctx, img, &pix)) {
-		fprintf(stderr, "Error: %s\n", RMessageForError(RErrorCode));
+	if (update_pixmap(img) != EXIT_SUCCESS)
 		return EXIT_FAILURE;
-	}
 	XResizeWindow(dpy, win, img->width, img->height);
 	return EXIT_SUCCESS;
 }
@@ -2117,22 +2128,22 @@ int main(int argc, char **argv)
 					img = old_img;
 					XResizeWindow(dpy, win, img->width, img->height);
 				} else {
-					RImage *tmp2;
+					RReleaseImage(old_img);
 					if (!back_from_fullscreen) {
 						/* manually resized window */
-						tmp2 = RScaleImage(img, xce.width, xce.height);
+						RImage *tmp2 = RScaleImage(img, xce.width, xce.height);
+						if (tmp2) {
+							RReleaseImage(img);
+							img = tmp2;
+						}
 					}
 					else {
 						/* back from fullscreen mode, maybe img was rotated */
-						tmp2 = img;
 						back_from_fullscreen = False;
 						XClearWindow(dpy, win);
 					}
-					merge_with_background(tmp2);
-					if (RConvertImage(ctx, tmp2, &pix)) {
-						RReleaseImage(old_img);
-						img = RCloneImage(tmp2);
-						RReleaseImage(tmp2);
+					merge_with_background(img);
+					if (update_pixmap(img) == EXIT_SUCCESS) {
 						change_title(&title_property, (char *)current_link->data);
 						XSync(dpy, True);
 						rescale_image();
