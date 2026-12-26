@@ -306,6 +306,7 @@ static void closeWindow(WMWidget * w, void *d)
 		exit(0);
 	} else {
 		WMDeleteTimerHandler(data->tid);
+		WMRemoveNotificationObserver(data);
 		WMDestroyWidget(w);
 		wfree(data->buffer);
 		wfree(data->rects);
