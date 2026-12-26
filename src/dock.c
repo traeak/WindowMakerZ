@@ -1526,6 +1526,9 @@ static WAppIcon *restore_icon_state(WScreen *scr, WMPropList *info, int type, in
 	WMPropList *cmd, *value;
 	char *wclass, *winstance, *command;
 
+	if (!info)
+		return NULL;
+
 	cmd = WMGetFromPLDictionary(info, dCommand);
 	if (!cmd || !WMIsPLString(cmd))
 		return NULL;
@@ -1570,12 +1573,12 @@ static WAppIcon *restore_icon_state(WScreen *scr, WMPropList *info, int type, in
 
 #ifdef USE_DOCK_XDND
 	cmd = WMGetFromPLDictionary(info, dDropCommand);
-	if (cmd)
+	if (cmd && WMIsPLString(cmd))
 		aicon->dnd_command = wstrdup(WMGetFromPLString(cmd));
 #endif
 
 	cmd = WMGetFromPLDictionary(info, dPasteCommand);
-	if (cmd)
+	if (cmd && WMIsPLString(cmd))
 		aicon->paste_command = wstrdup(WMGetFromPLString(cmd));
 
 	/* check auto launch */
@@ -1812,7 +1815,7 @@ WDock *wDockRestoreState(WScreen *scr, WMPropList *dock_state, int type)
 			apps = WMGetFromPLDictionary(dock_state, dApplications);
 	}
 
-	if (!apps)
+	if (!apps || !WMIsPLArray(apps))
 		goto finish;
 
 	count = WMGetPropListItemCount(apps);
@@ -4642,7 +4645,7 @@ static WDock * drawerRestoreState(WScreen *scr, WMPropList *drawer_state)
 	WAppIcon *aicon;
 	int count, i;
 
-	if (!drawer_state)
+	if (!drawer_state || !WMIsPLDictionary(drawer_state))
 		return NULL;
 
 	make_keys();
@@ -4651,7 +4654,7 @@ static WDock * drawerRestoreState(WScreen *scr, WMPropList *drawer_state)
 
 	/* Get the instance name, and create a drawer */
 	value = WMGetFromPLDictionary(drawer_state, dName);
-	drawer = wDockCreate(scr, WM_DRAWER, WMGetFromPLString(value));
+	drawer = wDockCreate(scr, WM_DRAWER, WMIsPLString(value) ? WMGetFromPLString(value) : NULL);
 
 	/* restore DnD command and paste command */
 #ifdef USE_DOCK_XDND
@@ -4669,7 +4672,7 @@ static WDock * drawerRestoreState(WScreen *scr, WMPropList *drawer_state)
 	if (!value || !WMIsPLString(value))
 		COMPLAIN("Position");
 	else {
-		int x, y, y_index;
+		int x, y = 0, y_index;
 		if (sscanf(WMGetFromPLString(value), "%i,%i", &x, &y) != 2)
 			COMPLAIN("Position");
 
@@ -4699,15 +4702,18 @@ static WDock * drawerRestoreState(WScreen *scr, WMPropList *drawer_state)
 		ChangeStackingLevel(drawer->icon_array[0]->icon->core, WMNormalLevel);
 	wRaiseFrame(drawer->icon_array[0]->icon->core);
 
+	if (!dock_state)
+		goto finish;
+
 	/* restore collapsed state */
 	drawer->collapsed = 0;
 	value = WMGetFromPLDictionary(dock_state, dCollapsed);
-	if (value && strcasecmp(WMGetFromPLString(value), "YES") == 0) {
+	if (WMIsPLString(value) && strcasecmp(WMGetFromPLString(value), "YES") == 0) {
 		drawer->collapsed = 1;
 	}
 	/* restore auto-collapsed state */
 	value = WMGetFromPLDictionary(dock_state, dAutoCollapse);
-	if (value && strcasecmp(WMGetFromPLString(value), "YES") == 0) {
+	if (WMIsPLString(value) && strcasecmp(WMGetFromPLString(value), "YES") == 0) {
 		drawer->auto_collapse = 1;
 		drawer->collapsed = 1;
 	} else {
@@ -4720,7 +4726,7 @@ static WDock * drawerRestoreState(WScreen *scr, WMPropList *drawer_state)
 	/* restore attract icons state */
 	drawer->attract_icons = 0;
 	value = WMGetFromPLDictionary(dock_state, dAutoAttractIcons);
-	if (value && strcasecmp(WMGetFromPLString(value), "YES") == 0) {
+	if (WMIsPLString(value) && strcasecmp(WMGetFromPLString(value), "YES") == 0) {
 		drawer->attract_icons = 1;
 		scr->attracting_drawer = drawer;
 	}
@@ -4728,7 +4734,7 @@ static WDock * drawerRestoreState(WScreen *scr, WMPropList *drawer_state)
 	/* application list */
 	apps = WMGetFromPLDictionary(dock_state, dApplications);
 
-	if (!apps) {
+	if (!apps || !WMIsPLArray(apps)) {
 		goto finish;
 	}
 
