@@ -322,8 +322,15 @@ pub fn build(b: *Build) void {
     const windowsize_m = b.createModule(.{ .root_source_file = b.path("src/windowsize.zig"), .target = target, .optimize = optimize });
     const processes_m = b.createModule(.{ .root_source_file = b.path("src/processes.zig"), .target = target, .optimize = optimize, .link_libc = true });
     const fit_m = b.createModule(.{ .root_source_file = b.path("util/wmsetbg/fit.zig"), .target = target, .optimize = optimize });
+    const fonts_m = b.createModule(.{
+        .root_source_file = b.path("util/fonts.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .imports = &.{.{ .name = "c", .module = util_c }},
+    });
     const slots_m = b.createModule(.{ .root_source_file = b.path("src/slots.zig"), .target = target, .optimize = optimize });
-    for ([_]*Module{ fit_m, processes_m, slots_m, windowsize_m, structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, orientation_m, freespace_m, heads_m, stack_m, directions_m, iconchoice_m, resistance_m, classname_m, corners_m, shorten_m }) |m| {
+    for ([_]*Module{ fit_m, fonts_m, processes_m, slots_m, windowsize_m, structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, orientation_m, freespace_m, heads_m, stack_m, directions_m, iconchoice_m, resistance_m, classname_m, corners_m, shorten_m }) |m| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 
@@ -481,13 +488,13 @@ const Utility = struct {
 const utilities = [_]Utility{
     .{ .name = "wxcopy", .files = &.{"wxcopy.c"} },
     .{ .name = "wxpaste", .files = &.{"wxpaste.c"} },
-    .{ .name = "wdwrite", .files = &.{"wdwrite.c"} },
-    .{ .name = "wdread", .files = &.{"wdread.c"} },
-    .{ .name = "getstyle", .files = &.{ "getstyle.c", "fontconv.c" } },
-    .{ .name = "setstyle", .files = &.{ "setstyle.c", "fontconv.c" } },
-    .{ .name = "convertfonts", .files = &.{ "convertfonts.c", "fontconv.c" } },
-    .{ .name = "seticons", .files = &.{"seticons.c"} },
-    .{ .name = "geticonset", .files = &.{"geticonset.c"} },
+    .{ .name = "wdwrite", .root = "util/wdwrite.zig" },
+    .{ .name = "wdread", .root = "util/wdread.zig" },
+    .{ .name = "getstyle", .root = "util/getstyle.zig" },
+    .{ .name = "setstyle", .root = "util/setstyle.zig" },
+    .{ .name = "convertfonts", .root = "util/convertfonts.zig" },
+    .{ .name = "seticons", .root = "util/seticons.zig" },
+    .{ .name = "geticonset", .root = "util/geticonset.zig" },
     .{ .name = "wmsetbg", .libs = &.{ "x11", "xinerama", "pango" }, .wings = true, .root = "util/wmsetbg.zig" },
     .{ .name = "wmagnify", .files = &.{"wmagnify.c"}, .libs = &.{ "x11", "pango" }, .wings = true },
     .{ .name = "wmgenmenu", .files = &.{"wmgenmenu.c"} },
