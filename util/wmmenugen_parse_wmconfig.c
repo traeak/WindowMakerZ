@@ -103,10 +103,9 @@ void parse_wmconfig(const char *file, cb_add_menu_entry *addWMMenuEntryCallback)
 			lastlabel = wstrdup(label);
 
 		if (strcmp(lastlabel, label) != 0) {
-			if (wmc_to_wm(&wmc, &wm)) {
+			if (wmc_to_wm(&wmc, &wm))
 				(*addWMMenuEntryCallback)(wm);
-				init_wmconfig_storage(&wmc);
-			}
+			init_wmconfig_storage(&wmc);
 
 			wfree(lastlabel);
 			lastlabel = wstrdup(label);
@@ -290,6 +289,9 @@ static void init_wmconfig_storage(WMConfigMenuEntry **wmc)
 	if ((*wmc)->Name)
 		wfree((*wmc)->Name);
 	(*wmc)->Name = NULL;
+	if ((*wmc)->Exec)
+		wfree((*wmc)->Exec);
+	(*wmc)->Exec = NULL;
 	if ((*wmc)->Restart)
 		wfree((*wmc)->Restart);
 	(*wmc)->Restart = NULL;
