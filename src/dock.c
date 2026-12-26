@@ -2119,7 +2119,8 @@ Bool wDockAttachIcon(WDock *dock, WAppIcon *icon, int x, int y)
 			icon->command = command;
 		} else {
 			/* icon->forced_dock = 1; */
-			if (dock->type != WM_CLIP || !icon->attracted) {
+			/* "Keep Icon" asks for the command of an attracted one */
+			if (dock->type == WM_DOCK || !icon->attracted) {
 				Bool answered, destroyed;
 
 				icon->editing = 1;
