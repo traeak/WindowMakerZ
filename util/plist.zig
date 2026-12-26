@@ -33,6 +33,19 @@ pub fn replace(list: *PropList, index: c_int, text: [*:0]const u8) void {
     c.WMInsertInPLArray(list, index, value);
 }
 
+/// An array of strings.
+pub fn newList(texts: []const [*:0]const u8) *PropList {
+    const list = c.WMCreatePLArray(null).?;
+    for (texts) |text| add(list, c.WMCreatePLString(text).?);
+    return list;
+}
+
+/// The value then belongs to the list.
+pub fn add(list: *PropList, value: *PropList) void {
+    defer c.WMReleasePropList(value);
+    c.WMAddToPLArray(list, value);
+}
+
 pub fn newDictionary() *PropList {
     return c.WMCreatePLDictionary(null, null).?;
 }

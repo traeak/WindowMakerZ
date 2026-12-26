@@ -13,6 +13,16 @@ pub fn oom() noreturn {
     c.exit(1);
 }
 
+extern "c" fn gettext(text: [*:0]const u8) [*:0]const u8;
+
+/// Translates a message.
+pub const tr = gettext;
+
+/// Marks a text that tr() gets later, for xgettext.
+pub fn N_(comptime text: [:0]const u8) [:0]const u8 {
+    return text;
+}
+
 /// The format and the arguments are those of printf().
 pub fn warning(src: std.builtin.SourceLocation, format: [*:0]const u8, args: anytype) void {
     send(src, c.WMESSAGE_TYPE_WARNING, format, args);
