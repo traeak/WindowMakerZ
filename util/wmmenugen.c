@@ -164,7 +164,11 @@ int main(int argc, char **argv)
 		} else if (S_ISREG(st.st_mode)) {
 			parse(argv[i], addWMMenuEntryCallback);
 		} else if (S_ISDIR(st.st_mode)) {
-			nftw(argv[i], dirParseFunc, 16, FTW_PHYS);
+			/* the directory itself may be a link */
+			char *dir = realpath(argv[i], NULL);
+
+			nftw(dir ? dir : argv[i], dirParseFunc, 16, FTW_PHYS);
+			free(dir);
 		} else {
 			fprintf(stderr, "%s: \"%s\" is not a file or directory\n", prog_name, argv[i]);
 			return 1;
