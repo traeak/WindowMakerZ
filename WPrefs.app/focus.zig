@@ -50,13 +50,8 @@ const Focus = struct {
 
         const raise = try host.addFrame(.{ .x = 265, .y = 10, .w = 245, .h = 68 }, N_("Automatic Window Raise Delay"));
         for (&focus.delay_buttons, 0..) |*button, i| {
-            var name: [16]u8 = undefined;
-            const images: ui.Button.Images = .{
-                .normal = host.loadImage(std.fmt.bufPrintSentinel(&name, "timer{d}", .{i}, 0) catch unreachable),
-                .selected = host.loadImage(std.fmt.bufPrintSentinel(&name, "timer{d}s", .{i}, 0) catch unreachable),
-            };
             const x: i32 = @intCast(12 + 30 * i);
-            button.* = try raise.addPicture(raise.at(x, 25, 25, 25), @backingInt(RadioGroup.delay), images, .init(focus, onDelayButton));
+            button.* = try raise.addPicture(raise.at(x, 25, 25, 25), @backingInt(RadioGroup.delay), host.loadChoice("timer", i), .init(focus, onDelayButton));
         }
         focus.delay = try host.panel.addField(raise.at(165, 28, 36, 20), host.font, "", true);
         focus.delay.action = .init(focus, onDelayTyped);

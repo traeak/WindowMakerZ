@@ -1,6 +1,5 @@
 //! How menus scroll and where submenus appear.
 
-const std = @import("std");
 const common = @import("common.zig");
 const host_zig = @import("host.zig");
 const settings = @import("settings.zig");
@@ -30,13 +29,8 @@ const MenuPreferences = struct {
     pub fn create(preferences: *MenuPreferences, host: *host_zig.Host) error{OutOfMemory}!void {
         const speed = try host.addFrame(.{ .x = 25, .y = 20, .w = 235, .h = 90 }, N_("Menu Scrolling Speed"));
         for (&preferences.speeds, 0..) |*button, i| {
-            var name: [16]u8 = undefined;
-            const images: ui.Button.Images = .{
-                .normal = host.loadImage(std.fmt.bufPrintSentinel(&name, "speed{d}", .{i}, 0) catch unreachable),
-                .selected = host.loadImage(std.fmt.bufPrintSentinel(&name, "speed{d}s", .{i}, 0) catch unreachable),
-            };
             const x: i32 = @intCast(15 + 40 * i);
-            button.* = try speed.addPicture(speed.at(x, 30, 40, 40), @backingInt(RadioGroup.speed), images, null);
+            button.* = try speed.addPicture(speed.at(x, 30, 40, 40), @backingInt(RadioGroup.speed), host.loadChoice("speed", i), null);
         }
 
         const alignment = try host.addFrame(.{ .x = 280, .y = 20, .w = 220, .h = 90 }, N_("Submenu Alignment"));

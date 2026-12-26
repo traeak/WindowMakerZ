@@ -93,6 +93,8 @@ pub const Host = struct {
     pixmap: c.Pixmap = c.None,
     /// The list of a pop-up button.
     menu: c.Window = c.None,
+    /// Where the section was on the screen when the list was opened.
+    menu_origin: [2]c_int = .{ 0, 0 },
     input: ?inputmethod.Context = null,
     blink_timer: c.WMHandlerID = null,
     /// For what is repeated while the mouse holds something.
@@ -125,6 +127,7 @@ pub const Host = struct {
             .openMenu = openMenu,
             .updateMenu = updateMenu,
             .closeMenu = closeMenu,
+            .scrollMenu = scrollMenu,
         };
     }
 
@@ -152,12 +155,50 @@ pub const Host = struct {
 
     /// One of those that come with WPrefs.
     pub fn loadImage(host: *Host, name: [*:0]const u8) ?*render.Image {
+        const image = host.loadFile(name) orelse return null;
+        removeShades(image);
+        return image;
+    }
+
+    /// The pictures look as in the sections of WINGs, where a pixel is visible or not.
+    fn removeShades(image: *render.Image) void {
+        if (image.format != .rgba) return;
+        for (0..image.h()) |y| {
+            const pixels: [][4]u8 = @ptrCast(image.row(y));
+            for (pixels) |*pixel| pixel[3] = if (pixel[3] > 127) 255 else 0;
+        }
+    }
+
+    fn loadFile(host: *Host, name: [*:0]const u8) ?*render.Image {
         const path = c.LocateImage(name);
         if (path == null) return null;
         defer c.wfree(path);
         const image = c.RLoadImage(host.context, path, 0);
         if (image == null) common.warning(@src(), common.tr("could not load icon file %s"), .{path});
         return @ptrCast(image);
+    }
+
+    /// One that is different while it is selected. Its name ends with an "s" then.
+    pub fn loadChoice(host: *Host, comptime name: []const u8, number: usize) ui.Button.Images {
+        var buffer: [16]u8 = undefined;
+        return .{
+            .normal = host.loadImage(std.fmt.bufPrintSentinel(&buffer, name ++ "{d}", .{number}, 0) catch unreachable),
+            .selected = host.loadImage(std.fmt.bufPrintSentinel(&buffer, name ++ "{d}s", .{number}, 0) catch unreachable),
+        };
+    }
+
+    /// For something that can be switched off: the image is crossed out then.
+    pub fn loadToggle(host: *Host, name: [*:0]const u8) error{OutOfMemory}!ui.Button.Images {
+        const image = host.loadFile(name) orelse return .{ .normal = null, .edge = .sunken };
+        const off: *c.RImage = c.RCloneImage(@ptrCast(image)) orelse return error.OutOfMemory;
+        c.RCombineImageWithColor(off, &.{ .red = 0xae, .green = 0xaa, .blue = 0xae, .alpha = 0 });
+        if (host.loadFile("xis")) |cross| {
+            defer c.RReleaseImage(@ptrCast(cross));
+            c.RCombineImagesWithOpaqueness(off, @ptrCast(cross), 180);
+        }
+        removeShades(image);
+        removeShades(@ptrCast(off));
+        return .{ .normal = @ptrCast(off), .selected = image, .edge = .sunken };
     }
 
     /// The font for text of this size, which stays open.
@@ -284,6 +325,11 @@ pub const Host = struct {
         }
     }
 
+    /// The second button can move one, too.
+    fn holdsSlider(host: *const Host) bool {
+        return if (host.panel.held) |widget| widget.kind == .slider else false;
+    }
+
     fn handleMotion(host: *Host, event: *const c.XMotionEvent) void {
         const point: ui.Event.Point = .{ .x = event.x, .y = event.y, .clicks = host.last_press.clicks };
         host.setCursor(switch (host.panel.pointerAt(point)) {
@@ -362,14 +408,28 @@ pub const Host = struct {
         var y: c_int = 0;
         var child: c.Window = c.None;
         _ = c.XTranslateCoordinates(host.display, host.window, root, 0, 0, &x, &y, &child);
-        var place = wanted;
-        // All of it has to be visible
-        const space = c.XDisplayHeight(host.display, host.context.screen_number) - wanted.h;
-        place.y = @max(0, @min(y + wanted.y, space)) - y;
-        host.menu = host.createWindow(root, .{ .x = x + place.x, .y = y + place.y, .w = place.w, .h = place.h }, true, 0);
+        host.menu_origin = .{ x, y };
+        host.menu = host.createWindow(root, .{ .x = x + wanted.x, .y = y + wanted.y, .w = wanted.w, .h = wanted.h }, true, 0);
         host.showMenu(image);
         _ = c.XMapRaised(host.display, host.menu);
-        return place;
+        return wanted;
+    }
+
+    /// What is chosen now stays above the button, so a part of the list can be outside.
+    fn scrollMenu(context: *anyopaque, place: Rect, y: i32) i32 {
+        const host: *Host = @ptrCast(@alignCast(context));
+        const last = c.XDisplayHeight(host.display, host.context.screen_number) - 1;
+        const mouse = host.menu_origin[1] + y;
+        const top = host.menu_origin[1] + place.y;
+        const bottom = top + place.h;
+        const distance = if (mouse >= last and bottom > last)
+            @max(-5, last - bottom)
+        else if (mouse <= 1 and top < 1)
+            @min(5, 1 - top)
+        else
+            return 0;
+        _ = c.XMoveWindow(host.display, host.menu, host.menu_origin[0] + place.x, top + distance);
+        return distance;
     }
 
     /// The server keeps the picture as long as the window shows it.
@@ -425,6 +485,12 @@ pub const Group = struct {
     /// One of several pictures of which one is selected.
     pub fn addPicture(group: Group, place: Rect, number: usize, images: ui.Button.Images, action: ?ui.Action) error{OutOfMemory}!*ui.Widget {
         return group.host.panel.addButton(place, .{ .kind = .radio, .group = number, .text = "", .font = group.host.font, .images = images }, action);
+    }
+
+    /// A button that stays pushed. The text is below the picture.
+    pub fn addToggle(group: Group, place: Rect, images: ui.Button.Images, text: [*:0]const u8) error{OutOfMemory}!*ui.Widget {
+        const translated = if (text[0] == 0) "" else common.tr(text);
+        return group.host.panel.addButton(place, .{ .kind = .@"switch", .text = translated, .font = group.host.fontOfSize(10), .images = images }, null);
     }
 
     pub fn addImage(group: Group, place: Rect, name: [*:0]const u8) error{OutOfMemory}!void {
@@ -485,7 +551,7 @@ export fn HandleSectionEvent(event: *c.XEvent) c.Bool {
     } else return c.False;
     switch (event.type) {
         c.ButtonPress => host.handlePress(&event.xbutton),
-        c.ButtonRelease => if (event.xbutton.button == c.Button1)
+        c.ButtonRelease => if (event.xbutton.button == c.Button1 or (event.xbutton.button == c.Button2 and host.holdsSlider()))
             host.handle(.{ .release = .{ .x = event.xbutton.x, .y = event.xbutton.y } }),
         c.MotionNotify => host.handleMotion(&event.xmotion),
         c.LeaveNotify => host.setHint(null),
