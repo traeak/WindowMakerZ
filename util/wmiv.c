@@ -1743,7 +1743,9 @@ int main(int argc, char **argv)
 	XEvent e;
 	KeySym keysym;
 	char *reading_filename = "";
-	int screen_num, file_i;
+	int screen_num, file_i, file_count;
+	char *here[] = { "." };
+	char **files;
 	int quit = 0;
 	XClassHint *class_hints;
 	XSizeHints *size_hints;
@@ -1779,8 +1781,7 @@ int main(int argc, char **argv)
 	};
 	int option_index = 0;
 
-	option = getopt_long (argc, argv, "hiv", long_options, &option_index);
-	if (option != -1) {
+	while ((option = getopt_long (argc, argv, "hiv", long_options, &option_index)) != -1) {
 		switch (option) {
 		case 'h':
 			printf("Usage: %s [image(s)|directory|archive]\n"
@@ -1850,15 +1851,17 @@ int main(int argc, char **argv)
 		return EXIT_FAILURE;
 	}
 
-	if (argc < 2) {
-		argv[1] = ".";
-		argc = 2;
+	files = argv + optind;
+	file_count = argc - optind;
+	if (file_count == 0) {
+		files = here;
+		file_count = 1;
 	}
 
-	for (file_i = 1; file_i < argc; file_i++) {
+	for (file_i = 0; file_i < file_count; file_i++) {
 		/* Check if this is an archive file */
-		if (is_archive_file(argv[file_i])) {
-			char *extracted_dir = extract_archive(argv[file_i]);
+		if (is_archive_file(files[file_i])) {
+			char *extracted_dir = extract_archive(files[file_i]);
 			if (extracted_dir) {
 				current_link = connect_dir(extracted_dir, &list);
 				free(extracted_dir);
@@ -1868,7 +1871,7 @@ int main(int argc, char **argv)
 				}
 			}
 		} else {
-			current_link = connect_dir(argv[file_i], &list);
+			current_link = connect_dir(files[file_i], &list);
 			if (current_link) {
 				reading_filename = (char *)current_link->data;
 				max_index = list.count;
