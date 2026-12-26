@@ -2023,6 +2023,7 @@ void wDockDoAutoLaunch(WDock *dock, int workspace)
 #ifdef USE_DOCK_XDND
 static WDock *findDock(WScreen *scr, Window window, int *icon_pos)
 {
+	WDrawerChain *dc;
 	WDock *dock;
 	int i;
 
@@ -2039,6 +2040,17 @@ static WDock *findDock(WScreen *scr, Window window, int *icon_pos)
 
 	dock = scr->workspaces[scr->current_workspace]->clip;
 	if (dock != NULL) {
+		for (i = 0; i < dock->max_icons; i++) {
+			if (dock->icon_array[i] &&
+			    dock->icon_array[i]->icon->core->window == window) {
+				*icon_pos = i;
+				return dock;
+			}
+		}
+	}
+
+	for (dc = scr->drawers; dc != NULL; dc = dc->next) {
+		dock = dc->adrawer;
 		for (i = 0; i < dock->max_icons; i++) {
 			if (dock->icon_array[i] &&
 			    dock->icon_array[i]->icon->core->window == window) {
