@@ -876,7 +876,8 @@ static void setPixmapProperty(Pixmap pixmap)
 	}
 
 	XUngrabServer(dpy);
-	XFlush(dpy);
+	/* the program may end now, and then the X server may drop what it has not read */
+	XSync(dpy, False);
 }
 
 static void changeTexture(BackgroundTexture * texture)
