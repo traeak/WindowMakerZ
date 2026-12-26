@@ -179,6 +179,31 @@ static void findCopyFile(const char *dir, const char *file)
 	wfree(fullPath);
 }
 
+/* copies the picture of a texture, and leaves only its name there */
+static void packFile(WMPropList *texture, int index, const char *themeDir)
+{
+	WMPropList *file;
+	char *path, *p, *newPath;
+
+	file = WMGetFromPLArray(texture, index);
+	path = file ? WMGetFromPLString(file) : NULL;
+	if (!path)
+		return;
+
+	p = strrchr(path, '/');
+	if (p) {
+		newPath = wstrdup(p + 1);
+
+		wcopy_file(themeDir, path, newPath);
+
+		WMDeleteFromPLArray(texture, index);
+		WMInsertInPLArray(texture, index, WMCreatePLString(newPath));
+		wfree(newPath);
+	} else {
+		findCopyFile(themeDir, path);
+	}
+}
+
 static void makeThemePack(WMPropList * style, const char *themeName)
 {
 	WMPropList *keys;
@@ -226,60 +251,10 @@ static void makeThemePack(WMPropList * style, const char *themeName)
 			    strcasecmp(t, "tdgradient") == 0 ||
 			    strcasecmp(t, "tvgradient") == 0 ||
 			    strcasecmp(t, "thgradient") == 0) {
-
-				WMPropList *file;
-				char *p;
-				char *newPath;
-
-				file = WMGetFromPLArray(value, 1);
-
-				p = strrchr(WMGetFromPLString(file), '/');
-				if (p) {
-					newPath = wstrdup(p + 1);
-
-					wcopy_file(themeDir, WMGetFromPLString(file), newPath);
-
-					WMDeleteFromPLArray(value, 1);
-					WMInsertInPLArray(value, 1, WMCreatePLString(newPath));
-					free(newPath);
-				} else {
-					findCopyFile(themeDir, WMGetFromPLString(file));
-				}
+				packFile(value, 1, themeDir);
 			} else if (strcasecmp(t, "bitmap") == 0) {
-
-				WMPropList *file;
-				char *p;
-				char *newPath;
-
-				file = WMGetFromPLArray(value, 1);
-
-				p = strrchr(WMGetFromPLString(file), '/');
-				if (p) {
-					newPath = wstrdup(p + 1);
-
-					wcopy_file(themeDir, WMGetFromPLString(file), newPath);
-
-					WMDeleteFromPLArray(value, 1);
-					WMInsertInPLArray(value, 1, WMCreatePLString(newPath));
-					free(newPath);
-				} else {
-					findCopyFile(themeDir, WMGetFromPLString(file));
-				}
-
-				file = WMGetFromPLArray(value, 2);
-
-				p = strrchr(WMGetFromPLString(file), '/');
-				if (p) {
-					newPath = wstrdup(p + 1);
-
-					wcopy_file(themeDir, WMGetFromPLString(file), newPath);
-
-					WMDeleteFromPLArray(value, 2);
-					WMInsertInPLArray(value, 2, WMCreatePLString(newPath));
-					free(newPath);
-				} else {
-					findCopyFile(themeDir, WMGetFromPLString(file));
-				}
+				packFile(value, 1, themeDir);
+				packFile(value, 2, themeDir);
 			}
 		}
 	}

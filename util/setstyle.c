@@ -114,6 +114,24 @@ static Bool isFontOption(const char *option)
  * that qualifies the external references to be absolute, possibly
  * pending further expansion
  */
+static void hackPath(WMPropList * texture, int index, const char *prefix)
+{
+	WMPropList *path;
+	const char *file;
+	char *buffer;
+
+	path = WMGetFromPLArray(texture, index);
+	file = path ? WMGetFromPLString(path) : NULL;
+	if (!file)
+		return;
+
+	buffer = wstrconcat(prefix, "/");
+	buffer = wstrappend(buffer, file);
+	WMDeleteFromPLArray(texture, index);
+	WMInsertInPLArray(texture, index, WMCreatePLString(buffer));
+	wfree(buffer);
+}
+
 static void hackPathInTexture(WMPropList * texture, const char *prefix)
 {
 	WMPropList *type;
@@ -133,33 +151,11 @@ static void hackPathInTexture(WMPropList * texture, const char *prefix)
 	    strcasecmp(t, "tvgradient") == 0 ||
 	    strcasecmp(t, "thgradient") == 0 ||
 	    strcasecmp(t, "tdgradient") == 0) {
-		WMPropList *file;
-		char buffer[4018];
-
-		/* get pixmap file path */
-		file = WMGetFromPLArray(texture, 1);
-		sprintf(buffer, "%s/%s", prefix, WMGetFromPLString(file));
-		/* replace path with full path */
-		WMDeleteFromPLArray(texture, 1);
-		WMInsertInPLArray(texture, 1, WMCreatePLString(buffer));
-
+		hackPath(texture, 1, prefix);
 	} else if (strcasecmp(t, "bitmap") == 0) {
-		WMPropList *file;
-		char buffer[4018];
-
-		/* get bitmap file path */
-		file = WMGetFromPLArray(texture, 1);
-		sprintf(buffer, "%s/%s", prefix, WMGetFromPLString(file));
-		/* replace path with full path */
-		WMDeleteFromPLArray(texture, 1);
-		WMInsertInPLArray(texture, 1, WMCreatePLString(buffer));
-
-		/* get mask file path */
-		file = WMGetFromPLArray(texture, 2);
-		sprintf(buffer, "%s/%s", prefix, WMGetFromPLString(file));
-		/* replace path with full path */
-		WMDeleteFromPLArray(texture, 2);
-		WMInsertInPLArray(texture, 2, WMCreatePLString(buffer));
+		hackPath(texture, 1, prefix);
+		/* the mask */
+		hackPath(texture, 2, prefix);
 	}
 }
 
@@ -218,6 +214,9 @@ static WMPropList *getColor(WMPropList * texture)
 	value = NULL;
 
 	str = WMGetFromPLString(type);
+	if (!str)
+		return NULL;
+
 	if (strcasecmp(str, "solid") == 0) {
 		value = WMGetFromPLArray(texture, 1);
 	} else if (strcasecmp(str, "dgradient") == 0
@@ -228,7 +227,11 @@ static WMPropList *getColor(WMPropList * texture)
 
 		c1 = WMGetFromPLArray(texture, 1);
 		c2 = WMGetFromPLArray(texture, 2);
-		if (!dpy) {
+		if (!WMIsPLString(c1))
+			return NULL;
+		if (!WMIsPLString(c2)) {
+			value = c1;
+		} else if (!dpy) {
 			if (sscanf(WMGetFromPLString(c1), "#%2x%2x%2x", &r1, &g1, &b1) == 3
 			    && sscanf(WMGetFromPLString(c2), "#%2x%2x%2x", &r2, &g2, &b2) == 3) {
 				sprintf(buffer, "#%02x%02x%02x", (r1 + r2) / 2, (g1 + g2) / 2, (b1 + b2) / 2);

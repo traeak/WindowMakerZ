@@ -188,7 +188,7 @@ static char *xlfdToFc(const char *xlfd, const char *useFamily, Bool keepXLFD)
 /* return converted font (if conversion is needed) else the original font */
 char *convertFont(char *font, Bool keepXLFD)
 {
-	if (font[0] == '-') {
+	if (font && font[0] == '-') {
 		if (MB_CUR_MAX < 2) {
 			return xlfdToFc(font, NULL, keepXLFD);
 		} else {
