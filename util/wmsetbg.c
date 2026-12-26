@@ -1153,9 +1153,9 @@ static char *getPixmapPath(const char *domain)
 		*ptr = ':';
 		ptr++;
 	}
-	if (i > 0)
+	if (ptr > data)
 		ptr--;
-	*(ptr--) = 0;
+	*ptr = 0;
 
 	WMReleasePropList(val);
 
