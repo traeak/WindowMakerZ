@@ -478,7 +478,8 @@ int main(int argc, char **argv)
 		buf[strlen(buf) - 6 /* strlen("/style") */] = '\0';
 		homedir = wstrdup(wgethomedir());
 		if (strlen(homedir) > 1	&&	/* this is insane, wgethomedir() returns `/' on error */
-		    strncmp(homedir, buf, strlen(homedir)) == 0) {
+		    strncmp(homedir, buf, strlen(homedir)) == 0 &&
+		    (buf[strlen(homedir)] == '/' || buf[strlen(homedir)] == '\0')) {
 			/* theme pack is under ${HOME}; exchange ${HOME} part
 			 * for `~' so it gets portable references to the user home dir */
 			*buf = '~';
