@@ -165,7 +165,6 @@ static transfer_t *transfers = NULL;
 
 /*
 	Wait for the window manager to set the _NET_FRAME_EXTENTS property
-	by listening for PropertyNotify events
 	Returns 1 on success, 0 on timeout
 */
 int wait_for_frame_extents(Display *disp, Window win, int timeout_ms) {
@@ -173,7 +172,6 @@ int wait_for_frame_extents(Display *disp, Window win, int timeout_ms) {
 	if (net_frame_extents == None)
 		return 0;
 
-	XEvent event;
 	int elapsed = 0;
 	const int poll_interval = 10; /* milliseconds */
 
@@ -195,20 +193,8 @@ int wait_for_frame_extents(Display *disp, Window win, int timeout_ms) {
 		}
 		if (prop_return) XFree(prop_return);
 
-		/* Wait for events or timeout */
-		if (XPending(disp)) {
-			XNextEvent(disp, &event);
-			if (event.type == PropertyNotify &&
-				event.xproperty.window == win &&
-				event.xproperty.atom == net_frame_extents &&
-				event.xproperty.state == PropertyNewValue) {
-				return 1;
-			}
-		}
-
 		usleep(poll_interval * 1000);
 		elapsed += poll_interval;
-		XFlush(disp);
 	}
 
 	return 0;
