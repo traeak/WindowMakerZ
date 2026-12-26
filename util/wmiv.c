@@ -932,6 +932,18 @@ RImage *load_oriented_image(RContext *context, const char *file, int index)
 	return image;
 }
 
+static XErrorHandler default_error_handler;
+
+/*
+	Windows of other programs can be gone at any time
+*/
+static int ignore_lost_windows(Display *display, XErrorEvent *event)
+{
+	if (event->error_code == BadWindow && event->resourceid != win)
+		return 0;
+	return default_error_handler(display, event);
+}
+
 /*
 	Tell the window manager our icon: width, height, and the pixels as ARGB
 */
@@ -1833,6 +1845,8 @@ int main(int argc, char **argv)
 		linked_list_free(&list);
 		return EXIT_FAILURE;
 	}
+
+	default_error_handler = XSetErrorHandler(ignore_lost_windows);
 
 	/* Initialize clipboard atoms */
 	clipboard_atom = XInternAtom(dpy, "CLIPBOARD", False);
