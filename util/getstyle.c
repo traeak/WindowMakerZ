@@ -181,7 +181,7 @@ static void findCopyFile(const char *dir, const char *file)
 static void packFile(WMPropList *texture, int index, const char *themeDir)
 {
 	WMPropList *file;
-	char *path, *p, *newPath;
+	char *path, *p, *newPath, *source;
 
 	file = WMGetFromPLArray(texture, index);
 	path = file ? WMGetFromPLString(file) : NULL;
@@ -192,7 +192,11 @@ static void packFile(WMPropList *texture, int index, const char *themeDir)
 	if (p) {
 		newPath = wstrdup(p + 1);
 
-		wcopy_file(themeDir, path, newPath);
+		source = wexpandpath(path);
+		if (source) {
+			wcopy_file(themeDir, source, newPath);
+			wfree(source);
+		}
 
 		WMDeleteFromPLArray(texture, index);
 		WMInsertInPLArray(texture, index, WMCreatePLString(newPath));
@@ -246,6 +250,7 @@ static void makeThemePack(WMPropList * style, const char *themeName)
 			    strcasecmp(t, "spixmap") == 0 ||
 			    strcasecmp(t, "cpixmap") == 0 ||
 			    strcasecmp(t, "mpixmap") == 0 ||
+			    strcasecmp(t, "fpixmap") == 0 ||
 			    strcasecmp(t, "tdgradient") == 0 ||
 			    strcasecmp(t, "tvgradient") == 0 ||
 			    strcasecmp(t, "thgradient") == 0) {
