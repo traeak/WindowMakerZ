@@ -1411,7 +1411,7 @@ void wDefaultUpdateIcons(WScreen *scr)
 		aicon = aicon->next;
 	}
 
-	if (!wPreferences.flags.noclip || wPreferences.flags.clip_merged_in_dock)
+	if (scr->clip_icon)
 		wIconPaint(scr->clip_icon->icon);
 
 	for (dc = scr->drawers; dc != NULL; dc = dc->next)
