@@ -132,7 +132,66 @@ int main(int argc, char **argv)
 		exit(1);
 	}
 
-	if (buffer < 0) {
+	while (!feof(file)) {
+		char *nbuf;
+		char tmp[LINESIZE + 2];
+		int nl = 0;
+
+		/*
+		 * Use read() instead of fgets() to preserve NULLs, since
+		 * especially since there's no reason to read one line at a time.
+		 */
+		if ((nl = fread(tmp, 1, LINESIZE, file)) <= 0) {
+			break;
+		}
+		if (buf_len == 0) {
+			nbuf = malloc(buf_len = l + nl + 1);
+		} else if (buf_len < l + nl + 1) {
+			/*
+			 * To avoid terrible performance on big input buffers,
+			 * grow by doubling, not by the minimum needed for the
+			 * current line.
+			 */
+			buf_len = 2 * buf_len + nl + 1;
+			/* some realloc implementations don't do malloc if buf==NULL */
+			if (buf == NULL) {
+				nbuf = malloc(buf_len);
+			} else {
+				nbuf = realloc(buf, buf_len);
+			}
+		} else {
+			nbuf = buf;
+		}
+		if (!nbuf) {
+			fprintf(stderr, "%s: out of memory\n", prog_name);
+			exit(1);
+		}
+		buf = nbuf;
+		/*
+		 * Don't strcat, since it would make the algorithm n-squared.
+		 * Don't use strcpy, since it stops on a NUL.
+		 */
+		memcpy(buf + l, tmp, nl);
+		l += nl;
+		if (limit_check && l > MAXDATA) {
+			fprintf
+			    (stderr,
+			     "%s: too much data in input - more than %d bytes\n"
+			     "  use the -nolimit argument to remove the limit check.\n", prog_name, MAXDATA);
+			exit(1);
+		}
+	}
+
+	if (ferror(file)) {
+		fprintf(stderr, "%s: could not read \"%s\", %s\n",
+		        prog_name, filename ? filename : "stdin", strerror(errno));
+		exit(1);
+	}
+
+	if (clear_selection) {
+		XSetSelectionOwner(dpy, XA_PRIMARY, None, CurrentTime);
+	}
+	if (buf && buffer < 0) {
 		Atom *rootWinProps;
 		int exists[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
 		int i, count;
@@ -182,65 +241,6 @@ int main(int argc, char **argv)
 		buffer = 0;
 	}
 
-	while (!feof(file)) {
-		char *nbuf;
-		char tmp[LINESIZE + 2];
-		int nl = 0;
-
-		/*
-		 * Use read() instead of fgets() to preserve NULLs, since
-		 * especially since there's no reason to read one line at a time.
-		 */
-		if ((nl = fread(tmp, 1, LINESIZE, file)) <= 0) {
-			break;
-		}
-		if (buf_len == 0) {
-			nbuf = malloc(buf_len = l + nl + 1);
-		} else if (buf_len < l + nl + 1) {
-			/*
-			 * To avoid terrible performance on big input buffers,
-			 * grow by doubling, not by the minimum needed for the
-			 * current line.
-			 */
-			buf_len = 2 * buf_len + nl + 1;
-			/* some realloc implementations don't do malloc if buf==NULL */
-			if (buf == NULL) {
-				nbuf = malloc(buf_len);
-			} else {
-				nbuf = realloc(buf, buf_len);
-			}
-		} else {
-			nbuf = buf;
-		}
-		if (!nbuf) {
-			fprintf(stderr, "%s: out of memory\n", prog_name);
-			exit(1);
-		}
-		buf = nbuf;
-		/*
-		 * Don't strcat, since it would make the algorithm n-squared.
-		 * Don't use strcpy, since it stops on a NUL.
-		 */
-		memcpy(buf + l, tmp, nl);
-		l += nl;
-		if (limit_check && l >= MAXDATA) {
-			fprintf
-			    (stderr,
-			     "%s: too much data in input - more than %d bytes\n"
-			     "  use the -nolimit argument to remove the limit check.\n", prog_name, MAXDATA);
-			exit(1);
-		}
-	}
-
-	if (ferror(file)) {
-		fprintf(stderr, "%s: could not read \"%s\", %s\n",
-		        prog_name, filename ? filename : "stdin", strerror(errno));
-		exit(1);
-	}
-
-	if (clear_selection) {
-		XSetSelectionOwner(dpy, XA_PRIMARY, None, CurrentTime);
-	}
 	if (buf) {
 		XStoreBuffer(dpy, buf, l, buffer);
 	}
