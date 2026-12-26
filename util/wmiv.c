@@ -1675,6 +1675,9 @@ void decode_uri(char *uri)
 	}
 }
 
+/* The current one may change until it is asked for */
+static char *dragged_file = NULL;
+
 /*
 	Provide data for drag operations
 */
@@ -1682,20 +1685,18 @@ static void widget_get_data_callback(DndClass *dnd, Window window, unsigned char
 	/* Mark unused parameters to suppress compiler warnings */
 	(void)dnd;
 	(void)window;
-	(void)type;
-	char *filename, *full_path, *uri_data;
+	char *full_path, *uri_data;
 	int uri_length = 0;
 	static char *last_provided_data = NULL;
 
-	if (!current_link || !current_link->data) {
-		*data = NULL;
-		*length = 0;
+	*data = NULL;
+	*length = 0;
+	if (!dragged_file || (type != XInternAtom(dpy, "text/uri-list", False) &&
+			type != XInternAtom(dpy, "text/plain", False)))
 		return;
-	}
 
-	/* Get the full absolute path for the current file */
-	filename = (char *)current_link->data;
-	full_path = realpath(filename, NULL);
+	/* Get the full absolute path for the file */
+	full_path = realpath(dragged_file, NULL);
 
 	if (!full_path) {
 		*data = NULL;
@@ -1759,6 +1760,9 @@ static void initiate_file_drag(void) {
 	if (!current_link || !current_link->data) {
 		return;
 	}
+
+	free(dragged_file);
+	dragged_file = strdup(current_link->data);
 
 	init_dnd_send();
 	xdnd_drag(&send_dnd, win, action, typelist);
@@ -2064,6 +2068,8 @@ int main(int argc, char **argv)
 			continue;
 		}
 		if (e.type == SelectionRequest) {
+			if (dnd_initialized && xdnd_answer_request(&send_dnd, win, &e.xselectionrequest))
+				continue;
 			/* Serve clipboard requests */
 			handle_selection_request(&e.xselectionrequest);
 			continue;

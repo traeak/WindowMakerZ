@@ -719,8 +719,9 @@ static void xdnd_selection_send (DndClass * dnd, XSelectionRequestEvent * reques
     dnd_debug2 ("      requestor = %ld", request->requestor);
     dnd_debug2 ("      property = %ld", request->property);
     dnd_debug2 ("      length = %d", length);
-    XChangeProperty (dnd->display, request->requestor, request->property,
-                     request->target, 8, PropModeReplace, data, length);
+    if (request->property != None)
+        XChangeProperty (dnd->display, request->requestor, request->property,
+                         request->target, 8, PropModeReplace, data, length);
     xevent.xselection.type = SelectionNotify;
     xevent.xselection.property = request->property;
     xevent.xselection.display = request->display;
@@ -864,7 +865,25 @@ static float xdnd_sqrt (float x)
     return ans;
 }
 
-/* returns action on success, 0 otherwise */
+/* the target widget requests the data. It may do so after xdnd_drag() has returned.
+   returns non-zero if the request was for what is dragged */
+int xdnd_answer_request (DndClass * dnd, Window from, XSelectionRequestEvent * request)
+{
+    int length = 0;
+    unsigned char *data = 0;
+
+    if (request->selection != dnd->XdndSelection)
+        return 0;
+    (*dnd->widget_get_data) (dnd, from, &data, &length, request->target);
+    if (!data)
+        request->property = None;
+    xdnd_selection_send (dnd, request, data, length);
+    xdnd_xfree (data);
+    return 1;
+}
+
+/* returns action on success, 0 otherwise. The target asks for the data later, see
+   xdnd_answer_request() */
 Atom xdnd_drag (DndClass * dnd, Window from, Atom action, Atom * typelist)
 {
     XEvent xevent, xevent_temp;
@@ -1153,16 +1172,8 @@ Atom xdnd_drag (DndClass * dnd, Window from, Atom action, Atom * typelist)
             break;
         case SelectionRequest:{
 /* the target widget MAY request data, so wait for SelectionRequest */
-                int length = 0;
-                unsigned char *data = 0;
                 dnd_debug1 ("SelectionRequest - getting widget data");
-
-                (*dnd->widget_get_data) (dnd, from, &data, &length, xevent.xselectionrequest.target);
-                if (data) {
-                    dnd_debug1 ("  sending selection");
-                    xdnd_selection_send (dnd, &xevent.xselectionrequest, data, length);
-                    xdnd_xfree (data);
-                }
+                xdnd_answer_request (dnd, from, &xevent.xselectionrequest);
             }
             break;
         }
@@ -1199,45 +1210,7 @@ Atom xdnd_drag (DndClass * dnd, Window from, Atom action, Atom * typelist)
 #endif
         }
         if (!dnd->internal_drag)
-            for (;;) {
-                XAllowEvents (dnd->display, SyncPointer, CurrentTime);
-                XNextEvent (dnd->display, &xevent);
-                if (xevent.type == ClientMessage && xevent.xclient.message_type == dnd->XdndFinished) {
-                    dnd_debug1 ("XdndFinished");
-#if XDND_VERSION < 3
-                    if (XDND_FINISHED_TARGET_WIN (&xevent) == dnd->dropper_window) {
-#endif
-                        dnd_debug2 ("  source correct - exiting event loop, action=%ld", dnd->supported_action);
-                        result = dnd->supported_action;                /* success - so return action to caller */
-                        break;
-#if XDND_VERSION < 3
-                    }
-#endif
-                } else if (xevent.type == Expose) {
-                    if (dnd->handle_expose_events)
-                        (*dnd->handle_expose_events) (dnd, &xevent);
-                } else if (xevent.type == MotionNotify) {
-                    if (xevent.xmotion.time > time + (dnd->time_out ? dnd->time_out * 1000 : 10000)) {        /* allow a ten second timeout as default */
-                        dnd_debug1 ("timeout - exiting event loop");
-                        break;
-                    }
-                } else if (xevent.type == SelectionRequest && xevent.xselectionrequest.selection == dnd->XdndSelection) {
-/* the target widget is going to request data, so check for SelectionRequest events */
-                    int length = 0;
-                    unsigned char *data = 0;
-
-                    dnd_debug1 ("SelectionRequest - getting widget data");
-                    (*dnd->widget_get_data) (dnd, from, &data, &length, xevent.xselectionrequest.target);
-                    if (data) {
-                        dnd_debug1 ("  sending selection");
-                        xdnd_selection_send (dnd, &xevent.xselectionrequest, data, length);
-                        xdnd_xfree (data);
-                    }
-/* don't wait for a XdndFinished event */
-                    if (!dnd_version_at_least (dnd->dragging_version, 2))
-                        break;
-                }
-            }
+            result = dnd->supported_action;
     } else {
         dnd_debug1 ("not ready_to_drop - ungrabbing pointer");
     }

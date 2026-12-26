@@ -203,6 +203,7 @@ void xdnd_set_actions (DndClass * dnd, Window window, Atom * actions, char **des
 int xdnd_get_actions (DndClass * dnd, Window window, Atom ** actions, char ***descriptions);
 int xdnd_choose_action_dialog (DndClass * dnd, Atom * actions, char **descriptions, Atom * result);
 Atom xdnd_drag (DndClass * dnd, Window from, Atom action, Atom * typelist);
+int xdnd_answer_request (DndClass * dnd, Window from, XSelectionRequestEvent * request);
 
 /* Returns 1 if event is handled, This must be placed in the widget
 libraries main event loop and be called if the event type is
