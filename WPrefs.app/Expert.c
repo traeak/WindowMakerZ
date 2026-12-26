@@ -21,6 +21,7 @@
  */
 
 #include "WPrefs.h"
+#include <limits.h>
 
 /* This structure containts the list of all the check-buttons to display in the
  * expert tab of the window with the corresponding information for effect
@@ -170,7 +171,8 @@ static void changeIntTextfield(void *data, int delta)
 	text = WMGetTextFieldText(textfield);
 	value = atoi(text);
 	wfree(text);
-	value += delta;
+	if (delta > 0 ? value < INT_MAX : value > INT_MIN)
+		value += delta;
 	sprintf(buffer, "%d", value);
 	WMSetTextFieldText(textfield, buffer);
 }
@@ -373,7 +375,7 @@ static void createPanel(Panel *p)
 
 		case OPTION_WMAKER_INT:
 		{
-			char tmp[10];
+			char tmp[12];
 			WMButton *up, *down;
 			WMLabel *label;
 
