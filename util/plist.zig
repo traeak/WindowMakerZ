@@ -74,9 +74,18 @@ pub const Keys = struct {
     }
 };
 
-/// The exit status of the program.
+/// For our own settings. Returns the exit status of the program.
 pub fn write(list: *PropList, path: [*:0]const u8, program: [*:0]const u8) c_int {
-    if (c.WMWritePropListToFile(list, path) != 0) return 0;
+    return finish(c.WMWritePropListToFile(list, path) != 0, path, program);
+}
+
+/// For a file that the user has named, anywhere.
+pub fn writeNamed(list: *PropList, path: [*:0]const u8, program: [*:0]const u8) c_int {
+    return finish(c.WMWritePropListToNamedFile(list, path) != 0, path, program);
+}
+
+fn finish(is_written: bool, path: [*:0]const u8, program: [*:0]const u8) c_int {
+    if (is_written) return 0;
     _ = c.fprintf(c.stderr, "%s: could not write \"%s\"\n", program, path);
     return 1;
 }

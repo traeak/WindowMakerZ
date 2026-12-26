@@ -61,5 +61,5 @@ pub export fn main(count: c_int, all: [*][*:0]u8) c_int {
         defer common.gpa.free(new);
         plist.putText(style, name, new);
     }
-    return plist.write(style, file, program);
+    return plist.writeNamed(style, file, program);
 }

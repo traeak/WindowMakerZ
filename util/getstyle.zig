@@ -99,7 +99,7 @@ pub export fn main(count: c_int, all: [*][*:0]u8) c_int {
         const path = std.fmt.allocPrintSentinel(gpa, "{s}/style", .{pack.dir}, 0) catch common.oom();
         return plist.write(style, path, program);
     }
-    if (rest.len == 1) return plist.write(style, rest[0], program);
+    if (rest.len == 1) return plist.writeNamed(style, rest[0], program);
     _ = c.puts(c.WMGetPropListDescription(style, c.True));
     return 0;
 }

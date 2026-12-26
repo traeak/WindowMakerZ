@@ -829,6 +829,18 @@ export fn WMReadPropListFromPipe(command: [*:0]const u8) ?*PropList {
 /// error, but then with another name.
 pub export fn WMWritePropListToFile(plist: *const PropList, path: [*:0]const u8) c_int {
     if (wmkdirhier(path) == 0) return 0;
+    return replaceFile(plist, path);
+}
+
+/// For a file that the user has named. It may be anywhere, but outside of our
+/// directories its own directory must exist. A link stays a link.
+export fn WMWritePropListToNamedFile(plist: *const PropList, path: [*:0]const u8) c_int {
+    _ = wmkdirhier(path);
+    var buffer: [std.c.PATH_MAX]u8 = undefined;
+    return replaceFile(plist, std.c.realpath(path, &buffer) orelse path);
+}
+
+fn replaceFile(plist: *const PropList, path: [*:0]const u8) c_int {
     keepBroken(path);
     writeFile(plist, std.mem.span(path)) catch |e| {
         if (e == error.OutOfMemory) oom();

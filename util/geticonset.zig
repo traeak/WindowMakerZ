@@ -41,7 +41,7 @@ pub export fn main(count: c_int, all: [*][*:0]u8) c_int {
         plist.put(only_icon, "Icon", icon);
         c.WMPutInPLDictionary(icons, name, only_icon);
     }
-    if (rest.len == 1) return plist.write(icons, rest[0], program);
+    if (rest.len == 1) return plist.writeNamed(icons, rest[0], program);
     _ = c.puts(c.WMGetPropListDescription(icons, c.True));
     return 0;
 }
