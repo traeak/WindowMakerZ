@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const defaults = @import("defaults.zig");
 const requests = @import("requests.zig");
 const c = common.c;
 const tr = common.tr;
@@ -50,7 +51,7 @@ fn obey(data: *const [20]u8) void {
     command[0..data.len].* = data.*;
     if (std.mem.eql(u8, std.mem.sliceTo(&command, 0), "Reconfigure")) {
         common.warning(@src(), tr("Got Reconfigure command"), .{});
-        c.wDefaultsCheckDomains(null);
+        defaults.checkFiles();
     } else common.warning(@src(), tr("Got unknown command %s"), .{&command});
 }
 

@@ -2,6 +2,9 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const defaults = @import("defaults.zig");
+const settings = @import("settings.zig");
+const shortcuts = @import("settingshortcuts.zig");
 const pagerinfo = @import("pagerinfo.zig");
 const managed = @import("screen.zig");
 const c = common.c;
@@ -104,7 +107,7 @@ pub fn manageScreens(default_screen_only: bool) void {
     initScreens(default_screen_only);
     c.InitializeSwitchMenu();
     for (known()) |screen| restore(screen);
-    for (known()) |screen| c.wKeyTreeRebuild(screen);
+    shortcuts.rebuildTree();
 
     if (known().len == 0) {
         common.fatal(@src(), tr("could not manage any screen"), .{});
@@ -114,10 +117,10 @@ pub fn manageScreens(default_screen_only: bool) void {
 
 fn readSettings() void {
     const domains = &c.w_global.domain;
-    domains.wmaker = c.wDefaultsInitDomain("WindowMaker", c.True);
+    domains.wmaker = defaults.open("WindowMaker", true);
     checkDomain(domains.wmaker);
     // What does not change until a restart, and is the same for all screens
-    c.wReadStaticDefaults(domains.wmaker.*.dictionary);
+    settings.readLasting(domains.wmaker.*.dictionary);
 
     const size = &c.wPreferences.icon_size;
     if (size.* < 16) {
@@ -128,13 +131,13 @@ fn readSettings() void {
         size.* = 1024;
     }
 
-    domains.root_menu = c.wDefaultsInitDomain("WMRootMenu", c.False);
+    domains.root_menu = defaults.open("WMRootMenu", false);
     checkDomain(domains.root_menu);
-    c.wDefaultsMergeGlobalMenus(domains.root_menu);
+    defaults.addSharedMenus(domains.root_menu);
 
     // The names of programs may differ only in case, like xterm and XTerm
     c.WMPLSetCaseSensitive(c.True);
-    domains.window_attr = c.wDefaultsInitDomain("WMWindowAttributes", c.True);
+    domains.window_attr = defaults.open("WMWindowAttributes", true);
     c.WMPLSetCaseSensitive(c.False);
     checkDomain(domains.window_attr);
     // So that something can be added

@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const shortcuts = @import("settingshortcuts.zig");
 const selectwindows = @import("selectwindows.zig");
 const c = common.c;
 
@@ -110,7 +111,7 @@ fn closeRootMenu(screen: *c.WScreen) void {
     screen.root_menu = null;
     // A new one, with its shortcuts
     c.wRootMenuReparse(screen);
-    c.wKeyTreeRebuild(screen);
+    shortcuts.rebuildTree();
 }
 
 /// The menu goes on with the click that opened it.

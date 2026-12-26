@@ -20,26 +20,13 @@
 #ifndef WMDEFAULTS_H_
 #define WMDEFAULTS_H_
 
-/* In nanoseconds: two changes may be in the same second */
-#define MTIME(st)	((st).st_mtim.tv_sec * 1000000000LL + (st).st_mtim.tv_nsec)
-
 typedef struct WDDomain {
 	const char *domain_name;
 	WMPropList *dictionary;
 	const char *path;
-	long long timestamp;	/* MTIME() of the file */
+	long long timestamp;	/* When the file was changed, in nanoseconds: two changes may be in the same second */
 } WDDomain;
 
-WDDomain * wDefaultsInitDomain(const char *domain, Bool requireDictionary);
-
-void wDefaultsMergeGlobalMenus(WDDomain *menuDomain);
-
-void wReadDefaults(WScreen *scr, WMPropList *new_dict);
-void wReadKeybindings(WScreen *scr, WMPropList *dict);
-void wDefaultUpdateIcons(WScreen *scr);
-void wReadStaticDefaults(WMPropList *dict);
-void wDefaultsCheckDomains(void *arg);
-void wSaveDefaults(WScreen *scr);
 void wDefaultFillAttributes(const char *instance, const char *class,
                             WWindowAttributes *attr, WWindowAttributes *mask,
                             Bool useGlobalDefault);
@@ -59,5 +46,4 @@ void wDefaultChangeIcon(const char *instance, const char* class, const char *fil
 RImage *get_rimage_from_file(WScreen *scr, const char *file_name, int max_size);
 
 void wDefaultPurgeInfo(const char *instance, const char *class);
-void wKeyTreeRebuild(WScreen *scr);	/* Rebuild the key-chain trie from the current key bindings */
 #endif /* WMDEFAULTS_H_ */

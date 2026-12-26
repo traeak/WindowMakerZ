@@ -41,6 +41,8 @@ const std = @import("std");
 const common = @import("common.zig");
 const hide = @import("hide.zig");
 const labels = @import("shortcuts.zig");
+const settingshortcuts = @import("settingshortcuts.zig");
+const modified = @import("defaults.zig").modified;
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -165,7 +167,7 @@ fn removeShortcuts(menu: [*c]c.WMenu) callconv(.c) void {
     const screen = menu.*.menu.*.screen_ptr;
     screen.*.flags.root_menu_changed_shortcuts = true;
     // It still knows the entries of this menu
-    c.wKeyTreeRebuild(screen);
+    settingshortcuts.rebuildTree();
 }
 
 // What the entries do
@@ -548,11 +550,6 @@ fn isDirectory(stat: c.struct_stat) bool {
 
 fn isFile(stat: c.struct_stat) bool {
     return stat.st_mode & c.S_IFMT == c.S_IFREG;
-}
-
-/// The same as MTIME() in C.
-fn modified(stat: c.struct_stat) c_longlong {
-    return stat.st_mtim.tv_sec * std.time.ns_per_s + stat.st_mtim.tv_nsec;
 }
 
 /// Without the variables, and in the language of the user if there is such a file.
@@ -939,7 +936,7 @@ fn resetFlags(screen: *c.WScreen) void {
     screen.flags.added_windows_menu = false;
 }
 
-/// The user may have changed WMRootMenu. The caller has to call wKeyTreeRebuild().
+/// The user may have changed WMRootMenu. The caller has to call rebuildTree().
 export fn wRootMenuReparse(screen: *c.WScreen) void {
     if (c.w_global.domain.root_menu.*.dictionary == null) return;
     resetFlags(screen);
@@ -984,7 +981,7 @@ export fn OpenRootMenu(screen: *c.WScreen, x: c_int, y: c_int, keyboard: c_int) 
     }
 
     if (screen.flags.root_menu_changed_shortcuts) {
-        c.wKeyTreeRebuild(screen);
+        settingshortcuts.rebuildTree();
         bindAgain(screen);
     }
 }

@@ -317,23 +317,6 @@ pub fn build(b: *Build) void {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 
-    // The callbacks that load an option have to match the type of the option
-    for ([_][]const []const u8{
-        &.{ "staticOptionList", "getBool=char, getEnum=char, getInt=int" },
-        &.{ "optionList", "getBool=char, getEnum=char, getInt=int, getString=char*", "getPathList=char*, getCoord=WCoord" },
-    }) |list| {
-        const check = b.addSystemCommand(&.{"sh"});
-        check.addFileArg(b.path("script/check-wmaker-loaddef-callbacks.sh"));
-        check.addArg("--source");
-        check.addFileArg(b.path("src/defaults.c"));
-        check.addArgs(&.{ "--structure", list[0], "--field-value-ptr", "4", "--field-callback", "5", "--struct-def" });
-        check.addPrefixedFileArg("wPreferences=", b.path("src/WindowMaker.h"));
-        for (list[1..]) |callbacks| check.addArgs(&.{ "--callback", callbacks });
-        check.addArgs(&.{ "--callback", "getModMask=int" });
-        check.expectExitCode(0);
-        test_step.dependOn(&check.step);
-    }
-
     // Smoke test: drives the window manager as an X client inside Xvfb
     const smoke_c = b.addTranslateC(.{
         .root_source_file = b.path("test/smoke_c.h"),
@@ -515,7 +498,6 @@ const utility_names = blk: {
 };
 
 const wmaker_sources = [_][]const u8{
-    "defaults.c",
     "dock.c",
     "osdep_linux.c",
 };

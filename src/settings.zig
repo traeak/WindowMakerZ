@@ -1,0 +1,523 @@
+//! All settings of the file WindowMaker, with their defaults.
+//! Somebody who adds one should also add it to WindowMaker/Defaults/WindowMaker.json.in.
+
+const std = @import("std");
+const common = @import("common.zig");
+const plist = @import("plist.zig");
+const setting = @import("setting.zig");
+const effects = @import("settingeffects.zig");
+const shortcuts = @import("settingshortcuts.zig");
+const c = common.c;
+const Plist = c.WMPropList;
+const Name = setting.Name;
+const Refresh = setting.Refresh;
+const Setting = setting.Setting;
+const In = setting.In;
+const InThen = setting.InThen;
+const OwnedIn = setting.OwnedIn;
+const choice = setting.choice;
+const make = setting.make;
+
+fn flag(comptime key: [:0]const u8, comptime default: [:0]const u8, comptime field: []const u8) Setting {
+    return make(key, default, setting.flag, In(field).use);
+}
+
+fn number(comptime key: [:0]const u8, comptime default: [:0]const u8, comptime field: []const u8) Setting {
+    return make(key, default, setting.number, In(field).use);
+}
+
+fn shortcut(comptime key: [:0]const u8, comptime default: [:0]const u8, comptime index: usize) Setting {
+    var result = make(key, default, shortcuts.read, struct {
+        fn use(screen: *c.WScreen, value: c.WShortKey) Refresh {
+            return shortcuts.use(screen, index, value);
+        }
+    }.use);
+    result.shortcut = index;
+    return result;
+}
+
+const focus_modes = [_]Name{
+    .{ .name = "Manual", .value = c.WKF_CLICK },
+    .{ .name = "ClickToFocus", .value = c.WKF_CLICK, .is_alias = true },
+    .{ .name = "Sloppy", .value = c.WKF_SLOPPY },
+    .{ .name = "SemiAuto", .value = c.WKF_SLOPPY, .is_alias = true },
+    .{ .name = "Auto", .value = c.WKF_SLOPPY, .is_alias = true },
+};
+
+const titlebars = [_]Name{
+    .{ .name = "new", .value = c.TS_NEW },
+    .{ .name = "old", .value = c.TS_OLD },
+    .{ .name = "next", .value = c.TS_NEXT },
+};
+
+const colormap_modes = [_]Name{
+    .{ .name = "Manual", .value = c.WCM_CLICK },
+    .{ .name = "ClickToFocus", .value = c.WCM_CLICK, .is_alias = true },
+    .{ .name = "Auto", .value = c.WCM_POINTER },
+    .{ .name = "FocusFollowMouse", .value = c.WCM_POINTER, .is_alias = true },
+};
+
+const placements = [_]Name{
+    .{ .name = "Auto", .value = c.WPM_AUTO },
+    .{ .name = "Smart", .value = c.WPM_SMART },
+    .{ .name = "Cascade", .value = c.WPM_CASCADE },
+    .{ .name = "Random", .value = c.WPM_RANDOM },
+    .{ .name = "Manual", .value = c.WPM_MANUAL },
+    .{ .name = "Center", .value = c.WPM_CENTER },
+};
+
+const geometry_displays = [_]Name{
+    .{ .name = "None", .value = c.WDIS_NONE },
+    .{ .name = "Center", .value = c.WDIS_CENTER },
+    .{ .name = "Corner", .value = c.WDIS_TOPLEFT },
+    .{ .name = "Floating", .value = c.WDIS_FRAME_CENTER },
+    .{ .name = "Line", .value = c.WDIS_NEW },
+};
+
+const speeds = [_]Name{
+    .{ .name = "UltraFast", .value = c.SPEED_ULTRAFAST },
+    .{ .name = "Fast", .value = c.SPEED_FAST },
+    .{ .name = "Medium", .value = c.SPEED_MEDIUM },
+    .{ .name = "Slow", .value = c.SPEED_SLOW },
+    .{ .name = "UltraSlow", .value = c.SPEED_ULTRASLOW },
+};
+
+const button_actions = [_]Name{
+    .{ .name = "None", .value = c.WA_NONE },
+    .{ .name = "SelectWindows", .value = c.WA_SELECT_WINDOWS },
+    .{ .name = "OpenApplicationsMenu", .value = c.WA_OPEN_APPMENU },
+    .{ .name = "OpenWindowListMenu", .value = c.WA_OPEN_WINLISTMENU },
+    .{ .name = "MoveToPrevWorkspace", .value = c.WA_MOVE_PREVWORKSPACE },
+    .{ .name = "MoveToNextWorkspace", .value = c.WA_MOVE_NEXTWORKSPACE },
+    .{ .name = "MoveToPrevWindow", .value = c.WA_MOVE_PREVWINDOW },
+    .{ .name = "MoveToNextWindow", .value = c.WA_MOVE_NEXTWINDOW },
+};
+
+const wheel_actions = [_]Name{
+    .{ .name = "None", .value = c.WA_NONE },
+    .{ .name = "SwitchWorkspaces", .value = c.WA_SWITCH_WORKSPACES },
+    .{ .name = "SwitchWindows", .value = c.WA_SWITCH_WINDOWS },
+};
+
+const iconifications = [_]Name{
+    .{ .name = "Zoom", .value = c.WIS_ZOOM },
+    .{ .name = "Twist", .value = c.WIS_TWIST },
+    .{ .name = "Flip", .value = c.WIS_FLIP },
+    .{ .name = "None", .value = c.WIS_NONE },
+    .{ .name = "random", .value = c.WIS_RANDOM },
+};
+
+const justifications = [_]Name{
+    .{ .name = "Left", .value = c.WTJ_LEFT },
+    .{ .name = "Center", .value = c.WTJ_CENTER },
+    .{ .name = "Right", .value = c.WTJ_RIGHT },
+};
+
+const icon_positions = [_]Name{
+    .{ .name = "blv", .value = c.IY_BOTTOM | c.IY_LEFT | c.IY_VERT },
+    .{ .name = "blh", .value = c.IY_BOTTOM | c.IY_LEFT | c.IY_HORIZ },
+    .{ .name = "brv", .value = c.IY_BOTTOM | c.IY_RIGHT | c.IY_VERT },
+    .{ .name = "brh", .value = c.IY_BOTTOM | c.IY_RIGHT | c.IY_HORIZ },
+    .{ .name = "tlv", .value = c.IY_TOP | c.IY_LEFT | c.IY_VERT },
+    .{ .name = "tlh", .value = c.IY_TOP | c.IY_LEFT | c.IY_HORIZ },
+    .{ .name = "trv", .value = c.IY_TOP | c.IY_RIGHT | c.IY_VERT },
+    .{ .name = "trh", .value = c.IY_TOP | c.IY_RIGHT | c.IY_HORIZ },
+};
+
+const menu_styles = [_]Name{
+    .{ .name = "normal", .value = c.MS_NORMAL },
+    .{ .name = "singletexture", .value = c.MS_SINGLE_TEXTURE },
+    .{ .name = "flat", .value = c.MS_FLAT },
+};
+
+const display_positions = [_]Name{
+    .{ .name = "none", .value = c.WD_NONE },
+    .{ .name = "center", .value = c.WD_CENTER },
+    .{ .name = "top", .value = c.WD_TOP },
+    .{ .name = "bottom", .value = c.WD_BOTTOM },
+    .{ .name = "topleft", .value = c.WD_TOPLEFT },
+    .{ .name = "topright", .value = c.WD_TOPRIGHT },
+    .{ .name = "bottomleft", .value = c.WD_BOTTOMLEFT },
+    .{ .name = "bottomright", .value = c.WD_BOTTOMRIGHT },
+};
+
+const borders = [_]Name{
+    .{ .name = "None", .value = c.WB_NONE },
+    .{ .name = "LeftRight", .value = c.WB_LEFTRIGHT },
+    .{ .name = "TopBottom", .value = c.WB_TOPBOTTOM },
+    .{ .name = "AllDirections", .value = c.WB_ALLDIRS },
+};
+
+const maximized_drags = [_]Name{
+    .{ .name = "Move", .value = c.DRAGMAX_MOVE },
+    .{ .name = "RestoreGeometry", .value = c.DRAGMAX_RESTORE },
+    .{ .name = "Unmaximize", .value = c.DRAGMAX_UNMAXIMIZE },
+    .{ .name = "NoMove", .value = c.DRAGMAX_NOMOVE },
+};
+
+/// These have no effect before the window manager starts again. There is no screen yet when they are read.
+const lasting = [_]Setting{
+    flag("DisableDithering", "NO", "no_dithering"),
+    number("IconSize", "64", "icon_size"),
+    make("ModifierKey", "Mod1", setting.modifier, In("modifier_mask").use),
+    choice("FocusMode", "manual", &focus_modes, In("focus_mode").use),
+    choice("NewStyle", "new", &titlebars, In("new_style").use),
+    make("DisableDock", "NO", setting.flag, effects.setNoDock),
+    make("DisableClip", "NO", setting.flag, effects.setNoClip),
+    make("DisableDrawers", "NO", setting.flag, effects.setNoDrawers),
+    make("ClipMergedInDock", "NO", setting.flag, effects.setClipInDock),
+    flag("DisableMiniwindows", "NO", "disable_miniwindows"),
+    flag("EnableWorkspacePager", "NO", "enable_workspace_pager"),
+    number("SwitchPanelIconSize", "64", "switch_panel_icon_size"),
+};
+
+/// The order is that in which they get their values.
+const changeable = [_]Setting{
+    // dynamic options
+    choice("IconPosition", "blh", &icon_positions, InThen("icon_yard", effects.arrangeIcons).use),
+    choice("IconificationStyle", "Zoom", &iconifications, In("iconification_style").use),
+    flag("EnforceIconMargin", "NO", "enforce_icon_margin"),
+    flag("DisableWSMouseActions", "NO", "disable_root_mouse"),
+    choice("MouseLeftButtonAction", "SelectWindows", &button_actions, In("mouse_button1").use),
+    choice("MouseMiddleButtonAction", "OpenWindowListMenu", &button_actions, In("mouse_button2").use),
+    choice("MouseRightButtonAction", "OpenApplicationsMenu", &button_actions, In("mouse_button3").use),
+    choice("MouseBackwardButtonAction", "None", &button_actions, In("mouse_button8").use),
+    choice("MouseForwardButtonAction", "None", &button_actions, In("mouse_button9").use),
+    choice("MouseWheelAction", "None", &wheel_actions, In("mouse_wheel_scroll").use),
+    choice("MouseWheelTiltAction", "None", &wheel_actions, In("mouse_wheel_tilt").use),
+    make("PixmapPath", c.DEF_PIXMAP_PATHS, setting.paths, OwnedIn("pixmap_path").use),
+    make("IconPath", c.DEF_ICON_PATHS, setting.paths, OwnedIn("icon_path").use),
+    choice("ColormapMode", "auto", &colormap_modes, In("colormap_mode").use),
+    flag("AutoFocus", "YES", "auto_focus"),
+    number("RaiseDelay", "0", "raise_delay"),
+    flag("CirculateRaise", "NO", "circ_raise"),
+    flag("Superfluous", "YES", "superfluous"),
+    flag("AdvanceToNewWorkspace", "NO", "ws_advance"),
+    flag("CycleWorkspaces", "NO", "ws_cycle"),
+    choice("WorkspaceNameDisplayPosition", "center", &display_positions, In("workspace_name_display_position").use),
+    choice("WorkspaceBorder", "None", &borders, InThen("workspace_border_position", effects.updateArea).use),
+    make("WorkspaceBorderSize", "0", setting.number, InThen("workspace_border_size", effects.updateArea).use),
+    make("StickyIcons", "NO", setting.flag, InThen("sticky_icons", effects.showStickyIcons).use),
+    flag("SaveSessionOnExit", "NO", "save_session_on_exit"),
+    flag("WrapMenus", "NO", "wrap_menus"),
+    flag("ScrollableMenus", "YES", "scrollable_menus"),
+    choice("MenuScrollSpeed", "fast", &speeds, In("menu_scroll_speed").use),
+    choice("IconSlideSpeed", "fast", &speeds, In("icon_slide_speed").use),
+    choice("ShadeSpeed", "fast", &speeds, In("shade_speed").use),
+    flag("BounceAppIconsWhenUrgent", "YES", "bounce_appicons_when_urgent"),
+    flag("RaiseAppIconsWhenBouncing", "NO", "raise_appicons_when_bouncing"),
+    flag("DoNotMakeAppIconsBounce", "NO", "do_not_make_appicons_bounce"),
+    make("DoubleClickTime", "250", setting.number, effects.setDoubleClickTime),
+    number("ClipAutoraiseDelay", "600", "clip_auto_raise_delay"),
+    number("ClipAutolowerDelay", "1000", "clip_auto_lower_delay"),
+    number("ClipAutoexpandDelay", "600", "clip_auto_expand_delay"),
+    number("ClipAutocollapseDelay", "1000", "clip_auto_collapse_delay"),
+    make("WrapAppiconsInDock", "YES", setting.flag, effects.setWrapInDock),
+    flag("AlignSubmenus", "NO", "align_menus"),
+    flag("ViKeyMenus", "NO", "vi_key_menus"),
+    flag("OpenTransientOnOwnerWorkspace", "NO", "open_transients_with_parent"),
+    choice("WindowPlacement", "auto", &placements, In("window_placement").use),
+    flag("IgnoreFocusClick", "NO", "ignore_focus_click"),
+    flag("UseSaveUnders", "NO", "use_saveunders"),
+    flag("OpaqueMove", "YES", "opaque_move"),
+    flag("OpaqueResize", "NO", "opaque_resize"),
+    flag("OpaqueMoveResizeKeyboard", "NO", "opaque_move_resize_keyboard"),
+    flag("DisableAnimations", "NO", "no_animations"),
+    flag("DontLinkWorkspaces", "YES", "no_autowrap"),
+    flag("WindowSnapping", "NO", "window_snapping"),
+    number("SnapEdgeDetect", "1", "snap_edge_detect"),
+    number("SnapCornerDetect", "10", "snap_corner_detect"),
+    flag("SnapToTopMaximizesFullscreen", "NO", "snap_to_top_maximizes_fullscreen"),
+    choice("DragMaximizedWindow", "Move", &maximized_drags, In("drag_maximized_window").use),
+    flag("MoveHalfMaximizedWindowsBetweenScreens", "NO", "move_half_max_between_heads"),
+    flag("AlternativeHalfMaximized", "NO", "alt_half_maximize"),
+    flag("PointerWithHalfMaxWindows", "NO", "pointer_with_half_max_windows"),
+    flag("HighlightActiveApp", "YES", "highlight_active_app"),
+    flag("AutoArrangeIcons", "NO", "auto_arrange_icons"),
+    make("NoWindowOverDock", "NO", setting.flag, InThen("no_window_over_dock", effects.updateArea).use),
+    make("NoWindowOverIcons", "NO", setting.flag, InThen("no_window_over_icons", effects.updateArea).use),
+    make("WindowPlaceOrigin", "(64, 0)", setting.coordinates, In("window_place_origin").use),
+    choice("ResizeDisplay", "center", &geometry_displays, In("size_display").use),
+    choice("MoveDisplay", "floating", &geometry_displays, In("move_display").use),
+    flag("DontConfirmKill", "NO", "dont_confirm_kill"),
+    flag("WindowTitleBalloons", "YES", "window_balloon"),
+    flag("MiniwindowTitleBalloons", "NO", "miniwin_title_balloon"),
+    flag("MiniwindowPreviewBalloons", "NO", "miniwin_preview_balloon"),
+    flag("AppIconBalloons", "NO", "appicon_balloon"),
+    flag("HelpBalloons", "NO", "help_balloon"),
+    number("EdgeResistance", "30", "edge_resistance"),
+    number("ResizeIncrement", "0", "resize_increment"),
+    flag("Attraction", "NO", "attract"),
+    flag("DisableBlinking", "NO", "dont_blink"),
+    flag("SingleClickLaunch", "NO", "single_click"),
+    flag("StrictWindozeCycle", "YES", "strict_windoze_cycle"),
+    flag("SwitchPanelOnlyOpen", "NO", "panel_only_open"),
+    number("MiniPreviewSize", "128", "minipreview_size"),
+    flag("IgnoreGtkHints", "NO", "ignore_gtk_decoration_hints"),
+    make("KeepDockOnPrimaryHead", "NO", setting.flag, InThen("keep_dock_on_primary_head", effects.moveDock).use),
+} ++ (if (@hasDecl(c, "USE_RANDR")) [_]Setting{
+    flag("HotplugMonitor", "NO", "hotplug_monitor"),
+} else [_]Setting{}) ++ [_]Setting{
+    flag("HotCorners", "NO", "hot_corners"),
+    number("HotCornerDelay", "250", "hot_corner_delay"),
+    number("HotCornerEdge", "2", "hot_corner_edge"),
+    make("HotCornerActions", "(\"None\", \"None\", \"None\", \"None\")", setting.anything, effects.Texts("HotCornerActions", "hot_corner_actions", "Value for option \"%s\" must be an array of 4 strings", .none_is_empty).use),
+    flag("WindowListAppIcons", "NO", "window_list_app_icons"),
+    flag("MouseWheelFocus", "NO", "mouse_wheel_focus"),
+    number("KeychainTimeoutDelay", "500", "keychain_timeout_delay"),
+    make("ScreenshotFilenameTemplate", c.DEF_SCREENSHOT_FILENAME_TEMPLATE, setting.text, OwnedIn("screenshot_filename_template").use),
+    // style options
+    choice("MenuStyle", "normal", &menu_styles, InThen("menu_style", effects.refreshMenus).use),
+    make("WidgetColor", "(solid, gray)", setting.solid, effects.setWidgetColor),
+    // Used when the backgrounds are set
+    flag("SmoothWorkspaceBack", "NO", "smooth_workspace_back"),
+    make("WorkspaceSpecificBack", "()", setting.backgrounds, effects.setWorkspaceBacks),
+    // WorkspaceBack must come after WorkspaceSpecificBack or WorkspaceBack won't know WorkspaceSpecificBack was also specified and 2 copies of wmsetbg will be launched
+    make("WorkspaceBack", "(solid, \"rgb:50/50/75\")", setting.background, effects.setWorkspaceBack),
+    make("IconBack", "(dgradient, \"rgb:a6/a6/b6\", \"rgb:51/55/61\")", setting.texture, effects.setIconBack),
+    choice("TitleJustify", "center", &justifications, InThen("title_justification", effects.refreshTitleColors).use),
+    make("WindowTitleFont", c.DEF_TITLE_FONT, setting.font, effects.Font("title_font", .{ .window_font = true }).use),
+    make("WindowTitleExtendSpace", c.DEF_WINDOW_TITLE_EXTEND_SPACE, setting.number, effects.Space("window_title_clearance").use),
+    make("WindowTitleMinHeight", "0", setting.number, effects.Space("window_title_min_height").use),
+    make("WindowTitleMaxHeight", std.fmt.comptimePrint("{d}", .{std.math.maxInt(c_int)}), setting.number, effects.Space("window_title_max_height").use),
+    make("MenuTitleExtendSpace", c.DEF_MENU_TITLE_EXTEND_SPACE, setting.number, effects.Space("menu_title_clearance").use),
+    make("MenuTitleMinHeight", "0", setting.number, effects.Space("menu_title_min_height").use),
+    make("MenuTitleMaxHeight", std.fmt.comptimePrint("{d}", .{std.math.maxInt(c_int)}), setting.number, effects.Space("menu_title_max_height").use),
+    make("MenuTextExtendSpace", c.DEF_MENU_TEXT_EXTEND_SPACE, setting.number, effects.Space("menu_text_clearance").use),
+    make("MenuTitleFont", c.DEF_MENU_TITLE_FONT, setting.font, effects.Font("menu_title_font", .{ .menu_title_font = true }).use),
+    make("MenuTextFont", c.DEF_MENU_ENTRY_FONT, setting.font, effects.Font("menu_entry_font", .{ .menu_font = true }).use),
+    make("IconTitleFont", c.DEF_ICON_TITLE_FONT, setting.font, effects.Font("icon_title_font", .{ .icon_font = true }).use),
+    make("ClipTitleFont", c.DEF_CLIP_TITLE_FONT, setting.font, effects.Font("clip_title_font", .{ .icon_font = true }).use),
+    flag("ShowClipTitle", "YES", "show_clip_title"),
+    make("LargeDisplayFont", c.DEF_WORKSPACE_NAME_FONT, setting.font, effects.Font("workspace_name_font", .{}).use),
+    make("HighlightColor", "white", setting.color, effects.Color("select_color", .{ .menu_color = true }).use),
+    make("HighlightTextColor", "black", setting.color, effects.Color("select_text_color", .{ .menu_color = true }).use),
+    make("ClipTitleColor", "black", setting.color, effects.ColorAt("clip_title_color", c.CLIP_NORMAL, .{ .icon_title_color = true }).use),
+    make("CClipTitleColor", "\"rgb:61/61/61\"", setting.color, effects.ColorAt("clip_title_color", c.CLIP_COLLAPSED, .{ .icon_title_color = true }).use),
+    make("FTitleColor", "white", setting.color, effects.ColorAt("window_title_color", c.WS_FOCUSED, .{ .window_title_color = true }).use),
+    make("PTitleColor", "white", setting.color, effects.ColorAt("window_title_color", c.WS_PFOCUSED, .{ .window_title_color = true }).use),
+    make("UTitleColor", "black", setting.color, effects.ColorAt("window_title_color", c.WS_UNFOCUSED, .{ .window_title_color = true }).use),
+    make("FTitleBack", "(solid, black)", setting.texture, effects.TextureAt("window_title_texture", c.WS_FOCUSED, .{ .window_textures = true }).use),
+    make("PTitleBack", "(solid, gray40)", setting.texture, effects.TextureAt("window_title_texture", c.WS_PFOCUSED, .{ .window_textures = true }).use),
+    make("UTitleBack", "(solid, \"rgb:aa/aa/aa\")", setting.texture, effects.TextureAt("window_title_texture", c.WS_UNFOCUSED, .{ .window_textures = true }).use),
+    make("ResizebarBack", "(solid, \"rgb:aa/aa/aa\")", setting.texture, effects.TextureAt("resizebar_texture", 0, .{ .window_textures = true }).use),
+    make("MenuTitleColor", "white", setting.color, effects.ColorAt("menu_title_color", 0, .{ .menu_title_color = true }).use),
+    make("MenuTextColor", "black", setting.color, effects.setMenuTextColor),
+    make("MenuDisabledColor", "gray50", setting.color, effects.setMenuDisabledColor),
+    make("MenuTitleBack", "(solid, black)", setting.texture, effects.TextureAt("menu_title_texture", 0, .{ .menu_title_texture = true }).use),
+    make("MenuTextBack", "(solid, \"rgb:aa/aa/aa\")", setting.texture, effects.setMenuTextBack),
+    make("IconTitleColor", "white", setting.color, effects.Color("icon_title_color", .{ .icon_title_color = true }).use),
+    make("IconTitleBack", "black", setting.color, effects.setIconTitleBack),
+    make("SwitchPanelImages", "(swtile.png, swback.png, 30, 40)", setting.anything, effects.SwitchPanelImages("SwitchPanelImages").use),
+    make("ModifierKeyLabels", "(\"Shift+\", \"Control+\", \"Mod1+\", \"Mod2+\", \"Mod3+\", \"Mod4+\", \"Mod5+\")", setting.anything, effects.Texts("ModifierKeyLabels", "modifier_labels", "Value for option \"%s\" must be an array of 7 strings", .nothing).use),
+    make("ModifierKeyShortLabels", "(\"Sh+\", \"^\", \"M1+\", \"M2+\", \"M3+\", \"M4+\", \"M5+\", \"M+\", \"A+\")", setting.anything, effects.Texts("ModifierKeyShortLabels", "modifier_short_labels", "Value for option \"%s\" must be an array of 9 strings", .must_not_be_empty).use),
+    make("FrameBorderWidth", "1", setting.number, effects.setBorderWidth),
+    make("FrameBorderColor", "black", setting.color, effects.Color("frame_border_color", effects.border).use),
+    make("FrameFocusedBorderColor", "black", setting.color, effects.Color("frame_focused_border_color", effects.border).use),
+    make("FrameSelectedBorderColor", "white", setting.color, effects.Color("frame_selected_border_color", effects.border).use),
+    make("WorkspaceMapBack", "(solid, black)", setting.texture, effects.setWorkspaceMapBack),
+    // keybindings
+    shortcut("RootMenuKey", "F12", c.WKBD_ROOTMENU),
+    shortcut("WindowListKey", "F11", c.WKBD_WINDOWLIST),
+    shortcut("WindowMenuKey", "Control+Escape", c.WKBD_WINDOWMENU),
+    shortcut("KeychainCancelKey", "None", c.WKBD_KEYCHAIN_CANCEL),
+    shortcut("DockRaiseLowerKey", "None", c.WKBD_DOCKRAISELOWER),
+    shortcut("ClipRaiseLowerKey", "None", c.WKBD_CLIPRAISELOWER),
+    shortcut("MiniaturizeKey", "Mod1+M", c.WKBD_MINIATURIZE),
+    shortcut("MinimizeAllKey", "None", c.WKBD_MINIMIZEALL),
+    shortcut("HideKey", "Mod1+H", c.WKBD_HIDE),
+    shortcut("HideOthersKey", "None", c.WKBD_HIDE_OTHERS),
+    shortcut("MoveResizeKey", "None", c.WKBD_MOVERESIZE),
+    shortcut("CloseKey", "None", c.WKBD_CLOSE),
+    shortcut("MaximizeKey", "None", c.WKBD_MAXIMIZE),
+    shortcut("VMaximizeKey", "None", c.WKBD_VMAXIMIZE),
+    shortcut("HMaximizeKey", "None", c.WKBD_HMAXIMIZE),
+    shortcut("LHMaximizeKey", "None", c.WKBD_LHMAXIMIZE),
+    shortcut("RHMaximizeKey", "None", c.WKBD_RHMAXIMIZE),
+    shortcut("THMaximizeKey", "None", c.WKBD_THMAXIMIZE),
+    shortcut("BHMaximizeKey", "None", c.WKBD_BHMAXIMIZE),
+    shortcut("TLCMaximizeKey", "None", c.WKBD_LTCMAXIMIZE),
+    shortcut("TRCMaximizeKey", "None", c.WKBD_RTCMAXIMIZE),
+    shortcut("BLCMaximizeKey", "None", c.WKBD_LBCMAXIMIZE),
+    shortcut("BRCMaximizeKey", "None", c.WKBD_RBCMAXIMIZE),
+    shortcut("MaximusKey", "None", c.WKBD_MAXIMUS),
+    shortcut("CenterKey", "None", c.WKBD_CENTRAL),
+    shortcut("KeepOnTopKey", "None", c.WKBD_KEEP_ON_TOP),
+    shortcut("KeepAtBottomKey", "None", c.WKBD_KEEP_AT_BOTTOM),
+    shortcut("OmnipresentKey", "None", c.WKBD_OMNIPRESENT),
+    shortcut("RaiseKey", "Mod1+Up", c.WKBD_RAISE),
+    shortcut("LowerKey", "Mod1+Down", c.WKBD_LOWER),
+    shortcut("RaiseLowerKey", "None", c.WKBD_RAISELOWER),
+    shortcut("ShadeKey", "None", c.WKBD_SHADE),
+    shortcut("SelectKey", "None", c.WKBD_SELECT),
+    shortcut("WorkspaceMapKey", "None", c.WKBD_WORKSPACEMAP),
+    shortcut("FocusNextKey", "Mod1+Tab", c.WKBD_FOCUSNEXT),
+    shortcut("FocusPrevKey", "Mod1+Shift+Tab", c.WKBD_FOCUSPREV),
+    // Directional window focus
+    shortcut("FocusWindowLeftKey", "None", c.WKBD_FOCUSLEFT),
+    shortcut("FocusWindowRightKey", "None", c.WKBD_FOCUSRIGHT),
+    shortcut("FocusWindowUpKey", "None", c.WKBD_FOCUSUP),
+    shortcut("FocusWindowDownKey", "None", c.WKBD_FOCUSDOWN),
+    shortcut("GroupNextKey", "None", c.WKBD_GROUPNEXT),
+    shortcut("GroupPrevKey", "None", c.WKBD_GROUPPREV),
+    shortcut("NextWorkspaceKey", "Mod1+Control+Right", c.WKBD_NEXTWORKSPACE),
+    shortcut("PrevWorkspaceKey", "Mod1+Control+Left", c.WKBD_PREVWORKSPACE),
+    shortcut("LastWorkspaceKey", "None", c.WKBD_LASTWORKSPACE),
+    shortcut("NextWorkspaceLayerKey", "None", c.WKBD_NEXTWSLAYER),
+    shortcut("PrevWorkspaceLayerKey", "None", c.WKBD_PREVWSLAYER),
+    shortcut("Workspace1Key", "Mod1+1", c.WKBD_WORKSPACE1),
+    shortcut("Workspace2Key", "Mod1+2", c.WKBD_WORKSPACE2),
+    shortcut("Workspace3Key", "Mod1+3", c.WKBD_WORKSPACE3),
+    shortcut("Workspace4Key", "Mod1+4", c.WKBD_WORKSPACE4),
+    shortcut("Workspace5Key", "Mod1+5", c.WKBD_WORKSPACE5),
+    shortcut("Workspace6Key", "Mod1+6", c.WKBD_WORKSPACE6),
+    shortcut("Workspace7Key", "Mod1+7", c.WKBD_WORKSPACE7),
+    shortcut("Workspace8Key", "Mod1+8", c.WKBD_WORKSPACE8),
+    shortcut("Workspace9Key", "Mod1+9", c.WKBD_WORKSPACE9),
+    shortcut("Workspace10Key", "Mod1+0", c.WKBD_WORKSPACE10),
+    shortcut("MoveToWorkspace1Key", "None", c.WKBD_MOVE_WORKSPACE1),
+    shortcut("MoveToWorkspace2Key", "None", c.WKBD_MOVE_WORKSPACE2),
+    shortcut("MoveToWorkspace3Key", "None", c.WKBD_MOVE_WORKSPACE3),
+    shortcut("MoveToWorkspace4Key", "None", c.WKBD_MOVE_WORKSPACE4),
+    shortcut("MoveToWorkspace5Key", "None", c.WKBD_MOVE_WORKSPACE5),
+    shortcut("MoveToWorkspace6Key", "None", c.WKBD_MOVE_WORKSPACE6),
+    shortcut("MoveToWorkspace7Key", "None", c.WKBD_MOVE_WORKSPACE7),
+    shortcut("MoveToWorkspace8Key", "None", c.WKBD_MOVE_WORKSPACE8),
+    shortcut("MoveToWorkspace9Key", "None", c.WKBD_MOVE_WORKSPACE9),
+    shortcut("MoveToWorkspace10Key", "None", c.WKBD_MOVE_WORKSPACE10),
+    shortcut("MoveToNextWorkspaceKey", "None", c.WKBD_MOVE_NEXTWORKSPACE),
+    shortcut("MoveToPrevWorkspaceKey", "None", c.WKBD_MOVE_PREVWORKSPACE),
+    shortcut("MoveToLastWorkspaceKey", "None", c.WKBD_MOVE_LASTWORKSPACE),
+    shortcut("MoveToNextWorkspaceLayerKey", "None", c.WKBD_MOVE_NEXTWSLAYER),
+    shortcut("MoveToPrevWorkspaceLayerKey", "None", c.WKBD_MOVE_PREVWSLAYER),
+    shortcut("WindowShortcut1Key", "None", c.WKBD_WINDOW1),
+    shortcut("WindowShortcut2Key", "None", c.WKBD_WINDOW2),
+    shortcut("WindowShortcut3Key", "None", c.WKBD_WINDOW3),
+    shortcut("WindowShortcut4Key", "None", c.WKBD_WINDOW4),
+    shortcut("WindowShortcut5Key", "None", c.WKBD_WINDOW5),
+    shortcut("WindowShortcut6Key", "None", c.WKBD_WINDOW6),
+    shortcut("WindowShortcut7Key", "None", c.WKBD_WINDOW7),
+    shortcut("WindowShortcut8Key", "None", c.WKBD_WINDOW8),
+    shortcut("WindowShortcut9Key", "None", c.WKBD_WINDOW9),
+    shortcut("WindowShortcut10Key", "None", c.WKBD_WINDOW10),
+    shortcut("MoveTo12to6Head", "None", c.WKBD_MOVE_12_TO_6_HEAD),
+    shortcut("MoveTo6to12Head", "None", c.WKBD_MOVE_6_TO_12_HEAD),
+    shortcut("WindowRelaunchKey", "None", c.WKBD_RELAUNCH),
+    shortcut("ScreenSwitchKey", "None", c.WKBD_SWITCH_SCREEN),
+    shortcut("RunKey", "None", c.WKBD_RUN),
+    shortcut("ExitKey", "None", c.WKBD_EXIT),
+    shortcut("ScreenCaptureKey", "None", c.WKBD_PRINTS),
+    shortcut("WindowCaptureKey", "None", c.WKBD_PRINTW),
+    shortcut("PartialCaptureKey", "None", c.WKBD_PRINTP),
+    // Vim-like Window Marking
+    shortcut("MarkSetKey", "None", c.WKBD_MARK_SET),
+    shortcut("MarkUnsetKey", "None", c.WKBD_MARK_UNSET),
+    shortcut("MarkBringKey", "None", c.WKBD_MARK_BRING),
+    shortcut("MarkJumpKey", "None", c.WKBD_MARK_JUMP),
+    shortcut("MarkSwapKey", "None", c.WKBD_MARK_SWAP),
+} ++ (if (@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) [_]Setting{
+    shortcut("ToggleKbdModeKey", "None", c.WKBD_TOGGLE),
+    flag("KbdModeLock", "NO", "modelock"),
+} else [_]Setting{}) ++ [_]Setting{
+    make("NormalCursor", "(builtin, left_ptr)", setting.cursor, effects.Cursor(c.WCUR_ROOT).use),
+    make("ArrowCursor", "(builtin, top_left_arrow)", setting.cursor, effects.Cursor(c.WCUR_ARROW).use),
+    make("MoveCursor", "(builtin, fleur)", setting.cursor, effects.Cursor(c.WCUR_MOVE).use),
+    make("ResizeCursor", "(builtin, sizing)", setting.cursor, effects.Cursor(c.WCUR_RESIZE).use),
+    make("TopLeftResizeCursor", "(builtin, top_left_corner)", setting.cursor, effects.Cursor(c.WCUR_TOPLEFTRESIZE).use),
+    make("TopRightResizeCursor", "(builtin, top_right_corner)", setting.cursor, effects.Cursor(c.WCUR_TOPRIGHTRESIZE).use),
+    make("BottomLeftResizeCursor", "(builtin, bottom_left_corner)", setting.cursor, effects.Cursor(c.WCUR_BOTTOMLEFTRESIZE).use),
+    make("BottomRightResizeCursor", "(builtin, bottom_right_corner)", setting.cursor, effects.Cursor(c.WCUR_BOTTOMRIGHTRESIZE).use),
+    make("VerticalResizeCursor", "(builtin, sb_v_double_arrow)", setting.cursor, effects.Cursor(c.WCUR_VERTICALRESIZE).use),
+    make("HorizontalResizeCursor", "(builtin, sb_h_double_arrow)", setting.cursor, effects.Cursor(c.WCUR_HORIZONRESIZE).use),
+    make("WaitCursor", "(builtin, watch)", setting.cursor, effects.Cursor(c.WCUR_WAIT).use),
+    make("QuestionCursor", "(builtin, question_arrow)", setting.cursor, effects.Cursor(c.WCUR_QUESTION).use),
+    make("TextCursor", "(builtin, xterm)", setting.cursor, effects.Cursor(c.WCUR_TEXT).use),
+    make("SelectCursor", "(builtin, cross)", setting.cursor, effects.Cursor(c.WCUR_SELECT).use),
+    make("CaptureCursor", "(builtin, crosshair)", setting.cursor, effects.Cursor(c.WCUR_CAPTURE).use),
+    number("DialogHistoryLines", "500", "history_lines"),
+    flag("CycleActiveHeadOnly", "NO", "cycle_active_head_only"),
+    flag("CycleAllWorkspaces", "NO", "cycle_all_workspaces"),
+    flag("CycleIgnoreMinimized", "NO", "cycle_ignore_minimized"),
+    flag("DbClickFullScreen", "NO", "double_click_fullscreen"),
+    flag("CloseRootMenuByLeftOrRightMouseClick", "NO", "close_rootmenu_left_right_click"),
+};
+
+var lasting_defaults: [lasting.len]*Plist = undefined;
+var changeable_defaults: [changeable.len]*Plist = undefined;
+
+/// Has to be called before the others.
+pub fn prepare() void {
+    for (&lasting, &lasting_defaults) |*one, *default| default.* = c.WMCreatePropListFromDescription(one.default.ptr).?;
+    for (&changeable, &changeable_defaults) |*one, *default| default.* = c.WMCreatePropListFromDescription(one.default.ptr).?;
+}
+
+pub fn readLasting(maybe: ?*Plist) void {
+    for (&lasting, lasting_defaults) |*one, default| {
+        _ = one.apply(.{ .screen = null, .setting = one, .default = default }, valueOf(maybe, one) orelse default);
+    }
+}
+
+fn valueOf(maybe: ?*Plist, one: *const Setting) ?*Plist {
+    return plist.get(maybe orelse return null, one.key);
+}
+
+/// Looks at what is not the same as in `old`, and puts the defaults of what is missing into the new dictionary.
+pub fn read(screen: *c.WScreen, maybe: ?*Plist, old: ?*Plist) void {
+    var refresh: Refresh = .{};
+    // wmsetbg has to know the usual background if it only starts now
+    var needs_background = false;
+    for (&changeable, changeable_defaults) |*one, default| {
+        const old_value = valueOf(old, one);
+        const value = valueOf(maybe, one) orelse value: {
+            // What has disappeared stays as it is
+            if (old_value != null) continue;
+            if (maybe) |dictionary| plist.put(dictionary, one.key, c.WMRetainPropList(default));
+            break :value default;
+        };
+        const has_helper = screen.flags.backimage_helper_launched;
+        if (old_value != null and c.WMIsPropListEqualTo(value, old_value) != 0) {
+            if (!needs_background or !has_helper or !std.mem.eql(u8, one.key, "WorkspaceBack")) continue;
+        }
+        const change = one.apply(.{ .screen = screen, .setting = one, .default = default }, value) orelse continue;
+        refresh = refresh.with(change);
+        if (!has_helper and std.mem.eql(u8, one.key, "WorkspaceSpecificBack")) needs_background = true;
+    }
+    if (!screen.flags.startup) show(screen, refresh);
+}
+
+fn show(screen: *c.WScreen, refresh: Refresh) void {
+    post(c.WNMenuTitleAppearanceSettingsChanged, refresh.menu_title_texture, refresh.menu_title_font, refresh.menu_title_color);
+    post(c.WNMenuAppearanceSettingsChanged, refresh.menu_texture, refresh.menu_font, refresh.menu_color);
+    post(c.WNWindowAppearanceSettingsChanged, refresh.window_textures, refresh.window_font, refresh.window_title_color);
+    if (refresh.icon_tile) {
+        c.WMPostNotificationName(c.WNIconTileSettingsChanged, null, null);
+    } else post(c.WNIconAppearanceSettingsChanged, refresh.icon_title_color or refresh.icon_title_back, refresh.icon_font, false);
+
+    if (refresh.workspace_menu) {
+        for ([_]?*c.WMenu{ screen.workspace_menu, screen.clip_ws_menu }) |maybe| if (maybe) |menu| c.wWorkspaceMenuUpdate(screen, menu);
+        for ([_]?*c.WMenu{ screen.workspace_submenu, screen.clip_submenu }) |maybe| if (maybe) |menu| {
+            menu.flags.realized = false;
+        };
+    }
+}
+
+fn post(name: [*c]const u8, textures: bool, fonts: bool, colors: bool) void {
+    var changes: usize = 0;
+    if (textures) changes |= c.WTextureSettings;
+    if (fonts) changes |= c.WFontSettings;
+    if (colors) changes |= c.WColorSettings;
+    if (changes != 0) c.WMPostNotificationName(name, null, @ptrFromInt(changes));
+}
+
+/// Only the shortcuts, after the keyboard has changed.
+pub fn readShortcuts(screen: *c.WScreen, maybe: ?*Plist) void {
+    var has_changed = false;
+    for (&changeable, changeable_defaults) |*one, default| {
+        const index = one.shortcut orelse continue;
+        const context: setting.Context = .{ .screen = screen, .setting = one, .default = default };
+        const value = shortcuts.read(context, valueOf(maybe, one) orelse default) orelse continue;
+        if (!shortcuts.isBound(index, value)) has_changed = true;
+        _ = shortcuts.use(screen, index, value);
+    }
+    if (has_changed) shortcuts.rebuildTree();
+}

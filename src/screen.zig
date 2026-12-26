@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const defaults = @import("defaults.zig");
 const ewmh = @import("ewmh.zig");
 const reserved = @import("reserved.zig");
 const freespace = @import("freespace.zig");
@@ -28,7 +29,7 @@ pub fn init(number: c_int) ?*c.WScreen {
         return null;
     }
     c.wInitOutline(screen);
-    c.wReadDefaults(screen, c.w_global.domain.wmaker.*.dictionary);
+    defaults.readSettings(screen, c.w_global.domain.wmaker.*.dictionary);
 
     c.wInitFocus(screen);
     screen.dock_shadow = c.wCoreCreateShadow(screen, c.wPreferences.icon_size);

@@ -1,0 +1,404 @@
+//! What happens when a setting gets a value, apart from keeping it.
+
+const std = @import("std");
+const common = @import("common.zig");
+const setting = @import("setting.zig");
+const cast = common.cast;
+const tr = common.tr;
+const c = common.c;
+const gpa = common.gpa;
+const Refresh = setting.Refresh;
+const Plist = c.WMPropList;
+const Screen = c.WScreen;
+const prefs = &c.wPreferences;
+
+// The same for all screens
+
+pub fn setNoDock(off: bool) Refresh {
+    const flags = &prefs.flags;
+    flags.nodock = flags.nodock or off;
+    // Drawers need the dock
+    flags.nodrawer = flags.nodrawer or flags.nodock;
+    return .{};
+}
+
+pub fn setNoClip(off: bool) Refresh {
+    prefs.flags.noclip = prefs.flags.noclip or off;
+    return .{};
+}
+
+pub fn setNoDrawers(off: bool) Refresh {
+    prefs.flags.nodrawer = prefs.flags.nodrawer or off;
+    return .{};
+}
+
+pub fn setClipInDock(on: bool) Refresh {
+    prefs.flags.clip_merged_in_dock = on;
+    return setNoClip(on);
+}
+
+pub fn setWrapInDock(on: bool) Refresh {
+    prefs.flags.wrap_appicons_in_dock = on;
+    return .{};
+}
+
+pub fn setDoubleClickTime(time: c_int) Refresh {
+    prefs.dblclick_time = if (time <= 0) 1 else time;
+    c.W_setconf_doubleClickDelay(prefs.dblclick_time);
+    return .{};
+}
+
+/// Above and below a title or an entry, and for the heights of titles. More than a screen has makes no
+/// sense, and is hard to calculate with.
+pub fn Space(comptime field: []const u8) type {
+    return struct {
+        pub fn use(space: c_int) Refresh {
+            @field(prefs, field) = @max(-1000, @min(space, 1000));
+            return .{ .window_font = true, .menu_title_font = true, .menu_font = true };
+        }
+    };
+}
+
+// Places
+
+pub fn refreshTitleColors(_: *Screen) Refresh {
+    return .{ .window_title_color = true };
+}
+
+pub fn refreshMenus(_: *Screen) Refresh {
+    return .{ .menu_texture = true };
+}
+
+pub fn updateArea(screen: *Screen) Refresh {
+    c.wScreenUpdateUsableArea(screen);
+    return .{};
+}
+
+pub fn arrangeIcons(screen: *Screen) Refresh {
+    c.wScreenUpdateUsableArea(screen);
+    c.wArrangeIcons(screen, c.True);
+    return .{};
+}
+
+pub fn showStickyIcons(screen: *Screen) Refresh {
+    if (screen.workspaces != null) {
+        c.wWorkspaceForceChange(screen, screen.current_workspace);
+        c.wArrangeIcons(screen, c.False);
+    }
+    return .{};
+}
+
+pub fn moveDock(screen: *Screen) Refresh {
+    if (screen.dock != null) c.wDockSwap(screen.dock);
+    return .{};
+}
+
+// Fonts, colors and textures that the screen keeps
+
+pub fn Font(comptime field: []const u8, comptime refresh: Refresh) type {
+    return struct {
+        pub fn use(screen: *Screen, font: *c.WMFont) Refresh {
+            const place = &@field(screen, field);
+            if (place.* != null) c.WMReleaseFont(place.*);
+            place.* = font;
+            return refresh;
+        }
+    };
+}
+
+pub fn Color(comptime field: []const u8, comptime refresh: Refresh) type {
+    return struct {
+        pub fn use(screen: *Screen, color: c.RColor) Refresh {
+            @field(screen, field) = color;
+            return refresh;
+        }
+    };
+}
+
+/// The field is an array.
+pub fn ColorAt(comptime field: []const u8, comptime index: usize, comptime refresh: Refresh) type {
+    return struct {
+        pub fn use(screen: *Screen, color: c.RColor) Refresh {
+            @field(screen, field)[index] = color;
+            return refresh;
+        }
+    };
+}
+
+/// The field is an array.
+pub fn TextureAt(comptime field: []const u8, comptime index: usize, comptime refresh: Refresh) type {
+    return struct {
+        pub fn use(screen: *Screen, texture: *c.WTexture) Refresh {
+            const place = &@field(screen, field)[index];
+            if (place.* != null) c.wTextureDestroy(place.*);
+            place.* = texture;
+            return refresh;
+        }
+    };
+}
+
+pub fn setMenuTextColor(screen: *Screen, color: c.RColor) Refresh {
+    screen.mtext_color = color;
+    showDisabledText(screen);
+    return .{ .menu_color = true };
+}
+
+pub fn setMenuDisabledColor(screen: *Screen, color: c.RColor) Refresh {
+    screen.dtext_color = color;
+    showDisabledText(screen);
+    return .{ .menu_color = true };
+}
+
+/// Disabled entries are half transparent if they have the color of the others.
+fn showDisabledText(screen: *Screen) void {
+    const normal = screen.mtext_color;
+    const disabled = &screen.dtext_color;
+    const same = disabled.red == normal.red and disabled.green == normal.green and disabled.blue == normal.blue;
+    disabled.alpha = if (same) 127 else 255;
+}
+
+pub fn setIconTitleBack(screen: *Screen, color: c.RColor) Refresh {
+    replaceSolid(&screen.icon_title_texture, c.wTextureMakeSolid(screen, color));
+    return .{ .icon_title_back = true };
+}
+
+pub fn setWidgetColor(screen: *Screen, texture: *c.WTexSolid) Refresh {
+    replaceSolid(&screen.widget_texture, texture);
+    return .{};
+}
+
+fn replaceSolid(place: *[*c]c.WTexSolid, texture: *c.WTexSolid) void {
+    if (place.* != null) c.wTextureDestroy(@ptrCast(@alignCast(place.*)));
+    place.* = texture;
+}
+
+pub fn setBorderWidth(screen: *Screen, width: c_int) Refresh {
+    screen.frame_border_width = width;
+    return border;
+}
+
+pub const border: Refresh = .{ .menu_font = true, .window_font = true };
+
+pub fn setMenuTextBack(screen: *Screen, texture: *c.WTexture) Refresh {
+    if (screen.menu_item_texture != null) {
+        c.wTextureDestroy(screen.menu_item_texture);
+        c.wTextureDestroy(@ptrCast(@alignCast(screen.menu_item_auxtexture)));
+    }
+    screen.menu_item_texture = texture;
+    screen.menu_item_auxtexture = c.wTextureMakeSolid(screen, texture.any.color);
+    return .{ .menu_texture = true };
+}
+
+pub fn setWorkspaceMapBack(_: *Screen, texture: *c.WTexture) Refresh {
+    if (prefs.wsmbackTexture != null) c.wTextureDestroy(prefs.wsmbackTexture);
+    prefs.wsmbackTexture = texture;
+    return .{ .window_textures = true };
+}
+
+/// The texture is only needed for the pictures that are made of it.
+pub fn setIconBack(screen: *Screen, texture: *c.WTexture) Refresh {
+    defer c.wTextureDestroy(texture);
+    const size = prefs.icon_size;
+    const relief: c_int = if (texture.any.type & c.WREL_BORDER_MASK != 0) c.WREL_ICON else c.WREL_FLAT;
+    const tile = c.wTextureRenderImage(texture, size, size, relief) orelse {
+        common.warning(@src(), tr("could not render texture for icon background"), .{});
+        return .{};
+    };
+
+    const is_first = screen.icon_tile == null;
+    replaceImage(&screen.icon_tile, tile);
+    c.PropSetIconTileHint(screen, tile);
+    if (!prefs.flags.noclip or prefs.flags.clip_merged_in_dock) replaceImage(&screen.clip_tile, c.wClipMakeTile(tile));
+    if (!prefs.flags.nodrawer) replaceImage(&screen.drawer_tile, c.wDrawerMakeTile(screen, tile));
+    replaceImage(&screen.def_icon_rimage, null);
+    replaceSolid(&screen.icon_back_texture, c.wTextureMakeSolid(screen, texture.any.color));
+    return .{ .icon_tile = !is_first };
+}
+
+fn replaceImage(place: *[*c]c.RImage, image: [*c]c.RImage) void {
+    if (place.* != null) c.RReleaseImage(place.*);
+    place.* = image;
+}
+
+pub fn Cursor(comptime which: c.w_cursor) type {
+    return struct {
+        pub fn use(screen: *Screen, cursor: c.WCursor) Refresh {
+            c.wUseCursor(screen, which, cursor);
+            return .{};
+        }
+    };
+}
+
+// Backgrounds, which wmsetbg shows. It keeps running if the workspaces have different ones.
+
+pub fn setWorkspaceBacks(screen: *Screen, list: *Plist) Refresh {
+    const count = c.WMGetPropListItemCount(list);
+    if (screen.flags.backimage_helper_launched) {
+        if (count == 0) {
+            c.SendHelperMessage(screen, 'C', 0, null);
+            c.SendHelperMessage(screen, 'K', 0, null);
+            return .{};
+        }
+    } else {
+        if (count == 0 or c.start_bg_helper(screen) == 0) return .{};
+        c.SendHelperMessage(screen, 'P', -1, prefs.pixmap_path);
+    }
+
+    var i: c_int = 0;
+    while (i < count) : (i += 1) {
+        const texture = c.WMGetFromPLArray(list, i);
+        if (c.WMIsPLArray(texture) != 0 and c.WMGetPropListItemCount(texture) > 0) {
+            const text = c.WMGetPropListDescription(texture, c.False);
+            defer c.wfree(text);
+            c.SendHelperMessage(screen, 'S', i + 1, text);
+        } else c.SendHelperMessage(screen, 'U', i + 1, null);
+    }
+    _ = std.c.nanosleep(&.{ .sec = 1, .nsec = 0 }, null);
+    return .{};
+}
+
+pub fn setWorkspaceBack(screen: *Screen, background: setting.Background) Refresh {
+    const has_helper = screen.flags.backimage_helper_launched;
+    const texture = background.texture orelse {
+        if (has_helper) c.SendHelperMessage(screen, 'U', 0, null);
+        return .{};
+    };
+    const text: [*:0]u8 = c.WMGetPropListDescription(texture, c.False);
+    defer c.wfree(text);
+
+    if (has_helper) {
+        // For all workspaces that have no other one
+        c.SendHelperMessage(screen, 'S', 0, text);
+        c.SendHelperMessage(screen, 'C', screen.current_workspace + 1, null);
+    } else if (std.mem.findAny(u8, std.mem.span(text), "'\\") == null) {
+        const command = std.fmt.allocPrintSentinel(gpa, "wmsetbg {s}{s} -p '{s}' &", .{
+            if (prefs.no_dithering != 0) "-m" else "-d",
+            if (prefs.smooth_workspace_back != 0) " -S" else "",
+            text,
+        }, 0) catch common.oom();
+        defer gpa.free(command);
+        c.ExecuteShellCommand(screen, command);
+    } else common.warning(@src(), tr("Invalid arguments for background \"%s\""), .{text});
+    return .{};
+}
+
+// Lists of texts
+
+pub fn SwitchPanelImages(comptime key: [:0]const u8) type {
+    return struct {
+        /// A picture for the icon in front, and maybe one for the panel with the size of its middle.
+        pub fn use(screen: *Screen, list: *Plist) Refresh {
+            const count = if (c.WMIsPLArray(list) != 0) c.WMGetPropListItemCount(list) else 0;
+            switch (count) {
+                0 => replaceImage(&prefs.swtileImage, null),
+                1 => setTile(screen, list),
+                4 => {
+                    const file, const width, const height = .{
+                        setting.textAt(list, 1) orelse return wrong(),
+                        setting.textAt(list, 2) orelse return wrong(),
+                        setting.textAt(list, 3) orelse return wrong(),
+                    };
+                    setPanel(screen, file, c.atoi(width), c.atoi(height));
+                    setTile(screen, list);
+                },
+                else => common.warning(@src(), tr("Invalid number of arguments for option \"%s\""), .{key.ptr}),
+            }
+            return .{};
+        }
+
+        fn wrong() Refresh {
+            common.warning(@src(), tr("Invalid arguments for option \"%s\""), .{key.ptr});
+            return .{};
+        }
+
+        fn setTile(screen: *Screen, list: *Plist) void {
+            const file = setting.textAt(list, 0) orelse {
+                _ = wrong();
+                return;
+            };
+            const path = find(file) orelse return;
+            defer c.wfree(path);
+            replaceImage(&prefs.swtileImage, load(screen, path));
+        }
+
+        fn find(file: [*:0]const u8) ?[*:0]u8 {
+            return c.FindImage(prefs.pixmap_path, file) orelse {
+                common.warning(@src(), tr("Could not find image \"%s\" for option \"%s\""), .{ file, key.ptr });
+                return null;
+            };
+        }
+
+        fn load(screen: *Screen, path: [*:0]const u8) ?*c.RImage {
+            return c.RLoadImage(screen.rcontext, path, 0) orelse {
+                common.warning(@src(), tr("Could not load image \"%s\" for option \"%s\""), .{ path, key.ptr });
+                return null;
+            };
+        }
+
+        /// Cuts the picture into nine parts. Only the one in the middle has a size of its own.
+        fn setPanel(screen: *Screen, file: [*:0]const u8, width: c_int, height: c_int) void {
+            const path = find(file) orelse return;
+            defer c.wfree(path);
+            const image = load(screen, path) orelse return;
+            defer c.RReleaseImage(image);
+            if (width <= 0 or height <= 0 or width >= image.width - 2 or height >= image.height - 2) {
+                common.warning(@src(), tr("Invalid split sizes for switch panel back image."), .{});
+                return;
+            }
+
+            const side = @divTrunc(image.width - width, 2);
+            const end = @divTrunc(image.height - height, 2);
+            const columns = [_][2]c_int{ .{ 0, side }, .{ side, width }, .{ side + width, side } };
+            const rows = [_][2]c_int{ .{ 0, end }, .{ end, height }, .{ end + height, end } };
+            var has_all = true;
+            for (&prefs.swbackImage, 0..) |*part, i| {
+                replaceImage(part, cut(image, columns[i % 3], rows[i / 3]));
+                if (part.* == null) has_all = false;
+            }
+            if (!has_all) for (&prefs.swbackImage) |*part| replaceImage(part, null);
+        }
+
+        fn cut(image: *c.RImage, column: [2]c_int, row: [2]c_int) ?*c.RImage {
+            const x, const width = column;
+            const y, const height = row;
+            const has_alpha = @intFromBool(image.format == c.RRGBAFormat);
+            const part: *c.RImage = c.RCreateImage(@intCast(width), @intCast(height), has_alpha) orelse return null;
+            c.RCopyArea(part, image, x, y, @intCast(width), @intCast(height), 0, 0);
+            return part;
+        }
+    };
+}
+
+/// An array of so many texts. The menu of the windows may show them.
+pub fn Texts(
+    comptime key: [:0]const u8,
+    comptime field: []const u8,
+    comptime wrong_count: [:0]const u8,
+    comptime special: enum { nothing, must_not_be_empty, none_is_empty },
+) type {
+    return struct {
+        pub fn use(screen: *Screen, list: *Plist) Refresh {
+            const places = &@field(prefs, field);
+            if (c.WMIsPLArray(list) == 0 or c.WMGetPropListItemCount(list) != places.len) {
+                common.warning(@src(), tr(wrong_count), .{key.ptr});
+                return .{};
+            }
+            c.DestroyWindowMenu(screen);
+            for (places, 0..) |*place, i| {
+                if (place.* != null) c.wfree(place.*);
+                place.* = null;
+                const text = setting.textAt(list, i) orelse {
+                    common.warning(@src(), tr("Invalid argument for option \"%s\" item %d"), .{ key.ptr, cast(c_int, i) });
+                    continue;
+                };
+                if (special == .must_not_be_empty and text[0] == 0) {
+                    common.warning(@src(), tr("Invalid argument for option \"%s\" item %d, cannot be empty"), .{ key.ptr, cast(c_int, i) });
+                    continue;
+                }
+                if (special == .none_is_empty and std.ascii.eqlIgnoreCase(std.mem.span(text), "NONE")) continue;
+                place.* = c.wstrdup(text);
+            }
+            return .{};
+        }
+    };
+}

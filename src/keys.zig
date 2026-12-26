@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const settings = @import("settings.zig");
 const c = common.c;
 const keycommands = @import("keycommands.zig");
 const keytree = @import("keytree.zig");
@@ -133,7 +134,7 @@ fn timedOut(_: ?*anyopaque) callconv(.c) void {
 /// The keys may have other codes now.
 pub fn keyboardChanged() void {
     for (0..@intCast(c.w_global.screen_count)) |i| {
-        c.wReadKeybindings(c.wScreenWithNumber(@intCast(i)), c.w_global.domain.wmaker.*.dictionary);
+        settings.readShortcuts(c.wScreenWithNumber(@intCast(i)), c.w_global.domain.wmaker.*.dictionary);
     }
 }
 

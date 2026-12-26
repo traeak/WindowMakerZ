@@ -8,6 +8,8 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const defaults = @import("defaults.zig");
+const shortcuts = @import("settingshortcuts.zig");
 const events = @import("x11/events.zig");
 const savedstates = @import("savedstates.zig");
 const c = common.c;
@@ -277,11 +279,8 @@ fn rereadConfiguration() void {
     if (config_changed) common.message(@src(), tr("Inotify: Reading config files in defaults database."), .{});
     config_changed = false;
 
-    c.wDefaultsCheckDomains(null);
-    var i: c_int = 0;
-    while (i < c.w_global.screen_count) : (i += 1) {
-        if (c.wScreenWithNumber(i)) |screen| c.wKeyTreeRebuild(screen);
-    }
+    defaults.checkFiles();
+    shortcuts.rebuildTree();
 }
 
 // The loop
