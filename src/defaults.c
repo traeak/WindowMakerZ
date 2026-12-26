@@ -2149,8 +2149,10 @@ static int getWSBackground(WScreen * scr, WDefaultEntry * entry, WMPropList * va
 		}
 		val = WMGetFromPLString(elem);
 
-		if (strcasecmp(val, "None") == 0)
+		if (strcasecmp(val, "None") == 0) {
+			*ret = WMCreatePLArray(NULL);
 			return True;
+		}
 	}
 	*ret = WMRetainPropList(value);
 
@@ -2985,8 +2987,10 @@ static int setWorkspaceSpecificBack(WScreen * scr, WDefaultEntry * entry, void *
 			return 0;
 		}
 	} else {
-		if (WMGetPropListItemCount(value) == 0)
+		if (WMGetPropListItemCount(value) == 0) {
+			WMReleasePropList(value);
 			return 0;
+		}
 
 		if (!start_bg_helper(scr)) {
 			WMReleasePropList(value);
