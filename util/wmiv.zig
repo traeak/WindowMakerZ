@@ -337,8 +337,8 @@ const Program = struct {
             c.XK_plus => viewer.zoomIn(),
             c.XK_minus => viewer.zoomOut(),
             c.XK_F11, c.XK_f => viewer.toggleFullscreen(),
-            c.XK_r => viewer.rotate(90),
-            c.XK_l => viewer.rotate(-90),
+            c.XK_r => viewer.rotate(.right),
+            c.XK_l => viewer.rotate(.left),
             else => {},
         }
         return .stay;

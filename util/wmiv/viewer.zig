@@ -30,6 +30,8 @@ pub const Viewer = struct {
     pixmap: c.Pixmap = c.None,
     /// In addition to the size of the file
     zoom: f32 = 0,
+    /// How often the user has turned the picture to the right
+    turns: u2 = 0,
     is_fullscreen: bool = false,
     was_fullscreen: bool = false,
     /// When the slideshow goes on
@@ -74,8 +76,12 @@ pub const Viewer = struct {
         viewer.forgetOldSizes();
     }
 
+    /// Turned as the user wants it.
     fn load(viewer: Viewer) ?*picture.Image {
-        return picture.load(viewer.context, viewer.files.current() orelse return null);
+        const image = picture.load(viewer.context, viewer.files.current() orelse return null) orelse return null;
+        if (viewer.turns == 0) return image;
+        defer c.RReleaseImage(image);
+        return c.RRotateImage(image, @as(f32, @floatFromInt(viewer.turns)) * 90);
     }
 
     fn setImage(viewer: *Viewer, image: *picture.Image) void {
@@ -155,6 +161,7 @@ pub const Viewer = struct {
     pub fn change(viewer: *Viewer, way: Way) bool {
         if (viewer.files.count() == 0) return false;
         const old_size = viewer.size();
+        viewer.turns = 0;
         viewer.files.move(way);
         viewer.setImage(while (viewer.files.current()) |path| {
             if (viewer.load()) |image| {
@@ -226,10 +233,11 @@ pub const Viewer = struct {
         viewer.zoomIn();
     }
 
-    pub fn rotate(viewer: *Viewer, angle: f32) void {
-        viewer.setImage(c.RRotateImage(viewer.image, angle) orelse return);
-        if (!viewer.is_fullscreen) viewer.resizeWindow();
+    pub fn rotate(viewer: *Viewer, way: enum { left, right }) void {
+        viewer.setImage(c.RRotateImage(viewer.image, if (way == .right) 90 else -90) orelse return);
+        viewer.turns +%= if (way == .right) 1 else 3;
         viewer.fit();
+        if (!viewer.is_fullscreen) viewer.resizeWindow();
         if (viewer.is_fullscreen) _ = c.XClearWindow(viewer.display, viewer.window);
         viewer.draw();
     }
