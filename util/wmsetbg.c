@@ -202,6 +202,12 @@ applyImage(RContext * rc, BackgroundTexture * texture, RImage * image, char type
 			}
 		}
 
+		/* very flat ones */
+		if (w < 1)
+			w = 1;
+		if (h < 1)
+			h = 1;
+
 		if (w != image->width || h != image->height) {
 			RImage *simage;
 
