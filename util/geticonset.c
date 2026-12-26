@@ -92,6 +92,11 @@ int main(int argc, char **argv)
 		return 1;
 	}
 
+	if (!WMIsPLDictionary(all_windows)) {
+		printf("%s: \"%s\" is not a dictionary\n", prog_name, path);
+		return 1;
+	}
+
 	iconset = WMCreatePLDictionary(NULL, NULL);
 
 	keylist = WMGetPLDictionaryKeys(all_windows);

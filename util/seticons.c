@@ -101,6 +101,15 @@ int main(int argc, char **argv)
 		return 1;
 	}
 
+	if (!WMIsPLDictionary(all_windows)) {
+		printf("%s: \"%s\" is not a dictionary\n", prog_name, path);
+		return 1;
+	}
+	if (!WMIsPLDictionary(iconset)) {
+		printf("%s: \"%s\" is not a dictionary\n", prog_name, argv[0]);
+		return 1;
+	}
+
 	keylist = WMGetPLDictionaryKeys(iconset);
 
 	for (i = 0; i < WMGetPropListItemCount(keylist); i++) {

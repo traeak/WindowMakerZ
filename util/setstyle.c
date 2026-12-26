@@ -439,6 +439,11 @@ int main(int argc, char **argv)
 		return 1;
 	}
 
+	if (!WMIsPLDictionary(prop)) {
+		printf("%s: \"%s\" is not a dictionary\n", prog_name, path);
+		return 1;
+	}
+
 	if (stat(file, &st) < 0) {
 		perror(file);
 		return 1;
@@ -462,6 +467,11 @@ int main(int argc, char **argv)
 		if (!style) {
 			perror(buf);
 			printf("%s: could not load style file.\n", prog_name);
+			return 1;
+		}
+
+		if (!WMIsPLDictionary(style)) {
+			printf("%s: '%s' is not a style file/theme\n", prog_name, file);
 			return 1;
 		}
 
