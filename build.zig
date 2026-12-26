@@ -343,8 +343,9 @@ pub fn build(b: *Build) void {
         .imports = &.{.{ .name = "c", .module = util_c }},
     });
     util_m.linkLibrary(wutil);
+    const autostart_m = b.createModule(.{ .root_source_file = b.path("WPrefs.app/autostart.zig"), .target = target, .optimize = optimize, .link_libc = true });
     const slots_m = b.createModule(.{ .root_source_file = b.path("src/slots.zig"), .target = target, .optimize = optimize });
-    for ([_]*Module{ util_m, processes_m, slots_m, windowsize_m, structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, freespace_m, heads_m, stack_m, directions_m, iconchoice_m, resistance_m, classname_m, corners_m, shorten_m }) |m| {
+    for ([_]*Module{ util_m, autostart_m, processes_m, slots_m, windowsize_m, structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, freespace_m, heads_m, stack_m, directions_m, iconchoice_m, resistance_m, classname_m, corners_m, shorten_m }) |m| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 
@@ -582,14 +583,10 @@ const wprefs_sources = [_][]const u8{
     "Appearance.c",
     "Expert.c",
     "FontSimple.c",
-    "HotCornerShortcuts.c",
     "KeyboardShortcuts.c",
     "Menu.c",
-    "MouseSettings.c",
     "Paths.c",
     "TexturePanel.c",
-    "WindowHandling.c",
-    "double.c",
     "editmenu.c",
     "xmodifier.c",
 };

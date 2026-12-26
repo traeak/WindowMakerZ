@@ -73,8 +73,9 @@ pub fn Section(comptime Contents: type) type {
         fn hide(panel: ?*c.Panel) callconv(.c) void {
             const host = &of(panel).host;
             if (current == host) current = null;
+            // Not for the fields: they are not finished by that
+            host.panel.removeFocus();
             host.handleFocus(false);
-            host.panel.focus = null;
             host.setHint(null);
         }
     };
@@ -160,6 +161,11 @@ pub const Host = struct {
         return image;
     }
 
+    /// One with half-transparent parts.
+    pub fn loadShades(host: *Host, name: [*:0]const u8) ?*render.Image {
+        return host.loadFile(name);
+    }
+
     /// The pictures look as in the sections of WINGs, where a pixel is visible or not.
     fn removeShades(image: *render.Image) void {
         if (image.format != .rgba) return;
@@ -237,8 +243,8 @@ pub const Host = struct {
         return pixmap;
     }
 
-    /// Shows what has changed.
-    fn update(host: *Host) void {
+    /// Shows what has changed. Only necessary outside of an event of the section.
+    pub fn update(host: *Host) void {
         const part = host.panel.takeDamage() orelse return;
         const image = host.panel.image;
         const r = part.intersect(.{ .x = 0, .y = 0, .w = image.width, .h = image.height });

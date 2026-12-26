@@ -30,6 +30,10 @@ pub fn warning(src: std.builtin.SourceLocation, format: [*:0]const u8, args: any
     send(src, c.WMESSAGE_TYPE_WARNING, format, args);
 }
 
+pub fn failure(src: std.builtin.SourceLocation, format: [*:0]const u8, args: anytype) void {
+    send(src, c.WMESSAGE_TYPE_ERROR, format, args);
+}
+
 fn send(src: std.builtin.SourceLocation, kind: c_int, format: [*:0]const u8, args: anytype) void {
     @call(.auto, c.__wmessage, .{ src.fn_name.ptr, src.file.ptr, @as(c_int, @intCast(src.line)), kind, format } ++ args);
 }

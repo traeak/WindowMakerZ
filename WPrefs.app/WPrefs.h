@@ -129,12 +129,6 @@ void SetSpeedForKey(int speed, const char *defaultName);
 char *capture_shortcut(Display *dpy, Bool *capturing, Bool convert_case);
 
 
-/* ---[ double.c ] ------------------------------------------------------- */
-typedef struct W_DoubleTest DoubleTest;
-
-DoubleTest *CreateDoubleTest(WMWidget *parent, const char *text);
-
-
 /* ---[ main.c ] --------------------------------------------------------- */
 void AddDeadChildHandler(pid_t pid, void (*handler)(void*), void *data);
 
