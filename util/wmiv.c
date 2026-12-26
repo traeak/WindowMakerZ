@@ -2016,10 +2016,9 @@ int main(int argc, char **argv)
 				if (WMIV_DEBUG)
 					fprintf(stderr, "Dropped data: %s\n", (char *)dropBuffer);
 
-				linked_list_free(&list);
-				linked_list_init(&list);
+				linked_list_t dropped;
 
-				Bool find_one_file = False;
+				linked_list_init(&dropped);
 				while (ptr != NULL) {
 					if (strstr(ptr, handled_uri_header) == ptr) {
 						char *tmp_file;
@@ -2029,14 +2028,15 @@ int main(int argc, char **argv)
 
 						/* drag-and-drop file name format as per the spec is encoded as an URI */
 						decode_uri(tmp_file);
-						if (connect_dir(tmp_file, &list))
-							find_one_file = True;
+						connect_dir(tmp_file, &dropped);
 					}
 					ptr = strtok(NULL, filename_separator);
 				}
 				free(dropBuffer);
 
-				if (find_one_file) {
+				if (dropped.count > 0) {
+					linked_list_free(&list);
+					list = dropped;
 					max_index = list.count;
 					current_link = list.last;
 					change_image(NEXT);

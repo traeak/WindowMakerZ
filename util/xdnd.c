@@ -1471,14 +1471,15 @@ static int widget_insert_drop (DndClass * dnd, unsigned char *data, int length, 
 
     i = (struct xdnd_get_drop_info *) dnd->user_hook1;
     if (!i->drop_data) {
-        i->drop_data = malloc (length);
+        i->drop_data = malloc (length + 1);
         if (!i->drop_data)
             return 1;
         memcpy (i->drop_data, data, length);
+        i->drop_data[length] = 0;
         i->drop_data_length = length;
     } else {
         unsigned char *t;
-        t = malloc (i->drop_data_length + length);
+        t = malloc (i->drop_data_length + length + 1);
         if (!t) {
             free (i->drop_data);
             i->drop_data = 0;
@@ -1486,6 +1487,7 @@ static int widget_insert_drop (DndClass * dnd, unsigned char *data, int length, 
         }
         memcpy (t, i->drop_data, i->drop_data_length);
         memcpy (t + i->drop_data_length, data, length);
+        t[i->drop_data_length + length] = 0;
         free (i->drop_data);
         i->drop_data = t;
         i->drop_data_length += length;
