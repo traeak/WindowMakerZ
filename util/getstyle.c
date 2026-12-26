@@ -171,8 +171,6 @@ static void findCopyFile(const char *dir, const char *file)
 	fullPath = wfindfileinarray(PixmapPath, file);
 	if (!fullPath) {
 		wwarning("Could not find file %s", file);
-		if (ThemePath)
-			(void)wrmdirhier(ThemePath);
 		return;
 	}
 	wcopy_file(dir, fullPath, file);
