@@ -1739,6 +1739,17 @@ static void widget_get_data_callback(DndClass *dnd, Window window, unsigned char
 }
 
 /*
+	The window was covered while dragging
+*/
+static void handle_expose_callback(DndClass *dnd, XEvent *event)
+{
+	(void)dnd;
+
+	if (event->xexpose.count == 0)
+		redraw();
+}
+
+/*
 	Initialize DND for sending
 */
 static void init_dnd_send(void) {
@@ -1752,6 +1763,7 @@ static void init_dnd_send(void) {
 		xdnd_init(&send_dnd, dpy);
 
 		send_dnd.widget_get_data = widget_get_data_callback;
+		send_dnd.handle_expose_events = handle_expose_callback;
 		/* Otherwise it stays in the last window that wants files */
 		send_dnd.options = XDND_OPTION_NO_HYSTERESIS;
 		dnd_initialized = True;
