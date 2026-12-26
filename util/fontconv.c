@@ -105,11 +105,11 @@ static char *mapWeightToName(str * weight)
 	static char buf[32];
 	size_t i;
 
-	if (weight->len == 0)
+	if (weight->len == 0 || weight->str[0] == '*')
 		return "";
 
 	for (i = 0; i < wlengthof(normalNames); i++) {
-		if (strlen(normalNames[i]) == weight->len && strncmp(normalNames[i], weight->str, weight->len)) {
+		if (strlen(normalNames[i]) == weight->len && strncmp(normalNames[i], weight->str, weight->len) == 0) {
 			return "";
 		}
 	}
