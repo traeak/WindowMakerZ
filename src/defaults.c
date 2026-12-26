@@ -2391,8 +2391,12 @@ static int getModMask(WScreen * scr, WDefaultEntry * entry, WMPropList * value, 
 	mask = wModifierNamed(str);
 	if (mask < 0) {
 		wwarning(_("%s: modifier key %s is not valid"), entry->key, str);
-		mask = 0;
-		return False;
+		wwarning(_("using default \"%s\" instead"), entry->default_value);
+		mask = wModifierNamed(entry->default_value);
+		if (mask < 0) {
+			mask = 0;
+			return False;
+		}
 	}
 
 	if (addr)
