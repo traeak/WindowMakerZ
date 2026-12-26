@@ -190,7 +190,7 @@ static int getDragMaximizedWindow(const char *str)
 			return i;
 	}
 
-	wwarning(_("bad option value %s in WindowPlacement. Using default value"), str);
+	wwarning(_("bad value %s for option %s"), str, "DragMaximizedWindow");
 	return 0;
 }
 
