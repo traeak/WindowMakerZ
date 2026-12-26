@@ -2080,10 +2080,9 @@ Bool wDockAttachIcon(WDock *dock, WAppIcon *icon, int x, int y)
 	for (index = 1; index < dock->max_icons; index++)
 		if (dock->icon_array[index] == NULL)
 			break;
-	/* if (index == dock->max_icons)
-	   return; */
-
-	assert(index < dock->max_icons);
+	/* It may have become full while we asked */
+	if (index >= dock->max_icons)
+		return False;
 
 	dock->icon_array[index] = icon;
 	icon->yindex = y;
@@ -2211,6 +2210,10 @@ Bool wDockMoveIconBetweenDocks(WDock *src, WDock *dest, WAppIcon *icon, int x, i
 
 	if (dest->type == WM_DOCK || dest->type == WM_DRAWER)
 		wClipMakeIconOmnipresent(icon, False);
+
+	/* It may have become full while we asked, or have too many icons that are on all workspaces */
+	if (dest->icon_count >= dest->max_icons)
+		return False;
 
 	for (index = 1; index < src->max_icons; index++) {
 		if (src->icon_array[index] == icon)
@@ -4259,12 +4262,14 @@ static int addADrawer(WScreen *scr)
 		can_be_here[y + dock->max_icons - 1] = True;
 	}
 	for (i = 0; i < dock->max_icons; i++) {
-		if (dock->icon_array[i] != NULL)
+		/* One can be further away if the screen was bigger before */
+		if (dock->icon_array[i] != NULL && abs(dock->icon_array[i]->yindex) < dock->max_icons)
 			can_be_here[dock->icon_array[i]->yindex + dock->max_icons - 1] = False;
 	}
 	for (dc = scr->drawers; dc != NULL; dc = dc->next) {
 		y = (int) ((dc->adrawer->y_pos - dock->y_pos) / ICON_SIZE);
-		can_be_here[y + dock->max_icons - 1] = False;
+		if (abs(y) < dock->max_icons)
+			can_be_here[y + dock->max_icons - 1] = False;
 	}
 
 	found_y = False;
