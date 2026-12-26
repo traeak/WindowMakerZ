@@ -427,6 +427,21 @@ static char *find_image_directory(const char *start_dir)
 }
 
 /*
+	Check if one of the parts of the path is ".."
+*/
+static Bool leaves_directory(const char *path)
+{
+	while (path) {
+		if (path[0] == '.' && path[1] == '.' && (path[2] == '/' || path[2] == '\0'))
+			return True;
+		path = strchr(path, '/');
+		if (path)
+			path++;
+	}
+	return False;
+}
+
+/*
 	Extract archive using libarchive
 	Returns 0 on success, -1 on failure
 */
@@ -479,6 +494,12 @@ static int extract_archive_libarchive(const char *filename, const char *dest_dir
 		/* Skip directories and special files */
 		if (!S_ISREG(entry_mode) || entry_size <= 0)
 			continue;
+
+		/* It could be anywhere */
+		if (leaves_directory(entry_name)) {
+			fprintf(stderr, "Warning: ignoring %s in the archive\n", entry_name);
+			continue;
+		}
 
 		/* Create destination path */
 		snprintf(dest_path, sizeof(dest_path), "%s/%s", dest_dir, entry_name);
