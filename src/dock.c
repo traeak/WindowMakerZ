@@ -1620,7 +1620,7 @@ static WAppIcon *restore_icon_state(WScreen *scr, WMPropList *info, int type, in
 	/* check if icon is omnipresent */
 	value = WMGetFromPLDictionary(info, dOmnipresent);
 
-	aicon->omnipresent = getBooleanDockValue(value, dOmnipresent);
+	aicon->omnipresent = type == WM_CLIP && getBooleanDockValue(value, dOmnipresent);
 
 	aicon->running = 0;
 	aicon->docked = 1;
