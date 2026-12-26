@@ -715,6 +715,7 @@ static int xdnd_set_selection_owner (DndClass * dnd, Window window, Atom type, T
 static void xdnd_selection_send (DndClass * dnd, XSelectionRequestEvent * request, unsigned char *data, int length)
 {
     XEvent xevent;
+    memset (&xevent, 0, sizeof (xevent));
     dnd_debug2 ("      requestor = %ld", request->requestor);
     dnd_debug2 ("      property = %ld", request->property);
     dnd_debug2 ("      length = %d", length);
@@ -1331,9 +1332,9 @@ int xdnd_handle_drop_events (DndClass * dnd, XEvent * xevent)
         } else if (xevent->xclient.message_type == dnd->XdndPosition) {
             dnd_debug2 ("  message_type is XdndPosition to %ld", xevent->xany.window);
             if (dnd->dragger_window == XDND_POSITION_SOURCE_WIN (xevent) && dnd->stage == XDND_DROP_STAGE_ENTERED) {
-                int want_position;
+                int want_position = 0;
                 Atom action;
-                XRectangle rectangle;
+                XRectangle rectangle = {0, 0, 0, 0};
                 Window last_window;
                 last_window = dnd->dropper_window;
 #if XDND_VERSION >= 3
