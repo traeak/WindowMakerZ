@@ -1077,6 +1077,10 @@ int rescale_image(void)
 			}
 		}
 	}
+	if (final_width < 1)
+		final_width = 1;
+	if (final_height < 1)
+		final_height = 1;
 	if ((final_width != img->width) || (final_height != img->height)) {
 		RImage *old_img = img;
 		img = RScaleImage(img, final_width, final_height);
