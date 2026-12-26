@@ -253,9 +253,17 @@ pub fn build(b: *Build) void {
     b.installArtifact(b.addExecutable(.{ .name = "WPrefs", .root_module = wprefs_m }));
 
     // Command line utilities
+    const util_headers = b.addTranslateC(.{ .root_source_file = b.path("util/util.h"), .target = target, .optimize = optimize });
+    for ([_]LazyPath{ cx.gen.path(b, "src"), cx.gen, cx.gen.path(b, "wraster"), b.path("WINGs") }) |dir| util_headers.addIncludePath(dir);
+    util_headers.defineCMacro("_GNU_SOURCE", "1");
+    util_headers.linkSystemLibrary("pango", .{ .use_pkg_config = .force });
+    const util_c = util_headers.createModule();
     for (utilities) |u| {
         const m = cx.module(&.{});
-        if (u.root) |root| m.root_source_file = b.path(root);
+        if (u.root) |root| {
+            m.root_source_file = b.path(root);
+            m.addImport("c", util_c);
+        }
         sources(m, b, "util", u.files, &.{});
         pkg(m, u.libs);
         if (u.wings) {
@@ -313,8 +321,9 @@ pub fn build(b: *Build) void {
     const shorten_m = b.createModule(.{ .root_source_file = b.path("src/shorten.zig"), .target = target, .optimize = optimize });
     const windowsize_m = b.createModule(.{ .root_source_file = b.path("src/windowsize.zig"), .target = target, .optimize = optimize });
     const processes_m = b.createModule(.{ .root_source_file = b.path("src/processes.zig"), .target = target, .optimize = optimize, .link_libc = true });
+    const fit_m = b.createModule(.{ .root_source_file = b.path("util/wmsetbg/fit.zig"), .target = target, .optimize = optimize });
     const slots_m = b.createModule(.{ .root_source_file = b.path("src/slots.zig"), .target = target, .optimize = optimize });
-    for ([_]*Module{ processes_m, slots_m, windowsize_m, structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, orientation_m, freespace_m, heads_m, stack_m, directions_m, iconchoice_m, resistance_m, classname_m, corners_m, shorten_m }) |m| {
+    for ([_]*Module{ fit_m, processes_m, slots_m, windowsize_m, structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, orientation_m, freespace_m, heads_m, stack_m, directions_m, iconchoice_m, resistance_m, classname_m, corners_m, shorten_m }) |m| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 
@@ -462,7 +471,7 @@ fn installData(b: *Build) void {
 
 const Utility = struct {
     name: []const u8,
-    files: []const []const u8,
+    files: []const []const u8 = &.{},
     libs: []const []const u8 = &.{"x11"},
     wings: bool = false,
     /// For the parts that are in Zig
@@ -479,7 +488,7 @@ const utilities = [_]Utility{
     .{ .name = "convertfonts", .files = &.{ "convertfonts.c", "fontconv.c" } },
     .{ .name = "seticons", .files = &.{"seticons.c"} },
     .{ .name = "geticonset", .files = &.{"geticonset.c"} },
-    .{ .name = "wmsetbg", .files = &.{"wmsetbg.c"}, .libs = &.{ "x11", "xinerama", "pango" }, .wings = true },
+    .{ .name = "wmsetbg", .libs = &.{ "x11", "xinerama", "pango" }, .wings = true, .root = "util/wmsetbg.zig" },
     .{ .name = "wmagnify", .files = &.{"wmagnify.c"}, .libs = &.{ "x11", "pango" }, .wings = true },
     .{ .name = "wmgenmenu", .files = &.{"wmgenmenu.c"} },
     .{ .name = "wmmenugen", .files = &.{ "wmmenugen.c", "wmmenugen_misc.c", "wmmenugen_parse_wmconfig.c", "wmmenugen_parse_xdg.c" } },

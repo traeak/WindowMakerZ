@@ -71,7 +71,7 @@ fn ended(_: c.pid_t, _: c_uint, data: ?*anyopaque) callconv(.c) void {
     screen.flags.backimage_helper_launched = false;
 }
 
-/// The kinds are explained at helperLoop() in wmsetbg.c. A workspace below 0 is not sent.
+/// The kinds are explained in util/wmsetbg/helper.zig. A workspace below 0 is not sent.
 export fn SendHelperMessage(screen: *c.WScreen, kind: u8, workspace: c_int, text: ?[*:0]const u8) void {
     if (!screen.flags.backimage_helper_launched) return;
     const parameter = if (text) |string| std.mem.span(string) else "";
