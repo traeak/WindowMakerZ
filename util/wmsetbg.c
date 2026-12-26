@@ -1211,7 +1211,7 @@ static void print_help(void)
 	puts(" -u, --update-wmaker           update WindowMaker domain database");
 	puts(" -D, --update-domain <domain>  update <domain> database");
 	puts(" -p, --parse <texture>         proplist style texture specification");
-	puts(" -w, --workspace <workspace>   update background for the specified workspace");
+	puts(" -w, --workspace <workspace>   update background for the specified workspace (from 0)");
 	puts(" -v, --version                 show version of wmsetbg and exit");
 	puts(" -h, --help                    show this help and exit");
 }
@@ -1228,8 +1228,12 @@ static void changeTextureForWorkspace(const char *domain, char *texture, int wor
 		return;
 	}
 
-	array = getValueForKey("WindowMaker", "WorkspaceSpecificBack");
+	array = getValueForKey(domain, "WorkspaceSpecificBack");
 
+	if (array && !WMIsPLArray(array)) {
+		WMReleasePropList(array);
+		array = NULL;
+	}
 	if (!array) {
 		array = WMCreatePLArray(NULL, NULL);
 	}
@@ -1240,7 +1244,7 @@ static void changeTextureForWorkspace(const char *domain, char *texture, int wor
 
 		empty = WMCreatePLArray(NULL, NULL);
 
-		while (j++ < workspace - 1) {
+		while (j++ < workspace) {
 			WMAddToPLArray(array, empty);
 		}
 		WMAddToPLArray(array, val);

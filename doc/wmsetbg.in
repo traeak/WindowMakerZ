@@ -71,7 +71,7 @@ updates the Window Maker defaults database
 print the version of Window Maker from which the program comes
 .TP
 .BR \-\-workspace | \-w " \fIworkspace\fP"
-update background only for the specified \fIworkspace\fP
+update background only for the specified \fIworkspace\fP. The first one is 0.
 @USE_XINERAMA@.TP
 @USE_XINERAMA@.BR \-\-xinerama | \-X
 @USE_XINERAMA@stretch image across Xinerama heads
