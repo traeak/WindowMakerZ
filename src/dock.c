@@ -3016,7 +3016,7 @@ static pid_t execCommand(WAppIcon *btn, const char *command, WSavedState *state)
 				state->workspace = scr->current_workspace;
 		}
 		wWindowAddSavedState(btn->wm_instance, btn->wm_class, cmdline, pid, state);
-		wAddDeathHandler(pid, trackDeadProcess, btn->dock);
+		wAddDeathHandler(pid, trackDeadProcess, scr);
 	} else if (state) {
 		wfree(state);
 	}
@@ -3263,44 +3263,64 @@ void wClipUpdateForWorkspaceChange(WScreen *scr, int workspace)
 	}
 }
 
-static void trackDeadProcess(pid_t pid, unsigned int status, void *cdata)
+static WAppIcon *launchedIconIn(WDock *dock, pid_t pid)
 {
-	WDock *dock = cdata;
-	WAppIcon *icon;
 	int i;
 
-	for (i = 0; i < dock->max_icons; i++) {
-		icon = dock->icon_array[i];
-		if (!icon)
-			continue;
+	for (i = 0; dock && i < dock->max_icons; i++) {
+		WAppIcon *icon = dock->icon_array[i];
 
-		if (icon->launching && icon->pid == pid) {
-			if (!icon->relaunching) {
-				icon->running = 0;
-				icon->main_window = None;
-			}
-			wDockFinishLaunch(icon);
-			icon->pid = 0;
-			if (status == 111) {
-				char msg[PATH_MAX];
-				char *cmd;
+		if (icon && icon->launching && icon->pid == pid)
+			return icon;
+	}
+	return NULL;
+}
+
+/* The icon may be in another dock now, and the one where it was may be gone */
+static WAppIcon *launchedIcon(WScreen *scr, pid_t pid)
+{
+	WAppIcon *icon = launchedIconIn(scr->dock, pid);
+	WDrawerChain *dc;
+	int i;
+
+	for (i = 0; !icon && i < scr->workspace_count; i++)
+		icon = launchedIconIn(scr->workspaces[i]->clip, pid);
+	for (dc = scr->drawers; !icon && dc != NULL; dc = dc->next)
+		icon = launchedIconIn(dc->adrawer, pid);
+	return icon;
+}
+
+static void trackDeadProcess(pid_t pid, unsigned int status, void *cdata)
+{
+	WScreen *scr = cdata;
+	WAppIcon *icon = launchedIcon(scr, pid);
+
+	if (!icon)
+		return;
+
+	if (!icon->relaunching) {
+		icon->running = 0;
+		icon->main_window = None;
+	}
+	wDockFinishLaunch(icon);
+	icon->pid = 0;
+	if (status == 111) {
+		char msg[PATH_MAX];
+		char *cmd;
 
 #ifdef USE_DOCK_XDND
-				if (icon->drop_launch)
-					cmd = icon->dnd_command;
-				else
+		if (icon->drop_launch)
+			cmd = icon->dnd_command;
+		else
 #endif
-				if (icon->paste_launch)
-					cmd = icon->paste_command;
-				else
-					cmd = icon->command;
+		if (icon->paste_launch)
+			cmd = icon->paste_command;
+		else
+			cmd = icon->command;
 
-				snprintf(msg, sizeof(msg), _("Could not execute command \"%s\""), cmd);
+		snprintf(msg, sizeof(msg), _("Could not execute command \"%s\""), cmd);
 
-				wMessageDialog(dock->screen_ptr, _("Error"), msg, _("OK"), NULL, NULL);
-			}
-			break;
-		}
+		wMessageDialog(scr, _("Error"), msg, _("OK"), NULL, NULL);
 	}
 }
 
