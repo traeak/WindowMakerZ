@@ -313,7 +313,8 @@ pub fn build(b: *Build) void {
     const corners_m = b.createModule(.{ .root_source_file = b.path("src/corners.zig"), .target = target, .optimize = optimize });
     const shorten_m = b.createModule(.{ .root_source_file = b.path("src/shorten.zig"), .target = target, .optimize = optimize });
     const windowsize_m = b.createModule(.{ .root_source_file = b.path("src/windowsize.zig"), .target = target, .optimize = optimize });
-    for ([_]*Module{ windowsize_m, structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, orientation_m, freespace_m, heads_m, stack_m, directions_m, iconchoice_m, resistance_m, classname_m, corners_m, shorten_m }) |m| {
+    const slots_m = b.createModule(.{ .root_source_file = b.path("src/slots.zig"), .target = target, .optimize = optimize });
+    for ([_]*Module{ slots_m, windowsize_m, structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, orientation_m, freespace_m, heads_m, stack_m, directions_m, iconchoice_m, resistance_m, classname_m, corners_m, shorten_m }) |m| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 
@@ -498,7 +499,6 @@ const utility_names = blk: {
 };
 
 const wmaker_sources = [_][]const u8{
-    "dock.c",
     "osdep_linux.c",
 };
 

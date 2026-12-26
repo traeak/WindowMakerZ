@@ -57,13 +57,7 @@ typedef struct WDock {
     bool rclip_button_pushed;
 
     struct WMenu *menu;
-
-    struct WDDomain *defaults;
 } WDock;
-
-
-
-
 
 WDock *wDockCreate(WScreen *scr, int type, const char *name);
 WDock *wDockRestoreState(WScreen *scr, WMPropList *dock_state, int type);
@@ -116,13 +110,6 @@ RImage* wDrawerMakeTile(WScreen *scr, RImage *normalTile);
 #define WO_FAILED          0
 #define WO_NOT_APPLICABLE  1
 #define WO_SUCCESS         2
-
-typedef enum
-{
-	P_NORMAL = 0,
-	P_AUTO_RAISE_LOWER,
-	P_KEEP_ON_TOP,
-} dockPosition;
 
 int wClipMakeIconOmnipresent(WAppIcon *aicon, int omnipresent);
 

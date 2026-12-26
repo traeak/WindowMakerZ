@@ -17,7 +17,12 @@ comptime {
     _ = @import("cycling.zig");
     _ = @import("dialogs.zig");
     _ = @import("dialogwindow.zig");
+    _ = @import("dock.zig");
+    _ = @import("docklaunch.zig");
     _ = @import("docksettings.zig");
+    _ = @import("dockslots.zig");
+    _ = @import("dockstate.zig");
+    _ = @import("drawers.zig");
     _ = @import("arrange.zig");
     _ = @import("focus.zig");
     _ = @import("hide.zig");

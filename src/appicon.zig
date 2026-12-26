@@ -412,7 +412,7 @@ fn kill(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
 }
 
 /// Some programs have a path as their instance.
-fn shortName(instance: ?[*:0]const u8) []const u8 {
+pub fn shortName(instance: ?[*:0]const u8) []const u8 {
     const path = std.mem.span(instance orelse return ".");
     const name = std.fs.path.basename(path);
     if (name.len > 0) return name;
