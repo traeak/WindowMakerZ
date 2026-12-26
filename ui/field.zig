@@ -50,7 +50,15 @@ pub const Field = struct {
     pub fn setText(field: *Field, r: Rect, text: []const u8) error{OutOfMemory}!void {
         field.text.clearRetainingCapacity();
         try field.text.appendSlice(gpa, text);
-        field.setCursor(r, text.len);
+        field.cursor = text.len;
+        field.anchor = text.len;
+        field.first = 0;
+        if (field.focused) field.showCursor(r);
+    }
+
+    /// Unless the whole text is visible, with the cursor just outside.
+    pub fn showCursor(field: *Field, r: Rect) void {
+        if (field.first > 0 or field.font.width(field.text.items) > r.w - field.margin(r) - 2) field.scroll(r);
     }
 
     /// Nothing is selected then.
@@ -292,8 +300,11 @@ test Field {
     field.drag(r, 1000);
     try testing.expectEqual(10, field.cursor);
 
-    // The cursor stays visible
+    // The beginning is visible until the field is used, and the cursor then
     try field.setText(r, "a text that is much longer than the field");
+    try testing.expectEqual(0, field.first);
+    field.focused = true;
+    field.showCursor(r);
     try testing.expect(field.first > 0);
     try testing.expect(font.width(field.text.items[field.first..]) < r.w);
     _ = try field.press(r, .{ .symbol = .home });

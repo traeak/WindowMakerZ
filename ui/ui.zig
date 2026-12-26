@@ -109,13 +109,15 @@ pub const Widget = struct {
     enabled: bool = true,
     /// Of a field, it is for changes by the user.
     action: ?Action = null,
+    /// Of a field, when the user has finished it: with a key or by going somewhere else.
+    on_finished: ?Action = null,
     key_filter: ?KeyFilter = null,
     /// Only visible while the panel shows this page.
     page: ?usize = null,
     /// What the host shows when the mouse rests on it. It has to stay valid.
     hint: []const u8 = "",
 
-    const Kind = union(enum) { label: Label, button: Button, line: Relief, bar: render.Color, frame: Frame, field: Field, popup: PopUp, list: List, slider: Slider };
+    const Kind = union(enum) { label: Label, button: Button, line: Relief, bar: render.Color, frame: Frame, field: Field, popup: PopUp, list: List, slider: Slider, drawing: Drawing };
 
     pub fn isVisible(widget: *const Widget) bool {
         return widget.page == null or widget.page == widget.panel.page;
@@ -215,6 +217,10 @@ pub const Widget = struct {
         if (widget.action) |action| action.call(action.context, widget);
     }
 
+    fn finish(widget: *Widget) void {
+        if (widget.on_finished) |action| action.call(action.context, widget);
+    }
+
     /// Has to be called after its properties have been changed.
     pub fn paint(widget: *Widget) void {
         if (!widget.isVisible()) return;
@@ -230,6 +236,7 @@ pub const Widget = struct {
             .popup => |popup| popup.paint(canvas, widget.place, widget.enabled),
             .list => |*list| list.paint(canvas, widget.place),
             .slider => |slider| slider.paint(canvas, widget.place),
+            .drawing => |drawing| drawing.paint(drawing.context, canvas, widget.place),
         }
         widget.panel.damage(widget.place);
     }
@@ -265,6 +272,15 @@ fn inside(r: Rect, has_edge: bool) Rect {
     else
         .{ .x = r.x + 4, .y = r.y, .w = r.w - 8, .h = r.h };
 }
+
+/// A widget that only one program needs.
+pub const Drawing = struct {
+    context: *anyopaque,
+    /// The place is gray before.
+    paint: *const fn (context: *anyopaque, canvas: Canvas, place: Rect) void,
+    /// The first button of the mouse.
+    press: ?*const fn (context: *anyopaque, widget: *Widget, point: Event.Point) void = null,
+};
 
 /// Around other widgets, which have to come after it.
 pub const Frame = struct {
@@ -486,6 +502,10 @@ pub const Panel = struct {
         return widget;
     }
 
+    pub fn addDrawing(panel: *Panel, place: Rect, drawing: Drawing) error{OutOfMemory}!*Widget {
+        return panel.add(place, .{ .drawing = drawing });
+    }
+
     /// The action is for a row that the user chooses.
     pub fn addList(panel: *Panel, place: Rect, list: List, action: ?Action) error{OutOfMemory}!*Widget {
         const widget = try panel.add(place, .{ .list = list });
@@ -536,8 +556,23 @@ pub const Panel = struct {
     pub fn setFocus(panel: *Panel, widget: *Widget) void {
         const old = panel.focus;
         panel.focus = widget;
-        if (old != widget) if (old) |other| panel.updateFocus(other);
         panel.updateFocus(widget);
+        const other = old orelse return;
+        if (other == widget) return;
+        panel.updateFocus(other);
+        other.finish();
+    }
+
+    /// No field gets the keys until the user chooses one.
+    pub fn removeFocus(panel: *Panel) void {
+        const widget = panel.focus orelse return;
+        panel.focus = null;
+        panel.updateFocus(widget);
+    }
+
+    /// For an action after which there may be no `release` event.
+    pub fn releaseMouse(panel: *Panel) void {
+        panel.held = null;
     }
 
     /// The field after this one that can be changed.
@@ -556,6 +591,7 @@ pub const Panel = struct {
     fn updateFocus(panel: *Panel, widget: *Widget) void {
         const field = &widget.kind.field;
         field.focused = panel.has_keys and panel.focus == widget;
+        if (field.focused) field.showCursor(widget.place);
         field.cursor_on = true;
         widget.paint();
     }
@@ -620,9 +656,11 @@ pub const Panel = struct {
                     .button => panel.push(widget, true),
                     .field => |*field| {
                         if (!field.editable) return;
+                        // First, as what happens to the other field may release it
+                        panel.held = widget;
                         panel.setFocus(widget);
                         field.click(widget.place, point.x, point.clicks);
-                        widget.paint();
+                        return widget.paint();
                     },
                     .popup => |*popup| {
                         var menu: popup_zig.Menu = try .open(popup, widget.place);
@@ -633,7 +671,11 @@ pub const Panel = struct {
                         list.press(widget.place, point.x, point.y);
                         widget.paint();
                     },
-                    .slider => return panel.pressSlider(widget, point.x, false),
+                    .slider => return panel.pressSlider(widget, point, false),
+                    .drawing => |drawing| {
+                        if (drawing.press) |press| press(drawing.context, widget, point);
+                        return;
+                    },
                     .label, .line, .bar, .frame => return,
                 }
                 panel.held = widget;
@@ -654,11 +696,11 @@ pub const Panel = struct {
                     panel.moveMenu(point);
                     panel.scrollMenu();
                 },
-                .slider => |*slider| if (slider.drag(widget.place, point.x)) {
+                .slider => |*slider| if (slider.drag(widget.place, point.x, point.y)) {
                     widget.paint();
-                    widget.click();
+                    if (slider.continuous) widget.click();
                 },
-                .label, .line, .bar, .frame => unreachable,
+                .label, .line, .bar, .frame, .drawing => unreachable,
             },
             .tick => {
                 const widget = panel.held orelse return;
@@ -696,15 +738,15 @@ pub const Panel = struct {
                     },
                     .slider => |*slider| {
                         slider.dragging = false;
-                        return;
+                        if (slider.continuous) return;
                     },
-                    .label, .line, .bar, .frame => unreachable,
+                    .label, .line, .bar, .frame, .drawing => unreachable,
                 }
                 widget.click();
             },
             .middle => |point| {
                 const widget = panel.at(point) orelse return;
-                if (widget.kind == .slider and widget.enabled and panel.held == null) return panel.pressSlider(widget, point.x, true);
+                if (widget.kind == .slider and widget.enabled and panel.held == null) return panel.pressSlider(widget, point, true);
                 if (widget.kind != .field or !widget.kind.field.editable) return;
                 panel.setFocus(widget);
                 if (panel.host) |host| host.requestSelection(host.context);
@@ -718,7 +760,7 @@ pub const Panel = struct {
                         list.wheel(widget.place, wheel.up, wheel.step);
                         widget.paint();
                     },
-                    .slider => |*slider| if (widget.enabled and slider.wheel(wheel.up)) {
+                    .slider => |*slider| if (widget.enabled and (slider.wheel(wheel.up) or !slider.continuous)) {
                         widget.paint();
                         widget.click();
                     },
@@ -741,7 +783,9 @@ pub const Panel = struct {
             },
             .focus => |has_keys| {
                 panel.has_keys = has_keys;
-                if (panel.focus) |widget| panel.updateFocus(widget);
+                const widget = panel.focus orelse return;
+                panel.updateFocus(widget);
+                if (!has_keys) widget.finish();
             },
             .key => |key| {
                 if (panel.menu != null) return;
@@ -762,6 +806,7 @@ pub const Panel = struct {
                         return widget.click();
                     }
                 };
+                if (key.symbol == .enter or key.symbol == .escape) if (panel.focus) |widget| widget.finish();
                 if (panel.key_filter) |filter| if (filter.call(filter.context, key)) return;
                 switch (key.symbol) {
                     .tab => panel.focusNext(key.shift),
@@ -784,11 +829,12 @@ pub const Panel = struct {
         };
     }
 
-    fn pressSlider(panel: *Panel, widget: *Widget, x: i32, jump: bool) void {
+    fn pressSlider(panel: *Panel, widget: *Widget, point: Event.Point, jump: bool) void {
         panel.held = widget;
-        if (!widget.kind.slider.press(widget.place, x, jump)) return;
+        const slider = &widget.kind.slider;
+        if (!slider.press(widget.place, point.x, point.y, jump)) return;
         widget.paint();
-        widget.click();
+        if (slider.continuous) widget.click();
     }
 
     fn moveMenu(panel: *Panel, point: Event.Point) void {
@@ -977,6 +1023,19 @@ test "sliders" {
     try panel.handle(.{ .release = .{ .x = 110, .y = 5 } });
     try testing.expectEqual(50, slider.value());
     try testing.expectEqual(3, clicks.count);
+
+    // Only where it is released
+    slider.kind.slider.continuous = false;
+    try panel.handle(.{ .press = .{ .x = 10, .y = 5 } });
+    try panel.handle(.{ .release = .{ .x = 10, .y = 5 } });
+    try testing.expectEqual(49, slider.value());
+    try testing.expectEqual(4, clicks.count);
+    try panel.handle(.{ .press = .{ .x = 105, .y = 5 } });
+    try panel.handle(.{ .motion = .{ .x = 60, .y = 5 } });
+    try testing.expectEqual(25, slider.value());
+    try testing.expectEqual(4, clicks.count);
+    try panel.handle(.{ .release = .{ .x = 60, .y = 5 } });
+    try testing.expectEqual(5, clicks.count);
 }
 
 test "changes of a field" {
@@ -1154,6 +1213,26 @@ test "fields" {
     try testing.expectEqual(first, panel.focus);
     try panel.handle(.{ .key = .{ .symbol = .tab, .shift = true } });
     try testing.expectEqual(second, panel.focus);
+
+    // It is finished by some keys, by going to another one or to another window
+    var clicks: Clicks = .{};
+    second.on_finished = .init(&clicks, Clicks.note);
+    try panel.handle(.{ .key = .{ .symbol = .enter, .text = "\r" } });
+    try panel.handle(.{ .key = .{ .symbol = .escape } });
+    try testing.expectEqual(2, clicks.count);
+    try panel.handle(.{ .press = .{ .x = 20, .y = 80 } });
+    try panel.handle(.{ .release = .{ .x = 20, .y = 80 } });
+    try testing.expectEqual(2, clicks.count);
+    try panel.handle(.{ .focus = false });
+    try panel.handle(.{ .focus = true });
+    try testing.expectEqual(3, clicks.count);
+    try panel.handle(.{ .key = .{ .symbol = .tab } });
+    try testing.expectEqual(4, clicks.count);
+    panel.setFocus(second);
+    panel.removeFocus();
+    try testing.expect(!second.kind.field.focused);
+    try testing.expectEqual(4, clicks.count);
+    panel.setFocus(second);
 
     second.key_filter = .{ .context = &board, .call = Pasteboard.noTab };
     try panel.handle(.{ .key = .{ .symbol = .tab, .text = "\t" } });
