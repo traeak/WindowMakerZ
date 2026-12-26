@@ -23,6 +23,7 @@
 #include <unistd.h>
 #include <string.h>
 #include <errno.h>
+#include <poll.h>
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
 #include <sys/time.h>
@@ -149,6 +150,27 @@ static char *fetchSelection(Display *dpy, const char *selection, int *length)
 	return NULL;
 }
 
+/* Returns 0, or the error */
+static int writeAll(const char *data, size_t length)
+{
+	while (length > 0) {
+		ssize_t written = write(STDOUT_FILENO, data, length);
+
+		if (written >= 0) {
+			data += written;
+			length -= written;
+		} else if (errno == EAGAIN) {
+			/* somebody else made it nonblocking */
+			struct pollfd output = { STDOUT_FILENO, POLLOUT, 0 };
+
+			poll(&output, 1, -1);
+		} else if (errno != EINTR) {
+			return errno;
+		}
+	}
+	return 0;
+}
+
 int main(int argc, char **argv)
 {
 	Display *dpy;
@@ -224,10 +246,7 @@ int main(int argc, char **argv)
 	if (buf == NULL) {
 		status = 1;
 	} else {
-		if (write(STDOUT_FILENO, buf, l) == -1)
-			status = errno;
-		else
-			status = 0;
+		status = writeAll(buf, l);
 	}
 	XCloseDisplay(dpy);
 	exit(status);
