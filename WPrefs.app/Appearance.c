@@ -1117,7 +1117,7 @@ static void extractTexture(WMWidget * w, void *data)
 	WMSetFilePanelCanChooseDirectories(opanel, False);
 	WMSetFilePanelCanChooseFiles(opanel, True);
 
-	if (WMRunModalFilePanelForDirectory(opanel, panel->parent, wgethomedir(), _("Select File"), NULL)) {
+	if (WMRunModalFilePanelForDirectory(opanel, GetWindow(), wgethomedir(), _("Select File"), NULL)) {
 		path = WMGetFilePanelFileName(opanel);
 
 		OpenExtractPanelFor(panel);
@@ -2084,7 +2084,7 @@ static void createPanel(Panel * p)
 
 	fillColorList(panel);
 
-	panel->texturePanel = CreateTexturePanel(panel->parent);
+	panel->texturePanel = CreateTexturePanel(GetWindow());
 }
 
 static void setupTextureFor(WMList *list, const char *key, const char *defValue, const char *title, int index)
@@ -2288,7 +2288,7 @@ static void OpenExtractPanelFor(_Panel *panel)
 	WMScreen *scr = WMWidgetScreen(panel->parent);
 
 	epanel = wmalloc(sizeof(ExtractPanel));
-	epanel->win = WMCreatePanelWithStyleForWindow(panel->parent, "extract",
+	epanel->win = WMCreatePanelWithStyleForWindow(GetWindow(), "extract",
 						      WMTitledWindowMask | WMClosableWindowMask);
 	WMResizeWidget(epanel->win, 245, 250);
 	WMSetWindowTitle(epanel->win, _("Extract Texture"));
