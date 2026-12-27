@@ -593,10 +593,10 @@ const Appearance = struct {
         appearance.host.update();
     }
 
-    /// Its name is the time. Waits for the next second if there is a file already.
+    /// Its name is the time, or a later one if there is a file already.
     fn newFile(appearance: *const Appearance) error{OutOfMemory}![:0]const u8 {
-        while (true) {
-            const time: u64 = @intCast(c.time(null));
+        var time: u64 = @intCast(c.time(null));
+        while (true) : (time += 1) {
             const path = try std.fmt.allocPrintSentinel(gpa, "{s}{x:0>8}.cache", .{ appearance.directory, time }, 0);
             if (c.access(path, c.F_OK) != 0) return path;
             gpa.free(path);
