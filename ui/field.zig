@@ -37,6 +37,8 @@ pub const Field = struct {
     /// The first character that is visible.
     first: usize = 0,
     editable: bool = true,
+    /// Otherwise the edge is only a line.
+    beveled: bool = true,
     focused: bool = false,
     /// It blinks.
     cursor_on: bool = true,
@@ -228,6 +230,13 @@ pub const Field = struct {
 
         const right = r.x + r.w - 1;
         const bottom = r.y + r.h - 1;
+        if (!field.beveled) {
+            canvas.line(r.x, r.y, right, r.y, colors.dark_gray);
+            canvas.line(r.x, bottom, right, bottom, colors.dark_gray);
+            canvas.line(r.x, r.y, r.x, bottom, colors.dark_gray);
+            canvas.line(right, r.y, right, bottom, colors.dark_gray);
+            return;
+        }
         canvas.line(r.x, r.y, right, r.y, colors.dark_gray);
         canvas.line(r.x, r.y + 1, right - 1, r.y + 1, colors.dark_gray);
         canvas.line(r.x, r.y, r.x, bottom - 1, colors.dark_gray);

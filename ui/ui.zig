@@ -154,7 +154,7 @@ pub const Widget = struct {
     /// Its place, or what an area shows of it.
     fn visiblePart(widget: *const Widget) Rect {
         const area = widget.area orelse return widget.place;
-        return widget.place.intersect(Area.viewport(area.place));
+        return widget.place.intersect(area.kind.area.viewport(area.place));
     }
 
     /// Other widgets are on it.
@@ -178,7 +178,7 @@ pub const Widget = struct {
     fn reveal(widget: *Widget) void {
         const around = widget.area orelse return;
         const area = &around.kind.area;
-        const visible = Area.viewport(around.place);
+        const visible = area.viewport(around.place);
         const below = widget.place.y + widget.place.h - visible.y - visible.h;
         const above = visible.y - widget.place.y;
         if (above <= 0 and below <= 0) return;
@@ -222,6 +222,19 @@ pub const Widget = struct {
         widget.paint();
     }
 
+    /// For frames. It has to stay valid. What is inside does not have to be painted again.
+    pub fn setTitle(widget: *Widget, new: []const u8) void {
+        const frame = &widget.kind.frame;
+        frame.title = new;
+        if (!widget.isVisible()) return;
+        const place = widget.place;
+        const strip: Rect = .{ .x = place.x, .y = place.y, .w = place.w, .h = frame.font.height };
+        const canvas = Canvas.init(widget.panel.image).clipped(strip);
+        canvas.fill(strip, colors.gray);
+        frame.paint(canvas, place);
+        widget.panel.damage(strip);
+    }
+
     /// For fields. Valid until it changes.
     pub fn text(widget: *const Widget) []const u8 {
         return widget.kind.field.text.items;
@@ -235,6 +248,14 @@ pub const Widget = struct {
     /// The panel does not close it.
     pub fn setFont(widget: *Widget, font: *Font) void {
         widget.kind.field.font = font;
+        widget.paint();
+    }
+
+    /// For fields.
+    pub fn selectAll(widget: *Widget) void {
+        const field = &widget.kind.field;
+        field.setCursor(widget.place, field.text.items.len);
+        field.anchor = 0;
         widget.paint();
     }
 
@@ -557,6 +578,16 @@ pub const Panel = struct {
         image.fill(colors.gray);
         panel.* = .{ .image = image, .arena = .init(gpa) };
         panel.damage(.{ .x = 0, .y = 0, .w = w, .h = h });
+    }
+
+    /// The widgets stay where they are.
+    pub fn resize(panel: *Panel, w: i32, h: i32) error{OutOfMemory}!void {
+        const image = try Image.create(@intCast(w), @intCast(h), .rgb);
+        image.fill(colors.gray);
+        panel.image.release();
+        panel.image = image;
+        panel.damaged = .{ .x = 0, .y = 0, .w = w, .h = h };
+        for (panel.widgets.items) |widget| widget.paint();
     }
 
     pub fn deinit(panel: *Panel) void {
@@ -1601,6 +1632,35 @@ test "tabs" {
         try panel.handle(.{ .release = .{ .x = x, .y = 8 } });
         try testing.expectEqual(@as(usize, if (step == 0) 1 else 0), panel.page);
     }
+}
+
+test "another size and title" {
+    const font = try Font.open("sans serif:pixelsize=12");
+    defer font.close();
+    var panel: Panel = undefined;
+    try panel.init(100, 50);
+    defer panel.deinit();
+    const frame = try panel.addFrame(.{ .x = 10, .y = 5, .w = 80, .h = 40 }, "", font);
+    try testing.expectEqual(colors.gray.rgb(), panel.image.pixel(12, 20)[0..3].*);
+    const corner = panel.image.pixel(10, 5)[0..3].*;
+    try testing.expect(!std.mem.eql(u8, &corner, &colors.gray.rgb()));
+    _ = panel.takeDamage();
+    // Its upper edge is in the middle of the title
+    frame.setTitle("Title");
+    try testing.expectEqual(Rect{ .x = 10, .y = 5, .w = 80, .h = font.height }, panel.takeDamage().?);
+    try testing.expectEqual(colors.gray.rgb(), panel.image.pixel(10, 5)[0..3].*);
+    frame.setTitle("");
+    try testing.expectEqual(corner, panel.image.pixel(10, 5)[0..3].*);
+
+    try panel.resize(200, 60);
+    try testing.expectEqual(Rect{ .x = 0, .y = 0, .w = 200, .h = 60 }, panel.takeDamage().?);
+    try testing.expectEqual(200, panel.image.width);
+    try testing.expectEqual(corner, panel.image.pixel(10, 5)[0..3].*);
+    try testing.expectEqual(colors.gray.rgb(), panel.image.pixel(199, 59)[0..3].*);
+
+    const field = try panel.addField(.{ .x = 100, .y = 10, .w = 80, .h = 20 }, font, "some text", true);
+    field.selectAll();
+    try testing.expectEqualStrings("some text", panel.selectedText());
 }
 
 test "widgets in an area" {

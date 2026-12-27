@@ -21,7 +21,8 @@ var main_has_keys = false;
 
 /// Makes a section out of its contents, which have to have these declarations:
 /// `title`, `description`, `icon`, `create`, `load` and `store`. If there is a `close`, it is called
-/// before WPrefs ends.
+/// before WPrefs ends. A `ready` is called when the section can be seen the first time, and `shown` and
+/// `hidden` whenever it appears and disappears.
 pub fn Section(comptime Contents: type) type {
     return struct {
         /// What the shell sees.
@@ -59,6 +60,12 @@ pub fn Section(comptime Contents: type) type {
             section.contents.create(&section.host) catch common.oom();
             section.contents.load() catch common.oom();
             section.host.finish();
+            if (@hasDecl(Contents, "ready")) {
+                // It may ask something
+                c.WMMapWidget(section.host.box);
+                section.contents.ready() catch common.oom();
+                section.host.update();
+            }
         }
 
         fn store(panel: ?*c.Panel) callconv(.c) void {
@@ -73,6 +80,7 @@ pub fn Section(comptime Contents: type) type {
             const host = &of(panel).host;
             current = host;
             host.handleFocus(main_has_keys);
+            if (@hasDecl(Contents, "shown")) of(panel).contents.shown();
         }
 
         /// The next one is visible already.
@@ -83,6 +91,7 @@ pub fn Section(comptime Contents: type) type {
             host.panel.removeFocus();
             host.handleFocus(false);
             host.setHint(null);
+            if (@hasDecl(Contents, "hidden")) of(panel).contents.hidden();
         }
     };
 }
@@ -94,8 +103,8 @@ pub const Host = struct {
     box: *c.WMBox,
     panel: ui.Panel,
     font: *render.Font,
-    /// Null in the window of WPrefs.
-    own_window: ?*c.WMWindow = null,
+    /// A widget of WINGs. Null in the window of WPrefs.
+    own_window: ?*anyopaque = null,
     has_keys: bool = false,
     wells: std.ArrayList(*Well) = .empty,
     /// The page to which the visible ones belong.
@@ -121,9 +130,36 @@ pub const Host = struct {
     const events = c.ButtonPressMask | c.ButtonReleaseMask | c.PointerMotionMask | c.LeaveWindowMask;
 
     /// The window has to have its size already. After all widgets are there, `finish` has to be called.
-    pub fn initWindow(host: *Host, window: *c.WMWindow) error{OutOfMemory}!void {
+    pub fn initWindow(host: *Host, window: *anyopaque) error{OutOfMemory}!void {
         try host.init(window, 0);
         host.own_window = window;
+    }
+
+    /// Only for one with a window of its own, which has to be destroyed after it. Not from inside of its
+    /// own events.
+    pub fn deinit(host: *Host) void {
+        std.debug.assert(host.wells.items.len == 0);
+        if (std.mem.findScalar(*Host, hosts.items, host)) |i| _ = hosts.orderedRemove(i);
+        host.setHint(null);
+        host.hints.deinit(gpa);
+        host.stopBlinking();
+        host.setTick(null);
+        if (host.input) |input| input.deinit();
+        host.panel.deinit();
+        if (host.window != c.None) _ = c.XDestroyWindow(host.display, host.window);
+        if (host.pixmap != c.None) _ = c.XFreePixmap(host.display, host.pixmap);
+    }
+
+    /// After its own window has got another size.
+    pub fn resize(host: *Host, w: i32, h: i32) error{OutOfMemory}!void {
+        try host.panel.resize(w, h);
+        if (host.window == c.None) return;
+        _ = c.XFreePixmap(host.display, host.pixmap);
+        host.pixmap = host.upload(host.panel.image);
+        _ = host.panel.takeDamage();
+        _ = c.XSetWindowBackgroundPixmap(host.display, host.window, host.pixmap);
+        _ = c.XResizeWindow(host.display, host.window, @intCast(w), @intCast(h));
+        _ = c.XClearWindow(host.display, host.window);
     }
 
     fn init(host: *Host, parent: ?*anyopaque, margin: c_int) error{OutOfMemory}!void {
@@ -290,7 +326,7 @@ pub const Host = struct {
 
     // Windows
 
-    fn createWindow(host: *Host, parent: c.Window, place: Rect, is_popup: bool, mask: c_long) c.Window {
+    pub fn createWindow(host: *Host, parent: c.Window, place: Rect, is_popup: bool, mask: c_long) c.Window {
         var attributes: c.XSetWindowAttributes = undefined;
         attributes.override_redirect = @intFromBool(is_popup);
         attributes.event_mask = mask;
@@ -313,7 +349,7 @@ pub const Host = struct {
         );
     }
 
-    fn upload(host: *Host, image: *render.Image) c.Pixmap {
+    pub fn upload(host: *Host, image: *render.Image) c.Pixmap {
         var pixmap: c.Pixmap = c.None;
         if (c.RConvertImage(host.context, @ptrCast(image), &pixmap) == 0) common.oom();
         return pixmap;

@@ -35,6 +35,11 @@ pub const Context = struct {
         return if (method != null and context.method_number == methods_seen) context.ic else null;
     }
 
+    pub fn deinit(context: Context) void {
+        const ic = context.get();
+        if (ic != null) c.XDestroyIC(ic);
+    }
+
     pub fn setFocus(context: Context, has_keys: bool) void {
         const ic = context.get();
         if (ic == null) return;
