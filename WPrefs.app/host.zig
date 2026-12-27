@@ -121,6 +121,7 @@ pub const Host = struct {
             .font = systemFont(screen, 0),
         };
         try host.panel.init(@intCast(c.WMWidgetWidth(box)), @intCast(c.WMWidgetHeight(box)));
+        host.panel.lists_take_keys = true;
         host.panel.host = .{
             .context = @ptrCast(host),
             .ownSelection = ownSelection,
@@ -205,6 +206,26 @@ pub const Host = struct {
         removeShades(image);
         removeShades(@ptrCast(off));
         return .{ .normal = @ptrCast(off), .selected = image, .edge = .sunken };
+    }
+
+    /// The title above a list.
+    pub fn addTitle(host: *Host, place: Rect, title: [*:0]const u8) error{OutOfMemory}!void {
+        const bold = c.WMBoldSystemFontOfSize(host.screen, 12) orelse c.WMDefaultBoldSystemFont(host.screen).?;
+        _ = try host.panel.addLabel(place, .{
+            .text = common.tr(title),
+            .font = sameFont(host.screen, bold),
+            .alignment = .center,
+            .color = ui.colors.white,
+            .background = ui.colors.dark_gray,
+            .relief = .sunken,
+        });
+    }
+
+    /// Any font, in the way WINGs understands its name. The caller has to close it.
+    pub fn openFont(host: *Host, name: [*:0]const u8) ?*render.Font {
+        const font = c.WMCreateFont(host.screen, name) orelse return null;
+        defer c.WMReleaseFont(font);
+        return openSame(host.screen, font) catch null;
     }
 
     /// The font for text of this size, which stays open.
@@ -508,25 +529,40 @@ var opened: std.StringHashMapUnmanaged(*render.Font) = .empty;
 
 /// The one of WINGs. Size 0 is the usual one.
 fn systemFont(screen: *c.WMScreen, size: c_int) *render.Font {
-    const font = c.WMSystemFontOfSize(screen, size) orelse c.WMDefaultSystemFont(screen).?;
+    return sameFont(screen, c.WMSystemFontOfSize(screen, size) orelse c.WMDefaultSystemFont(screen).?);
+}
+
+/// It stays open. The one of WINGs is released.
+fn sameFont(screen: *c.WMScreen, font: *c.WMFont) *render.Font {
     defer c.WMReleaseFont(font);
-    const name = std.mem.span(@as([*:0]const u8, c.WMGetFontName(font)));
+    const name = nameOf(font);
     if (opened.get(name)) |old| return old;
-    const display = c.WMScreenDisplay(screen).?;
-    if (opened.count() == 0) render.setFontSettings(fontsettings.read(display, c.XDefaultScreen(display)));
-    const suffix = if (c.WMIsAntialiasingEnabled(screen) != 0 or std.mem.find(u8, name, ":antialias=") != null) "" else ":antialias=false";
-    const complete = std.fmt.allocPrintSentinel(gpa, "{s}{s}", .{ name, suffix }, 0) catch common.oom();
-    defer gpa.free(complete);
-    const new = render.Font.open(complete) catch render.Font.open("sans serif:pixelsize=12") catch {
-        common.warning(@src(), common.tr("could not load font: %s."), .{complete.ptr});
+    if (opened.count() == 0) {
+        const display = c.WMScreenDisplay(screen).?;
+        render.setFontSettings(fontsettings.read(display, c.XDefaultScreen(display)));
+    }
+    const new = openSame(screen, font) catch render.Font.open("sans serif:pixelsize=12") catch {
+        common.warning(@src(), common.tr("could not load font: %s."), .{name.ptr});
         c.exit(1);
     };
     opened.put(gpa, gpa.dupe(u8, name) catch common.oom(), new) catch common.oom();
     return new;
 }
 
+fn openSame(screen: *c.WMScreen, font: *c.WMFont) error{ OutOfMemory, FontNotFound }!*render.Font {
+    const name = nameOf(font);
+    const suffix = if (c.WMIsAntialiasingEnabled(screen) != 0 or std.mem.find(u8, name, ":antialias=") != null) "" else ":antialias=false";
+    const complete = try std.fmt.allocPrintSentinel(gpa, "{s}{s}", .{ name, suffix }, 0);
+    defer gpa.free(complete);
+    return render.Font.open(complete);
+}
+
+fn nameOf(font: *c.WMFont) [:0]const u8 {
+    return std.mem.span(@as([*:0]const u8, c.WMGetFontName(font)));
+}
+
 /// Whether the event was for a section of this kind, and not for WINGs.
-export fn HandleSectionEvent(event: *c.XEvent) c.Bool {
+pub export fn HandleSectionEvent(event: *c.XEvent) c.Bool {
     switch (event.type) {
         c.ButtonPress, c.ButtonRelease => selection.last_time = event.xbutton.time,
         c.KeyPress => {

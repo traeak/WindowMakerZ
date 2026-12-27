@@ -124,7 +124,7 @@ void SetBoolForKey(Bool value, const char *defaultName);
 void SetSpeedForKey(int speed, const char *defaultName);
 
 
-/* ---[ KeyboardShortcuts.c ] -------------------------------------------- */
+/* ---[ capture.zig ] ---------------------------------------------------- */
 
 char *capture_shortcut(Display *dpy, Bool *capturing, Bool convert_case);
 

@@ -581,8 +581,6 @@ const wprefs_sources = [_][]const u8{
     "main.c",
     "WPrefs.c",
     "Appearance.c",
-    "FontSimple.c",
-    "KeyboardShortcuts.c",
     "Menu.c",
     "TexturePanel.c",
     "editmenu.c",
