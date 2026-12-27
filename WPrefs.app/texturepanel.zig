@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const settings = @import("settings.zig");
 const alert = @import("alert.zig");
+const filepanel = @import("filepanel.zig");
 const host_zig = @import("host.zig");
 const render = @import("render");
 const textures = @import("textures.zig");
@@ -599,14 +600,8 @@ pub const TexturePanel = struct {
     }
 
     fn browse(texture: *TexturePanel) error{OutOfMemory}!void {
-        const panel = c.WMGetOpenPanel(texture.host.screen);
-        c.WMSetFilePanelCanChooseDirectories(panel, c.False);
-        c.WMSetFilePanelCanChooseFiles(panel, c.True);
-        const start: [*:0]const u8 = if (last_file) |path| path else c.wgethomedir();
-        if (c.WMRunModalFilePanelForDirectory(panel, texture.window, @constCast(start), tr("Open Image"), null) == 0) return;
-        const chosen = c.WMGetFilePanelFileName(panel) orelse return;
-        defer c.wfree(chosen);
-        const path = try gpa.dupeSentinel(u8, std.mem.span(chosen), 0);
+        const start = last_file orelse std.mem.span(@as([*:0]const u8, c.wgethomedir()));
+        const path = try filepanel.choose(texture.host.screen, texture.window, .{ .title = tr("Open Image"), .path = start, .directories = false }) orelse return;
         if (last_file) |old| gpa.free(old);
         last_file = path;
 

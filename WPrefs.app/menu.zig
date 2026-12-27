@@ -5,6 +5,7 @@ const capture = @import("capture.zig");
 const common = @import("common.zig");
 const editmenu = @import("editmenu.zig");
 const alert = @import("alert.zig");
+const filepanel = @import("filepanel.zig");
 const host_zig = @import("host.zig");
 const menuitem = @import("menuitem.zig");
 const render = @import("render");
@@ -629,20 +630,14 @@ pub const MenuSection = struct {
     fn browse(section: *MenuSection) error{OutOfMemory}!void {
         const old = std.mem.trim(u8, section.command.text(), &std.ascii.whitespace);
         const end = std.mem.findAny(u8, old, &std.ascii.whitespace) orelse old.len;
-        const start = try gpa.dupeSentinel(u8, if (std.mem.startsWith(u8, old, "/")) old[0..end] else "/", 0);
-        defer gpa.free(start);
-        const panel = c.WMGetOpenPanel(section.host.screen);
-        // Every section uses the same panel
-        c.WMSetFilePanelCanChooseFiles(panel, c.True);
-        c.WMSetFilePanelCanChooseDirectories(panel, c.False);
+        const start = if (std.mem.startsWith(u8, old, "/")) old[0..end] else "/";
         // The button is not pushed while the panel is open
         section.host.update();
-        const chosen = c.WMRunModalFilePanelForDirectory(panel, host_zig.main_window, start, tr("Select Program"), null);
+        const chosen = try filepanel.choose(section.host.screen, host_zig.main_window, .{ .title = tr("Select Program"), .path = start, .directories = false });
         section.host.panel.releaseMouse();
-        if (chosen != c.True) return;
-        const name: [*:0]u8 = c.WMGetFilePanelFileName(panel) orelse return;
-        defer c.wfree(name);
-        try section.command.setText(std.mem.span(name));
+        const name = chosen orelse return;
+        defer gpa.free(name);
+        try section.command.setText(name);
         try section.take(section.command);
     }
 

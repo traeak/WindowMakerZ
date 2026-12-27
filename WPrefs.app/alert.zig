@@ -111,7 +111,7 @@ const Question = struct {
         _ = try panel.addLabel(.{ .x = 20, .y = 50, .w = 280, .h = 2 * host.font.height }, .{ .text = message, .font = font });
         question.field = try panel.addField(.{ .x = 20, .y = 85, .w = 280, .h = 20 }, font, "", true);
 
-        const ok = common.tr("OK");
+        const ok = common.wingsText("OK");
         const cancel = common.wingsText("Cancel");
         const w = @max(font.width(ok) + ui.arrow.width(), font.width(cancel)) + 30;
         const place: render.Rect = .{ .x = 300 - w, .y = 124, .w = w, .h = 24 };

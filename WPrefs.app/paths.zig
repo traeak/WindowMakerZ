@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const filepanel = @import("filepanel.zig");
 const host_zig = @import("host.zig");
 const render = @import("render");
 const settings = @import("settings.zig");
@@ -131,18 +132,12 @@ const PathList = struct {
     }
 
     fn addChosen(paths: *PathList) error{OutOfMemory}!void {
-        const panel = c.WMGetOpenPanel(paths.host.screen);
-        // Every section uses the same panel
-        c.WMSetFilePanelCanChooseFiles(panel, c.False);
-        c.WMSetFilePanelCanChooseDirectories(panel, c.True);
         // The button is not pushed while the panel is open
         paths.host.update();
-        const chosen = c.WMRunModalFilePanelForDirectory(panel, host_zig.main_window, "/", tr("Select directory"), null);
+        const chosen = try filepanel.choose(paths.host.screen, host_zig.main_window, .{ .title = tr("Select directory"), .path = "/", .files = false });
         paths.host.panel.releaseMouse();
-        if (chosen != c.True) return;
-        const name: [*:0]u8 = c.WMGetFilePanelFileName(panel) orelse return;
-        defer c.wfree(name);
-        const path = std.mem.span(name);
+        const path = chosen orelse return;
+        defer gpa.free(path);
         if (path.len == 0) return;
         // Without the slash at the end, except if there is nothing else
         const n = if (path.len > 1 and path[path.len - 1] == '/') path.len - 1 else path.len;
