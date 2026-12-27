@@ -907,6 +907,19 @@ static char *textAt(WMPropList * array, int index)
 	return p ? WMGetFromPLString(p) : NULL;
 }
 
+/* The word WITH, or NULL */
+static char *findWith(char *text)
+{
+	char *s = text;
+
+	while ((s = strstr(s, "WITH")) != NULL) {
+		if ((s == text || isspace(s[-1])) && (s[4] == '\0' || isspace(s[4])))
+			return s;
+		s += 4;
+	}
+	return NULL;
+}
+
 /* Returns NULL if the item is not valid */
 static ItemData *parseCommand(WMPropList * item)
 {
@@ -970,7 +983,7 @@ static ItemData *parseCommand(WMPropList * item)
 
 			p = wstrdup(p);
 
-			s = strstr(p, "WITH");
+			s = findWith(p);
 			if (s) {
 				char **tokens;
 				char **ctokens;
@@ -980,7 +993,7 @@ static ItemData *parseCommand(WMPropList * item)
 				data->type = DirectoryInfo;
 
 				*s = '\0';
-				s += 5;
+				s += 4;
 				while (*s && isspace(*s))
 					s++;
 				data->param.directory.command = wstrdup(s);
