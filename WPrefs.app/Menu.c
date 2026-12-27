@@ -653,6 +653,7 @@ static void createPanel(_Panel * p)
 	WMResizeWidget(panel->pipeCacheB, width - 20, 40);
 	WMMoveWidget(panel->pipeCacheB, 10, 110);
 	WMSetButtonText(panel->pipeCacheB, _("Cache menu contents after opening for\n" "the first time"));
+	WMSetButtonAction(panel->pipeCacheB, buttonClicked, panel);
 
 	WMMapSubwidgets(panel->pipeF);
 
@@ -678,6 +679,7 @@ static void createPanel(_Panel * p)
 	WMResizeWidget(panel->plpipeCacheB, width - 20, 40);
 	WMMoveWidget(panel->plpipeCacheB, 10, 110);
 	WMSetButtonText(panel->plpipeCacheB, _("Cache menu contents after opening for\n" "the first time"));
+	WMSetButtonAction(panel->plpipeCacheB, buttonClicked, panel);
 
 	WMMapSubwidgets(panel->plpipeF);
 
