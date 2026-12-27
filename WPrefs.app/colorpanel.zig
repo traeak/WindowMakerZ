@@ -177,8 +177,8 @@ const ColorPanel = struct {
     last_changed: ?Mode = null,
     /// The mouse has not finished to choose in the wheel or the palette.
     dragging: bool = false,
-    /// A question or the magnifier waits for the user, so the panel cannot go away.
-    busy: bool = false,
+    /// How many questions and the like wait for the user. The panel cannot go away meanwhile.
+    busy: usize = 0,
     /// It has to go away after that.
     closing: bool = false,
 
@@ -278,24 +278,25 @@ const ColorPanel = struct {
     fn onClose(_: ?*c.WMWidget, data: ?*anyopaque) callconv(.c) void {
         const panel: *ColorPanel = @ptrCast(@alignCast(data));
         if (panel.closing) return;
-        if (!panel.busy) return panel.destroy();
+        if (panel.busy == 0) return panel.destroy();
         panel.closing = true;
     }
 
     /// Before something that waits for the user, who may close the panel meanwhile.
     fn begin(panel: *ColorPanel) void {
-        panel.busy = true;
+        panel.busy += 1;
     }
 
     fn end(panel: *ColorPanel) void {
-        panel.busy = false;
+        panel.busy -= 1;
         // Its own event is not finished yet
-        if (panel.closing) _ = c.WMAddTimerHandler(0, closeLater, panel);
+        if (panel.closing and panel.busy == 0) _ = c.WMAddTimerHandler(0, closeLater, panel);
     }
 
     fn closeLater(data: ?*anyopaque) callconv(.c) void {
         const panel: *ColorPanel = @ptrCast(@alignCast(data));
-        panel.destroy();
+        // Else this comes again
+        if (panel.busy == 0) panel.destroy();
     }
 
     fn onStructure(event: ?*c.XEvent, data: ?*anyopaque) callconv(.c) void {
@@ -308,6 +309,7 @@ const ColorPanel = struct {
     }
 
     fn complain(panel: *ColorPanel, comptime message: [:0]const u8) void {
+        panel.host.update();
         panel.begin();
         defer panel.end();
         _ = alert.ask(panel.host.screen, panel.window, wingsText("File Error"), wingsText(message), .{ wingsText("OK"), null, null });
@@ -885,7 +887,17 @@ const ColorPanel = struct {
                     if (panel.palette_number > number) panel.palette_number -= 1;
                     continue;
                 }
-                if (Palette.load(panel.host.context, path)) |new| panel.setPalette(new);
+                const new = Palette.load(panel.host.context, path) orelse {
+                    // After another one was removed there is none to go back to
+                    if (panel.palette_number >= panel.countPalettes()) {
+                        panel.palette_names.choose(number - 1);
+                    } else {
+                        panel.palette_names.choose(panel.palette_number);
+                        panel.complain("Invalid file format !");
+                    }
+                    continue;
+                };
+                panel.setPalette(new);
                 panel.allowChanges(c.access(path, c.W_OK) == 0);
             }
             panel.palette_number = number;
@@ -929,16 +941,18 @@ const ColorPanel = struct {
             path = next_path;
         }
 
-        if (c.wcopy_file(panel.directory, source, name) != 0) {
-            const failed = c.remove(path) != 0;
+        const is_copied = c.wcopy_file(panel.directory, source, name) == 0;
+        const new = (if (is_copied) Palette.load(panel.host.context, path) else null) orelse {
+            const failed = c.remove(path) != 0 and is_copied;
             panel.complain("Invalid file format !");
             if (failed) {
                 common.failure(@src(), wingsText("can't remove file %s"), .{path.ptr});
                 panel.complain("Couldn't remove file from Configuration Directory !");
             }
             return;
-        }
-        panel.setPalette(Palette.load(panel.host.context, path) orelse return);
+        };
+        panel.setPalette(new);
+        panel.allowChanges(true);
         panel.palette_number = panel.countPalettes();
         try panel.palette_names.insertItem(panel.palette_number, .{ .text = name });
         panel.palette_names.choose(panel.palette_number);
