@@ -1458,6 +1458,7 @@ static void fillTextureList(WMList * lPtr)
 		titem->prop = WMRetainPropList(WMGetFromPLArray(texture, 1));
 		titem->texture = WMGetPropListDescription(titem->prop, False);
 		titem->selectedFor = 0;
+		titem->ispixmap = isPixmap(titem->prop);
 		titem->path = wstrdup(WMGetFromPLString(WMGetFromPLArray(texture, 2)));
 
 		titem->preview = loadRImage(scr, titem->path);
