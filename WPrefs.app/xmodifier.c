@@ -288,13 +288,13 @@ int ModifierFromKey(Display * dpy, const char *key)
 	else if (strcasecmp(key, "CONTROL") == 0)
 		return ControlMapIndex;
 	else if (strcasecmp(key, "ALT") == 0)
-		return AltIndex;
+		return AltIndex ? AltIndex : -1;
 	else if (strcasecmp(key, "META") == 0)
-		return MetaIndex;
+		return MetaIndex ? MetaIndex : -1;
 	else if (strcasecmp(key, "SUPER") == 0)
-		return SuperIndex;
+		return SuperIndex ? SuperIndex : -1;
 	else if (strcasecmp(key, "HYPER") == 0)
-		return HyperIndex;
+		return HyperIndex ? HyperIndex : -1;
 	else if (strcasecmp(key, "MOD1") == 0)
 		return Mod1MapIndex;
 	else if (strcasecmp(key, "MOD2") == 0)
