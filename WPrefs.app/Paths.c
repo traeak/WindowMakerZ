@@ -138,7 +138,7 @@ static void browseForFile(WMWidget * w, void *data)
 
 	WMSetFilePanelCanChooseFiles(filePanel, False);
 
-	if (WMRunModalFilePanelForDirectory(filePanel, panel->parent, "/", _("Select directory"), NULL) == True) {
+	if (WMRunModalFilePanelForDirectory(filePanel, GetWindow(), "/", _("Select directory"), NULL) == True) {
 		char *str = WMGetFilePanelFileName(filePanel);
 
 		if (str) {
