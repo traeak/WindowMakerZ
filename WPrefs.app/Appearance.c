@@ -1005,7 +1005,8 @@ static void okEditTexture(void *data)
 
 	HideTexturePanel(panel->texturePanel);
 
-	if (titem->current) {
+	/* the others keep the name of what they are for */
+	if (!titem->current) {
 		name = GetTexturePanelTextureName(panel->texturePanel);
 
 		wfree(titem->title);
