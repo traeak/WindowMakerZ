@@ -132,7 +132,9 @@ const PathList = struct {
 
     fn addChosen(paths: *PathList) error{OutOfMemory}!void {
         const panel = c.WMGetOpenPanel(paths.host.screen);
+        // Every section uses the same panel
         c.WMSetFilePanelCanChooseFiles(panel, c.False);
+        c.WMSetFilePanelCanChooseDirectories(panel, c.True);
         // The button is not pushed while the panel is open
         paths.host.update();
         const chosen = c.WMRunModalFilePanelForDirectory(panel, host_zig.main_window, "/", tr("Select directory"), null);

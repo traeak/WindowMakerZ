@@ -627,6 +627,8 @@ pub const MenuSection = struct {
         const start = try gpa.dupeSentinel(u8, if (std.mem.startsWith(u8, old, "/")) old[0..end] else "/", 0);
         defer gpa.free(start);
         const panel = c.WMGetOpenPanel(section.host.screen);
+        // Every section uses the same panel
+        c.WMSetFilePanelCanChooseFiles(panel, c.True);
         c.WMSetFilePanelCanChooseDirectories(panel, c.False);
         // The button is not pushed while the panel is open
         section.host.update();
