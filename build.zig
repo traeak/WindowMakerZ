@@ -536,8 +536,6 @@ const wings_sources = [_][]const u8{
     "wbrowser.c",
     "wbutton.c",
     "wcolor.c",
-    "wcolorpanel.c",
-    "wcolorwell.c",
     "wevent.c",
     "wfilepanel.c",
     "wframe.c",

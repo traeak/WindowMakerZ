@@ -287,7 +287,7 @@ const FilePanel = struct {
         defer gpa.free(file);
         const is_directory = isDirectory(file) orelse
             return chooser.complain(wingsText("Can not find %s: %s"), .{ file.ptr, reason() });
-        const question = try common.print(wingsText("Delete %s %s?"), .{ wingsText(if (is_directory) "directory" else "file").ptr, file.ptr });
+        const question = try common.print(wingsText("Delete %s %s?"), .{ wingsText(if (is_directory) common.forWings("directory") else common.forWings("file")).ptr, file.ptr });
         defer gpa.free(question);
         const answer = alert.ask(chooser.dialog.host.screen, chooser.window(), wingsText("Warning"), question, .{ wingsText("OK"), wingsText("Cancel"), null });
         if (answer != .default) return;

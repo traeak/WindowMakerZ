@@ -267,18 +267,6 @@ typedef enum {
 } WMDragOperationType;
 
 
-typedef enum {
-    WMGrayModeColorPanel = 1,
-    WMRGBModeColorPanel = 2,
-    WMCMYKModeColorPanel = 3,
-    WMHSBModeColorPanel = 4,
-    WMCustomPaletteModeColorPanel = 5,
-    WMColorListModeColorPanel = 6,
-    WMWheelModeColorPanel = 7
-} WMColorPanelMode;
-
-
-
 /* system images */
 #define WSIReturnArrow			1
 #define WSIHighlightedReturnArrow	2
@@ -323,7 +311,6 @@ enum {
     WC_List = 7,
     WC_Browser = 8,
     WC_PopUpButton = 9,
-    WC_ColorWell = 10,
     WC_Slider = 11,
     WC_Matrix = 12,		       /* not ready */
     WC_SplitView = 13,
@@ -371,7 +358,6 @@ typedef struct W_List WMList;
 typedef struct W_Browser WMBrowser;
 typedef struct W_PopUpButton WMPopUpButton;
 typedef struct W_ProgressIndicator WMProgressIndicator;
-typedef struct W_ColorWell WMColorWell;
 typedef struct W_Slider WMSlider;
 typedef struct W_Matrix WMMatrix;      /* not ready */
 typedef struct W_SplitView WMSplitView;
@@ -392,7 +378,6 @@ typedef WMFilePanel WMSavePanel;
 
 typedef struct W_FontPanel WMFontPanel;
 
-typedef struct W_ColorPanel WMColorPanel;
 
 
 /* item for WMList */
@@ -1471,40 +1456,6 @@ int WMGetProgressIndicatorMinValue(WMProgressIndicator *progressindicator);
 int WMGetProgressIndicatorMaxValue(WMProgressIndicator *progressindicator);
 
 int WMGetProgressIndicatorValue(WMProgressIndicator *progressindicator);
-
-/* ---[ WINGs/wcolorpanel.c ]--------------------------------------------- */
-
-WMColorPanel* WMGetColorPanel(WMScreen *scrPtr);
-
-void WMFreeColorPanel(WMColorPanel *panel);
-
-void WMShowColorPanel(WMColorPanel *panel);
-
-void WMCloseColorPanel(WMColorPanel *panel);
-
-void WMSetColorPanelColor(WMColorPanel *panel, WMColor *color);
-
-WMColor* WMGetColorPanelColor(WMColorPanel *panel);
-
-void WMSetColorPanelPickerMode(WMColorPanel *panel, WMColorPanelMode mode);
-
-void WMSetColorPanelAction(WMColorPanel *panel, WMAction2 *action, void *data);
-
-extern const char *WMColorPanelColorChangedNotification;
-
-/* ---[ WINGs/wcolorwell.c ]---------------------------------------------- */
-
-WMColorWell* WMCreateColorWell(WMWidget *parent);
-
-void WMSetColorWellColor(WMColorWell *cPtr, WMColor *color);
-
-WMColor* WMGetColorWellColor(WMColorWell *cPtr);
-
-void WSetColorWellBordered(WMColorWell *cPtr, Bool flag);
-
-
-extern const char *WMColorWellDidChangeNotification;
-
 
 /* ---[ WINGs/wscrollview.c ]--------------------------------------------- */
 

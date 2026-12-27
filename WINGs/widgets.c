@@ -493,40 +493,6 @@ static Bool loadPixmaps(WMScreen * scr)
 	scr->altUnmountIcon = WMCreatePixmapFromRImage(scr, tmp, 128);
 	RReleaseImage(tmp);
 
-	/* Magnifying Glass Icon for ColorPanel */
-	tmp = RGetSubImage(image, 24, 0, 40, 32);
-	RCombineImageWithColor(tmp, &gray);
-	scr->magnifyIcon = WMCreatePixmapFromRImage(scr, tmp, 128);
-	RReleaseImage(tmp);
-	/* ColorWheel Icon for ColorPanel */
-	tmp = RGetSubImage(image, 0, 25, 24, 24);
-	scr->wheelIcon = WMCreatePixmapFromRImage(scr, tmp, 128);
-	RReleaseImage(tmp);
-	/* GrayScale Icon for ColorPanel */
-	tmp = RGetSubImage(image, 65, 0, 40, 24);
-	scr->grayIcon = WMCreatePixmapFromRImage(scr, tmp, 128);
-	RReleaseImage(tmp);
-	/* RGB Icon for ColorPanel */
-	tmp = RGetSubImage(image, 25, 33, 40, 24);
-	scr->rgbIcon = WMCreatePixmapFromRImage(scr, tmp, 128);
-	RReleaseImage(tmp);
-	/* CMYK Icon for ColorPanel */
-	tmp = RGetSubImage(image, 65, 25, 40, 24);
-	scr->cmykIcon = WMCreatePixmapFromRImage(scr, tmp, 128);
-	RReleaseImage(tmp);
-	/* HSB Icon for ColorPanel */
-	tmp = RGetSubImage(image, 0, 57, 40, 24);
-	scr->hsbIcon = WMCreatePixmapFromRImage(scr, tmp, 128);
-	RReleaseImage(tmp);
-	/* CustomColorPalette Icon for ColorPanel */
-	tmp = RGetSubImage(image, 81, 57, 40, 24);
-	scr->customPaletteIcon = WMCreatePixmapFromRImage(scr, tmp, 128);
-	RReleaseImage(tmp);
-	/* ColorList Icon for ColorPanel */
-	tmp = RGetSubImage(image, 41, 57, 40, 24);
-	scr->colorListIcon = WMCreatePixmapFromRImage(scr, tmp, 128);
-	RReleaseImage(tmp);
-
 	RReleaseImage(image);
 
 	return True;

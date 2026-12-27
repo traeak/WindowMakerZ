@@ -18,6 +18,7 @@ const Rect = render.Rect;
 const Well = @import("well.zig").Well;
 const Wheel = colorwheel.Wheel;
 const c = common.c;
+const forWings = common.forWings;
 const gpa = common.gpa;
 const round = colorwheel.round;
 const wingsText = common.wingsText;
@@ -69,7 +70,7 @@ pub fn open(well: *Well) error{OutOfMemory}!void {
         if (!try new.readPalettes()) {
             // Nobody sees how the mouse lets go of it
             well.host.panel.releaseMouse();
-            new.complain("Could not create ColorPanel configuration directory");
+            new.complain(forWings("Could not create ColorPanel configuration directory"));
         }
     }
     const panel = shared.?;
@@ -310,7 +311,7 @@ const ColorPanel = struct {
         if (new_w != image.width or new_h != image.height) panel.host.resize(new_w, new_h) catch common.oom();
     }
 
-    fn complain(panel: *ColorPanel, comptime message: [:0]const u8) void {
+    fn complain(panel: *ColorPanel, message: [:0]const u8) void {
         panel.host.update();
         panel.begin();
         defer panel.end();
@@ -362,7 +363,7 @@ const ColorPanel = struct {
         own.adding_to = onPage(.gray);
         _ = try panel.addLimits("100");
         panel.gray = try panel.addChannel(0, 100, .init(panel, onGraySlider), .init(panel, onGrayField));
-        panel.gray.slider.setImage(try panel.gradient(ui.colors.black, ui.colors.white, "Brightness", ui.colors.white));
+        panel.gray.slider.setImage(try panel.gradient(ui.colors.black, ui.colors.white, forWings("Brightness"), ui.colors.white));
         for (&panel.gray_presets, 0..) |*button, i| {
             const image = try render.Image.create(13, 13, .rgb);
             const shade: u8 = @intCast(255 / 6 * i);
@@ -374,7 +375,7 @@ const ColorPanel = struct {
         own.adding_to = onPage(.rgb);
         panel.rgb_max = try panel.addLimits("255");
         const primaries = [3][3]u8{ .{ 255, 0, 0 }, .{ 0, 255, 0 }, .{ 0, 0, 255 } };
-        inline for (&panel.rgb, primaries, .{ "Red", "Green", "Blue" }, 0..) |*channel, primary, name, i| {
+        inline for (&panel.rgb, primaries, .{ forWings("Red"), forWings("Green"), forWings("Blue") }, 0..) |*channel, primary, name, i| {
             channel.* = try panel.addChannel(i, 255, .init(panel, onRgbSlider), .init(panel, onRgbField));
             channel.slider.setImage(try panel.gradient(ui.colors.black, colorFrom(primary), name, ui.colors.white));
         }
@@ -385,7 +386,7 @@ const ColorPanel = struct {
         own.adding_to = onPage(.cmyk);
         _ = try panel.addLimits("100");
         const inks = [4][3]u8{ .{ 0, 255, 255 }, .{ 255, 0, 255 }, .{ 255, 255, 0 }, .{ 0, 0, 0 } };
-        inline for (&panel.cmyk, inks, .{ "Cyan", "Magenta", "Yellow", "Black" }, 0..) |*channel, ink, name, i| {
+        inline for (&panel.cmyk, inks, .{ forWings("Cyan"), forWings("Magenta"), forWings("Yellow"), forWings("Black") }, 0..) |*channel, ink, name, i| {
             channel.* = try panel.addChannel(i, 100, .init(panel, onCmykSlider), .init(panel, onCmykField));
             channel.slider.setImage(try panel.gradient(ui.colors.white, colorFrom(ink), name, ui.colors.black));
         }
@@ -425,7 +426,7 @@ const ColorPanel = struct {
         for (x11colors.all) |color| try list.append(color.name);
         panel.list = try own.addList(contents, list, .init(panel, onColor));
         // They have never done anything
-        inline for (&panel.list_menus, .{ "Color", "List" }, .{ "Add...", "New..." }, .{ 0, 97 }) |*button, title, first, x| {
+        inline for (&panel.list_menus, .{ forWings("Color"), forWings("List") }, .{ forWings("Add..."), forWings("New...") }, .{ 0, 97 }) |*button, title, first, x| {
             var items = [_]ui.PopUp.Item{
                 .{ .text = wingsText(first), .enabled = false },
                 .{ .text = wingsText("Rename..."), .enabled = false },
@@ -470,13 +471,13 @@ const ColorPanel = struct {
     }
 
     /// For a slider, with its name on it.
-    fn gradient(panel: *ColorPanel, from: render.Color, to: render.Color, comptime name: [:0]const u8, color: render.Color) error{OutOfMemory}!*render.Image {
+    fn gradient(panel: *ColorPanel, from: render.Color, to: render.Color, name: [:0]const u8, color: render.Color) error{OutOfMemory}!*render.Image {
         const image = textures.gradient(slider_w, slider_h, textures.colorOf(from), textures.colorOf(to), .horizontal);
         panel.writeName(image, name, color);
         return image;
     }
 
-    fn writeName(panel: *ColorPanel, image: *render.Image, comptime name: [:0]const u8, color: render.Color) void {
+    fn writeName(panel: *ColorPanel, image: *render.Image, name: [:0]const u8, color: render.Color) void {
         const canvas: render.Canvas = .init(image);
         canvas.text(panel.host.fontOfSize(12), 2, 0, wingsText(name), color);
     }
@@ -787,17 +788,17 @@ const ColorPanel = struct {
             var hues: [7]c.RColor = undefined;
             for (&hues, 0..) |*rgb, i| rgb.* = textures.colorOf(Chosen.fromHsv(.{ .hue = @intCast(60 * i), .saturation = hsv.saturation, .value = hsv.value }));
             const image = textures.multiGradient(slider_w, slider_h, &hues, .horizontal);
-            panel.writeName(image, "Hue", color);
+            panel.writeName(image, forWings("Hue"), color);
             panel.hsb[0].slider.setImage(image);
         }
         if (panel.hsb[1].slider != moved) {
             const from = Chosen.fromHsv(.{ .hue = hsv.hue, .saturation = 0, .value = hsv.value });
             const to = Chosen.fromHsv(.{ .hue = hsv.hue, .saturation = 255, .value = hsv.value });
-            panel.hsb[1].slider.setImage(panel.gradient(from, to, "Saturation", color) catch common.oom());
+            panel.hsb[1].slider.setImage(panel.gradient(from, to, forWings("Saturation"), color) catch common.oom());
         }
         if (panel.hsb[2].slider != moved) {
             const to = Chosen.fromHsv(.{ .hue = hsv.hue, .saturation = hsv.saturation, .value = 255 });
-            panel.hsb[2].slider.setImage(panel.gradient(ui.colors.black, to, "Brightness", ui.colors.white) catch common.oom());
+            panel.hsb[2].slider.setImage(panel.gradient(ui.colors.black, to, forWings("Brightness"), ui.colors.white) catch common.oom());
         }
     }
 
@@ -908,7 +909,7 @@ const ColorPanel = struct {
                         panel.palette_names.choose(number - 1);
                     } else {
                         panel.palette_names.choose(panel.palette_number);
-                        panel.complain("Invalid file format !");
+                        panel.complain(forWings("Invalid file format !"));
                     }
                     continue;
                 };
@@ -959,10 +960,10 @@ const ColorPanel = struct {
         const is_copied = c.wcopy_file(panel.directory, source, name) == 0;
         const new = (if (is_copied) Palette.load(panel.host.context, path) else null) orelse {
             const failed = c.remove(path) != 0 and is_copied;
-            panel.complain("Invalid file format !");
+            panel.complain(forWings("Invalid file format !"));
             if (failed) {
                 common.failure(@src(), wingsText("can't remove file %s"), .{path.ptr});
-                panel.complain("Couldn't remove file from Configuration Directory !");
+                panel.complain(forWings("Couldn't remove file from Configuration Directory !"));
             }
             return;
         };

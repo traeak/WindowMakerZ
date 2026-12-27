@@ -27,6 +27,11 @@ pub fn wingsText(text: [*:0]const u8) [:0]const u8 {
     return std.mem.span(dgettext("WINGs", text));
 }
 
+/// Marks a text that wingsText() gets later, for xgettext.
+pub fn forWings(comptime text: [:0]const u8) [:0]const u8 {
+    return text;
+}
+
 /// Marks a text that tr() gets later, for xgettext.
 pub fn N_(comptime text: [:0]const u8) [:0]const u8 {
     return text;

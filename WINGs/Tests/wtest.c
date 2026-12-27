@@ -444,44 +444,6 @@ void testScrollView(WMScreen * scr)
 	WMMapWidget(win);
 }
 
-void testColorWell(WMScreen * scr)
-{
-	WMWindow *win;
-	WMColorWell *well1, *well2;
-
-	windowCount++;
-
-	win = WMCreateWindow(scr, "testColor");
-	WMResizeWidget(win, 300, 300);
-	WMSetWindowCloseAction(win, closeAction, NULL);
-
-	well1 = WMCreateColorWell(win);
-	WMResizeWidget(well1, 60, 40);
-	WMMoveWidget(well1, 100, 100);
-	WMSetColorWellColor(well1, WMCreateRGBColor(scr, 0x8888, 0, 0x1111, True));
-	well2 = WMCreateColorWell(win);
-	WMResizeWidget(well2, 60, 40);
-	WMMoveWidget(well2, 200, 100);
-	WMSetColorWellColor(well2, WMCreateRGBColor(scr, 0, 0, 0x8888, True));
-
-	WMRealizeWidget(win);
-	WMMapSubwidgets(win);
-	WMMapWidget(win);
-}
-
-void testColorPanel(WMScreen * scr)
-{
-	WMColorPanel *panel = WMGetColorPanel(scr);
-
-	/*if (colorname) {
-	   startcolor = WMCreateNamedColor(scr, colorname, False);
-	   WMSetColorPanelColor(panel, startcolor);
-	   WMReleaseColor(startcolor);
-	   } */
-
-	WMShowColorPanel(panel);
-}
-
 void sliderCallback(WMWidget * w, void *data)
 {
 	(void)data;
@@ -985,16 +947,12 @@ int main(int argc, char **argv)
 	testText(scr);
 	testFontPanel(scr);
 
-	testColorPanel(scr);
-
 	testTextField(scr);
 
 #if 0
 
 	testBox(scr);
 	testButton(scr);
-	testColorPanel(scr);
-	testColorWell(scr);
 	testDragAndDrop(scr);
 	testFrame(scr);
 	testGradientButtons(scr);

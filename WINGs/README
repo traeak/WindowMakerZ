@@ -55,7 +55,6 @@ Widgets provided by WINGs:
 - browser
 - slider
 - scrollable view
-- color well
 - split view
 - tabbed view
 - progress indicator
@@ -65,7 +64,6 @@ Widgets provided by WINGs:
 
 - input box
 - file panel
-- color panel
 - alert panel
 - font panel
 
