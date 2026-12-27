@@ -208,15 +208,18 @@ static void buttonClicked(WMWidget * w, void *data)
 static void icommandLClicked(WMWidget * w, void *data)
 {
 	_Panel *panel = (_Panel *) data;
+	ItemData *item = WGetEditMenuItemData(panel->currentItem);
 	int cmd;
 
 	cmd = WMGetListSelectedItemRow(w);
 	if (cmd == 3 || cmd == 4) {
+		WMSetButtonSelected(panel->quickB, item->param.command.parameter != NULL);
 		WMMapWidget(panel->quickB);
 	} else {
 		WMUnmapWidget(panel->quickB);
 	}
 	if (cmd == 6) {
+		WMSetTextFieldText(panel->paramT, item->param.command.parameter);
 		WMMapWidget(panel->paramF);
 	} else {
 		WMUnmapWidget(panel->paramF);
@@ -1191,7 +1194,13 @@ static void updateMenuItem(_Panel * panel, WEditMenuItem * item, WMWidget * chan
 
 	case CommandInfo:
 		if (changedWidget == panel->icommandL) {
-			data->param.command.command = WMGetListSelectedItemRow(panel->icommandL);
+			int command = WMGetListSelectedItemRow(panel->icommandL);
+
+			/* what one needs means nothing to the other */
+			if ((command == 6) != (data->param.command.command == 6)) {
+				REPLACE(data->param.command.parameter, NULL);
+			}
+			data->param.command.command = command;
 		}
 		switch (data->param.command.command) {
 		case 3:
@@ -1399,16 +1408,6 @@ static void menuItemSelected(WEditMenuDelegate * delegate, WEditMenu * menu, WEd
 			WMSelectListItem(panel->icommandL, data->param.command.command);
 			WMSetListPosition(panel->icommandL, data->param.command.command - 2);
 			WMSetTextFieldText(panel->shortT, data->param.command.shortcut);
-
-			switch (data->param.command.command) {
-			case 3:
-			case 4:
-				WMSetButtonSelected(panel->quickB, data->param.command.parameter != NULL);
-				break;
-			case 6:
-				WMSetTextFieldText(panel->paramT, data->param.command.parameter);
-				break;
-			}
 
 			icommandLClicked(panel->icommandL, panel);
 			break;
