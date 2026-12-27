@@ -291,6 +291,7 @@ pub fn restore(path: [:0]const u8) ?*render.Image {
         common.warning(@src(), tr("image \"%s\" has an invalid depth of %d, ignoring"), .{ path.ptr, channels });
         return null;
     }
+    if (w == 0 or h == 0) return null;
     const image: *c.RImage = c.RCreateImage(w, h, @intFromBool(channels == 4)) orelse {
         common.warning(@src(), tr("could not create RImage for \"%s\": %s"), .{ path.ptr, c.RMessageForError(c.RErrorCode) });
         return null;
