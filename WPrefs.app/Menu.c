@@ -1532,14 +1532,15 @@ static void showData(_Panel * panel)
 	char *menuPath, *labelText;
 	char buf[1024];
 	WMPropList *pmenu;
+	int files = 0;
 
 	menuPath = wdefaultspathfordomain("WMRootMenu");
 
 	pmenu = WMReadPropListFromFile(menuPath);
 
 	/* check if WMRootMenu references another file, and if so,
-	   if that file is in proplist format */
-	while (WMIsPLString(pmenu)) {
+	   if that file is in proplist format. It could reference itself */
+	while (WMIsPLString(pmenu) && files++ < 8) {
 		char *path = NULL;
 
 		path = wexpandpath(WMGetFromPLString(pmenu));
