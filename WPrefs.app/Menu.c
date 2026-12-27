@@ -1812,7 +1812,7 @@ static void storeData(_Panel * panel)
 
 	menu = buildPLFromMenu(panel);
 
-	WMWritePropListToFile(menu, panel->menuPath);
+	WMWritePropListToNamedFile(menu, panel->menuPath);
 
 	WMReleasePropList(menu);
 }
