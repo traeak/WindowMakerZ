@@ -272,7 +272,7 @@ const FilePanel = struct {
     }
 
     fn createDirectory(chooser: *FilePanel) error{OutOfMemory}!void {
-        const typed = try alert.askText(chooser.dialog.host.screen, chooser.window(), wingsText("Create Directory"), wingsText("Enter directory name")) orelse return;
+        const typed = try alert.askText(chooser.dialog.host.screen, chooser.window(), wingsText("Create Directory"), wingsText("Enter directory name"), "") orelse return;
         defer gpa.free(typed);
         const chosen = try chooser.path();
         defer gpa.free(chosen);

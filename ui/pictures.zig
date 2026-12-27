@@ -40,6 +40,17 @@ pub const pop_up: Picture = .{ .rows = &.{
     "==%%%%%%%%%",
 } };
 
+/// Of a button with a menu below it.
+pub const pull_down: Picture = .{ .rows = &.{
+    "=#######=",
+    "=%===== =",
+    "==%=== ==",
+    "==%=== ==",
+    "===%= ===",
+    "===%= ===",
+    "====%====",
+} };
+
 pub const check_mark: Picture = .{ .rows = &.{
     "========",
     "======= ",

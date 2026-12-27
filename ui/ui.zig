@@ -310,6 +310,34 @@ pub const Widget = struct {
         widget.paint();
     }
 
+    /// For pop-up buttons. The panel has its own copy of the text.
+    pub fn insertItem(widget: *Widget, index: usize, item: PopUp.Item) error{OutOfMemory}!void {
+        const popup = &widget.kind.popup;
+        const arena = widget.panel.arena.allocator();
+        const items = try arena.alloc(PopUp.Item, popup.items.len + 1);
+        @memcpy(items[0..index], popup.items[0..index]);
+        items[index] = .{ .text = try arena.dupe(u8, item.text), .enabled = item.enabled };
+        @memcpy(items[index + 1 ..], popup.items[index..]);
+        popup.items = items;
+        if (popup.items.len > 1 and popup.selected >= index) popup.selected += 1;
+        widget.paint();
+    }
+
+    /// Something else has to be chosen if it is the one that is.
+    pub fn removeItem(widget: *Widget, index: usize) void {
+        const popup = &widget.kind.popup;
+        std.debug.assert(popup.title != null or popup.selected != index);
+        std.mem.copyForwards(PopUp.Item, popup.items[index..], popup.items[index + 1 ..]);
+        popup.items.len -= 1;
+        if (popup.selected > index) popup.selected -= 1;
+        widget.paint();
+    }
+
+    pub fn enableItem(widget: *Widget, index: usize, enabled: bool) void {
+        widget.kind.popup.items[index].enabled = enabled;
+        widget.paint();
+    }
+
     /// For sliders.
     pub fn value(widget: *const Widget) i32 {
         return widget.kind.slider.value;
@@ -403,7 +431,12 @@ pub const Drawing = struct {
     /// The place is gray before.
     paint: *const fn (context: *anyopaque, canvas: Canvas, place: Rect) void,
     /// The first button of the mouse.
-    press: ?*const fn (context: *anyopaque, widget: *Widget, point: Event.Point) void = null,
+    press: ?Handler = null,
+    /// The mouse has moved while it holds the widget, also outside of it.
+    drag: ?Handler = null,
+    release: ?Handler = null,
+
+    pub const Handler = *const fn (context: *anyopaque, widget: *Widget, point: Event.Point) void;
 };
 
 /// Around other widgets, which have to come after it.
@@ -651,6 +684,7 @@ pub const Panel = struct {
         var own = popup;
         own.items = try panel.arena.allocator().dupe(PopUp.Item, popup.items);
         for (own.items) |*item| item.text = try panel.arena.allocator().dupe(u8, item.text);
+        if (popup.title) |title| own.title = try panel.arena.allocator().dupe(u8, title);
         const widget = try panel.add(place, .{ .popup = own });
         widget.action = action;
         return widget;
@@ -865,6 +899,8 @@ pub const Panel = struct {
                     },
                     .slider => return panel.pressSlider(widget, point, false),
                     .drawing => |drawing| {
+                        // First, as this may let go of it
+                        if (drawing.drag != null or drawing.release != null) panel.held = widget;
                         if (drawing.press) |press| press(drawing.context, widget, point);
                         return;
                     },
@@ -915,7 +951,8 @@ pub const Panel = struct {
                     view.drag(widget.place, point.x, point.y);
                     widget.paint();
                 },
-                .label, .line, .bar, .frame, .drawing, .tabs => unreachable,
+                .drawing => |drawing| if (drawing.drag) |drag| drag(drawing.context, widget, point),
+                .label, .line, .bar, .frame, .tabs => unreachable,
             },
             .tick => {
                 const widget = panel.held orelse return;
@@ -933,7 +970,7 @@ pub const Panel = struct {
                     else => {},
                 }
             },
-            .release => {
+            .release => |point| {
                 const widget = panel.held orelse return;
                 panel.held = null;
                 switch (widget.kind) {
@@ -968,7 +1005,11 @@ pub const Panel = struct {
                         view.release();
                         return widget.paint();
                     },
-                    .label, .line, .bar, .frame, .drawing, .tabs => unreachable,
+                    .drawing => |drawing| {
+                        if (drawing.release) |release| release(drawing.context, widget, point);
+                        return;
+                    },
+                    .label, .line, .bar, .frame, .tabs => unreachable,
                 }
                 widget.click();
             },
@@ -1384,6 +1425,98 @@ test "pop-up buttons" {
     try panel.handle(.{ .motion = .{ .x = 150, .y = 50 } });
     try panel.handle(.{ .release = .{ .x = 150, .y = 50 } });
     try testing.expectEqual(3, clicks.count);
+}
+
+test "a menu below its button" {
+    const font = try Font.open("sans serif:pixelsize=12");
+    defer font.close();
+    var panel: Panel = undefined;
+    try panel.init(200, 100);
+    defer panel.deinit();
+    var clicks: Clicks = .{};
+    var items = [_]PopUp.Item{ .{ .text = "one" }, .{ .text = "two", .enabled = false } };
+    const menu = try panel.addPopUp(.{ .x = 10, .y = 10, .w = 100, .h = 20 }, .{ .font = font, .items = &items, .title = "Menu" }, .init(&clicks, Clicks.note));
+    panel.on_arrows = menu;
+    try panel.handle(.{ .wheel = .{ .x = 20, .y = 20, .up = false } });
+    try panel.handle(.{ .key = .{ .symbol = .down } });
+    // Nothing is chosen where the button is
+    try panel.handle(.{ .press = .{ .x = 20, .y = 20 } });
+    try testing.expectEqual(30, panel.menu.?.place.y);
+    try testing.expectEqual(null, panel.menu.?.highlighted);
+    try panel.handle(.{ .release = .{ .x = 20, .y = 20 } });
+    try testing.expectEqual(0, clicks.count);
+    for ([_]usize{ 1, 1, 2 }, [_]i32{ 40, 60, 60 }, 0..) |expected, y, step| {
+        if (step == 2) menu.enableItem(1, true);
+        try panel.handle(.{ .press = .{ .x = 20, .y = 20 } });
+        try panel.handle(.{ .motion = .{ .x = 20, .y = y } });
+        try panel.handle(.{ .release = .{ .x = 20, .y = y } });
+        try testing.expectEqual(expected, clicks.count);
+    }
+    try testing.expectEqual(1, menu.choice());
+}
+
+test "changes of the items of a pop-up button" {
+    const font = try Font.open("sans serif:pixelsize=12");
+    defer font.close();
+    var panel: Panel = undefined;
+    try panel.init(200, 100);
+    defer panel.deinit();
+    var items = [_]PopUp.Item{ .{ .text = "b" }, .{ .text = "c" } };
+    const popup = try panel.addPopUp(.{ .x = 0, .y = 0, .w = 100, .h = 20 }, .{ .font = font, .items = &items }, null);
+    popup.choose(1);
+    // What is chosen stays the same
+    try popup.insertItem(0, .{ .text = "a" });
+    try popup.insertItem(3, .{ .text = "d" });
+    try testing.expectEqual(2, popup.choice());
+    popup.removeItem(1);
+    try testing.expectEqual(1, popup.choice());
+    for ([_][]const u8{ "a", "c", "d" }, popup.kind.popup.items) |expected, item| try testing.expectEqualStrings(expected, item.text);
+    popup.removeItem(2);
+    try testing.expectEqual(1, popup.choice());
+}
+
+const Trace = struct {
+    text: [8]u8 = undefined,
+    len: usize = 0,
+    last: Event.Point = undefined,
+
+    fn handler(comptime letter: u8) Drawing.Handler {
+        return struct {
+            fn call(context: *anyopaque, _: *Widget, point: Event.Point) void {
+                const trace: *Trace = @ptrCast(@alignCast(context));
+                trace.text[trace.len] = letter;
+                trace.len += 1;
+                trace.last = point;
+            }
+        }.call;
+    }
+
+    fn paint(_: *anyopaque, _: Canvas, _: Rect) void {}
+};
+
+test "a drawing that the mouse holds" {
+    var panel: Panel = undefined;
+    try panel.init(100, 100);
+    defer panel.deinit();
+    var trace: Trace = .{};
+    _ = try panel.addDrawing(.{ .x = 10, .y = 10, .w = 20, .h = 20 }, .{
+        .context = @ptrCast(&trace),
+        .paint = Trace.paint,
+        .press = Trace.handler('p'),
+        .drag = Trace.handler('d'),
+        .release = Trace.handler('r'),
+    });
+    try panel.handle(.{ .press = .{ .x = 50, .y = 50 } });
+    try panel.handle(.{ .motion = .{ .x = 15, .y = 15 } });
+    try panel.handle(.{ .release = .{ .x = 15, .y = 15 } });
+    try testing.expectEqual(0, trace.len);
+    try panel.handle(.{ .press = .{ .x = 15, .y = 15 } });
+    try panel.handle(.{ .motion = .{ .x = 90, .y = -5 } });
+    try testing.expectEqual(-5, trace.last.y);
+    try panel.handle(.{ .release = .{ .x = 95, .y = -5 } });
+    try panel.handle(.{ .motion = .{ .x = 15, .y = 15 } });
+    try testing.expectEqualStrings("pdr", trace.text[0..trace.len]);
+    try testing.expectEqual(95, trace.last.x);
 }
 
 test "a list that does not fit on the screen" {

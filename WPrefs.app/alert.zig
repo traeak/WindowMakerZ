@@ -85,11 +85,13 @@ pub fn programIcon(screen: *c.WMScreen) ?*render.Image {
     return @ptrCast(c.RCloneImage(c.WMGetApplicationIconImage(screen) orelse return null));
 }
 
-/// A question with a line of text for the answer, which the caller has to free. Null if the user cancels.
-pub fn askText(screen: *c.WMScreen, owner: ?*c.WMWindow, title: []const u8, message: []const u8) error{OutOfMemory}!?[:0]u8 {
+/// A question with a line of text for the answer, which has this one at first. The caller has to free the
+/// result. Null if the user cancels.
+pub fn askText(screen: *c.WMScreen, owner: ?*c.WMWindow, title: []const u8, message: []const u8, text: []const u8) error{OutOfMemory}!?[:0]u8 {
     var question: Question = undefined;
     try question.create(screen, owner, title, message);
     defer question.dialog.destroy();
+    try question.field.setText(text);
     question.dialog.placeAbove(owner);
     question.dialog.run();
     return if (question.accepted) try gpa.dupeSentinel(u8, question.field.text(), 0) else null;
