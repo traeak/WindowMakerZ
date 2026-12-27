@@ -110,6 +110,26 @@ pub const pushed_down: Picture = .{ .rows = &.{
     "    %    ",
 } };
 
+pub const left = turned(up);
+pub const pushed_left = turned(pushed_up);
+pub const right = turned(down);
+pub const pushed_right = turned(pushed_down);
+
+/// The rows are the columns of the other one.
+fn turned(comptime picture: Picture) Picture {
+    comptime {
+        var rows: [picture.rows[0].len][]const u8 = undefined;
+        for (&rows, 0..) |*row, x| {
+            var characters: [picture.rows.len]u8 = undefined;
+            for (&characters, picture.rows) |*character, other| character.* = other[x];
+            const done = characters;
+            row.* = &done;
+        }
+        const done = rows;
+        return .{ .rows = &done };
+    }
+}
+
 pub const switch_off: Picture = .{ .rows = &.{
     "               %",
     " .............%#",

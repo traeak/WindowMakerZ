@@ -35,7 +35,7 @@ pub const Area = struct {
     /// These return the new offset, if it changes.
     pub fn press(area: *Area, r: Rect, x: i32, y: i32, other_button: bool) ?i32 {
         if (!bar(r).contains(x, y)) return null;
-        return area.take(r, area.scroller.press(bar(r), area.range(r), y, other_button) orelse return null);
+        return area.take(r, area.scroller.press(bar(r), area.range(r), x, y, other_button) orelse return null);
     }
 
     pub fn drag(area: *Area, r: Rect, x: i32, y: i32) ?i32 {

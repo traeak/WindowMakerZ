@@ -56,7 +56,7 @@ const Paths = struct {
         const tabs = try host.panel.addTabs(.{ .x = 12, .y = 10, .w = 500, .h = 215 }, host.font, &labels);
         const page = tabs.kind.tabs.inside(tabs.place);
         for (&paths.lists, 0..) |*list, i| {
-            host.panel.adding_to = i;
+            host.panel.adding_to = ui.onPage(i);
             try list.create(host, page);
         }
         host.panel.adding_to = null;

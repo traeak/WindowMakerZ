@@ -18,8 +18,10 @@ pub const Slider = struct {
     /// The knob follows the mouse.
     dragging: bool = false,
 
-    /// In the direction in which it moves.
-    const knob_length = 20;
+    /// How long it is in the direction in which it moves. It has a notch, unless it is shorter than 10.
+    knob: i32 = 20,
+    /// Behind the knob, for sliders that go to the right. The slider keeps it.
+    image: ?*render.Image = null,
 
     pub fn set(slider: *Slider, value: i32) void {
         slider.value = @max(slider.min, @min(value, slider.max));
@@ -30,8 +32,8 @@ pub const Slider = struct {
     }
 
     /// How far the knob can move.
-    fn space(r: Rect) i32 {
-        return (if (isVertical(r)) r.h else r.w) - 2 - knob_length;
+    fn space(slider: Slider, r: Rect) i32 {
+        return (if (isVertical(r)) r.h else r.w) - 2 - slider.knob;
     }
 
     /// How far a point is from where the slider begins.
@@ -41,11 +43,11 @@ pub const Slider = struct {
 
     /// How far the knob is from there, without the edge.
     fn knobPlace(slider: Slider, r: Rect) i32 {
-        return @divTrunc(space(r) * (slider.value - slider.min), slider.max - slider.min);
+        return @divTrunc(slider.space(r) * (slider.value - slider.min), slider.max - slider.min);
     }
 
     fn valueAt(slider: Slider, r: Rect, place: i32) i32 {
-        return slider.min + @divTrunc((place - knob_length / 2) * (slider.max - slider.min), space(r));
+        return slider.min + @divTrunc((place - @divTrunc(slider.knob, 2)) * (slider.max - slider.min), slider.space(r));
     }
 
     /// Beside the knob, the value changes by one, or the knob jumps there and
@@ -53,7 +55,7 @@ pub const Slider = struct {
     pub fn press(slider: *Slider, r: Rect, x: i32, y: i32, jump: bool) bool {
         const place = distance(r, x, y);
         const knob = slider.knobPlace(r);
-        const on_knob = place >= knob and place <= knob + knob_length;
+        const on_knob = place >= knob and place <= knob + slider.knob;
         slider.dragging = on_knob or jump;
         if (on_knob) return false;
         const wanted = slider.valueAt(r, place);
@@ -81,10 +83,15 @@ pub const Slider = struct {
             while (x <= right) : (x += 2) canvas.fill(.{ .x = x, .y = y, .w = 1, .h = 1 }, colors.dark_gray);
         }
         const place = slider.knobPlace(r) + 1;
-        if (isVertical(r))
-            paintVerticalKnob(canvas, .{ .x = r.x + 1, .y = r.y + place, .w = r.w - 2, .h = knob_length })
+        if (slider.image) |image| canvas.draw(image, r.x + 1, r.y + 1);
+        const knob: Rect = if (isVertical(r))
+            .{ .x = r.x + 1, .y = r.y + place, .w = r.w - 2, .h = slider.knob }
         else
-            paintKnob(canvas, .{ .x = r.x + place, .y = r.y + 1, .w = knob_length, .h = r.h - 2 });
+            .{ .x = r.x + place, .y = r.y + 1, .w = slider.knob, .h = r.h - 2 };
+        if (slider.knob < 10) {
+            canvas.fill(knob, colors.gray);
+            draw.drawRelief(canvas, knob, .raised);
+        } else if (isVertical(r)) paintVerticalKnob(canvas, knob) else paintKnob(canvas, knob);
         canvas.line(r.x, r.y, r.x, bottom, colors.black);
         canvas.line(r.x, r.y, right, r.y, colors.black);
         canvas.line(right, r.y, right, bottom, colors.white);
@@ -159,6 +166,16 @@ test "where the knob is and what the mouse chooses" {
     try testing.expect(slider.wheel(false));
     try testing.expect(!slider.wheel(false));
     try testing.expectEqual(60, slider.value);
+}
+
+test "a short knob" {
+    const r: Rect = .{ .x = 0, .y = 0, .w = 130, .h = 16 };
+    var slider: Slider = .{ .min = 0, .max = 240, .value = 0, .knob = 8 };
+    try testing.expect(slider.press(r, 9, 5, false));
+    try testing.expect(!slider.press(r, 8, 5, false));
+    try testing.expect(slider.drag(r, 64, 5));
+    try testing.expectEqual(120, slider.value);
+    try testing.expectEqual(60, slider.knobPlace(r));
 }
 
 test "one that goes down" {

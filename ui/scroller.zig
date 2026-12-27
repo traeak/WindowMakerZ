@@ -1,4 +1,5 @@
-//! What moves contents that are higher than the space for them: a knob in a slot, and two arrows below.
+//! What moves contents that are larger than the space for them: a knob in a slot, and two arrows. They
+//! are below it, or at the left if it moves the contents sideways.
 
 const render = @import("render");
 const draw = @import("draw.zig");
@@ -9,7 +10,7 @@ const colors = draw.colors;
 
 pub const width = 20;
 const button_size = width - 4;
-/// The space for the two arrows below the knob.
+/// The space for the two arrows.
 const buttons_h = 2 * (button_size + 1);
 
 /// Which part of the contents is visible. The unit is the business of the caller.
@@ -26,7 +27,9 @@ pub const Range = struct {
 
 pub const Step = enum { back, forward, page_back, page_forward };
 
+/// In the functions, y goes along the slot, so everything is turned if that is horizontal.
 pub const Scroller = struct {
+    horizontal: bool = false,
     held: Held = .nothing,
     /// Whether it has been held for so long that something was repeated.
     repeating: bool = false,
@@ -38,8 +41,19 @@ pub const Scroller = struct {
 
     const Knob = struct { y: i32, h: i32, slot: i32 };
 
+    /// Turning it again gives the first one.
+    fn turned(scroller: Scroller, r: Rect) Rect {
+        return if (scroller.horizontal) .{ .x = r.y, .y = r.x, .w = r.h, .h = r.w } else r;
+    }
+
+    /// Where the slot of the knob is.
+    fn slotStart(scroller: Scroller) i32 {
+        return if (scroller.horizontal) 2 + buttons_h else 2;
+    }
+
     /// Relative to the start of the slot. None if there is nothing to scroll.
-    pub fn knob(scroller: Scroller, r: Rect, range: Range) ?Knob {
+    pub fn knob(scroller: Scroller, place: Rect, range: Range) ?Knob {
+        const r = scroller.turned(place);
         const last = range.last();
         if (last == 0) return null;
         const slot = r.h - 4 - buttons_h;
@@ -50,27 +64,40 @@ pub const Scroller = struct {
     }
 
     /// What to do now. The arrows go page by page with the other button of the mouse.
-    pub fn press(scroller: *Scroller, r: Rect, range: Range, y: i32, other_button: bool) ?Step {
+    pub fn press(scroller: *Scroller, r: Rect, range: Range, x: i32, y: i32, other_button: bool) ?Step {
         scroller.repeating = false;
         const now = scroller.knob(r, range) orelse return null;
-        const place = y - r.y - 2;
+        const place = scroller.along(r, x, y);
+        if (scroller.buttonAt(now, place)) |button| {
+            const back = button == .back;
+            if (other_button) return if (back) .page_back else .page_forward;
+            scroller.held = if (back) .back else .forward;
+            return scroller.repeated();
+        }
         if (place < now.y) return .page_back;
         if (place < now.y + now.h) {
             scroller.held = .{ .knob = place - now.y };
             scroller.position = now.y;
             return null;
         }
-        if (place < now.slot) return .page_forward;
-        const back = place < now.slot + button_size + 1;
-        if (other_button) return if (back) .page_back else .page_forward;
-        scroller.held = if (back) .back else .forward;
-        return scroller.repeated();
+        return .page_forward;
+    }
+
+    /// How far a point is from the start of the slot.
+    fn along(scroller: Scroller, r: Rect, x: i32, y: i32) i32 {
+        return (if (scroller.horizontal) x - r.x else y - r.y) - scroller.slotStart();
+    }
+
+    fn buttonAt(scroller: Scroller, now: Knob, place: i32) ?enum { back, forward } {
+        if (if (scroller.horizontal) place >= 0 else place < now.slot) return null;
+        const first = if (scroller.horizontal) -buttons_h else now.slot;
+        return if (place < first + button_size + 1) .back else .forward;
     }
 
     /// Returns what is the first visible one now, if the mouse moves the knob.
     pub fn drag(scroller: *Scroller, r: Rect, range: Range, x: i32, y: i32) ?i32 {
         const now = scroller.knob(r, range) orelse return null;
-        const place = y - r.y - 2;
+        const place = scroller.along(r, x, y);
         switch (scroller.held) {
             .nothing => return null,
             .knob => |offset| {
@@ -81,7 +108,8 @@ pub const Scroller = struct {
                 return @intCast(@divTrunc(@as(i64, position) * range.last(), space));
             },
             .back, .forward => {
-                scroller.held = if (!r.contains(x, y) or place < now.slot) .nothing else if (place < now.slot + button_size + 1) .back else .forward;
+                const button = if (r.contains(x, y)) scroller.buttonAt(now, place) else null;
+                scroller.held = if (button) |which| if (which == .back) .back else .forward else .nothing;
                 return null;
             },
         }
@@ -112,20 +140,28 @@ pub const Scroller = struct {
         };
     }
 
-    pub fn paint(scroller: Scroller, canvas: Canvas, r: Rect, range: Range) void {
-        canvas.fill(r, colors.gray);
-        draw.drawRelief(canvas, r, .simple);
-        const slot: Rect = .{ .x = r.x + 2, .y = r.y + 2, .w = r.w - 4, .h = r.h - 4 };
-        const now = scroller.knob(r, range) orelse return paintSlot(canvas, r, slot);
-        paintSlot(canvas, r, .{ .x = slot.x, .y = slot.y, .w = slot.w, .h = now.slot });
-        const place: Rect = .{ .x = slot.x, .y = slot.y + now.y, .w = slot.w, .h = now.h };
+    pub fn paint(scroller: Scroller, canvas: Canvas, whole: Rect, range: Range) void {
+        canvas.fill(whole, colors.gray);
+        draw.drawRelief(canvas, whole, .simple);
+        const r = scroller.turned(whole);
+        const across: Rect = .{ .x = r.x + 2, .y = r.y + 2, .w = r.w - 4, .h = r.h - 4 };
+        const now = scroller.knob(whole, range) orelse return paintSlot(canvas, whole, scroller.turned(across));
+        const slot: Rect = .{ .x = across.x, .y = r.y + scroller.slotStart(), .w = across.w, .h = now.slot };
+        paintSlot(canvas, whole, scroller.turned(slot));
+        const place = scroller.turned(.{ .x = slot.x, .y = slot.y + now.y, .w = slot.w, .h = now.h });
         canvas.fill(place, colors.gray);
         const dimple = &pictures.dimple;
-        dimple.draw(canvas, r.x + @divTrunc(r.w - dimple.width() - 1, 2), place.y + @divTrunc(now.h - dimple.height() - 1, 2));
+        dimple.draw(canvas, place.x + @divTrunc(place.w - dimple.width() - 1, 2), place.y + @divTrunc(place.h - dimple.height() - 1, 2));
         draw.drawRelief(canvas, place, .raised);
-        const y = slot.y + now.slot + 1;
-        paintButton(canvas, slot.x, y, if (scroller.held == .back) &pictures.pushed_up else &pictures.up, scroller.held == .back);
-        paintButton(canvas, slot.x, y + button_size + 1, if (scroller.held == .forward) &pictures.pushed_down else &pictures.down, scroller.held == .forward);
+        const y = if (scroller.horizontal) across.y else slot.y + now.slot + 1;
+        const normal, const pushed = if (scroller.horizontal)
+            .{ [2]*const pictures.Picture{ &pictures.left, &pictures.right }, [2]*const pictures.Picture{ &pictures.pushed_left, &pictures.pushed_right } }
+        else
+            .{ [2]*const pictures.Picture{ &pictures.up, &pictures.down }, [2]*const pictures.Picture{ &pictures.pushed_up, &pictures.pushed_down } };
+        for ([2]bool{ scroller.held == .back, scroller.held == .forward }, 0..) |is_held, i| {
+            const button = scroller.turned(.{ .x = slot.x, .y = y + @as(i32, @intCast(i)) * (button_size + 1), .w = button_size, .h = button_size });
+            paintButton(canvas, button.x, button.y, if (is_held) pushed[i] else normal[i], is_held);
+        }
     }
 
     fn paintButton(canvas: Canvas, x: i32, y: i32, picture: *const pictures.Picture, pushed: bool) void {

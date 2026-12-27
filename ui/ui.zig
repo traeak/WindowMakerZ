@@ -13,6 +13,7 @@ const pictures = @import("pictures.zig");
 const popup_zig = @import("popup.zig");
 const slider_zig = @import("slider.zig");
 const tabs_zig = @import("tabs.zig");
+const view_zig = @import("view.zig");
 const Canvas = render.Canvas;
 const Font = render.Font;
 const Image = render.Image;
@@ -20,6 +21,7 @@ const Rect = render.Rect;
 
 pub const Area = area_zig.Area;
 pub const Tabs = tabs_zig.Tabs;
+pub const View = view_zig.View;
 pub const Align = draw.Align;
 pub const Field = field_zig.Field;
 pub const Key = field_zig.Key;
@@ -40,6 +42,19 @@ pub const up_arrow = [2]*const Picture{ &pictures.up, &pictures.pushed_up };
 pub const down_arrow = [2]*const Picture{ &pictures.down, &pictures.pushed_down };
 
 const gpa = if (builtin.is_test) std.testing.allocator else std.heap.c_allocator;
+
+/// A panel shows one of its pages. A widget can be on several of them.
+pub const Pages = std.bit_set.IntegerBitSet(32);
+
+pub fn onPage(page: usize) Pages {
+    return onPages(&.{page});
+}
+
+pub fn onPages(numbers: []const usize) Pages {
+    var pages: Pages = .empty;
+    for (numbers) |page| pages.set(page);
+    return pages;
+}
 
 pub const Event = union(enum) {
     /// Of the first button of the mouse.
@@ -120,17 +135,20 @@ pub const Widget = struct {
     /// Of a field, when the user has finished it: with a key or by going somewhere else.
     on_finished: ?Action = null,
     key_filter: ?KeyFilter = null,
-    /// Only visible while the panel shows this page.
-    page: ?usize = null,
+    /// Of a list, for a double click on a row.
+    on_double: ?Action = null,
+    /// Only visible while the panel shows one of these.
+    pages: ?Pages = null,
     /// Its place changes when this scrolls, and it is visible only there.
     area: ?*Widget = null,
     /// What the host shows when the mouse rests on it. It has to stay valid.
     hint: []const u8 = "",
 
-    const Kind = union(enum) { label: Label, button: Button, line: Relief, bar: render.Color, frame: Frame, field: Field, popup: PopUp, list: List, slider: Slider, drawing: Drawing, tabs: Tabs, area: Area };
+    const Kind = union(enum) { label: Label, button: Button, line: Relief, bar: render.Color, frame: Frame, field: Field, popup: PopUp, list: List, slider: Slider, drawing: Drawing, tabs: Tabs, area: Area, view: View };
 
     pub fn isVisible(widget: *const Widget) bool {
-        return widget.page == null or widget.page == widget.panel.page;
+        const pages = widget.pages orelse return true;
+        return pages.isSet(widget.panel.page);
     }
 
     /// Its place, or what an area shows of it.
@@ -187,7 +205,7 @@ pub const Widget = struct {
     pub fn select(widget: *Widget) void {
         const group = widget.kind.button.group;
         for (widget.panel.widgets.items) |other| {
-            if (other == widget or other.page != widget.page or other.kind != .button) continue;
+            if (other == widget or !std.meta.eql(other.pages, widget.pages) or other.kind != .button) continue;
             const button = other.kind.button;
             if (button.kind == .radio and button.group == group and button.selected) other.setSelected(false);
         }
@@ -231,11 +249,27 @@ pub const Widget = struct {
         return if (list.selected) |row| list.rows.items[row] else null;
     }
 
-    /// The label keeps the image.
+    /// For labels, views, and what is behind the knob of a slider. The widget keeps the image.
     pub fn setImage(widget: *Widget, image: ?*Image) void {
-        const label = &widget.kind.label;
-        if (label.image) |old| old.release();
-        label.image = image;
+        const place = switch (widget.kind) {
+            .label => |*label| &label.image,
+            .slider => |*slider| &slider.image,
+            .view => |*view| {
+                view.set(widget.place, image);
+                return widget.paint();
+            },
+            else => unreachable,
+        };
+        if (place.*) |old| old.release();
+        place.* = image;
+        widget.paint();
+    }
+
+    /// For buttons with images. The button keeps this one.
+    pub fn setButtonImage(widget: *Widget, image: ?*Image) void {
+        const images = &widget.kind.button.images.?;
+        if (images.normal) |old| old.release();
+        images.normal = image;
         widget.paint();
     }
 
@@ -295,6 +329,7 @@ pub const Widget = struct {
             .slider => |slider| slider.paint(canvas, widget.place),
             .drawing => |drawing| drawing.paint(drawing.context, canvas, widget.place),
             .tabs => |tabs| tabs.paint(canvas, widget.place, widget.panel.page),
+            .view => |view| view.paint(canvas, widget.place),
             .area => |area| {
                 area.paint(canvas, widget.place);
                 for (widget.panel.widgets.items) |other| if (other.area == widget) other.paint();
@@ -372,7 +407,7 @@ pub const Button = struct {
     /// it is pushed.
     picture: ?[2]*const Picture = null,
     /// Of a switch or radio button, instead of the usual one. There is no text
-    /// then, except below an image with the edge `sunken`.
+    /// then, except below an image with the edge `sunken`. A command has its text below too.
     images: ?Images = null,
     selected: bool = false,
     pushed: bool = false,
@@ -381,38 +416,49 @@ pub const Button = struct {
     /// The button keeps them.
     pub const Images = struct {
         normal: ?*Image,
-        /// Null is for the other one.
+        /// Null is for the other one. A command shows it while it is pushed.
         selected: ?*Image = null,
         edge: Edge = .none,
 
         /// How it looks while it is selected: white, or as if it was pushed.
         pub const Edge = enum { none, white, sunken };
 
-        fn paint(images: Images, canvas: Canvas, r: Rect, button: Button) void {
+        fn paint(images: Images, canvas: Canvas, r: Rect, button: Button, enabled: bool) void {
             if (images.edge == .white and button.selected) canvas.fill(r, colors.white);
-            const is_down = images.edge == .sunken and (button.selected or button.pushed);
+            const is_command = button.kind == .command;
+            if (is_command and button.pushed) canvas.fill(r, colors.white);
+            const is_down = if (is_command) button.pushed else images.edge == .sunken and (button.selected or button.pushed);
             const offset: i32 = @intFromBool(is_down);
-            const other = if (button.selected) images.selected else null;
+            const other = if (button.selected or is_command and button.pushed) images.selected else null;
             var place = inside(r, true);
             if (other orelse images.normal) |image| {
                 const x = r.x + @divTrunc(r.w - image.width, 2) + offset;
                 if (button.text.len == 0) {
                     canvas.draw(image, x, r.y + @divTrunc(r.h - image.height, 2) + offset);
                 } else {
-                    canvas.draw(image, x, place.y + offset);
+                    if (enabled) canvas.draw(image, x, place.y + offset) else drawHalf(canvas, image, x, place.y);
                     place.y = r.y + image.height;
                     place.h -= image.height;
                 }
             }
             place.x += offset;
             place.y += offset;
-            const text: draw.Text = .{ .string = button.text, .font = button.font, .alignment = .center, .wrap = true };
+            const text: draw.Text = .{ .string = button.text, .font = button.font, .alignment = .center, .wrap = true, .color = if (enabled) colors.black else colors.dark_gray };
             text.draw(canvas, place);
-            draw.drawRelief(canvas, r, switch (images.edge) {
+            draw.drawRelief(canvas, r, if (is_command) if (button.pushed) .pushed else .raised else switch (images.edge) {
                 .none => .flat,
                 .white => .raised,
                 .sunken => if (button.pushed) .pushed else if (button.selected) .sunken else .raised,
             });
+        }
+
+        /// Every other pixel.
+        fn drawHalf(canvas: Canvas, image: *const Image, x: i32, y: i32) void {
+            var j: i32 = 0;
+            while (j < image.height) : (j += 1) {
+                var i: i32 = @mod(j + 1, 2);
+                while (i < image.width) : (i += 2) canvas.clipped(.{ .x = x + i, .y = y + j, .w = 1, .h = 1 }).draw(image, x, y);
+            }
         }
 
         fn release(images: Images) void {
@@ -422,7 +468,7 @@ pub const Button = struct {
     };
 
     fn paint(button: Button, canvas: Canvas, r: Rect, enabled: bool) void {
-        if (button.images) |images| return images.paint(canvas, r, button);
+        if (button.images) |images| return images.paint(canvas, r, button, enabled);
         var text: draw.Text = .{
             .string = button.text,
             .font = button.font,
@@ -495,10 +541,12 @@ pub const Panel = struct {
     hovered: ?*Widget = null,
     /// Whether a list gets the keys as soon as the mouse is above it, also if a field had them.
     lists_take_keys: bool = false,
+    /// Whether a field gets the keys as soon as its page is visible, if no other one has them.
+    pages_take_keys: bool = true,
     /// The one that is visible.
     page: usize = 0,
     /// Where new widgets go, null is for all pages.
-    adding_to: ?usize = null,
+    adding_to: ?Pages = null,
     /// The area to which new widgets belong. Their places are where they are before it scrolls.
     adding_in: ?*Widget = null,
 
@@ -518,6 +566,8 @@ pub const Panel = struct {
             .button => |button| if (button.images) |images| images.release(),
             .field => |*field| field.deinit(),
             .list => |*list| list.deinit(),
+            .slider => |slider| if (slider.image) |image| image.release(),
+            .view => |view| if (view.image) |image| image.release(),
             else => {},
         };
         panel.image.release();
@@ -526,7 +576,7 @@ pub const Panel = struct {
 
     fn add(panel: *Panel, place: Rect, kind: Widget.Kind) error{OutOfMemory}!*Widget {
         const widget = try panel.arena.allocator().create(Widget);
-        widget.* = .{ .panel = panel, .place = place, .kind = kind, .page = panel.adding_to, .area = panel.adding_in };
+        widget.* = .{ .panel = panel, .place = place, .kind = kind, .pages = panel.adding_to, .area = panel.adding_in };
         try panel.widgets.append(panel.arena.allocator(), widget);
         widget.paint();
         return widget;
@@ -580,10 +630,16 @@ pub const Panel = struct {
     }
 
     /// Each tab shows a page of the panel, from the first one on. What is on the pages has to come after it.
+    /// Its action is for a page that the user chooses.
     pub fn addTabs(panel: *Panel, place: Rect, font: *Font, labels: []const []const u8) error{OutOfMemory}!*Widget {
         const own = try panel.arena.allocator().dupe([]const u8, labels);
         for (own) |*label| label.* = try panel.arena.allocator().dupe(u8, label.*);
         return panel.add(place, .{ .tabs = .{ .font = font, .labels = own } });
+    }
+
+    /// It is empty until it gets an image.
+    pub fn addView(panel: *Panel, place: Rect) error{OutOfMemory}!*Widget {
+        return panel.add(place, .{ .view = .{} });
     }
 
     /// The height is that of what `adding_in` puts there.
@@ -609,7 +665,7 @@ pub const Panel = struct {
     pub fn showPage(panel: *Panel, page: usize) void {
         if (panel.page == page) return;
         const canvas: Canvas = .init(panel.image);
-        for (panel.widgets.items) |widget| if (widget.page != null and widget.isVisible()) {
+        for (panel.widgets.items) |widget| if (widget.pages != null and widget.isVisible()) {
             const part = widget.visiblePart();
             canvas.fill(part, colors.gray);
             panel.damage(part);
@@ -621,8 +677,8 @@ pub const Panel = struct {
             panel.updateFocus(widget);
         };
         for (panel.widgets.items) |widget| {
-            if (widget.page != null or widget.kind == .tabs) widget.paint();
-            if (panel.focus == null and widget.isVisible() and widget.kind == .field and widget.kind.field.editable) panel.setFocus(widget);
+            if (widget.pages != null or widget.kind == .tabs) widget.paint();
+            if (panel.pages_take_keys and panel.focus == null and widget.isVisible() and widget.kind == .field and widget.kind.field.editable) panel.setFocus(widget);
         }
     }
 
@@ -763,15 +819,27 @@ pub const Panel = struct {
                         panel.menu = menu;
                     },
                     .list => |*list| {
-                        list.press(widget.place, point.x, point.y, false);
+                        const again = list.press(widget.place, point.x, point.y, false);
                         widget.paint();
+                        panel.held = widget;
+                        if (again and point.clicks > 1) if (widget.on_double) |action| action.call(action.context, widget);
+                        return;
                     },
                     .slider => return panel.pressSlider(widget, point, false),
                     .drawing => |drawing| {
                         if (drawing.press) |press| press(drawing.context, widget, point);
                         return;
                     },
-                    .tabs => |tabs| return if (tabs.at(widget.place, panel.page, point.x, point.y)) |page| panel.showPage(page),
+                    .tabs => |tabs| {
+                        const page = tabs.at(widget.place, panel.page, point.x, point.y) orelse return;
+                        if (page == panel.page) return;
+                        panel.showPage(page);
+                        return widget.click();
+                    },
+                    .view => |*view| {
+                        view.press(widget.place, point.x, point.y, false);
+                        widget.paint();
+                    },
                     .area => |*area| {
                         if (area.press(widget.place, point.x, point.y, false)) |offset| widget.scrollTo(offset);
                         widget.paint();
@@ -805,6 +873,10 @@ pub const Panel = struct {
                     if (area.drag(widget.place, point.x, point.y)) |offset| widget.scrollTo(offset);
                     widget.paint();
                 },
+                .view => |*view| {
+                    view.drag(widget.place, point.x, point.y);
+                    widget.paint();
+                },
                 .label, .line, .bar, .frame, .drawing, .tabs => unreachable,
             },
             .tick => {
@@ -816,6 +888,10 @@ pub const Panel = struct {
                     },
                     .popup => panel.scrollMenu(),
                     .area => |*area| if (area.tick(widget.place)) |offset| widget.scrollTo(offset),
+                    .view => |*view| {
+                        view.tick(widget.place);
+                        widget.paint();
+                    },
                     else => {},
                 }
             },
@@ -850,6 +926,10 @@ pub const Panel = struct {
                         area.scroller.release();
                         return widget.paint();
                     },
+                    .view => |*view| {
+                        view.release();
+                        return widget.paint();
+                    },
                     .label, .line, .bar, .frame, .drawing, .tabs => unreachable,
                 }
                 widget.click();
@@ -864,7 +944,13 @@ pub const Panel = struct {
                     .list => |*list| {
                         panel.held_by_middle = true;
                         panel.held = widget;
-                        list.press(widget.place, point.x, point.y, true);
+                        _ = list.press(widget.place, point.x, point.y, true);
+                        return widget.paint();
+                    },
+                    .view => |*view| {
+                        panel.held_by_middle = true;
+                        panel.held = widget;
+                        view.press(widget.place, point.x, point.y, true);
                         return widget.paint();
                     },
                     .area => |*area| {
@@ -900,6 +986,10 @@ pub const Panel = struct {
                     .slider => |*slider| if (widget.enabled and (slider.wheel(wheel.up) or !slider.continuous)) {
                         widget.paint();
                         widget.click();
+                    },
+                    .view => |*view| {
+                        view.wheel(widget.place, wheel.x, wheel.y, wheel.up, wheel.step);
+                        widget.paint();
                     },
                     else => {},
                 }
@@ -962,6 +1052,7 @@ pub const Panel = struct {
         return switch (widget.kind) {
             .list => |*list| list.delay(),
             .area => |area| area.scroller.delay(),
+            .view => |view| view.delay(),
             .popup => if (panel.menu != null and panel.menu.?.scrolls) 10 else null,
             else => null,
         };
@@ -1405,10 +1496,10 @@ test "pages and radio buttons" {
     defer panel.deinit();
     const place: Rect = .{ .x = 10, .y = 10, .w = 80, .h = 20 };
     const lower: Rect = .{ .x = 10, .y = 40, .w = 80, .h = 20 };
-    panel.adding_to = 0;
+    panel.adding_to = onPage(0);
     const a = try panel.addButton(place, .{ .kind = .radio, .text = "a", .font = font, .selected = true }, null);
     const b = try panel.addButton(lower, .{ .kind = .radio, .text = "b", .font = font }, null);
-    panel.adding_to = 1;
+    panel.adding_to = onPage(1);
     const frame = try panel.addFrame(.{ .x = 0, .y = 0, .w = 150, .h = 90 }, "frame", font);
     frame.hint = "frame";
     const field = try panel.addField(place, font, "", true);
@@ -1437,6 +1528,53 @@ test "pages and radio buttons" {
     try testing.expect(!field.kind.field.focused);
 }
 
+test "a widget on several pages" {
+    const font = try Font.open("sans serif:pixelsize=12");
+    defer font.close();
+    var panel: Panel = undefined;
+    try panel.init(100, 100);
+    defer panel.deinit();
+    panel.adding_to = onPages(&.{ 0, 2 });
+    const label = try panel.addLabel(.{ .x = 10, .y = 10, .w = 20, .h = 20 }, .{ .font = font, .background = colors.white });
+    for ([_]bool{ true, false, true, false }, 0..) |visible, page| {
+        panel.showPage(page);
+        try testing.expectEqual(visible, label.isVisible());
+        try testing.expectEqual((if (visible) colors.white else colors.gray).red, panel.image.pixel(15, 15)[0]);
+    }
+}
+
+test "double clicks and buttons with an image" {
+    const font = try Font.open("sans serif:pixelsize=12");
+    defer font.close();
+    var panel: Panel = undefined;
+    try panel.init(200, 100);
+    defer panel.deinit();
+    var clicks: Clicks = .{};
+    const list = try panel.addList(.{ .x = 0, .y = 0, .w = 90, .h = 90 }, .init(font), null);
+    list.on_double = .init(&clicks, Clicks.note);
+    for ([_][]const u8{ "a", "b" }) |text| try list.kind.list.append(text);
+    const row = list.kind.list.row_h;
+    // Not if they are for different rows, or in the scroller
+    for ([_]struct { i32, i32, u32, usize }{ .{ 50, 5, 1, 0 }, .{ 50, 5 + row, 2, 0 }, .{ 50, 5 + row, 1, 0 }, .{ 50, 5 + row, 2, 1 }, .{ 5, 5, 2, 1 } }) |step| {
+        try panel.handle(.{ .press = .{ .x = step[0], .y = step[1], .clicks = step[2] } });
+        try panel.handle(.{ .release = .{ .x = step[0], .y = step[1] } });
+        try testing.expectEqual(step[3], clicks.count);
+    }
+
+    var images: Button.Images = .{ .normal = try Image.create(10, 10, .rgb), .selected = try Image.create(10, 10, .rgb) };
+    images.normal.?.fill(colors.black);
+    images.selected.?.fill(colors.dark_gray);
+    const button = try panel.addButton(.{ .x = 100, .y = 0, .w = 30, .h = 40 }, .{ .text = "x", .font = font, .images = images }, null);
+    try testing.expectEqual(0, panel.image.pixel(113, 5)[0]);
+    try testing.expectEqual(0, panel.image.pixel(114, 5)[0]);
+    try panel.handle(.{ .press = .{ .x = 110, .y = 10 } });
+    try testing.expectEqual(colors.dark_gray.red, panel.image.pixel(113, 5)[0]);
+    try testing.expectEqual(255, panel.image.pixel(103, 20)[0]);
+    try panel.handle(.{ .release = .{ .x = 110, .y = 10 } });
+    button.setEnabled(false);
+    try testing.expectEqual(0, panel.image.pixel(113, 5)[0] ^ panel.image.pixel(114, 5)[0] ^ colors.gray.red);
+}
+
 test "tabs" {
     const font = try Font.open("sans serif:pixelsize=12");
     defer font.close();
@@ -1448,7 +1586,7 @@ test "tabs" {
     const box = tabs.kind.tabs.inside(place);
     var clicks: Clicks = .{};
     for (0..2) |page| {
-        panel.adding_to = page;
+        panel.adding_to = onPage(page);
         const button = try panel.addButton(.{ .x = box.x + 10, .y = box.y + 10, .w = 50, .h = 20 }, .{ .text = "", .font = font }, .init(&clicks, Clicks.note));
         button.enabled = page == 1;
     }
@@ -1534,4 +1672,6 @@ test {
     _ = field_zig;
     _ = list_zig;
     _ = popup_zig;
+    _ = slider_zig;
+    _ = view_zig;
 }

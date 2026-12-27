@@ -35,6 +35,8 @@ pub const List = struct {
     typed: [32]u8 = undefined,
     typed_len: usize = 0,
     typed_at: u32 = 0,
+    /// Where the mouse was pressed at last.
+    pressed: ?usize = null,
 
     /// What the mouse has.
     const Held = enum {
@@ -63,6 +65,7 @@ pub const List = struct {
         list.held = .nothing;
         list.scroller = .{};
         list.typed_len = 0;
+        list.pressed = null;
     }
 
     pub fn append(list: *List, text: []const u8) error{OutOfMemory}!void {
@@ -78,6 +81,13 @@ pub const List = struct {
         if (list.selected) |*selected| if (selected.* >= row) {
             selected.* += 1;
         };
+    }
+
+    /// The row stays chosen if it was.
+    pub fn replace(list: *List, row: usize, text: []const u8) error{OutOfMemory}!void {
+        const own = try gpa.dupe(u8, text);
+        gpa.free(list.rows.items[row]);
+        list.rows.items[row] = own;
     }
 
     /// The other visible rows stay near their places. None is chosen if it was this one.
@@ -166,14 +176,18 @@ pub const List = struct {
     }
 
     /// The second button does something else in the scroller.
-    pub fn press(list: *List, r: Rect, x: i32, y: i32, other_button: bool) void {
+    /// Returns whether it was the same row as before.
+    pub fn press(list: *List, r: Rect, x: i32, y: i32, other_button: bool) bool {
         if (x > r.x + scroller_w) {
             list.held = .rows;
-            if (list.rowAt(r, y)) |row| list.selected = row;
-            return;
+            const row = list.rowAt(r, y);
+            defer list.pressed = row;
+            if (row != null) list.selected = row;
+            return row != null and row == list.pressed;
         }
         list.held = .scroller;
-        if (list.scroller.press(bar(r), list.range(r), y, other_button)) |step| list.take(r, step);
+        if (list.scroller.press(bar(r), list.range(r), x, y, other_button)) |step| list.take(r, step);
+        return false;
     }
 
     pub fn drag(list: *List, r: Rect, x: i32, y: i32) void {
@@ -299,7 +313,7 @@ test List {
     const r: Rect = .{ .x = 5, .y = 5, .w = 100, .h = 104 };
 
     // Nothing to do if it is empty
-    list.press(r, 60, 20, false);
+    _ = list.press(r, 60, 20, false);
     try testing.expect(!list.release());
     try testing.expect(!list.key(r, .{ .symbol = .down }));
     list.wheel(r, false, .page);
@@ -313,14 +327,14 @@ test List {
     try testing.expectEqualStrings("row00", list.rows.items[0]);
 
     // A row, also when the mouse moves
-    list.press(r, 60, 5 + 2 + 15, false);
+    _ = list.press(r, 60, 5 + 2 + 15, false);
     try testing.expectEqual(1, list.selected);
     list.drag(r, 60, 5 + 2 + 35);
     try testing.expect(list.release());
     try testing.expectEqual(3, list.selected);
 
     // It scrolls while the mouse is below it, until the end
-    list.press(r, 60, 50, false);
+    _ = list.press(r, 60, 50, false);
     list.drag(r, 60, 200);
     try testing.expectEqual(100, list.delay());
     for (0..40) |_| list.tick(r);
@@ -332,7 +346,7 @@ test List {
     // The knob is at the end then, and can be moved to the start
     const knob_place = list.scroller.knob(List.bar(r), list.range(r)).?;
     try testing.expectEqual(knob_place.slot, knob_place.y + knob_place.h);
-    list.press(r, 10, 5 + 3 + knob_place.y + 1, false);
+    _ = list.press(r, 10, 5 + 3 + knob_place.y + 1, false);
     list.drag(r, 10, -100);
     try testing.expectEqual(0, list.top);
     list.drag(r, 10, 1000);
@@ -340,7 +354,7 @@ test List {
     try testing.expect(!list.release());
 
     // The arrows
-    list.press(r, 10, 5 + 104 - 30, false);
+    _ = list.press(r, 10, 5 + 104 - 30, false);
     try testing.expectEqual(19, list.top);
     try testing.expectEqual(200, list.delay());
     list.tick(r);
@@ -390,7 +404,7 @@ test "other rows" {
     try testing.expectEqual(0, list.top);
 
     // The part of a row counts when the mouse is below
-    list.press(r, 50, 5, false);
+    _ = list.press(r, 50, 5, false);
     list.drag(r, 50, 100);
     list.tick(r);
     try testing.expectEqual(4, list.selected);

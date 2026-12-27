@@ -351,7 +351,7 @@ const Inspector = struct {
         const y = scale.y(65);
         const w = scale.x(width) - 2 * x;
         const h = scale.y(145);
-        panel.adding_to = @backingInt(Page.specification);
+        panel.adding_to = ui.onPage(@backingInt(Page.specification));
         _ = try panel.addFrame(.{ .x = x, .y = y, .w = w, .h = h }, paint.textOf(tr("Window Specification")), font);
 
         var place: render.Rect = .{ .x = x + scale.x(10), .y = y + scale.y(18), .w = w - scale.x(20), .h = scale.y(20) };
@@ -408,7 +408,7 @@ const Inspector = struct {
         const font = fonts.system(.normal, 0);
         const x = scale.x(15);
         const w = scale.x(width) - 2 * x;
-        panel.adding_to = @backingInt(page);
+        panel.adding_to = ui.onPage(@backingInt(page));
         _ = try panel.addFrame(.{ .x = x, .y = scale.y(y), .w = w, .h = scale.y(h) }, paint.textOf(title), font);
         var switches: [attributes.len]*ui.Widget = undefined;
         inline for (attributes, &switches, 0..) |attribute, *widget, i| {
@@ -435,7 +435,7 @@ const Inspector = struct {
         const x = scale.x(15);
         const y = scale.y(50);
         const w = scale.x(width) - 2 * x;
-        panel.adding_to = @backingInt(Page.icon);
+        panel.adding_to = ui.onPage(@backingInt(Page.icon));
         _ = try panel.addFrame(.{ .x = x, .y = y, .w = w, .h = scale.y(170) }, paint.textOf(tr("Miniwindow Image")), font);
         inspector.view = try panel.addLabel(
             .{ .x = x + w - scale.x(22) - 64, .y = y + scale.y(20), .w = 64, .h = 64 },
