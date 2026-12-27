@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const alert = @import("alert.zig");
+const balloon = @import("balloon.zig");
 const host_zig = @import("host.zig");
 const settings = @import("settings.zig");
 const render = @import("render");
@@ -103,9 +104,9 @@ fn addWidgets() error{OutOfMemory}!void {
     strip = try panel.addArea(.{ .x = 10, .y = 10, .w = 500, .h = 87 }, .{ .length = 0, .scroller = .{ .horizontal = true, .has_arrows = false } });
     _ = try panel.addButton(.{ .x = 425, .y = 350, .w = 80, .h = 28 }, .{ .text = tr("Close"), .font = host.font }, .init(&host, onClose));
     balloons = try panel.addButton(.{ .x = 15, .y = 350, .w = 200, .h = 28 }, .{ .kind = .@"switch", .text = tr("Balloon Help"), .font = host.font }, .init(&host, onBalloons));
-    const wanted = c.WMGetUDBoolForKey(c.WMGetStandardUserDefaults(), "BalloonHelp");
-    balloons.setSelected(wanted != 0);
-    c.WMSetBalloonEnabled(screen, wanted);
+    const wanted = c.WMGetUDBoolForKey(c.WMGetStandardUserDefaults(), "BalloonHelp") != 0;
+    balloons.setSelected(wanted);
+    balloon.setEnabled(wanted);
 
     panel.adding_to = ui.onPage(@backingInt(Page.start));
     const font = host.openFont("Lucida Sans,URW Gothic L,Times New Roman,serif:bold:pixelsize=26:antialias=true") orelse host.boldFontOfSize(24);
@@ -180,9 +181,9 @@ fn quit(_: ?*c.WMWidget, _: ?*anyopaque) callconv(.c) void {
 }
 
 fn onBalloons(_: *host_zig.Host, _: *ui.Widget) void {
-    const wanted = @intFromBool(balloons.isSelected());
-    c.WMSetBalloonEnabled(screen, wanted);
-    c.WMSetUDBoolForKey(c.WMGetStandardUserDefaults(), wanted, "BalloonHelp");
+    const wanted = balloons.isSelected();
+    balloon.setEnabled(wanted);
+    c.WMSetUDBoolForKey(c.WMGetStandardUserDefaults(), @intFromBool(wanted), "BalloonHelp");
 }
 
 fn onSave(_: *host_zig.Host, _: *ui.Widget) void {

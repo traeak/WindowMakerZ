@@ -1,6 +1,7 @@
 //! Shows widgets of the toolkit in windows of WINGs, which is still there for the windows themselves.
 
 const std = @import("std");
+const balloon = @import("balloon.zig");
 const common = @import("common.zig");
 const fontsettings = @import("fontsettings");
 const inputmethod = @import("inputmethod.zig");
@@ -136,9 +137,8 @@ pub const Host = struct {
     /// For what is repeated while the mouse holds something.
     tick_timer: c.WMHandlerID = null,
     cursor: Cursor = .normal,
-    /// The balloons of WINGs need widgets of WINGs, which are never visible.
-    hints: std.AutoHashMapUnmanaged(*ui.Widget, *c.WMView) = .empty,
-    hint: ?*c.WMView = null,
+    /// The widget that has the balloon, or gets it soon.
+    hint: ?*const ui.Widget = null,
     last_press: struct { time: c.Time = 0, x: i32 = 0, y: i32 = 0, clicks: u32 = 0 } = .{},
 
     const events = c.ButtonPressMask | c.ButtonReleaseMask | c.PointerMotionMask | c.LeaveWindowMask;
@@ -156,7 +156,6 @@ pub const Host = struct {
         host.wells.deinit(gpa);
         if (std.mem.findScalar(*Host, hosts.items, host)) |i| _ = hosts.orderedRemove(i);
         host.setHint(null);
-        host.hints.deinit(gpa);
         host.stopBlinking();
         host.setTick(null);
         if (host.input) |input| input.deinit();
@@ -524,30 +523,12 @@ pub const Host = struct {
         host.update();
     }
 
-    fn setHint(host: *Host, wanted: ?*ui.Widget) void {
-        const view = if (wanted) |widget| host.viewForHint(widget) else null;
-        if (host.hint == view) return;
-        if (host.hint) |old| c.W_BalloonHandleLeaveView(old);
-        host.hint = view;
-        if (view) |new| c.W_BalloonHandleEnterView(new);
-    }
-
-    fn viewForHint(host: *Host, widget: *ui.Widget) *c.WMView {
-        const entry = host.hints.getOrPut(gpa, widget) catch common.oom();
-        if (!entry.found_existing) {
-            const frame = c.WMCreateFrame(host.box) orelse common.oom();
-            c.WMRealizeWidget(frame);
-            const view = viewOf(frame);
-            const text = gpa.dupeSentinel(u8, widget.hint, 0) catch common.oom();
-            defer gpa.free(text);
-            c.WMSetBalloonTextForView(text, view);
-            entry.value_ptr.* = view;
-        }
-        const view = entry.value_ptr.*;
-        const place = widget.place;
-        c.W_MoveView(view, place.x, place.y);
-        c.W_ResizeView(view, @intCast(place.w), @intCast(place.h));
-        return view;
+    /// The widget with the mouse, if it has something to say.
+    fn setHint(host: *Host, wanted: ?*const ui.Widget) void {
+        if (host.hint == wanted) return;
+        if (host.hint != null) balloon.leave();
+        host.hint = wanted;
+        if (wanted) |widget| balloon.enter(host, widget);
     }
 
     // The list of a pop-up button. The section keeps getting the events of the mouse, because the

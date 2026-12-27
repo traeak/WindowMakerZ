@@ -6,6 +6,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 const render = @import("render");
 const area_zig = @import("area.zig");
+pub const bubble = @import("bubble.zig");
 const draw = @import("draw.zig");
 const field_zig = @import("field.zig");
 const list_zig = @import("list.zig");
@@ -23,6 +24,7 @@ pub const Area = area_zig.Area;
 pub const Tabs = tabs_zig.Tabs;
 pub const View = view_zig.View;
 pub const Align = draw.Align;
+pub const Bubble = bubble.Bubble;
 pub const Field = field_zig.Field;
 pub const Key = field_zig.Key;
 pub const List = list_zig.List;
@@ -1869,6 +1871,7 @@ test "widgets in an area" {
 
 test {
     _ = area_zig;
+    _ = bubble;
     _ = tabs_zig;
     _ = draw;
     _ = field_zig;
