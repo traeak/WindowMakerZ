@@ -1,6 +1,7 @@
 //! The part of WPrefs that is written in Zig.
 
 comptime {
+    _ = @import("appearance.zig");
     _ = @import("host.zig");
     _ = @import("capture.zig");
     _ = @import("configurations.zig");
@@ -15,7 +16,6 @@ comptime {
     _ = @import("mousesettings.zig");
     _ = @import("paths.zig");
     _ = @import("preferences.zig");
-    _ = @import("texturepanel.zig");
     _ = @import("windowhandling.zig");
     _ = @import("workspace.zig");
 }

@@ -209,6 +209,11 @@ pub const Host = struct {
         return image;
     }
 
+    /// One that is part of the program.
+    pub fn imageOf(host: *Host, xpm: []const [*:0]const u8) *render.Image {
+        return @ptrCast(c.RGetImageFromXPMData(host.context, @ptrCast(@constCast(xpm.ptr))) orelse common.oom());
+    }
+
     /// One with half-transparent parts.
     pub fn loadShades(host: *Host, name: [*:0]const u8) ?*render.Image {
         return host.loadFile(name);
@@ -257,10 +262,9 @@ pub const Host = struct {
 
     /// The title above a list.
     pub fn addTitle(host: *Host, place: Rect, title: [*:0]const u8) error{OutOfMemory}!void {
-        const bold = c.WMBoldSystemFontOfSize(host.screen, 12) orelse c.WMDefaultBoldSystemFont(host.screen).?;
         _ = try host.panel.addLabel(place, .{
             .text = common.tr(title),
-            .font = sameFont(host.screen, bold),
+            .font = host.boldFontOfSize(12),
             .alignment = .center,
             .color = ui.colors.white,
             .background = ui.colors.dark_gray,
@@ -278,6 +282,10 @@ pub const Host = struct {
     /// The font for text of this size, which stays open.
     pub fn fontOfSize(host: *Host, size: c_int) *render.Font {
         return systemFont(host.screen, size);
+    }
+
+    pub fn boldFontOfSize(host: *Host, size: c_int) *render.Font {
+        return sameFont(host.screen, c.WMBoldSystemFontOfSize(host.screen, size) orelse c.WMDefaultBoldSystemFont(host.screen).?);
     }
 
     // Windows
@@ -535,15 +543,31 @@ pub const Host = struct {
     }
 };
 
+/// What has to be done later.
+pub const Callback = struct {
+    context: *anyopaque,
+    call: *const fn (context: *anyopaque) void,
+
+    pub fn init(context: anytype, comptime function: fn (@TypeOf(context)) void) Callback {
+        return .{ .context = @ptrCast(context), .call = struct {
+            fn call(data: *anyopaque) void {
+                function(@ptrCast(@alignCast(data)));
+            }
+        }.call };
+    }
+
+    pub fn run(callback: Callback) void {
+        callback.call(callback.context);
+    }
+};
+
 /// The only widget of WINGs in a section: colors can be dragged from one to another, also those of the
 /// color panel.
 pub const Well = struct {
     host: *Host,
     widget: *c.WMColorWell,
     pages: ?ui.Pages,
-    action: ?Action = null,
-
-    const Action = struct { context: *anyopaque, call: *const fn (context: *anyopaque) void };
+    action: ?Callback = null,
 
     /// Valid until it changes.
     pub fn color(well: *const Well) *c.WMColor {
@@ -556,18 +580,13 @@ pub const Well = struct {
 
     /// The function is called when the user has chosen another color.
     pub fn onChange(well: *Well, context: anytype, comptime function: fn (@TypeOf(context)) void) void {
-        well.action = .{ .context = @ptrCast(context), .call = struct {
-            fn call(data: *anyopaque) void {
-                function(@ptrCast(@alignCast(data)));
-            }
-        }.call };
+        well.action = .init(context, function);
         c.WMAddNotificationObserver(notice, well, c.WMColorWellDidChangeNotification, well.widget);
     }
 
     fn notice(data: ?*anyopaque, _: ?*c.WMNotification) callconv(.c) void {
         const well: *Well = @ptrCast(@alignCast(data));
-        const action = well.action.?;
-        action.call(action.context);
+        well.action.?.run();
         well.host.update();
     }
 };

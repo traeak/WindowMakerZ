@@ -82,19 +82,10 @@ pub const TexturePanel = struct {
     paths: ?*c.WMPropList = null,
 
     ok: *ui.Widget,
-    on_ok: Callback = .{},
-    on_cancel: Callback = .{},
+    /// When the user is finished. The panel is hidden then.
+    on_ok: ?host_zig.Callback = null,
 
     const all_directions = std.enums.values(Direction);
-
-    const Callback = struct {
-        call: ?*const c.WMCallback = null,
-        data: ?*anyopaque = null,
-
-        fn run(callback: Callback) void {
-            if (callback.call) |call| call(callback.data);
-        }
-    };
 
     pub fn create(owner: *c.WMWindow) error{OutOfMemory}!*TexturePanel {
         const window = c.WMCreatePanelWithStyleForWindow(owner, "texturePanel", c.WMTitledWindowMask | c.WMClosableWindowMask) orelse
@@ -203,7 +194,14 @@ pub const TexturePanel = struct {
 
     // For the section
 
-    pub fn show(texture: *TexturePanel) void {
+    /// Without a texture, it keeps what it had. The texture has to be complete.
+    pub fn open(texture: *TexturePanel, name: []const u8, wanted: ?*c.WMPropList, on_ok: host_zig.Callback) error{OutOfMemory}!void {
+        texture.paths = c.GetObjectForKey("PixmapPath");
+        try texture.name.setText(name);
+        if (wanted) |array| try texture.setTexture(array);
+        texture.host.update();
+        texture.on_ok = on_ok;
+
         const display = texture.host.display;
         const screen = c.XDefaultScreen(display);
         c.WMSetWindowInitialPosition(
@@ -223,13 +221,7 @@ pub const TexturePanel = struct {
         return texture.name.text();
     }
 
-    pub fn setName(texture: *TexturePanel, name: []const u8) error{OutOfMemory}!void {
-        try texture.name.setText(name);
-        texture.host.update();
-    }
-
-    /// It has to be complete.
-    pub fn setTexture(texture: *TexturePanel, wanted: *c.WMPropList) error{OutOfMemory}!void {
+    fn setTexture(texture: *TexturePanel, wanted: *c.WMPropList) error{OutOfMemory}!void {
         const kind = textures.textAt(wanted, 0).?;
         const ends_with = std.ascii.endsWithIgnoreCase;
         var direction: ?Direction = null;
@@ -268,7 +260,6 @@ pub const TexturePanel = struct {
             if (texture.currentKind() == .gradient) texture.showColors() else texture.showDirections();
             texture.directions[@backingInt(chosen)].select();
         }
-        texture.host.update();
     }
 
     /// The caller has to release it.
@@ -539,16 +530,17 @@ pub const TexturePanel = struct {
     // What the user does
 
     fn onOk(texture: *TexturePanel, _: *ui.Widget) void {
-        texture.on_ok.run();
+        texture.hide();
+        texture.on_ok.?.run();
     }
 
     fn onCancel(texture: *TexturePanel, _: *ui.Widget) void {
-        texture.on_cancel.run();
+        texture.hide();
     }
 
     fn onClose(_: ?*c.WMWidget, data: ?*anyopaque) callconv(.c) void {
         const texture: *TexturePanel = @ptrCast(@alignCast(data));
-        texture.on_cancel.run();
+        texture.hide();
     }
 
     fn onKind(texture: *TexturePanel, _: *ui.Widget) void {
@@ -629,42 +621,3 @@ pub const TexturePanel = struct {
         try texture.file_field.setText(new);
     }
 };
-
-// For Appearance.c
-
-export fn CreateTexturePanel(owner: *c.WMWindow) *TexturePanel {
-    return TexturePanel.create(owner) catch common.oom();
-}
-
-export fn ShowTexturePanel(texture: *TexturePanel) void {
-    texture.show();
-}
-
-export fn HideTexturePanel(texture: *TexturePanel) void {
-    texture.hide();
-}
-
-export fn SetTexturePanelTexture(texture: *TexturePanel, name: [*:0]const u8, wanted: ?*c.WMPropList) void {
-    texture.setName(std.mem.span(name)) catch common.oom();
-    if (wanted) |array| texture.setTexture(array) catch common.oom();
-}
-
-export fn GetTexturePanelTextureName(texture: *TexturePanel) [*:0]u8 {
-    return gpa.dupeSentinel(u8, texture.nameText(), 0) catch common.oom();
-}
-
-export fn GetTexturePanelTexture(texture: *TexturePanel) *c.WMPropList {
-    return texture.getTexture();
-}
-
-export fn SetTexturePanelOkAction(texture: *TexturePanel, call: *const c.WMCallback, data: ?*anyopaque) void {
-    texture.on_ok = .{ .call = call, .data = data };
-}
-
-export fn SetTexturePanelCancelAction(texture: *TexturePanel, call: *const c.WMCallback, data: ?*anyopaque) void {
-    texture.on_cancel = .{ .call = call, .data = data };
-}
-
-export fn SetTexturePanelPixmapPath(texture: *TexturePanel, array: ?*c.WMPropList) void {
-    texture.paths = array;
-}
