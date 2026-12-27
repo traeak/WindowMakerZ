@@ -3,6 +3,7 @@
 const std = @import("std");
 const capture = @import("capture.zig");
 const common = @import("common.zig");
+const alert = @import("alert.zig");
 const host_zig = @import("host.zig");
 const render = @import("render");
 const settings = @import("settings.zig");
@@ -266,7 +267,7 @@ pub const KeyboardShortcuts = struct {
         const message = try std.mem.concatWithSentinel(gpa, u8, &.{ tr("Key shortcut already in use by the "), tr(user) }, 0);
         defer gpa.free(message);
         keys.host.update();
-        _ = c.WMRunAlertPanel(keys.host.screen, host_zig.main_window, tr("Error"), message, tr("OK"), null, null);
+        alert.tell(keys.host.screen, host_zig.main_window, tr("Error"), message);
         keys.host.panel.releaseMouse();
     }
 };

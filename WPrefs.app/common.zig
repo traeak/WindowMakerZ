@@ -20,6 +20,13 @@ pub fn tr(text: [*:0]const u8) [:0]const u8 {
     return std.mem.span(gettext(text));
 }
 
+extern "c" fn dgettext(domain: [*:0]const u8, text: [*:0]const u8) [*:0]const u8;
+
+/// For those that WINGs has as well, with its translations.
+pub fn wingsText(text: [*:0]const u8) [:0]const u8 {
+    return std.mem.span(dgettext("WINGs", text));
+}
+
 /// Marks a text that tr() gets later, for xgettext.
 pub fn N_(comptime text: [:0]const u8) [:0]const u8 {
     return text;

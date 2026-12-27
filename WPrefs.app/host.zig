@@ -1,5 +1,5 @@
-//! Shows widgets of the toolkit in windows of WINGs, which is still there for the windows themselves, for
-//! the panels that ask something and for colors.
+//! Shows widgets of the toolkit in windows of WINGs, which is still there for the windows themselves and
+//! for colors.
 
 const std = @import("std");
 const common = @import("common.zig");
@@ -18,6 +18,8 @@ var current: ?*Host = null;
 var hosts: std.ArrayList(*Host) = .empty;
 /// Whether the window of WPrefs gets the keys.
 var main_has_keys = false;
+/// While it is there, the user cannot do anything in the other windows.
+var modal: ?*Host = null;
 
 /// The one with all sections.
 pub var main_window: *c.WMWindow = undefined;
@@ -222,6 +224,24 @@ pub const Host = struct {
 
     fn topLevel(host: *const Host) c.Window {
         return c.WMWidgetXID(host.own_window orelse main_window);
+    }
+
+    /// The user has to finish this one before anything else, which is when `done` is true.
+    pub fn runUntil(host: *Host, done: *const bool) void {
+        const before = modal;
+        modal = host;
+        defer modal = before;
+        while (!done.*) {
+            var event: c.XEvent = undefined;
+            c.WMNextEvent(host.display, &event);
+            if (!handleEvent(&event)) _ = c.WMHandleEvent(&event);
+        }
+        // There may be no event for the end of what the mouse was doing
+        host.panel.releaseMouse();
+    }
+
+    fn owns(host: *const Host, window: c.Window) bool {
+        return window == host.window or window == host.topLevel() or window == c.WMWidgetXID(host.box);
     }
 
     // For the contents
@@ -676,7 +696,7 @@ pub const Group = struct {
     }
 };
 
-fn viewOf(widget: *anyopaque) *c.WMView {
+pub fn viewOf(widget: *anyopaque) *c.WMView {
     const any: *c.W_WidgetType = @ptrCast(@alignCast(widget));
     return any.view.?;
 }
@@ -717,8 +737,18 @@ fn nameOf(font: *c.WMFont) [:0]const u8 {
     return std.mem.span(@as([*:0]const u8, c.WMGetFontName(font)));
 }
 
-/// Whether the event was for a section of this kind, and not for WINGs.
+/// Whether it is something that the user does in a window that has to wait for another one.
+fn isBlocked(event: *const c.XEvent) bool {
+    const host = modal orelse return false;
+    return switch (event.type) {
+        c.KeyPress, c.KeyRelease, c.ButtonPress, c.ButtonRelease, c.MotionNotify, c.FocusIn, c.FocusOut => !host.owns(event.xany.window),
+        else => false,
+    };
+}
+
+/// Whether the event is finished, else it is for WINGs.
 pub fn handleEvent(event: *c.XEvent) bool {
+    if (isBlocked(event)) return true;
     switch (event.type) {
         c.ButtonPress, c.ButtonRelease => selection.last_time = event.xbutton.time,
         c.KeyPress => {

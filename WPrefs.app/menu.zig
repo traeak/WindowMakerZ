@@ -4,6 +4,7 @@ const std = @import("std");
 const capture = @import("capture.zig");
 const common = @import("common.zig");
 const editmenu = @import("editmenu.zig");
+const alert = @import("alert.zig");
 const host_zig = @import("host.zig");
 const menuitem = @import("menuitem.zig");
 const render = @import("render");
@@ -349,7 +350,7 @@ pub const MenuSection = struct {
             if (c.access(path, c.W_OK) < 0) {
                 const message = try common.print(tr("The menu file \"%s\" referenced by WMRootMenu is read-only.\nYou cannot use WPrefs to modify it."), .{path.ptr});
                 defer gpa.free(message);
-                _ = section.ask(tr("Warning"), message, tr("OK"), null);
+                section.tell(tr("Warning"), message);
                 return;
             }
             c.WMReleasePropList(contents);
@@ -358,8 +359,14 @@ pub const MenuSection = struct {
         }
 
         if (contents == null or c.WMIsPLArray(contents) == 0) {
-            const answer = section.ask(tr("Warning"), tr("The menu file format currently in use is not supported\nby this tool. Do you want to discard the current menu\nto use this tool?"), tr("Yes, Discard and Update"), tr("No, Keep Current Menu"));
-            if (answer != c.WAPRDefault) return;
+            const answer = alert.ask(
+                section.host.screen,
+                host_zig.main_window,
+                tr("Warning"),
+                tr("The menu file format currently in use is not supported\nby this tool. Do you want to discard the current menu\nto use this tool?"),
+                .{ tr("Yes, Discard and Update"), tr("No, Keep Current Menu"), null },
+            );
+            if (answer != .default) return;
             if (contents) |old| c.WMReleasePropList(old);
             contents = null;
             contents = try section.readDefault();
@@ -385,7 +392,7 @@ pub const MenuSection = struct {
         if (c.WMReadPropListFromFile(path)) |menu| return menu;
         const message = try common.print(tr("Could not open default menu from '%s'"), .{@as([*:0]const u8, path)});
         defer gpa.free(message);
-        _ = section.ask(tr("Error"), message, tr("OK"), null);
+        section.tell(tr("Error"), message);
         const menu = menuitem.newArray();
         menuitem.add(menu, "Applications");
         return menu;
@@ -412,7 +419,7 @@ pub const MenuSection = struct {
             const shown_label = label orelse "";
             const message = try common.print(tr("Invalid menu command \"%s\" with label \"%s\" cleared"), .{ command.ptr, shown_label.ptr });
             defer gpa.free(message);
-            _ = section.ask(tr("Warning"), message, tr("OK"), null);
+            section.tell(tr("Warning"), message);
         }
         return menu;
     }
@@ -424,7 +431,7 @@ pub const MenuSection = struct {
         if (c.WMWritePropListToNamedFile(contents, section.path) != 0) return;
         const message = std.mem.concatWithSentinel(gpa, u8, &.{ tr("Could not save the settings in this file:\n"), section.path }, 0) catch common.oom();
         defer gpa.free(message);
-        _ = section.ask(tr("Error"), message, tr("OK"), null);
+        section.tell(tr("Error"), message);
     }
 
     fn write(menu: *const Menu) error{OutOfMemory}!*PropList {
@@ -438,9 +445,9 @@ pub const MenuSection = struct {
         return array;
     }
 
-    fn ask(section: *MenuSection, about: [:0]const u8, text: [:0]const u8, yes: [:0]const u8, no: ?[:0]const u8) c_int {
+    fn tell(section: *MenuSection, about: []const u8, message: []const u8) void {
         section.host.update();
-        return c.WMRunAlertPanel(section.host.screen, host_zig.main_window, about, text, yes, if (no) |label| label.ptr else null, null);
+        alert.tell(section.host.screen, host_zig.main_window, about, message);
     }
 
     // The menu
@@ -478,17 +485,15 @@ pub const MenuSection = struct {
     fn mayRemove(context: *anyopaque, item: *Item) bool {
         const section = of(context);
         if (section.never_ask or item.submenu == null) return true;
-        const answer = c.WMRunAlertPanel(
+        const answer = alert.ask(
             section.host.screen,
             null,
             tr("Remove Submenu"),
             tr("Removing this item will destroy all items inside\nthe submenu. Do you really want to do that?"),
-            tr("Yes"),
-            tr("No"),
-            tr("Yes, don't ask again"),
+            .{ tr("Yes"), tr("No"), tr("Yes, don't ask again") },
         );
-        if (answer == c.WAPROther) section.never_ask = true;
-        return answer != c.WAPRAlternate;
+        if (answer == .other) section.never_ask = true;
+        return answer != .alternate;
     }
 
     // The options

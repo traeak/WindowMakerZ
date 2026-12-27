@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const alert = @import("alert.zig");
 const host_zig = @import("host.zig");
 const settings = @import("settings.zig");
 const render = @import("render");
@@ -211,7 +212,7 @@ fn reconfigure() void {
 }
 
 fn tell(title: [:0]const u8, message: [:0]const u8) void {
-    _ = c.WMRunAlertPanel(screen, window, title, message, tr("OK"), null, null);
+    alert.tell(screen, window, title, message);
 }
 
 /// The format is that of printf().

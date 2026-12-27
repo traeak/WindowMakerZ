@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const settings = @import("settings.zig");
+const alert = @import("alert.zig");
 const host_zig = @import("host.zig");
 const render = @import("render");
 const textures = @import("textures.zig");
@@ -492,7 +493,7 @@ pub const TexturePanel = struct {
             const reason: [*:0]const u8 = c.RMessageForError(c.RErrorCode);
             const message = std.fmt.allocPrintSentinel(gpa, "{s}{s}", .{ tr("Could not load the selected file: "), reason }, 0) catch common.oom();
             defer gpa.free(message);
-            texture.alert(message);
+            texture.complain(message);
             texture.updateOk();
             return;
         };
@@ -502,8 +503,8 @@ pub const TexturePanel = struct {
         texture.showImage();
     }
 
-    fn alert(texture: *TexturePanel, message: [:0]const u8) void {
-        _ = c.WMRunAlertPanel(texture.host.screen, texture.window, tr("Error"), message, tr("OK"), null, null);
+    fn complain(texture: *TexturePanel, message: []const u8) void {
+        alert.tell(texture.host.screen, texture.window, tr("Error"), message);
     }
 
     /// With the gradient on it, if there is one.
@@ -609,7 +610,7 @@ pub const TexturePanel = struct {
         if (last_file) |old| gpa.free(old);
         last_file = path;
 
-        if (c.RGetImageFileFormat(path) == null) return texture.alert(tr("The selected file does not contain a supported image."));
+        if (c.RGetImageFileFormat(path) == null) return texture.complain(tr("The selected file does not contain a supported image."));
         texture.loadImage(path);
         // Only its name if that is enough to find it
         const name = std.fs.path.basename(path);

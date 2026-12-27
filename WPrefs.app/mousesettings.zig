@@ -4,6 +4,7 @@ const std = @import("std");
 const autostart = @import("autostart.zig");
 const common = @import("common.zig");
 const DoubleClickTest = @import("doubleclick.zig").DoubleClickTest;
+const alert = @import("alert.zig");
 const host_zig = @import("host.zig");
 const modifiers = @import("modifiers.zig");
 const settings = @import("settings.zig");
@@ -168,7 +169,7 @@ pub const MouseSettings = struct {
 
     /// Waits until the user has closed the message.
     fn complain(mouse: *MouseSettings, message: [:0]const u8) void {
-        _ = c.WMRunAlertPanel(mouse.host.screen, host_zig.main_window, tr("Error"), message, tr("OK"), null, null);
+        alert.tell(mouse.host.screen, host_zig.main_window, tr("Error"), message);
         mouse.host.panel.releaseMouse();
     }
 
