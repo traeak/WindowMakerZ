@@ -274,8 +274,10 @@ const FilePanel = struct {
     fn createDirectory(chooser: *FilePanel) error{OutOfMemory}!void {
         const typed = try alert.askText(chooser.dialog.host.screen, chooser.window(), wingsText("Create Directory"), wingsText("Enter directory name")) orelse return;
         defer gpa.free(typed);
-        const around = try chooser.path();
-        defer gpa.free(around);
+        const chosen = try chooser.path();
+        defer gpa.free(chosen);
+        // Beside a file, not in it
+        const around = if (isDirectory(chosen) orelse true) chosen else std.fs.path.dirname(chosen) orelse "/";
         const complete = try std.mem.concat(gpa, u8, if (std.mem.startsWith(u8, typed, "/")) &.{typed} else &.{ around, "/", typed });
         defer gpa.free(complete);
         const directory = try normalize(complete);
