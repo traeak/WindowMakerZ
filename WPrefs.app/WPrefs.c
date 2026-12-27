@@ -125,7 +125,13 @@ static void save(WMWidget * w, void *data)
 	WMReleasePropList(keyList);
 	/*    puts("storing data"); */
 
-	WMWritePropListToFile(WindowMakerDB, WindowMakerDBPath);
+	if (!WMWritePropListToFile(WindowMakerDB, WindowMakerDBPath)) {
+		char *message = wstrconcat(_("Could not save the settings in this file:\n"), WindowMakerDBPath);
+
+		WMRunAlertPanel(WMWidgetScreen(w), WPrefs.win, _("Error"), message, _("OK"), NULL, NULL);
+		wfree(message);
+		return;
+	}
 
 	memset(&ev, 0, sizeof(XEvent));
 
