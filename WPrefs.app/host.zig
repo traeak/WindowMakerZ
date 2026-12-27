@@ -509,9 +509,6 @@ pub const Host = struct {
         const entry = host.hints.getOrPut(gpa, widget) catch common.oom();
         if (!entry.found_existing) {
             const frame = c.WMCreateFrame(host.box) orelse common.oom();
-            const place = widget.place;
-            c.WMMoveWidget(frame, place.x, place.y);
-            c.WMResizeWidget(frame, @intCast(place.w), @intCast(place.h));
             c.WMRealizeWidget(frame);
             const view = viewOf(frame);
             const text = gpa.dupeSentinel(u8, widget.hint, 0) catch common.oom();
@@ -519,7 +516,11 @@ pub const Host = struct {
             c.WMSetBalloonTextForView(text, view);
             entry.value_ptr.* = view;
         }
-        return entry.value_ptr.*;
+        const view = entry.value_ptr.*;
+        const place = widget.place;
+        c.W_MoveView(view, place.x, place.y);
+        c.W_ResizeView(view, @intCast(place.w), @intCast(place.h));
+        return view;
     }
 
     // The list of a pop-up button. The section keeps getting the events of the mouse, because the

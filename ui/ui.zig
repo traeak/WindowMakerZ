@@ -169,7 +169,7 @@ pub const Widget = struct {
         if (distance == 0) return;
         area.offset = offset;
         for (widget.panel.widgets.items) |other| if (other.area == widget) {
-            other.place.y -= distance;
+            other.place = area.moved(other.place, distance);
         };
         widget.paint();
     }
@@ -178,12 +178,10 @@ pub const Widget = struct {
     fn reveal(widget: *Widget) void {
         const around = widget.area orelse return;
         const area = &around.kind.area;
-        const visible = area.viewport(around.place);
-        const below = widget.place.y + widget.place.h - visible.y - visible.h;
-        const above = visible.y - widget.place.y;
-        if (above <= 0 and below <= 0) return;
+        const offset = area.revealing(around.place, widget.place);
+        if (offset == area.offset) return;
         area.scroller.position = null;
-        around.scrollTo(area.limit(around.place, area.offset + if (above > 0) -above else below));
+        around.scrollTo(offset);
     }
 
     pub fn setEnabled(widget: *Widget, enabled: bool) void {
@@ -673,9 +671,9 @@ pub const Panel = struct {
         return panel.add(place, .{ .view = .{} });
     }
 
-    /// The height is that of what `adding_in` puts there.
-    pub fn addArea(panel: *Panel, place: Rect, h: i32) error{OutOfMemory}!*Widget {
-        return panel.add(place, .{ .area = .{ .h = h } });
+    /// The widgets that belong there come after it, with `adding_in`.
+    pub fn addArea(panel: *Panel, place: Rect, area: Area) error{OutOfMemory}!*Widget {
+        return panel.add(place, .{ .area = area });
     }
 
     /// The action is for a row that the user chooses.
@@ -1003,10 +1001,10 @@ pub const Panel = struct {
                 if (if (widget.kind == .area) widget else widget.area) |around| {
                     const step: Area.WheelStep = switch (wheel.step) {
                         .some => .some,
-                        .line => .pixel,
+                        .line => .little,
                         .page => .page,
                     };
-                    return around.scrollTo(around.kind.area.wheel(around.place, wheel.up, step));
+                    return around.scrollTo(around.kind.area.wheel(around.place, wheel.x, wheel.y, wheel.up, step));
                 }
                 switch (widget.kind) {
                     .popup => widget.chooseNeighbour(wheel.up),
@@ -1670,7 +1668,7 @@ test "widgets in an area" {
     try panel.init(200, 100);
     defer panel.deinit();
     const place: Rect = .{ .x = 0, .y = 0, .w = 200, .h = 53 };
-    const area = try panel.addArea(place, 200);
+    const area = try panel.addArea(place, .{ .length = 200 });
     panel.adding_in = area;
     var clicks: Clicks = .{};
     var fields: [2]*Widget = undefined;

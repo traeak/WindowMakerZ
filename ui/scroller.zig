@@ -1,5 +1,5 @@
 //! What moves contents that are larger than the space for them: a knob in a slot, and two arrows. They
-//! are below it, or at the left if it moves the contents sideways.
+//! are below it, or at the left if it moves the contents sideways. There can be none.
 
 const render = @import("render");
 const draw = @import("draw.zig");
@@ -10,8 +10,6 @@ const colors = draw.colors;
 
 pub const width = 20;
 const button_size = width - 4;
-/// The space for the two arrows.
-const buttons_h = 2 * (button_size + 1);
 
 /// Which part of the contents is visible. The unit is the business of the caller.
 pub const Range = struct {
@@ -30,6 +28,7 @@ pub const Step = enum { back, forward, page_back, page_forward };
 /// In the functions, y goes along the slot, so everything is turned if that is horizontal.
 pub const Scroller = struct {
     horizontal: bool = false,
+    has_arrows: bool = true,
     held: Held = .nothing,
     /// Whether it has been held for so long that something was repeated.
     repeating: bool = false,
@@ -46,9 +45,14 @@ pub const Scroller = struct {
         return if (scroller.horizontal) .{ .x = r.y, .y = r.x, .w = r.h, .h = r.w } else r;
     }
 
+    /// The space for the two arrows.
+    fn buttonSpace(scroller: Scroller) i32 {
+        return if (scroller.has_arrows) 2 * (button_size + 1) else 0;
+    }
+
     /// Where the slot of the knob is.
     fn slotStart(scroller: Scroller) i32 {
-        return if (scroller.horizontal) 2 + buttons_h else 2;
+        return if (scroller.horizontal) 2 + scroller.buttonSpace() else 2;
     }
 
     /// Relative to the start of the slot. None if there is nothing to scroll.
@@ -56,7 +60,7 @@ pub const Scroller = struct {
         const r = scroller.turned(place);
         const last = range.last();
         if (last == 0) return null;
-        const slot = r.h - 4 - buttons_h;
+        const slot = r.h - 4 - scroller.buttonSpace();
         const total: i64 = range.total;
         const h: i32 = @max(button_size, @as(i32, @intCast(@divTrunc(2 * @as(i64, slot) * range.shown + total, 2 * total))));
         const y = scroller.position orelse @as(i32, @intCast(@divTrunc(@as(i64, range.first) * (slot - h), last)));
@@ -89,8 +93,8 @@ pub const Scroller = struct {
     }
 
     fn buttonAt(scroller: Scroller, now: Knob, place: i32) ?enum { back, forward } {
-        if (if (scroller.horizontal) place >= 0 else place < now.slot) return null;
-        const first = if (scroller.horizontal) -buttons_h else now.slot;
+        if (!scroller.has_arrows or if (scroller.horizontal) place >= 0 else place < now.slot) return null;
+        const first = if (scroller.horizontal) -scroller.buttonSpace() else now.slot;
         return if (place < first + button_size + 1) .back else .forward;
     }
 
@@ -153,6 +157,7 @@ pub const Scroller = struct {
         const dimple = &pictures.dimple;
         dimple.draw(canvas, place.x + @divTrunc(place.w - dimple.width() - 1, 2), place.y + @divTrunc(place.h - dimple.height() - 1, 2));
         draw.drawRelief(canvas, place, .raised);
+        if (!scroller.has_arrows) return;
         const y = if (scroller.horizontal) across.y else slot.y + now.slot + 1;
         const normal, const pushed = if (scroller.horizontal)
             .{ [2]*const pictures.Picture{ &pictures.left, &pictures.right }, [2]*const pictures.Picture{ &pictures.pushed_left, &pictures.pushed_right } }

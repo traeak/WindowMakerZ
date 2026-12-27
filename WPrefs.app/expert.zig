@@ -80,7 +80,7 @@ pub const Expert = struct {
 
     pub fn create(expert: *Expert, host: *host_zig.Host) error{OutOfMemory}!void {
         const panel = &host.panel;
-        const area = try panel.addArea(.{ .x = 12, .y = 10, .w = 500, .h = 215 }, options.len * row_h + 8);
+        const area = try panel.addArea(.{ .x = 12, .y = 10, .w = 500, .h = 215 }, .{ .length = options.len * row_h + 8 });
         const visible = area.kind.area.viewport(area.place);
         panel.adding_in = area;
         defer panel.adding_in = null;
