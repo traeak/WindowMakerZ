@@ -132,6 +132,10 @@ static int fitText(const char *text, WMFont * font, int width, int wrap)
 		i = next_i;
 	}
 
+	/* always something, or the caller never gets to the end */
+	if (i == 0)
+		i = oneUTF8CharForward(text, word2);
+
 	/* keep words complete if possible */
 	if (!isspace(text[i]) && word1 > 0) {
 		i = word1;
