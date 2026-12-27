@@ -494,6 +494,51 @@ static int isPixmap(WMPropList * prop)
 		return 0;
 }
 
+static Bool isKind(const char *type, int prefix, const char *kind)
+{
+	return strlen(type) > prefix && strcasecmp(&type[prefix], kind) == 0;
+}
+
+/* whether everything is there that is necessary to draw it */
+static Bool isTexture(WMPropList *texture)
+{
+	const char *type;
+	int i, count;
+
+	if (!texture || !WMIsPLArray(texture))
+		return False;
+
+	count = WMGetPropListItemCount(texture);
+	for (i = 0; i < count; i++)
+		if (!WMIsPLString(WMGetFromPLArray(texture, i)))
+			return False;
+	if (count == 0)
+		return False;
+
+	type = WMGetFromPLString(WMGetFromPLArray(texture, 0));
+	if (strcasecmp(type, "solid") == 0)
+		return count >= 2;
+	if (strcasecmp(type, "igradient") == 0)
+		return count >= 7;
+	if (isKind(type, 1, "gradient"))
+		return count >= 3;
+	if (isKind(type, 2, "gradient") && toupper(type[0]) == 'T')
+		return count >= 5;
+	if (isKind(type, 2, "gradient") && toupper(type[0]) == 'M')
+		return count >= 3;
+	if (isKind(type, 1, "pixmap") && strchr("TCFSM", toupper(type[0])))
+		return count >= 3;
+	return False;
+}
+
+static void warnAboutTexture(WMPropList *texture)
+{
+	char *str = WMGetPropListDescription(texture, False);
+
+	wwarning(_("error creating texture %s"), str);
+	wfree(str);
+}
+
 /**********************************************************************/
 
 static void drawResizebarBevel(RImage * img)
@@ -1392,13 +1437,20 @@ static void fillTextureList(WMList * lPtr)
 	int i;
 
 	textureList = WMGetUDObjectForKey(udb, "TextureList");
-	if (!textureList)
+	if (!textureList || !WMIsPLArray(textureList))
 		return;
 
 	for (i = 0; i < WMGetPropListItemCount(textureList); i++) {
 		WMListItem *item;
 
 		texture = WMGetFromPLArray(textureList, i);
+		if (!WMIsPLArray(texture) || WMGetPropListItemCount(texture) < 3
+		    || !WMIsPLString(WMGetFromPLArray(texture, 0))
+		    || !isTexture(WMGetFromPLArray(texture, 1))
+		    || !WMIsPLString(WMGetFromPLArray(texture, 2))) {
+			warnAboutTexture(texture);
+			continue;
+		}
 
 		titem = wmalloc(sizeof(TextureListItem));
 
@@ -2124,8 +2176,9 @@ static void setupTextureFor(WMList *list, const char *key, const char *defValue,
 
 	titem->title = wstrdup(title);
 	titem->prop = GetObjectForKey(key);
-	if (!titem->prop || !WMIsPLArray(titem->prop)) {
-		/* Maybe also give a error message to stderr that the entry is bad? */
+	if (!isTexture(titem->prop)) {
+		if (titem->prop)
+			warnAboutTexture(titem->prop);
 		titem->prop = WMCreatePropListFromDescription(defValue);
 	} else {
 		WMRetainPropList(titem->prop);
