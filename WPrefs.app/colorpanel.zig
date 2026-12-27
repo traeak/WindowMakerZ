@@ -73,7 +73,8 @@ pub fn open(well: *Well) error{OutOfMemory}!void {
         }
     }
     const panel = shared.?;
-    panel.connected = well;
+    if (well == panel.own) return;
+    panel.connect(well);
     panel.setColor(well.color);
     if (panel.mode != .wheel) panel.setMode(.wheel);
     panel.host.update();
@@ -167,9 +168,10 @@ const sliders_y = 80 + 34;
 const ColorPanel = struct {
     window: *c.WMWindow,
     host: host_zig.Host,
-    /// The one that has opened the panel at last.
-    connected: *Well,
-    /// Shows the color.
+    /// The one that has opened the panel at last, which gets the color. There is always one while the
+    /// panel is visible.
+    connected: ?*Well = null,
+    /// Shows the color. Another one can be dropped there.
     own: *Well,
     chosen: Chosen = .{},
     mode: Mode = .wheel,
@@ -229,7 +231,6 @@ const ColorPanel = struct {
         panel.* = .{
             .window = window,
             .host = undefined,
-            .connected = undefined,
             .own = undefined,
             .magnify = undefined,
             .mode_buttons = undefined,
@@ -265,6 +266,7 @@ const ColorPanel = struct {
 
     fn destroy(panel: *ColorPanel) void {
         shared = null;
+        panel.connect(null);
         panel.host.deinit();
         for (panel.slider_images) |image| if (image) |one| one.release();
         panel.palette.deinit();
@@ -325,6 +327,7 @@ const ColorPanel = struct {
         defer if (file) |image| c.RReleaseImage(image);
 
         panel.own = try host.addWell(.{ .x = 56, .y = 4, .w = 134, .h = 36 }, false);
+        panel.own.onChange(panel, onDrop);
         panel.magnify = try own.addButton(.{ .x = 6, .y = 4, .w = 46, .h = 36 }, .{
             .kind = .@"switch",
             .text = "",
@@ -480,6 +483,21 @@ const ColorPanel = struct {
 
     // The color
 
+    fn connect(panel: *ColorPanel, new: ?*Well) void {
+        if (panel.connected == new) return;
+        if (panel.connected) |old| {
+            old.setActive(false);
+            old.host.update();
+        }
+        if (new) |well| well.setActive(true);
+        panel.connected = new;
+    }
+
+    fn onDrop(panel: *ColorPanel) void {
+        panel.setColor(panel.own.color);
+        panel.send();
+    }
+
     /// For what does not come from the panel itself.
     fn setColor(panel: *ColorPanel, color: render.Color) void {
         panel.own.setColor(color);
@@ -492,15 +510,11 @@ const ColorPanel = struct {
     fn useChosen(panel: *ColorPanel, mode: Mode) void {
         panel.last_changed = mode;
         panel.own.setColor(panel.chosen.rgb);
-        if (panel.dragging) return;
-        panel.send();
-        for (host_zig.hosts.items) |host| for (host.wells.items) |well| {
-            if (well.is_active and well != panel.connected) well.receive(panel.own.color);
-        };
+        if (!panel.dragging) panel.send();
     }
 
     fn send(panel: *ColorPanel) void {
-        panel.connected.receive(panel.own.color);
+        if (panel.connected) |well| well.receive(panel.own.color);
     }
 
     fn chooseRgb(panel: *ColorPanel, mode: Mode, rgb: render.Color) void {
@@ -569,9 +583,10 @@ const ColorPanel = struct {
         return @ptrCast(@alignCast(context));
     }
 
-    /// Only the well that has opened the panel gets the color now.
+    /// The well gets the color only now.
     fn finishDrag(context: *anyopaque, _: *ui.Widget, _: ui.Event.Point) void {
         const panel = of(context);
+        if (!panel.dragging) return;
         panel.dragging = false;
         panel.send();
     }

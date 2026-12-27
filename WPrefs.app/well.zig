@@ -43,6 +43,11 @@ pub const Well = struct {
         well.widget.paint();
     }
 
+    pub fn setActive(well: *Well, active: bool) void {
+        well.is_active = active;
+        well.widget.paint();
+    }
+
     /// The function is called when the user has chosen another color.
     pub fn onChange(well: *Well, context: anytype, comptime function: fn (@TypeOf(context)) void) void {
         well.action = .init(context, function);
@@ -77,11 +82,9 @@ pub const Well = struct {
         canvas.fill(.{ .x = r.x + 2, .y = r.y + 2, .w = r.w - 4, .h = r.h - 4 }, well.color);
     }
 
-    fn press(context: *anyopaque, widget: *ui.Widget, point: ui.Event.Point) void {
+    fn press(context: *anyopaque, _: *ui.Widget, point: ui.Event.Point) void {
         const well = of(context);
         well.pressed = .{ point.x, point.y };
-        well.is_active = !well.is_active;
-        widget.paint();
         colorpanel.open(well) catch common.oom();
     }
 
