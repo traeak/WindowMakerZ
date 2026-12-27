@@ -560,9 +560,6 @@ void Initialize(WMScreen * scr)
 
 	InitMenu(WPrefs.banner);
 
-#ifdef not_yet_fully_implemented
-	InitKeyboardSettings(WPrefs.banner);
-#endif
 	InitKeyboardShortcuts(WPrefs.banner);
 	InitHotCornerShortcuts(WPrefs.banner);
 	InitMouseSettings(WPrefs.banner);
@@ -571,9 +568,6 @@ void Initialize(WMScreen * scr)
 
 	InitFontSimple(WPrefs.banner);
 
-#ifdef not_yet_fully_implemented
-	InitThemes(WPrefs.banner);
-#endif
 	InitExpert(WPrefs.banner);
 
 	WMRealizeWidget(WPrefs.scrollV);
