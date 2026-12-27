@@ -582,7 +582,6 @@ const wprefs_sources = [_][]const u8{
     "WPrefs.c",
     "Appearance.c",
     "Menu.c",
-    "TexturePanel.c",
     "editmenu.c",
     "xmodifier.c",
 };

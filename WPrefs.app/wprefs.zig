@@ -15,6 +15,7 @@ comptime {
     _ = @import("mousesettings.zig");
     _ = @import("paths.zig");
     _ = @import("preferences.zig");
+    _ = @import("texturepanel.zig");
     _ = @import("windowhandling.zig");
     _ = @import("workspace.zig");
 }

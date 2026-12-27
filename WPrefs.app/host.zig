@@ -17,10 +17,11 @@ var current: ?*Host = null;
 /// All that have been visible.
 var hosts: std.ArrayList(*Host) = .empty;
 /// Whether the window of WPrefs gets the keys.
-var has_keys = false;
+var main_has_keys = false;
 
 /// Makes a section out of its contents, which have to have these declarations:
-/// `title`, `description`, `icon`, `create`, `load` and `store`.
+/// `title`, `description`, `icon`, `create`, `load` and `store`. If there is a `close`, it is called
+/// before WPrefs ends.
 pub fn Section(comptime Contents: type) type {
     return struct {
         /// What the shell sees.
@@ -40,6 +41,7 @@ pub fn Section(comptime Contents: type) type {
             section.record.callbacks.updateDomain = store;
             section.record.callbacks.showPanel = show;
             section.record.callbacks.hidePanel = hide;
+            if (@hasDecl(Contents, "close")) section.record.callbacks.prepareForClose = close;
             const panel: *c.Panel = @ptrCast(&section.record);
             c.AddSection(panel, Contents.icon);
             return panel;
@@ -52,7 +54,7 @@ pub fn Section(comptime Contents: type) type {
 
         fn create(panel: ?*c.Panel) callconv(.c) void {
             const section = of(panel);
-            section.host.init(section.parent) catch common.oom();
+            section.host.init(section.parent, 2) catch common.oom();
             section.record.box = section.host.box;
             section.contents.create(&section.host) catch common.oom();
             section.contents.load() catch common.oom();
@@ -63,10 +65,14 @@ pub fn Section(comptime Contents: type) type {
             of(panel).contents.store();
         }
 
+        fn close(panel: ?*c.Panel) callconv(.c) void {
+            of(panel).contents.close();
+        }
+
         fn show(panel: ?*c.Panel) callconv(.c) void {
             const host = &of(panel).host;
             current = host;
-            host.handleFocus(has_keys);
+            host.handleFocus(main_has_keys);
         }
 
         /// The next one is visible already.
@@ -88,6 +94,12 @@ pub const Host = struct {
     box: *c.WMBox,
     panel: ui.Panel,
     font: *render.Font,
+    /// Null in the window of WPrefs.
+    own_window: ?*c.WMWindow = null,
+    has_keys: bool = false,
+    wells: std.ArrayList(*Well) = .empty,
+    /// The page to which the visible ones belong.
+    page: ?usize = null,
     /// Inside of the box.
     window: c.Window = c.None,
     /// What it shows. The server repaints it.
@@ -108,10 +120,16 @@ pub const Host = struct {
 
     const events = c.ButtonPressMask | c.ButtonReleaseMask | c.PointerMotionMask | c.LeaveWindowMask;
 
-    fn init(host: *Host, parent: ?*anyopaque) error{OutOfMemory}!void {
+    /// The window has to have its size already. After all widgets are there, `finish` has to be called.
+    pub fn initWindow(host: *Host, window: *c.WMWindow) error{OutOfMemory}!void {
+        try host.init(window, 0);
+        host.own_window = window;
+    }
+
+    fn init(host: *Host, parent: ?*anyopaque, margin: c_int) error{OutOfMemory}!void {
         const screen = c.WMWidgetScreen(parent).?;
         const box = c.WMCreateBox(parent) orelse return error.OutOfMemory;
-        c.WMSetViewExpandsToParent(viewOf(box), 2, 2, 2, 2);
+        c.WMSetViewExpandsToParent(viewOf(box), margin, margin, margin, margin);
         host.* = .{
             .screen = screen,
             .context = c.WMScreenRContext(screen),
@@ -122,6 +140,7 @@ pub const Host = struct {
         };
         try host.panel.init(@intCast(c.WMWidgetWidth(box)), @intCast(c.WMWidgetHeight(box)));
         host.panel.lists_take_keys = true;
+        host.panel.pages_take_keys = false;
         host.panel.host = .{
             .context = @ptrCast(host),
             .ownSelection = ownSelection,
@@ -134,7 +153,7 @@ pub const Host = struct {
     }
 
     /// After all widgets are there.
-    fn finish(host: *Host) void {
+    pub fn finish(host: *Host) void {
         // No field has the keys before a click
         host.panel.focus = null;
         c.WMRealizeWidget(host.box);
@@ -143,11 +162,39 @@ pub const Host = struct {
         host.pixmap = host.upload(image);
         _ = host.panel.takeDamage();
         _ = c.XSetWindowBackgroundPixmap(host.display, host.window, host.pixmap);
+        // The wells are beside it
+        _ = c.XLowerWindow(host.display, host.window);
         _ = c.XMapWindow(host.display, host.window);
+        host.showWells();
         hosts.append(gpa, host) catch common.oom();
     }
 
+    fn topLevel(host: *const Host) c.Window {
+        return c.WMWidgetXID(host.own_window orelse c.GetWindow());
+    }
+
     // For the contents
+
+    /// A color that the user can change, on the pages where new widgets go.
+    pub fn addWell(host: *Host, place: Rect) error{OutOfMemory}!*Well {
+        const well = try gpa.create(Well);
+        const widget = c.WMCreateColorWell(host.box) orelse return error.OutOfMemory;
+        well.* = .{ .host = host, .widget = widget, .pages = host.panel.adding_to };
+        c.WMResizeWidget(widget, @intCast(place.w), @intCast(place.h));
+        c.WMMoveWidget(widget, place.x, place.y);
+        try host.wells.append(gpa, well);
+        return well;
+    }
+
+    fn showWells(host: *Host) void {
+        const page = host.panel.page;
+        if (host.page == page) return;
+        host.page = page;
+        for (host.wells.items) |well| {
+            const pages = well.pages orelse ui.onPage(page);
+            if (pages.isSet(page)) c.WMMapWidget(well.widget) else c.WMUnmapWidget(well.widget);
+        }
+    }
 
     /// A frame. The result gives the places of what is inside.
     pub fn addFrame(host: *Host, place: Rect, title: [*:0]const u8) error{OutOfMemory}!Group {
@@ -168,7 +215,7 @@ pub const Host = struct {
     }
 
     /// The pictures look as in the sections of WINGs, where a pixel is visible or not.
-    fn removeShades(image: *render.Image) void {
+    pub fn removeShades(image: *render.Image) void {
         if (image.format != .rgba) return;
         for (0..image.h()) |y| {
             const pixels: [][4]u8 = @ptrCast(image.row(y));
@@ -266,6 +313,7 @@ pub const Host = struct {
 
     /// Shows what has changed. Only necessary outside of an event of the section.
     pub fn update(host: *Host) void {
+        if (host.window != c.None) host.showWells();
         const part = host.panel.takeDamage() orelse return;
         const image = host.panel.image;
         const r = part.intersect(.{ .x = 0, .y = 0, .w = image.width, .h = image.height });
@@ -311,7 +359,7 @@ pub const Host = struct {
         host.panel.handle(event) catch common.oom();
         host.update();
         host.setTick(host.panel.delay());
-        if (has_keys and host.blink_timer == null) host.startBlinking();
+        if (host.has_keys and host.blink_timer == null) host.startBlinking();
     }
 
     fn setTick(host: *Host, delay: ?c_int) void {
@@ -363,7 +411,7 @@ pub const Host = struct {
     }
 
     fn handleKey(host: *Host, event: *c.XKeyEvent) void {
-        if (host.input == null) host.input = .init(host.display, c.WMWidgetXID(c.GetWindow()));
+        if (host.input == null) host.input = .init(host.display, host.topLevel());
         var buffer: [64]u8 = undefined;
         const key = host.input.?.lookup(event, &buffer);
         defer inputmethod.Context.free(key.text, &buffer);
@@ -373,6 +421,7 @@ pub const Host = struct {
     }
 
     fn handleFocus(host: *Host, focus: bool) void {
+        host.has_keys = focus;
         if (host.input) |input| input.setFocus(focus);
         if (!focus) host.stopBlinking();
         host.handle(.{ .focus = focus });
@@ -486,6 +535,43 @@ pub const Host = struct {
     }
 };
 
+/// The only widget of WINGs in a section: colors can be dragged from one to another, also those of the
+/// color panel.
+pub const Well = struct {
+    host: *Host,
+    widget: *c.WMColorWell,
+    pages: ?ui.Pages,
+    action: ?Action = null,
+
+    const Action = struct { context: *anyopaque, call: *const fn (context: *anyopaque) void };
+
+    /// Valid until it changes.
+    pub fn color(well: *const Well) *c.WMColor {
+        return c.WMGetColorWellColor(well.widget).?;
+    }
+
+    pub fn setColor(well: *Well, new: *c.WMColor) void {
+        c.WMSetColorWellColor(well.widget, new);
+    }
+
+    /// The function is called when the user has chosen another color.
+    pub fn onChange(well: *Well, context: anytype, comptime function: fn (@TypeOf(context)) void) void {
+        well.action = .{ .context = @ptrCast(context), .call = struct {
+            fn call(data: *anyopaque) void {
+                function(@ptrCast(@alignCast(data)));
+            }
+        }.call };
+        c.WMAddNotificationObserver(notice, well, c.WMColorWellDidChangeNotification, well.widget);
+    }
+
+    fn notice(data: ?*anyopaque, _: ?*c.WMNotification) callconv(.c) void {
+        const well: *Well = @ptrCast(@alignCast(data));
+        const action = well.action.?;
+        action.call(action.context);
+        well.host.update();
+    }
+};
+
 /// What is inside of a frame.
 pub const Group = struct {
     host: *Host,
@@ -567,18 +653,17 @@ pub export fn HandleSectionEvent(event: *c.XEvent) c.Bool {
         c.ButtonPress, c.ButtonRelease => selection.last_time = event.xbutton.time,
         c.KeyPress => {
             selection.last_time = event.xkey.time;
-            const host = current orelse return c.False;
-            if (!isInside(host.display, event.xkey.window)) return c.False;
+            const host = hostInside(event.xkey.display.?, event.xkey.window) orelse return c.False;
             if (c.XFilterEvent(event, c.None) == 0) host.handleKey(&event.xkey);
             return c.True;
         },
         c.FocusIn, c.FocusOut => {
             const change = event.xfocus;
-            if (change.window != c.WMWidgetXID(c.GetWindow())) return c.False;
             // The keys may move between the windows inside
             if (change.detail == c.NotifyInferior or change.detail == c.NotifyPointer) return c.False;
-            has_keys = event.type == c.FocusIn;
-            if (current) |host| host.handleFocus(has_keys);
+            const focus = event.type == c.FocusIn;
+            if (change.window == c.WMWidgetXID(c.GetWindow())) main_has_keys = focus;
+            if (hostOf(change.window)) |host| host.handleFocus(focus);
             return c.False;
         },
         else => {},
@@ -603,8 +688,16 @@ pub export fn HandleSectionEvent(event: *c.XEvent) c.Bool {
     return c.True;
 }
 
+/// The visible one of a window on the screen.
+fn hostOf(window: c.Window) ?*Host {
+    if (window == c.WMWidgetXID(c.GetWindow())) return current;
+    return for (hosts.items) |host| {
+        if (host.own_window != null and host.topLevel() == window) break host;
+    } else null;
+}
+
 /// Text fields of WINGs take the keys to their own windows.
-fn isInside(display: *c.Display, window: c.Window) bool {
-    const view = c.W_GetViewForXWindow(display, window) orelse return false;
-    return c.WMViewXID(c.W_TopLevelOfView(view)) == c.WMWidgetXID(c.GetWindow());
+fn hostInside(display: *c.Display, window: c.Window) ?*Host {
+    const view = c.W_GetViewForXWindow(display, window) orelse return null;
+    return hostOf(c.WMViewXID(c.W_TopLevelOfView(view)));
 }
