@@ -133,7 +133,7 @@ int main(int argc, char **argv)
 				i++;
 				if (i >= argc) {
 					wwarning(_("too few arguments for %s"), argv[i - 1]);
-					exit(0);
+					exit(1);
 				}
 				display_name = argv[i];
 			} else {
@@ -146,12 +146,12 @@ int main(int argc, char **argv)
 	dpy = XOpenDisplay(display_name);
 	if (!dpy) {
 		wfatal(_("could not open display %s"), XDisplayName(display_name));
-		exit(0);
+		exit(1);
 	}
 	scr = WMCreateScreen(dpy, DefaultScreen(dpy));
 	if (!scr) {
 		wfatal(_("could not initialize application"));
-		exit(0);
+		exit(1);
 	}
 
 	WMPLSetCaseSensitive(False);
