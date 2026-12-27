@@ -899,26 +899,33 @@ static void freeItemData(ItemData * data)
 #undef CFREE
 }
 
+/* NULL if there is none, or if it is no text */
+static char *textAt(WMPropList * array, int index)
+{
+	WMPropList *p = WMGetFromPLArray(array, index);
+
+	return p ? WMGetFromPLString(p) : NULL;
+}
+
+/* Returns NULL if the item is not valid */
 static ItemData *parseCommand(WMPropList * item)
 {
 	ItemData *data = wmalloc(sizeof(ItemData));
-	WMPropList *p;
 	char *command = NULL;
 	char *parameter = NULL;
 	char *shortcut = NULL;
 	int i = 1;
 
-	p = WMGetFromPLArray(item, i++);
-	command = WMGetFromPLString(p);
-	if (strcmp(command, "SHORTCUT") == 0) {
-		p = WMGetFromPLArray(item, i++);
-		shortcut = WMGetFromPLString(p);
-		p = WMGetFromPLArray(item, i++);
-		command = WMGetFromPLString(p);
+	command = textAt(item, i++);
+	if (command && strcmp(command, "SHORTCUT") == 0) {
+		shortcut = textAt(item, i++);
+		command = textAt(item, i++);
 	}
-	p = WMGetFromPLArray(item, i++);
-	if (p)
-		parameter = WMGetFromPLString(p);
+	if (command == NULL) {
+		wfree(data);
+		return NULL;
+	}
+	parameter = textAt(item, i++);
 
 	if (strcmp(command, "EXEC") == 0 || strcmp(command, "SHEXEC") == 0) {
 
@@ -1003,18 +1010,26 @@ static ItemData *parseCommand(WMPropList * item)
 		char *p;
 
 		p = parameter;
+
+		if (p == NULL) {
+			wfree(data);
+			return NULL;
+		}
+
 		while (isspace(*p) && *p)
 			p++;
-		if (*p == '|') {
-			if (*(p + 1) == '|') {
-				p++;
-				data->param.pipe.cached = 0;
-			} else {
-				data->param.pipe.cached = 1;
-			}
-			data->type = PLPipeInfo;
-			data->param.pipe.command = wtrimspace(p + 1);
+		if (*p != '|') {
+			wfree(data);
+			return NULL;
 		}
+		if (*(p + 1) == '|') {
+			p++;
+			data->param.pipe.cached = 0;
+		} else {
+			data->param.pipe.cached = 1;
+		}
+		data->type = PLPipeInfo;
+		data->param.pipe.command = wtrimspace(p + 1);
 	} else if (strcmp(command, "WORKSPACE_MENU") == 0) {
 		data->type = WSMenuInfo;
 	} else if (strcmp(command, "WINDOWS_MENU") == 0) {
@@ -1420,25 +1435,23 @@ static WEditMenu *buildSubmenu(_Panel * panel, WMPropList * pl)
 	WEditMenu *menu;
 	WEditMenuItem *item;
 	char *title;
-	WMPropList *tp, *bp;
+	WMPropList *bp;
 	int i;
 
-	tp = WMGetFromPLArray(pl, 0);
-	title = WMGetFromPLString(tp);
+	title = textAt(pl, 0);
 
-	menu = WCreateEditMenu(scr, title);
+	menu = WCreateEditMenu(scr, title ? title : "");
 
 	for (i = 1; i < WMGetPropListItemCount(pl); i++) {
 		WMPropList *pi;
 
 		pi = WMGetFromPLArray(pl, i);
 
-		tp = WMGetFromPLArray(pi, 0);
 		bp = WMGetFromPLArray(pi, 1);
 
-		title = WMGetFromPLString(tp);
+		title = textAt(pi, 0);
 
-		if (!bp || WMIsPLArray(bp)) {	/* it's a submenu */
+		if (title && (!bp || WMIsPLArray(bp))) {	/* it's a submenu */
 			WEditMenu *submenu;
 
 			submenu = buildSubmenu(panel, pi);
@@ -1449,7 +1462,7 @@ static WEditMenu *buildSubmenu(_Panel * panel, WMPropList * pl)
 		} else {
 			ItemData *data;
 
-			data = parseCommand(pi);
+			data = title ? parseCommand(pi) : NULL;
 
 			if (data != NULL) {
 				item = WAddMenuItemWithTitle(menu, title);
@@ -1458,10 +1471,10 @@ static WEditMenu *buildSubmenu(_Panel * panel, WMPropList * pl)
 				WSetEditMenuItemData(item, data, (WMCallback *) freeItemData);
 			} else {
 				char buf[256];
+				char *command = textAt(pi, 1);
 
 				snprintf(buf, sizeof(buf), _("Invalid menu command \"%s\" with label \"%s\" cleared"),
-					WMGetFromPLString(WMGetFromPLArray(pi, 1)),
-					WMGetFromPLString(WMGetFromPLArray(pi, 0)));
+					command ? command : "", title ? title : "");
 				WMRunAlertPanel(scr, GetWindow(), _("Warning"), buf, _("OK"), NULL, NULL);
 			}
 
