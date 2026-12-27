@@ -342,6 +342,23 @@ static void build_key_combo(unsigned int xkstate, const char *keyname,
 }
 
 /*
+ * The symbol of the key that was pressed, or NoSymbol if there is no name for it.
+ * Num Lock only matters for the numeric keypad.
+ */
+static KeySym pressed_key(Display *dpy, XKeyEvent *event, unsigned int numlock_mask)
+{
+	KeySym ksym = W_KeycodeToKeysym(dpy, event->keycode, 0);
+
+	if (event->state & numlock_mask) {
+		KeySym shifted = W_KeycodeToKeysym(dpy, event->keycode, 1);
+
+		if (IsKeypadKey(shifted))
+			ksym = shifted;
+	}
+	return XKeysymToString(ksym) ? ksym : NoSymbol;
+}
+
+/*
  * Interactively capture a key shortcut or keychain,
  * function waits KeychainTimeoutDelay or 300 ms after
  * each key press for another key in the chain,
@@ -373,10 +390,9 @@ char *capture_shortcut(Display *dpy, Bool *capturing, Bool convert_case)
 		if (ev.type == KeyPress && ev.xkey.keycode != 0) {
 			numlock_mask = NumLockMask(dpy);
 
-			/* conditional mask check to get numeric keypad keys */
-			ksym = W_KeycodeToKeysym(dpy, ev.xkey.keycode, ev.xkey.state & numlock_mask?1:0);
+			ksym = pressed_key(dpy, &ev.xkey, numlock_mask);
 
-			if (!IsModifierKey(ksym)) {
+			if (ksym != NoSymbol && !IsModifierKey(ksym)) {
 				if (convert_case) {
 					XConvertCase(ksym, &lksym, &uksym);
 					key = XKeysymToString(uksym);
@@ -415,10 +431,9 @@ char *capture_shortcut(Display *dpy, Bool *capturing, Bool convert_case)
 		WMNextEvent(dpy, &ev);
 		if (ev.type == KeyPress && ev.xkey.keycode != 0) {
 			numlock_mask = NumLockMask(dpy);
-			ksym = W_KeycodeToKeysym(dpy, ev.xkey.keycode,
-			                         ev.xkey.state & numlock_mask ? 1 : 0);
+			ksym = pressed_key(dpy, &ev.xkey, numlock_mask);
 
-			if (!IsModifierKey(ksym)) {
+			if (ksym != NoSymbol && !IsModifierKey(ksym)) {
 				if (convert_case) {
 					XConvertCase(ksym, &lksym, &uksym);
 					key = XKeysymToString(uksym);
