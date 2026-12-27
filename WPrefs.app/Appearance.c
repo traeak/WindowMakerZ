@@ -1086,31 +1086,34 @@ static void deleteTexture(WMWidget * w, void *data)
 	_Panel *panel = (_Panel *) data;
 	WMListItem *item;
 	TextureListItem *titem;
-	int row;
-	int section;
+	int row, section;
+	int changed = 0;
 
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) w;
 
-	section = WMGetPopUpButtonSelectedItem(panel->secP);
-	if (section < 0)
+	titem = selectedTexture(panel);
+	if (!titem || titem->current)
 		return;
 	row = WMGetListSelectedItemRow(panel->texLs);
-	item = WMGetListItem(panel->texLs, row);
-	titem = (TextureListItem *) item->clientData;
 
-	if (titem->selectedFor & (1 << section)) {
-		TextureListItem *titem2;
-
-		panel->textureIndex[section] = section;
-		item = WMGetListItem(panel->texLs, section);
-		titem2 = (TextureListItem *) item->clientData;
-		titem2->selectedFor |= 1 << section;
+	/* what uses it gets back the texture that it had at first */
+	for (section = 0; section < wlengthof(textureOptions); section++) {
+		if (panel->textureIndex[section] == row) {
+			panel->textureIndex[section] = section;
+			item = WMGetListItem(panel->texLs, section);
+			((TextureListItem *) item->clientData)->selectedFor |= 1 << section;
+			changed |= 1 << section;
+		} else if (panel->textureIndex[section] > row) {
+			panel->textureIndex[section]--;
+		}
 	}
 
 	wfree(titem->title);
 	wfree(titem->texture);
 	WMReleasePropList(titem->prop);
+	if (titem->preview)
+		XFreePixmap(WMScreenDisplay(WMWidgetScreen(panel->texLs)), titem->preview);
 	if (titem->path) {
 		if (remove(titem->path) < 0 && errno != ENOENT) {
 			werror(_("could not remove file %s"), titem->path);
@@ -1121,7 +1124,19 @@ static void deleteTexture(WMWidget * w, void *data)
 	wfree(titem);
 
 	WMRemoveListItem(panel->texLs, row);
-	WMSetButtonEnabled(panel->delB, False);
+	if (row == WMGetListNumberOfRows(panel->texLs))
+		row--;
+	WMSelectListItem(panel->texLs, row);
+	updateButtons(panel);
+	WMRedisplayWidget(panel->texLs);
+
+	if (changed & (1 << PBACKGROUND)) {
+		updatePreviewBox(panel, EVERYTHING);
+		section = panel->oldsection;
+		WMDrawPixmap(panel->hand, panel->preview, textureOptions[section].hand.x, textureOptions[section].hand.y);
+	} else if (changed) {
+		updatePreviewBox(panel, changed);
+	}
 }
 
 static void extractTexture(WMWidget * w, void *data)
