@@ -193,6 +193,8 @@ typedef struct _Panel {
 	WMFont *boldFont;
 
 	TexturePanel *texturePanel;
+	/* what is in it, unless it is a new one */
+	struct TextureListItem *edited;
 
 	WMPixmap *onLed;
 	WMPixmap *offLed;
@@ -214,7 +216,7 @@ typedef struct _Panel {
 	char *fprefix;
 } _Panel;
 
-typedef struct {
+typedef struct TextureListItem {
 	char *title;
 	char *texture;
 	WMPropList *prop;
@@ -995,14 +997,11 @@ static void okNewTexture(void *data)
 static void okEditTexture(void *data)
 {
 	_Panel *panel = (_Panel *) data;
-	WMListItem *item;
 	char *name;
 	char *str;
 	WMPropList *prop;
-	TextureListItem *titem;
-
-	item = WMGetListItem(panel->texLs, WMGetListSelectedItemRow(panel->texLs));
-	titem = (TextureListItem *) item->clientData;
+	/* another one may be selected by now */
+	TextureListItem *titem = panel->edited;
 
 	HideTexturePanel(panel->texturePanel);
 
@@ -1044,14 +1043,15 @@ static void okEditTexture(void *data)
 static void editTexture(WMWidget * w, void *data)
 {
 	_Panel *panel = (_Panel *) data;
-	WMListItem *item;
 	TextureListItem *titem;
 
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) w;
 
-	item = WMGetListItem(panel->texLs, WMGetListSelectedItemRow(panel->texLs));
-	titem = (TextureListItem *) item->clientData;
+	titem = selectedTexture(panel);
+	if (!titem)
+		return;
+	panel->edited = titem;
 
 	SetTexturePanelPixmapPath(panel->texturePanel, GetObjectForKey("PixmapPath"));
 
@@ -1069,6 +1069,8 @@ static void newTexture(WMWidget * w, void *data)
 
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) w;
+
+	panel->edited = NULL;
 
 	SetTexturePanelPixmapPath(panel->texturePanel, GetObjectForKey("PixmapPath"));
 
@@ -1096,6 +1098,11 @@ static void deleteTexture(WMWidget * w, void *data)
 	if (!titem || titem->current)
 		return;
 	row = WMGetListSelectedItemRow(panel->texLs);
+
+	if (titem == panel->edited) {
+		HideTexturePanel(panel->texturePanel);
+		panel->edited = NULL;
+	}
 
 	/* what uses it gets back the texture that it had at first */
 	for (section = 0; section < wlengthof(textureOptions); section++) {
