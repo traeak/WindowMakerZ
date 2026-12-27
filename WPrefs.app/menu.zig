@@ -426,7 +426,10 @@ const MenuSection = struct {
         const menu = section.menu orelse return;
         const contents = write(menu) catch common.oom();
         defer c.WMReleasePropList(contents);
-        _ = c.WMWritePropListToNamedFile(contents, section.path);
+        if (c.WMWritePropListToNamedFile(contents, section.path) != 0) return;
+        const message = std.mem.concatWithSentinel(gpa, u8, &.{ tr("Could not save the settings in this file:\n"), section.path }, 0) catch common.oom();
+        defer gpa.free(message);
+        _ = section.ask(tr("Error"), message, tr("OK"), null);
     }
 
     fn write(menu: *const Menu) error{OutOfMemory}!*PropList {
