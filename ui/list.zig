@@ -83,11 +83,15 @@ pub const List = struct {
     /// The other visible rows stay near their places. None is chosen if it was this one.
     pub fn remove(list: *List, r: Rect, row: usize) void {
         gpa.free(list.rows.orderedRemove(row));
-        const n = list.fitting(r);
-        const has_part = n * @as(usize, @intCast(list.row_h)) < r.h - 4;
-        list.setTop(r, if (row <= list.top + n + @intFromBool(has_part)) list.top -| 1 else list.top);
+        const n = list.fitting(r) + list.partial(r);
+        list.setTop(r, if (row <= list.top + n) list.top -| 1 else list.top);
         const selected = list.selected orelse return;
         list.selected = if (selected == row) null else if (selected > row) selected - 1 else selected;
+    }
+
+    /// 1 if there is space for a part of another row.
+    fn partial(list: *const List, r: Rect) usize {
+        return @intFromBool(list.fitting(r) * @as(usize, @intCast(list.row_h)) < r.h - 4);
     }
 
     pub fn scrollToEnd(list: *List, r: Rect) void {
@@ -161,21 +165,13 @@ pub const List = struct {
         return if (row < list.rows.items.len) row else null;
     }
 
-    pub fn press(list: *List, r: Rect, x: i32, y: i32) void {
+    /// The second button does something else in the scroller.
+    pub fn press(list: *List, r: Rect, x: i32, y: i32, other_button: bool) void {
         if (x > r.x + scroller_w) {
             list.held = .rows;
             if (list.rowAt(r, y)) |row| list.selected = row;
             return;
         }
-        list.pressScroller(r, y, false);
-    }
-
-    /// With the second button, which does nothing in the rows.
-    pub fn pressOther(list: *List, r: Rect, x: i32, y: i32) void {
-        if (x <= r.x + scroller_w) list.pressScroller(r, y, true);
-    }
-
-    fn pressScroller(list: *List, r: Rect, y: i32, other_button: bool) void {
         list.held = .scroller;
         if (list.scroller.press(bar(r), list.range(r), y, other_button)) |step| list.take(r, step);
     }
@@ -224,8 +220,9 @@ pub const List = struct {
             .scroller => if (list.scroller.tick()) |step| list.take(r, step),
             .above => if (list.top > 0) list.select(r, list.top - 1),
             .below => {
-                const next = list.top + list.fitting(r);
-                if (next < list.rows.items.len) list.select(r, next);
+                const next = list.top + list.fitting(r) + list.partial(r);
+                if (next < list.rows.items.len) list.selected = next;
+                list.setTop(r, list.top + 1);
             },
         }
     }
@@ -302,7 +299,7 @@ test List {
     const r: Rect = .{ .x = 5, .y = 5, .w = 100, .h = 104 };
 
     // Nothing to do if it is empty
-    list.press(r, 60, 20);
+    list.press(r, 60, 20, false);
     try testing.expect(!list.release());
     try testing.expect(!list.key(r, .{ .symbol = .down }));
     list.wheel(r, false, .page);
@@ -316,14 +313,14 @@ test List {
     try testing.expectEqualStrings("row00", list.rows.items[0]);
 
     // A row, also when the mouse moves
-    list.press(r, 60, 5 + 2 + 15);
+    list.press(r, 60, 5 + 2 + 15, false);
     try testing.expectEqual(1, list.selected);
     list.drag(r, 60, 5 + 2 + 35);
     try testing.expect(list.release());
     try testing.expectEqual(3, list.selected);
 
     // It scrolls while the mouse is below it, until the end
-    list.press(r, 60, 50);
+    list.press(r, 60, 50, false);
     list.drag(r, 60, 200);
     try testing.expectEqual(100, list.delay());
     for (0..40) |_| list.tick(r);
@@ -335,7 +332,7 @@ test List {
     // The knob is at the end then, and can be moved to the start
     const knob_place = list.scroller.knob(List.bar(r), list.range(r)).?;
     try testing.expectEqual(knob_place.slot, knob_place.y + knob_place.h);
-    list.press(r, 10, 5 + 3 + knob_place.y + 1);
+    list.press(r, 10, 5 + 3 + knob_place.y + 1, false);
     list.drag(r, 10, -100);
     try testing.expectEqual(0, list.top);
     list.drag(r, 10, 1000);
@@ -343,7 +340,7 @@ test List {
     try testing.expect(!list.release());
 
     // The arrows
-    list.press(r, 10, 5 + 104 - 30);
+    list.press(r, 10, 5 + 104 - 30, false);
     try testing.expectEqual(19, list.top);
     try testing.expectEqual(200, list.delay());
     list.tick(r);
@@ -391,6 +388,14 @@ test "other rows" {
     list.setTop(r, 0);
     list.remove(r, 5);
     try testing.expectEqual(0, list.top);
+
+    // The part of a row counts when the mouse is below
+    list.press(r, 50, 5, false);
+    list.drag(r, 50, 100);
+    list.tick(r);
+    try testing.expectEqual(4, list.selected);
+    try testing.expectEqual(1, list.top);
+    _ = list.release();
     while (list.rows.items.len > 0) list.remove(r, 0);
     try testing.expectEqual(0, list.top);
 }

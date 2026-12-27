@@ -148,6 +148,11 @@ pub const Field = struct {
         return @max(1, @divTrunc(r.h - field.font.height, 2));
     }
 
+    /// Above the text. The middle of one that is too high is visible.
+    fn top(field: *const Field, r: Rect) i32 {
+        return if (field.font.height > r.h) @divTrunc(r.h - field.font.height, 2) else field.margin(r);
+    }
+
     /// Makes the cursor visible, and as much of the text as possible.
     fn scroll(field: *Field, r: Rect) void {
         const space = r.w - 2 * field.margin(r);
@@ -208,7 +213,7 @@ pub const Field = struct {
         const font = field.font;
         const text = field.text.items;
         const x = r.x + field.margin(r) + 1;
-        const y = r.y + field.margin(r);
+        const y = r.y + field.top(r);
         if (field.cursor != field.anchor) {
             const from = @max(field.first, @min(field.cursor, field.anchor));
             const to = @max(field.first, @max(field.cursor, field.anchor));
@@ -218,7 +223,7 @@ pub const Field = struct {
         canvas.text(font, x, y, text[field.first..], if (field.editable) colors.black else colors.dark_gray);
         if (field.focused and field.editable and field.cursor_on) {
             const cursor_x = x + font.width(text[field.first..field.cursor]);
-            canvas.line(cursor_x, y, cursor_x, r.y + r.h - field.margin(r) - 1, colors.black);
+            canvas.line(cursor_x, y, cursor_x, r.y + r.h - field.top(r) - 1, colors.black);
         }
 
         const right = r.x + r.w - 1;

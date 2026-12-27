@@ -34,6 +34,7 @@ pub const Color = render.Color;
 pub const colors = draw.colors;
 pub const arrow = &pictures.arrow;
 pub const pushed_arrow = &pictures.pushed_arrow;
+pub const check_mark = &pictures.check_mark;
 /// For buttons, which show the second one while they are pushed.
 pub const up_arrow = [2]*const Picture{ &pictures.up, &pictures.pushed_up };
 pub const down_arrow = [2]*const Picture{ &pictures.down, &pictures.pushed_down };
@@ -193,9 +194,13 @@ pub const Widget = struct {
         widget.setSelected(true);
     }
 
-    /// For labels. It has to stay valid.
+    /// For labels and buttons. It has to stay valid.
     pub fn setLabel(widget: *Widget, new: []const u8) void {
-        widget.kind.label.text = new;
+        switch (widget.kind) {
+            .label => |*label| label.text = new,
+            .button => |*button| button.text = new,
+            else => unreachable,
+        }
         widget.paint();
     }
 
@@ -206,6 +211,12 @@ pub const Widget = struct {
 
     pub fn setText(widget: *Widget, new: []const u8) error{OutOfMemory}!void {
         try widget.kind.field.setText(widget.place, new);
+        widget.paint();
+    }
+
+    /// The panel does not close it.
+    pub fn setFont(widget: *Widget, font: *Font) void {
+        widget.kind.field.font = font;
         widget.paint();
     }
 
@@ -482,6 +493,8 @@ pub const Panel = struct {
     key_filter: ?PanelKeyFilter = null,
     /// The mouse is above it.
     hovered: ?*Widget = null,
+    /// Whether a list gets the keys as soon as the mouse is above it, also if a field had them.
+    lists_take_keys: bool = false,
     /// The one that is visible.
     page: usize = 0,
     /// Where new widgets go, null is for all pages.
@@ -750,7 +763,7 @@ pub const Panel = struct {
                         panel.menu = menu;
                     },
                     .list => |*list| {
-                        list.press(widget.place, point.x, point.y);
+                        list.press(widget.place, point.x, point.y, false);
                         widget.paint();
                     },
                     .slider => return panel.pressSlider(widget, point, false),
@@ -769,6 +782,7 @@ pub const Panel = struct {
             },
             .motion => |point| if (panel.held == null) {
                 panel.hovered = panel.at(point);
+                if (panel.lists_take_keys) if (panel.hovered) |widget| if (widget.kind == .list) panel.removeFocus();
             } else if (panel.held) |widget| switch (widget.kind) {
                 .button => panel.push(widget, widget.place.contains(point.x, point.y)),
                 .field => |*field| if (point.clicks == 1) {
@@ -850,7 +864,7 @@ pub const Panel = struct {
                     .list => |*list| {
                         panel.held_by_middle = true;
                         panel.held = widget;
-                        list.pressOther(widget.place, point.x, point.y);
+                        list.press(widget.place, point.x, point.y, true);
                         return widget.paint();
                     },
                     .area => |*area| {
@@ -1174,10 +1188,30 @@ test "changes of a field" {
     try field.setText("abc");
     try panel.handle(.{ .key = .{ .symbol = .left } });
     try testing.expectEqual(0, clicks.count);
+    try testing.expectEqual(field, panel.focus);
     try panel.handle(.{ .key = .{ .symbol = .backspace } });
     try panel.handle(.{ .paste = "x" });
     try testing.expectEqual(2, clicks.count);
     try testing.expectEqualStrings("axc", field.text());
+}
+
+test "keys of a list next to a field" {
+    const font = try Font.open("sans serif:pixelsize=12");
+    defer font.close();
+    var panel: Panel = undefined;
+    try panel.init(200, 200);
+    defer panel.deinit();
+    const field = try panel.addField(.{ .x = 0, .y = 0, .w = 100, .h = 20 }, font, "ab", true);
+    const list = try panel.addList(.{ .x = 0, .y = 30, .w = 100, .h = 100 }, .init(font), null);
+    for (0..5) |_| try list.kind.list.append("row");
+    try panel.handle(.{ .motion = .{ .x = 50, .y = 50 } });
+    try panel.handle(.{ .key = .{ .symbol = .down } });
+    try testing.expectEqual(field, panel.focus);
+    try testing.expectEqual(null, list.kind.list.selected);
+    panel.lists_take_keys = true;
+    try panel.handle(.{ .motion = .{ .x = 50, .y = 51 } });
+    try panel.handle(.{ .key = .{ .symbol = .down } });
+    try testing.expectEqual(0, list.kind.list.selected);
 }
 
 test "pop-up buttons" {
