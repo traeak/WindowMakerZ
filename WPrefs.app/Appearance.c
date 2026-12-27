@@ -812,6 +812,24 @@ static void renderPreview(_Panel * panel, GC gc, int part, int relief)
 	XFreePixmap(WMScreenDisplay(scr), pix);
 }
 
+static TextureListItem *selectedTexture(_Panel *panel)
+{
+	WMListItem *item = WMGetListItem(panel->texLs, WMGetListSelectedItemRow(panel->texLs));
+
+	return item ? (TextureListItem *) item->clientData : NULL;
+}
+
+/* only what is possible with the texture that is selected */
+static void updateButtons(_Panel *panel)
+{
+	TextureListItem *titem = selectedTexture(panel);
+
+	WMSetButtonEnabled(panel->delB, titem && !titem->current);
+	/* the texture panel does not know this kind */
+	WMSetButtonEnabled(panel->editB, titem &&
+			   strcasecmp(WMGetFromPLString(WMGetFromPLArray(titem->prop, 0)), "igradient") != 0);
+}
+
 static void updatePreviewBox(_Panel * panel, int elements)
 {
 	WMScreen *scr = WMWidgetScreen(panel->parent);
@@ -1141,6 +1159,8 @@ static void changePage(WMWidget * w, void *data)
 		WMSelectListItem(panel->texLs, panel->textureIndex[section]);
 
 		WMSetListPosition(panel->texLs, panel->textureIndex[section] - 2);
+
+		updateButtons(panel);
 	}
 	{
 		GC gc;
@@ -1203,25 +1223,10 @@ static void previewClick(XEvent * event, void *clientData)
 
 static void textureClick(WMWidget * w, void *data)
 {
-	_Panel *panel = (_Panel *) data;
-	int i;
-	WMListItem *item;
-	TextureListItem *titem;
-
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) w;
 
-	i = WMGetListSelectedItemRow(panel->texLs);
-
-	item = WMGetListItem(panel->texLs, i);
-
-	titem = (TextureListItem *) item->clientData;
-
-	if (titem->current) {
-		WMSetButtonEnabled(panel->delB, False);
-	} else {
-		WMSetButtonEnabled(panel->delB, True);
-	}
+	updateButtons((_Panel *) data);
 }
 
 static void textureDoubleClick(WMWidget * w, void *data)

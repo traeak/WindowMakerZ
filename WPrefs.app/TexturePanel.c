@@ -952,7 +952,8 @@ void SetTexturePanelTexture(TexturePanel *panel, const char *name, WMPropList *t
 		/*............................................... */
 	} else if (strcasecmp(type, "cpixmap") == 0
 		   || strcasecmp(type, "spixmap") == 0
-		   || strcasecmp(type, "mpixmap") == 0 || strcasecmp(type, "tpixmap") == 0) {
+		   || strcasecmp(type, "mpixmap") == 0
+		   || strcasecmp(type, "fpixmap") == 0 || strcasecmp(type, "tpixmap") == 0) {
 
 		WMSetPopUpButtonSelectedItem(panel->typeP, TYPE_PIXMAP);
 
