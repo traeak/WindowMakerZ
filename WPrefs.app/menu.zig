@@ -232,7 +232,7 @@ pub const MenuSection = struct {
                 try menu.show(10, 40);
                 continue;
             }
-            const area = try panel.addArea(.{ .x = 10, .y = 40, .w = 150, .h = 180 }, .{ .length = menu.measure()[1], .has_edge = false });
+            const area = try panel.addArea(.{ .x = 10, .y = 40, .w = 150, .h = 180 }, .{ .length = menu.measure()[1], .edge = .none });
             const visible = area.kind.area.viewport(area.place);
             panel.adding_in = area;
             defer panel.adding_in = null;

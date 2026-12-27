@@ -44,6 +44,8 @@ pub const Field = struct {
     cursor_on: bool = true,
     /// How often the user has inserted or removed something.
     changes: u32 = 0,
+    /// Whether the last time was only a removal.
+    has_removed: bool = false,
 
     pub fn deinit(field: *Field) void {
         field.text.deinit(gpa);
@@ -85,6 +87,7 @@ pub const Field = struct {
         if (line.len == 0) return;
         try field.text.insertSlice(gpa, field.cursor, line);
         field.changes +%= 1;
+        field.has_removed = false;
         field.setCursor(r, field.cursor + line.len);
     }
 
@@ -92,6 +95,7 @@ pub const Field = struct {
         if (from == to) return;
         field.text.replaceRangeAssumeCapacity(from, to - from, "");
         field.changes +%= 1;
+        field.has_removed = true;
         field.setCursor(r, from);
     }
 

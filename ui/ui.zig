@@ -141,12 +141,15 @@ pub const Widget = struct {
     pages: ?Pages = null,
     /// Its place changes when this scrolls, and it is visible only there.
     area: ?*Widget = null,
+    /// Never visible as long as it is set.
+    hidden: bool = false,
     /// What the host shows when the mouse rests on it. It has to stay valid.
     hint: []const u8 = "",
 
     const Kind = union(enum) { label: Label, button: Button, line: Relief, bar: render.Color, frame: Frame, field: Field, popup: PopUp, list: List, slider: Slider, drawing: Drawing, tabs: Tabs, area: Area, view: View };
 
     pub fn isVisible(widget: *const Widget) bool {
+        if (widget.hidden) return false;
         const pages = widget.pages orelse return true;
         return pages.isSet(widget.panel.page);
     }
@@ -251,9 +254,14 @@ pub const Widget = struct {
 
     /// For fields.
     pub fn selectAll(widget: *Widget) void {
+        widget.selectFrom(0);
+    }
+
+    /// For fields. The cursor goes to the end.
+    pub fn selectFrom(widget: *Widget, place: usize) void {
         const field = &widget.kind.field;
         field.setCursor(widget.place, field.text.items.len);
-        field.anchor = 0;
+        field.anchor = place;
         widget.paint();
     }
 
@@ -453,7 +461,8 @@ pub const Button = struct {
             if (other orelse images.normal) |image| {
                 const x = r.x + @divTrunc(r.w - image.width, 2) + offset;
                 if (button.text.len == 0) {
-                    canvas.draw(image, x, r.y + @divTrunc(r.h - image.height, 2) + offset);
+                    const y = r.y + @divTrunc(r.h - image.height, 2) + offset;
+                    if (enabled or !is_command) canvas.draw(image, x, y) else drawHalf(canvas, image, x, y);
                 } else {
                     if (enabled) canvas.draw(image, x, place.y + offset) else drawHalf(canvas, image, x, place.y);
                     place.y = r.y + image.height;
@@ -998,7 +1007,9 @@ pub const Panel = struct {
                 if (panel.held != null) return;
                 const widget = panel.at(.{ .x = wheel.x, .y = wheel.y }) orelse return;
                 // Above everything that is in an area
-                if (if (widget.kind == .area) widget else widget.area) |around| {
+                const area = if (widget.kind == .area) widget else widget.area;
+                if (area != null and area.?.kind.area.takesWheel(area.?.place, wheel.x, wheel.y)) {
+                    const around = area.?;
                     const step: Area.WheelStep = switch (wheel.step) {
                         .some => .some,
                         .line => .little,

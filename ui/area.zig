@@ -13,21 +13,31 @@ pub const Area = struct {
     length: i32,
     /// How much of them is above the visible part, or at the left of it.
     offset: i32 = 0,
-    /// Otherwise the contents and the scroller take the whole place.
-    has_edge: bool = true,
+    edge: Edge = .around,
+    /// It only stops at multiples of this.
+    unit: i32 = 1,
     scroller: scroller_zig.Scroller = .{},
 
     const thickness = scroller_zig.width;
 
+    /// What has one: everything together, only the scroller, or nothing.
+    pub const Edge = enum { around, scroller, none };
+
     /// Where the contents are visible.
     pub fn viewport(area: Area, r: Rect) Rect {
-        const inside: Rect = if (area.has_edge) .{ .x = r.x + 2, .y = r.y + 2, .w = r.w - 3, .h = r.h - 3 } else r;
-        if (area.scroller.horizontal) return .{ .x = inside.x, .y = inside.y, .w = inside.w, .h = inside.h - thickness };
-        return .{ .x = inside.x + thickness, .y = inside.y, .w = inside.w - thickness, .h = inside.h };
+        const inside: Rect = if (area.edge == .around) .{ .x = r.x + 2, .y = r.y + 2, .w = r.w - 3, .h = r.h - 3 } else r;
+        const used = area.scrollerSpace();
+        if (area.scroller.horizontal) return .{ .x = inside.x, .y = inside.y, .w = inside.w, .h = inside.h - used };
+        return .{ .x = inside.x + used, .y = inside.y, .w = inside.w - used, .h = inside.h };
+    }
+
+    /// By the scroller, with an edge that only it has.
+    fn scrollerSpace(area: Area) i32 {
+        return if (area.edge == .scroller) thickness + 2 else thickness;
     }
 
     fn bar(area: Area, r: Rect) Rect {
-        const inside: Rect = if (area.has_edge) .{ .x = r.x + 1, .y = r.y + 1, .w = r.w - 2, .h = r.h - 2 } else r;
+        const inside: Rect = if (area.edge != .none) .{ .x = r.x + 1, .y = r.y + 1, .w = r.w - 2, .h = r.h - 2 } else r;
         if (area.scroller.horizontal) return .{ .x = inside.x, .y = inside.y + inside.h - thickness, .w = inside.w, .h = thickness };
         return .{ .x = inside.x, .y = inside.y, .w = thickness, .h = inside.h };
     }
@@ -38,8 +48,14 @@ pub const Area = struct {
         return if (area.scroller.horizontal) visible.w else visible.h;
     }
 
+    /// In units. The last one may have no space behind it.
     pub fn range(area: Area, r: Rect) scroller_zig.Range {
-        return .{ .first = area.offset, .shown = area.shown(r), .total = area.length };
+        const half = @divTrunc(area.unit, 2);
+        return .{
+            .first = @divTrunc(area.offset, area.unit),
+            .shown = @divTrunc(area.shown(r) + half, area.unit),
+            .total = @divTrunc(area.length + half, area.unit),
+        };
     }
 
     /// Where something is after a step of this size to the end.
@@ -62,7 +78,7 @@ pub const Area = struct {
 
     /// The nearest offset that is possible.
     fn limit(area: Area, r: Rect, offset: i32) i32 {
-        return @max(0, @min(offset, area.range(r).last()));
+        return @max(0, @min(offset, area.range(r).last() * area.unit));
     }
 
     /// These return the new offset, if it changes.
@@ -72,7 +88,7 @@ pub const Area = struct {
     }
 
     pub fn drag(area: *Area, r: Rect, x: i32, y: i32) ?i32 {
-        return area.scroller.drag(area.bar(r), area.range(r), x, y);
+        return (area.scroller.drag(area.bar(r), area.range(r), x, y) orelse return null) * area.unit;
     }
 
     pub fn tick(area: *Area, r: Rect) ?i32 {
@@ -85,20 +101,32 @@ pub const Area = struct {
     /// if the wheel turns up.
     pub fn wheel(area: *Area, r: Rect, x: i32, y: i32, up: bool, step: WheelStep) i32 {
         const sideways = area.scroller.horizontal;
-        if (sideways and !area.bar(r).contains(x, y)) return area.offset;
-        const page = area.shown(r);
+        if (!area.takesWheel(r, x, y)) return area.offset;
+        const page = area.pageSize(r);
         const amount: i32 = switch (step) {
-            .some => @max(1, @divTrunc(page, 3)),
-            .little => if (sideways) line else 1,
+            .some => if (area.unit > 1) page else @max(1, @divTrunc(page, 3)),
+            .little => if (sideways) area.lineSize() else 1,
             .page => page,
         };
         return area.move(r, if (up != sideways) -amount else amount);
     }
 
-    const line: i32 = 4;
+    /// Else it is for the widget there.
+    pub fn takesWheel(area: Area, r: Rect, x: i32, y: i32) bool {
+        return !area.scroller.horizontal or area.bar(r).contains(x, y);
+    }
+
+    fn lineSize(area: Area) i32 {
+        return if (area.unit > 1) area.unit else 4;
+    }
+
+    fn pageSize(area: Area, r: Rect) i32 {
+        return area.range(r).shown * area.unit;
+    }
 
     fn take(area: *Area, r: Rect, step: scroller_zig.Step) i32 {
-        const page = area.shown(r);
+        const line = area.lineSize();
+        const page = area.pageSize(r);
         return area.move(r, switch (step) {
             .back => -line,
             .forward => line,
@@ -114,8 +142,13 @@ pub const Area = struct {
 
     /// Without the contents.
     pub fn paint(area: Area, canvas: Canvas, r: Rect) void {
-        if (area.has_edge) draw.drawRelief(canvas, r, .sunken);
-        area.scroller.paint(canvas, area.bar(r), area.range(r));
+        const place = area.bar(r);
+        switch (area.edge) {
+            .around => draw.drawRelief(canvas, r, .sunken),
+            .scroller => draw.drawRelief(canvas, .{ .x = place.x - 1, .y = place.y - 1, .w = place.w + 2, .h = place.h + 2 }, .sunken),
+            .none => {},
+        }
+        area.scroller.paint(canvas, place, area.range(r));
     }
 };
 
@@ -159,9 +192,9 @@ test Area {
     try testing.expectEqual(250, area.drag(r, 20, 1000));
     try testing.expectEqual(0, area.drag(r, 20, -1000));
 
-    area.has_edge = false;
+    area.edge = .none;
     try testing.expectEqual(Rect{ .x = 30, .y = 10, .w = 180, .h = 103 }, area.viewport(r));
-    area.has_edge = true;
+    area.edge = .around;
 
     // Nothing to do if everything is visible
     area = .{ .length = 60 };
@@ -195,4 +228,35 @@ test "sideways" {
     const place: Rect = .{ .x = 12 + 600, .y = 12, .w = 64, .h = 64 };
     try testing.expectEqual(600 + 64 - 497, area.revealing(r, place));
     try testing.expectEqual(Rect{ .x = 512, .y = 12, .w = 64, .h = 64 }, area.moved(place, 100));
+}
+
+test "units" {
+    // Four columns of 156 with spaces between them, two of them visible
+    const r: Rect = .{ .x = 7, .y = 72, .w = 316, .h = 200 };
+    var area: Area = .{ .length = 4 * 160 - 4, .edge = .scroller, .unit = 160, .scroller = .{ .horizontal = true } };
+    try testing.expectEqual(Rect{ .x = 7, .y = 72, .w = 316, .h = 178 }, area.viewport(r));
+    try testing.expectEqual(Rect{ .x = 8, .y = 251, .w = 314, .h = 20 }, area.bar(r));
+    try testing.expectEqual(scroller_zig.Range{ .first = 0, .shown = 2, .total = 4 }, area.range(r));
+    try testing.expect(!area.takesWheel(r, 60, 100));
+    try testing.expect(area.takesWheel(r, 60, 260));
+
+    // The arrows are at the left
+    try testing.expectEqual(160, area.press(r, 35, 260, false));
+    area.scroller.release();
+    try testing.expectEqual(320, area.press(r, 35, 260, true));
+    try testing.expectEqual(320, area.wheel(r, 60, 260, true, .some));
+    area.offset = 320;
+    try testing.expectEqual(160, area.wheel(r, 60, 260, false, .little));
+    try testing.expectEqual(160, area.press(r, 18, 260, false));
+    area.scroller.release();
+
+    // The knob goes to the nearest one before it
+    const knob = area.scroller.knob(area.bar(r), area.range(r)).?;
+    const left = 8 + 2 + 34;
+    try testing.expectEqual(null, area.press(r, left + knob.y + 5, 260, false));
+    try testing.expectEqual(160, area.drag(r, left + 5 + @divTrunc(knob.slot - knob.h, 2) + 3, 260));
+    try testing.expectEqual(0, area.drag(r, 0, 260));
+
+    area.length = 316;
+    try testing.expectEqual(null, area.press(r, 35, 260, false));
 }
