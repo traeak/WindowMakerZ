@@ -61,6 +61,19 @@ pub fn texts(comptime n: usize, name: [*:0]const u8) error{Invalid}!?Texts(n) {
     return result;
 }
 
+/// Those of an array of any length that are texts. Null if there is none.
+pub fn allTexts(allocator: std.mem.Allocator, name: [*:0]const u8) error{ Invalid, OutOfMemory }!?[]const [:0]const u8 {
+    const array = c.GetObjectForKey(name) orelse return null;
+    if (c.WMIsPLArray(array) == 0) return error.Invalid;
+    var result: std.ArrayList([:0]const u8) = .empty;
+    errdefer result.deinit(allocator);
+    for (0..@intCast(c.WMGetPropListItemCount(array))) |i| {
+        const item = c.WMGetFromPLArray(array, @intCast(i));
+        if (c.WMIsPLString(item) != 0) try result.append(allocator, std.mem.span(@as([*:0]const u8, c.WMGetFromPLString(item))));
+    }
+    return try result.toOwnedSlice(allocator);
+}
+
 pub fn setTexts(name: [*:0]const u8, values: []const [*:0]const u8) void {
     const array = c.WMCreatePLArray(@as(?*c.WMPropList, null), @as(?*c.WMPropList, null));
     defer c.WMReleasePropList(array);
