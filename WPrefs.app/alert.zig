@@ -56,7 +56,8 @@ const Alert = struct {
             );
         }
         panel.on_enter = alert.buttons[0];
-        panel.on_escape = alert.buttons[2] orelse alert.buttons[1] orelse alert.buttons[0];
+        // Never the one that says yes to more than the question
+        panel.on_escape = alert.buttons[1] orelse alert.buttons[0];
         alert.dialog.finish();
     }
 
