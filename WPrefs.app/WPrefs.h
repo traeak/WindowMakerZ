@@ -124,11 +124,6 @@ void SetBoolForKey(Bool value, const char *defaultName);
 void SetSpeedForKey(int speed, const char *defaultName);
 
 
-/* ---[ capture.zig ] ---------------------------------------------------- */
-
-char *capture_shortcut(Display *dpy, Bool *capturing, Bool convert_case);
-
-
 /* ---[ main.c ] --------------------------------------------------------- */
 void AddDeadChildHandler(pid_t pid, void (*handler)(void*), void *data);
 

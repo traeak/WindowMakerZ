@@ -580,8 +580,6 @@ const wmlib_sources = [_][]const u8{
 const wprefs_sources = [_][]const u8{
     "main.c",
     "WPrefs.c",
-    "Menu.c",
-    "editmenu.c",
     "xmodifier.c",
 };
 

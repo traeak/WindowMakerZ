@@ -12,6 +12,7 @@ comptime {
     _ = @import("hotcorners.zig");
     _ = @import("icons.zig");
     _ = @import("keyboardshortcuts.zig");
+    _ = @import("menu.zig");
     _ = @import("menupreferences.zig");
     _ = @import("mousesettings.zig");
     _ = @import("paths.zig");

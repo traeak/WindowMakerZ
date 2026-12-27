@@ -5,7 +5,6 @@
 #define PKGCONFDIR "@prefix@/etc/WindowMaker"
 #ifdef BUILDING_WPREFS
 #define RESOURCE_PATH "@prefix@/share/WPrefs"
-#define WMAKER_RESOURCE_PATH "@prefix@/share/WindowMaker"
 #else
 #define RESOURCE_PATH "@prefix@/share/WINGs"
 #endif
