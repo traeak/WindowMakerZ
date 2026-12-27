@@ -343,9 +343,10 @@ static void build_key_combo(unsigned int xkstate, const char *keyname,
 
 /*
  * The symbol of the key that was pressed, or NoSymbol if there is no name for it.
- * Num Lock only matters for the numeric keypad.
+ * Num Lock only matters for the numeric keypad. A letter becomes a capital only if
+ * the keyboard has it: Window Maker looks for the key that has the symbol.
  */
-static KeySym pressed_key(Display *dpy, XKeyEvent *event, unsigned int numlock_mask)
+static KeySym pressed_key(Display *dpy, XKeyEvent *event, unsigned int numlock_mask, Bool convert_case)
 {
 	KeySym ksym = W_KeycodeToKeysym(dpy, event->keycode, 0);
 
@@ -354,6 +355,13 @@ static KeySym pressed_key(Display *dpy, XKeyEvent *event, unsigned int numlock_m
 
 		if (IsKeypadKey(shifted))
 			ksym = shifted;
+	}
+	if (convert_case) {
+		KeySym lower, upper;
+
+		XConvertCase(ksym, &lower, &upper);
+		if (XKeysymToKeycode(dpy, upper) != 0)
+			ksym = upper;
 	}
 	return XKeysymToString(ksym) ? ksym : NoSymbol;
 }
@@ -367,7 +375,7 @@ static KeySym pressed_key(Display *dpy, XKeyEvent *event, unsigned int numlock_m
 char *capture_shortcut(Display *dpy, Bool *capturing, Bool convert_case)
 {
 	XEvent ev;
-	KeySym ksym, lksym, uksym;
+	KeySym ksym;
 	/* Large enough for several chained chords */
 	char buffer[512];
 	char keybuf[64];
@@ -390,15 +398,10 @@ char *capture_shortcut(Display *dpy, Bool *capturing, Bool convert_case)
 		if (ev.type == KeyPress && ev.xkey.keycode != 0) {
 			numlock_mask = NumLockMask(dpy);
 
-			ksym = pressed_key(dpy, &ev.xkey, numlock_mask);
+			ksym = pressed_key(dpy, &ev.xkey, numlock_mask, convert_case);
 
 			if (ksym != NoSymbol && !IsModifierKey(ksym)) {
-				if (convert_case) {
-					XConvertCase(ksym, &lksym, &uksym);
-					key = XKeysymToString(uksym);
-				} else {
-					key = XKeysymToString(ksym);
-				}
+				key = XKeysymToString(ksym);
 
 				keybuf[0] = '\0';
 				build_key_combo(ev.xkey.state, key, numlock_mask, keybuf);
@@ -431,15 +434,10 @@ char *capture_shortcut(Display *dpy, Bool *capturing, Bool convert_case)
 		WMNextEvent(dpy, &ev);
 		if (ev.type == KeyPress && ev.xkey.keycode != 0) {
 			numlock_mask = NumLockMask(dpy);
-			ksym = pressed_key(dpy, &ev.xkey, numlock_mask);
+			ksym = pressed_key(dpy, &ev.xkey, numlock_mask, convert_case);
 
 			if (ksym != NoSymbol && !IsModifierKey(ksym)) {
-				if (convert_case) {
-					XConvertCase(ksym, &lksym, &uksym);
-					key = XKeysymToString(uksym);
-				} else {
-					key = XKeysymToString(ksym);
-				}
+				key = XKeysymToString(ksym);
 
 				keybuf[0] = '\0';
 				build_key_combo(ev.xkey.state, key, numlock_mask, keybuf);
