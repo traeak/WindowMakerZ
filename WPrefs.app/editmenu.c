@@ -1098,6 +1098,17 @@ static void dragMenu(WEditMenu * menu)
 	XUngrabPointer(scr->display, CurrentTime);
 }
 
+/* whether the menu is the submenu of the item or inside of it */
+static Bool isInside(WEditMenu * menu, WEditMenuItem * item)
+{
+	while (menu) {
+		if (menu == item->submenu)
+			return True;
+		menu = menu->parent;
+	}
+	return False;
+}
+
 static WEditMenuItem *duplicateItem(WEditMenuItem * item)
 {
 	WEditMenuItem *nitem;
@@ -1166,6 +1177,7 @@ static void dragItem(WEditMenu * menu, WEditMenuItem * item, Bool copy)
 	WEditMenuItem *dritem = item;
 	WEditMenu *dmenu = NULL;
 	Bool first = True;
+	Bool overItself = False;
 
 	if (item->flags.isTitle) {
 		WMRaiseWidget(menu);
@@ -1227,6 +1239,9 @@ static void dragItem(WEditMenu * menu, WEditMenuItem * item, Bool copy)
 			XQueryPointer(dpy, win, &blaw, &blaw, &blai, &blai, &x, &y, &blau);
 
 			dmenu = findMenuInWindow(dpy, win, x, y);
+			overItself = dmenu && dritem == item && isInside(dmenu, item);
+			if (overItself)
+				dmenu = NULL;
 
 			if (dmenu) {
 				handleDragOver(dmenu, dview, dritem, y - dy);
@@ -1264,7 +1279,9 @@ static void dragItem(WEditMenu * menu, WEditMenuItem * item, Bool copy)
 
 		if (!menu->flags.isFactory && !copy) {
 			W_UnmapView(dview);
-			if (menu->delegate && menu->delegate->shouldRemoveItem) {
+			if (overItself) {
+				rem = False;
+			} else if (menu->delegate && menu->delegate->shouldRemoveItem) {
 				rem = (*menu->delegate->shouldRemoveItem) (menu->delegate, menu, item);
 			}
 			W_MapView(dview);
@@ -1281,20 +1298,22 @@ static void dragItem(WEditMenu * menu, WEditMenuItem * item, Bool copy)
 			WRemoveEditMenuItem(menu, dritem);
 		}
 	} else {
+		WEditMenu *submenu = NULL;
+
 		WRemoveEditMenuItem(menu, dritem);
 
-		if (menu->delegate && menu->delegate->itemCloned && (menu->flags.isFactory || copy)) {
-			(*menu->delegate->itemCloned) (menu->delegate, menu, item, dritem);
+		/* before the drop, which can be into the menu that is copied */
+		if (menu->flags.isFactory || copy) {
+			if (menu->delegate && menu->delegate->itemCloned)
+				(*menu->delegate->itemCloned) (menu->delegate, menu, item, dritem);
+			if (item->submenu)
+				submenu = duplicateMenu(item->submenu);
 		}
 
 		handleItemDrop(dmenu, dritem, y - dy);
 
-		if (item->submenu && (menu->flags.isFactory || copy)) {
-			WEditMenu *submenu;
-
-			submenu = duplicateMenu(item->submenu);
+		if (submenu)
 			WSetEditMenuSubmenu(dmenu, dritem, submenu);
-		}
 	}
 
 	/* can't destroy now because we're being called from
