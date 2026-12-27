@@ -55,13 +55,20 @@ pub fn combine(image: *render.Image, above: *render.Image, opacity: c_int) void 
     c.RCombineImagesWithOpaqueness(@ptrCast(image), @ptrCast(above), opacity);
 }
 
-pub fn colorOf(color: *c.WMColor) c.RColor {
-    return .{
-        .red = @truncate(c.WMRedComponentOfColor(color) >> 8),
-        .green = @truncate(c.WMGreenComponentOfColor(color) >> 8),
-        .blue = @truncate(c.WMBlueComponentOfColor(color) >> 8),
-        .alpha = 255,
-    };
+pub fn colorOf(color: render.Color) c.RColor {
+    return .{ .red = color.red, .green = color.green, .blue = color.blue, .alpha = 255 };
+}
+
+/// Null if the server does not know the name.
+pub fn parseColor(context: *c.RContext, name: [*:0]const u8) ?render.Color {
+    var color = std.mem.zeroes(c.XColor);
+    if (c.XParseColor(context.dpy, context.cmap, name, &color) == 0) return null;
+    return .{ .red = @truncate(color.red >> 8), .green = @truncate(color.green >> 8), .blue = @truncate(color.blue >> 8), .alpha = 255 };
+}
+
+/// In the way the settings have it.
+pub fn describeColor(buffer: *[8]u8, color: render.Color) [:0]const u8 {
+    return std.fmt.bufPrintSentinel(buffer, "#{x:0>2}{x:0>2}{x:0>2}", .{ color.red, color.green, color.blue }, 0) catch unreachable;
 }
 
 /// The text at this place of an array. Null if there is none.

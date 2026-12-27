@@ -14,6 +14,7 @@
 #include <X11/Xatom.h>
 #include <X11/cursorfont.h>
 #include <X11/keysym.h>
+#include <X11/extensions/shape.h>
 #include <fontconfig/fontconfig.h>
 #include <wraster.h>
 #include <WINGs/WINGs.h>

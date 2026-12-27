@@ -116,7 +116,7 @@ pub const Preview = struct {
     hand: *Image,
     /// Those of the section, which have to be complete.
     textures: std.enums.EnumArray(Part, *c.WMPropList) = .initUndefined(),
-    colors: std.enums.EnumArray(Colored, *c.WMColor) = .initUndefined(),
+    colors: std.enums.EnumArray(Colored, render.Color) = .initUndefined(),
     menu_style: MenuStyle = .normal,
     alignment: ui.Align = .center,
 
@@ -216,8 +216,7 @@ pub const Preview = struct {
     }
 
     fn color(preview: *const Preview, which: Colored) render.Color {
-        const rgb = textures.colorOf(preview.colors.get(which));
-        return .{ .red = rgb.red, .green = rgb.green, .blue = rgb.blue, .alpha = 255 };
+        return preview.colors.get(which);
     }
 
     pub fn drawColored(preview: *Preview, wanted: ColoredSet) void {

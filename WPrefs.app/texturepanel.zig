@@ -13,6 +13,7 @@ const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
 const N_ = common.N_;
+const Well = @import("well.zig").Well;
 const Direction = textures.Direction;
 const Image = render.Image;
 
@@ -56,7 +57,7 @@ pub const TexturePanel = struct {
     host: *host_zig.Host,
     name: *ui.Widget,
     kind: *ui.Widget,
-    default_color: *host_zig.Well,
+    default_color: *Well,
 
     // The gradient with many colors
     list: *ui.Widget,
@@ -71,8 +72,8 @@ pub const TexturePanel = struct {
     directions: [all_directions.len]*ui.Widget,
 
     // The gradients with two colors
-    from: *host_zig.Well,
-    to: *host_zig.Well,
+    from: *Well,
+    to: *Well,
     opacity: *ui.Widget,
 
     view: *ui.Widget,
@@ -120,7 +121,7 @@ pub const TexturePanel = struct {
         const name = try host.addFrame(.{ .x = 15, .y = 10, .w = 185, .h = 50 }, N_("Texture Name"));
         panel.adding_to = Kind.pages(&.{ .solid, .gradient, .image });
         const default_color = try host.addFrame(.{ .x = 210, .y = 10, .w = 100, .h = 75 }, N_("Default Color"));
-        const default_well = try host.addWell(default_color.at(20, 20, 60, 45));
+        const default_well = try host.addWell(default_color.at(20, 20, 60, 45), true);
 
         panel.adding_to = Kind.pages(&.{.gradient});
         const colors = try host.addFrame(.{ .x = 15, .y = 95, .w = 295, .h = 205 }, N_("Gradient Colors"));
@@ -143,8 +144,8 @@ pub const TexturePanel = struct {
 
         panel.adding_to = Kind.pages(&.{ .simple_gradient, .textured_gradient });
         const gradient = try host.addFrame(.{ .x = 210, .y = 10, .w = 100, .h = 135 }, N_("Gradient"));
-        const from = try host.addWell(gradient.at(20, 25, 60, 45));
-        const to = try host.addWell(gradient.at(20, 75, 60, 45));
+        const from = try host.addWell(gradient.at(20, 25, 60, 45), true);
+        const to = try host.addWell(gradient.at(20, 75, 60, 45), true);
 
         panel.adding_to = Kind.pages(&.{.textured_gradient});
         const opacity = try host.addFrame(.{ .x = 15, .y = 95, .w = 185, .h = 50 }, N_("Gradient Opacity"));
@@ -267,12 +268,10 @@ pub const TexturePanel = struct {
 
     /// The caller has to release it.
     pub fn getTexture(texture: *const TexturePanel) *c.WMPropList {
-        const default = describe(texture.default_color);
-        defer c.wfree(default);
-        const from = describe(texture.from);
-        defer c.wfree(from);
-        const to = describe(texture.to);
-        defer c.wfree(to);
+        var buffers: [3][8]u8 = undefined;
+        const default = textures.describeColor(&buffers[0], texture.default_color.color);
+        const from = textures.describeColor(&buffers[1], texture.from.color);
+        const to = textures.describeColor(&buffers[2], texture.to.color);
         switch (texture.currentKind()) {
             .solid => return textures.listOf(&.{ "solid", default }),
             .image => return textures.listOf(&.{ fits[texture.fit.choice()].type, texture.file.?, default }),
@@ -286,16 +285,11 @@ pub const TexturePanel = struct {
                 const result = textures.listOf(&.{ texture.gradientType(.{ "mvgradient", "mhgradient", "mdgradient" }), default });
                 for (texture.colors.items) |color| {
                     var buffer: [8]u8 = undefined;
-                    textures.append(result, std.fmt.bufPrintSentinel(&buffer, "#{x:0>2}{x:0>2}{x:0>2}", .{ color.red, color.green, color.blue }, 0) catch unreachable);
+                    textures.append(result, textures.describeColor(&buffer, .{ .red = color.red, .green = color.green, .blue = color.blue, .alpha = 255 }));
                 }
                 return result;
             },
         }
-    }
-
-    /// The caller has to free it.
-    fn describe(well: *const host_zig.Well) [*:0]u8 {
-        return c.WMGetColorRGBDescription(well.color());
     }
 
     fn chosenDirection(texture: *const TexturePanel) ?Direction {
@@ -307,11 +301,8 @@ pub const TexturePanel = struct {
         return types[@backingInt(texture.chosenDirection() orelse .horizontal)];
     }
 
-    fn setWell(texture: *TexturePanel, well: *host_zig.Well, array: *c.WMPropList, index: usize) void {
-        const screen = texture.host.screen;
-        const color = c.WMCreateNamedColor(screen, textures.textAt(array, index) orelse "black", c.False) orelse c.WMBlackColor(screen).?;
-        defer c.WMReleaseColor(color);
-        well.setColor(color);
+    fn setWell(texture: *TexturePanel, well: *Well, array: *c.WMPropList, index: usize) void {
+        well.setColor(textures.parseColor(texture.host.context, textures.textAt(array, index) orelse "black") orelse ui.colors.black);
     }
 
     // What it shows
@@ -347,8 +338,8 @@ pub const TexturePanel = struct {
 
     /// The buttons for the directions, with the two colors.
     fn showDirections(texture: *TexturePanel) void {
-        const from = textures.colorOf(texture.from.color());
-        const to = textures.colorOf(texture.to.color());
+        const from = textures.colorOf(texture.from.color);
+        const to = textures.colorOf(texture.to.color);
         for (texture.directions, all_directions) |button, which| button.setButtonImage(textures.gradient(80, 30, from, to, which));
     }
 
@@ -364,11 +355,9 @@ pub const TexturePanel = struct {
         const list = &texture.list.kind.list;
         list.clear();
         texture.colors.clearRetainingCapacity();
-        const host = texture.host;
         for (2..@intCast(c.WMGetPropListItemCount(array))) |i| {
-            var color = std.mem.zeroes(c.XColor);
-            _ = c.XParseColor(host.display, host.context.cmap, textures.textAt(array, i) orelse "black", &color);
-            try texture.colors.append(gpa, .{ .red = @truncate(color.red >> 8), .green = @truncate(color.green >> 8), .blue = @truncate(color.blue >> 8), .alpha = 255 });
+            const color = textures.parseColor(texture.host.context, textures.textAt(array, i) orelse "black") orelse ui.colors.black;
+            try texture.colors.append(gpa, textures.colorOf(color));
             try list.append("");
             try texture.showNumbers(i - 2);
         }
@@ -521,8 +510,8 @@ pub const TexturePanel = struct {
             c.RMakeTiledImage(@ptrCast(image), 141, 91)
         else
             c.RCloneImage(@ptrCast(image)));
-        const from = textures.colorOf(texture.from.color());
-        const to = textures.colorOf(texture.to.color());
+        const from = textures.colorOf(texture.from.color);
+        const to = textures.colorOf(texture.to.color);
         const above = textures.gradient(below.width, below.height, from, to, texture.chosenDirection() orelse .diagonal);
         defer above.release();
         textures.combine(below, above, texture.opacity.value());

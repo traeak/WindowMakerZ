@@ -95,9 +95,10 @@ const FilePanel = struct {
                     if (tool.call) |function| function(own) catch common.oom();
                 }
             }.call);
+            const part: Rect = .{ .x = tool.x, .y = tool.y, .w = 24, .h = 24 };
             widget.* = try panel.addButton(place, .{ .text = "", .font = host.font, .images = .{
-                .normal = cut(pictures, tool, tool.background),
-                .selected = cut(pictures, tool, ui.colors.white),
+                .normal = if (pictures) |all| host_zig.Host.cutImage(all, part, tool.background) else null,
+                .selected = if (pictures) |all| host_zig.Host.cutImage(all, part, ui.colors.white) else null,
             } }, action);
             widget.*.enabled = tool.call != null;
             widget.*.paint();
@@ -106,14 +107,6 @@ const FilePanel = struct {
         chooser.dialog.finish();
         chooser.dialog.placeAbove(null);
         c.WMCreateEventHandler(host_zig.viewOf(chooser.window()), c.StructureNotifyMask, onStructure, chooser);
-    }
-
-    fn cut(pictures: ?*c.RImage, tool: Tool, background: render.Color) ?*render.Image {
-        const image = c.RGetSubImage(pictures orelse return null, tool.x, tool.y, 24, 24) orelse common.oom();
-        c.RCombineImageWithColor(image, &.{ .red = background.red, .green = background.green, .blue = background.blue, .alpha = 255 });
-        const result: *render.Image = @ptrCast(image);
-        host_zig.Host.removeShades(result);
-        return result;
     }
 
     /// The space below the browser stays the same, whatever the size of the window is.

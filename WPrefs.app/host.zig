@@ -1,5 +1,4 @@
-//! Shows widgets of the toolkit in windows of WINGs, which is still there for the windows themselves and
-//! for colors.
+//! Shows widgets of the toolkit in windows of WINGs, which is still there for the windows themselves.
 
 const std = @import("std");
 const common = @import("common.zig");
@@ -8,6 +7,7 @@ const inputmethod = @import("inputmethod.zig");
 const selection = @import("selection.zig");
 const render = @import("render");
 const ui = @import("ui");
+const Well = @import("well.zig").Well;
 const c = common.c;
 const gpa = common.gpa;
 const Rect = render.Rect;
@@ -15,7 +15,7 @@ const Rect = render.Rect;
 /// The section that is visible.
 var current: ?*Host = null;
 /// All that have been visible.
-var hosts: std.ArrayList(*Host) = .empty;
+pub var hosts: std.ArrayList(*Host) = .empty;
 /// Whether the window of WPrefs gets the keys.
 var main_has_keys = false;
 /// While it is there, the user cannot do anything in the other windows.
@@ -119,9 +119,10 @@ pub const Host = struct {
     /// A widget of WINGs. Null for a section.
     own_window: ?*anyopaque = null,
     has_keys: bool = false,
+    /// The colors that the user can change.
     wells: std.ArrayList(*Well) = .empty,
-    /// The page to which the visible ones belong.
-    page: ?usize = null,
+    /// Where it was at last, on the screen.
+    mouse: [2]i32 = .{ 0, 0 },
     /// Inside of the box.
     window: c.Window = c.None,
     /// What it shows. The server repaints it.
@@ -151,7 +152,8 @@ pub const Host = struct {
     /// Only for one with a window of its own, which has to be destroyed after it. Not from inside of its
     /// own events.
     pub fn deinit(host: *Host) void {
-        std.debug.assert(host.wells.items.len == 0);
+        for (host.wells.items) |well| well.cancel();
+        host.wells.deinit(gpa);
         if (std.mem.findScalar(*Host, hosts.items, host)) |i| _ = hosts.orderedRemove(i);
         host.setHint(null);
         host.hints.deinit(gpa);
@@ -215,10 +217,7 @@ pub const Host = struct {
         host.pixmap = host.upload(image);
         _ = host.panel.takeDamage();
         _ = c.XSetWindowBackgroundPixmap(host.display, host.window, host.pixmap);
-        // The wells are beside it
-        _ = c.XLowerWindow(host.display, host.window);
         _ = c.XMapWindow(host.display, host.window);
-        host.showWells();
         hosts.append(gpa, host) catch common.oom();
     }
 
@@ -246,25 +245,11 @@ pub const Host = struct {
 
     // For the contents
 
-    /// A color that the user can change, on the pages where new widgets go.
-    pub fn addWell(host: *Host, place: Rect) error{OutOfMemory}!*Well {
-        const well = try gpa.create(Well);
-        const widget = c.WMCreateColorWell(host.box) orelse return error.OutOfMemory;
-        well.* = .{ .host = host, .widget = widget, .pages = host.panel.adding_to };
-        c.WMResizeWidget(widget, @intCast(place.w), @intCast(place.h));
-        c.WMMoveWidget(widget, place.x, place.y);
+    /// A color that the user can change.
+    pub fn addWell(host: *Host, place: Rect, has_border: bool) error{OutOfMemory}!*Well {
+        const well: *Well = try .create(host, place, has_border);
         try host.wells.append(gpa, well);
         return well;
-    }
-
-    fn showWells(host: *Host) void {
-        const page = host.panel.page;
-        if (host.page == page) return;
-        host.page = page;
-        for (host.wells.items) |well| {
-            const pages = well.pages orelse ui.onPage(page);
-            if (pages.isSet(page)) c.WMMapWidget(well.widget) else c.WMUnmapWidget(well.widget);
-        }
     }
 
     /// A frame. The result gives the places of what is inside.
@@ -283,6 +268,15 @@ pub const Host = struct {
     /// One that is part of the program.
     pub fn imageOf(host: *Host, xpm: []const [*:0]const u8) *render.Image {
         return @ptrCast(c.RGetImageFromXPMData(host.context, @ptrCast(@constCast(xpm.ptr))) orelse common.oom());
+    }
+
+    /// A part of the one with all pictures of WINGs. The background is for what is half-transparent.
+    pub fn cutImage(pictures: *c.RImage, place: Rect, background: ?render.Color) *render.Image {
+        const image = c.RGetSubImage(pictures, place.x, place.y, @intCast(place.w), @intCast(place.h)) orelse common.oom();
+        if (background) |color| c.RCombineImageWithColor(image, &.{ .red = color.red, .green = color.green, .blue = color.blue, .alpha = 255 });
+        const result: *render.Image = @ptrCast(image);
+        removeShades(result);
+        return result;
     }
 
     /// One with half-transparent parts.
@@ -360,7 +354,7 @@ pub const Host = struct {
 
     // Windows
 
-    pub fn createWindow(host: *Host, parent: c.Window, place: Rect, is_popup: bool, mask: c_long) c.Window {
+    pub fn createWindow(host: *const Host, parent: c.Window, place: Rect, is_popup: bool, mask: c_long) c.Window {
         var attributes: c.XSetWindowAttributes = undefined;
         attributes.override_redirect = @intFromBool(is_popup);
         attributes.event_mask = mask;
@@ -383,15 +377,23 @@ pub const Host = struct {
         );
     }
 
-    pub fn upload(host: *Host, image: *render.Image) c.Pixmap {
+    pub fn upload(host: *const Host, image: *render.Image) c.Pixmap {
         var pixmap: c.Pixmap = c.None;
         if (c.RConvertImage(host.context, @ptrCast(image), &pixmap) == 0) common.oom();
         return pixmap;
     }
 
+    /// Where it is on the screen.
+    pub fn origin(host: *const Host) [2]c_int {
+        var place: [2]c_int = .{ 0, 0 };
+        var child: c.Window = c.None;
+        const root = c.XRootWindow(host.display, host.context.screen_number);
+        _ = c.XTranslateCoordinates(host.display, host.window, root, 0, 0, &place[0], &place[1], &child);
+        return place;
+    }
+
     /// Shows what has changed. Only necessary outside of an event of the section.
     pub fn update(host: *Host) void {
-        if (host.window != c.None) host.showWells();
         const part = host.panel.takeDamage() orelse return;
         const image = host.panel.image;
         const r = part.intersect(.{ .x = 0, .y = 0, .w = image.width, .h = image.height });
@@ -554,10 +556,7 @@ pub const Host = struct {
     fn openMenu(context: *anyopaque, image: *render.Image, wanted: Rect) Rect {
         const host: *Host = @ptrCast(@alignCast(context));
         const root = c.XRootWindow(host.display, host.context.screen_number);
-        var x: c_int = 0;
-        var y: c_int = 0;
-        var child: c.Window = c.None;
-        _ = c.XTranslateCoordinates(host.display, host.window, root, 0, 0, &x, &y, &child);
+        const x, const y = host.origin();
         host.menu_origin = .{ x, y };
         host.menu = host.createWindow(root, .{ .x = x + wanted.x, .y = y + wanted.y, .w = wanted.w, .h = wanted.h }, true, 0);
         host.showMenu(image);
@@ -629,36 +628,6 @@ pub const Callback = struct {
 
     pub fn run(callback: Callback) void {
         callback.call(callback.context);
-    }
-};
-
-/// The only widget of WINGs in a section: colors can be dragged from one to another, also those of the
-/// color panel.
-pub const Well = struct {
-    host: *Host,
-    widget: *c.WMColorWell,
-    pages: ?ui.Pages,
-    action: ?Callback = null,
-
-    /// Valid until it changes.
-    pub fn color(well: *const Well) *c.WMColor {
-        return c.WMGetColorWellColor(well.widget).?;
-    }
-
-    pub fn setColor(well: *Well, new: *c.WMColor) void {
-        c.WMSetColorWellColor(well.widget, new);
-    }
-
-    /// The function is called when the user has chosen another color.
-    pub fn onChange(well: *Well, context: anytype, comptime function: fn (@TypeOf(context)) void) void {
-        well.action = .init(context, function);
-        c.WMAddNotificationObserver(notice, well, c.WMColorWellDidChangeNotification, well.widget);
-    }
-
-    fn notice(data: ?*anyopaque, _: ?*c.WMNotification) callconv(.c) void {
-        const well: *Well = @ptrCast(@alignCast(data));
-        well.action.?.run();
-        well.host.update();
     }
 };
 
@@ -771,6 +740,11 @@ pub fn handleEvent(event: *c.XEvent) bool {
     const host = for (hosts.items) |host| {
         if (host.window == event.xany.window) break host;
     } else return false;
+    switch (event.type) {
+        c.ButtonPress, c.ButtonRelease => host.mouse = .{ event.xbutton.x_root, event.xbutton.y_root },
+        c.MotionNotify => host.mouse = .{ event.xmotion.x_root, event.xmotion.y_root },
+        else => {},
+    }
     switch (event.type) {
         c.ButtonPress => host.handlePress(&event.xbutton),
         c.ButtonRelease => if (event.xbutton.button == @as(c_uint, if (host.panel.held_by_middle) c.Button2 else c.Button1))

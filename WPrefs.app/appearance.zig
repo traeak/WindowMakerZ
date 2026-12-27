@@ -13,6 +13,7 @@ const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
 const N_ = common.N_;
+const Well = @import("well.zig").Well;
 const Colored = preview_zig.Colored;
 const MenuStyle = preview_zig.MenuStyle;
 const Part = preview_zig.Part;
@@ -166,8 +167,8 @@ pub const Appearance = struct {
 
     // The page for colors
     colored: *Widget,
-    well: *host_zig.Well,
-    samples: [sample_colors.len]*host_zig.Well,
+    well: *Well,
+    samples: [sample_colors.len]*Well,
 
     // The page for options
     menu_style: std.enums.EnumArray(MenuStyle, *Widget),
@@ -227,13 +228,12 @@ pub const Appearance = struct {
         var colored_items: [color_options.values.len]ui.PopUp.Item = undefined;
         for (&colored_items, color_options.values) |*item, option| item.* = .{ .text = tr(option.label) };
         const colored = try panel.addPopUp(inside(page, 7, 7, 228, 20), .{ .font = font, .items = &colored_items }, .init(appearance, onColored));
-        const well = try host.addWell(inside(page, 30, 75, 65, 50));
+        const well = try host.addWell(inside(page, 30, 75, 65, 50), true);
         well.onChange(appearance, onColor);
-        var samples: [sample_colors.len]*host_zig.Well = undefined;
+        var samples: [sample_colors.len]*Well = undefined;
         for (&samples, 0..) |*sample, i| {
             const n: i32 = @intCast(i);
-            sample.* = try host.addWell(inside(page, 134 + 22 * @mod(n, 4), 45 + 22 * @divTrunc(n, 4), 22, 22));
-            c.WSetColorWellBordered(sample.*.widget, c.False);
+            sample.* = try host.addWell(inside(page, 134 + 22 * @mod(n, 4), 45 + 22 * @divTrunc(n, 4), 22, 22), false);
         }
 
         panel.adding_to = ui.onPage(@backingInt(Page.options));
@@ -296,7 +296,7 @@ pub const Appearance = struct {
         for (std.enums.values(Colored)) |colored| {
             const option = color_options.get(colored);
             const name = settings.string(option.setting) orelse option.default;
-            preview.colors.set(colored, c.WMCreateNamedColor(host.screen, name, c.False) orelse c.WMBlackColor(host.screen).?);
+            preview.colors.set(colored, textures.parseColor(host.context, name) orelse ui.colors.black);
         }
         appearance.well.setColor(preview.colors.get(.focused_title));
 
@@ -325,9 +325,8 @@ pub const Appearance = struct {
         const preview = &appearance.preview;
         for (std.enums.values(Part)) |part| settings.setObject(part_options.get(part).setting, appearance.textureFor(part).value);
         for (std.enums.values(Colored)) |colored| {
-            const text = c.WMGetColorRGBDescription(preview.colors.get(colored)) orelse continue;
-            defer c.wfree(text);
-            settings.setString(color_options.get(colored).setting, text);
+            var buffer: [8]u8 = undefined;
+            settings.setString(color_options.get(colored).setting, textures.describeColor(&buffer, preview.colors.get(colored)));
         }
         settings.setString("MenuStyle", menu_styles.get(preview.menu_style).value);
         settings.setString("TitleJustify", alignments.get(preview.alignment).value);
@@ -359,13 +358,10 @@ pub const Appearance = struct {
     }
 
     fn loadSamples(appearance: *Appearance) void {
-        const screen = appearance.host.screen;
         const array: ?*c.WMPropList = c.WMGetUDObjectForKey(c.WMGetStandardUserDefaults(), "ColorList");
         for (appearance.samples, sample_colors, 0..) |sample, default, i| {
             const name = if (array) |own| (if (c.WMIsPLArray(own) != 0) textures.textAt(own, i) else null) orelse continue else default;
-            const color = c.WMCreateNamedColor(screen, name, c.False) orelse continue;
-            defer c.WMReleaseColor(color);
-            sample.setColor(color);
+            sample.setColor(textures.parseColor(appearance.host.context, name) orelse continue);
         }
     }
 
@@ -385,9 +381,8 @@ pub const Appearance = struct {
         const colors = textures.listOf(&.{});
         defer c.WMReleasePropList(colors);
         for (appearance.samples) |sample| {
-            const text = c.WMGetColorRGBDescription(sample.color());
-            defer c.wfree(text);
-            textures.append(colors, text);
+            var buffer: [8]u8 = undefined;
+            textures.append(colors, textures.describeColor(&buffer, sample.color));
         }
         c.WMSetUDObjectForKey(defaults, colors, "ColorList");
         c.WMSynchronizeUserDefaults(defaults);
@@ -498,9 +493,7 @@ pub const Appearance = struct {
 
     fn onColor(appearance: *Appearance) void {
         const colored = appearance.chosenColored();
-        const color = c.WMRetainColor(appearance.well.color());
-        c.WMReleaseColor(appearance.preview.colors.get(colored));
-        appearance.preview.colors.set(colored, color.?);
+        appearance.preview.colors.set(colored, appearance.well.color);
         appearance.preview.drawColored(.initOne(colored));
         appearance.picture.paint();
     }
