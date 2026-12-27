@@ -987,7 +987,10 @@ void SetTexturePanelTexture(TexturePanel *panel, const char *name, WMPropList *t
 	updateOkButton(panel);
 
 	if (gradient > 0) {
-		updateGradButtons(panel);
+		if (panel->currentType == TYPE_GRADIENT)
+			updateGradButtons(panel);
+		else
+			updateSGradButtons(panel);
 
 		switch (toupper(gradient)) {
 		case 'H':
