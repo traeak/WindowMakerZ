@@ -614,6 +614,28 @@ static void updateImage(TexturePanel *panel, const char *path)
 	}
 }
 
+/* the file of the texture, as an absolute path if it is found */
+static void setImageFile(TexturePanel *panel, const char *type, const char *name)
+{
+	if (panel->image)
+		RReleaseImage(panel->image);
+	panel->image = NULL;
+	WMSetLabelImage(panel->imageL, NULL);
+	WMResizeWidget(panel->imageL, 1, 1);
+
+	WMSetTextFieldText(panel->imageT, name);
+
+	if (panel->imageFile)
+		wfree(panel->imageFile);
+	panel->imageFile = wfindfileinarray(panel->pathList, name);
+	if (panel->imageFile) {
+		updateImage(panel, panel->imageFile);
+	} else {
+		wwarning(_("could not find file '%s' for texture type %s"), name, type);
+		panel->imageFile = wstrdup(name);
+	}
+}
+
 static void browseImageCallback(WMWidget *w, void *data)
 {
 	TexturePanel *panel = (TexturePanel *) data;
@@ -681,6 +703,26 @@ static void buttonCallback(WMWidget *w, void *data)
 		(*panel->cancelAction) (panel->cancelData);
 }
 
+/* only if the texture is complete */
+static void updateOkButton(TexturePanel *panel)
+{
+	Bool complete;
+
+	switch (panel->currentType) {
+	case TYPE_GRADIENT:
+		complete = WMGetListNumberOfRows(panel->gcolL) > 1;
+		break;
+	case TYPE_TGRADIENT:
+	case TYPE_PIXMAP:
+		complete = panel->image != NULL;
+		break;
+	default:
+		complete = True;
+		break;
+	}
+	WMSetButtonEnabled(panel->okB, complete);
+}
+
 static void changeTypeCallback(WMWidget *w, void *data)
 {
 	TexturePanel *panel = (TexturePanel *) data;
@@ -709,21 +751,18 @@ static void changeTypeCallback(WMWidget *w, void *data)
 	switch (newType) {
 	case TYPE_SGRADIENT:
 		updateSGradButtons(panel);
-		WMSetButtonEnabled(panel->okB, True);
 		break;
 	case TYPE_GRADIENT:
 		updateGradButtons(panel);
-		WMSetButtonEnabled(panel->okB, WMGetListNumberOfRows(panel->gcolL) > 1);
 		break;
 	case TYPE_TGRADIENT:
 	case TYPE_PIXMAP:
 		updateImage(panel, NULL);
-		WMSetButtonEnabled(panel->okB, panel->image != NULL);
 		break;
 	default:
-		WMSetButtonEnabled(panel->okB, True);
 		break;
 	}
+	updateOkButton(panel);
 }
 
 /*
@@ -832,11 +871,6 @@ void SetTexturePanelTexture(TexturePanel *panel, const char *name, WMPropList *t
 
 		gradient = type[1];
 
-		WMSetTextFieldText(panel->imageT, WMGetFromPLString(WMGetFromPLArray(texture, 1)));
-		if (panel->imageFile)
-			wfree(panel->imageFile);
-		panel->imageFile = wstrdup(WMGetFromPLString(WMGetFromPLArray(texture, 1)));
-
 		if (sscanf(WMGetFromPLString(WMGetFromPLArray(texture, 2)), "%i", &i) != 1)
 			i = 180;
 		WMSetSliderValue(panel->topaS, i);
@@ -863,21 +897,8 @@ void SetTexturePanelTexture(TexturePanel *panel, const char *name, WMPropList *t
 
 		WMReleaseColor(color);
 
-		WMSetTextFieldText(panel->imageT, WMGetFromPLString(WMGetFromPLArray(texture, 1)));
-
-		if (panel->imageFile)
-			wfree(panel->imageFile);
-		panel->imageFile = wfindfileinarray(panel->pathList,
-						    WMGetFromPLString(WMGetFromPLArray(texture, 1)));
-		if (panel->imageFile != NULL) {
-
-			panel->image = RLoadImage(WMScreenRContext(scr), panel->imageFile, 0);
-			updateTGradImage(panel);
-
-			updateSGradButtons(panel);
-		} else
-			wwarning(_("could not load file '%s': %s"), panel->imageFile,
-				 RMessageForError(RErrorCode));
+		setImageFile(panel, type, WMGetFromPLString(WMGetFromPLArray(texture, 1)));
+		updateSGradButtons(panel);
 
 		/*............................................... */
 	} else if (strcasecmp(type, "mhgradient") == 0
@@ -954,21 +975,16 @@ void SetTexturePanelTexture(TexturePanel *panel, const char *name, WMPropList *t
 			break;
 		}
 
-		WMSetTextFieldText(panel->imageT, WMGetFromPLString(WMGetFromPLArray(texture, 1)));
-
-		if (panel->imageFile)
-			wfree(panel->imageFile);
-		panel->imageFile = wfindfileinarray(panel->pathList,
-						    WMGetFromPLString(WMGetFromPLArray(texture, 1)));
-
 		color = WMCreateNamedColor(scr, WMGetFromPLString(WMGetFromPLArray(texture, 2)), False);
 		WMSetColorWellColor(panel->defcW, color);
 		WMReleaseColor(color);
 
-		updateImage(panel, panel->imageFile);
+		setImageFile(panel, type, WMGetFromPLString(WMGetFromPLArray(texture, 1)));
 	}
 
 	changeTypeCallback(panel->typeP, panel);
+	/* also if the type is the same as before */
+	updateOkButton(panel);
 
 	if (gradient > 0) {
 		updateGradButtons(panel);
