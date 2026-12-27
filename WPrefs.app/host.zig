@@ -1,5 +1,5 @@
-//! Shows sections that are made of the widgets of the window manager in the window of WPrefs,
-//! where the others still have those of WINGs.
+//! Shows widgets of the toolkit in windows of WINGs, which is still there for the windows themselves, for
+//! the panels that ask something and for colors.
 
 const std = @import("std");
 const common = @import("common.zig");
@@ -12,7 +12,7 @@ const c = common.c;
 const gpa = common.gpa;
 const Rect = render.Rect;
 
-/// The one that is visible, unless it is one of WINGs.
+/// The section that is visible.
 var current: ?*Host = null;
 /// All that have been visible.
 var hosts: std.ArrayList(*Host) = .empty;
@@ -21,8 +21,9 @@ var main_has_keys = false;
 
 /// The one with all sections.
 pub var main_window: *c.WMWindow = undefined;
-/// Of the space for the sections in it. The edges are outside of the window.
+/// Of the frame around the sections in it. The edges at its sides are outside of the window.
 pub const frame_width = 524;
+const section_place: Rect = .{ .x = 0, .y = 107, .w = 520, .h = 231 };
 
 /// A section, as the main window sees it. Each exists once.
 pub const Section = struct {
@@ -30,8 +31,8 @@ pub const Section = struct {
     description: [:0]const u8,
     /// The name of its image.
     icon: [:0]const u8,
-    /// Has to be called before the others, with a widget for it.
-    create: *const fn (parent: *anyopaque) void,
+    /// Has to be called before the others.
+    create: *const fn (window: *c.WMWindow) void,
     store: *const fn () void,
     show: *const fn () void,
     /// The next one is visible already.
@@ -46,8 +47,8 @@ pub const Section = struct {
             var host: Host = undefined;
             var contents: Contents = undefined;
 
-            fn create(parent: *anyopaque) void {
-                host.init(parent, 2) catch common.oom();
+            fn create(window: *c.WMWindow) void {
+                host.init(window, section_place) catch common.oom();
                 contents.create(&host) catch common.oom();
                 contents.load() catch common.oom();
                 host.finish();
@@ -113,7 +114,7 @@ pub const Host = struct {
     box: *c.WMBox,
     panel: ui.Panel,
     font: *render.Font,
-    /// A widget of WINGs. Null in the window of WPrefs.
+    /// A widget of WINGs. Null for a section.
     own_window: ?*anyopaque = null,
     has_keys: bool = false,
     wells: std.ArrayList(*Well) = .empty,
@@ -141,7 +142,7 @@ pub const Host = struct {
 
     /// The window has to have its size already. After all widgets are there, `finish` has to be called.
     pub fn initWindow(host: *Host, window: *anyopaque) error{OutOfMemory}!void {
-        try host.init(window, 0);
+        try host.init(window, null);
         host.own_window = window;
     }
 
@@ -172,10 +173,14 @@ pub const Host = struct {
         _ = c.XClearWindow(host.display, host.window);
     }
 
-    fn init(host: *Host, parent: ?*anyopaque, margin: c_int) error{OutOfMemory}!void {
+    /// Without a place it takes the whole parent.
+    fn init(host: *Host, parent: ?*anyopaque, wanted: ?Rect) error{OutOfMemory}!void {
         const screen = c.WMWidgetScreen(parent).?;
         const box = c.WMCreateBox(parent) orelse return error.OutOfMemory;
-        c.WMSetViewExpandsToParent(viewOf(box), margin, margin, margin, margin);
+        if (wanted) |place| {
+            c.WMMoveWidget(box, place.x, place.y);
+            c.WMResizeWidget(box, @intCast(place.w), @intCast(place.h));
+        } else c.WMSetViewExpandsToParent(viewOf(box), 0, 0, 0, 0);
         host.* = .{
             .screen = screen,
             .context = c.WMScreenRContext(screen),

@@ -4,72 +4,77 @@ const std = @import("std");
 const common = @import("common.zig");
 const host_zig = @import("host.zig");
 const settings = @import("settings.zig");
+const render = @import("render");
+const ui = @import("ui");
 const Version = @import("version.zig").Version;
 const c = common.c;
 const tr = common.tr;
 const Section = host_zig.Section;
 
-const sections = [_]Section{
-    .of(@import("focus.zig").Focus),
-    .of(@import("windowhandling.zig").WindowHandling),
-    .of(@import("menupreferences.zig").MenuPreferences),
-    .of(@import("icons.zig").Icons),
-    .of(@import("preferences.zig").Preferences),
-    .of(@import("paths.zig").Paths),
-    .of(@import("docks.zig").Docks),
-    .of(@import("workspace.zig").Workspace),
-    .of(@import("configurations.zig").Configurations),
-    .of(@import("menu.zig").MenuSection),
-    .of(@import("keyboardshortcuts.zig").KeyboardShortcuts),
-    .of(@import("hotcorners.zig").HotCorners),
-    .of(@import("mousesettings.zig").MouseSettings),
-    .of(@import("appearance.zig").Appearance),
-    .of(@import("fonts.zig").Fonts),
-    .of(@import("expert.zig").Expert),
+const Entry = struct {
+    section: Section,
+    /// Whether it has been visible.
+    exists: bool = false,
 };
-/// Which have been visible.
-var created: [sections.len]bool = @splat(false);
-var current: ?usize = null;
+
+var entries = [_]Entry{
+    .{ .section = .of(@import("focus.zig").Focus) },
+    .{ .section = .of(@import("windowhandling.zig").WindowHandling) },
+    .{ .section = .of(@import("menupreferences.zig").MenuPreferences) },
+    .{ .section = .of(@import("icons.zig").Icons) },
+    .{ .section = .of(@import("preferences.zig").Preferences) },
+    .{ .section = .of(@import("paths.zig").Paths) },
+    .{ .section = .of(@import("docks.zig").Docks) },
+    .{ .section = .of(@import("workspace.zig").Workspace) },
+    .{ .section = .of(@import("configurations.zig").Configurations) },
+    .{ .section = .of(@import("menu.zig").MenuSection) },
+    .{ .section = .of(@import("keyboardshortcuts.zig").KeyboardShortcuts) },
+    .{ .section = .of(@import("hotcorners.zig").HotCorners) },
+    .{ .section = .of(@import("mousesettings.zig").MouseSettings) },
+    .{ .section = .of(@import("appearance.zig").Appearance) },
+    .{ .section = .of(@import("fonts.zig").Fonts) },
+    .{ .section = .of(@import("expert.zig").Expert) },
+};
+/// The one that is visible.
+var current: ?*Entry = null;
 
 var screen: *c.WMScreen = undefined;
 var window: *c.WMWindow = undefined;
-var strip: *c.WMScrollView = undefined;
-/// With the buttons of the sections.
-var buttons: *c.WMFrame = undefined;
-/// Where the sections are.
-var frame: *c.WMFrame = undefined;
-var name: *c.WMLabel = undefined;
-var version_label: *c.WMLabel = undefined;
+/// Everything in it except for the sections.
+var host: host_zig.Host = undefined;
+/// Where the buttons of the sections are.
+var strip: *ui.Widget = undefined;
 /// What happens while the program starts.
-var status: *c.WMLabel = undefined;
-var save_button: *c.WMButton = undefined;
-var balloons: *c.WMButton = undefined;
+var status: *ui.Widget = undefined;
+var balloons: *ui.Widget = undefined;
+
+/// Of the panel.
+const Page = enum { start, section };
 
 const width = 520;
 const height = 390;
 
 pub fn open(on: *c.WMScreen) error{OutOfMemory}!void {
     screen = on;
-    const display = c.WMScreenDisplay(screen).?;
     loadIcon();
     createWindow();
-    try createWidgets();
     c.WMRealizeWidget(window);
+    try host.initWindow(window);
+    try addWidgets();
+    c.WMMapWidget(host.box);
+    host.finish();
 
     const pid: c_long = c.getpid();
-    const property = c.XInternAtom(display, "_NET_WM_PID", c.False);
-    _ = c.XChangeProperty(display, c.WMWidgetXID(window), property, c.XA_CARDINAL, 32, c.PropModeReplace, @ptrCast(&pid), 1);
+    const property = c.XInternAtom(host.display, "_NET_WM_PID", c.False);
+    _ = c.XChangeProperty(host.display, c.WMWidgetXID(window), property, c.XA_CARDINAL, 32, c.PropModeReplace, @ptrCast(&pid), 1);
     c.WMSetWindowMiniwindowImage(window, c.WMGetApplicationIconImage(screen));
 
     c.WMMapWidget(window);
-    _ = c.XFlush(display);
-    c.WMSetLabelText(status, tr("Loading Window Maker configuration files..."));
-    _ = c.XFlush(display);
+    say(tr("Loading Window Maker configuration files..."));
     try loadSettings();
-    c.WMSetLabelText(status, tr("Initializing configuration panels..."));
-    for (0..sections.len) |i| addButton(i);
-    c.WMRealizeWidget(strip);
-    c.WMSetLabelText(status, "");
+    say(tr("Initializing configuration panels..."));
+    try addButtons();
+    say("");
 }
 
 fn loadIcon() void {
@@ -86,139 +91,102 @@ fn createWindow() void {
     host_zig.main_window = window;
     c.WMResizeWidget(window, width, height);
     c.WMSetWindowTitle(window, tr("Window Maker Preferences"));
-    c.WMSetWindowCloseAction(window, onClose, null);
+    c.WMSetWindowCloseAction(window, quit, null);
     c.WMSetWindowMaxSize(window, width, height);
     c.WMSetWindowMinSize(window, width, height);
     c.WMSetWindowMiniwindowTitle(window, tr("Preferences"));
 }
 
-fn createWidgets() error{OutOfMemory}!void {
-    strip = c.WMCreateScrollView(window) orelse common.oom();
-    c.WMResizeWidget(strip, 500, 87);
-    c.WMMoveWidget(strip, 10, 10);
-    c.WMSetScrollViewRelief(strip, c.WRSunken);
-    c.WMSetScrollViewHasHorizontalScroller(strip, c.True);
-    c.WMSetScrollViewHasVerticalScroller(strip, c.False);
-    c.WMSetScrollerArrowsPosition(c.WMGetScrollViewHorizontalScroller(strip), c.WSANone);
-    buttons = c.WMCreateFrame(window) orelse common.oom();
-    c.WMSetFrameRelief(buttons, c.WRFlat);
-    c.WMSetScrollViewContentView(strip, c.WMWidgetView(buttons));
-
-    save_button = c.WMCreateCommandButton(window) orelse common.oom();
-    c.WMResizeWidget(save_button, 80, 28);
-    c.WMMoveWidget(save_button, 335, 350);
-    c.WMSetButtonText(save_button, tr("Save"));
-    c.WMSetButtonAction(save_button, onSave, null);
-    const close = c.WMCreateCommandButton(window) orelse common.oom();
-    c.WMResizeWidget(close, 80, 28);
-    c.WMMoveWidget(close, 425, 350);
-    c.WMSetButtonText(close, tr("Close"));
-    c.WMSetButtonAction(close, onClose, null);
-
-    balloons = c.WMCreateSwitchButton(window) orelse common.oom();
-    c.WMResizeWidget(balloons, 200, 28);
-    c.WMMoveWidget(balloons, 15, 350);
-    c.WMSetButtonText(balloons, tr("Balloon Help"));
-    c.WMSetButtonAction(balloons, onBalloons, null);
+fn addWidgets() error{OutOfMemory}!void {
+    const panel = &host.panel;
+    strip = try panel.addArea(.{ .x = 10, .y = 10, .w = 500, .h = 87 }, .{ .length = 0, .scroller = .{ .horizontal = true, .has_arrows = false } });
+    _ = try panel.addButton(.{ .x = 425, .y = 350, .w = 80, .h = 28 }, .{ .text = tr("Close"), .font = host.font }, .init(&host, onClose));
+    balloons = try panel.addButton(.{ .x = 15, .y = 350, .w = 200, .h = 28 }, .{ .kind = .@"switch", .text = tr("Balloon Help"), .font = host.font }, .init(&host, onBalloons));
     const wanted = c.WMGetUDBoolForKey(c.WMGetStandardUserDefaults(), "BalloonHelp");
-    c.WMSetButtonSelected(balloons, wanted);
+    balloons.setSelected(wanted != 0);
     c.WMSetBalloonEnabled(screen, wanted);
 
-    frame = c.WMCreateFrame(window) orelse common.oom();
-    c.WMResizeWidget(frame, host_zig.frame_width, 235);
-    c.WMMoveWidget(frame, -2, 105);
-    c.WMSetFrameRelief(frame, c.WRFlat);
-    name = addLabel(50, 60, tr("Window Maker Preferences"));
-    const font = c.WMCreateFont(screen, "Lucida Sans,URW Gothic L,Times New Roman,serif:bold:pixelsize=26:antialias=true");
-    c.WMSetLabelFont(name, font);
-    c.WMReleaseFont(font);
+    panel.adding_to = ui.onPage(@backingInt(Page.start));
+    const font = host.openFont("Lucida Sans,URW Gothic L,Times New Roman,serif:bold:pixelsize=26:antialias=true") orelse host.boldFontOfSize(24);
+    _ = try addLabel(155, 60, tr("Window Maker Preferences"), font);
     const version = try common.print(tr("Version %s"), .{c.VERSION});
     defer common.gpa.free(version);
-    version_label = addLabel(120, 20, version);
-    status = addLabel(150, 60, tr("Starting..."));
+    _ = try addLabel(225, 20, version, host.font);
+    status = try addLabel(255, 60, tr("Starting..."), host.font);
 
-    c.WMMapSubwidgets(window);
-    c.WMUnmapWidget(save_button);
+    panel.adding_to = ui.onPage(@backingInt(Page.section));
+    _ = try panel.addFrame(.{ .x = -2, .y = 105, .w = host_zig.frame_width, .h = 235 }, "", host.font);
+    _ = try panel.addButton(.{ .x = 335, .y = 350, .w = 80, .h = 28 }, .{ .text = tr("Save"), .font = host.font }, .init(&host, onSave));
+    panel.adding_to = null;
 }
 
-/// In the middle of the space for the sections.
-fn addLabel(y: c_int, h: c_uint, text: [:0]const u8) *c.WMLabel {
-    const label = c.WMCreateLabel(frame) orelse common.oom();
-    c.WMResizeWidget(label, host_zig.frame_width - 20, h);
-    c.WMMoveWidget(label, 10, y);
-    c.WMSetLabelTextAlignment(label, c.WACenter);
-    c.WMSetLabelText(label, text);
-    return label;
+fn addLabel(y: i32, h: i32, text: []const u8, font: *render.Font) error{OutOfMemory}!*ui.Widget {
+    return host.panel.addLabel(.{ .x = 8, .y = y, .w = width - 16, .h = h }, .{ .text = text, .font = font, .alignment = .center, .wrap = true });
+}
+
+/// The text has to stay valid.
+fn say(text: []const u8) void {
+    status.setLabel(text);
+    host.update();
+    _ = c.XFlush(host.display);
 }
 
 // The sections
 
-fn addButton(i: usize) void {
-    const Data = struct {
-        var all: [sections.len]*c.WMButton = undefined;
-    };
-    const button = c.WMCreateCustomButton(buttons, c.WBBStateLightMask | c.WBBStateChangeMask) orelse common.oom();
-    c.WMResizeWidget(button, 64, 64);
-    c.WMMoveWidget(button, @intCast(i * 64), 0);
-    c.WMSetButtonImagePosition(button, c.WIPImageOnly);
-    c.WMSetButtonAction(button, onSection, @constCast(&sections[i]));
-    c.WMSetBalloonTextForView(tr(sections[i].description), c.WMWidgetView(button));
-    setImages(button, sections[i].icon);
-    c.WMMapWidget(button);
-    Data.all[i] = button;
-    if (i > 0) c.WMGroupButtons(Data.all[0], button);
-    c.WMResizeWidget(buttons, @intCast((i + 1) * 64), 64);
-}
-
-/// The second one is for a button that is white.
-fn setImages(button: *c.WMButton, icon: [:0]const u8) void {
-    const path = host_zig.locateImage(icon) orelse return;
-    defer c.wfree(path);
-    const setters = .{ c.WMSetButtonImage, c.WMSetButtonAltImage };
-    inline for (setters, [_]c.RColor{ .{ .red = 0xae, .green = 0xaa, .blue = 0xae, .alpha = 0 }, .{ .red = 0xff, .green = 0xff, .blue = 0xff, .alpha = 0 } }) |set, color| {
-        const image = c.WMCreateBlendedPixmapFromFile(screen, path, &color);
-        if (image == null) common.warning(@src(), tr("could not load icon file %s"), .{path});
-        set(button, image);
-        if (image != null) c.WMReleasePixmap(image);
+fn addButtons() error{OutOfMemory}!void {
+    const size = 64;
+    strip.kind.area.length = entries.len * size;
+    strip.paint();
+    const visible = strip.kind.area.viewport(strip.place);
+    host.panel.adding_in = strip;
+    defer host.panel.adding_in = null;
+    for (&entries, 0..) |*entry, i| {
+        const place: render.Rect = .{ .x = visible.x + @as(i32, @intCast(i)) * size, .y = visible.y, .w = size, .h = size };
+        const button = try host.panel.addButton(place, .{
+            .kind = .radio,
+            .text = "",
+            .font = host.font,
+            .images = .{ .normal = host.loadShades(entry.section.icon), .edge = .white },
+        }, .init(entry, showSection));
+        button.hint = tr(entry.section.description);
     }
 }
 
-fn onSection(_: ?*c.WMWidget, data: ?*anyopaque) callconv(.c) void {
-    const chosen: *const Section = @ptrCast(@alignCast(data));
-    showSection(chosen - &sections[0]);
-}
-
-fn showSection(i: usize) void {
-    if (current == i) return;
-    if (current == null) {
-        for ([_]*c.WMLabel{ name, version_label, status }) |label| c.WMDestroyWidget(label);
-        c.WMSetFrameRelief(frame, c.WRGroove);
-        c.WMMapWidget(save_button);
-    }
-    if (!created[i]) sections[i].create(frame);
-    created[i] = true;
-    c.WMSetWindowTitle(window, tr(sections[i].title));
-    sections[i].show();
-    if (current) |old| sections[old].hide();
-    current = i;
+fn showSection(entry: *Entry, _: *ui.Widget) void {
+    if (current == entry) return;
+    host.panel.showPage(@backingInt(Page.section));
+    // The section may ask something
+    host.update();
+    const section = &entry.section;
+    if (!entry.exists) section.create(window);
+    entry.exists = true;
+    c.WMSetWindowTitle(window, tr(section.title));
+    section.show();
+    if (current) |old| old.section.hide();
+    current = entry;
 }
 
 // The buttons
 
-fn onClose(_: ?*c.WMWidget, _: ?*anyopaque) callconv(.c) void {
-    for (sections, created) |section, exists| if (exists) section.close();
+fn onClose(_: *host_zig.Host, _: *ui.Widget) void {
+    quit(null, null);
+}
+
+fn quit(_: ?*c.WMWidget, _: ?*anyopaque) callconv(.c) void {
+    for (&entries) |*entry| if (entry.exists) entry.section.close();
     c.WMReleaseApplication();
     c.exit(0);
 }
 
-fn onBalloons(_: ?*c.WMWidget, _: ?*anyopaque) callconv(.c) void {
-    const wanted = c.WMGetButtonSelected(balloons);
+fn onBalloons(_: *host_zig.Host, _: *ui.Widget) void {
+    const wanted = @intFromBool(balloons.isSelected());
     c.WMSetBalloonEnabled(screen, wanted);
     c.WMSetUDBoolForKey(c.WMGetStandardUserDefaults(), wanted, "BalloonHelp");
 }
 
-fn onSave(_: ?*c.WMWidget, _: ?*anyopaque) callconv(.c) void {
-    for (sections, created) |section, exists| if (exists) section.store();
+fn onSave(_: *host_zig.Host, _: *ui.Widget) void {
+    host.update();
+    for (&entries) |*entry| if (entry.exists) entry.section.store();
     settings.save() catch {
         const message = std.mem.concatWithSentinel(common.gpa, u8, &.{ tr("Could not save the settings in this file:\n"), std.mem.span(settings.own_path) }, 0) catch common.oom();
         defer common.gpa.free(message);
@@ -229,7 +197,7 @@ fn onSave(_: ?*c.WMWidget, _: ?*anyopaque) callconv(.c) void {
 
 /// The window manager reads its settings again.
 fn reconfigure() void {
-    const display = c.WMScreenDisplay(screen).?;
+    const display = host.display;
     const root = c.XDefaultRootWindow(display);
     var event = std.mem.zeroes(c.XEvent);
     event.xclient.type = c.ClientMessage;
