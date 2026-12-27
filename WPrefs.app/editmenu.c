@@ -984,6 +984,7 @@ static WEditMenu *findMenuInWindow(Display * dpy, Window toplevel, int x, int y)
 
 			menu = findMenuInWindow(dpy, tmp, x - attr.x, y - attr.y);
 			if (menu) {
+				XSetErrorHandler(oldHandler);
 				XFree(children);
 				return menu;
 			}
