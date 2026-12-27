@@ -690,6 +690,8 @@ static void createPanel(Panel * p)
 	} else
 		WMAddListItem(panel->familyL, "sans serif");
 
+	/* nothing is selected if the family of a font is not installed */
+	WMSetListAllowEmptySelection(panel->familyL, True);
 	WMSetListAction(panel->familyL, selectedFamily, panel);
 
 	vbox = WMCreateBox(hbox);
