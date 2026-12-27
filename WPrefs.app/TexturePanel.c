@@ -651,7 +651,7 @@ static void browseImageCallback(WMWidget *w, void *data)
 		if (tmp) {
 			if (strcmp(fullpath, tmp) == 0) {
 				wfree(path);
-				path = tmp2;
+				path = wstrdup(tmp2);
 			}
 			wfree(tmp);
 		}
