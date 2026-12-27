@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const settings = @import("settings.zig");
 const render = @import("render");
 const c = common.c;
 const tr = common.tr;
@@ -213,7 +214,7 @@ fn directionOf(kind: [:0]const u8, letter: usize) Direction {
 
 /// An image of the user.
 fn load(context: *c.RContext, kind: [:0]const u8, name: [:0]const u8) ?*c.RImage {
-    const path = c.wfindfileinarray(c.GetObjectForKey("PixmapPath"), name);
+    const path = c.wfindfileinarray(settings.object("PixmapPath"), name);
     if (path == null) {
         common.warning(@src(), tr("could not find file '%s' for texture type %s"), .{ name.ptr, kind.ptr });
         return null;

@@ -10,11 +10,7 @@ const tr = common.tr;
 const N_ = common.N_;
 const Widget = ui.Widget;
 
-export fn InitIcons(parent: ?*anyopaque) *c.Panel {
-    return host_zig.Section(Icons).add(parent);
-}
-
-const Icons = struct {
+pub const Icons = struct {
     /// Along the edges of a small screen.
     places: [positions.len]*Widget,
     place: usize,

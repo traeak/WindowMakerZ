@@ -12,11 +12,7 @@ const N_ = common.N_;
 const Rect = render.Rect;
 const Widget = ui.Widget;
 
-export fn InitWindowHandling(parent: ?*anyopaque) *c.Panel {
-    return host_zig.Section(WindowHandling).add(parent);
-}
-
-const WindowHandling = struct {
+pub const WindowHandling = struct {
     placement: *Widget,
     /// A small screen with a window on it, between the sliders that move it.
     preview: *Widget,

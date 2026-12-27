@@ -10,11 +10,7 @@ const tr = common.tr;
 const N_ = common.N_;
 const Widget = ui.Widget;
 
-export fn InitFocus(parent: ?*anyopaque) *c.Panel {
-    return host_zig.Section(Focus).add(parent);
-}
-
-const Focus = struct {
+pub const Focus = struct {
     manual: *Widget,
     automatic: *Widget,
     colormap_manual: *Widget,

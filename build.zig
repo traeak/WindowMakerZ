@@ -258,17 +258,12 @@ pub fn build(b: *Build) void {
 
     // WPrefs
     const wprefs_m = cx.module(&.{});
-    sources(wprefs_m, b, "WPrefs.app", &wprefs_sources, &.{"-DBUILDING_WPREFS"});
-    pkg(wprefs_m, &.{ "x11", "xext", "fontconfig", "pango" });
-    // The sections that are written in Zig
-    const sections_m = cx.module(&.{});
-    sections_m.root_source_file = b.path("WPrefs.app/wprefs.zig");
-    sections_m.addImport("c", utilityHeaders(b, cx, "WPrefs.app/headers.h"));
-    sections_m.addImport("render", render_m);
-    sections_m.addImport("ui", ui_m);
-    sections_m.addImport("fontsettings", fontsettings_m);
-    pkg(sections_m, &.{ "x11", "xrender", "fontconfig" });
-    wprefs_m.linkLibrary(cx.library("Sections", sections_m));
+    wprefs_m.root_source_file = b.path("WPrefs.app/wprefs.zig");
+    wprefs_m.addImport("c", utilityHeaders(b, cx, "WPrefs.app/headers.h"));
+    wprefs_m.addImport("render", render_m);
+    wprefs_m.addImport("ui", ui_m);
+    wprefs_m.addImport("fontsettings", fontsettings_m);
+    pkg(wprefs_m, &.{ "x11", "xext", "xrender", "fontconfig", "pango" });
     wprefs_m.linkLibrary(wings);
     wprefs_m.linkLibrary(wutil);
     wprefs_m.linkLibrary(wraster);
@@ -575,12 +570,6 @@ const wmlib_sources = [_][]const u8{
     "app.c",
     "event.c",
     "command.c",
-};
-
-const wprefs_sources = [_][]const u8{
-    "main.c",
-    "WPrefs.c",
-    "xmodifier.c",
 };
 
 const generated_menus = [_][]const u8{

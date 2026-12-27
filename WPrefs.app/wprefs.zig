@@ -1,22 +1,87 @@
-//! The part of WPrefs that is written in Zig.
+//! WPrefs, the preferences program of Window Maker.
 
-comptime {
-    _ = @import("appearance.zig");
-    _ = @import("host.zig");
-    _ = @import("capture.zig");
-    _ = @import("configurations.zig");
-    _ = @import("docks.zig");
-    _ = @import("expert.zig");
-    _ = @import("focus.zig");
-    _ = @import("fonts.zig");
-    _ = @import("hotcorners.zig");
-    _ = @import("icons.zig");
-    _ = @import("keyboardshortcuts.zig");
-    _ = @import("menu.zig");
-    _ = @import("menupreferences.zig");
-    _ = @import("mousesettings.zig");
-    _ = @import("paths.zig");
-    _ = @import("preferences.zig");
-    _ = @import("windowhandling.zig");
-    _ = @import("workspace.zig");
+const std = @import("std");
+const common = @import("common.zig");
+const host = @import("host.zig");
+const window = @import("window.zig");
+const c = common.c;
+const tr = common.tr;
+
+pub export fn main(count: c_int, arguments: [*c][*c]u8) c_int {
+    var argc = count;
+    c.WMInitializeApplication("WPrefs", &argc, arguments);
+    findResources();
+    if (@hasDecl(c, "I18N")) openTranslations();
+
+    const argv: []const [*:0]const u8 = @ptrCast(arguments[0..@intCast(argc)]);
+    const display_name = readOptions(argv) catch |err| return if (err == error.Finished) 0 else 1;
+    const display = c.XOpenDisplay(display_name) orelse {
+        common.fatal(@src(), tr("could not open display %s"), .{c.XDisplayName(display_name)});
+        return 1;
+    };
+    const screen = c.WMCreateScreen(display, c.XDefaultScreen(display)) orelse {
+        common.fatal(@src(), tr("could not initialize application"), .{});
+        return 1;
+    };
+    c.WMPLSetCaseSensitive(c.False);
+    window.open(screen) catch common.oom();
+
+    while (true) {
+        var event: c.XEvent = undefined;
+        c.WMNextEvent(display, &event);
+        if (!host.handleEvent(&event)) _ = c.WMHandleEvent(&event);
+    }
+}
+
+/// The images, which may also be beside the program or in the directory above it.
+fn findResources() void {
+    for ([_][*:0]const u8{ c.RESOURCE_PATH, ".", ".." }) |path| {
+        c.WMSetResourcePath(path);
+        c.wfree(c.WMPathForResourceOfType("WPrefs.png", null) orelse continue);
+        return;
+    }
+}
+
+extern "c" fn bindtextdomain(domain: [*:0]const u8, directory: [*:0]const u8) ?[*:0]const u8;
+extern "c" fn bind_textdomain_codeset(domain: [*:0]const u8, codeset: [*:0]const u8) ?[*:0]const u8;
+extern "c" fn textdomain(domain: [*:0]const u8) ?[*:0]const u8;
+
+fn openTranslations() void {
+    _ = bindtextdomain("WPrefs", std.c.getenv("NLSPATH") orelse c.LOCALEDIR);
+    _ = bind_textdomain_codeset("WPrefs", "UTF-8");
+    _ = textdomain("WPrefs");
+    if (c.XSupportsLocale() == 0) common.warning(@src(), tr("X server does not support locale"), .{});
+    if (c.XSetLocaleModifiers("") == null) common.warning(@src(), tr("cannot set locale modifiers"), .{});
+}
+
+/// Returns the name of the display.
+fn readOptions(argv: []const [*:0]const u8) error{ Finished, Invalid }![*:0]const u8 {
+    var display_name: [*:0]const u8 = "";
+    var i: usize = 1;
+    while (i < argv.len) : (i += 1) {
+        const option = std.mem.span(argv[i]);
+        if (std.mem.eql(u8, option, "-version") or std.mem.eql(u8, option, "--version")) {
+            _ = c.printf("WPrefs (Window Maker) %s\n", c.VERSION);
+            return error.Finished;
+        }
+        if (!std.mem.eql(u8, option, "-display")) {
+            printHelp(argv[0]);
+            return error.Finished;
+        }
+        i += 1;
+        if (i == argv.len) {
+            common.warning(@src(), tr("too few arguments for %s"), .{option.ptr});
+            return error.Invalid;
+        }
+        display_name = argv[i];
+    }
+    return display_name;
+}
+
+fn printHelp(program: [*:0]const u8) void {
+    _ = c.printf(tr("usage: %s [options]\n"), program);
+    _ = c.puts(tr("options:"));
+    _ = c.puts(tr(" -display <display>\tdisplay to be used"));
+    _ = c.puts(tr(" --version\t\tprint version number and exit"));
+    _ = c.puts(tr(" --help\t\tprint this message and exit"));
 }

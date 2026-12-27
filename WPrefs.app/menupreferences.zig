@@ -8,11 +8,7 @@ const c = common.c;
 const N_ = common.N_;
 const Widget = ui.Widget;
 
-export fn InitMenuPreferences(parent: ?*anyopaque) *c.Panel {
-    return host_zig.Section(MenuPreferences).add(parent);
-}
-
-const MenuPreferences = struct {
+pub const MenuPreferences = struct {
     speeds: [5]*Widget,
     not_aligned: *Widget,
     aligned: *Widget,

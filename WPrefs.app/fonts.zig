@@ -15,10 +15,6 @@ const Family = families_zig.Family;
 const Style = families_zig.Style;
 const Widget = ui.Widget;
 
-export fn InitFontSimple(parent: ?*anyopaque) *c.Panel {
-    return host_zig.Section(Fonts).add(parent);
-}
-
 const Option = struct {
     setting: [:0]const u8,
     label: [:0]const u8,
@@ -39,7 +35,7 @@ const options = [_]Option{
 /// In pixels.
 const sizes = [_]c_int{ 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32, 36, 48, 64, 72 };
 
-const Fonts = struct {
+pub const Fonts = struct {
     host: *host_zig.Host,
     option: *Widget,
     sample: *Widget,

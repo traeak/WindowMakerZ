@@ -788,7 +788,7 @@ fn grabPointer(display: *c.Display) void {
 /// For what else happens while something is dragged.
 fn pass(event: *c.XEvent) void {
     if (event.type == c.ButtonPress) return;
-    if (host_zig.HandleSectionEvent(event) == 0) _ = c.WMHandleEvent(event);
+    if (!host_zig.handleEvent(event)) _ = c.WMHandleEvent(event);
 }
 
 fn pointer(display: *c.Display) [2]c_int {

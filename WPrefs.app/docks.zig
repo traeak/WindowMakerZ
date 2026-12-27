@@ -10,11 +10,7 @@ const tr = common.tr;
 const N_ = common.N_;
 const Widget = ui.Widget;
 
-export fn InitDocks(parent: ?*anyopaque) *c.Panel {
-    return host_zig.Section(Docks).add(parent);
-}
-
-const Docks = struct {
+pub const Docks = struct {
     rows: [delays.len]Row,
     /// In the order of `docks`.
     toggles: [docks.len]*Widget,

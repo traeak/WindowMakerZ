@@ -26,7 +26,7 @@ pub fn readShortcut(display: *c.Display, capturing: *c.Bool, capitals: bool) ?[*
         c.WMNextEvent(display, &event);
         if (event.type == c.KeyPress) {
             append(&text, display, &event.xkey, capitals) catch common.oom();
-        } else if (host_zig.HandleSectionEvent(&event) == 0) {
+        } else if (!host_zig.handleEvent(&event)) {
             _ = c.WMHandleEvent(&event);
         }
     }

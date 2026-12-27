@@ -12,11 +12,7 @@ const tr = common.tr;
 const N_ = common.N_;
 const Widget = ui.Widget;
 
-export fn InitPaths(parent: ?*anyopaque) *c.Panel {
-    return host_zig.Section(Paths).add(parent);
-}
-
-const Paths = struct {
+pub const Paths = struct {
     host: *host_zig.Host,
     /// In the order of `kinds`.
     lists: [kinds.len]PathList,
@@ -139,7 +135,7 @@ const PathList = struct {
         c.WMSetFilePanelCanChooseFiles(panel, c.False);
         // The button is not pushed while the panel is open
         paths.host.update();
-        const chosen = c.WMRunModalFilePanelForDirectory(panel, c.GetWindow(), "/", tr("Select directory"), null);
+        const chosen = c.WMRunModalFilePanelForDirectory(panel, host_zig.main_window, "/", tr("Select directory"), null);
         paths.host.panel.releaseMouse();
         if (chosen != c.True) return;
         const name: [*:0]u8 = c.WMGetFilePanelFileName(panel) orelse return;

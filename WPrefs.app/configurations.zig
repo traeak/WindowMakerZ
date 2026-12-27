@@ -9,11 +9,7 @@ const tr = common.tr;
 const N_ = common.N_;
 const Widget = ui.Widget;
 
-export fn InitConfigurations(parent: ?*anyopaque) *c.Panel {
-    return host_zig.Section(Configurations).add(parent);
-}
-
-const Configurations = struct {
+pub const Configurations = struct {
     slide_speeds: [5]*Widget,
     shade_speeds: [5]*Widget,
     /// In the order of `styles`.

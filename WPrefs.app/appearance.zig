@@ -21,10 +21,6 @@ const Preview = preview_zig.Preview;
 const Rect = render.Rect;
 const Widget = ui.Widget;
 
-export fn InitAppearance(parent: ?*anyopaque) *c.Panel {
-    return host_zig.Section(Appearance).add(parent);
-}
-
 const PartOption = struct {
     setting: [:0]const u8,
     /// Of a texture with only this color.
@@ -146,7 +142,7 @@ const Texture = struct {
 
 const Page = enum { texture, color, options };
 
-const Appearance = struct {
+pub const Appearance = struct {
     host: *host_zig.Host,
     preview: Preview,
     picture: *Widget,
@@ -263,7 +259,7 @@ const Appearance = struct {
             .list = list,
             .edit = edit,
             .delete = delete,
-            .panel = try .create(c.GetWindow().?),
+            .panel = try .create(host_zig.main_window),
             .directory = directory,
             .led = host.imageOf(&led_xpm),
             .dark_led = host.imageOf(&dark_led_xpm),
@@ -319,7 +315,7 @@ const Appearance = struct {
 
     /// The caller has to release it.
     fn textureOf(option: PartOption) *c.WMPropList {
-        const value: ?*c.WMPropList = c.GetObjectForKey(option.setting);
+        const value: ?*c.WMPropList = settings.object(option.setting);
         if (textures.isComplete(value)) return c.WMRetainPropList(value).?;
         if (value) |wrong| textures.warnAbout(wrong);
         return textures.listOf(&.{ "solid", option.default });
@@ -327,7 +323,7 @@ const Appearance = struct {
 
     pub fn store(appearance: *Appearance) void {
         const preview = &appearance.preview;
-        for (std.enums.values(Part)) |part| c.SetObjectForKey(appearance.textureFor(part).value, part_options.get(part).setting);
+        for (std.enums.values(Part)) |part| settings.setObject(part_options.get(part).setting, appearance.textureFor(part).value);
         for (std.enums.values(Colored)) |colored| {
             const text = c.WMGetColorRGBDescription(preview.colors.get(colored)) orelse continue;
             defer c.wfree(text);

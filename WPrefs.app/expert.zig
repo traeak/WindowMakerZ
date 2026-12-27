@@ -11,10 +11,6 @@ const tr = common.tr;
 const N_ = common.N_;
 const Widget = ui.Widget;
 
-export fn InitExpert(parent: ?*anyopaque) *c.Panel {
-    return host_zig.Section(Expert).add(parent);
-}
-
 const Option = struct {
     text: [:0]const u8,
     setting: [:0]const u8,
@@ -70,7 +66,7 @@ const options = [_]Option{
     .{ .text = N_("Wrap dock-attached icons around the screen edges."), .setting = "WrapAppiconsInDock", .kind = .{ .flag = true } },
 };
 
-const Expert = struct {
+pub const Expert = struct {
     /// The switch or the field of each option.
     widgets: [options.len]*Widget,
 
@@ -149,7 +145,7 @@ const Expert = struct {
             .pictures => if (!widget.isSelected()) {
                 settings.setString(option.setting, "None");
             } else if (isNone(settings.string(option.setting))) {
-                c.RemoveObjectForKey(option.setting);
+                settings.remove(option.setting);
             },
             .own => c.WMSetUDBoolForKey(c.WMGetStandardUserDefaults(), @intFromBool(widget.isSelected()), option.setting),
         };

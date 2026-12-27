@@ -12,11 +12,7 @@ const tr = common.tr;
 const N_ = common.N_;
 const Widget = ui.Widget;
 
-export fn InitHotCornerShortcuts(parent: ?*anyopaque) *c.Panel {
-    return host_zig.Section(HotCorners).add(parent);
-}
-
-const HotCorners = struct {
+pub const HotCorners = struct {
     is_on: *Widget,
     size: *Widget,
     size_label: *Widget,

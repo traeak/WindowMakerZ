@@ -8,11 +8,7 @@ const c = common.c;
 const N_ = common.N_;
 const Widget = ui.Widget;
 
-export fn InitWorkspace(parent: ?*anyopaque) *c.Panel {
-    return host_zig.Section(Workspace).add(parent);
-}
-
-const Workspace = struct {
+pub const Workspace = struct {
     cycles: *Widget,
     /// Windows can be dragged to another workspace.
     links: *Widget,

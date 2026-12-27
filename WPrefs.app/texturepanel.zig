@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const settings = @import("settings.zig");
 const host_zig = @import("host.zig");
 const render = @import("render");
 const textures = @import("textures.zig");
@@ -196,7 +197,7 @@ pub const TexturePanel = struct {
 
     /// Without a texture, it keeps what it had. The texture has to be complete.
     pub fn open(texture: *TexturePanel, name: []const u8, wanted: ?*c.WMPropList, on_ok: host_zig.Callback) error{OutOfMemory}!void {
-        texture.paths = c.GetObjectForKey("PixmapPath");
+        texture.paths = settings.object("PixmapPath");
         try texture.name.setText(name);
         if (wanted) |array| try texture.setTexture(array);
         texture.host.update();

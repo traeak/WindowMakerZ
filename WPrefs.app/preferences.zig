@@ -10,11 +10,7 @@ const tr = common.tr;
 const N_ = common.N_;
 const Widget = ui.Widget;
 
-export fn InitPreferences(parent: ?*anyopaque) *c.Panel {
-    return host_zig.Section(Preferences).add(parent);
-}
-
-const Preferences = struct {
+pub const Preferences = struct {
     size_display: *Widget,
     position_display: *Widget,
     /// In the order of `balloon_settings`.

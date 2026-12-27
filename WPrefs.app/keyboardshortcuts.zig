@@ -13,10 +13,6 @@ const tr = common.tr;
 const N_ = common.N_;
 const Widget = ui.Widget;
 
-export fn InitKeyboardShortcuts(parent: ?*anyopaque) *c.Panel {
-    return host_zig.Section(KeyboardShortcuts).add(parent);
-}
-
 const Action = struct {
     setting: [:0]const u8,
     title: [:0]const u8,
@@ -134,7 +130,7 @@ const unsorted = [_]Action{
     .{ .setting = "ToggleKbdModeKey", .title = N_("Toggle keyboard language") },
 } else [_]Action{});
 
-const KeyboardShortcuts = struct {
+pub const KeyboardShortcuts = struct {
     host: *host_zig.Host,
     list: *Widget,
     field: *Widget,
@@ -270,7 +266,7 @@ const KeyboardShortcuts = struct {
         const message = try std.mem.concatWithSentinel(gpa, u8, &.{ tr("Key shortcut already in use by the "), tr(user) }, 0);
         defer gpa.free(message);
         keys.host.update();
-        _ = c.WMRunAlertPanel(keys.host.screen, c.GetWindow(), tr("Error"), message, tr("OK"), null, null);
+        _ = c.WMRunAlertPanel(keys.host.screen, host_zig.main_window, tr("Error"), message, tr("OK"), null, null);
         keys.host.panel.releaseMouse();
     }
 };

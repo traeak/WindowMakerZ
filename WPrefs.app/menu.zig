@@ -18,10 +18,6 @@ const Menu = editmenu.Menu;
 const PropList = c.WMPropList;
 const Widget = ui.Widget;
 
-export fn InitMenu(parent: ?*anyopaque) *c.Panel {
-    return host_zig.Section(MenuSection).add(parent);
-}
-
 /// An item that can be dragged into the menu.
 const Sample = struct {
     label: [:0]const u8,
@@ -174,7 +170,7 @@ fn modePages(shown: []const Mode) ui.Pages {
 /// The largest number of files that name another one: they could name each other.
 const max_references = 8;
 
-const MenuSection = struct {
+pub const MenuSection = struct {
     host: *host_zig.Host,
     shared: editmenu.Shared,
     /// Null if WPrefs cannot change it. It is not saved then.
@@ -339,7 +335,7 @@ const MenuSection = struct {
         try section.read();
         const menu = section.menu orelse return;
         const place = c.WMGetViewScreenPosition(c.WMWidgetView(section.host.box));
-        try menu.open(if (place.x < 200) place.x + c.FRAME_WIDTH + 20 else 10, @max(place.y - 100, 0));
+        try menu.open(if (place.x < 200) place.x + host_zig.frame_width + 20 else 10, @max(place.y - 100, 0));
     }
 
     fn read(section: *MenuSection) error{OutOfMemory}!void {
@@ -352,7 +348,7 @@ const MenuSection = struct {
         while (contents != null and c.WMIsPLString(contents) != 0 and references < max_references) : (references += 1) {
             const path = findFile(c.WMGetFromPLString(contents)) orelse break;
             if (c.access(path, c.W_OK) < 0) {
-                const message = try format(tr("The menu file \"%s\" referenced by WMRootMenu is read-only.\nYou cannot use WPrefs to modify it."), .{path.ptr});
+                const message = try common.print(tr("The menu file \"%s\" referenced by WMRootMenu is read-only.\nYou cannot use WPrefs to modify it."), .{path.ptr});
                 defer gpa.free(message);
                 _ = section.ask(tr("Warning"), message, tr("OK"), null);
                 return;
@@ -371,7 +367,7 @@ const MenuSection = struct {
         }
 
         const label = &section.instructions.kind.label;
-        const suffix = try format(tr("\n\nWhen saved, the menu will be written to the file\n\"%s\"."), .{section.path.ptr});
+        const suffix = try common.print(tr("\n\nWhen saved, the menu will be written to the file\n\"%s\"."), .{section.path.ptr});
         defer gpa.free(suffix);
         section.instructions.setLabel(try std.mem.concat(gpa, u8, &.{ label.text, suffix }));
         section.menu = try section.build(contents.?);
@@ -388,7 +384,7 @@ const MenuSection = struct {
     fn readDefault(section: *MenuSection) error{OutOfMemory}!*PropList {
         const path = c.PKGDATADIR ++ "/plmenu";
         if (c.WMReadPropListFromFile(path)) |menu| return menu;
-        const message = try format(tr("Could not open default menu from '%s'"), .{@as([*:0]const u8, path)});
+        const message = try common.print(tr("Could not open default menu from '%s'"), .{@as([*:0]const u8, path)});
         defer gpa.free(message);
         _ = section.ask(tr("Error"), message, tr("OK"), null);
         const menu = menuitem.newArray();
@@ -415,7 +411,7 @@ const MenuSection = struct {
             }
             const command = menuitem.textAt(item, 1) orelse "";
             const shown_label = label orelse "";
-            const message = try format(tr("Invalid menu command \"%s\" with label \"%s\" cleared"), .{ command.ptr, shown_label.ptr });
+            const message = try common.print(tr("Invalid menu command \"%s\" with label \"%s\" cleared"), .{ command.ptr, shown_label.ptr });
             defer gpa.free(message);
             _ = section.ask(tr("Warning"), message, tr("OK"), null);
         }
@@ -443,17 +439,9 @@ const MenuSection = struct {
         return array;
     }
 
-    /// The format is that of printf().
-    fn format(text: [*:0]const u8, args: anytype) error{OutOfMemory}![:0]const u8 {
-        const n = @call(.auto, c.snprintf, .{ @as([*c]u8, null), @as(usize, 0), text } ++ args);
-        const result = try gpa.allocSentinel(u8, @intCast(n), 0);
-        _ = @call(.auto, c.snprintf, .{ @as([*c]u8, result.ptr), result.len + 1, text } ++ args);
-        return result;
-    }
-
     fn ask(section: *MenuSection, about: [:0]const u8, text: [:0]const u8, yes: [:0]const u8, no: ?[:0]const u8) c_int {
         section.host.update();
-        return c.WMRunAlertPanel(section.host.screen, c.GetWindow(), about, text, yes, if (no) |label| label.ptr else null, null);
+        return c.WMRunAlertPanel(section.host.screen, host_zig.main_window, about, text, yes, if (no) |label| label.ptr else null, null);
     }
 
     // The menu
@@ -643,7 +631,7 @@ const MenuSection = struct {
         c.WMSetFilePanelCanChooseDirectories(panel, c.False);
         // The button is not pushed while the panel is open
         section.host.update();
-        const chosen = c.WMRunModalFilePanelForDirectory(panel, c.GetWindow(), start, tr("Select Program"), null);
+        const chosen = c.WMRunModalFilePanelForDirectory(panel, host_zig.main_window, start, tr("Select Program"), null);
         section.host.panel.releaseMouse();
         if (chosen != c.True) return;
         const name: [*:0]u8 = c.WMGetFilePanelFileName(panel) orelse return;
@@ -669,7 +657,7 @@ const MenuSection = struct {
             button.setLabel(tr("Cancel"));
             section.host.update();
             // It stays visible when the user goes to another section
-            _ = c.XGrabKeyboard(display, c.WMWidgetXID(c.GetWindow()), c.True, c.GrabModeAsync, c.GrabModeAsync, c.CurrentTime);
+            _ = c.XGrabKeyboard(display, c.WMWidgetXID(host_zig.main_window), c.True, c.GrabModeAsync, c.GrabModeAsync, c.CurrentTime);
             if (capture.readShortcut(display, &section.capturing, false)) |text| {
                 defer c.wfree(text);
                 section.setShortcut(std.mem.span(text));

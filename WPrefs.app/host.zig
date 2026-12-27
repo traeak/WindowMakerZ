@@ -19,81 +19,91 @@ var hosts: std.ArrayList(*Host) = .empty;
 /// Whether the window of WPrefs gets the keys.
 var main_has_keys = false;
 
-/// Makes a section out of its contents, which have to have these declarations:
-/// `title`, `description`, `icon`, `create`, `load` and `store`. If there is a `close`, it is called
-/// before WPrefs ends. A `ready` is called when the section can be seen the first time, and `shown` and
-/// `hidden` whenever it appears and disappears.
-pub fn Section(comptime Contents: type) type {
-    return struct {
-        /// What the shell sees.
-        record: c.PanelRec,
-        parent: ?*anyopaque,
-        host: Host = undefined,
-        contents: Contents = undefined,
+/// The one with all sections.
+pub var main_window: *c.WMWindow = undefined;
+/// Of the space for the sections in it. The edges are outside of the window.
+pub const frame_width = 524;
 
-        const Self = @This();
+/// A section, as the main window sees it. Each exists once.
+pub const Section = struct {
+    title: [:0]const u8,
+    description: [:0]const u8,
+    /// The name of its image.
+    icon: [:0]const u8,
+    /// Has to be called before the others, with a widget for it.
+    create: *const fn (parent: *anyopaque) void,
+    store: *const fn () void,
+    show: *const fn () void,
+    /// The next one is visible already.
+    hide: *const fn () void,
+    close: *const fn () void,
 
-        pub fn add(parent: ?*anyopaque) *c.Panel {
-            const section = gpa.create(Self) catch common.oom();
-            section.* = .{ .record = std.mem.zeroes(c.PanelRec), .parent = parent };
-            section.record.sectionName = @constCast(common.tr(Contents.title).ptr);
-            section.record.description = @constCast(common.tr(Contents.description).ptr);
-            section.record.callbacks.createWidgets = create;
-            section.record.callbacks.updateDomain = store;
-            section.record.callbacks.showPanel = show;
-            section.record.callbacks.hidePanel = hide;
-            if (@hasDecl(Contents, "close")) section.record.callbacks.prepareForClose = close;
-            const panel: *c.Panel = @ptrCast(&section.record);
-            c.AddSection(panel, Contents.icon);
-            return panel;
-        }
+    /// The contents have to have these declarations: `title`, `description`, `icon`, `create`, `load`
+    /// and `store`. If there is a `close`, it is called before WPrefs ends. A `ready` is called when the
+    /// section can be seen the first time, and `shown` and `hidden` whenever it appears and disappears.
+    pub fn of(comptime Contents: type) Section {
+        const functions = struct {
+            var host: Host = undefined;
+            var contents: Contents = undefined;
 
-        fn of(panel: ?*c.Panel) *Self {
-            const record: *c.PanelRec = @ptrCast(@alignCast(panel.?));
-            return @fieldParentPtr("record", record);
-        }
-
-        fn create(panel: ?*c.Panel) callconv(.c) void {
-            const section = of(panel);
-            section.host.init(section.parent, 2) catch common.oom();
-            section.record.box = section.host.box;
-            section.contents.create(&section.host) catch common.oom();
-            section.contents.load() catch common.oom();
-            section.host.finish();
-            if (@hasDecl(Contents, "ready")) {
-                // It may ask something
-                c.WMMapWidget(section.host.box);
-                section.contents.ready() catch common.oom();
-                section.host.update();
+            fn create(parent: *anyopaque) void {
+                host.init(parent, 2) catch common.oom();
+                contents.create(&host) catch common.oom();
+                contents.load() catch common.oom();
+                host.finish();
+                if (@hasDecl(Contents, "ready")) {
+                    // It may ask something
+                    c.WMMapWidget(host.box);
+                    contents.ready() catch common.oom();
+                    host.update();
+                }
             }
-        }
 
-        fn store(panel: ?*c.Panel) callconv(.c) void {
-            of(panel).contents.store();
-        }
+            fn store() void {
+                contents.store();
+            }
 
-        fn close(panel: ?*c.Panel) callconv(.c) void {
-            of(panel).contents.close();
-        }
+            fn show() void {
+                current = &host;
+                host.handleFocus(main_has_keys);
+                if (@hasDecl(Contents, "shown")) contents.shown();
+                c.WMMapWidget(host.box);
+            }
 
-        fn show(panel: ?*c.Panel) callconv(.c) void {
-            const host = &of(panel).host;
-            current = host;
-            host.handleFocus(main_has_keys);
-            if (@hasDecl(Contents, "shown")) of(panel).contents.shown();
-        }
+            fn hide() void {
+                c.WMUnmapWidget(host.box);
+                if (current == &host) current = null;
+                // Not for the fields: they are not finished by that
+                host.panel.removeFocus();
+                host.handleFocus(false);
+                host.setHint(null);
+                if (@hasDecl(Contents, "hidden")) contents.hidden();
+            }
 
-        /// The next one is visible already.
-        fn hide(panel: ?*c.Panel) callconv(.c) void {
-            const host = &of(panel).host;
-            if (current == host) current = null;
-            // Not for the fields: they are not finished by that
-            host.panel.removeFocus();
-            host.handleFocus(false);
-            host.setHint(null);
-            if (@hasDecl(Contents, "hidden")) of(panel).contents.hidden();
-        }
-    };
+            fn close() void {
+                if (@hasDecl(Contents, "close")) contents.close();
+            }
+        };
+        return .{
+            .title = Contents.title,
+            .description = Contents.description,
+            .icon = Contents.icon,
+            .create = functions.create,
+            .store = functions.store,
+            .show = functions.show,
+            .hide = functions.hide,
+            .close = functions.close,
+        };
+    }
+};
+
+/// Those that come with WPrefs. The caller has to free the path.
+pub fn locateImage(name: [*:0]const u8) ?[*:0]u8 {
+    const complete = std.mem.concatWithSentinel(gpa, u8, &.{ std.mem.span(name), ".png" }, 0) catch common.oom();
+    defer gpa.free(complete);
+    const path: ?[*:0]u8 = c.WMPathForResourceOfType(complete, "images");
+    if (path == null) common.warning(@src(), common.tr("could not locate image file %s"), .{name});
+    return path;
 }
 
 pub const Host = struct {
@@ -206,7 +216,7 @@ pub const Host = struct {
     }
 
     fn topLevel(host: *const Host) c.Window {
-        return c.WMWidgetXID(host.own_window orelse c.GetWindow());
+        return c.WMWidgetXID(host.own_window orelse main_window);
     }
 
     // For the contents
@@ -265,8 +275,7 @@ pub const Host = struct {
     }
 
     fn loadFile(host: *Host, name: [*:0]const u8) ?*render.Image {
-        const path = c.LocateImage(name);
-        if (path == null) return null;
+        const path = locateImage(name) orelse return null;
         defer c.wfree(path);
         const image = c.RLoadImage(host.context, path, 0);
         if (image == null) common.warning(@src(), common.tr("could not load icon file %s"), .{path});
@@ -703,29 +712,29 @@ fn nameOf(font: *c.WMFont) [:0]const u8 {
 }
 
 /// Whether the event was for a section of this kind, and not for WINGs.
-pub export fn HandleSectionEvent(event: *c.XEvent) c.Bool {
+pub fn handleEvent(event: *c.XEvent) bool {
     switch (event.type) {
         c.ButtonPress, c.ButtonRelease => selection.last_time = event.xbutton.time,
         c.KeyPress => {
             selection.last_time = event.xkey.time;
-            const host = hostInside(event.xkey.display.?, event.xkey.window) orelse return c.False;
+            const host = hostInside(event.xkey.display.?, event.xkey.window) orelse return false;
             if (c.XFilterEvent(event, c.None) == 0) host.handleKey(&event.xkey);
-            return c.True;
+            return true;
         },
         c.FocusIn, c.FocusOut => {
             const change = event.xfocus;
             // The keys may move between the windows inside
-            if (change.detail == c.NotifyInferior or change.detail == c.NotifyPointer) return c.False;
+            if (change.detail == c.NotifyInferior or change.detail == c.NotifyPointer) return false;
             const focus = event.type == c.FocusIn;
-            if (change.window == c.WMWidgetXID(c.GetWindow())) main_has_keys = focus;
+            if (change.window == c.WMWidgetXID(main_window)) main_has_keys = focus;
             if (hostOf(change.window)) |host| host.handleFocus(focus);
-            return c.False;
+            return false;
         },
         else => {},
     }
     const host = for (hosts.items) |host| {
         if (host.window == event.xany.window) break host;
-    } else return c.False;
+    } else return false;
     switch (event.type) {
         c.ButtonPress => host.handlePress(&event.xbutton),
         c.ButtonRelease => if (event.xbutton.button == @as(c_uint, if (host.panel.held_by_middle) c.Button2 else c.Button1))
@@ -740,12 +749,12 @@ pub export fn HandleSectionEvent(event: *c.XEvent) c.Bool {
         c.SelectionClear => host.handle(.selection_lost),
         else => {},
     }
-    return c.True;
+    return true;
 }
 
 /// The visible one of a window on the screen.
 fn hostOf(window: c.Window) ?*Host {
-    if (window == c.WMWidgetXID(c.GetWindow())) return current;
+    if (window == c.WMWidgetXID(main_window)) return current;
     return for (hosts.items) |host| {
         if (host.own_window != null and host.topLevel() == window) break host;
     } else null;
