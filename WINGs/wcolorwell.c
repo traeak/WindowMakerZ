@@ -413,5 +413,6 @@ static void performDragOperation(WMView * self, WMArray * dropData, WMArray * op
 		color = WMCreateNamedColor(W_VIEW_SCREEN(self), colorName, True);
 		WMSetColorWellColor(self->self, color);
 		WMReleaseColor(color);
+		WMPostNotificationName(WMColorWellDidChangeNotification, self->self, NULL);
 	}
 }
