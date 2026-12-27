@@ -1165,6 +1165,7 @@ static void dragItem(WEditMenu * menu, WEditMenuItem * item, Bool copy)
 	WMSize oldSize = item->view->size;
 	WEditMenuItem *dritem = item;
 	WEditMenu *dmenu = NULL;
+	Bool first = True;
 
 	if (item->flags.isTitle) {
 		WMRaiseWidget(menu);
@@ -1212,7 +1213,12 @@ static void dragItem(WEditMenu * menu, WEditMenuItem * item, Bool copy)
 	while (!done) {
 		XEvent ev;
 
-		WMNextEvent(dpy, &ev);
+		/* the mouse may not move any more */
+		if (first)
+			ev.type = MotionNotify;
+		else
+			WMNextEvent(dpy, &ev);
+		first = False;
 
 		switch (ev.type) {
 		case MotionNotify:
