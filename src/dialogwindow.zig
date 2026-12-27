@@ -370,7 +370,7 @@ pub const DialogWindow = struct {
                 } }),
                 else => {},
             },
-            c.ButtonRelease => if (event.button == c.Button1) dialog.handle(.{ .release = .{ .x = event.x, .y = event.y } }),
+            c.ButtonRelease => if (event.button == @as(c_uint, if (dialog.panel.held_by_middle) c.Button2 else c.Button1)) dialog.handle(.{ .release = .{ .x = event.x, .y = event.y } }),
             c.MotionNotify => {
                 const point: ui.Event.Point = .{ .x = event.x, .y = event.y, .clicks = dialog.last_press.clicks };
                 const pointer: Pointer = switch (dialog.panel.pointerAt(point)) {

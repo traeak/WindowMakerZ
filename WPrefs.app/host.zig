@@ -331,11 +331,6 @@ pub const Host = struct {
         }
     }
 
-    /// The second button can move one, too.
-    fn holdsSlider(host: *const Host) bool {
-        return if (host.panel.held) |widget| widget.kind == .slider else false;
-    }
-
     fn handleMotion(host: *Host, event: *const c.XMotionEvent) void {
         const point: ui.Event.Point = .{ .x = event.x, .y = event.y, .clicks = host.last_press.clicks };
         host.setCursor(switch (host.panel.pointerAt(point)) {
@@ -557,7 +552,7 @@ export fn HandleSectionEvent(event: *c.XEvent) c.Bool {
     } else return c.False;
     switch (event.type) {
         c.ButtonPress => host.handlePress(&event.xbutton),
-        c.ButtonRelease => if (event.xbutton.button == c.Button1 or (event.xbutton.button == c.Button2 and host.holdsSlider()))
+        c.ButtonRelease => if (event.xbutton.button == @as(c_uint, if (host.panel.held_by_middle) c.Button2 else c.Button1))
             host.handle(.{ .release = .{ .x = event.xbutton.x, .y = event.xbutton.y } }),
         c.MotionNotify => host.handleMotion(&event.xmotion),
         c.LeaveNotify => host.setHint(null),

@@ -4,7 +4,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 const render = @import("render");
 const draw = @import("draw.zig");
-const pictures = @import("pictures.zig");
+const scroller_zig = @import("scroller.zig");
 const Key = @import("field.zig").Key;
 const Canvas = render.Canvas;
 const Font = render.Font;
@@ -13,15 +13,12 @@ const colors = draw.colors;
 
 const gpa = if (builtin.is_test) std.testing.allocator else std.heap.c_allocator;
 
-const scroller_w = 20;
-const button_size = scroller_w - 4;
-/// The space for the two arrows below the knob.
-const buttons_h = 2 * (button_size + 1);
+const scroller_w = scroller_zig.width;
 
 /// Draws a row instead of the list, on a background that is there already.
 pub const RowPainter = struct {
     context: *anyopaque,
-    call: *const fn (context: *anyopaque, canvas: Canvas, place: Rect, text: []const u8) void,
+    call: *const fn (context: *anyopaque, canvas: Canvas, place: Rect, row: usize, text: []const u8) void,
 };
 
 pub const List = struct {
@@ -33,25 +30,20 @@ pub const List = struct {
     /// The first row that is visible.
     top: usize = 0,
     held: Held = .nothing,
-    /// Whether it has been held for so long that something was repeated.
-    repeating: bool = false,
+    scroller: scroller_zig.Scroller = .{},
     /// The start of a row that the user is typing.
     typed: [32]u8 = undefined,
     typed_len: usize = 0,
     typed_at: u32 = 0,
 
     /// What the mouse has.
-    const Held = union(enum) {
+    const Held = enum {
         nothing,
         rows,
         /// The mouse is outside, so it scrolls.
         above,
         below,
-        up,
-        down,
-        knob: Grip,
-
-        const Grip = struct { offset: i32, position: i32 };
+        scroller,
     };
 
     pub fn init(font: *Font) List {
@@ -69,13 +61,37 @@ pub const List = struct {
         list.selected = null;
         list.top = 0;
         list.held = .nothing;
+        list.scroller = .{};
         list.typed_len = 0;
     }
 
     pub fn append(list: *List, text: []const u8) error{OutOfMemory}!void {
+        try list.insert(list.rows.items.len, text);
+    }
+
+    /// The one that is chosen stays the same.
+    pub fn insert(list: *List, row: usize, text: []const u8) error{OutOfMemory}!void {
         const own = try gpa.dupe(u8, text);
         errdefer gpa.free(own);
-        try list.rows.append(gpa, own);
+        try list.rows.insert(gpa, row, own);
+        list.scroller.position = null;
+        if (list.selected) |*selected| if (selected.* >= row) {
+            selected.* += 1;
+        };
+    }
+
+    /// The other visible rows stay near their places. None is chosen if it was this one.
+    pub fn remove(list: *List, r: Rect, row: usize) void {
+        gpa.free(list.rows.orderedRemove(row));
+        const n = list.fitting(r);
+        const has_part = n * @as(usize, @intCast(list.row_h)) < r.h - 4;
+        list.setTop(r, if (row <= list.top + n + @intFromBool(has_part)) list.top -| 1 else list.top);
+        const selected = list.selected orelse return;
+        list.selected = if (selected == row) null else if (selected > row) selected - 1 else selected;
+    }
+
+    pub fn scrollToEnd(list: *List, r: Rect) void {
+        list.setTop(r, list.rows.items.len);
     }
 
     pub fn sort(list: *List) void {
@@ -99,6 +115,7 @@ pub const List = struct {
 
     pub fn setTop(list: *List, r: Rect, top: usize) void {
         list.top = @min(top, list.lastTop(r));
+        list.scroller.position = null;
     }
 
     fn scroll(list: *List, r: Rect, up: bool, amount: usize) void {
@@ -123,21 +140,17 @@ pub const List = struct {
         if (row >= list.top + n) list.setTop(r, row + 1 - n);
     }
 
-    const Knob = struct { y: i32, h: i32, slot: i32 };
+    fn bar(r: Rect) Rect {
+        return .{ .x = r.x + 1, .y = r.y + 1, .w = scroller_w, .h = r.h - 2 };
+    }
 
-    /// Relative to the start of the slot. None if there is nothing to scroll.
-    fn knob(list: *const List, r: Rect) ?Knob {
-        const last = list.lastTop(r);
-        if (last == 0) return null;
-        const slot = r.h - 2 - 4 - buttons_h;
-        const n: i64 = @intCast(list.fitting(r));
-        const count: i64 = @intCast(list.rows.items.len);
-        const h: i32 = @max(button_size, @as(i32, @intCast(@divTrunc(2 * slot * n + count, 2 * count))));
-        const y: i32 = switch (list.held) {
-            .knob => |held| held.position,
-            else => @intCast(@divTrunc(@as(i64, @intCast(list.top)) * (slot - h), @as(i64, @intCast(last)))),
-        };
-        return .{ .y = y, .h = h, .slot = slot };
+    fn range(list: *const List, r: Rect) scroller_zig.Range {
+        return .{ .first = @intCast(list.top), .shown = @intCast(list.fitting(r)), .total = @intCast(list.rows.items.len) };
+    }
+
+    fn take(list: *List, r: Rect, step: scroller_zig.Step) void {
+        const page = list.fitting(r) -| 1;
+        list.scroll(r, step == .back or step == .page_back, if (step == .back or step == .forward) 1 else page);
     }
 
     // The mouse
@@ -149,25 +162,22 @@ pub const List = struct {
     }
 
     pub fn press(list: *List, r: Rect, x: i32, y: i32) void {
-        list.repeating = false;
         if (x > r.x + scroller_w) {
             list.held = .rows;
             if (list.rowAt(r, y)) |row| list.selected = row;
             return;
         }
-        const now = list.knob(r) orelse return;
-        const place = y - r.y - 3;
-        const page = list.fitting(r) -| 1;
-        if (place < now.y) {
-            list.scroll(r, true, page);
-        } else if (place < now.y + now.h) {
-            list.held = .{ .knob = .{ .offset = place - now.y, .position = now.y } };
-        } else if (place < now.slot) {
-            list.scroll(r, false, page);
-        } else {
-            list.held = if (place < now.slot + button_size + 1) .up else .down;
-            list.repeat(r);
-        }
+        list.pressScroller(r, y, false);
+    }
+
+    /// With the second button, which does nothing in the rows.
+    pub fn pressOther(list: *List, r: Rect, x: i32, y: i32) void {
+        if (x <= r.x + scroller_w) list.pressScroller(r, y, true);
+    }
+
+    fn pressScroller(list: *List, r: Rect, y: i32, other_button: bool) void {
+        list.held = .scroller;
+        if (list.scroller.press(bar(r), list.range(r), y, other_button)) |step| list.take(r, step);
     }
 
     pub fn drag(list: *List, r: Rect, x: i32, y: i32) void {
@@ -183,15 +193,8 @@ pub const List = struct {
                     if (list.rowAt(r, y)) |row| list.selected = row;
                 }
             },
-            .knob => |*held| {
-                const now = list.knob(r) orelse return;
-                const space = now.slot - now.h;
-                held.position = @max(0, @min(space, y - r.y - 3 - held.offset));
-                if (space <= 0) return;
-                list.top = @intCast(@divTrunc(@as(i64, held.position) * @as(i64, @intCast(list.lastTop(r))), space));
-            },
-            .up, .down => {
-                if (x <= r.x or x > r.x + scroller_w) list.held = .nothing;
+            .scroller => if (list.scroller.drag(bar(r), list.range(r), x, y)) |first| {
+                list.top = @intCast(first);
             },
         }
     }
@@ -199,6 +202,7 @@ pub const List = struct {
     /// Whether a row is chosen now.
     pub fn release(list: *List) bool {
         defer list.held = .nothing;
+        list.scroller.release();
         return switch (list.held) {
             .rows, .above, .below => list.selected != null,
             else => false,
@@ -208,21 +212,16 @@ pub const List = struct {
     /// After how much time `repeat` has to be called, in ms.
     pub fn delay(list: *const List) ?c_int {
         return switch (list.held) {
-            .nothing, .rows, .knob => null,
+            .nothing, .rows => null,
             .above, .below => 100,
-            .up, .down => if (list.repeating) 40 else 200,
+            .scroller => list.scroller.delay(),
         };
     }
 
     pub fn tick(list: *List, r: Rect) void {
-        list.repeating = true;
-        list.repeat(r);
-    }
-
-    fn repeat(list: *List, r: Rect) void {
         switch (list.held) {
-            .nothing, .rows, .knob => {},
-            .up, .down => list.scroll(r, list.held == .up, 1),
+            .nothing, .rows => {},
+            .scroller => if (list.scroller.tick()) |step| list.take(r, step),
             .above => if (list.top > 0) list.select(r, list.top - 1),
             .below => {
                 const next = list.top + list.fitting(r);
@@ -237,12 +236,13 @@ pub const List = struct {
     pub fn key(list: *List, r: Rect, pressed: Key) bool {
         const n = list.rows.items.len;
         if (n == 0) return false;
-        const page = @max(1, list.fitting(r) -| 1);
+        const page = list.fitting(r);
+        const from = list.selected orelse list.top;
         const row = switch (pressed.symbol) {
             .up => if (list.selected) |now| now -| 1 else 0,
             .down => if (list.selected) |now| now + 1 else 0,
-            .page_up => (list.selected orelse 0) -| page,
-            .page_down => (list.selected orelse 0) + page,
+            .page_up => from -| page,
+            .page_down => from + page,
             .home => 0,
             .end => n - 1,
             .other => list.search(pressed) orelse return false,
@@ -254,7 +254,7 @@ pub const List = struct {
     }
 
     fn search(list: *List, pressed: Key) ?usize {
-        if (pressed.control or pressed.text.len != 1 or !std.ascii.isPrint(pressed.text[0])) return null;
+        if (pressed.control or pressed.text.len != 1 or !std.ascii.isAlphanumeric(pressed.text[0])) return null;
         if (pressed.time -% list.typed_at > 700) list.typed_len = 0;
         list.typed_at = pressed.time;
         if (list.typed_len == list.typed.len) return null;
@@ -279,46 +279,14 @@ pub const List = struct {
             const row_canvas = canvas.clipped(place);
             if (list.selected == i) row_canvas.fill(place, colors.white);
             if (list.painter) |painter| {
-                painter.call(painter.context, row_canvas, place, row);
+                painter.call(painter.context, row_canvas, place, i, row);
             } else {
                 row_canvas.text(list.font, x + 4, y, row, colors.black);
             }
             y += list.row_h;
         }
-        list.paintScroller(canvas, .{ .x = r.x + 1, .y = r.y + 1, .w = scroller_w, .h = r.h - 2 }, list.knob(r));
         draw.drawRelief(canvas, r, .sunken);
-    }
-
-    fn paintScroller(list: *const List, canvas: Canvas, r: Rect, knob_place: ?Knob) void {
-        canvas.fill(r, colors.gray);
-        draw.drawRelief(canvas, r, .simple);
-        const slot: Rect = .{ .x = r.x + 2, .y = r.y + 2, .w = r.w - 4, .h = r.h - 4 };
-        const now = knob_place orelse return paintSlot(canvas, r, slot);
-        paintSlot(canvas, r, .{ .x = slot.x, .y = slot.y, .w = slot.w, .h = now.slot });
-        const place: Rect = .{ .x = slot.x, .y = slot.y + now.y, .w = slot.w, .h = now.h };
-        canvas.fill(place, colors.gray);
-        const dimple = &pictures.dimple;
-        dimple.draw(canvas, r.x + @divTrunc(r.w - dimple.width() - 1, 2), place.y + @divTrunc(now.h - dimple.height() - 1, 2));
-        draw.drawRelief(canvas, place, .raised);
-        const y = slot.y + now.slot + 1;
-        paintButton(canvas, slot.x, y, if (list.held == .up) &pictures.pushed_up else &pictures.up, list.held == .up);
-        paintButton(canvas, slot.x, y + button_size + 1, if (list.held == .down) &pictures.pushed_down else &pictures.down, list.held == .down);
-    }
-
-    fn paintButton(canvas: Canvas, x: i32, y: i32, picture: *const pictures.Picture, pushed: bool) void {
-        const r: Rect = .{ .x = x, .y = y, .w = button_size, .h = button_size };
-        if (pushed) canvas.fill(r, colors.white);
-        draw.drawRelief(canvas, r, .raised);
-        picture.draw(canvas, x + @divTrunc(button_size - picture.width(), 2), y + @divTrunc(button_size - picture.height(), 2));
-    }
-
-    /// Every other pixel is dark.
-    fn paintSlot(canvas: Canvas, origin: Rect, r: Rect) void {
-        var y = r.y;
-        while (y < r.y + r.h) : (y += 1) {
-            var x = r.x + (r.x - origin.x + y - origin.y + 1 & 1);
-            while (x < r.x + r.w) : (x += 2) canvas.fill(.{ .x = x, .y = y, .w = 1, .h = 1 }, colors.dark_gray);
-        }
+        list.scroller.paint(canvas, bar(r), list.range(r));
     }
 };
 
@@ -338,7 +306,7 @@ test List {
     try testing.expect(!list.release());
     try testing.expect(!list.key(r, .{ .symbol = .down }));
     list.wheel(r, false, .page);
-    try testing.expectEqual(null, list.knob(r));
+    try testing.expectEqual(null, list.scroller.knob(List.bar(r), list.range(r)));
 
     for (0..30) |i| {
         var name: [8]u8 = undefined;
@@ -365,7 +333,7 @@ test List {
     try testing.expectEqual(null, list.delay());
 
     // The knob is at the end then, and can be moved to the start
-    const knob_place = list.knob(r).?;
+    const knob_place = list.scroller.knob(List.bar(r), list.range(r)).?;
     try testing.expectEqual(knob_place.slot, knob_place.y + knob_place.h);
     list.press(r, 10, 5 + 3 + knob_place.y + 1);
     list.drag(r, 10, -100);
@@ -391,4 +359,38 @@ test List {
     try testing.expectEqual(10, list.selected);
     // Just visible
     try testing.expectEqual(1, list.top);
+    try testing.expect(list.key(r, .{ .symbol = .page_down }));
+    try testing.expectEqual(20, list.selected);
+    try testing.expect(!list.key(r, .{ .text = "/", .time = 9000 }));
+}
+
+test "other rows" {
+    const font = try Font.open("sans serif:pixelsize=12");
+    defer font.close();
+    var list: List = .init(font);
+    defer list.deinit();
+    list.row_h = 10;
+    // Space for three rows and a part of one
+    const r: Rect = .{ .x = 0, .y = 0, .w = 100, .h = 39 };
+    for ("abcdefg") |letter| try list.append(&.{letter});
+    list.selected = 2;
+    try list.insert(3, "x");
+    try testing.expectEqualStrings("c", list.rows.items[list.selected.?]);
+    try list.insert(0, "y");
+    try testing.expectEqualStrings("c", list.rows.items[list.selected.?]);
+    try testing.expectEqual(0, list.top);
+    list.scrollToEnd(r);
+    try testing.expectEqual(6, list.top);
+
+    list.remove(r, 0);
+    try testing.expectEqualStrings("c", list.rows.items[list.selected.?]);
+    try testing.expectEqual(5, list.top);
+    list.remove(r, list.selected.?);
+    try testing.expectEqual(null, list.selected);
+    try testing.expectEqual(4, list.top);
+    list.setTop(r, 0);
+    list.remove(r, 5);
+    try testing.expectEqual(0, list.top);
+    while (list.rows.items.len > 0) list.remove(r, 0);
+    try testing.expectEqual(0, list.top);
 }

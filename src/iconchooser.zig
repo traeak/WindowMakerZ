@@ -244,12 +244,11 @@ pub const IconChooser = struct {
     }
 
     /// The picture with the name in front of it.
-    fn paintRow(context: *anyopaque, canvas: render.Canvas, r: render.Rect, name: []const u8) void {
+    fn paintRow(context: *anyopaque, canvas: render.Canvas, r: render.Rect, row: usize, name: []const u8) void {
         const chooser: *IconChooser = @ptrCast(@alignCast(context));
         const path = (chooser.pathOf(name) catch common.oom()) orelse return;
         defer gpa.free(path);
-        const selected = if (chooser.icons.selectedRow()) |row| row.ptr == name.ptr else false;
-        const color = if (selected) ui.colors.white else ui.colors.gray;
+        const color = if (chooser.icons.kind.list.selected == row) ui.colors.white else ui.colors.gray;
         if (iconfile.load(chooser.dialog.context, path, color, r.w - 2, r.h - 2)) |image| {
             defer image.release();
             canvas.draw(image, r.x + @divTrunc(r.w - image.width, 2), r.y + 2);

@@ -5,17 +5,21 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const render = @import("render");
+const area_zig = @import("area.zig");
 const draw = @import("draw.zig");
 const field_zig = @import("field.zig");
 const list_zig = @import("list.zig");
 const pictures = @import("pictures.zig");
 const popup_zig = @import("popup.zig");
 const slider_zig = @import("slider.zig");
+const tabs_zig = @import("tabs.zig");
 const Canvas = render.Canvas;
 const Font = render.Font;
 const Image = render.Image;
 const Rect = render.Rect;
 
+pub const Area = area_zig.Area;
+pub const Tabs = tabs_zig.Tabs;
 pub const Align = draw.Align;
 pub const Field = field_zig.Field;
 pub const Key = field_zig.Key;
@@ -30,6 +34,9 @@ pub const Color = render.Color;
 pub const colors = draw.colors;
 pub const arrow = &pictures.arrow;
 pub const pushed_arrow = &pictures.pushed_arrow;
+/// For buttons, which show the second one while they are pushed.
+pub const up_arrow = [2]*const Picture{ &pictures.up, &pictures.pushed_up };
+pub const down_arrow = [2]*const Picture{ &pictures.down, &pictures.pushed_down };
 
 const gpa = if (builtin.is_test) std.testing.allocator else std.heap.c_allocator;
 
@@ -114,13 +121,50 @@ pub const Widget = struct {
     key_filter: ?KeyFilter = null,
     /// Only visible while the panel shows this page.
     page: ?usize = null,
+    /// Its place changes when this scrolls, and it is visible only there.
+    area: ?*Widget = null,
     /// What the host shows when the mouse rests on it. It has to stay valid.
     hint: []const u8 = "",
 
-    const Kind = union(enum) { label: Label, button: Button, line: Relief, bar: render.Color, frame: Frame, field: Field, popup: PopUp, list: List, slider: Slider, drawing: Drawing };
+    const Kind = union(enum) { label: Label, button: Button, line: Relief, bar: render.Color, frame: Frame, field: Field, popup: PopUp, list: List, slider: Slider, drawing: Drawing, tabs: Tabs, area: Area };
 
     pub fn isVisible(widget: *const Widget) bool {
         return widget.page == null or widget.page == widget.panel.page;
+    }
+
+    /// Its place, or what an area shows of it.
+    fn visiblePart(widget: *const Widget) Rect {
+        const area = widget.area orelse return widget.place;
+        return widget.place.intersect(Area.viewport(area.place));
+    }
+
+    /// Other widgets are on it.
+    fn isContainer(widget: *const Widget) bool {
+        return widget.kind == .frame or widget.kind == .tabs or widget.kind == .area;
+    }
+
+    /// Makes an area scroll.
+    fn scrollTo(widget: *Widget, offset: i32) void {
+        const area = &widget.kind.area;
+        const distance = offset - area.offset;
+        if (distance == 0) return;
+        area.offset = offset;
+        for (widget.panel.widgets.items) |other| if (other.area == widget) {
+            other.place.y -= distance;
+        };
+        widget.paint();
+    }
+
+    /// Makes the area around it scroll until it is visible.
+    fn reveal(widget: *Widget) void {
+        const around = widget.area orelse return;
+        const area = &around.kind.area;
+        const visible = Area.viewport(around.place);
+        const below = widget.place.y + widget.place.h - visible.y - visible.h;
+        const above = visible.y - widget.place.y;
+        if (above <= 0 and below <= 0) return;
+        area.scroller.position = null;
+        around.scrollTo(area.limit(around.place, area.offset + if (above > 0) -above else below));
     }
 
     pub fn setEnabled(widget: *Widget, enabled: bool) void {
@@ -224,7 +268,9 @@ pub const Widget = struct {
     /// Has to be called after its properties have been changed.
     pub fn paint(widget: *Widget) void {
         if (!widget.isVisible()) return;
-        const canvas = Canvas.init(widget.panel.image).clipped(widget.place);
+        const part = widget.visiblePart();
+        if (part.isEmpty()) return;
+        const canvas = Canvas.init(widget.panel.image).clipped(part);
         canvas.fill(widget.place, colors.gray);
         switch (widget.kind) {
             .label => |label| label.paint(canvas, widget.place),
@@ -237,8 +283,13 @@ pub const Widget = struct {
             .list => |*list| list.paint(canvas, widget.place),
             .slider => |slider| slider.paint(canvas, widget.place),
             .drawing => |drawing| drawing.paint(drawing.context, canvas, widget.place),
+            .tabs => |tabs| tabs.paint(canvas, widget.place, widget.panel.page),
+            .area => |area| {
+                area.paint(canvas, widget.place);
+                for (widget.panel.widgets.items) |other| if (other.area == widget) other.paint();
+            },
         }
-        widget.panel.damage(widget.place);
+        widget.panel.damage(part);
     }
 };
 
@@ -306,7 +357,8 @@ pub const Button = struct {
     group: usize = 0,
     text: []const u8,
     font: *Font,
-    /// At the right, for commands. The second one is there while it is pushed.
+    /// At the right, or in the middle if there is no text, for commands. The second one is there while
+    /// it is pushed.
     picture: ?[2]*const Picture = null,
     /// Of a switch or radio button, instead of the usual one. There is no text
     /// then, except below an image with the edge `sunken`.
@@ -374,8 +426,12 @@ pub const Button = struct {
                 var place = inside(r, true);
                 if (button.picture) |both| {
                     const picture = both[@intFromBool(button.pushed)];
-                    const y = r.y + 1 + @divTrunc(r.h - 3 - picture.height(), 2);
-                    picture.draw(canvas, r.x + r.w - picture.width() - 1 + offset, y + offset);
+                    if (button.text.len == 0) {
+                        picture.draw(canvas, r.x + @divTrunc(r.w - picture.width(), 2) + offset, r.y + @divTrunc(r.h - picture.height(), 2) + offset);
+                    } else {
+                        const y = r.y + 1 + @divTrunc(r.h - 3 - picture.height(), 2);
+                        picture.draw(canvas, r.x + r.w - picture.width() - 1 + offset, y + offset);
+                    }
                     place.w -= picture.width() + 5;
                 }
                 place.x += offset;
@@ -406,6 +462,8 @@ pub const Panel = struct {
     widgets: std.ArrayList(*Widget) = .empty,
     /// What the mouse holds, even when it is not above it.
     held: ?*Widget = null,
+    /// Whether it does so with the second button.
+    held_by_middle: bool = false,
     /// The field that gets the keys.
     focus: ?*Widget = null,
     /// Of the pop-up button that the mouse holds.
@@ -428,6 +486,8 @@ pub const Panel = struct {
     page: usize = 0,
     /// Where new widgets go, null is for all pages.
     adding_to: ?usize = null,
+    /// The area to which new widgets belong. Their places are where they are before it scrolls.
+    adding_in: ?*Widget = null,
 
     const empty: Rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 };
 
@@ -453,7 +513,7 @@ pub const Panel = struct {
 
     fn add(panel: *Panel, place: Rect, kind: Widget.Kind) error{OutOfMemory}!*Widget {
         const widget = try panel.arena.allocator().create(Widget);
-        widget.* = .{ .panel = panel, .place = place, .kind = kind, .page = panel.adding_to };
+        widget.* = .{ .panel = panel, .place = place, .kind = kind, .page = panel.adding_to, .area = panel.adding_in };
         try panel.widgets.append(panel.arena.allocator(), widget);
         widget.paint();
         return widget;
@@ -506,6 +566,18 @@ pub const Panel = struct {
         return panel.add(place, .{ .drawing = drawing });
     }
 
+    /// Each tab shows a page of the panel, from the first one on. What is on the pages has to come after it.
+    pub fn addTabs(panel: *Panel, place: Rect, font: *Font, labels: []const []const u8) error{OutOfMemory}!*Widget {
+        const own = try panel.arena.allocator().dupe([]const u8, labels);
+        for (own) |*label| label.* = try panel.arena.allocator().dupe(u8, label.*);
+        return panel.add(place, .{ .tabs = .{ .font = font, .labels = own } });
+    }
+
+    /// The height is that of what `adding_in` puts there.
+    pub fn addArea(panel: *Panel, place: Rect, h: i32) error{OutOfMemory}!*Widget {
+        return panel.add(place, .{ .area = .{ .h = h } });
+    }
+
     /// The action is for a row that the user chooses.
     pub fn addList(panel: *Panel, place: Rect, list: List, action: ?Action) error{OutOfMemory}!*Widget {
         const widget = try panel.add(place, .{ .list = list });
@@ -525,8 +597,9 @@ pub const Panel = struct {
         if (panel.page == page) return;
         const canvas: Canvas = .init(panel.image);
         for (panel.widgets.items) |widget| if (widget.page != null and widget.isVisible()) {
-            canvas.fill(widget.place, colors.gray);
-            panel.damage(widget.place);
+            const part = widget.visiblePart();
+            canvas.fill(part, colors.gray);
+            panel.damage(part);
         };
         panel.page = page;
         panel.hovered = null;
@@ -535,7 +608,7 @@ pub const Panel = struct {
             panel.updateFocus(widget);
         };
         for (panel.widgets.items) |widget| {
-            if (widget.page != null) widget.paint();
+            if (widget.page != null or widget.kind == .tabs) widget.paint();
             if (panel.focus == null and widget.isVisible() and widget.kind == .field and widget.kind.field.editable) panel.setFocus(widget);
         }
     }
@@ -547,8 +620,9 @@ pub const Panel = struct {
 
     /// The widget there, or else the frame around, if it has a hint.
     pub fn hintAt(panel: *const Panel, point: Event.Point) ?*Widget {
-        const found = panel.at(point) orelse for (panel.widgets.items) |widget| {
-            if (widget.kind == .frame and widget.isVisible() and widget.place.contains(point.x, point.y)) break widget;
+        const direct = panel.at(point);
+        const found = if (direct != null and !direct.?.isContainer()) direct.? else for (panel.widgets.items) |widget| {
+            if (widget.kind == .frame and widget.isVisible() and widget.visiblePart().contains(point.x, point.y)) break widget;
         } else return null;
         return if (found.hint.len > 0) found else null;
     }
@@ -584,7 +658,10 @@ pub const Panel = struct {
             i = if (backwards) (i + widgets.len - 1) % widgets.len else (i + 1) % widgets.len;
             const widget = widgets[i];
             if (widget == focus) return;
-            if (widget.isVisible() and widget.kind == .field and widget.kind.field.editable) return panel.setFocus(widget);
+            if (widget.isVisible() and widget.kind == .field and widget.kind.field.editable) {
+                widget.reveal();
+                return panel.setFocus(widget);
+            }
         }
     }
 
@@ -639,11 +716,15 @@ pub const Panel = struct {
         return panel.damaged;
     }
 
+    /// What is on tabs or in an area comes before them.
     fn at(panel: *const Panel, point: Event.Point) ?*Widget {
+        var around: ?*Widget = null;
         for (panel.widgets.items) |widget| {
-            if (widget.kind != .frame and widget.isVisible() and widget.place.contains(point.x, point.y)) return widget;
+            if (widget.kind == .frame or !widget.isVisible() or !widget.visiblePart().contains(point.x, point.y)) continue;
+            if (!widget.isContainer()) return widget;
+            around = widget;
         }
-        return null;
+        return around;
     }
 
     /// An action may destroy the panel only after this has returned.
@@ -652,6 +733,7 @@ pub const Panel = struct {
             .press => |point| {
                 const widget = panel.at(point) orelse return;
                 if (!widget.enabled) return;
+                panel.held_by_middle = false;
                 switch (widget.kind) {
                     .button => panel.push(widget, true),
                     .field => |*field| {
@@ -675,6 +757,11 @@ pub const Panel = struct {
                     .drawing => |drawing| {
                         if (drawing.press) |press| press(drawing.context, widget, point);
                         return;
+                    },
+                    .tabs => |tabs| return if (tabs.at(widget.place, panel.page, point.x, point.y)) |page| panel.showPage(page),
+                    .area => |*area| {
+                        if (area.press(widget.place, point.x, point.y, false)) |offset| widget.scrollTo(offset);
+                        widget.paint();
                     },
                     .label, .line, .bar, .frame => return,
                 }
@@ -700,7 +787,11 @@ pub const Panel = struct {
                     widget.paint();
                     if (slider.continuous) widget.click();
                 },
-                .label, .line, .bar, .frame, .drawing => unreachable,
+                .area => |*area| {
+                    if (area.drag(widget.place, point.x, point.y)) |offset| widget.scrollTo(offset);
+                    widget.paint();
+                },
+                .label, .line, .bar, .frame, .drawing, .tabs => unreachable,
             },
             .tick => {
                 const widget = panel.held orelse return;
@@ -710,6 +801,7 @@ pub const Panel = struct {
                         widget.paint();
                     },
                     .popup => panel.scrollMenu(),
+                    .area => |*area| if (area.tick(widget.place)) |offset| widget.scrollTo(offset),
                     else => {},
                 }
             },
@@ -740,13 +832,35 @@ pub const Panel = struct {
                         slider.dragging = false;
                         if (slider.continuous) return;
                     },
-                    .label, .line, .bar, .frame, .drawing => unreachable,
+                    .area => |*area| {
+                        area.scroller.release();
+                        return widget.paint();
+                    },
+                    .label, .line, .bar, .frame, .drawing, .tabs => unreachable,
                 }
                 widget.click();
             },
             .middle => |point| {
                 const widget = panel.at(point) orelse return;
-                if (widget.kind == .slider and widget.enabled and panel.held == null) return panel.pressSlider(widget, point, true);
+                if (widget.enabled and panel.held == null) switch (widget.kind) {
+                    .slider => {
+                        panel.held_by_middle = true;
+                        return panel.pressSlider(widget, point, true);
+                    },
+                    .list => |*list| {
+                        panel.held_by_middle = true;
+                        panel.held = widget;
+                        list.pressOther(widget.place, point.x, point.y);
+                        return widget.paint();
+                    },
+                    .area => |*area| {
+                        panel.held_by_middle = true;
+                        panel.held = widget;
+                        if (area.press(widget.place, point.x, point.y, true)) |offset| widget.scrollTo(offset);
+                        return widget.paint();
+                    },
+                    else => {},
+                };
                 if (widget.kind != .field or !widget.kind.field.editable) return;
                 panel.setFocus(widget);
                 if (panel.host) |host| host.requestSelection(host.context);
@@ -754,6 +868,15 @@ pub const Panel = struct {
             .wheel => |wheel| {
                 if (panel.held != null) return;
                 const widget = panel.at(.{ .x = wheel.x, .y = wheel.y }) orelse return;
+                // Above everything that is in an area
+                if (if (widget.kind == .area) widget else widget.area) |around| {
+                    const step: Area.WheelStep = switch (wheel.step) {
+                        .some => .some,
+                        .line => .pixel,
+                        .page => .page,
+                    };
+                    return around.scrollTo(around.kind.area.wheel(around.place, wheel.up, step));
+                }
                 switch (widget.kind) {
                     .popup => widget.chooseNeighbour(wheel.up),
                     .list => |*list| {
@@ -824,6 +947,7 @@ pub const Panel = struct {
         const widget = panel.held orelse return null;
         return switch (widget.kind) {
             .list => |*list| list.delay(),
+            .area => |area| area.scroller.delay(),
             .popup => if (panel.menu != null and panel.menu.?.scrolls) 10 else null,
             else => null,
         };
@@ -1279,7 +1403,99 @@ test "pages and radio buttons" {
     try testing.expect(!field.kind.field.focused);
 }
 
+test "tabs" {
+    const font = try Font.open("sans serif:pixelsize=12");
+    defer font.close();
+    var panel: Panel = undefined;
+    try panel.init(300, 100);
+    defer panel.deinit();
+    const place: Rect = .{ .x = 0, .y = 0, .w = 300, .h = 100 };
+    const tabs = try panel.addTabs(place, font, &.{ "First", "Second" });
+    const box = tabs.kind.tabs.inside(place);
+    var clicks: Clicks = .{};
+    for (0..2) |page| {
+        panel.adding_to = page;
+        const button = try panel.addButton(.{ .x = box.x + 10, .y = box.y + 10, .w = 50, .h = 20 }, .{ .text = "", .font = font }, .init(&clicks, Clicks.note));
+        button.enabled = page == 1;
+    }
+    const point: Event.Point = .{ .x = box.x + 20, .y = box.y + 20 };
+    for ([_]usize{ 0, 1, 1 }, 0..) |expected, step| {
+        try panel.handle(.{ .press = point });
+        try panel.handle(.{ .release = point });
+        try testing.expectEqual(expected, clicks.count);
+        const x: i32 = if (step == 0) 8 + font.width("First") + 40 else 30;
+        try panel.handle(.{ .press = .{ .x = x, .y = 8 } });
+        try testing.expectEqual(null, panel.held);
+        try panel.handle(.{ .release = .{ .x = x, .y = 8 } });
+        try testing.expectEqual(@as(usize, if (step == 0) 1 else 0), panel.page);
+    }
+}
+
+test "widgets in an area" {
+    const font = try Font.open("sans serif:pixelsize=12");
+    defer font.close();
+    var panel: Panel = undefined;
+    try panel.init(200, 100);
+    defer panel.deinit();
+    const place: Rect = .{ .x = 0, .y = 0, .w = 200, .h = 53 };
+    const area = try panel.addArea(place, 200);
+    panel.adding_in = area;
+    var clicks: Clicks = .{};
+    var fields: [2]*Widget = undefined;
+    for (&fields, 0..) |*field, i| {
+        const y: i32 = @intCast(2 + 150 * i);
+        // Wider than the area
+        _ = try panel.addButton(.{ .x = 22, .y = y, .w = 300, .h = 20 }, .{ .kind = .@"switch", .text = "", .font = font }, .init(&clicks, Clicks.note));
+        field.* = try panel.addField(.{ .x = 22, .y = y + 25, .w = 60, .h = 20 }, font, "", true);
+    }
+    panel.adding_in = null;
+    const below = try panel.addButton(.{ .x = 0, .y = 60, .w = 200, .h = 40 }, .{ .text = "", .font = font }, null);
+    try panel.handle(.{ .focus = true });
+
+    // What is outside cannot be clicked, and nothing is drawn there
+    const pixel = panel.image.pixel(100, 58)[0..3].*;
+    try panel.handle(.{ .press = .{ .x = 30, .y = 57 } });
+    try panel.handle(.{ .release = .{ .x = 30, .y = 57 } });
+    try panel.handle(.{ .wheel = .{ .x = 30, .y = 10, .up = false } });
+    try testing.expectEqual(2 - 16, panel.widgets.items[1].place.y);
+    try testing.expectEqual(-16 + 27, fields[0].place.y);
+    try testing.expectEqualSlices(u8, &pixel, panel.image.pixel(100, 58)[0..3]);
+    try testing.expectEqual(below, panel.at(.{ .x = 30, .y = 70 }));
+    try testing.expectEqual(0, clicks.count);
+    try panel.handle(.{ .wheel = .{ .x = 30, .y = 10, .up = false, .step = .page } });
+    try panel.handle(.{ .wheel = .{ .x = 30, .y = 10, .up = false, .step = .page } });
+    try panel.handle(.{ .wheel = .{ .x = 30, .y = 10, .up = false, .step = .page } });
+    try testing.expectEqual(150, area.kind.area.offset);
+    try panel.handle(.{ .press = .{ .x = 150, .y = 10 } });
+    try panel.handle(.{ .release = .{ .x = 150, .y = 10 } });
+    try testing.expectEqual(1, clicks.count);
+
+    // The keys make their field visible
+    try testing.expectEqual(fields[0], panel.focus);
+    try panel.handle(.{ .key = .{ .symbol = .tab } });
+    try testing.expectEqual(150, area.kind.area.offset);
+    try panel.handle(.{ .key = .{ .symbol = .tab } });
+    try testing.expectEqual(25, area.kind.area.offset);
+    try testing.expectEqual(2, fields[0].place.y);
+    try panel.handle(.{ .key = .{ .symbol = .tab, .shift = true } });
+    try testing.expectEqual(145, area.kind.area.offset);
+
+    // The scroller, also with the second button
+    try panel.handle(.{ .press = .{ .x = 10, .y = 45 } });
+    try testing.expectEqual(200, panel.delay());
+    try panel.handle(.tick);
+    try testing.expectEqual(150, area.kind.area.offset);
+    try panel.handle(.{ .release = .{ .x = 10, .y = 45 } });
+    try testing.expectEqual(null, panel.delay());
+    try panel.handle(.{ .middle = .{ .x = 10, .y = 25 } });
+    try testing.expect(panel.held_by_middle);
+    try panel.handle(.{ .release = .{ .x = 10, .y = 25 } });
+    try testing.expectEqual(100, area.kind.area.offset);
+}
+
 test {
+    _ = area_zig;
+    _ = tabs_zig;
     _ = draw;
     _ = field_zig;
     _ = list_zig;
