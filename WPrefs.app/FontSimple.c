@@ -286,12 +286,12 @@ static void lookup_available_fonts(_Panel * panel)
 static char *getSelectedFont(_Panel * panel, FcChar8 * curfont)
 {
 	WMListItem *item;
-	FcPattern *pat;
+	FcPattern *pat = NULL;
 	char *name;
 
 	if (curfont)
 		pat = FcNameParse(curfont);
-	else
+	if (!pat)
 		pat = FcPatternCreate();
 
 	item = WMGetListSelectedItem(panel->familyL);
