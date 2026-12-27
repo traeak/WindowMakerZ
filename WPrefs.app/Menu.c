@@ -247,7 +247,7 @@ static void browseForFile(WMWidget * self, void *clientData)
 
 	WMSetFilePanelCanChooseDirectories(filePanel, False);
 
-	if (WMRunModalFilePanelForDirectory(filePanel, panel->parent, oldprog, _("Select Program"), NULL) == True) {
+	if (WMRunModalFilePanelForDirectory(filePanel, GetWindow(), oldprog, _("Select Program"), NULL) == True) {
 		newprog = WMGetFilePanelFileName(filePanel);
 		WMSetTextFieldText(panel->commandT, newprog);
 		updateMenuItem(panel, panel->currentItem, panel->commandT);
@@ -1460,7 +1460,7 @@ static WEditMenu *buildSubmenu(_Panel * panel, WMPropList * pl)
 				snprintf(buf, sizeof(buf), _("Invalid menu command \"%s\" with label \"%s\" cleared"),
 					WMGetFromPLString(WMGetFromPLArray(pi, 1)),
 					WMGetFromPLString(WMGetFromPLArray(pi, 0)));
-				WMRunAlertPanel(scr, panel->parent, _("Warning"), buf, _("OK"), NULL, NULL);
+				WMRunAlertPanel(scr, GetWindow(), _("Warning"), buf, _("OK"), NULL, NULL);
 			}
 
 		}
@@ -1491,7 +1491,7 @@ static WMPropList *getDefaultMenu(_Panel * panel)
 		msg = _("Could not open default menu from '%s'");
 		buffer = wmalloc(strlen(msg) + strlen(menuPath) + 10);
 		sprintf(buffer, msg, menuPath);
-		WMRunAlertPanel(WMWidgetScreen(panel->parent), panel->parent,
+		WMRunAlertPanel(WMWidgetScreen(panel->parent), GetWindow(),
 				_("Error"), buffer, _("OK"), NULL, NULL);
 		wfree(buffer);
 	}
@@ -1536,7 +1536,7 @@ static void showData(_Panel * panel)
 				   "You cannot use WPrefs to modify it."),
 				 path);
 			WMRunAlertPanel(WMWidgetScreen(panel->parent),
-					panel->parent,
+					GetWindow(),
 					_("Warning"), buf,
 					_("OK"), NULL, NULL);
 			panel->dontSave = True;
@@ -1551,7 +1551,7 @@ static void showData(_Panel * panel)
 	if (!pmenu || !WMIsPLArray(pmenu)) {
 		int res;
 
-		res = WMRunAlertPanel(WMWidgetScreen(panel->parent), panel->parent,
+		res = WMRunAlertPanel(WMWidgetScreen(panel->parent), GetWindow(),
 				      _("Warning"),
 				      _("The menu file format currently in use is not supported\n"
 					"by this tool. Do you want to discard the current menu\n"
