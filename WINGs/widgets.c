@@ -498,6 +498,9 @@ static Bool loadPixmaps(WMScreen * scr)
 	return True;
 }
 
+static RContext *createContext(Display * display, int screen);
+static WMScreen *createScreen(Display * display, int screen, RContext * context, Bool simple);
+
 WMScreen *WMOpenScreen(const char *display)
 {
 	Display *dpy = XOpenDisplay(display);
@@ -512,28 +515,33 @@ WMScreen *WMOpenScreen(const char *display)
 
 WMScreen *WMCreateSimpleApplicationScreen(Display * display)
 {
-	WMScreen *scr;
+	RContext *context = createContext(display, DefaultScreen(display));
 
-	scr = WMCreateScreen(display, DefaultScreen(display));
-
-	scr->aflags.hasAppIcon = 0;
-	scr->aflags.simpleApplication = 1;
-
-	return scr;
+	return context ? createScreen(display, DefaultScreen(display), context, True) : NULL;
 }
 
 WMScreen *WMCreateScreen(Display * display, int screen)
 {
-	RContext *context = RCreateContext(display, screen, NULL);
+	RContext *context = createContext(display, screen);
 
-	if (!context) {
-		wwarning("%s", RMessageForError(RErrorCode));
-		return NULL;
-	}
-	return WMCreateScreenWithRContext(display, screen, context);
+	return context ? createScreen(display, screen, context, False) : NULL;
 }
 
 WMScreen *WMCreateScreenWithRContext(Display * display, int screen, RContext * context)
+{
+	return createScreen(display, screen, context, False);
+}
+
+static RContext *createContext(Display * display, int screen)
+{
+	RContext *context = RCreateContext(display, screen, NULL);
+
+	if (!context)
+		wwarning("%s", RMessageForError(RErrorCode));
+	return context;
+}
+
+static WMScreen *createScreen(Display * display, int screen, RContext * context, Bool simple)
 {
 	W_Screen *scrPtr;
 	XGCValues gcv;
@@ -584,7 +592,8 @@ WMScreen *WMCreateScreenWithRContext(Display * display, int screen, RContext * c
 		return NULL;
 	memset(scrPtr, 0, sizeof(W_Screen));
 
-	scrPtr->aflags.hasAppIcon = 1;
+	scrPtr->aflags.hasAppIcon = !simple;
+	scrPtr->aflags.simpleApplication = simple;
 
 	scrPtr->display = display;
 	scrPtr->screen = screen;
