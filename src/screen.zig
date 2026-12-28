@@ -326,7 +326,7 @@ export fn wScreenSaveState(screen: *c.WScreen) void {
         defer proplist.case_sensitive = false;
 
         // What is turned off now comes back when it is turned on
-        if (flags.nodock) keep(new, old, "Dock") else dockstate.saveDock(screen, old);
+        if (flags.nodock) keep(new, old, "Dock") else dockstate.saveDock(screen, old.get("Dock"));
         if (flags.noclip) keep(new, old, "Clip") else c.wClipSaveState(screen);
         saveWorkspaces(screen, old);
         if (flags.nodrawer) keep(new, old, "Drawers") else c.wDrawersSaveState(screen);

@@ -93,10 +93,10 @@ fn nameForHeight(buffer: []u8, screen: *const Screen) [:0]u8 {
     return std.fmt.bufPrintSentinel(buffer, applications ++ "{d}", .{screen.scr_height}, 0) catch unreachable;
 }
 
-/// Keeps the icons for other heights of the screen.
-pub fn saveDock(screen: *Screen, old: *const PropList) void {
+/// Keeps the icons for other heights of the screen, which are in the state from before.
+pub fn saveDock(screen: *Screen, maybe_old: ?*const PropList) void {
     const state = describe(screen.dock);
-    if (old.value == .dictionary) for (old.value.dictionary.keys(), old.value.dictionary.values()) |key, value| {
+    if (maybe_old) |old| if (old.value == .dictionary) for (old.value.dictionary.keys(), old.value.dictionary.values()) |key, value| {
         const name = key.text() orelse continue;
         if (!std.ascii.startsWithIgnoreCase(name, applications) or state.get(name) != null) continue;
         state.set(name, value);
