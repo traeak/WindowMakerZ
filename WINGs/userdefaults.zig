@@ -5,6 +5,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const paths = @import("paths.zig");
 const proplist = @import("proplist.zig");
+const put = @import("proplist").put;
 const PropList = proplist.PropList;
 const gpa = common.gpa;
 const io = common.io;
@@ -55,7 +56,7 @@ const UserDefaults = struct {
     }
 
     fn set(db: *UserDefaults, name: [*:0]const u8, value: *PropList) void {
-        proplist.put(&db.own.value.dictionary, .createString(std.mem.span(name)), value);
+        put(&db.own.value.dictionary, .createString(std.mem.span(name)), value);
         db.changed = true;
     }
 

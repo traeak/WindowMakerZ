@@ -26,6 +26,11 @@ pub fn exhausted() noreturn {
     std.c.exit(1);
 }
 
+/// For the modules that WUtil shares with programs in Zig.
+export fn wexhausted() noreturn {
+    exhausted();
+}
+
 /// The memory is filled with zeros.
 pub export fn wmalloc(size: usize) *anyopaque {
     return std.c.calloc(1, @max(size, 1)) orelse exhausted();
