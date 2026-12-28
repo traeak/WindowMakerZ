@@ -254,6 +254,7 @@ pub fn build(b: *Build) void {
     wmaker_m.addImport("render", render_m);
     wmaker_m.addImport("ui", ui_m);
     wmaker_m.addImport("fontsettings", fontsettings_m);
+    wmaker_m.addImport("fontnames", fontnames_m);
     pkg(wmaker_m, &.{ "x11", "x11-xcb", "xcb", "xcb-res", "xext", "xrandr", "xinerama", "xrender", "fontconfig", "pango" });
     wmaker_m.linkLibrary(wings);
     wmaker_m.linkLibrary(wutil);

@@ -20,6 +20,13 @@ extern "c" fn gettext(text: [*:0]const u8) [*:0]const u8;
 /// Translates a message.
 pub const tr = gettext;
 
+extern "c" fn dgettext(domain: [*:0]const u8, text: [*:0]const u8) [*:0]const u8;
+
+/// For those that WINGs has as well, with its translations.
+pub fn wingsText(text: [*:0]const u8) [*:0]const u8 {
+    return dgettext("WINGs", text);
+}
+
 /// The format and the arguments are those of printf().
 pub fn message(src: std.builtin.SourceLocation, format: [*:0]const u8, args: anytype) void {
     send(src, c.WMESSAGE_TYPE_MESSAGE, format, args);

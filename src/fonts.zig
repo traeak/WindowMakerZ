@@ -1,43 +1,48 @@
-//! The fonts of the renderer that belong to those of WINGs.
+//! The fonts of the window manager.
 
 const std = @import("std");
 const common = @import("common.zig");
 const c = common.c;
 const display = @import("x11/display.zig");
 const gpa = common.gpa;
+const fontnames = @import("fontnames");
 const fontsettings = @import("fontsettings");
 const render = @import("render");
 const shortening = @import("shorten.zig");
 
-var opened: std.StringHashMapUnmanaged(*render.Font) = .empty;
+pub const Weight = fontnames.Weight;
+const Fonts = fontnames.Fonts(common, settings);
 
-/// They stay open: there are only a few, unless somebody keeps trying new ones.
+/// That of a font of WINGs.
 pub fn get(font: ?*c.WMFont) *render.Font {
-    return byName(std.mem.span(@as([*:0]const u8, c.WMGetFontName(font))));
+    return named(std.mem.span(@as([*:0]const u8, c.WMGetFontName(font))));
 }
-
-pub const Weight = enum { normal, bold };
 
 /// The fonts for text in dialogs. Size 0 is the usual one.
 pub fn system(weight: Weight, size: c_int) *render.Font {
-    const names = &(system_fonts orelse readNames());
-    const name = switch (weight) {
-        .normal => names.normal,
-        .bold => names.bold,
-    };
-    // Names of X start like this
-    const pattern = (if (name[0] == '-') XftXlfdParse(name, c.False, c.False) else c.FcNameParse(name)) orelse
-        c.FcNameParse("sans serif") orelse common.oom();
-    defer c.FcPatternDestroy(pattern);
-    if (size > 0) {
-        _ = c.FcPatternDel(pattern, "pixelsize");
-        _ = c.FcPatternAddDouble(pattern, "pixelsize", @floatFromInt(size));
-    } else if (!has(pattern, "size") and !has(pattern, "pixelsize")) {
-        _ = c.FcPatternAddDouble(pattern, "pixelsize", @floatFromInt(names.size));
+    const entry = systems.getOrPut(gpa, .{ weight, size }) catch common.oom();
+    if (!entry.found_existing) {
+        prepare();
+        entry.value_ptr.* = if (Fonts.load(weight, size)) |loaded| loaded.font else lastResort();
     }
-    const complete = c.FcNameUnparse(pattern) orelse common.oom();
-    defer c.FcStrFree(complete);
-    return named(std.mem.span(@as([*:0]const u8, complete)));
+    return entry.value_ptr.*;
+}
+
+/// Those that were wanted already, so that there is only one warning for each.
+var systems: std.AutoHashMapUnmanaged(struct { Weight, c_int }, *render.Font) = .empty;
+
+pub fn named(name: [:0]const u8) *render.Font {
+    prepare();
+    if (Fonts.keep(name)) |loaded| return loaded.font;
+    common.warning(@src(), common.wingsText("could not load font: %s."), .{name.ptr});
+    return lastResort();
+}
+
+fn lastResort() *render.Font {
+    const name = "sans serif:pixelsize=12";
+    if (Fonts.keep(name)) |loaded| return loaded.font;
+    common.fatal(@src(), common.wingsText("could not load font: %s."), .{@as([*:0]const u8, name)});
+    std.process.exit(1);
 }
 
 /// The text as it fits, for wfree().
@@ -45,55 +50,28 @@ pub fn shorten(font: ?*c.WMFont, text: [*:0]const u8, longest: c_int) [*:0]u8 {
     return (shortening.shorten(gpa, std.mem.span(text), longest, get(font)) catch common.oom()).ptr;
 }
 
-extern "c" fn XftXlfdParse(name: [*:0]const u8, ignore_scalable: c_int, complete: c_int) ?*c.FcPattern;
+var known_settings: ?fontnames.Settings = null;
 
-fn has(pattern: ?*c.FcPattern, name: [*:0]const u8) bool {
-    var value: c.FcValue = undefined;
-    return c.FcPatternGet(pattern, name, 0, &value) == c.FcResultMatch;
+fn settings() fontnames.Settings {
+    return known_settings.?;
 }
 
-const Names = struct { normal: [*:0]const u8, bold: [*:0]const u8, size: c_int, antialias: bool };
-
-/// Read only once: the dialogs have to fit to those that WINGs still has.
-var system_fonts: ?Names = null;
-
-fn readNames() Names {
+/// Reads what the user has set. Only once: the text of dialogs has to fit to that of WINGs.
+fn prepare() void {
+    if (known_settings != null) return;
+    render.setFontSettings(fontsettings.read(c.dpy.?, display.wDefaultScreen()));
     const defaults = c.WMGetStandardUserDefaults();
     const size = c.WMGetUDIntegerForKey(defaults, "DefaultFontSize");
-    const names: Names = .{
-        .normal = nonEmpty(c.WMGetUDStringForKey(defaults, "SystemFont")) orelse "sans serif",
-        .bold = nonEmpty(c.WMGetUDStringForKey(defaults, "BoldSystemFont")) orelse "sans serif:bold",
+    known_settings = .{
+        .names = .init(.{
+            .normal = nonEmpty(c.WMGetUDStringForKey(defaults, "SystemFont")) orelse "sans serif",
+            .bold = nonEmpty(c.WMGetUDStringForKey(defaults, "BoldSystemFont")) orelse "sans serif:bold",
+        }),
         .size = if (size > 0) size else 12,
         .antialias = c.WMGetUDObjectForKey(defaults, "AntialiasedText") == null or c.WMGetUDBoolForKey(defaults, "AntialiasedText") != 0,
     };
-    system_fonts = names;
-    return names;
 }
 
-fn nonEmpty(name: [*c]const u8) ?[*:0]const u8 {
-    return if (name == null or name[0] == 0) null else name;
-}
-
-pub fn named(name: [:0]const u8) *render.Font {
-    const names = system_fonts orelse readNames();
-    if (names.antialias or std.mem.find(u8, name, ":antialias=") != null) return byName(name);
-    const complete = std.fmt.allocPrintSentinel(gpa, "{s}:antialias=false", .{name}, 0) catch common.oom();
-    defer gpa.free(complete);
-    return byName(complete);
-}
-
-fn byName(name: [:0]const u8) *render.Font {
-    if (opened.get(name)) |font| return font;
-    if (opened.count() == 0) render.setFontSettings(fontsettings.read(c.dpy.?, display.wDefaultScreen()));
-    const font = render.Font.open(name) catch fallback: {
-        const other = "sans serif:pixelsize=12";
-        common.warning(@src(), common.tr("could not load font: %s."), .{name.ptr});
-        break :fallback render.Font.open(other) catch {
-            common.fatal(@src(), common.tr("could not load font: %s."), .{@as([*:0]const u8, other)});
-            std.process.exit(1);
-        };
-    };
-    const key = gpa.dupe(u8, name) catch common.oom();
-    opened.put(gpa, key, font) catch common.oom();
-    return font;
+fn nonEmpty(name: [*c]const u8) ?[:0]const u8 {
+    return if (name == null or name[0] == 0) null else gpa.dupeSentinel(u8, std.mem.span(@as([*:0]const u8, name)), 0) catch common.oom();
 }
