@@ -62,6 +62,14 @@ pub fn copyIcon() ?*render.Image {
     return @ptrCast(c.RCloneImage(icon orelse return null));
 }
 
+/// The numbers are those of GNUstep.
+const titled = 1 << 0;
+const closable = 1 << 1;
+const miniaturizable = 1 << 2;
+const resizable = 1 << 3;
+const normal_level = 0;
+const submenu_level = 3;
+
 /// Which parts the window manager gives to a window. If the size is fixed, it must not be resizable.
 pub const Style = struct {
     closable: bool = false,
@@ -69,10 +77,10 @@ pub const Style = struct {
     resizable: bool = false,
 
     fn number(style: Style) c_long {
-        var sum: c_long = c.WMTitledWindowMask;
-        if (style.closable) sum |= c.WMClosableWindowMask;
-        if (style.miniaturizable) sum |= c.WMMiniaturizableWindowMask;
-        if (style.resizable) sum |= c.WMResizableWindowMask;
+        var sum: c_long = titled;
+        if (style.closable) sum |= closable;
+        if (style.miniaturizable) sum |= miniaturizable;
+        if (style.resizable) sum |= resizable;
         return sum;
     }
 };
@@ -138,7 +146,7 @@ pub const TopLevel = struct {
         }
         // Also the locale and the name of the computer
         c.XmbSetWMProperties(display, window.id, options.title.ptr, if (options.icon_title) |text| text.ptr else null, null, 0, null, null, null);
-        setAttributes(display, window.id, options.style.number(), c.WMNormalWindowLevel, 0);
+        setAttributes(display, window.id, options.style.number(), normal_level, 0);
         if (options.owner) |owner| window.setOwner(owner);
         window.setTitle(options.title);
     }
@@ -146,7 +154,7 @@ pub const TopLevel = struct {
     /// For a menu, which Window Maker shows without a title bar.
     pub fn createMenu(window: *TopLevel, screen: *const Screen, w: i32, h: i32) error{OutOfMemory}!void {
         try window.createPlain(screen, w, h);
-        setAttributes(window.display, window.id, c.WMBorderlessWindowMask, c.WMSubmenuWindowLevel, null);
+        setAttributes(window.display, window.id, 0, submenu_level, null);
     }
 
     fn createPlain(window: *TopLevel, screen: *const Screen, w: i32, h: i32) error{OutOfMemory}!void {

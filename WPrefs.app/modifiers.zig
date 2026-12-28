@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const keyboard = @import("keyboard.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -47,8 +48,8 @@ fn readMeanings(display: *c.Display) Meanings {
     const n: usize = @intCast(mapping.max_keypermod);
     for (0..8) |i| for (mapping.modifiermap[i * n ..][0..n]) |code| {
         var last: c.KeySym = c.NoSymbol;
-        for ([_]c_int{ 0, 2 }) |level| {
-            const symbol: c.KeySym = if (code == 0) c.NoSymbol else c.W_KeycodeToKeysym(display, code, level);
+        for ([_]usize{ 0, 2 }) |level| {
+            const symbol: c.KeySym = if (code == 0) c.NoSymbol else keyboard.symbolOf(display, code, level);
             if (symbol == last) continue;
             last = symbol;
             note(&found, .{ .code = code, .symbol = symbol, .modifier = @intCast(i) });
@@ -161,7 +162,7 @@ fn addKeys(found: *std.ArrayList([]const u8), arena: std.mem.Allocator, modifier
 fn keyName(display: *c.Display, code: c.KeyCode) ?[]const u8 {
     if (code == 0) return null;
     for (0..4) |level| {
-        const symbol = c.W_KeycodeToKeysym(display, code, @intCast(level));
+        const symbol = keyboard.symbolOf(display, code, level);
         if (symbol == c.NoSymbol) continue;
         const name: [*:0]const u8 = c.XKeysymToString(symbol) orelse return null;
         return std.mem.span(name);

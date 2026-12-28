@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const events = @import("events.zig");
 const host_zig = @import("host.zig");
+const keyboard = @import("keyboard.zig");
 const settings = @import("settings.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -57,9 +58,9 @@ const modifiers = [_]struct { c_uint, []const u8 }{
 
 /// Null for modifiers and for keys that have none. Num Lock only matters for the numeric keypad.
 fn keyName(display: *c.Display, code: c.KeyCode, num_lock: bool, capitals: bool) ?[]const u8 {
-    var symbol = c.W_KeycodeToKeysym(display, code, 0);
+    var symbol = keyboard.symbolOf(display, code, 0);
     if (num_lock) {
-        const shifted = c.W_KeycodeToKeysym(display, code, 1);
+        const shifted = keyboard.symbolOf(display, code, 1);
         if (shifted >= c.XK_KP_Space and shifted <= c.XK_KP_Equal) symbol = shifted;
     }
     if (capitals) {
