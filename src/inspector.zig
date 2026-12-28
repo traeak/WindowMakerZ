@@ -14,6 +14,8 @@ const iconfile = @import("iconfile.zig");
 const notifications = @import("notifications.zig");
 const paint = @import("paint.zig");
 const plist = @import("plist.zig");
+const proplist = @import("base").proplist;
+const PropList = proplist.PropList;
 const render = @import("render");
 const ui = @import("ui");
 const windowhints = @import("windowhints.zig");
@@ -771,37 +773,32 @@ const Inspector = struct {
 
     const Entry = struct {
         /// The whole configuration.
-        all: *c.WMPropList,
+        all: *const PropList,
         /// They are for all windows.
         is_default: bool,
 
         /// Whether the value was put there, because it differs from the one for
         /// all windows.
-        fn put(entry: Entry, settings: *c.WMPropList, key: [*:0]const u8, value: [*:0]const u8, is_boolean: bool) bool {
-            const name = c.WMCreatePLString(key);
-            defer c.WMReleasePropList(name);
-            const new = c.WMCreatePLString(value);
-            defer c.WMReleasePropList(new);
-            const default: ?*c.WMPropList = if (entry.is_default) null else entry.valueForAll(name.?);
+        fn put(entry: Entry, settings: *PropList, key: [:0]const u8, value: []const u8, is_boolean: bool) bool {
+            const new: *PropList = .createString(value);
+            defer new.release();
+            const default: ?*PropList = if (entry.is_default) null else entry.valueForAll(key);
             const same = if (is_boolean)
-                plist.isTrue(new) == (if (default) |old| plist.isTrue(old) else false)
+                plist.isTrue(new) == plist.isTrue(default)
             else if (default) |old|
-                c.WMIsPropListEqualTo(new, old) != 0
+                new.eql(old)
             else
-                value[0] == 0;
-            if (!same) c.WMPutInPLDictionary(settings, name, new);
+                value.len == 0;
+            if (!same) settings.set(key, new);
             return !same;
         }
 
-        fn valueForAll(entry: Entry, name: *c.WMPropList) ?*c.WMPropList {
-            const key = c.WMCreatePLString("*");
-            defer c.WMReleasePropList(key);
-            const settings: ?*c.WMPropList = c.WMGetFromPLDictionary(entry.all, key);
-            return c.WMGetFromPLDictionary(settings orelse return null, name);
+        fn valueForAll(entry: Entry, key: [:0]const u8) ?*PropList {
+            return (entry.all.get("*") orelse return null).get(key);
         }
     };
 
-    fn yes(widget: *const ui.Widget) [*:0]const u8 {
+    fn yes(widget: *const ui.Widget) []const u8 {
         return if (widget.isSelected()) "Yes" else "No";
     }
 
@@ -817,20 +814,17 @@ const Inspector = struct {
         else
             try gpa.dupeSentinel(u8, paint.textOf(if (isChosen(inspector.instance)) window.wm_instance else window.wm_class), 0);
         defer gpa.free(name);
-        const key = c.WMCreatePLString(name);
-        defer c.WMReleasePropList(key);
 
         const domain = c.w_global.domain.window_attr;
-        if (domain.*.dictionary == null) domain.*.dictionary = c.WMCreatePLDictionary(null, null);
-        const all = domain.*.dictionary.?;
+        const all = plist.of(domain.*.dictionary).?;
 
-        c.WMPLSetCaseSensitive(c.True);
-        defer c.WMPLSetCaseSensitive(c.False);
-        const own = c.WMCreatePLDictionary(null, null).?;
-        defer c.WMReleasePropList(own);
+        proplist.case_sensitive = true;
+        defer proplist.case_sensitive = false;
+        const own: *PropList = .create(.{ .dictionary = .empty });
+        defer own.release();
         // They belong to the main window of the application
-        const shared = c.WMCreatePLDictionary(null, null).?;
-        defer c.WMReleasePropList(shared);
+        const shared: *PropList = .create(.{ .dictionary = .empty });
+        defer shared.release();
         const entry: Entry = .{ .all = all, .is_default = is_default };
         var has_own = entry.put(own, "AlwaysUserIcon", yes(inspector.always_user_icon), false);
         var has_shared = false;
@@ -842,7 +836,7 @@ const Inspector = struct {
         }
         const workspace = inspector.workspace.choice();
         if (workspace > 0 and workspace <= screen.*.workspace_count) {
-            if (entry.put(own, "StartWorkspace", screen.*.workspaces[workspace - 1].*.name, false)) has_own = true;
+            if (entry.put(own, "StartWorkspace", paint.textOf(screen.*.workspaces[workspace - 1].*.name), false)) has_own = true;
         }
         inline for (window_attributes, inspector.window_switches) |attribute, widget| {
             if (entry.put(own, attribute.key, yes(widget), true)) has_own = true;
@@ -866,20 +860,19 @@ const Inspector = struct {
         defer if (leader) |string| gpa.free(string);
         const is_leader = if (leader) |string| std.mem.eql(u8, string, name) else window.main_window == window.client_win;
         if (is_leader) {
-            _ = c.WMMergePLDictionaries(own, shared, c.True);
+            own.merge(shared, true);
             has_own = has_own or has_shared;
         } else if (leader) |string| {
-            const other = c.WMCreatePLString(string);
-            defer c.WMReleasePropList(other);
-            replace(all, other.?, if (has_shared) shared else null);
+            replace(all, string, if (has_shared) shared else null);
         }
-        replace(all, key.?, if (has_own) own else null);
+        replace(all, name, if (has_own) own else null);
         plist.save(domain);
     }
 
-    fn replace(all: *c.WMPropList, key: *c.WMPropList, settings: ?*c.WMPropList) void {
-        c.WMRemoveFromPLDictionary(all, key);
-        if (settings) |new| c.WMPutInPLDictionary(all, key, new);
+    /// Its entry comes last then.
+    fn replace(all: *PropList, name: [:0]const u8, settings: ?*PropList) void {
+        all.unset(name);
+        if (settings) |new| all.set(name, new);
     }
 
     fn nameOf(window: *const c.WWindow) error{OutOfMemory}![:0]u8 {

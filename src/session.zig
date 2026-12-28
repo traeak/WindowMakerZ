@@ -22,7 +22,7 @@ fn getText(dictionary: *c.WMPropList, name: [*:0]const u8) ?[*:0]const u8 {
 }
 
 fn getBool(dictionary: *c.WMPropList, name: [*:0]const u8) bool {
-    return if (get(dictionary, name)) |value| plist.isTrue(value) else false;
+    return if (get(dictionary, name)) |value| plist.isTrue(plist.of(value)) else false;
 }
 
 /// 0 if it is missing or no number.

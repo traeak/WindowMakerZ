@@ -4,13 +4,13 @@
 const std = @import("std");
 const common = @import("common.zig");
 const plist = @import("plist.zig");
+const proplist = @import("base").proplist;
+const PropList = proplist.PropList;
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
 
-const PropList = c.WMPropList;
-
-const Attribute = struct { key: [*:0]const u8, field: []const u8 };
+const Attribute = struct { key: [:0]const u8, field: []const u8 };
 
 const attributes = [_]Attribute{
     .{ .key = "NoTitlebar", .field = "no_titlebar" },
@@ -55,33 +55,33 @@ const Settings = struct {
 
     /// The names of programs must have the same case.
     fn of(instance: ?[*:0]const u8, class: ?[*:0]const u8, with_everything: bool) Settings {
-        c.WMPLSetCaseSensitive(c.True);
-        defer c.WMPLSetCaseSensitive(c.False);
-        const all: ?*PropList = c.w_global.domain.window_attr.*.dictionary;
+        proplist.case_sensitive = true;
+        defer proplist.case_sensitive = false;
+        const all = plist.of(c.w_global.domain.window_attr.*.dictionary);
         var settings: Settings = .{ .entries = @splat(null) };
         if (instance != null and class != null) {
             const both = nameOf(instance, class);
             defer gpa.free(both);
             settings.entries[0] = get(all, both);
         }
-        if (instance) |name| settings.entries[1] = get(all, name);
-        if (class) |name| settings.entries[2] = get(all, name);
+        if (instance) |name| settings.entries[1] = get(all, std.mem.span(name));
+        if (class) |name| settings.entries[2] = get(all, std.mem.span(name));
         if (with_everything) settings.entries[3] = get(all, everything);
         return settings;
     }
 
-    fn value(settings: Settings, key: [*:0]const u8) ?*PropList {
-        c.WMPLSetCaseSensitive(c.True);
-        defer c.WMPLSetCaseSensitive(c.False);
+    fn value(settings: Settings, key: [:0]const u8) ?*PropList {
+        proplist.case_sensitive = true;
+        defer proplist.case_sensitive = false;
         for (settings.entries) |entry| if (get(entry, key)) |found| return found;
         return null;
     }
 
     /// It belongs to the settings, so do not free it.
-    fn text(settings: Settings, key: [*:0]const u8) ?[*:0]u8 {
+    fn text(settings: Settings, key: [:0]const u8) ?[:0]const u8 {
         const found = settings.value(key) orelse return null;
-        if (c.WMIsPLString(found) != 0) return c.WMGetFromPLString(found);
-        common.warning(@src(), tr("Wrong option format for key \"%s\". Should be %s."), .{ key, "String" });
+        if (found.text()) |string| return string;
+        common.warning(@src(), tr("Wrong option format for key \"%s\". Should be %s."), .{ key.ptr, "String" });
         return null;
     }
 };
@@ -90,10 +90,8 @@ fn nameOf(instance: ?[*:0]const u8, class: ?[*:0]const u8) [:0]u8 {
     return std.fmt.allocPrintSentinel(gpa, "{s}.{s}", .{ instance.?, class.? }, 0) catch common.oom();
 }
 
-fn get(dictionary: ?*PropList, name: [*:0]const u8) ?*PropList {
-    const key = c.WMCreatePLString(name);
-    defer c.WMReleasePropList(key);
-    return c.WMGetFromPLDictionary(dictionary orelse return null, key);
+fn get(dictionary: ?*PropList, name: [:0]const u8) ?*PropList {
+    return (dictionary orelse return null).get(name);
 }
 
 /// Puts the attributes into flags, and which ones there are into defined, if that is
@@ -118,7 +116,7 @@ export fn wDefaultFillAttributes(
 /// Returns -1 if the user has not chosen one. There may be no such workspace.
 export fn wDefaultGetStartWorkspace(screen: *c.WScreen, instance: ?[*:0]const u8, class: ?[*:0]const u8) c_int {
     const name = Settings.of(instance, class, true).text("StartWorkspace") orelse return -1;
-    return if (name[0] == 0) -1 else c.wGetWorkspaceNumber(screen, name);
+    return if (name.len == 0) -1 else c.wGetWorkspaceNumber(screen, name);
 }
 
 // Icons
@@ -127,7 +125,8 @@ export fn wDefaultGetStartWorkspace(screen: *c.WScreen, instance: ?[*:0]const u8
 export fn wDefaultGetIconFile(instance: ?[*:0]const u8, class: ?[*:0]const u8, use_default: c.Bool) ?[*:0]u8 {
     // The crash dialog may ask before the settings are read
     if (c.w_global.domain.window_attr == null) return null;
-    return Settings.of(instance, class, use_default != 0).text("Icon");
+    const file = Settings.of(instance, class, use_default != 0).text("Icon") orelse return null;
+    return @constCast(file.ptr);
 }
 
 /// The path of the icon. If there is none, the program at command may bring one along.
@@ -184,51 +183,44 @@ export fn get_icon_image(screen: *c.WScreen, instance: ?[*:0]const u8, class: ?[
 /// Without a file the program has no icon of its own any more. The same goes for the
 /// one that all windows have.
 export fn wDefaultChangeIcon(instance: ?[*:0]const u8, class: ?[*:0]const u8, file: ?[*:0]const u8) void {
-    const domain = c.w_global.domain.window_attr;
-    if (domain.*.dictionary == null) domain.*.dictionary = c.WMCreatePLDictionary(null, null);
-    const all = domain.*.dictionary.?;
-
-    c.WMPLSetCaseSensitive(c.True);
-    defer c.WMPLSetCaseSensitive(c.False);
+    proplist.case_sensitive = true;
+    defer proplist.case_sensitive = false;
+    const all = plist.of(c.w_global.domain.window_attr.*.dictionary).?;
     const both: ?[:0]u8 = if (instance != null and class != null) nameOf(instance, class) else null;
     defer if (both) |name| gpa.free(name);
-    const program = c.WMCreatePLString(if (both) |name| name.ptr else instance orelse class orelse everything);
-    defer c.WMReleasePropList(program);
-    const key = c.WMCreatePLString("Icon");
-    defer c.WMReleasePropList(key);
+    const program = both orelse std.mem.span(instance orelse class orelse everything);
 
-    const own = c.WMGetFromPLDictionary(all, program);
-    if (file != null and !isDefaultIcon(all, file.?)) {
-        const value = c.WMCreatePLString(file);
-        defer c.WMReleasePropList(value);
-        if (own != null) {
-            c.WMPutInPLDictionary(own, key, value);
+    const own = all.get(program);
+    if (file != null and !isDefaultIcon(all, std.mem.span(file.?))) {
+        const value: *PropList = .createString(std.mem.span(file.?));
+        defer value.release();
+        if (own) |settings| {
+            settings.set("Icon", value);
         } else {
-            const new = c.WMCreatePLDictionary(key, value, @as(?*PropList, null));
-            defer c.WMReleasePropList(new);
-            c.WMPutInPLDictionary(all, program, new);
+            const new: *PropList = .create(.{ .dictionary = .empty });
+            defer new.release();
+            new.set("Icon", value);
+            all.set(program, new);
         }
-    } else if (own != null) c.WMRemoveFromPLDictionary(own, key);
+    } else if (own) |settings| settings.unset("Icon");
     save();
 }
 
-fn isDefaultIcon(all: *PropList, file: [*:0]const u8) bool {
-    const icon = get(get(all, everything), "Icon") orelse return false;
-    return c.WMIsPLString(icon) != 0 and std.mem.orderZ(u8, c.WMGetFromPLString(icon), file) == .eq;
+fn isDefaultIcon(all: *const PropList, file: []const u8) bool {
+    const icon = get(all.get(everything), "Icon") orelse return false;
+    return std.mem.eql(u8, icon.text() orelse return false, file);
 }
 
 /// Forgets all settings of a program.
 export fn wDefaultPurgeInfo(instance: ?[*:0]const u8, class: ?[*:0]const u8) void {
-    c.WMPLSetCaseSensitive(c.True);
-    defer c.WMPLSetCaseSensitive(c.False);
+    proplist.case_sensitive = true;
+    defer proplist.case_sensitive = false;
     const name = nameOf(instance, class);
     defer gpa.free(name);
-    const program = c.WMCreatePLString(name);
-    defer c.WMReleasePropList(program);
 
-    const all = c.w_global.domain.window_attr.*.dictionary;
-    if (c.WMGetFromPLDictionary(all, program) == null) return;
-    c.WMRemoveFromPLDictionary(all, program);
+    const all = plist.of(c.w_global.domain.window_attr.*.dictionary).?;
+    if (all.get(name) == null) return;
+    all.unset(name);
     save();
 }
 

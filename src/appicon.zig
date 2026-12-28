@@ -5,6 +5,8 @@ const std = @import("std");
 const common = @import("common.zig");
 const timers = @import("timers.zig");
 const plist = @import("plist.zig");
+const proplist = @import("base").proplist;
+const PropList = proplist.PropList;
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -275,26 +277,23 @@ export fn wApplicationExtractDirPackIcon(path: [*:0]const u8, instance: ?[*:0]co
 
 /// Unless the user has chosen one.
 fn useImage(file: [*:0]const u8, instance: ?[*:0]const u8, class: ?[*:0]const u8) void {
-    c.WMPLSetCaseSensitive(c.True);
-    defer c.WMPLSetCaseSensitive(c.False);
+    proplist.case_sensitive = true;
+    defer proplist.case_sensitive = false;
     const name = c.get_name_for_instance_class(instance, class);
     defer c.wfree(name);
-    const program = c.WMCreatePLString(name);
-    defer c.WMReleasePropList(program);
-    const key = c.WMCreatePLString("Icon");
-    defer c.WMReleasePropList(key);
+    const program = std.mem.span(name);
 
-    const all = c.w_global.domain.window_attr.*.dictionary;
-    const attributes = c.WMGetFromPLDictionary(all, program) orelse new: {
-        const attributes = c.WMCreatePLDictionary(null, null);
-        c.WMPutInPLDictionary(all, program, attributes);
-        c.WMReleasePropList(attributes);
+    const all = plist.of(c.w_global.domain.window_attr.*.dictionary).?;
+    const attributes = all.get(program) orelse new: {
+        const attributes: *PropList = .create(.{ .dictionary = .empty });
+        defer attributes.release();
+        all.set(program, attributes);
         break :new attributes;
     };
-    if (c.WMGetFromPLDictionary(attributes, key) != null) return;
-    const value = c.WMCreatePLString(file);
-    c.WMPutInPLDictionary(attributes, key, value);
-    c.WMReleasePropList(value);
+    if (attributes.get("Icon") != null) return;
+    const value: *PropList = .createString(std.mem.span(file));
+    defer value.release();
+    attributes.set("Icon", value);
     if (!c.wPreferences.flags.noupdates) plist.save(c.w_global.domain.window_attr);
 }
 

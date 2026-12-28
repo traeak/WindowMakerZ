@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const defaults = @import("defaults.zig");
 const plist = @import("plist.zig");
+const proplist = @import("base").proplist;
 const settings = @import("settings.zig");
 const shortcuts = @import("settingshortcuts.zig");
 const pagerinfo = @import("pagerinfo.zig");
@@ -138,12 +139,12 @@ fn readSettings() void {
     defaults.addSharedMenus(domains.root_menu);
 
     // The names of programs may differ only in case, like xterm and XTerm
-    c.WMPLSetCaseSensitive(c.True);
+    proplist.case_sensitive = true;
     domains.window_attr = defaults.open("WMWindowAttributes", true);
-    c.WMPLSetCaseSensitive(c.False);
+    proplist.case_sensitive = false;
     checkDomain(domains.window_attr);
     // So that something can be added
-    if (domains.window_attr.*.dictionary == null) domains.window_attr.*.dictionary = c.WMCreatePLDictionary(null, null);
+    if (domains.window_attr.*.dictionary == null) domains.window_attr.*.dictionary = plist.forC(.create(.{ .dictionary = .empty }));
 }
 
 fn checkDomain(domain: *const c.WDDomain) void {
