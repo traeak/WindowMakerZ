@@ -268,7 +268,6 @@ pub fn build(b: *Build) void {
     wprefs_m.addImport("fontsettings", fontsettings_m);
     wprefs_m.addImport("base", base_m);
     pkg(wprefs_m, &.{ "x11", "xext", "xft", "xrender", "fontconfig" });
-    wprefs_m.linkLibrary(wutil);
     wprefs_m.linkLibrary(wraster);
     b.installArtifact(b.addExecutable(.{ .name = "WPrefs", .root_module = wprefs_m }));
 

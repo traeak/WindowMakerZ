@@ -1,11 +1,12 @@
 //! What the Zig files of WPrefs share.
 
 const std = @import("std");
+const base = @import("base");
 
 /// The headers.
 pub const c = @import("c");
 
-/// C code may free this memory with wfree() or free().
+/// C code may free this memory with free().
 pub const gpa = std.heap.c_allocator;
 
 pub fn oom() noreturn {
@@ -37,18 +38,10 @@ pub fn N_(comptime text: [:0]const u8) [:0]const u8 {
     return text;
 }
 
-/// The format and the arguments are those of printf().
-pub fn warning(src: std.builtin.SourceLocation, format: [*:0]const u8, args: anytype) void {
-    send(src, c.WMESSAGE_TYPE_WARNING, format, args);
-}
-
-pub fn failure(src: std.builtin.SourceLocation, format: [*:0]const u8, args: anytype) void {
-    send(src, c.WMESSAGE_TYPE_ERROR, format, args);
-}
-
-pub fn fatal(src: std.builtin.SourceLocation, format: [*:0]const u8, args: anytype) void {
-    send(src, c.WMESSAGE_TYPE_FATAL, format, args);
-}
+// The format and the arguments are those of printf().
+pub const warning = base.warning;
+pub const failure = base.err;
+pub const fatal = base.fatal;
 
 /// The caller has to free it. The format is that of printf().
 pub fn print(format: [*:0]const u8, args: anytype) error{OutOfMemory}![:0]u8 {
@@ -58,6 +51,7 @@ pub fn print(format: [*:0]const u8, args: anytype) error{OutOfMemory}![:0]u8 {
     return result;
 }
 
-fn send(src: std.builtin.SourceLocation, kind: c_int, format: [*:0]const u8, args: anytype) void {
-    @call(.auto, c.__wmessage, .{ src.fn_name.ptr, src.file.ptr, @as(c_int, @intCast(src.line)), kind, format } ++ args);
+/// Not longer than a moment, because nothing else happens meanwhile.
+pub fn sleep(microseconds: u32) void {
+    base.io.sleep(.fromMicroseconds(microseconds), .awake) catch {};
 }

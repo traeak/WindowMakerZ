@@ -223,7 +223,7 @@ const Icon = struct {
             const y = icon.place[1] + @divTrunc((to[1] - icon.place[1]) * i, steps);
             _ = c.XMoveWindow(icon.host.display, icon.window, x, y);
             _ = c.XFlush(icon.host.display);
-            c.wusleep(800);
+            common.sleep(800);
         }
     }
 };

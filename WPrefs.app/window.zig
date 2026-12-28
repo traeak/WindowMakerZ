@@ -9,6 +9,7 @@ const defaults = @import("defaults.zig");
 const settings = @import("settings.zig");
 const settingsfile = @import("settingsfile.zig");
 const render = @import("render");
+const resources = @import("resources.zig");
 const Screen = @import("screen.zig").Screen;
 const ui = @import("ui");
 const textfonts = @import("textfonts.zig");
@@ -77,10 +78,10 @@ pub fn open(on: *const Screen) error{OutOfMemory}!void {
 }
 
 fn loadIcon() void {
-    const path = c.WMPathForResourceOfType("WPrefs.png", null) orelse return;
-    defer c.wfree(path);
+    const path = resources.find("WPrefs.png") orelse return;
+    defer common.gpa.free(path);
     const image = c.RLoadImage(screen.context, path, 0) orelse
-        return common.warning(@src(), tr("could not load image file %s:%s"), .{ path, c.RMessageForError(c.RErrorCode) });
+        return common.warning(@src(), tr("could not load image file %s:%s"), .{ path.ptr, c.RMessageForError(c.RErrorCode) });
     defer c.RReleaseImage(image);
     toplevel.setIcon(screen.display, screen.context, image);
 }
@@ -190,7 +191,6 @@ fn onClose(_: *host_zig.Host, _: *ui.Widget) void {
 
 fn quit(_: *host_zig.Host) void {
     for (&entries) |*entry| if (entry.exists) entry.section.close();
-    c.WMReleaseApplication();
     c.exit(0);
 }
 

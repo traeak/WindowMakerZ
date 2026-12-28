@@ -11,7 +11,7 @@ const gpa = common.gpa;
 
 /// Waits for the keys. Other events are handled meanwhile, and what they call can end it by setting
 /// "capturing" to 0. The result is null then, and otherwise belongs to the caller.
-pub fn readShortcut(display: *c.Display, capturing: *c.Bool, capitals: bool) ?[*:0]u8 {
+pub fn readShortcut(display: *c.Display, capturing: *c.Bool, capitals: bool) ?[:0]u8 {
     const setting = settings.integer("KeychainTimeoutDelay");
     const timeout = if (setting > 0) setting else 300;
     var text: std.ArrayList(u8) = .empty;

@@ -7,6 +7,7 @@ const events = @import("events.zig");
 const host = @import("host.zig");
 const base = @import("base");
 const proplist = base.proplist;
+const resources = @import("resources.zig");
 const Screen = @import("screen.zig").Screen;
 const textfonts = @import("textfonts.zig");
 const toplevel = @import("toplevel.zig");
@@ -15,13 +16,11 @@ const c = common.c;
 const tr = common.tr;
 
 pub export fn main(count: c_int, arguments: [*c][*c]u8) c_int {
-    var argc = count;
-    c.WMInitializeApplication("WPrefs", &argc, arguments);
-    base.message.program = arguments[0];
-    findResources();
+    base.start(arguments[0]);
+    resources.init(std.mem.span(@as([*:0]const u8, arguments[0])));
     if (@hasDecl(c, "I18N")) openTranslations();
 
-    const argv: []const [*:0]const u8 = @ptrCast(arguments[0..@intCast(argc)]);
+    const argv: []const [*:0]const u8 = @ptrCast(arguments[0..@intCast(count)]);
     const display_name = readOptions(argv) catch |err| return if (err == error.Finished) 0 else 1;
     const display = c.XOpenDisplay(display_name) orelse {
         common.fatal(@src(), tr("could not open display %s"), .{c.XDisplayName(display_name)});
@@ -46,15 +45,6 @@ fn start(display: *c.Display) error{ Unsupported, FontNotFound }!Screen {
     defaults.read();
     try textfonts.init(display);
     return screen;
-}
-
-/// The images, which may also be beside the program or in the directory above it.
-fn findResources() void {
-    for ([_][*:0]const u8{ c.RESOURCE_PATH, ".", ".." }) |path| {
-        c.WMSetResourcePath(path);
-        c.wfree(c.WMPathForResourceOfType("WPrefs.png", null) orelse continue);
-        return;
-    }
 }
 
 extern "c" fn bindtextdomain(domain: [*:0]const u8, directory: [*:0]const u8) ?[*:0]const u8;

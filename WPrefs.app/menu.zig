@@ -2,13 +2,14 @@
 
 const std = @import("std");
 const capture = @import("capture.zig");
+const base = @import("base");
 const common = @import("common.zig");
 const editmenu = @import("editmenu.zig");
 const alert = @import("alert.zig");
 const filepanel = @import("filepanel.zig");
 const host_zig = @import("host.zig");
 const menuitem = @import("menuitem.zig");
-const proplist = @import("base").proplist;
+const proplist = base.proplist;
 const render = @import("render");
 const settingsfile = @import("settingsfile.zig");
 const ui = @import("ui");
@@ -346,7 +347,7 @@ pub const MenuSection = struct {
     }
 
     fn read(section: *MenuSection) error{OutOfMemory}!void {
-        section.path = std.mem.span(@as([*:0]const u8, c.wdefaultspathfordomain("WMRootMenu")));
+        section.path = base.paths.ofDomain("WMRootMenu");
         var contents = proplist.readFile(section.path);
         defer if (contents) |menu| menu.release();
 
@@ -392,10 +393,10 @@ pub const MenuSection = struct {
 
     /// Null if there is none.
     fn findFile(name: [:0]const u8) ?[:0]const u8 {
-        const path: [*:0]u8 = c.wexpandpath(name) orelse return null;
-        if (c.access(path, c.F_OK) == 0) return std.mem.span(path);
-        defer c.wfree(path);
-        return std.mem.span(@as([*:0]const u8, c.wfindfile(c.DEF_CONFIG_PATHS, path) orelse return null));
+        const path = base.files.expand(name) orelse return null;
+        if (c.access(path, c.F_OK) == 0) return path;
+        defer gpa.free(path);
+        return base.files.find(c.DEF_CONFIG_PATHS, path);
     }
 
     fn readDefault(section: *MenuSection) error{OutOfMemory}!*PropList {
@@ -681,8 +682,8 @@ pub const MenuSection = struct {
             // It stays visible when the user goes to another section
             _ = c.XGrabKeyboard(display, host_zig.main_window.id, c.True, c.GrabModeAsync, c.GrabModeAsync, c.CurrentTime);
             if (capture.readShortcut(display, &section.capturing, false)) |text| {
-                defer c.wfree(text);
-                section.setShortcut(std.mem.span(text));
+                defer gpa.free(text);
+                section.setShortcut(text);
             }
         }
         section.capturing = 0;

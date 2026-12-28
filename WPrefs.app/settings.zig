@@ -1,9 +1,10 @@
 //! The settings of Window Maker, as the sections show and change them.
 
 const std = @import("std");
+const base = @import("base");
 const common = @import("common.zig");
 const c = common.c;
-const PropList = @import("base").proplist.PropList;
+const PropList = base.proplist.PropList;
 const settingsfile = @import("settingsfile.zig");
 
 /// Of the user. The sections change it only with their `store`.
@@ -18,7 +19,7 @@ pub fn loadOwn() settingsfile.ReadError!void {
 
 /// Those for everybody, which are only read.
 pub fn loadSystem() settingsfile.ReadError!void {
-    system_path = std.mem.span(@as([*:0]const u8, c.wglobaldefaultspathfordomain("WindowMaker")));
+    system_path = base.paths.ofGlobalDomain("WindowMaker");
     own.system = settingsfile.read(system_path) catch |err| {
         own.system = settingsfile.empty();
         return err;

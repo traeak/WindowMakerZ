@@ -263,7 +263,7 @@ pub const MouseSettings = struct {
 
         var buffer: [64]u8 = undefined;
         const command = std.fmt.bufPrint(&buffer, "xset m {d}/10 {d}", .{ tenths(mouse.current_acceleration), threshold }) catch unreachable;
-        const path = std.fmt.allocPrintSentinel(gpa, "{s}/autostart", .{c.wuserconfigpath()}, 0) catch common.oom();
+        const path = std.fmt.allocPrintSentinel(gpa, "{s}/autostart", .{@import("base").paths.userConfig()}, 0) catch common.oom();
         defer gpa.free(path);
         autostart.setCommand(path, "xset m", command) catch |failure| switch (failure) {
             error.OutOfMemory => common.oom(),

@@ -586,7 +586,7 @@ pub const TexturePanel = struct {
     }
 
     fn browse(texture: *TexturePanel) error{OutOfMemory}!void {
-        const start = last_file orelse std.mem.span(@as([*:0]const u8, c.wgethomedir()));
+        const start = last_file orelse @import("base").files.homeDirectory();
         const path = try filepanel.choose(texture.host.screen, texture.window, .{ .title = tr("Open Image"), .path = start, .directories = false }) orelse return;
         if (last_file) |old| gpa.free(old);
         last_file = path;

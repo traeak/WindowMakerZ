@@ -1,10 +1,11 @@
 //! A file with settings, which other programs may change while WPrefs runs.
 
 const std = @import("std");
+const base = @import("base");
 const common = @import("common.zig");
 const c = common.c;
 const gpa = common.gpa;
-const proplist = @import("base").proplist;
+const proplist = base.proplist;
 const PropList = proplist.PropList;
 
 pub const ReadError = error{ Unreadable, Damaged };
@@ -69,8 +70,8 @@ pub const SettingsFile = struct {
     shown: std.StringHashMapUnmanaged(Shown) = .empty,
 
     /// For the domain with this name. If there is an error, there are no settings.
-    pub fn load(file: *SettingsFile, domain: [*:0]const u8) ReadError!void {
-        file.* = .{ .path = std.mem.span(@as([*:0]const u8, c.wdefaultspathfordomain(domain))), .contents = undefined, .state = undefined };
+    pub fn load(file: *SettingsFile, domain: []const u8) ReadError!void {
+        file.* = .{ .path = base.paths.ofDomain(domain), .contents = undefined, .state = undefined };
         // It is first, to notice when the file changes meanwhile
         file.state = .of(file.path);
         file.contents = read(file.path) catch |err| {

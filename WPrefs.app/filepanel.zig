@@ -255,7 +255,7 @@ const FilePanel = struct {
     }
 
     fn goHome(chooser: *FilePanel) error{OutOfMemory}!void {
-        try chooser.show(std.mem.span(@as([*:0]const u8, c.wgethomedir() orelse return)));
+        try chooser.show(@import("base").files.homeDirectory());
     }
 
     fn goToDisk(chooser: *FilePanel) error{OutOfMemory}!void {

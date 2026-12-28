@@ -244,8 +244,8 @@ pub const KeyboardShortcuts = struct {
             keys.host.update();
             _ = c.XGrabKeyboard(display, keys.host.window, c.True, c.GrabModeAsync, c.GrabModeAsync, c.CurrentTime);
             if (capture.readShortcut(display, &keys.capturing, true)) |text| {
-                defer c.wfree(text);
-                keys.use(std.mem.span(text)) catch common.oom();
+                defer gpa.free(text);
+                keys.use(text) catch common.oom();
             }
         }
         keys.capturing = 0;

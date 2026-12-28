@@ -19,5 +19,3 @@
 #include <X11/extensions/shape.h>
 #include <fontconfig/fontconfig.h>
 #include <wraster.h>
-/* Only for what WUtil has in it: the library with the widgets is not linked */
-#include <WINGs/WINGs.h>

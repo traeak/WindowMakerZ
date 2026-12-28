@@ -1,5 +1,6 @@
 //! The balloon help: what a widget does, when the mouse rests on it.
 
+const base = @import("base");
 const common = @import("common.zig");
 const render = @import("render");
 const ui = @import("ui");
@@ -17,9 +18,9 @@ var window: c.Window = c.None;
 var is_visible = false;
 var at_once = false;
 /// Until the balloon appears.
-var timer: c.WMHandlerID = null;
+var timer: ?base.handlers.Id = null;
 /// Until the next one has to wait again.
-var pause_timer: c.WMHandlerID = null;
+var pause_timer: ?base.handlers.Id = null;
 
 /// What the mouse is on.
 var subject: struct {
@@ -40,18 +41,18 @@ pub fn enter(host: *const Host, widget: *const ui.Widget) void {
     stop(&timer);
     stop(&pause_timer);
     subject = .{ .host = host, .place = widget.place, .text = widget.hint };
-    if (at_once) show() else timer = c.WMAddTimerHandler(delay, waited, null);
+    if (at_once) show() else timer = base.handlers.addTimer(delay, waited, null);
 }
 
 pub fn leave() void {
     stop(&timer);
     if (!is_visible) return;
     hide();
-    pause_timer = c.WMAddTimerHandler(pause, pauseEnded, null);
+    pause_timer = base.handlers.addTimer(pause, pauseEnded, null);
 }
 
-fn stop(which: *c.WMHandlerID) void {
-    if (which.* != null) c.WMDeleteTimerHandler(which.*);
+fn stop(which: *?base.handlers.Id) void {
+    if (which.*) |id| base.handlers.deleteTimer(id);
     which.* = null;
 }
 

@@ -3,6 +3,7 @@
 const std = @import("std");
 const alert = @import("alert.zig");
 const colorwheel = @import("colorwheel.zig");
+const base_zig = @import("base");
 const common = @import("common.zig");
 const filepanel = @import("filepanel.zig");
 const host_zig = @import("host.zig");
@@ -249,7 +250,7 @@ const ColorPanel = struct {
             .palette_names = undefined,
             .palette_view = undefined,
             .palette_menu = undefined,
-            .directory = try std.mem.concatWithSentinel(gpa, u8, &.{ std.mem.span(@as([*:0]const u8, c.wuserconfigpath())), "/Colors/" }, 0),
+            .directory = try std.mem.concatWithSentinel(gpa, u8, &.{ base_zig.paths.userConfig(), "/Colors/" }, 0),
             .list = undefined,
             .list_menus = undefined,
         };
@@ -294,7 +295,7 @@ const ColorPanel = struct {
     fn end(panel: *ColorPanel) void {
         panel.busy -= 1;
         // Its own event is not finished yet
-        if (panel.closing and panel.busy == 0) _ = c.WMAddTimerHandler(0, closeLater, panel);
+        if (panel.closing and panel.busy == 0) _ = base_zig.handlers.addTimer(0, closeLater, panel);
     }
 
     fn closeLater(data: ?*anyopaque) callconv(.c) void {
@@ -847,7 +848,7 @@ const ColorPanel = struct {
 
     /// Returns false if there cannot be any.
     fn readPalettes(panel: *ColorPanel) error{OutOfMemory}!bool {
-        if (c.wmkdirhier(panel.directory) == 0) {
+        if (!base_zig.paths.createDirectoryOf(panel.directory)) {
             common.failure(@src(), wingsText("Color Panel: Could not create directory %s needed to store configurations"), .{panel.directory.ptr});
             for ([_]*ui.Widget{panel.palette_menu} ++ panel.list_menus) |menu| menu.setEnabled(false);
             return false;
@@ -935,7 +936,7 @@ const ColorPanel = struct {
     }
 
     fn addPalette(panel: *ColorPanel) error{OutOfMemory}!void {
-        const start = panel.last_directory orelse std.mem.span(@as([*:0]const u8, c.wgethomedir()));
+        const start = panel.last_directory orelse base_zig.files.homeDirectory();
         const source = try filepanel.choose(panel.host.screen, &panel.window, .{ .title = wingsText("Open Palette"), .path = start, .directories = false }) orelse return;
         defer gpa.free(source);
         const base = std.fs.path.basename(source);
@@ -956,7 +957,7 @@ const ColorPanel = struct {
             path = next_path;
         }
 
-        const is_copied = c.wcopy_file(panel.directory, source, name) == 0;
+        const is_copied = base_zig.files.copy(panel.directory, source, name);
         const new = (if (is_copied) Palette.load(panel.host.context, path) else null) orelse {
             const failed = c.remove(path) != 0 and is_copied;
             panel.complain(forWings("Invalid file format !"));

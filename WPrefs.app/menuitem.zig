@@ -1,11 +1,12 @@
 //! What an item of the applications menu does, and how that is written in the file of the menu.
 
 const std = @import("std");
+const base = @import("base");
 const common = @import("common.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
-const PropList = @import("base").proplist.PropList;
+const PropList = base.proplist.PropList;
 
 const Error = error{OutOfMemory};
 const Text = [:0]const u8;
@@ -156,26 +157,25 @@ pub const Data = union(enum) {
     }
 
     fn parseDirectory(text: []const u8, command: []const u8) Error!Data {
-        const copy = try gpa.dupeSentinel(u8, text, 0);
-        defer gpa.free(copy);
-        var words: [*c][*c]u8 = null;
-        var count: c_int = 0;
-        c.wtokensplit(copy, &words, &count);
-        defer c.wtokenfree(words, count);
-        var paths: std.ArrayList([*c]u8) = .empty;
-        defer paths.deinit(gpa);
+        var arena_state: std.heap.ArenaAllocator = .init(gpa);
+        defer arena_state.deinit();
+        const arena = arena_state.allocator();
+        var buffer: std.ArrayList(u8) = .empty;
+        defer buffer.deinit(gpa);
+        var paths: std.ArrayList([]const u8) = .empty;
         var strip_extensions = false;
-        for (0..@intCast(count)) |i| {
-            if (std.mem.eql(u8, std.mem.span(@as([*:0]const u8, words[i])), "-noext")) {
+        var words: base.words.Words = .{ .rest = text };
+        while (words.next(&buffer)) |word| {
+            if (std.mem.eql(u8, word, "-noext")) {
                 strip_extensions = true;
             } else {
-                try paths.append(gpa, words[i]);
+                try paths.append(arena, try arena.dupe(u8, word));
             }
         }
-        const joined: [*:0]u8 = c.wtokenjoin(paths.items.ptr, @intCast(paths.items.len)) orelse return error.OutOfMemory;
-        defer c.wfree(joined);
+        const joined = base.words.join(paths.items);
+        defer gpa.free(joined);
         return .{ .directory = .{
-            .paths = try own(std.mem.span(joined)),
+            .paths = try own(joined),
             .command = try own(std.mem.trimStart(u8, command, spaces)),
             .strip_extensions = strip_extensions,
         } };

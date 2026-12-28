@@ -1,8 +1,9 @@
 //! Textures: how they are described in property lists, and how they look.
 
 const std = @import("std");
+const base = @import("base");
 const common = @import("common.zig");
-const PropList = @import("base").proplist.PropList;
+const PropList = base.proplist.PropList;
 const settings = @import("settings.zig");
 const render = @import("render");
 const c = common.c;
@@ -76,12 +77,12 @@ pub fn describeColor(buffer: *[8]u8, color: render.Color) [:0]const u8 {
 pub fn findImage(name: [:0]const u8) ?[:0]u8 {
     const directories = settings.object("PixmapPath");
     if (directories == null or std.mem.startsWith(u8, name, "/") or std.mem.startsWith(u8, name, "~")) {
-        return std.mem.span(@as([*:0]u8, c.wfindfile(null, name) orelse return null));
+        return base.files.find("", name);
     }
     for (directories.?.items() orelse return null) |directory| {
         const path = std.mem.concatWithSentinel(common.gpa, u8, &.{ directory.text() orelse continue, "/", name }, 0) catch common.oom();
         defer common.gpa.free(path);
-        const expanded = std.mem.span(@as([*:0]u8, c.wexpandpath(path) orelse continue));
+        const expanded = base.files.expand(path) orelse continue;
         if (c.access(expanded, c.F_OK) == 0) return expanded;
         common.gpa.free(expanded);
     }

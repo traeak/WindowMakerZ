@@ -1,6 +1,7 @@
 //! A button that reacts only to double clicks, to try how fast they have to be.
 
 const std = @import("std");
+const base = @import("base");
 const common = @import("common.zig");
 const defaults = @import("defaults.zig");
 const host_zig = @import("host.zig");
@@ -17,7 +18,7 @@ pub const DoubleClickTest = struct {
     /// Changes with every double click.
     is_down: bool,
     /// While it waits for the second click.
-    timer: c.WMHandlerID,
+    timer: ?base.handlers.Id,
 
     pub fn create(tester: *DoubleClickTest, host: *host_zig.Host, place: Rect, text: [:0]const u8) error{OutOfMemory}!void {
         tester.* = .{ .host = host, .widget = undefined, .text = text, .is_down = false, .timer = null };
@@ -37,12 +38,12 @@ pub const DoubleClickTest = struct {
 
     fn onPress(context: *anyopaque, widget: *Widget, point: ui.Event.Point) void {
         const tester: *DoubleClickTest = @ptrCast(@alignCast(context));
-        if (tester.timer != null) c.WMDeleteTimerHandler(tester.timer);
+        if (tester.timer) |id| base.handlers.deleteTimer(id);
         tester.timer = null;
         if (point.clicks % 2 == 0) {
             tester.is_down = !tester.is_down;
         } else {
-            tester.timer = c.WMAddTimerHandler(@intCast(defaults.double_click_delay), onTimeout, tester);
+            tester.timer = base.handlers.addTimer(@intCast(defaults.double_click_delay), onTimeout, tester);
         }
         widget.paint();
     }

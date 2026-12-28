@@ -114,8 +114,8 @@ const PathList = struct {
     }
 
     fn isAccessible(path: [:0]const u8) bool {
-        const complete = c.wexpandpath(path) orelse return false;
-        defer c.wfree(complete);
+        const complete = @import("base").files.expand(path) orelse return false;
+        defer gpa.free(complete);
         return c.access(complete, c.X_OK) == 0;
     }
 

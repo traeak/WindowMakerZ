@@ -2,12 +2,14 @@
 
 const std = @import("std");
 const balloon = @import("balloon.zig");
+const base = @import("base");
 const common = @import("common.zig");
 const defaults = @import("defaults.zig");
 const events = @import("events.zig");
 const inputmethod = @import("inputmethod.zig");
 const selection = @import("selection.zig");
 const render = @import("render");
+const resources = @import("resources.zig");
 const Screen = @import("screen.zig").Screen;
 const textfonts = @import("textfonts.zig");
 const toplevel = @import("toplevel.zig");
@@ -116,10 +118,10 @@ pub const Section = struct {
 };
 
 /// Those that come with WPrefs. The caller has to free the path.
-pub fn locateImage(name: [*:0]const u8) ?[*:0]u8 {
-    const complete = std.mem.concatWithSentinel(gpa, u8, &.{ std.mem.span(name), ".png" }, 0) catch common.oom();
+pub fn locateImage(name: [*:0]const u8) ?[:0]u8 {
+    const complete = std.mem.concat(gpa, u8, &.{ "images/", std.mem.span(name), ".png" }) catch common.oom();
     defer gpa.free(complete);
-    const path: ?[*:0]u8 = c.WMPathForResourceOfType(complete, "images");
+    const path = resources.find(complete);
     if (path == null) common.warning(@src(), common.tr("could not locate image file %s"), .{name});
     return path;
 }
@@ -150,9 +152,9 @@ pub const Host = struct {
     /// Where the section was on the screen when the list was opened.
     menu_origin: [2]c_int = .{ 0, 0 },
     input: ?inputmethod.Context = null,
-    blink_timer: c.WMHandlerID = null,
+    blink_timer: ?base.handlers.Id = null,
     /// For what is repeated while the mouse holds something.
-    tick_timer: c.WMHandlerID = null,
+    tick_timer: ?base.handlers.Id = null,
     cursor: Cursor = .normal,
     /// The widget that has the balloon, or gets it soon.
     hint: ?*const ui.Widget = null,
@@ -311,9 +313,9 @@ pub const Host = struct {
 
     fn loadFile(host: *Host, name: [*:0]const u8) ?*render.Image {
         const path = locateImage(name) orelse return null;
-        defer c.wfree(path);
+        defer gpa.free(path);
         const image = c.RLoadImage(host.context, path, 0);
-        if (image == null) common.warning(@src(), common.tr("could not load icon file %s"), .{path});
+        if (image == null) common.warning(@src(), common.tr("could not load icon file %s"), .{path.ptr});
         return @ptrCast(image);
     }
 
@@ -454,8 +456,8 @@ pub const Host = struct {
     fn setTick(host: *Host, delay: ?c_int) void {
         // Not from the beginning whenever the mouse moves
         if (delay != null and host.tick_timer != null) return;
-        if (host.tick_timer != null) c.WMDeleteTimerHandler(host.tick_timer);
-        host.tick_timer = if (delay) |time| c.WMAddTimerHandler(time, tick, host) else null;
+        if (host.tick_timer) |id| base.handlers.deleteTimer(id);
+        host.tick_timer = if (delay) |time| base.handlers.addTimer(time, tick, host) else null;
     }
 
     fn tick(data: ?*anyopaque) callconv(.c) void {
@@ -519,17 +521,17 @@ pub const Host = struct {
     /// It is visible at first.
     fn startBlinking(host: *Host) void {
         host.stopBlinking();
-        if (host.panel.focus != null) host.blink_timer = c.WMAddTimerHandler(ui.Panel.blink_on_ms, blink, host);
+        if (host.panel.focus != null) host.blink_timer = base.handlers.addTimer(ui.Panel.blink_on_ms, blink, host);
     }
 
     fn stopBlinking(host: *Host) void {
-        if (host.blink_timer != null) c.WMDeleteTimerHandler(host.blink_timer);
+        if (host.blink_timer) |id| base.handlers.deleteTimer(id);
         host.blink_timer = null;
     }
 
     fn blink(data: ?*anyopaque) callconv(.c) void {
         const host: *Host = @ptrCast(@alignCast(data));
-        host.blink_timer = c.WMAddTimerHandler(host.panel.blink(), blink, host);
+        host.blink_timer = base.handlers.addTimer(host.panel.blink(), blink, host);
         host.update();
     }
 

@@ -750,7 +750,7 @@ const Icon = struct {
             const n = @max(1, steps);
             _ = c.XMoveWindow(icon.host.display, icon.window, icon.place.x + @divTrunc(dx * i, n), icon.place.y + @divTrunc(dy * i, n));
             _ = c.XFlush(icon.host.display);
-            c.wusleep(800);
+            common.sleep(800);
         }
     }
 };

@@ -1,11 +1,12 @@
 //! The textures and colors of windows, menus and icons.
 
 const std = @import("std");
+const base = @import("base");
 const common = @import("common.zig");
 const defaults = @import("defaults.zig");
 const host_zig = @import("host.zig");
 const preview_zig = @import("preview.zig");
-const PropList = @import("base").proplist.PropList;
+const PropList = base.proplist.PropList;
 const render = @import("render");
 const settings = @import("settings.zig");
 const settingsfile = @import("settingsfile.zig");
@@ -190,9 +191,8 @@ pub const Appearance = struct {
         const panel = &host.panel;
         const font = host.font;
         const small = host.fontOfSize(10);
-        const configuration: [*:0]const u8 = c.wuserconfigpath();
-        const directory = try std.fmt.allocPrintSentinel(gpa, "{s}/Textures/", .{configuration}, 0);
-        _ = c.wmkdirhier(directory);
+        const directory = try std.fmt.allocPrintSentinel(gpa, "{s}/Textures/", .{base.paths.userConfig()}, 0);
+        _ = base.paths.createDirectoryOf(directory);
 
         // The widget draws it at once
         const preview: Preview = try .init(host);
