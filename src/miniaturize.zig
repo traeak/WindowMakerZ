@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const focus = @import("focus.zig");
+const notifications = @import("notifications.zig");
 const zoom = @import("zoom.zig");
 const c = common.c;
 const cast = common.cast;
@@ -10,8 +11,8 @@ const tr = common.tr;
 const hasAttribute = common.hasAttribute;
 const Window = c.WWindow;
 
-fn changed(window: *Window, how: [:0]const u8) void {
-    c.WMPostNotificationName(c.WMNChangedState, window, @constCast(how.ptr));
+fn changed(window: *Window) void {
+    notifications.changed_state.tell(.{ .window = window });
 }
 
 fn rectOf(window: *const Window) zoom.Rect {
@@ -69,7 +70,7 @@ fn hideDialogsOf(owner: *Window, first: *const Window) void {
         window.flags.miniaturized = true;
         if (window.flags.shaded) c.wCoreUnmap(window.frame.*.core) else c.wWindowUnmap(window);
         c.wClientSetState(window, c.IconicState, c.None);
-        changed(window, "iconify-transient");
+        changed(window);
     }
 }
 
@@ -83,7 +84,7 @@ fn showDialogsOf(owner: *Window) void {
         if (window.flags.shaded) c.wCoreMap(window.frame.*.core) else c.wWindowMap(window);
         window.flags.semi_focused = false;
         c.wClientSetState(window, c.NormalState, c.None);
-        changed(window, "iconify-transient");
+        changed(window);
     }
 }
 
@@ -152,7 +153,7 @@ pub export fn wIconifyWindow(window: *Window) void {
 
     // It may not be miniaturized anymore
     if (window.flags.selected and hasMiniwindow(window) and window.icon != null) c.wIconSelect(window.icon);
-    changed(window, "iconify");
+    changed(window);
     if (c.wPreferences.auto_arrange_icons != 0) c.wArrangeIcons(screen, c.True);
 }
 
@@ -263,7 +264,7 @@ pub export fn wDeiconifyWindow(window: *Window) void {
     }
 
     if (c.wPreferences.auto_arrange_icons != 0) c.wArrangeIcons(screen, c.True);
-    changed(window, "iconify");
+    changed(window);
     // It may have been shaded before
     if (!stays_there) c.wUnshadeWindow(window);
 }

@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const notifications = @import("notifications.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 const isOmnipresent = common.isOmnipresent;
@@ -100,7 +101,7 @@ const Rect = struct {
 export fn wWindowSetOmnipresent(window: *Window, wanted: c.Bool) void {
     if (window.flags.omnipresent == (wanted != 0)) return;
     window.flags.omnipresent = wanted != 0;
-    c.WMPostNotificationName(c.WMNChangedState, window, @constCast("omnipresent"));
+    notifications.changed_state.tell(.{ .window = window, .is_omnipresent = true });
 }
 
 /// The user can find it with this key.

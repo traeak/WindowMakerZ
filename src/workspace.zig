@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const notifications = @import("notifications.zig");
 const pagerinfo = @import("pagerinfo.zig");
 const plist = @import("plist.zig");
 const shortcuts = @import("shortcuts.zig");
@@ -26,10 +27,6 @@ fn hasClips() bool {
 }
 
 /// What the notifications about workspaces carry.
-fn asData(workspace: c_int) ?*anyopaque {
-    return @ptrFromInt(@as(usize, @intCast(workspace)));
-}
-
 /// The caller frees it.
 fn defaultName(workspace: c_int) [:0]u8 {
     const format = tr("Workspace %i");
@@ -87,7 +84,7 @@ export fn wWorkspaceNew(screen: *c.WScreen) c_int {
     wWorkspaceMenuUpdate(screen, screen.workspace_menu);
     wWorkspaceMenuUpdate(screen, screen.clip_ws_menu);
     pagerinfo.tellSize(screen);
-    c.WMPostNotificationName(c.WMNWorkspaceCreated, screen, asData(number));
+    notifications.workspace_created.tell(screen);
     c.wSendRequests();
     return number;
 }
@@ -143,7 +140,7 @@ export fn wWorkspaceDelete(screen: *c.WScreen, number: c_int) c.Bool {
         c.wMenuRealize(menu);
     }
     pagerinfo.tellSize(screen);
-    c.WMPostNotificationName(c.WMNWorkspaceDestroyed, screen, asData(screen.workspace_count - 1));
+    notifications.workspace_destroyed.tell(screen);
 
     if (screen.last_workspace >= screen.workspace_count) screen.last_workspace = 0;
     return c.True;
@@ -182,7 +179,7 @@ export fn wWorkspaceRename(screen: *c.WScreen, number: c_int, text: [*:0]const u
         c.wMenuRealize(menu);
     }
     if (screen.clip_icon) |icon| c.wIconPaint(icon.*.icon);
-    c.WMPostNotificationName(c.WMNWorkspaceNameChanged, screen, asData(number));
+    notifications.workspace_renamed.tell(.{ .screen = screen, .workspace = number });
 }
 
 // Changing to another one
@@ -250,7 +247,7 @@ export fn wWorkspaceForceChange(screen: *c.WScreen, number: c_int) void {
     c.wScreenUpdateUsableArea(screen);
     pagerinfo.tellSize(screen);
     c.wWorkspaceNameShow(screen, number);
-    c.WMPostNotificationName(c.WMNWorkspaceChanged, screen, asData(number));
+    notifications.workspace_changed.tell(screen);
 }
 
 fn isShown(window: *const c.WWindow) bool {
@@ -448,7 +445,7 @@ export fn wWorkspaceRestoreState(screen: *c.WScreen) void {
             menu.flags.realized = false;
         }
         if (hasClips()) restoreClip(screen, i, plist.get(state, clip_key));
-        c.WMPostNotificationName(c.WMNWorkspaceNameChanged, screen, asData(@intCast(i)));
+        notifications.workspace_renamed.tell(.{ .screen = screen, .workspace = @intCast(i) });
     }
 }
 

@@ -1,6 +1,7 @@
 //! What changes for the windows when one gets the focus. See focus.zig, which gives it.
 
 const common = @import("common.zig");
+const notifications = @import("notifications.zig");
 const c = common.c;
 const windows = @import("window.zig");
 
@@ -48,7 +49,7 @@ export fn wWindowFocus(window: *Window, before: ?*Window) void {
     show(window, c.WS_FOCUSED);
     window.flags.focused = true;
     c.wWindowResetMouseGrabs(window);
-    c.WMPostNotificationName(c.WMNChangedFocus, window, @ptrFromInt(c.True));
+    notifications.changed_focus.tell(window);
 
     const old = before orelse return;
     if (old == window) return;
@@ -88,7 +89,7 @@ pub export fn wWindowUnfocus(window: *Window) void {
     }
     window.flags.focused = false;
     c.wWindowResetMouseGrabs(window);
-    c.WMPostNotificationName(c.WMNChangedFocus, window, null);
+    notifications.changed_focus.tell(window);
 }
 
 /// Programs with GNUstep paint their title bars themselves.

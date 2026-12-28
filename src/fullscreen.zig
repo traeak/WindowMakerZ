@@ -1,11 +1,12 @@
 //! Windows that cover everything on a monitor, without a title bar.
 
 const common = @import("common.zig");
+const notifications = @import("notifications.zig");
 const c = common.c;
 const cast = common.cast;
 
 fn changed(window: *c.WWindow) void {
-    c.WMPostNotificationName(c.WMNChangedState, window, @constCast("fullscreen"));
+    notifications.changed_state.tell(.{ .window = window });
 }
 
 fn begin(window: *c.WWindow) void {

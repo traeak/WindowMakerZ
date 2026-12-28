@@ -1,6 +1,7 @@
 //! The frame around the window of a program: which parts it has, and what they show.
 
 const common = @import("common.zig");
+const notifications = @import("notifications.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 const has_language = @import("framepaint.zig").has_language;
@@ -74,13 +75,11 @@ pub fn listenToCore(window: *Window) void {
 }
 
 /// After a change of the settings.
-pub fn settingsChanged(data: ?*anyopaque, notification: ?*c.WMNotification) callconv(.c) void {
-    const window: *Window = @ptrCast(@alignCast(data));
-    const changes = @intFromPtr(c.WMGetNotificationClientData(notification));
+pub fn settingsChanged(window: *Window, changes: notifications.Appearance) void {
     const frame: *Frame = window.frame orelse return;
     if (frame.titlebar == null and frame.resizebar == null) return;
 
-    if (changes & c.WFontSettings != 0) {
+    if (changes.font) {
         c.wWindowConfigureBorders(window);
         if (window.flags.shaded) {
             c.wFrameWindowResize(frame, frame.core.*.width, frame.top_width - 1);
@@ -88,15 +87,15 @@ pub fn settingsChanged(data: ?*anyopaque, notification: ?*c.WMNotification) call
             c.wWindowSynthConfigureNotify(window);
         }
     }
-    if (changes & c.WTextureSettings != 0) frame.flags.need_texture_remake = true;
-    if (changes & (c.WTextureSettings | c.WColorSettings) != 0) c.wFrameWindowPaint(frame);
+    if (changes.textures) frame.flags.need_texture_remake = true;
+    if (changes.textures or changes.colors) c.wFrameWindowPaint(frame);
 }
 
 export fn wWindowUpdateName(window: *Window, title: ?[*:0]const u8) void {
     if (window.frame == null) return;
     // The program may have removed it
     if (c.wFrameWindowChangeTitle(window.frame, title orelse c.DEF_WINDOW_TITLE) != 0) {
-        c.WMPostNotificationName(c.WMNChangedName, window, null);
+        notifications.changed_name.tell(window);
     }
     // A miniwindow shows it if there is no other name for the icon
     if (window.icon != null) {

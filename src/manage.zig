@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const notifications = @import("notifications.zig");
 const windowlist = @import("windowlist.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
@@ -111,9 +112,9 @@ export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
     }
     c.wWindowResetMouseGrabs(window);
     if (!hasAttribute(window, "no_bind_keys")) c.wWindowSetKeyGrabs(window);
-    c.WMPostNotificationName(c.WMNManaged, window, null);
+    notifications.managed.tell(window);
     c.wColormapInstallForWindow(screen, screen.cmap_window);
-    c.WMAddNotificationObserver(windowframe.settingsChanged, window, c.WNWindowAppearanceSettingsChanged, window);
+    notifications.observe(&notifications.window_appearance, window, windowframe.settingsChanged);
     if (saved) |known| savedstates.remove(known);
 
     if (withdraw) {
@@ -450,7 +451,7 @@ export fn wManageInternalWindow(
     height: c_int,
 ) *Window {
     const window: *Window = c.wWindowCreate();
-    c.WMAddNotificationObserver(windowframe.settingsChanged, window, c.WNWindowAppearanceSettingsChanged, window);
+    notifications.observe(&notifications.window_appearance, window, windowframe.settingsChanged);
     window.flags.internal_window = true;
     const client = &window.client_flags;
     client.omnipresent = true;

@@ -1,6 +1,7 @@
 //! When a window goes away, or when we do.
 
 const common = @import("common.zig");
+const notifications = @import("notifications.zig");
 const windowlist = @import("windowlist.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -31,7 +32,7 @@ export fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) v
     removeFromList(screen, window);
     const next = if (screen.focused_window != null) nextFocus(screen, window) else null;
 
-    if (!window.flags.internal_window) c.WMPostNotificationName(c.WMNUnmanaged, window, null);
+    if (!window.flags.internal_window) notifications.unmanaged.tell(window);
     if (had_focus) {
         if (half_focused) |owner| if (owner != next and !window.flags.is_gnustep) {
             c.wFrameWindowChangeState(owner.frame, c.WS_UNFOCUSED);
@@ -101,7 +102,7 @@ fn findFocusable(screen: *const c.WScreen, in_list: bool) ?*Window {
 pub export fn wWindowDestroy(window: *Window) void {
     const screen: *c.WScreen = window.screen_ptr;
     if (screen.cmap_window == window) screen.cmap_window = null;
-    c.WMRemoveNotificationObserver(window);
+    notifications.window_appearance.remove(window);
     window.flags.destroyed = true;
     for (&screen.shortcutWindows) |*windows| {
         windowlist.remove(windows.*, window);

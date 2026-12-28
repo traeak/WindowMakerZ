@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const notifications = @import("notifications.zig");
 const windowhints = @import("windowhints.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -100,7 +101,7 @@ fn moveAndResize(window: *Window, request: *const c.WConfigureRequest) void {
         window.old_geometry.y = y;
         window.old_geometry.height = height;
     }
-    if (window.flags.maximized != maximized) c.WMPostNotificationName(c.WMNChangedState, window, @constCast("maximize"));
+    if (window.flags.maximized != maximized) notifications.changed_state.tell(.{ .window = window });
 }
 
 /// How much of the frame is above the place that the program means. With gravity to the

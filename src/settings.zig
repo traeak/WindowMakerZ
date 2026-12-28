@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const notifications = @import("notifications.zig");
 const plist = @import("plist.zig");
 const setting = @import("setting.zig");
 const effects = @import("settingeffects.zig");
@@ -486,12 +487,24 @@ pub fn read(screen: *c.WScreen, maybe: ?*Plist, old: ?*Plist) void {
 }
 
 fn show(screen: *c.WScreen, refresh: Refresh) void {
-    post(c.WNMenuTitleAppearanceSettingsChanged, refresh.menu_title_texture, refresh.menu_title_font, refresh.menu_title_color);
-    post(c.WNMenuAppearanceSettingsChanged, refresh.menu_texture, refresh.menu_font, refresh.menu_color);
-    post(c.WNWindowAppearanceSettingsChanged, refresh.window_textures, refresh.window_font, refresh.window_title_color);
-    if (refresh.icon_tile) {
-        c.WMPostNotificationName(c.WNIconTileSettingsChanged, null, null);
-    } else post(c.WNIconAppearanceSettingsChanged, refresh.icon_title_color or refresh.icon_title_back, refresh.icon_font, false);
+    tell(&notifications.menu_title_appearance, .{
+        .textures = refresh.menu_title_texture,
+        .font = refresh.menu_title_font,
+        .colors = refresh.menu_title_color,
+    });
+    tell(&notifications.menu_appearance, .{
+        .textures = refresh.menu_texture,
+        .font = refresh.menu_font,
+        .colors = refresh.menu_color,
+    });
+    tell(&notifications.window_appearance, .{
+        .textures = refresh.window_textures,
+        .font = refresh.window_font,
+        .colors = refresh.window_title_color,
+    });
+    if (refresh.icon_tile or refresh.icon_title_color or refresh.icon_title_back or refresh.icon_font) {
+        notifications.icon_appearance.tell({});
+    }
 
     if (refresh.workspace_menu) {
         for ([_]?*c.WMenu{ screen.workspace_menu, screen.clip_ws_menu }) |maybe| if (maybe) |menu| c.wWorkspaceMenuUpdate(screen, menu);
@@ -501,12 +514,8 @@ fn show(screen: *c.WScreen, refresh: Refresh) void {
     }
 }
 
-fn post(name: [*c]const u8, textures: bool, fonts: bool, colors: bool) void {
-    var changes: usize = 0;
-    if (textures) changes |= c.WTextureSettings;
-    if (fonts) changes |= c.WFontSettings;
-    if (colors) changes |= c.WColorSettings;
-    if (changes != 0) c.WMPostNotificationName(name, null, @ptrFromInt(changes));
+fn tell(observers: anytype, appearance: notifications.Appearance) void {
+    if (appearance.hasChanged()) observers.tell(appearance);
 }
 
 /// Only the shortcuts, after the keyboard has changed.

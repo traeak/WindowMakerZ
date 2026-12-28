@@ -284,31 +284,6 @@ typedef enum {
 #define WFLAGS_CRASHED    (1<<0)
 
 
-/* notifications */
-
-/* The variables of this file are in main.zig */
-#define NOTIFICATION(n) extern const char WN##n []
-
-NOTIFICATION(WindowAppearanceSettingsChanged);
-
-NOTIFICATION(IconAppearanceSettingsChanged);
-
-NOTIFICATION(IconTileSettingsChanged);
-
-NOTIFICATION(MenuAppearanceSettingsChanged);
-
-NOTIFICATION(MenuTitleAppearanceSettingsChanged);
-
-
-/* appearance settings clientdata flags */
-enum {
-	WFontSettings = 1 << 0,
-	WTextureSettings = 1 << 1,
-	WColorSettings = 1 << 2
-};
-
-
-
 typedef struct {
 	int x1, y1;
 	int x2, y2;
@@ -648,21 +623,5 @@ extern struct wmaker_global_variables {
 		WTimer       chain_timer;           /* runs while more keys may come */
 	} shortcut;
 } w_global;
-
-/****** Notifications ******/
-extern const char WMNManaged[];
-extern const char WMNUnmanaged[];
-extern const char WMNChangedWorkspace[];
-extern const char WMNChangedState[];
-extern const char WMNChangedFocus[];
-extern const char WMNChangedStacking[];
-extern const char WMNChangedName[];
-
-extern const char WMNWorkspaceCreated[];
-extern const char WMNWorkspaceDestroyed[];
-extern const char WMNWorkspaceChanged[];
-extern const char WMNWorkspaceNameChanged[];
-
-extern const char WMNResetStacking[];
 
 #endif

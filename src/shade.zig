@@ -1,6 +1,7 @@
 //! Windows that are rolled up, so that only the title bar is left.
 
 const common = @import("common.zig");
+const notifications = @import("notifications.zig");
 const c = common.c;
 const cast = common.cast;
 
@@ -16,7 +17,7 @@ const speeds = [_]Speed{
 };
 
 fn changed(window: *c.WWindow) void {
-    c.WMPostNotificationName(c.WMNChangedState, window, @constCast("shade"));
+    notifications.changed_state.tell(.{ .window = window });
 }
 
 /// Handles other events at the end. The window may be gone then.

@@ -19,42 +19,6 @@ export var wKeyBindings: [c.WKBD_LAST]c.WShortKey align(16) = std.mem.zeroes([c.
 /// Without the directory.
 var program_name: [*:0]const u8 = "";
 
-const notifications = [_][:0]const u8{
-    "WMNManaged",
-    "WMNUnmanaged",
-    "WMNChangedWorkspace",
-    "WMNChangedState",
-    "WMNChangedFocus",
-    "WMNChangedStacking",
-    "WMNChangedName",
-    "WMNWorkspaceCreated",
-    "WMNWorkspaceDestroyed",
-    "WMNWorkspaceChanged",
-    "WMNWorkspaceNameChanged",
-    "WMNResetStacking",
-};
-
-/// Their variables start with WN.
-const appearance_notifications = [_][:0]const u8{
-    "WindowAppearanceSettingsChanged",
-    "IconAppearanceSettingsChanged",
-    "IconTileSettingsChanged",
-    "MenuAppearanceSettingsChanged",
-    "MenuTitleAppearanceSettingsChanged",
-};
-
-comptime {
-    for (notifications) |name| exportName(name, name);
-    for (appearance_notifications) |name| exportName("WN" ++ name, name);
-}
-
-fn exportName(comptime variable: []const u8, comptime name: [:0]const u8) void {
-    const Holder = struct {
-        const text: [name.len:0]u8 align(16) = name[0..name.len :0].*;
-    };
-    @export(&Holder.text, .{ .name = variable });
-}
-
 /// Null for the one in the environment.
 var display_name: ?[*:0]const u8 = null;
 

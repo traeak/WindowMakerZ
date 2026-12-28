@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const notifications = @import("notifications.zig");
 const timers = @import("timers.zig");
 const c = common.c;
 const cast = common.cast;
@@ -174,29 +175,26 @@ fn receiveClicks(core: *c.WCoreWindow, menu: *c.WMenu) void {
 }
 
 fn observe(menu: *c.WMenu) void {
-    c.WMAddNotificationObserver(entriesLookDifferent, menu, c.WNMenuAppearanceSettingsChanged, menu);
-    c.WMAddNotificationObserver(titleLooksDifferent, menu, c.WNMenuTitleAppearanceSettingsChanged, menu);
+    notifications.observe(&notifications.menu_appearance, menu, entriesLookDifferent);
+    notifications.observe(&notifications.menu_title_appearance, menu, titleLooksDifferent);
 }
 
-fn changesOf(notification: ?*c.WMNotification) usize {
-    return @intFromPtr(c.WMGetNotificationClientData(notification));
+fn stopObserving(menu: *c.WMenu) void {
+    notifications.menu_appearance.remove(menu);
+    notifications.menu_title_appearance.remove(menu);
 }
 
-fn entriesLookDifferent(data: ?*anyopaque, notification: ?*c.WMNotification) callconv(.c) void {
-    const menu: *c.WMenu = @ptrCast(@alignCast(data));
+fn entriesLookDifferent(menu: *c.WMenu, changes: notifications.Appearance) void {
     if (!menu.flags.realized) return;
-    const changes = changesOf(notification);
-    if (changes & c.WFontSettings != 0) realizeAgain(menu);
-    if (changes & (c.WTextureSettings | c.WColorSettings) != 0) c.wMenuPaint(menu);
+    if (changes.font) realizeAgain(menu);
+    if (changes.textures or changes.colors) c.wMenuPaint(menu);
 }
 
-fn titleLooksDifferent(data: ?*anyopaque, notification: ?*c.WMNotification) callconv(.c) void {
-    const menu: *c.WMenu = @ptrCast(@alignCast(data));
+fn titleLooksDifferent(menu: *c.WMenu, changes: notifications.Appearance) void {
     if (!menu.flags.realized or !menu.flags.titled) return;
-    const changes = changesOf(notification);
-    if (changes & c.WFontSettings != 0) realizeAgain(menu);
-    if (changes & c.WTextureSettings != 0) menu.frame.*.flags.need_texture_remake = true;
-    if (changes & (c.WTextureSettings | c.WColorSettings) != 0) c.wFrameWindowPaint(menu.frame);
+    if (changes.font) realizeAgain(menu);
+    if (changes.textures) menu.frame.*.flags.need_texture_remake = true;
+    if (changes.textures or changes.colors) c.wFrameWindowPaint(menu.frame);
 }
 
 fn realizeAgain(menu: *c.WMenu) void {
@@ -346,7 +344,7 @@ export fn wMenuDestroy(menu: *c.WMenu, recurse: c_int) void {
 
 /// For everybody but the loops it is as if the menu did not exist.
 fn takeAway(menu: *c.WMenu) void {
-    c.WMRemoveNotificationObserver(menu);
+    stopObserving(menu);
     if (menu.on_destroy) |callback| {
         callback(menu);
         menu.on_destroy = null;
@@ -358,7 +356,7 @@ fn takeAway(menu: *c.WMenu) void {
 }
 
 fn free(menu: *c.WMenu, recurse: bool) void {
-    c.WMRemoveNotificationObserver(menu);
+    stopObserving(menu);
     timers.stop(&menu.timer);
     if (JumpBack.of(menu)) |jump| {
         timers.stop(&jump.timer);

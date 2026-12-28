@@ -11,6 +11,7 @@ const Scale = dialogwindow.Scale;
 const fonts = @import("fonts.zig");
 const IconChooser = @import("iconchooser.zig").IconChooser;
 const iconfile = @import("iconfile.zig");
+const notifications = @import("notifications.zig");
 const paint = @import("paint.zig");
 const plist = @import("plist.zig");
 const render = @import("render");
@@ -672,7 +673,7 @@ const Inspector = struct {
         if (has_no_list != had_no_list) {
             c.UpdateSwitchMenu(window.screen_ptr, window, if (has_no_list) c.ACTION_REMOVE else c.ACTION_ADD);
         } else if (common.hasAttribute(window, "omnipresent") != was_omnipresent) {
-            c.WMPostNotificationName(c.WMNChangedState, window, @constCast("omnipresent"));
+            notifications.changed_state.tell(.{ .window = window, .is_omnipresent = true });
         }
 
         const has_no_keys = common.hasAttribute(window, "no_bind_keys");

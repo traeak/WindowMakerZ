@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const focus = @import("focus.zig");
 const miniaturize = @import("miniaturize.zig");
+const notifications = @import("notifications.zig");
 const zoom = @import("zoom.zig");
 const c = common.c;
 const cast = common.cast;
@@ -13,7 +14,7 @@ const Window = c.WWindow;
 const Application = c.WApplication;
 
 fn changed(window: *Window) void {
-    c.WMPostNotificationName(c.WMNChangedState, window, @constCast("hide"));
+    notifications.changed_state.tell(.{ .window = window });
 }
 
 fn rectOf(core: *const c.WCoreWindow, x: c_int, y: c_int) zoom.Rect {

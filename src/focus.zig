@@ -37,7 +37,6 @@ pub export fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
         c.wFocusNothing(screen);
         if (before) |old| c.wWindowUnfocus(old);
         if (old_application) |old| deactivate(old);
-        c.WMPostNotificationName(c.WMNChangedFocus, null, @ptrFromInt(c.True));
         return;
     };
 

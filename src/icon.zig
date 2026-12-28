@@ -4,6 +4,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const notifications = @import("notifications.zig");
 const timers = @import("timers.zig");
 const windowhints = @import("windowhints.zig");
 const windowicon = @import("windowicon.zig");
@@ -67,16 +68,15 @@ fn create(screen: *c.WScreen, x: c_int, y: c_int) *Icon {
 
 fn finish(icon: *Icon) void {
     wIconUpdate(icon);
-    c.WMAddNotificationObserver(settingsChanged, icon, c.WNIconAppearanceSettingsChanged, icon);
-    c.WMAddNotificationObserver(settingsChanged, icon, c.WNIconTileSettingsChanged, icon);
+    notifications.observe(&notifications.icon_appearance, icon, settingsChanged);
 }
 
-fn settingsChanged(icon: ?*anyopaque, _: ?*c.WMNotification) callconv(.c) void {
-    c.wIconPaint(@ptrCast(@alignCast(icon)));
+fn settingsChanged(icon: *Icon, _: void) void {
+    c.wIconPaint(icon);
 }
 
 export fn wIconDestroy(icon: *Icon) void {
-    c.WMRemoveNotificationObserver(icon);
+    notifications.icon_appearance.remove(icon);
     timers.stop(&icon.blink_timer);
     if (icon.icon_win != c.None) {
         const owner: ?*const Window = icon.owner;

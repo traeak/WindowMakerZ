@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const notifications = @import("notifications.zig");
 const Levels = @import("levels.zig").Levels;
 const ewmh = @import("ewmh.zig");
 const reserved = @import("reserved.zig");
@@ -10,22 +11,22 @@ const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
 const atom = ewmh.atom;
-const Notification = ?*c.WMNotification;
 
 pub fn start(data: *ewmh.Data) void {
     const screen = data.screen;
-    c.WMAddNotificationObserver(managed, data, c.WMNManaged, null);
-    c.WMAddNotificationObserver(unmanaged, data, c.WMNUnmanaged, null);
-    c.WMAddNotificationObserver(changedWorkspace, data, c.WMNChangedWorkspace, null);
-    c.WMAddNotificationObserver(changedState, data, c.WMNChangedState, null);
-    c.WMAddNotificationObserver(changedFocus, data, c.WMNChangedFocus, null);
-    c.WMAddNotificationObserver(changedStacking, data, c.WMNChangedStacking, null);
-    c.WMAddNotificationObserver(resetStacking, data, c.WMNResetStacking, screen);
+    const observe = notifications.observe;
+    observe(&notifications.managed, data, managed);
+    observe(&notifications.unmanaged, data, unmanaged);
+    observe(&notifications.changed_workspace, data, changedWorkspace);
+    observe(&notifications.changed_state, data, changedState);
+    observe(&notifications.changed_focus, data, changedFocus);
+    observe(&notifications.changed_stacking, data, changedStacking);
+    observe(&notifications.reset_stacking, data, resetStacking);
 
-    c.WMAddNotificationObserver(workspacesChanged, data, c.WMNWorkspaceCreated, null);
-    c.WMAddNotificationObserver(workspacesChanged, data, c.WMNWorkspaceDestroyed, null);
-    c.WMAddNotificationObserver(workspaceChanged, data, c.WMNWorkspaceChanged, null);
-    c.WMAddNotificationObserver(workspaceRenamed, data, c.WMNWorkspaceNameChanged, null);
+    observe(&notifications.workspace_created, data, workspacesChanged);
+    observe(&notifications.workspace_destroyed, data, workspacesChanged);
+    observe(&notifications.workspace_changed, data, workspaceChanged);
+    observe(&notifications.workspace_renamed, data, workspaceRenamed);
 
     tellWindows(screen);
     tellStacking(screen, null);
@@ -33,16 +34,7 @@ pub fn start(data: *ewmh.Data) void {
     tellNames(screen);
 }
 
-fn windowOf(notification: Notification) ?*c.WWindow {
-    return @ptrCast(@alignCast(c.WMGetNotificationObject(notification)));
-}
-
-fn screenOf(notification: Notification) *c.WScreen {
-    return @ptrCast(@alignCast(c.WMGetNotificationObject(notification)));
-}
-
-fn managed(_: ?*anyopaque, notification: Notification) callconv(.c) void {
-    const window = windowOf(notification) orelse return;
+fn managed(_: *ewmh.Data, window: *c.WWindow) void {
     const screen: *c.WScreen = window.screen_ptr;
     tellWindows(screen);
     tellStacking(screen, null);
@@ -50,8 +42,7 @@ fn managed(_: ?*anyopaque, notification: Notification) callconv(.c) void {
     reserved.update(window);
 }
 
-fn unmanaged(_: ?*anyopaque, notification: Notification) callconv(.c) void {
-    const window = windowOf(notification) orelse return;
+fn unmanaged(_: *ewmh.Data, window: *c.WWindow) void {
     const screen: *c.WScreen = window.screen_ptr;
     tellWindows(screen);
     tellStacking(screen, window);
@@ -59,48 +50,41 @@ fn unmanaged(_: ?*anyopaque, notification: Notification) callconv(.c) void {
     reserved.forget(window);
 }
 
-fn changedStacking(_: ?*anyopaque, notification: Notification) callconv(.c) void {
-    const window = windowOf(notification) orelse return;
+fn changedStacking(_: *ewmh.Data, window: *c.WWindow) void {
     tellStacking(window.screen_ptr, null);
     windowstates.tell(window, false);
 }
 
-fn changedFocus(data: ?*anyopaque, notification: Notification) callconv(.c) void {
-    const window = windowOf(notification) orelse return;
-    tellFocus(@as(*ewmh.Data, @ptrCast(@alignCast(data))).screen);
+fn changedFocus(data: *ewmh.Data, window: *c.WWindow) void {
+    tellFocus(data.screen);
     windowstates.tell(window, false);
 }
 
-fn changedWorkspace(_: ?*anyopaque, notification: Notification) callconv(.c) void {
-    const window = windowOf(notification) orelse return;
+fn changedWorkspace(_: *ewmh.Data, window: *c.WWindow) void {
     windowstates.tellWorkspace(window);
     windowstates.tell(window, true);
 }
 
-fn changedState(_: ?*anyopaque, notification: Notification) callconv(.c) void {
-    const window = windowOf(notification) orelse return;
-    const what: [*:0]const u8 = @ptrCast(c.WMGetNotificationClientData(notification));
-    windowstates.tell(window, std.mem.orderZ(u8, what, "omnipresent") == .eq);
+fn changedState(_: *ewmh.Data, change: notifications.StateChange) void {
+    windowstates.tell(change.window, change.is_omnipresent);
 }
 
-fn resetStacking(data: ?*anyopaque, _: Notification) callconv(.c) void {
-    tellStacking(@as(*ewmh.Data, @ptrCast(@alignCast(data))).screen, null);
+fn resetStacking(data: *ewmh.Data, screen: *c.WScreen) void {
+    if (screen == data.screen) tellStacking(screen, null);
 }
 
-fn workspacesChanged(_: ?*anyopaque, notification: Notification) callconv(.c) void {
-    const screen = screenOf(notification);
+fn workspacesChanged(_: *ewmh.Data, screen: *c.WScreen) void {
     tellCount(screen);
     tellNames(screen);
     reserved.tellWorkarea(screen);
 }
 
-fn workspaceChanged(_: ?*anyopaque, notification: Notification) callconv(.c) void {
-    const screen = screenOf(notification);
+fn workspaceChanged(_: *ewmh.Data, screen: *c.WScreen) void {
     c.wSetNumber(screen.root_win, atom(.current_desktop), c.XA_CARDINAL, screen.current_workspace);
 }
 
-fn workspaceRenamed(_: ?*anyopaque, notification: Notification) callconv(.c) void {
-    tellNames(screenOf(notification));
+fn workspaceRenamed(_: *ewmh.Data, name: notifications.WorkspaceName) void {
+    tellNames(name.screen);
 }
 
 fn tellWindows(screen: *c.WScreen) void {

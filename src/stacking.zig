@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const Levels = @import("levels.zig").Levels;
+const notifications = @import("notifications.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -34,11 +35,12 @@ fn takeOut(core: *Core) void {
 }
 
 fn tellOrderChanged(screen: *c.WScreen) void {
-    c.WMPostNotificationName(c.WMNResetStacking, screen, null);
+    notifications.reset_stacking.tell(screen);
 }
 
-fn tellMoved(core: *const Core, how: [:0]const u8) void {
-    c.WMPostNotificationName(c.WMNChangedStacking, c.wWindowFor(core.window), @constCast(how.ptr));
+fn tellMoved(core: *const Core) void {
+    const window: *c.WWindow = c.wWindowFor(core.window) orelse return;
+    notifications.changed_stacking.tell(window);
 }
 
 /// Asks the server for the order, and corrects it where the levels are mixed up.
@@ -88,7 +90,7 @@ export fn wRaiseFrame(core: *Core) void {
     // From bottom to top, so that they keep their order
     while (stack.lowestTransient(stack.under(core), core)) |transient| wRaiseFrame(transient);
     CommitStackingForWindow(core);
-    tellMoved(core, "raise");
+    tellMoved(core);
 }
 
 /// To the bottom of its level, or directly above its owner.
@@ -100,7 +102,7 @@ export fn wLowerFrame(core: *Core) void {
     const top = topOf(core.screen_ptr, levelOf(core)).?;
     stack.insertUnder(core, stack.placeToLower(top, owner));
     CommitStackingForWindow(core);
-    tellMoved(core, "lower");
+    tellMoved(core);
 }
 
 /// Raises the window if another one covers it, and lowers it if not.

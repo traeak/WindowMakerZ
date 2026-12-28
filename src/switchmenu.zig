@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const fonts = @import("fonts.zig");
+const notifications = @import("notifications.zig");
 const shortcuts = @import("shortcuts.zig");
 const c = common.c;
 const cast = common.cast;
@@ -216,32 +217,26 @@ export fn OpenSwitchMenu(screen: *c.WScreen, x: c_int, y: c_int, keyboard: c_int
     c.wMenuMapAt(menu, x - @divTrunc(cast(c_int, core.*.width), 2), if (at_center) y - @divTrunc(cast(c_int, core.*.height), 2) else y, keyboard);
 }
 
-const Notification = ?*c.WMNotification;
-
-/// Observes something that happens to windows.
-fn updates(comptime action: c_int) c.WMNotificationObserverAction {
+/// Something that happens to windows.
+fn updates(comptime action: c_int) fn (*c.WWindow) void {
     return struct {
-        fn observe(_: ?*anyopaque, notification: Notification) callconv(.c) void {
-            const window: *c.WWindow = @ptrCast(@alignCast(c.WMGetNotificationObject(notification) orelse return));
+        fn observe(window: *c.WWindow) void {
             UpdateSwitchMenu(window.screen_ptr, window, action);
         }
     }.observe;
 }
 
-fn stateChanged(_: ?*anyopaque, notification: Notification) callconv(.c) void {
-    const window: *c.WWindow = @ptrCast(@alignCast(c.WMGetNotificationObject(notification) orelse return));
-    const what: [*:0]const u8 = @ptrCast(c.WMGetNotificationClientData(notification));
-    const moves = std.mem.orderZ(u8, what, "omnipresent") == .eq;
-    UpdateSwitchMenu(window.screen_ptr, window, if (moves) c.ACTION_CHANGE_WORKSPACE else c.ACTION_CHANGE_STATE);
+fn stateChanged(change: notifications.StateChange) void {
+    const window = change.window;
+    UpdateSwitchMenu(window.screen_ptr, window, if (change.is_omnipresent) c.ACTION_CHANGE_WORKSPACE else c.ACTION_CHANGE_STATE);
 }
 
-fn workspaceRenamed(_: ?*anyopaque, notification: Notification) callconv(.c) void {
-    const screen: *c.WScreen = @ptrCast(@alignCast(c.WMGetNotificationObject(notification)));
-    const workspace = @intFromPtr(c.WMGetNotificationClientData(notification));
+fn workspaceRenamed(name: notifications.WorkspaceName) void {
+    const screen = name.screen;
     const menu: *c.WMenu = screen.switch_menu orelse return;
     for (0..@intCast(menu.entry_no)) |i| {
         const window = windowOf(menu.entries[i]);
-        if (window.frame.*.workspace != workspace or isOmnipresent(window)) continue;
+        if (window.frame.*.workspace != name.workspace or isOmnipresent(window)) continue;
         writeRightText(menu.entries[i], screen, window);
         menu.flags.realized = false;
     }
@@ -254,11 +249,12 @@ export fn InitializeSwitchMenu() void {
     };
     if (once.done) return;
     once.done = true;
-    c.WMAddNotificationObserver(updates(c.ACTION_ADD), null, c.WMNManaged, null);
-    c.WMAddNotificationObserver(updates(c.ACTION_REMOVE), null, c.WMNUnmanaged, null);
-    c.WMAddNotificationObserver(updates(c.ACTION_CHANGE_WORKSPACE), null, c.WMNChangedWorkspace, null);
-    c.WMAddNotificationObserver(updates(c.ACTION_CHANGE_STATE), null, c.WMNChangedFocus, null);
-    c.WMAddNotificationObserver(updates(c.ACTION_CHANGE), null, c.WMNChangedName, null);
-    c.WMAddNotificationObserver(stateChanged, null, c.WMNChangedState, null);
-    c.WMAddNotificationObserver(workspaceRenamed, null, c.WMNWorkspaceNameChanged, null);
+    const observe = notifications.observeForever;
+    observe(&notifications.managed, updates(c.ACTION_ADD));
+    observe(&notifications.unmanaged, updates(c.ACTION_REMOVE));
+    observe(&notifications.changed_workspace, updates(c.ACTION_CHANGE_WORKSPACE));
+    observe(&notifications.changed_focus, updates(c.ACTION_CHANGE_STATE));
+    observe(&notifications.changed_name, updates(c.ACTION_CHANGE));
+    observe(&notifications.changed_state, stateChanged);
+    observe(&notifications.workspace_renamed, workspaceRenamed);
 }

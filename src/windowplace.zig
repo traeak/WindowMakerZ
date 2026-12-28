@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const notifications = @import("notifications.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 const isOmnipresent = common.isOmnipresent;
@@ -165,9 +166,8 @@ pub export fn wWindowChangeWorkspace(window: *Window, workspace: c_int) void {
         }
     }
     if (!isOmnipresent(window)) {
-        const old = frame.workspace;
         frame.workspace = @truncate(workspace);
-        c.WMPostNotificationName(c.WMNChangedWorkspace, window, @ptrFromInt(@as(usize, @bitCast(@as(isize, old)))));
+        notifications.changed_workspace.tell(window);
     }
     if (disappears) c.wWindowUnmap(window);
 }

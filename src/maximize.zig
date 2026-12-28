@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const directions = @import("directions.zig");
+const notifications = @import("notifications.zig");
 const c = common.c;
 const cast = common.cast;
 const hasAttribute = common.hasAttribute;
@@ -25,7 +26,7 @@ fn half(size: c_uint) c_int {
 }
 
 fn changed(window: *Window) void {
-    c.WMPostNotificationName(c.WMNChangedState, window, @constCast("maximize"));
+    notifications.changed_state.tell(.{ .window = window });
 }
 
 /// For the time after it.
