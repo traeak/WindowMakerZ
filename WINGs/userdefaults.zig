@@ -13,10 +13,7 @@ const oom = common.oom;
 const tr = common.tr;
 
 const WMGetApplicationName = @import("application.zig").WMGetApplicationName;
-const WMPostNotificationName = @import("notification.zig").WMPostNotificationName;
 extern "c" fn atexit(function: *const fn () callconv(.c) void) c_int;
-
-export var WMUserDefaultsDidChangeNotification: [*:0]const u8 = "WMUserDefaultsDidChangeNotification";
 
 const UserDefaults = struct {
     path: [:0]const u8,
@@ -81,7 +78,6 @@ const UserDefaults = struct {
         } else {
             db.modified = modified;
         }
-        if (file != null) WMPostNotificationName(WMUserDefaultsDidChangeNotification, db, null);
     }
 };
 

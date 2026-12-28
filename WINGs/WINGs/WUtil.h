@@ -97,7 +97,6 @@ extern "C" {
 typedef struct W_Data WMData;
 typedef struct W_HashTable WMHashTable;
 typedef struct W_UserDefaults WMUserDefaults;
-typedef struct W_Notification WMNotification;
 typedef struct W_PropList WMPropList;
 
 
@@ -134,9 +133,6 @@ typedef struct {
     Bool	(*keyIsEqual)(const void *, const void *);
 } WMHashTableCallbacks;
 
-
-typedef void WMNotificationObserverAction(void *observerData,
-                                          WMNotification *notification);
 
 
 /* ---[ Macros ]---------------------------------------------------------- */
@@ -326,33 +322,6 @@ void WMSetDataFormat(WMData *aData, unsigned format);
 
 unsigned WMGetDataFormat(WMData *aData);
 
-/* ---[ WINGs/notification.zig ]------------------------------------------ */
-
-/* The name is not copied */
-WMNotification* WMCreateNotification(const char *name, void *object, void *clientData);
-
-void WMReleaseNotification(WMNotification *notification);
-
-void* WMGetNotificationClientData(WMNotification *notification);
-
-void* WMGetNotificationObject(WMNotification *notification);
-
-const char* WMGetNotificationName(WMNotification *notification);
-
-
-void WMAddNotificationObserver(WMNotificationObserverAction *observerAction,
-                               void *observer, const char *name, void *object);
-
-void WMPostNotification(WMNotification *notification);
-
-void WMRemoveNotificationObserver(void *observer);
-
-void WMRemoveNotificationObserverWithName(void *observer, const char *name,
-                                          void *object);
-
-void WMPostNotificationName(const char *name, void *object, void *clientData);
-
-
 /* ---[ WINGs/proplist.zig ]---------------------------------------------- */
 
 /* Property Lists handling */
@@ -468,8 +437,6 @@ void WMSetUDStringForKey(WMUserDefaults *database, const char *value,
 
 void WMSetUDBoolForKey(WMUserDefaults *database, Bool value,
                        const char *defaultName);
-
-extern char *WMUserDefaultsDidChangeNotification;
 
 
 /* ---[ WINGs/application.zig ]------------------------------------------- */
