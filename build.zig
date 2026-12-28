@@ -226,6 +226,8 @@ pub fn build(b: *Build) void {
 
     const fontsettings_m = b.createModule(.{ .root_source_file = b.path("lib/fontsettings.zig"), .target = target, .optimize = optimize });
     fontsettings_m.addImport("render", render_m);
+    const fontnames_m = b.createModule(.{ .root_source_file = b.path("lib/fontnames.zig"), .target = target, .optimize = optimize });
+    fontnames_m.addImport("render", render_m);
 
     // The same goes for the widgets of the dialogs
     const ui_m = b.createModule(.{ .root_source_file = b.path("ui/ui.zig"), .target = target, .optimize = optimize, .link_libc = true });
@@ -266,6 +268,7 @@ pub fn build(b: *Build) void {
     wprefs_m.addImport("render", render_m);
     wprefs_m.addImport("ui", ui_m);
     wprefs_m.addImport("fontsettings", fontsettings_m);
+    wprefs_m.addImport("fontnames", fontnames_m);
     wprefs_m.addImport("base", base_m);
     pkg(wprefs_m, &.{ "x11", "xext", "xft", "xrender", "fontconfig" });
     wprefs_m.linkLibrary(wraster);

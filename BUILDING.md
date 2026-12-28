@@ -71,5 +71,5 @@ To update a catalogue to the current sources, here German in `po`:
 For `WINGs/po` and `WPrefs.app/po`, include the messages in the Zig files, too:
 
     xgettext -L C --add-comments --keyword=_ --keyword=N_ --keyword=tr -o /tmp/WINGs.pot WINGs/*.c WINGs/*.zig lib/base/*.zig
-    xgettext -L C --add-comments --keyword --keyword=wingsText --keyword=forWings --join-existing -o /tmp/WINGs.pot WPrefs.app/*.zig
+    xgettext -L C --add-comments --keyword --keyword=wingsText --keyword=forWings --join-existing -o /tmp/WINGs.pot WPrefs.app/*.zig lib/fontnames.zig
     xgettext -L C --add-comments --keyword=_ --keyword=N_ --keyword=tr -o /tmp/WPrefs.pot WPrefs.app/*.c WPrefs.app/*.zig
