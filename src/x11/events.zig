@@ -8,10 +8,7 @@ const std = @import("std");
 const common = @import("../common.zig");
 const c = common.c;
 const dispatch = @import("dispatch.zig").dispatch;
-
-extern fn W_WaitForInput(wait: c_int, fd: c_int) c_int;
-extern fn W_CheckIdleHandlers() c_int;
-extern fn W_CheckTimerHandlers() void;
+const handlers = @import("base").handlers;
 
 /// What we have asked for goes to the server now, and not only when we wait for
 /// something.
@@ -32,24 +29,24 @@ pub export fn wPendingEvents() c_int {
 
 /// The oldest one, or the next to come.
 pub export fn wNextEvent(event: *c.WEvent) void {
-    W_CheckTimerHandlers();
+    handlers.checkTimers();
     while (c.XPending(c.dpy) == 0) {
-        while (!arrives(null, false) and W_CheckIdleHandlers() != 0) W_CheckTimerHandlers();
+        while (!arrives(null, false) and handlers.checkIdle()) handlers.checkTimers();
         // Some may have arrived meanwhile
         _ = arrives(null, true);
-        W_CheckTimerHandlers();
+        handlers.checkTimers();
     }
     next(event);
 }
 
 /// The oldest one that the mask selects, or the next to come.
 export fn wWaitForEvent(mask: c_long, event: *c.WEvent) void {
-    W_CheckTimerHandlers();
+    handlers.checkTimers();
     while (wTakeEventOf(mask, c.None, event) == 0) {
-        while (!arrives(mask, false) and W_CheckIdleHandlers() != 0) W_CheckTimerHandlers();
+        while (!arrives(mask, false) and handlers.checkIdle()) handlers.checkTimers();
         if (wTakeEventOf(mask, c.None, event) != 0) return;
         _ = arrives(mask, true);
-        W_CheckTimerHandlers();
+        handlers.checkTimers();
     }
 }
 
@@ -74,7 +71,7 @@ pub fn next(event: *c.WEvent) void {
 }
 
 pub fn waitForInput(wait: bool) bool {
-    return W_WaitForInput(@intFromBool(wait), c.XConnectionNumber(c.dpy)) != 0;
+    return handlers.waitForInput(wait, c.XConnectionNumber(c.dpy));
 }
 
 /// The oldest one of this type for this window, or for any if it is None. Does

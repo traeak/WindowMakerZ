@@ -35,6 +35,9 @@
 
 typedef unsigned long WMPixel;
 
+/* See timers.zig. 0 if there is none */
+typedef uintptr_t WTimer;
+
 typedef struct {
 	unsigned int width;
 	unsigned int height;
@@ -643,7 +646,7 @@ extern struct wmaker_global_variables {
 		 */
 		WKeyNode    *curpos;
 		unsigned int tree_version;          /* changes when wKeyTreeRoot is built again */
-		WMHandlerID  chain_timeout_handler; /* non-NULL while chain timer is armed */
+		WTimer       chain_timer;           /* runs while more keys may come */
 	} shortcut;
 } w_global;
 

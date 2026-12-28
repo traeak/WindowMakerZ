@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const timers = @import("timers.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -166,11 +167,10 @@ fn showPreview(screen: *c.WScreen, image: *c.RImage) void {
 }
 
 fn wait(screen: *c.WScreen) void {
-    screen.mini_screenshot_timer = c.WMAddTimerHandler(c.WORKSPACE_NAME_FADE_DELAY, hidePreview, screen);
+    _ = timers.start(c.WORKSPACE_NAME_FADE_DELAY, screen, hidePreview);
 }
 
-fn hidePreview(data: ?*anyopaque) callconv(.c) void {
-    const screen: *c.WScreen = @ptrCast(@alignCast(data));
+fn hidePreview(screen: *c.WScreen) void {
     if (c.time(null) < screen.mini_screenshot_timeout) return wait(screen);
     const place = previewPlace(screen);
     c.slide_window(screen.mini_screenshot, place.x, place.y, place.x + place.w, place.y);

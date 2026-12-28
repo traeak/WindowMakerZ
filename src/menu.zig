@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const timers = @import("timers.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -358,9 +359,9 @@ fn takeAway(menu: *c.WMenu) void {
 
 fn free(menu: *c.WMenu, recurse: bool) void {
     c.WMRemoveNotificationObserver(menu);
-    stopTimer(&menu.timer);
+    timers.stop(&menu.timer);
     if (JumpBack.of(menu)) |jump| {
-        c.WMDeleteTimerWithClientData(jump);
+        timers.stop(&jump.timer);
         jump.finish();
     }
     if (menu.on_destroy) |callback| callback(menu);
@@ -770,28 +771,21 @@ fn entryAt(menu: *const c.WMenu, y: c_int) c_int {
     return if (y < 0) -1 else @divTrunc(y, menu.entry_height);
 }
 
-fn stopTimer(timer: *c.WMHandlerID) void {
-    if (timer.* == null) return;
-    c.WMDeleteTimerHandler(timer.*);
-    timer.* = null;
-}
-
 /// Selects the entry under the pointer after some time.
 const LateSelection = struct {
-    timer: c.WMHandlerID = null,
+    timer: timers.Timer = 0,
     menu: *c.WMenu,
     /// The menu has just opened under the pointer. Nothing is selected until the time is over,
     /// or the click that opened the menu would choose an entry.
     is_new: bool = false,
 
     fn start(late: *LateSelection, delay: c_int) void {
-        stopTimer(&late.timer);
-        late.timer = c.WMAddTimerHandler(delay, ends, late);
+        timers.stop(&late.timer);
+        late.timer = timers.start(delay, late, ends);
     }
 
-    fn ends(data: ?*anyopaque) callconv(.c) void {
-        const late: *LateSelection = @ptrCast(@alignCast(data));
-        late.timer = null;
+    fn ends(late: *LateSelection) void {
+        late.timer = 0;
         if (underPointer(late.menu.menu.*.screen_ptr)) |hit| {
             if (hit.menu == late.menu or late.is_new) select(hit.menu, entryAt(hit.menu, hit.y));
         }
@@ -809,7 +803,7 @@ fn pressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) v
     const wraps = c.wPreferences.wrap_menus != 0;
 
     var late: LateSelection = .{ .menu = first };
-    defer stopTimer(&late.timer);
+    defer timers.stop(&late.timer);
     if (wraps and event.*.window == first.frame.*.core.*.window) {
         late.is_new = true;
         late.start(c.wPreferences.dblclick_time);
@@ -824,15 +818,15 @@ fn pressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) v
         .done => return,
     }
     const is_inside = follow(&menu, event, &late) orelse (hit != null);
-    if (menu) |last| stopTimer(&last.timer);
-    stopTimer(&late.timer);
+    if (menu) |last| timers.stop(&last.timer);
+    timers.stop(&late.timer);
     if (menu) |last| release(last);
 
     if (closes or !is_inside) close(first);
     closeCopies(first);
     if (!wraps) wMenuMove(outermost(first), old_x, old_y, c.True);
     // The entry may have started it again
-    if (menu) |last| stopTimer(&last.timer);
+    if (menu) |last| timers.stop(&last.timer);
 }
 
 const Press = enum { follow, done };
@@ -845,7 +839,7 @@ fn press(first: *c.WMenu, hit: ?Hit, event: *c.WEvent, late: *LateSelection, clo
     const entry = entriesOf(menu)[@intCast(index)];
     if (event.state & c.ControlMask != 0) {
         if (!closes and entry.flags.editable) renameWorkspace(screen, index - first_workspace);
-        stopTimer(&menu.timer);
+        timers.stop(&menu.timer);
         return .done;
     }
     if (entry.flags.enabled and entry.cascade >= 0) {
@@ -864,7 +858,7 @@ fn press(first: *c.WMenu, hit: ?Hit, event: *c.WEvent, late: *LateSelection, clo
             return .done;
         }
     }
-    if (c.wPreferences.wrap_menus == 0 and c.wPreferences.scrollable_menus == 0 and menu.timer == null) dragScroll(menu);
+    if (c.wPreferences.wrap_menus == 0 and c.wPreferences.scrollable_menus == 0 and menu.timer == 0) dragScroll(menu);
     return .follow;
 }
 
@@ -918,7 +912,7 @@ fn follow(current: *?*c.WMenu, start: *const c.WEvent, late: *LateSelection) ?bo
 fn moved(current: *?*c.WMenu, late: *LateSelection, dx: c_int, dy: c_int) bool {
     const screen = late.menu.menu.*.screen_ptr;
     const hit = underPointer(screen) orelse {
-        if (!late.is_new) stopTimer(&late.timer);
+        if (!late.is_new) timers.stop(&late.timer);
         // An open submenu stays
         const menu = current.* orelse return false;
         if (hasSubmenuSelected(menu)) return false;
@@ -929,7 +923,7 @@ fn moved(current: *?*c.WMenu, late: *LateSelection, dx: c_int, dy: c_int) bool {
     if (current.*) |menu| {
         if (menu != hit.menu and !hasSubmenuSelected(menu)) {
             select(menu, -1);
-            if (!late.is_new) stopTimer(&late.timer);
+            if (!late.is_new) timers.stop(&late.timer);
         } else if (!late.is_new) {
             if (menu == hit.menu and goesToSubmenu(menu, dx, dy)) {
                 // There may be other entries on the way
@@ -937,14 +931,14 @@ fn moved(current: *?*c.WMenu, late: *LateSelection, dx: c_int, dy: c_int) bool {
                 late.start(c.MENU_SELECT_DELAY);
                 return true;
             }
-            stopTimer(&late.timer);
+            timers.stop(&late.timer);
         }
-        if (menu != hit.menu) stopTimer(&menu.timer);
+        if (menu != hit.menu) timers.stop(&menu.timer);
     }
     const menu = hit.menu;
     if (current.* != menu) dragScroll(menu);
     current.* = menu;
-    if (menu.timer == null) dragScroll(menu);
+    if (menu.timer == 0) dragScroll(menu);
     if (late.is_new) return true;
 
     const index = entryAt(menu, hit.y);
@@ -1038,7 +1032,7 @@ fn distance(value: c_int) c_int {
 /// While a button is pressed. The entry under the pointer is selected as the menu moves.
 fn dragScroll(menu: *c.WMenu) void {
     // The pointer can come back while the menu still scrolls
-    stopTimer(&menu.timer);
+    timers.stop(&menu.timer);
     const scrolls = scrollStep(menu);
     var goes_on = scrolls;
     if (underPointer(menu.menu.*.screen_ptr)) |hit| {
@@ -1048,21 +1042,17 @@ fn dragScroll(menu: *c.WMenu) void {
     } else if (scrolls) {
         if (menu.selected_entry >= 0 and !hasSubmenuSelected(menu)) select(menu, -1);
     }
-    if (goes_on) menu.timer = c.WMAddTimerHandler(scrollSpeed().delay, dragScrollAgain, menu);
-}
-
-fn dragScrollAgain(data: ?*anyopaque) callconv(.c) void {
-    dragScroll(@ptrCast(@alignCast(data)));
+    if (goes_on) menu.timer = timers.start(scrollSpeed().delay, menu, dragScroll);
 }
 
 /// While no button is pressed.
-fn scroll(data: ?*anyopaque) callconv(.c) void {
-    const menu: *c.WMenu = @ptrCast(@alignCast(data));
-    menu.timer = if (scrollStep(menu)) c.WMAddTimerHandler(scrollSpeed().delay, scroll, menu) else null;
+fn scroll(menu: *c.WMenu) void {
+    menu.timer = if (scrollStep(menu)) timers.start(scrollSpeed().delay, menu, scroll) else 0;
 }
 
 /// Where a menu goes back to some time after it was scrolled.
 const JumpBack = struct {
+    timer: timers.Timer = 0,
     menu: *c.WMenu,
     x: c_int,
     y: c_int,
@@ -1077,8 +1067,7 @@ const JumpBack = struct {
         gpa.destroy(jump);
     }
 
-    fn ends(data: ?*anyopaque) callconv(.c) void {
-        const jump: *JumpBack = @ptrCast(@alignCast(data));
+    fn ends(jump: *JumpBack) void {
         wMenuMove(jump.menu, jump.x, jump.y, c.True);
         jump.finish();
     }
@@ -1091,26 +1080,26 @@ export fn wMenuScroll(first: *c.WMenu) void {
     const all = outermost(first);
     const old_x = all.frame_x;
     const old_y = all.frame_y;
-    if (all.jump_back) |jump| c.WMDeleteTimerWithClientData(jump);
+    if (JumpBack.of(all)) |jump| timers.stop(&jump.timer);
     const wraps = c.wPreferences.wrap_menus != 0;
     if (wraps) raise(first, false) else raise(all, true);
 
     var menu = first;
-    if (menu.timer == null) scroll(menu);
+    if (menu.timer == 0) scroll(menu);
     const jumps_back = scrollUntilLeft(&menu, all, !wraps or all.flags.app_menu);
-    stopTimer(&menu.timer);
+    timers.stop(&menu.timer);
     if (!jumps_back) return;
 
-    if (all.jump_back) |jump| {
-        // A dialog of the menu can also have scrolled it
-        c.WMDeleteTimerWithClientData(jump);
-    } else {
-        const jump = gpa.create(JumpBack) catch common.oom();
-        jump.* = .{ .menu = all, .x = old_x, .y = old_y };
-        all.jump_back = jump;
+    const jump = JumpBack.of(all) orelse new: {
+        const new = gpa.create(JumpBack) catch common.oom();
+        new.* = .{ .menu = all, .x = old_x, .y = old_y };
+        all.jump_back = new;
         screenOf(first).flags.jump_back_pending = true;
-    }
-    _ = c.WMAddTimerHandler(c.MENU_JUMP_BACK_DELAY, JumpBack.ends, all.jump_back);
+        break :new new;
+    };
+    // A dialog of the menu can also have scrolled it
+    timers.stop(&jump.timer);
+    jump.timer = timers.start(c.MENU_JUMP_BACK_DELAY, jump, JumpBack.ends);
 }
 
 /// Returns if the menus have to jump back, which they do not if the user drags them.
@@ -1133,9 +1122,9 @@ fn scrollUntilLeft(current: **c.WMenu, all: *c.WMenu, jumps_back: bool) bool {
                 const area: Area = .at(screen, x, y);
                 const at_edge = x <= area.left + 1 or x >= area.right - 2 or y <= area.top + 1 or y >= area.bottom - 2;
                 if (!at_edge and !jumps_back) return false;
-                if (under != current.* or !at_edge) stopTimer(&current.*.timer);
+                if (under != current.* or !at_edge) timers.stop(&current.*.timer);
                 if (under) |menu| current.* = menu;
-                if (current.*.timer == null) scroll(current.*);
+                if (current.*.timer == 0) scroll(current.*);
             },
             c.ButtonPress => {
                 const on_title = event.x_root >= all.frame_x and event.x_root <= all.frame_x + widthOf(all) and

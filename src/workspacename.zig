@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const timers = @import("timers.zig");
 const c = common.c;
 const gpa = common.gpa;
 const fonts = @import("fonts.zig");
@@ -41,9 +42,8 @@ const Fading = struct {
 export fn wWorkspaceNameShow(screen: *c.WScreen, workspace: c_int) void {
     if (c.wPreferences.workspace_name_display_position == c.WD_NONE or screen.workspace_count < 2) return;
     const window = screen.workspace_name;
-    if (screen.workspace_name_timer != null) {
-        c.WMDeleteTimerHandler(screen.workspace_name_timer);
-        screen.workspace_name_timer = null;
+    if (screen.workspace_name_timer != 0) {
+        timers.stop(&screen.workspace_name_timer);
         present.wHidePopup(window);
         c.wSendRequests();
     }
@@ -95,7 +95,7 @@ fn seconds() i64 {
 }
 
 fn callLater(screen: *c.WScreen, delay: c_int) void {
-    screen.workspace_name_timer = c.WMAddTimerHandler(delay, fade, screen);
+    screen.workspace_name_timer = timers.start(delay, screen, fade);
 }
 
 fn placeFor(screen: *c.WScreen, w: i32, h: i32) struct { i32, i32 } {
@@ -122,9 +122,8 @@ fn grab(screen: *c.WScreen, x: i32, y: i32, size: *const Image) ?*Image {
     return @ptrCast(present.wGrabArea(screen, screen.root_win, x, y, size.width, size.height));
 }
 
-fn fade(data: ?*anyopaque) callconv(.c) void {
-    const screen: *c.WScreen = @ptrCast(@alignCast(data));
-    screen.workspace_name_timer = null;
+fn fade(screen: *c.WScreen) void {
+    screen.workspace_name_timer = 0;
     const fading = Fading.of(screen);
     if (fading == null or fading.?.steps_left == 0 or seconds() > fading.?.timeout) {
         present.wHidePopup(screen.workspace_name);

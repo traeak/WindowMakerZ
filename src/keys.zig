@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const timers = @import("timers.zig");
 const settings = @import("settings.zig");
 const c = common.c;
 const keycommands = @import("keycommands.zig");
@@ -94,7 +95,7 @@ fn grabForChain(screen: *c.WScreen) void {
 }
 
 fn leaveChain() void {
-    stopTimer();
+    timers.stop(&shortcut.chain_timer);
     c.wUngrabKeyboard();
     shortcut.curpos = null;
 }
@@ -108,25 +109,20 @@ fn forgetChain() void {
 /// The keys that were pressed so far count no more.
 pub export fn wCancelKeyChain() void {
     if (shortcut.curpos == null) return;
-    stopTimer();
+    timers.stop(&shortcut.chain_timer);
     forgetChain();
 }
 
 /// The user may have changed their mind.
 fn startTimer() void {
     if (c.wPreferences.keychain_timeout_delay <= 0) return;
-    stopTimer();
-    shortcut.chain_timeout_handler = c.WMAddTimerHandler(c.wPreferences.keychain_timeout_delay, timedOut, null);
+    timers.stop(&shortcut.chain_timer);
+    shortcut.chain_timer = timers.start(c.wPreferences.keychain_timeout_delay, shortcut, timedOut);
 }
 
-fn stopTimer() void {
-    if (shortcut.chain_timeout_handler != null) c.WMDeleteTimerHandler(shortcut.chain_timeout_handler);
-    shortcut.chain_timeout_handler = null;
-}
-
-fn timedOut(_: ?*anyopaque) callconv(.c) void {
+fn timedOut(_: @TypeOf(shortcut)) void {
     forgetChain();
-    shortcut.chain_timeout_handler = null;
+    shortcut.chain_timer = 0;
 }
 
 // The keyboard itself

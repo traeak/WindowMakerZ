@@ -54,8 +54,7 @@ typedef struct WIcon {
 
 	RImage		*mini_preview;	/* what the window contained */
 
-	WMHandlerID	handlerID;	/* timer handler ID for cycling select
-					 * color */
+	WTimer		blink_timer;	/* moves the dashes of a selected one */
 } WIcon;
 
 WIcon *icon_create_for_dock(WScreen *scr, const char *command, const char *wm_instance, const char *wm_class, int tile);

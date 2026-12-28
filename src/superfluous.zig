@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const timers = @import("timers.zig");
 const zoom = @import("zoom.zig");
 const c = common.c;
 const cast = common.cast;
@@ -36,7 +37,7 @@ const Direction = enum { right, left, down, up };
 const Bounce = struct {
     application: *c.WApplication,
     direction: Direction,
-    timer: c.WMHandlerID = null,
+    timer: timers.Timer = 0,
     /// How often it has touched the ground.
     jumps: f64 = 0,
     /// Since the last time.
@@ -76,11 +77,10 @@ export fn wAppBounce(application: *c.WApplication) void {
     application.flags.bouncing = true;
     const bounce = gpa.create(Bounce) catch common.oom();
     bounce.* = .{ .application = application, .direction = directionOf(app_icon) };
-    bounce.timer = c.WMAddPersistentTimerHandler(Bounce.delay, move, bounce);
+    bounce.timer = timers.repeat(Bounce.delay, bounce, move);
 }
 
-fn move(data: ?*anyopaque) callconv(.c) void {
-    const bounce: *Bounce = @ptrCast(@alignCast(data));
+fn move(bounce: *Bounce) void {
     const application = bounce.application;
     const app_icon: *c.WAppIcon = application.app_icon orelse return;
     const core = app_icon.icon.*.core;
@@ -101,7 +101,7 @@ fn move(data: ?*anyopaque) callconv(.c) void {
     c.wCoreMove(core, x, y);
     c.CommitStackingForWindow(core);
     application.flags.bouncing = false;
-    c.WMDeleteTimerHandler(bounce.timer);
+    timers.stop(&bounce.timer);
     c.wApplicationDestroy(application);
     gpa.destroy(bounce);
 }
@@ -133,22 +133,15 @@ const urgent_delay = 3000; // ms
 
 export fn wAppBounceWhileUrgent(maybe: ?*c.WApplication) void {
     const application = maybe orelse return;
-    if (!isUrgent(application)) return stopUrgent(application);
-    if (application.urgent_bounce_timer != null) return;
-    application.urgent_bounce_timer = c.WMAddPersistentTimerHandler(urgent_delay, stillUrgent, application);
+    if (!isUrgent(application)) return timers.stop(&application.urgent_bounce_timer);
+    if (application.urgent_bounce_timer != 0) return;
+    application.urgent_bounce_timer = timers.repeat(urgent_delay, application, stillUrgent);
     stillUrgent(application);
 }
 
-fn stillUrgent(data: ?*anyopaque) callconv(.c) void {
-    const application: *c.WApplication = @ptrCast(@alignCast(data));
-    if (!isUrgent(application)) return stopUrgent(application);
+fn stillUrgent(application: *c.WApplication) void {
+    if (!isUrgent(application)) return timers.stop(&application.urgent_bounce_timer);
     if (c.wPreferences.bounce_appicons_when_urgent != 0) wAppBounce(application);
-}
-
-fn stopUrgent(application: *c.WApplication) void {
-    if (application.urgent_bounce_timer == null) return;
-    c.WMDeleteTimerHandler(application.urgent_bounce_timer);
-    application.urgent_bounce_timer = null;
 }
 
 fn isUrgent(application: *c.WApplication) bool {

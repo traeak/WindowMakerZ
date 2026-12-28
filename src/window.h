@@ -329,8 +329,6 @@ typedef struct WSavedState {
 	char *mark_key;	/* serialised mark key label */
 } WSavedState;
 
-typedef void* WMagicNumber;
-
 void wWindowDestroy(WWindow *wwin);
 WWindow *wWindowCreate(void);
 

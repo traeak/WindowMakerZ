@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const timers = @import("timers.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 const Corner = @import("corners.zig").Corner;
@@ -23,7 +24,7 @@ pub fn entered(event: *c.WEvent) void {
         }
     } else {
         if (c.wPreferences.colormap_mode == c.WCM_POINTER) c.wColormapInstallForWindow(screen, null);
-        if (event.root == event.window) stopTimer(&screen.autoRaiseTimer);
+        if (event.root == event.window) timers.stop(&screen.autoRaiseTimer);
     }
 
     if (event.window == event.root and event.detail == c.NotifyAncestor and c.wPreferences.focus_mode != c.WKF_CLICK) {
@@ -37,21 +38,15 @@ pub fn entered(event: *c.WEvent) void {
 fn follow(screen: *c.WScreen, window: *c.WWindow) void {
     const can_focus = !hasAttribute(window, "no_focusable");
     if (!window.flags.focused and can_focus) c.wSetFocusTo(screen, window);
-    stopTimer(&screen.autoRaiseTimer);
+    timers.stop(&screen.autoRaiseTimer);
     if (c.wPreferences.raise_delay != 0 and can_focus) {
         screen.autoRaiseWindow = window.frame.*.core.*.window;
-        screen.autoRaiseTimer = c.WMAddTimerHandler(c.wPreferences.raise_delay, raise, screen);
+        screen.autoRaiseTimer = timers.start(c.wPreferences.raise_delay, screen, raise);
     }
 }
 
-fn stopTimer(timer: *c.WMHandlerID) void {
-    if (timer.* != null) c.WMDeleteTimerHandler(timer.*);
-    timer.* = null;
-}
-
-fn raise(data: ?*anyopaque) callconv(.c) void {
-    const screen: *c.WScreen = @ptrCast(@alignCast(data));
-    screen.autoRaiseTimer = null;
+fn raise(screen: *c.WScreen) void {
+    screen.autoRaiseTimer = 0;
     const window: *c.WWindow = c.wWindowFor(screen.autoRaiseWindow) orelse return;
     if (window.flags.destroyed or !window.flags.focused) return;
     c.wRaiseFrame(window.frame.*.core);
@@ -86,18 +81,17 @@ fn watchCorners(screen: *c.WScreen, monitor: Monitor, x: c_int, y: c_int) void {
     if (corner == .none) {
         const now = monitor.cornerAt(size, x, y);
         screen.flags.in_hot_corner = @backingInt(now);
-        if (now != .none and screen.hot_corner_timer == null) {
-            screen.hot_corner_timer = c.WMAddTimerHandler(c.wPreferences.hot_corner_delay, runCorner, screen);
+        if (now != .none and screen.hot_corner_timer == 0) {
+            screen.hot_corner_timer = timers.start(c.wPreferences.hot_corner_delay, screen, runCorner);
         }
     } else if (!monitor.isIn(corner, size, x, y)) {
         screen.flags.in_hot_corner = @backingInt(Corner.none);
-        stopTimer(&screen.hot_corner_timer);
+        timers.stop(&screen.hot_corner_timer);
     }
 }
 
-fn runCorner(data: ?*anyopaque) callconv(.c) void {
-    const screen: *c.WScreen = @ptrCast(@alignCast(data));
-    screen.hot_corner_timer = null;
+fn runCorner(screen: *c.WScreen) void {
+    screen.hot_corner_timer = 0;
     const corner = screen.flags.in_hot_corner;
     if (corner == @backingInt(Corner.none)) return;
     if (c.wPreferences.hot_corner_actions[corner - 1]) |command| c.ExecuteShellCommand(screen, command);

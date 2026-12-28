@@ -40,10 +40,10 @@ typedef struct WDock {
 #define WM_DRAWER      2
     int type;
 
-    WMagicNumber auto_expand_magic;
-    WMagicNumber auto_collapse_magic;
-    WMagicNumber auto_raise_magic;
-    WMagicNumber auto_lower_magic;
+    WTimer auto_expand_magic;
+    WTimer auto_collapse_magic;
+    WTimer auto_raise_magic;
+    WTimer auto_lower_magic;
     bool auto_collapse;      /* if clip auto-collapse itself */
     bool auto_raise_lower;   /* if clip should raise/lower when
                                         * entered/leaved */

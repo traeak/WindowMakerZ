@@ -4,6 +4,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const timers = @import("timers.zig");
 const windowhints = @import("windowhints.zig");
 const windowicon = @import("windowicon.zig");
 const c = common.c;
@@ -76,7 +77,7 @@ fn settingsChanged(icon: ?*anyopaque, _: ?*c.WMNotification) callconv(.c) void {
 
 export fn wIconDestroy(icon: *Icon) void {
     c.WMRemoveNotificationObserver(icon);
-    if (icon.handlerID != null) c.WMDeleteTimerHandler(icon.handlerID);
+    timers.stop(&icon.blink_timer);
     if (icon.icon_win != c.None) {
         const owner: ?*const Window = icon.owner;
         c.wIconReturnWindow(icon, if (owner) |window| window.icon_x else 0, if (owner) |window| window.icon_y else 0);
@@ -211,19 +212,15 @@ export fn wIconSelect(icon: *Icon) void {
     if (icon.selected) {
         icon.step = 0;
         if (c.wPreferences.dont_blink == 0) blinkLater(icon);
-    } else if (icon.handlerID != null) {
-        c.WMDeleteTimerHandler(icon.handlerID);
-        icon.handlerID = null;
-    }
+    } else timers.stop(&icon.blink_timer);
     c.wIconPaint(icon);
 }
 
 fn blinkLater(icon: *Icon) void {
-    icon.handlerID = c.WMAddTimerHandler(c.COLOR_CYCLE_DELAY, blink, icon);
+    icon.blink_timer = timers.start(c.COLOR_CYCLE_DELAY, icon, blink);
 }
 
-fn blink(data: ?*anyopaque) callconv(.c) void {
-    const icon: *Icon = @ptrCast(@alignCast(data));
+fn blink(icon: *Icon) void {
     icon.step = (icon.step -% 1) & 7; // The dashes repeat after 8 pixels
     c.wIconPaint(icon);
     blinkLater(icon);

@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const timers = @import("timers.zig");
 const drawers = @import("drawers.zig");
 const launching = @import("docklaunch.zig");
 const menus = @import("dockmenu.zig");
@@ -396,11 +397,11 @@ export fn wClipUpdateForWorkspaceChange(screen: *Screen, number: c_int) void {
 
     wDockHideIcons(old);
     if (old.auto_raise_lower) {
-        mouse.stopTimer(&old.auto_raise_magic);
+        timers.stop(&old.auto_raise_magic);
         wDockLower(old);
     }
     if (old.auto_collapse) {
-        mouse.stopTimer(&old.auto_expand_magic);
+        timers.stop(&old.auto_expand_magic);
         old.collapsed = true;
     }
     wDockShowIcons(clip);

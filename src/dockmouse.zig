@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const timers = @import("timers.zig");
 const dock_file = @import("dock.zig");
 const drawers = @import("drawers.zig");
 const launching = @import("docklaunch.zig");
@@ -344,27 +345,17 @@ const Move = struct {
 
 // What happens some time after the pointer has come or gone
 
-pub fn stopTimer(timer: *c.WMagicNumber) void {
-    if (timer.*) |running| c.WMDeleteTimerHandler(running);
-    timer.* = null;
-}
-
 pub fn stopTimers(dock: *Dock) void {
-    for ([_]*c.WMagicNumber{
+    for ([_]*timers.Timer{
         &dock.auto_expand_magic,
         &dock.auto_collapse_magic,
         &dock.auto_raise_magic,
         &dock.auto_lower_magic,
-    }) |timer| stopTimer(timer);
+    }) |timer| timers.stop(timer);
 }
 
-fn startTimer(timer: *c.WMagicNumber, delay: c_int, comptime function: fn (*Dock) void, dock: *Dock) void {
-    const Callback = struct {
-        fn call(data: ?*anyopaque) callconv(.c) void {
-            function(@ptrCast(@alignCast(data)));
-        }
-    };
-    if (timer.* == null) timer.* = c.WMAddTimerHandler(delay, Callback.call, dock);
+fn startTimer(timer: *timers.Timer, delay: c_int, comptime function: fn (*Dock) void, dock: *Dock) void {
+    if (timer.* == 0) timer.* = timers.start(delay, dock, function);
 }
 
 /// The drawers are raised together with the dock.
@@ -377,10 +368,10 @@ fn entered(descriptor: [*c]c.WObjDescriptor, _: [*c]c.WEvent) callconv(.c) void 
     const dock: *Dock = iconOf(descriptor).dock orelse return;
 
     const raised = raisedWith(dock);
-    stopTimer(&raised.auto_lower_magic);
+    timers.stop(&raised.auto_lower_magic);
     if (raised.auto_raise_lower) startTimer(&raised.auto_raise_magic, c.wPreferences.clip_auto_raise_delay, raise, raised);
     if (dock.type == c.WM_DOCK) return;
-    stopTimer(&dock.auto_collapse_magic);
+    timers.stop(&dock.auto_collapse_magic);
     if (dock.auto_collapse) startTimer(&dock.auto_expand_magic, c.wPreferences.clip_auto_expand_delay, expand, dock);
 }
 
@@ -400,10 +391,10 @@ pub fn left(dock: *Dock) void {
     }
 
     const raised = raisedWith(dock);
-    stopTimer(&raised.auto_raise_magic);
+    timers.stop(&raised.auto_raise_magic);
     if (raised.auto_raise_lower) startTimer(&raised.auto_lower_magic, c.wPreferences.clip_auto_lower_delay, lower, raised);
     if (dock.type == c.WM_DOCK) return;
-    stopTimer(&dock.auto_expand_magic);
+    timers.stop(&dock.auto_expand_magic);
     if (dock.auto_collapse) startTimer(&dock.auto_collapse_magic, c.wPreferences.clip_auto_collapse_delay, collapse, dock);
 }
 
@@ -412,7 +403,7 @@ fn collapse(dock: *Dock) void {
         dock.collapsed = true;
         dock_file.wDockHideIcons(dock);
     }
-    dock.auto_collapse_magic = null;
+    dock.auto_collapse_magic = 0;
 }
 
 fn expand(dock: *Dock) void {
@@ -420,15 +411,15 @@ fn expand(dock: *Dock) void {
         dock.collapsed = false;
         dock_file.wDockShowIcons(dock);
     }
-    dock.auto_expand_magic = null;
+    dock.auto_expand_magic = 0;
 }
 
 fn lower(dock: *Dock) void {
     if (dock.auto_raise_lower) dock_file.wDockLower(dock);
-    dock.auto_lower_magic = null;
+    dock.auto_lower_magic = 0;
 }
 
 fn raise(dock: *Dock) void {
     if (dock.auto_raise_lower) dock_file.wDockRaise(dock);
-    dock.auto_raise_magic = null;
+    dock.auto_raise_magic = 0;
 }

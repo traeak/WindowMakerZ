@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const timers = @import("timers.zig");
 const dock_file = @import("dock.zig");
 const drawers = @import("drawers.zig");
 const menus = @import("dockmenu.zig");
@@ -25,9 +26,8 @@ pub fn paint(icon: *AppIcon) void {
     if (!dock_file.isMainClipIcon(icon) and !drawers.isMainIcon(icon)) c.save_appicon(icon);
 }
 
-fn paintLater(data: ?*anyopaque) callconv(.c) void {
-    const icon: *AppIcon = @ptrCast(@alignCast(data));
-    icon.launch_timer = null;
+fn paintLater(icon: *AppIcon) void {
+    icon.launch_timer = 0;
     paint(icon);
 }
 
@@ -65,8 +65,8 @@ pub fn launch(icon: *AppIcon, kind: Kind) void {
         icon.launching = true;
         paint(icon);
         icon.launching = false;
-        if (icon.launch_timer != null) c.WMDeleteTimerHandler(icon.launch_timer);
-        icon.launch_timer = c.WMAddTimerHandler(200, paintLater, icon);
+        timers.stop(&icon.launch_timer);
+        icon.launch_timer = timers.start(200, icon, paintLater);
     } else {
         if (kind != .drop) common.warning(@src(), tr("could not launch application %s"), .{icon.command});
         icon.launching = false;

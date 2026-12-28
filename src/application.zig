@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const timers = @import("timers.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -65,10 +66,7 @@ export fn wApplicationDestroy(maybe: ?*c.WApplication) void {
     application.refcount -= 1;
     if (application.refcount > 0) return;
 
-    if (application.urgent_bounce_timer != null) {
-        c.WMDeleteTimerHandler(application.urgent_bounce_timer);
-        application.urgent_bounce_timer = null;
-    }
+    timers.stop(&application.urgent_bounce_timer);
     if (application.flags.bouncing) {
         // The icon still moves. When it stops, this is called again
         application.refcount = 1;

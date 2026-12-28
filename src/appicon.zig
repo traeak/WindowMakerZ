@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const timers = @import("timers.zig");
 const plist = @import("plist.zig");
 const c = common.c;
 const cast = common.cast;
@@ -68,7 +69,7 @@ fn attach(icon: *AppIcon, image: *c.WIcon) void {
 export fn wAppIconDestroy(icon: *AppIcon) void {
     const screen = screenOf(icon);
     // It may still wait to be painted after a launch
-    if (icon.launch_timer != null) c.WMDeleteTimerHandler(icon.launch_timer);
+    timers.stop(&icon.launch_timer);
     c.RemoveFromStackList(icon.icon.*.core);
     c.wIconDestroy(icon.icon);
     c.wfree(icon.command);

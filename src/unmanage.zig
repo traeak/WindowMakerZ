@@ -22,8 +22,6 @@ export fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) v
     c.wCoreUnmap(frame.core);
     c.wClientUnmap(window);
     c.wSelectWindow(window, c.False);
-    // The timer that raises it
-    if (c.wPreferences.raise_delay != 0) c.WMDeleteTimerWithClientData(frame.core);
     c.wSendRequests();
     if (restore != 0) c.wClientRestore(window);
 

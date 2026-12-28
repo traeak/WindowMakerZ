@@ -250,23 +250,22 @@ typedef struct _WScreen {
 
     /* workspace name data */
     Window workspace_name;
-    WMHandlerID workspace_name_timer;
+    WTimer workspace_name_timer;
     struct WorkspaceNameData *workspace_name_data;
 
     /* mini screenshot data */
     Window mini_screenshot;
     time_t mini_screenshot_timeout;
-    WMHandlerID mini_screenshot_timer;
 
     /* for raise-delay */
-    WMHandlerID autoRaiseTimer;
+    WTimer autoRaiseTimer;
     Window autoRaiseWindow;	       /* window that is scheduled to be
                                         * raised */
     /* for hot-corners delay */
-    WMHandlerID hot_corner_timer;
+    WTimer hot_corner_timer;
 
 #ifdef USE_RANDR
-    WMHandlerID randr_debounce_timer;
+    WTimer randr_debounce_timer;
     void *randr_state;
 #endif
 

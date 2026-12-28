@@ -93,7 +93,7 @@ typedef struct WMenu {
 
 	short entry_height;		       /* height of each entry */
 
-	WMHandlerID timer;		       /* timer for the autoscroll */
+	WTimer timer;			       /* timer for the autoscroll */
 
 	void *jump_back;                   /* jump back data */
 

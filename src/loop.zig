@@ -2,7 +2,7 @@
 //! configuration.
 //!
 //! Dragging a window, a menu or a dialog has a loop of its own, which waits in
-//! W_WaitForInput() too. Only a request to leave is served there, because that
+//! events.waitForInput() too. Only a request to leave is served there, because that
 //! never returns. Everything else waits until the main loop has control again,
 //! so that nothing changes behind the back of such a loop.
 
@@ -11,17 +11,12 @@ const common = @import("common.zig");
 const defaults = @import("defaults.zig");
 const shortcuts = @import("settingshortcuts.zig");
 const events = @import("x11/events.zig");
+const handlers = @import("base").handlers;
 const savedstates = @import("savedstates.zig");
 const c = common.c;
 const tr = common.tr;
 const linux = std.os.linux;
 const SIG = std.posix.SIG;
-
-const InputCallback = fn (fd: c_int) callconv(.c) void;
-extern fn W_AddInputHandler(fd: c_int, callback: *const InputCallback) void;
-extern fn W_DeleteInputHandler(fd: c_int) void;
-extern fn W_CheckIdleHandlers() c_int;
-extern fn W_CheckTimerHandlers() void;
 
 // Signals
 //
@@ -71,7 +66,7 @@ export fn wLoopHandleSignals() void {
         common.fatal(@src(), "could not create an eventfd", .{});
         std.process.exit(1);
     }
-    W_AddInputHandler(wake_fd, wokenUp);
+    handlers.addInput(wake_fd, wokenUp);
 
     const restart = std.posix.SA.RESTART;
     for ([_]SIG{ .TERM, .INT, .HUP, .QUIT, .USR1, .USR2 }) |sig| install(sig, handleSignal, restart);
@@ -176,7 +171,7 @@ fn run(path: [*:0]const u8) c_int {
         // Like the shell does it, for one that was killed
         if (got == pid) return if (status & 0x7f != 0) 128 + (status & 0x7f) else @intCast(exitCode(status));
         if (leaving and leave.load(.acquire) != @backingInt(Leave.no)) return 0;
-        // Not W_WaitForInput(): nothing here runs the timers, and their screens
+        // Not events.waitForInput(): nothing here runs the timers, and their screens
         // may be gone already
         var fds = [_]std.c.pollfd{.{ .fd = wake_fd, .events = std.c.POLL.IN, .revents = 0 }};
         if (std.c.poll(&fds, fds.len, -1) > 0) wokenUp(wake_fd);
@@ -234,7 +229,7 @@ fn watchConfiguration() void {
         _ = std.c.close(fd);
         return;
     }
-    W_AddInputHandler(fd, readChanges);
+    handlers.addInput(fd, readChanges);
 }
 
 fn readChanges(fd: c_int) callconv(.c) void {
@@ -264,7 +259,7 @@ fn readChanges(fd: c_int) callconv(.c) void {
             }
             // Comes after each of the two
             if (event.mask & linux.IN.IGNORED != 0) {
-                W_DeleteInputHandler(fd);
+                handlers.deleteInput(fd);
                 _ = std.c.close(fd);
                 return;
             }
@@ -301,11 +296,11 @@ export fn EventLoop() noreturn {
         leaveIfAsked();
         buryChildren();
         rereadConfiguration();
-        W_CheckTimerHandlers();
+        handlers.checkTimers();
 
         // Idle handlers and timers may have caused events that Xlib has read
         // already: look again before waiting
-        if (events.wPendingEvents() == 0 and W_CheckIdleHandlers() != 0) continue;
+        if (events.wPendingEvents() == 0 and handlers.checkIdle()) continue;
         if (events.wPendingEvents() == 0) {
             _ = events.waitForInput(true);
             continue;

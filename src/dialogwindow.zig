@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const timers = @import("timers.zig");
 const c = common.c;
 const x11 = @import("x11/events.zig");
 const gpa = common.gpa;
@@ -69,14 +70,14 @@ pub const DialogWindow = struct {
     /// The list of a pop-up button.
     menu: ?present.Picture = null,
     input: inputmethod.Context = .{},
-    blink_timer: c.WMHandlerID = null,
+    blink_timer: timers.Timer = 0,
     /// For what is repeated while the mouse holds something.
-    tick_timer: c.WMHandlerID = null,
+    tick_timer: timers.Timer = 0,
     tick_delay: c_int = 0,
     pointer: Pointer = .normal,
     /// The widget with the hint that is visible, or will be after the timer.
     hint: ?*ui.Widget = null,
-    hint_timer: c.WMHandlerID = null,
+    hint_timer: timers.Timer = 0,
     hint_window: c.Window = c.None,
     last_hint: c.Time = 0,
     last_press: struct { time: c.Time = 0, x: i32 = 0, y: i32 = 0, clicks: u32 = 0 } = .{},
@@ -252,7 +253,7 @@ pub const DialogWindow = struct {
         dialog.update();
         dialog.setTick(dialog.panel.delay());
         // A field may have appeared
-        if (dialog.panel.has_keys and dialog.window != c.None and dialog.blink_timer == null) dialog.startBlinking();
+        if (dialog.panel.has_keys and dialog.window != c.None and dialog.blink_timer == 0) dialog.startBlinking();
     }
 
     /// It is not destroyed before `letGo`, which has to follow.
@@ -277,19 +278,17 @@ pub const DialogWindow = struct {
 
     fn setTick(dialog: *DialogWindow, delay: ?c_int) void {
         if (dialog.window == c.None and delay != null) return;
-        if (dialog.tick_timer != null) {
+        if (dialog.tick_timer != 0) {
             // Not from the beginning whenever the mouse moves
             if (dialog.tick_delay == delay) return;
-            c.WMDeleteTimerHandler(dialog.tick_timer);
+            timers.stop(&dialog.tick_timer);
         }
-        dialog.tick_timer = null;
         dialog.tick_delay = delay orelse return;
-        dialog.tick_timer = c.WMAddTimerHandler(dialog.tick_delay, tick, dialog);
+        dialog.tick_timer = timers.start(dialog.tick_delay, dialog, tick);
     }
 
-    fn tick(data: ?*anyopaque) callconv(.c) void {
-        const dialog: *DialogWindow = @ptrCast(@alignCast(data));
-        dialog.tick_timer = null;
+    fn tick(dialog: *DialogWindow) void {
+        dialog.tick_timer = 0;
         dialog.handle(.tick);
     }
 
@@ -302,8 +301,7 @@ pub const DialogWindow = struct {
     fn setHint(dialog: *DialogWindow, hint: ?*ui.Widget, time: c.Time) void {
         if (dialog.hint == hint) return;
         dialog.hint = hint;
-        if (dialog.hint_timer != null) c.WMDeleteTimerHandler(dialog.hint_timer);
-        dialog.hint_timer = null;
+        timers.stop(&dialog.hint_timer);
         if (dialog.hint_window != c.None) {
             present.wDestroyPopup(dialog.hint_window);
             dialog.hint_window = c.None;
@@ -313,12 +311,11 @@ pub const DialogWindow = struct {
         if (dialog.last_hint != 0 and time -% dialog.last_hint <= hint_pause)
             dialog.showHint()
         else
-            dialog.hint_timer = c.WMAddTimerHandler(hint_delay, waitedForHint, dialog);
+            dialog.hint_timer = timers.start(hint_delay, dialog, waitedForHint);
     }
 
-    fn waitedForHint(data: ?*anyopaque) callconv(.c) void {
-        const dialog: *DialogWindow = @ptrCast(@alignCast(data));
-        dialog.hint_timer = null;
+    fn waitedForHint(dialog: *DialogWindow) void {
+        dialog.hint_timer = 0;
         dialog.showHint();
     }
 
@@ -415,7 +412,7 @@ pub const DialogWindow = struct {
             .time = @truncate(event.time),
         };
         if (dialog.panel.focus != null and dialog.pointer == .text) dialog.setPointer(.hidden);
-        if (dialog.blink_timer != null) dialog.startBlinking();
+        if (dialog.blink_timer != 0) dialog.startBlinking();
         dialog.handle(.{ .key = key });
     }
 
@@ -430,17 +427,15 @@ pub const DialogWindow = struct {
     /// It is visible at first.
     fn startBlinking(dialog: *DialogWindow) void {
         dialog.stopBlinking();
-        if (dialog.panel.focus != null) dialog.blink_timer = c.WMAddTimerHandler(ui.Panel.blink_on_ms, blink, dialog);
+        if (dialog.panel.focus != null) dialog.blink_timer = timers.start(ui.Panel.blink_on_ms, dialog, blink);
     }
 
     fn stopBlinking(dialog: *DialogWindow) void {
-        if (dialog.blink_timer != null) c.WMDeleteTimerHandler(dialog.blink_timer);
-        dialog.blink_timer = null;
+        timers.stop(&dialog.blink_timer);
     }
 
-    fn blink(data: ?*anyopaque) callconv(.c) void {
-        const dialog: *DialogWindow = @ptrCast(@alignCast(data));
-        dialog.blink_timer = c.WMAddTimerHandler(dialog.panel.blink(), blink, dialog);
+    fn blink(dialog: *DialogWindow) void {
+        dialog.blink_timer = timers.start(dialog.panel.blink(), dialog, blink);
         dialog.update();
     }
 

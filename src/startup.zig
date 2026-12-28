@@ -91,7 +91,7 @@ pub fn manageScreens(default_screen_only: bool) void {
     // CapsLock, NumLock and ScrollLock do not matter for shortcuts
     shortcut.modifiers_mask = 0xff & ~@as(c_uint, c.LockMask) & ~c.wFindLockModifiers();
     shortcut.curpos = null;
-    shortcut.chain_timeout_handler = null;
+    shortcut.chain_timer = 0;
     @memset(std.mem.asBytes(&c.wKeyBindings), 0);
 
     findAtoms();

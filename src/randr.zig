@@ -2,6 +2,7 @@
 //! go. Finding out where the monitors are is in x11/monitors.zig.
 
 const common = @import("common.zig");
+const timers = @import("timers.zig");
 const reserved = @import("reserved.zig");
 const c = common.c;
 const cast = common.cast;
@@ -26,23 +27,17 @@ fn init(screen: *c.WScreen) callconv(.c) void {
 
 fn teardown(screen: *c.WScreen) callconv(.c) void {
     if (screen.randr_state == null) return;
-    stopTimer(screen);
+    timers.stop(&screen.randr_debounce_timer);
     c.wForgetMonitors(screen);
 }
 
 fn monitorsChanged(screen: *c.WScreen) callconv(.c) void {
-    stopTimer(screen);
-    screen.randr_debounce_timer = c.WMAddTimerHandler(delay, settled, screen);
+    timers.stop(&screen.randr_debounce_timer);
+    screen.randr_debounce_timer = timers.start(delay, screen, settled);
 }
 
-fn stopTimer(screen: *c.WScreen) void {
-    if (screen.randr_debounce_timer != null) c.WMDeleteTimerHandler(screen.randr_debounce_timer);
-    screen.randr_debounce_timer = null;
-}
-
-fn settled(data: ?*anyopaque) callconv(.c) void {
-    const screen: *c.WScreen = @ptrCast(@alignCast(data));
-    screen.randr_debounce_timer = null;
+fn settled(screen: *c.WScreen) void {
+    screen.randr_debounce_timer = 0;
     if (c.wUpdateMonitors(screen) == 0) return;
 
     const old_primary = screen.xine_info.primary_head;

@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const timers = @import("timers.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -16,18 +17,13 @@ const Balloon = struct {
     height: c_int = 0,
     text: ?[*:0]u8 = null,
     preview: ?*c.RImage = null,
-    timer: c.WMHandlerID = null,
+    timer: timers.Timer = 0,
     mapped: bool = false,
     /// There was one a moment ago, so the next one comes without delay.
     at_once: bool = false,
 
     fn of(screen: *c.WScreen) *Balloon {
         return @ptrCast(@alignCast(screen.balloon));
-    }
-
-    fn stopTimer(balloon: *Balloon) void {
-        c.WMDeleteTimerHandler(balloon.timer);
-        balloon.timer = null;
     }
 
     fn forget(balloon: *Balloon) void {
@@ -50,14 +46,14 @@ export fn wBalloonHide(maybe: ?*c.WScreen) void {
         c.wHidePopup(balloon.window);
         balloon.mapped = false;
     }
-    if (balloon.timer != null) balloon.stopTimer();
+    timers.stop(&balloon.timer);
     balloon.previous = c.WCLASS_UNKNOWN;
 }
 
 export fn wBalloonEnteredObject(screen: *c.WScreen, maybe: ?*c.WObjDescriptor) void {
     const balloon = Balloon.of(screen);
-    if (balloon.timer != null) {
-        balloon.stopTimer();
+    if (balloon.timer != 0) {
+        timers.stop(&balloon.timer);
         balloon.at_once = false;
     }
     balloon.forget();
@@ -165,16 +161,12 @@ fn showSoon(screen: *c.WScreen, kind: c.WClassType, similar: c.WClassType) void 
 
 fn showLater(screen: *c.WScreen) void {
     wBalloonHide(screen); // The one of the object before
-    Balloon.of(screen).timer = c.WMAddTimerHandler(c.BALLOON_DELAY, waited, screen);
-}
-
-fn waited(data: ?*anyopaque) callconv(.c) void {
-    show(@ptrCast(@alignCast(data)));
+    Balloon.of(screen).timer = timers.start(c.BALLOON_DELAY, screen, show);
 }
 
 fn show(screen: *c.WScreen) void {
     const balloon = Balloon.of(screen);
-    balloon.timer = null;
+    balloon.timer = 0;
     balloon.at_once = true;
 
     var x: c_int = undefined;
