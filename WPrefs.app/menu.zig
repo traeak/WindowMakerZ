@@ -9,6 +9,7 @@ const filepanel = @import("filepanel.zig");
 const host_zig = @import("host.zig");
 const menuitem = @import("menuitem.zig");
 const render = @import("render");
+const settingsfile = @import("settingsfile.zig");
 const ui = @import("ui");
 const c = common.c;
 const gpa = common.gpa;
@@ -179,6 +180,10 @@ pub const MenuSection = struct {
     menu: ?*Menu = null,
     /// Where it is saved.
     path: [:0]const u8 = "",
+    /// What the file had when it was read or saved. Null if it could not be read.
+    contents: ?*PropList = null,
+    /// How the menu would have been saved then.
+    old: ?*PropList = null,
     pad: *Widget = undefined,
     /// The one with the options.
     current: ?*Item = null,
@@ -373,11 +378,14 @@ pub const MenuSection = struct {
             contents = try section.readDefault();
         }
 
+        section.contents = c.WMReadPropListFromFile(section.path);
         const label = &section.instructions.kind.label;
         const suffix = try common.print(tr("\n\nWhen saved, the menu will be written to the file\n\"%s\"."), .{section.path.ptr});
         defer gpa.free(suffix);
         section.instructions.setLabel(try std.mem.concat(gpa, u8, &.{ label.text, suffix }));
-        section.menu = try section.build(contents.?);
+        const menu = try section.build(contents.?);
+        section.menu = menu;
+        section.old = try write(menu);
     }
 
     /// Null if there is none.
@@ -425,14 +433,31 @@ pub const MenuSection = struct {
         return menu;
     }
 
-    pub fn store(section: *MenuSection) void {
+    /// Not here, as the menu is in a file of its own.
+    pub fn store(_: *MenuSection) void {}
+
+    pub fn save(section: *MenuSection) void {
         const menu = section.menu orelse return;
         const contents = write(menu) catch common.oom();
-        defer c.WMReleasePropList(contents);
-        if (c.WMWritePropListToNamedFile(contents, section.path) != 0) return;
+        if (section.isOutdated(contents)) return c.WMReleasePropList(contents);
+        if (c.WMWritePropListToNamedFile(contents, section.path) != 0) {
+            for ([_]?*PropList{ section.contents, section.old }) |old| if (old) |list| c.WMReleasePropList(list);
+            section.contents = c.WMRetainPropList(contents);
+            section.old = contents;
+            return;
+        }
+        c.WMReleasePropList(contents);
         const message = std.mem.concatWithSentinel(gpa, u8, &.{ tr("Could not save the settings in this file:\n"), section.path }, 0) catch common.oom();
         defer gpa.free(message);
         section.tell(tr("Error"), message);
+    }
+
+    /// Whether somebody else has changed the file, but not the user here.
+    fn isOutdated(section: *const MenuSection, contents: *PropList) bool {
+        if (!settingsfile.isSame(contents, section.old)) return false;
+        const file: *PropList = c.WMReadPropListFromFile(section.path) orelse return false;
+        defer c.WMReleasePropList(file);
+        return !settingsfile.isSame(file, section.contents);
     }
 
     fn write(menu: *const Menu) error{OutOfMemory}!*PropList {

@@ -4,82 +4,45 @@ const std = @import("std");
 const common = @import("common.zig");
 const c = common.c;
 const PropList = c.WMPropList;
+const settingsfile = @import("settingsfile.zig");
 
-/// Those of the user, which are saved.
-var own: *PropList = undefined;
-/// Those for everybody. They are only read.
-var system: *PropList = undefined;
-/// Valid after they were loaded.
-pub var own_path: [*:0]const u8 = undefined;
+/// Of the user. The sections change it only with their `store`.
+pub var own: settingsfile.SettingsFile = undefined;
+/// Valid after it was loaded.
 pub var system_path: [*:0]const u8 = undefined;
 
-pub const Error = error{ Unreadable, Damaged };
-
 /// There are none if this fails.
-pub fn loadOwn() Error!void {
-    own_path = c.wdefaultspathfordomain("WindowMaker");
-    own = read(own_path) catch |err| {
-        own = noSettings();
-        return err;
-    };
+pub fn loadOwn() settingsfile.ReadError!void {
+    try own.load("WindowMaker");
 }
 
-pub fn loadSystem() Error!void {
+/// Those for everybody, which are only read.
+pub fn loadSystem() settingsfile.ReadError!void {
     system_path = c.wglobaldefaultspathfordomain("WindowMaker");
-    system = read(system_path) catch |err| {
-        system = noSettings();
+    own.system = settingsfile.read(system_path) catch |err| {
+        own.system = settingsfile.empty();
         return err;
     };
-}
-
-fn noSettings() *PropList {
-    return c.WMCreatePLDictionary(@as(?*PropList, null), @as(?*PropList, null)).?;
-}
-
-fn read(path: [*:0]const u8) Error!*PropList {
-    const contents: *PropList = c.WMReadPropListFromFile(path) orelse return error.Unreadable;
-    if (c.WMIsPLDictionary(contents) != 0) return contents;
-    c.WMReleasePropList(contents);
-    return error.Damaged;
-}
-
-/// Without those that are the same for everybody.
-pub fn save() error{NotSaved}!void {
-    const names = c.WMGetPLDictionaryKeys(system);
-    defer c.WMReleasePropList(names);
-    for (0..@intCast(c.WMGetPropListItemCount(names))) |i| {
-        const name = c.WMGetFromPLArray(names, @intCast(i));
-        const value = c.WMGetFromPLDictionary(own, name) orelse continue;
-        if (c.WMIsPropListEqualTo(value, c.WMGetFromPLDictionary(system, name)) != 0) c.WMRemoveFromPLDictionary(own, name);
-    }
-    if (c.WMWritePropListToFile(own, own_path) == 0) return error.NotSaved;
 }
 
 /// Valid until it changes.
 pub fn object(name: [*:0]const u8) ?*PropList {
-    const key = c.WMCreatePLString(name);
-    defer c.WMReleasePropList(key);
-    return c.WMGetFromPLDictionary(own, key) orelse c.WMGetFromPLDictionary(system, key);
+    return settingsfile.get(own.contents, name) orelse settingsfile.get(own.system orelse return null, name);
 }
 
-pub fn setObject(name: [*:0]const u8, value: ?*PropList) void {
-    const key = c.WMCreatePLString(name);
-    defer c.WMReleasePropList(key);
-    c.WMPutInPLDictionary(own, key, value);
+/// The name has to stay valid, as for the others that set something.
+pub fn setObject(name: [:0]const u8, value: *PropList) void {
+    own.set(name, value);
 }
 
-/// That for everybody is used then.
-pub fn remove(name: [*:0]const u8) void {
-    const key = c.WMCreatePLString(name);
-    defer c.WMReleasePropList(key);
-    c.WMRemoveFromPLDictionary(own, key);
+/// Takes the setting out if it is "None". That for everybody is used then.
+pub fn removeNone(name: [:0]const u8) void {
+    own.removeNone(name);
 }
 
 /// Valid until it changes.
 pub fn string(name: [*:0]const u8) ?[:0]const u8 {
-    const value = object(name) orelse return null;
-    if (c.WMIsPLString(value) == 0) return null;
-    return std.mem.span(@as([*:0]const u8, c.WMGetFromPLString(value)));
+    return settingsfile.textOf(object(name) orelse return null);
 }
 
 pub fn isSet(name: [*:0]const u8) bool {
@@ -107,22 +70,20 @@ pub fn speed(name: [*:0]const u8) usize {
     return medium;
 }
 
-pub fn setString(name: [*:0]const u8, value: [*:0]const u8) void {
-    const text = c.WMCreatePLString(value);
-    defer c.WMReleasePropList(text);
-    setObject(name, text);
+pub fn setString(name: [:0]const u8, value: [*:0]const u8) void {
+    own.setText(name, value);
 }
 
-pub fn setInteger(name: [*:0]const u8, value: c_int) void {
+pub fn setInteger(name: [:0]const u8, value: c_int) void {
     var buffer: [16]u8 = undefined;
     setString(name, std.fmt.bufPrintSentinel(&buffer, "{d}", .{value}, 0) catch unreachable);
 }
 
-pub fn setBoolean(name: [*:0]const u8, value: bool) void {
+pub fn setBoolean(name: [:0]const u8, value: bool) void {
     setString(name, if (value) "YES" else "NO");
 }
 
-pub fn setSpeed(name: [*:0]const u8, value: usize) void {
+pub fn setSpeed(name: [:0]const u8, value: usize) void {
     setString(name, speeds[value]);
 }
 
@@ -156,8 +117,8 @@ pub fn allTexts(allocator: std.mem.Allocator, name: [*:0]const u8) error{ Invali
     return try result.toOwnedSlice(allocator);
 }
 
-pub fn setTexts(name: [*:0]const u8, values: []const [*:0]const u8) void {
-    const array = c.WMCreatePLArray(@as(?*c.WMPropList, null), @as(?*c.WMPropList, null));
+pub fn setTexts(name: [:0]const u8, values: []const [*:0]const u8) void {
+    const array = c.WMCreatePLArray(@as(?*c.WMPropList, null), @as(?*c.WMPropList, null)).?;
     defer c.WMReleasePropList(array);
     for (values) |value| {
         const item = c.WMCreatePLString(value);

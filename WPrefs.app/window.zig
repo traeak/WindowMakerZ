@@ -5,7 +5,9 @@ const common = @import("common.zig");
 const alert = @import("alert.zig");
 const balloon = @import("balloon.zig");
 const host_zig = @import("host.zig");
+const defaults = @import("defaults.zig");
 const settings = @import("settings.zig");
+const settingsfile = @import("settingsfile.zig");
 const render = @import("render");
 const Screen = @import("screen.zig").Screen;
 const ui = @import("ui");
@@ -108,7 +110,7 @@ fn addWidgets() error{OutOfMemory}!void {
     strip = try panel.addArea(.{ .x = 10, .y = 10, .w = 500, .h = 87 }, .{ .length = 0, .scroller = .{ .horizontal = true, .has_arrows = false } });
     _ = try panel.addButton(.{ .x = 425, .y = 350, .w = 80, .h = 28 }, .{ .text = tr("Close"), .font = host.font }, .init(&host, onClose));
     balloons = try panel.addButton(.{ .x = 15, .y = 350, .w = 200, .h = 28 }, .{ .kind = .@"switch", .text = tr("Balloon Help"), .font = host.font }, .init(&host, onBalloons));
-    const wanted = c.WMGetUDBoolForKey(c.WMGetStandardUserDefaults(), "BalloonHelp") != 0;
+    const wanted = defaults.boolean("BalloonHelp");
     balloons.setSelected(wanted);
     balloon.setEnabled(wanted);
 
@@ -164,12 +166,20 @@ fn showSection(entry: *Entry, _: *ui.Widget) void {
     // The section may ask something
     host.update();
     const section = &entry.section;
-    if (!entry.exists) section.create();
+    if (!entry.exists) createSection(section);
     entry.exists = true;
     window.setTitle(tr(section.title));
     section.show();
     if (current) |old| old.section.hide();
     current = entry;
+}
+
+fn createSection(section: *const Section) void {
+    settings.own.refresh();
+    section.create();
+    settingsfile.is_noting = true;
+    defer settingsfile.is_noting = false;
+    section.store();
 }
 
 // The buttons
@@ -187,14 +197,17 @@ fn quit(_: *host_zig.Host) void {
 fn onBalloons(_: *host_zig.Host, _: *ui.Widget) void {
     const wanted = balloons.isSelected();
     balloon.setEnabled(wanted);
-    c.WMSetUDBoolForKey(c.WMGetStandardUserDefaults(), @intFromBool(wanted), "BalloonHelp");
+    defaults.setBoolean("BalloonHelp", wanted);
 }
 
 fn onSave(_: *host_zig.Host, _: *ui.Widget) void {
     host.update();
-    for (&entries) |*entry| if (entry.exists) entry.section.store();
-    settings.save() catch {
-        const message = std.mem.concatWithSentinel(common.gpa, u8, &.{ tr("Could not save the settings in this file:\n"), std.mem.span(settings.own_path) }, 0) catch common.oom();
+    for (&entries) |*entry| if (entry.exists) {
+        entry.section.store();
+        entry.section.save();
+    };
+    settings.own.save() catch {
+        const message = std.mem.concatWithSentinel(common.gpa, u8, &.{ tr("Could not save the settings in this file:\n"), settings.own.path }, 0) catch common.oom();
         defer common.gpa.free(message);
         return tell(tr("Error"), message);
     };
@@ -231,7 +244,7 @@ fn loadSettings() error{OutOfMemory}!void {
     settings.loadOwn() catch |err| try complain(switch (err) {
         error.Damaged => tr("Window Maker domain (%s) is corrupted!"),
         error.Unreadable => tr("Could not load Window Maker domain (%s) from defaults database."),
-    }, .{settings.own_path});
+    }, .{settings.own.path.ptr});
     try checkVersion();
     settings.loadSystem() catch |err| try complain(switch (err) {
         error.Damaged => tr("Window Maker domain (%s) is corrupted!"),

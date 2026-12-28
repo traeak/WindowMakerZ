@@ -41,15 +41,19 @@ pub const Section = struct {
     icon: [:0]const u8,
     /// Has to be called before the others.
     create: *const fn () void,
+    /// Sets what its widgets show, and changes nothing else.
     store: *const fn () void,
+    /// Writes other files than the one with the settings of Window Maker.
+    save: *const fn () void,
     show: *const fn () void,
     /// The next one is visible already.
     hide: *const fn () void,
     close: *const fn () void,
 
     /// The contents have to have these declarations: `title`, `description`, `icon`, `create`, `load`
-    /// and `store`. If there is a `close`, it is called before WPrefs ends. A `ready` is called when the
-    /// section can be seen the first time, and `shown` and `hidden` whenever it appears and disappears.
+    /// and `store`. If there is a `save`, it is called after `store` when the user saves. A `close` is
+    /// called before WPrefs ends, a `ready` when the section can be seen the first time, and `shown` and
+    /// `hidden` whenever it appears and disappears.
     pub fn of(comptime Contents: type) Section {
         const functions = struct {
             var host: Host = undefined;
@@ -70,6 +74,10 @@ pub const Section = struct {
 
             fn store() void {
                 contents.store();
+            }
+
+            fn save() void {
+                if (@hasDecl(Contents, "save")) contents.save();
             }
 
             fn show() void {
@@ -99,6 +107,7 @@ pub const Section = struct {
             .icon = Contents.icon,
             .create = functions.create,
             .store = functions.store,
+            .save = functions.save,
             .show = functions.show,
             .hide = functions.hide,
             .close = functions.close,

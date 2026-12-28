@@ -83,8 +83,6 @@ pub const TexturePanel = struct {
     image: ?*Image = null,
     /// The path of the image, or its name if it is in one of the directories.
     file: ?[:0]const u8 = null,
-    /// The directories with images.
-    paths: ?*c.WMPropList = null,
 
     ok: *ui.Widget,
     /// When the user is finished. The panel is hidden then.
@@ -204,7 +202,6 @@ pub const TexturePanel = struct {
 
     /// Without a texture, it keeps what it had. The texture has to be complete.
     pub fn open(texture: *TexturePanel, name: []const u8, wanted: ?*c.WMPropList, on_ok: host_zig.Callback) error{OutOfMemory}!void {
-        texture.paths = settings.object("PixmapPath");
         try texture.name.setText(name);
         if (wanted) |array| try texture.setTexture(array);
         texture.host.update();
@@ -468,7 +465,7 @@ pub const TexturePanel = struct {
         texture.image = null;
         texture.view.setImage(null);
         try texture.file_field.setText(name);
-        const path = c.wfindfileinarray(texture.paths, name);
+        const path = c.wfindfileinarray(settings.object("PixmapPath"), name);
         defer if (path != null) c.wfree(path);
         const old = texture.file;
         texture.file = try gpa.dupeSentinel(u8, if (path != null) std.mem.span(@as([*:0]const u8, path)) else name, 0);
@@ -599,7 +596,7 @@ pub const TexturePanel = struct {
         texture.loadImage(path);
         // Only its name if that is enough to find it
         const name = std.fs.path.basename(path);
-        const found = c.wfindfileinarray(texture.paths, path[path.len - name.len ..]);
+        const found = c.wfindfileinarray(settings.object("PixmapPath"), path[path.len - name.len ..]);
         defer if (found != null) c.wfree(found);
         const is_found = found != null and std.mem.eql(u8, std.mem.span(@as([*:0]const u8, found)), path);
         const new = try gpa.dupeSentinel(u8, if (is_found) name else path, 0);

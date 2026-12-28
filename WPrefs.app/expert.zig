@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const defaults = @import("defaults.zig");
 const host_zig = @import("host.zig");
 const settings = @import("settings.zig");
 const ui = @import("ui");
@@ -128,7 +129,7 @@ pub const Expert = struct {
                 .flag => |default| widget.setSelected(if (value != null) settings.boolean(option.setting) else default),
                 .number => |default| try showNumber(widget, if (value != null) settings.integer(option.setting) else default),
                 .pictures => widget.setSelected(!isNone(value)),
-                .own => widget.setSelected(c.WMGetUDBoolForKey(c.WMGetStandardUserDefaults(), option.setting) != 0),
+                .own => widget.setSelected(defaults.boolean(option.setting)),
             }
         }
     }
@@ -144,10 +145,10 @@ pub const Expert = struct {
             // The user may have chosen pictures in the file
             .pictures => if (!widget.isSelected()) {
                 settings.setString(option.setting, "None");
-            } else if (isNone(settings.string(option.setting))) {
-                settings.remove(option.setting);
+            } else {
+                settings.removeNone(option.setting);
             },
-            .own => c.WMSetUDBoolForKey(c.WMGetStandardUserDefaults(), @intFromBool(widget.isSelected()), option.setting),
+            .own => defaults.setBoolean(option.setting, widget.isSelected()),
         };
     }
 };

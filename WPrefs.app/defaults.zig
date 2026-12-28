@@ -2,8 +2,15 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const settingsfile = @import("settingsfile.zig");
 const c = common.c;
 const gpa = common.gpa;
+const SettingsFile = settingsfile.SettingsFile;
+
+/// Of WPrefs itself. It is saved when WPrefs ends.
+pub var own: SettingsFile = undefined;
+/// Those of all programs.
+pub var global: SettingsFile = undefined;
 
 /// Fonts by their names.
 pub var system_font: [:0]const u8 = "sans serif";
@@ -16,25 +23,56 @@ pub var double_click_delay: c_uint = 250;
 /// Where a disk appears.
 pub var disk_path: [:0]const u8 = "/floppy";
 
+extern "c" fn atexit(function: *const fn () callconv(.c) void) c_int;
+
 /// Only once, before the names of settings can have other capitals.
 pub fn read() void {
-    const settings = c.WMGetStandardUserDefaults() orelse return;
-    if (string(settings, "SystemFont")) |name| system_font = name;
-    if (string(settings, "BoldSystemFont")) |name| bold_system_font = name;
-    if (string(settings, "FloppyPath")) |path| disk_path = path;
-    if (number(settings, "DefaultFontSize")) |size| font_size = size;
-    if (number(settings, "DoubleClickTime")) |delay| double_click_delay = @bitCast(delay);
-    if (c.WMGetUDStringForKey(settings, "AntialiasedText") != null)
-        antialiased_text = c.WMGetUDBoolForKey(settings, "AntialiasedText") != 0;
+    own.load("WPrefs") catch {};
+    global.load("WMGLOBAL") catch {};
+    _ = atexit(saveOwn);
+
+    if (string("SystemFont")) |name| system_font = copy(name);
+    if (string("BoldSystemFont")) |name| bold_system_font = copy(name);
+    if (string("FloppyPath")) |path| disk_path = copy(path);
+    if (number("DefaultFontSize")) |size| font_size = size;
+    if (number("DoubleClickTime")) |delay| double_click_delay = @bitCast(delay);
+    if (string("AntialiasedText") != null) antialiased_text = boolean("AntialiasedText");
 }
 
-/// It may be empty.
-fn string(settings: *c.WMUserDefaults, name: [*:0]const u8) ?[:0]const u8 {
-    const value: [*:0]const u8 = c.WMGetUDStringForKey(settings, name) orelse return null;
-    return gpa.dupeSentinel(u8, std.mem.span(value), 0) catch common.oom();
+/// There may be other ways to end than the button.
+fn saveOwn() callconv(.c) void {
+    if (own.changes.count() > 0) own.save() catch {};
 }
 
-fn number(settings: *c.WMUserDefaults, name: [*:0]const u8) ?c_int {
-    const value = c.WMGetUDIntegerForKey(settings, name);
+/// Valid until it changes.
+pub fn object(name: [*:0]const u8) ?*c.WMPropList {
+    return settingsfile.get(own.contents, name) orelse settingsfile.get(global.contents, name);
+}
+
+/// It may be empty. Valid until it changes.
+fn string(name: [*:0]const u8) ?[:0]const u8 {
+    return settingsfile.textOf(object(name) orelse return null);
+}
+
+fn copy(text: [:0]const u8) [:0]const u8 {
+    return gpa.dupeSentinel(u8, text, 0) catch common.oom();
+}
+
+fn number(name: [*:0]const u8) ?c_int {
+    const value = numberIn(string(name) orelse return null);
     return if (value == 0) null else value;
+}
+
+pub fn boolean(name: [*:0]const u8) bool {
+    const text = string(name) orelse return false;
+    return numberIn(text) != 0 or std.ascii.eqlIgnoreCase(text, "YES") or std.ascii.eqlIgnoreCase(text, "Y");
+}
+
+pub fn setBoolean(name: [:0]const u8, value: bool) void {
+    own.setText(name, if (value) "YES" else "NO");
+}
+
+/// The one at the beginning, as in C: 0x10 is 16 and 010 is 8.
+fn numberIn(text: [:0]const u8) c_int {
+    return @truncate(c.strtol(text, null, 0));
 }

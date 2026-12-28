@@ -238,9 +238,11 @@ pub const MouseSettings = struct {
         common.warning(@src(), tr("modifier key %s for option ModifierKey was not recognized. Using %s as default"), .{ (name orelse setting).ptr, used.ptr });
     }
 
-    pub fn store(mouse: *MouseSettings) void {
-        if (c.WMGetUDBoolForKey(c.WMGetStandardUserDefaults(), "NoXSetStuff") == 0) mouse.storeSpeed();
+    pub fn save(mouse: *MouseSettings) void {
+        if (!defaults.boolean("NoXSetStuff")) mouse.storeSpeed();
+    }
 
+    pub fn store(mouse: *MouseSettings) void {
         const delay = settings.parse(mouse.delay.text());
         if (delay > 0) settings.setInteger("DoubleClickTime", delay);
         settings.setBoolean("DisableWSMouseActions", mouse.ignores_buttons.isSelected());

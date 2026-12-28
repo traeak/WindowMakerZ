@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const defaults = @import("defaults.zig");
 const host_zig = @import("host.zig");
 const families_zig = @import("fontfamilies.zig");
 const render = @import("render");
@@ -101,13 +102,14 @@ pub const Fonts = struct {
             if (option.kind == .window_manager) {
                 settings.setString(option.setting, own);
             } else {
-                const path = c.wdefaultspathfordomain("WMGLOBAL");
-                defer c.wfree(path);
-                const defaults = c.WMGetDefaultsFromPath(path);
-                c.WMSetUDStringForKey(defaults, own, option.setting);
-                c.WMSaveUserDefaults(defaults);
+                defaults.global.setText(option.setting, own);
             }
         }
+    }
+
+    pub fn save(_: *Fonts) void {
+        // There is a message if it fails
+        if (defaults.global.changes.count() > 0) defaults.global.save() catch {};
     }
 
     fn setName(fonts: *Fonts, option: usize, name: []const u8) error{OutOfMemory}!void {

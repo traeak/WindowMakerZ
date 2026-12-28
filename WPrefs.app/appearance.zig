@@ -2,10 +2,12 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const defaults = @import("defaults.zig");
 const host_zig = @import("host.zig");
 const preview_zig = @import("preview.zig");
 const render = @import("render");
 const settings = @import("settings.zig");
+const settingsfile = @import("settingsfile.zig");
 const texturepanel = @import("texturepanel.zig");
 const textures = @import("textures.zig");
 const ui = @import("ui");
@@ -310,6 +312,9 @@ pub const Appearance = struct {
         appearance.showPart();
         try appearance.loadTextures();
         appearance.loadSamples();
+        settingsfile.is_noting = true;
+        appearance.storeLists();
+        settingsfile.is_noting = false;
         appearance.list.paint();
     }
 
@@ -335,7 +340,7 @@ pub const Appearance = struct {
     // The settings of WPrefs itself: the textures of the user and the colors to drag from
 
     fn loadTextures(appearance: *Appearance) error{OutOfMemory}!void {
-        const array: *c.WMPropList = c.WMGetUDObjectForKey(c.WMGetStandardUserDefaults(), "TextureList") orelse return;
+        const array: *c.WMPropList = defaults.object("TextureList") orelse return;
         if (c.WMIsPLArray(array) == 0) return;
         for (0..@intCast(c.WMGetPropListItemCount(array))) |i| {
             const entry: *c.WMPropList = c.WMGetFromPLArray(array, @intCast(i)).?;
@@ -358,7 +363,7 @@ pub const Appearance = struct {
     }
 
     fn loadSamples(appearance: *Appearance) void {
-        const array: ?*c.WMPropList = c.WMGetUDObjectForKey(c.WMGetStandardUserDefaults(), "ColorList");
+        const array: ?*c.WMPropList = defaults.object("ColorList");
         for (appearance.samples, sample_colors, 0..) |sample, default, i| {
             const name = if (array) |own| (if (c.WMIsPLArray(own) != 0) textures.textAt(own, i) else null) orelse continue else default;
             sample.setColor(textures.parseColor(appearance.host.context, name) orelse continue);
@@ -366,7 +371,10 @@ pub const Appearance = struct {
     }
 
     pub fn close(appearance: *Appearance) void {
-        const defaults = c.WMGetStandardUserDefaults();
+        appearance.storeLists();
+    }
+
+    fn storeLists(appearance: *Appearance) void {
         const list = textures.listOf(&.{});
         defer c.WMReleasePropList(list);
         for (appearance.textures.items[part_options.values.len..]) |texture| {
@@ -376,7 +384,7 @@ pub const Appearance = struct {
             textures.append(entry, texture.file.?);
             c.WMAddToPLArray(list, entry);
         }
-        c.WMSetUDObjectForKey(defaults, list, "TextureList");
+        defaults.own.set("TextureList", list);
 
         const colors = textures.listOf(&.{});
         defer c.WMReleasePropList(colors);
@@ -384,8 +392,7 @@ pub const Appearance = struct {
             var buffer: [8]u8 = undefined;
             textures.append(colors, textures.describeColor(&buffer, sample.color));
         }
-        c.WMSetUDObjectForKey(defaults, colors, "ColorList");
-        c.WMSynchronizeUserDefaults(defaults);
+        defaults.own.set("ColorList", colors);
     }
 
     // The preview
