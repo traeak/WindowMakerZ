@@ -1,6 +1,6 @@
 //! What programs need besides widgets: messages, the files of the user, property lists and timers.
 //!
-//! WUtil has it with an interface for C. A program should have it only once, either from there or directly.
+//! WUtil has it with an interface for C. A program should have it only once: either in the library WUtil, or as a module. src/ has both as modules.
 
 const common = @import("common.zig");
 
