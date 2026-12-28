@@ -302,7 +302,7 @@ fn freeEntry(entry: *c.WMenuEntry) void {
     c.wfree(entry.text);
     c.wfree(entry.rtext);
     if (entry.icon) |icon| c.wPixmapDestroy(icon);
-    if (@hasField(c.WMenuEntry, "instances")) if (@field(entry, "instances")) |instances| c.WMReleasePropList(instances);
+    if (@hasField(c.WMenuEntry, "instances")) if (@field(entry, "instances")) |instances| plist.of(instances).?.release();
     if (entry.clientdata) |data| if (entry.free_cdata) |release_data| release_data(data);
     gpa.destroy(entry);
 }

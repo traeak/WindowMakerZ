@@ -18,10 +18,14 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const plist = @import("plist.zig");
+const proplist = @import("base").proplist;
 const shortcuts = @import("shortcuts.zig");
 const c = common.c;
+const cast = common.cast;
 const gpa = common.gpa;
 const tr = common.tr;
+const PropList = proplist.PropList;
 
 const Key = struct {
     code: c.KeyCode,
@@ -51,16 +55,14 @@ const Command = struct {
     keys: []const Key,
 
     /// Null if there is no key that we know.
-    fn create(screen: *c.WScreen, shortcut: ?*c.WMPropList) ?*Command {
+    fn create(screen: *c.WScreen, shortcut: *const PropList) ?*Command {
         var keys: std.ArrayList(Key) = .empty;
-        if (textOf(shortcut)) |text| {
+        if (shortcut.text()) |text| {
             if (Key.parse(text)) |key| keys.append(gpa, key) catch common.oom();
-        } else if (c.WMIsPLArray(shortcut) != 0) {
-            for (0..@intCast(c.WMGetPropListItemCount(shortcut))) |i| {
-                const text = textOf(c.WMGetFromPLArray(shortcut, @intCast(i))) orelse continue;
-                if (Key.parse(text)) |key| keys.append(gpa, key) catch common.oom();
-            }
-        } else return null;
+        } else for (shortcut.items() orelse return null) |item| {
+            const text = item.text() orelse continue;
+            if (Key.parse(text)) |key| keys.append(gpa, key) catch common.oom();
+        }
         if (keys.items.len == 0) return null;
         const command = gpa.create(Command) catch common.oom();
         command.* = .{ .screen = screen, .keys = keys.toOwnedSlice(gpa) catch common.oom() };
@@ -80,44 +82,44 @@ const Command = struct {
     }
 };
 
-fn textOf(item: ?*c.WMPropList) ?[*:0]const u8 {
-    return if (c.WMIsPLString(item) != 0) c.WMGetFromPLString(item) else null;
+fn itemAt(array: *const PropList, index: usize) ?*PropList {
+    const items = array.items() orelse return null;
+    return if (index < items.len) items[index] else null;
 }
 
-fn createMenu(screen: *c.WScreen, description: ?*c.WMPropList) ?*c.WMenu {
-    const title = textOf(c.WMGetFromPLArray(description orelse return null, 0)) orelse return null;
+fn createMenu(screen: *c.WScreen, description: *const PropList) ?*c.WMenu {
+    const title = description.textAt(0) orelse return null;
     const menu: *c.WMenu = c.wMenuCreateForApp(screen, title, c.True) orelse return null;
 
-    for (1..@intCast(c.WMGetPropListItemCount(description))) |i| {
-        const number: c_int = @intCast(i);
-        const item = c.WMGetFromPLArray(description, number);
-        const second = c.WMGetFromPLArray(item, 1);
-        if (c.WMIsPLArray(second) != 0) {
+    for (description.items().?[1..], 1..) |item, i| {
+        const number = cast(c_int, i);
+        const second = itemAt(item, 1);
+        if (second != null and second.?.items() != null) {
             const submenu = createMenu(screen, item) orelse {
-                common.warning(@src(), tr("menu \"%s\" of the user: the submenu in entry %d has no title"), .{ title, number });
+                common.warning(@src(), tr("menu \"%s\" of the user: the submenu in entry %d has no title"), .{ title.ptr, number });
                 continue;
             };
             c.wMenuEntrySetCascade(menu, c.wMenuInsertCallback(menu, -1, submenu.frame.*.title, null, null), submenu);
             continue;
         }
-        const text = textOf(c.WMGetFromPLArray(item, 0));
-        const kind = textOf(second);
-        if (text == null or kind == null or !std.mem.eql(u8, std.mem.span(kind.?), "SHORTCUT")) {
-            common.warning(@src(), tr("menu \"%s\" of the user: entry %d is not a title and SHORTCUT"), .{ title, number });
+        const text = item.textAt(0);
+        const kind = item.textAt(1);
+        if (text == null or kind == null or !std.mem.eql(u8, kind.?, "SHORTCUT")) {
+            common.warning(@src(), tr("menu \"%s\" of the user: entry %d is not a title and SHORTCUT"), .{ title.ptr, number });
             continue;
         }
-        const shortcut = c.WMGetFromPLArray(item, 2);
-        const command = Command.create(screen, shortcut) orelse {
-            common.warning(@src(), tr("menu \"%s\" of the user: entry %d has no key that is known"), .{ title, number });
+        const shortcut = itemAt(item, 2);
+        const command = (if (shortcut) |keys| Command.create(screen, keys) else null) orelse {
+            common.warning(@src(), tr("menu \"%s\" of the user: entry %d has no key that is known"), .{ title.ptr, number });
             continue;
         };
 
-        const entry: *c.WMenuEntry = c.wMenuInsertCallback(menu, -1, text, Command.chosen, command);
+        const entry: *c.WMenuEntry = c.wMenuInsertCallback(menu, -1, text.?, Command.chosen, command);
         entry.free_cdata = Command.destroy;
-        if (textOf(shortcut)) |shown| entry.rtext = shortcuts.show(shown);
-        const instances = c.WMGetFromPLArray(item, 3);
-        if (c.WMIsPLArray(instances) != 0 and c.WMGetPropListItemCount(instances) > 0)
-            entry.instances = c.WMRetainPropList(instances);
+        if (shortcut.?.text()) |shown| entry.rtext = shortcuts.show(shown);
+        if (itemAt(item, 3)) |instances| if (instances.items()) |list| {
+            if (list.len > 0) entry.instances = plist.forC(instances.retain());
+        };
     }
     return menu;
 }
@@ -130,8 +132,8 @@ export fn wUserMenuGet(screen: *c.WScreen, maybe: ?*c.WWindow) ?*c.WMenu {
     defer gpa.free(name);
     const path = c.wfindfile(c.DEF_USER_MENU_PATHS, name) orelse return null;
     defer c.wfree(path);
-    const description = c.WMReadPropListFromFile(path) orelse return null;
-    defer c.WMReleasePropList(description);
+    const description = proplist.readFile(std.mem.span(path)) orelse return null;
+    defer description.release();
     return createMenu(screen, description);
 }
 
@@ -141,7 +143,7 @@ export fn wUserMenuRefreshInstances(maybe: ?*c.WMenu, window: *c.WWindow) void {
     var changed = false;
     for (0..@intCast(menu.entry_no)) |i| {
         const entry: *c.WMenuEntry = menu.entries[i];
-        const instances = entry.instances orelse continue;
+        const instances = plist.of(entry.instances) orelse continue;
         const enabled = contains(instances, window.wm_instance);
         if (enabled != entry.flags.enabled) changed = true;
         entry.flags.enabled = enabled;
@@ -153,9 +155,9 @@ export fn wUserMenuRefreshInstances(maybe: ?*c.WMenu, window: *c.WWindow) void {
     if (changed) c.wMenuPaint(menu);
 }
 
-fn contains(list: *c.WMPropList, wanted: [*:0]const u8) bool {
-    for (0..@intCast(c.WMGetPropListItemCount(list))) |i| {
-        const text = textOf(c.WMGetFromPLArray(list, @intCast(i))) orelse continue;
+fn contains(list: *const PropList, wanted: [*:0]const u8) bool {
+    for (list.items().?) |item| {
+        const text = item.text() orelse continue;
         if (std.mem.orderZ(u8, text, wanted) == .eq) return true;
     }
     return false;

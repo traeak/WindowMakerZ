@@ -9,7 +9,6 @@ const gpa = common.gpa;
 const oom = common.oom;
 const put = proplist.put;
 const remove = proplist.remove;
-const tr = common.tr;
 
 /// WMPropList. Containers hold a reference to each of their items.
 pub const PropList = proplist.PropList;
@@ -161,30 +160,6 @@ export fn WMGetPropListJSON(plist: *const PropList) [*:0]u8 {
 
 pub export fn WMReadPropListFromFile(path: [*:0]const u8) ?*PropList {
     return proplist.readFile(std.mem.span(path));
-}
-
-const FILE = opaque {};
-extern "c" fn popen(command: [*:0]const u8, mode: [*:0]const u8) ?*FILE;
-extern "c" fn pclose(file: *FILE) c_int;
-extern "c" fn fread(buffer: [*]u8, size: usize, count: usize, file: *FILE) usize;
-
-/// The window manager buries its children only in the main loop, not while this
-/// reads.
-export fn WMReadPropListFromPipe(command: [*:0]const u8) ?*PropList {
-    const file = popen(command, "r") orelse {
-        common.err(@src(), tr("%s:could not open menu file"), .{command});
-        return null;
-    };
-    var text: std.ArrayList(u8) = .empty;
-    defer text.deinit(gpa);
-    while (true) {
-        const buffer = text.addManyAsSlice(gpa, 4096) catch oom();
-        const n = fread(buffer.ptr, 1, buffer.len, file);
-        text.shrinkRetainingCapacity(text.items.len - (buffer.len - n));
-        if (n < buffer.len) break;
-    }
-    _ = pclose(file);
-    return proplist.parseText(.ofText(text.items), text.items, command);
 }
 
 pub export fn WMWritePropListToFile(plist: *const PropList, path: [*:0]const u8) c_int {

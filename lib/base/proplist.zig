@@ -733,6 +733,30 @@ pub fn readFile(path: [:0]const u8) ?*PropList {
     return parseFile(text, path);
 }
 
+const FILE = opaque {};
+extern "c" fn popen(command: [*:0]const u8, mode: [*:0]const u8) ?*FILE;
+extern "c" fn pclose(file: *FILE) c_int;
+extern "c" fn fread(buffer: [*]u8, size: usize, count: usize, file: *FILE) usize;
+
+/// What a command of the shell writes, in either form. The window manager buries its children
+/// only in the main loop, not while this reads.
+pub fn readPipe(command: [:0]const u8) ?*PropList {
+    const file = popen(command, "r") orelse {
+        common.err(@src(), tr("%s:could not open menu file"), .{command.ptr});
+        return null;
+    };
+    var text: Text = .empty;
+    defer text.deinit(gpa);
+    while (true) {
+        const buffer = text.addManyAsSlice(gpa, 4096) catch oom();
+        const n = fread(buffer.ptr, 1, buffer.len, file);
+        text.shrinkRetainingCapacity(text.items.len - (buffer.len - n));
+        if (n < buffer.len) break;
+    }
+    _ = pclose(file);
+    return parseText(.ofText(text.items), text.items, command);
+}
+
 /// As JSON if the file has the extension .json. Creates the directory if
 /// needed. The old file stays if anything fails, and also when it has a syntax
 /// error, but then with another name. There is a message then, and false.
@@ -955,6 +979,13 @@ test "change by name" {
     try testing.expectEqual(null, plist.get("Beta").?.textAt(3));
     try testing.expectEqual(null, plist.get("Zoom"));
     try testing.expectEqual(null, value.get("Zoom"));
+}
+
+test "read from a command" {
+    const plist = readPipe("printf '(a, {b = c;})'").?;
+    defer plist.release();
+    try expectText("(a, {b = c;})", plist, false);
+    try testing.expectEqual(null, readPipe("true"));
 }
 
 test "insert into an array" {

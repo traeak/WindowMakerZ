@@ -402,8 +402,6 @@ char* WMGetPropListJSON(WMPropList *plist);
 
 WMPropList* WMReadPropListFromFile(const char *file);
 
-WMPropList* WMReadPropListFromPipe(const char *command);
-
 /* Only writes in the directories of Window Maker */
 Bool WMWritePropListToFile(WMPropList *plist, const char *path);
 

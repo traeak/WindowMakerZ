@@ -41,11 +41,14 @@ const std = @import("std");
 const common = @import("common.zig");
 const hide = @import("hide.zig");
 const labels = @import("shortcuts.zig");
+const plist = @import("plist.zig");
+const proplist = @import("base").proplist;
 const settingshortcuts = @import("settingshortcuts.zig");
 const modified = @import("defaults.zig").modified;
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
+const PropList = proplist.PropList;
 const eql = std.mem.eql;
 const span = std.mem.span;
 
@@ -767,7 +770,7 @@ fn registerNumber(parser: c.WMenuParser, name: [*:0]const u8, value: c_int) void
 
 // Menus from commands
 
-fn withoutBars(command: [:0]const u8) [*:0]const u8 {
+fn withoutBars(command: [:0]const u8) [:0]const u8 {
     return command[if (std.mem.startsWith(u8, command, "||")) 2 else 1..];
 }
 
@@ -779,7 +782,7 @@ fn readTextPipe(screen: *c.WScreen, source: *Source) ?*c.WMenu {
     // popen() does not set it if there is no memory
     std.c._errno().* = @backingInt(std.c.E.NOMEM);
     const file = c.popen(withoutBars(command), "r") orelse {
-        common.err(@src(), tr("could not open menu file \"%s\": %s"), .{ withoutBars(command), c.strerror(std.c._errno().*) });
+        common.err(@src(), tr("could not open menu file \"%s\": %s"), .{ withoutBars(command).ptr, c.strerror(std.c._errno().*) });
         return null;
     };
     defer _ = c.pclose(file);
@@ -791,39 +794,35 @@ fn readPlistPipe(screen: *c.WScreen, source: *Source) ?*c.WMenu {
         common.err(@src(), tr("could not open menu file \"%s\": %s"), .{ source.words.items[0].ptr, tr("pipe command for PropertyList is too long") });
         return null;
     };
-    const definition = c.WMReadPropListFromPipe(withoutBars(command)) orelse return null;
-    defer c.WMReleasePropList(definition);
+    const definition = proplist.readPipe(withoutBars(command)) orelse return null;
+    defer definition.release();
     return createFrom(screen, definition);
 }
 
 // Menus as property lists
 
 fn readPlistFile(screen: *c.WScreen, path: [*:0]const u8) ?*c.WMenu {
-    const definition = c.WMReadPropListFromFile(path) orelse return null;
-    defer c.WMReleasePropList(definition);
+    const definition = proplist.readFile(span(path)) orelse return null;
+    defer definition.release();
     return createFrom(screen, definition);
 }
 
 /// Null after a warning if there is something wrong, or if the definition is the name of a
 /// file that did not change.
-fn createFrom(screen: *c.WScreen, definition: *c.WMPropList) ?*c.WMenu {
-    if (textOf(definition)) |name| return createFromFile(screen, name);
-    if (c.WMIsPLArray(definition) == 0) {
+fn createFrom(screen: *c.WScreen, definition: *const PropList) ?*c.WMenu {
+    if (definition.text()) |name| return createFromFile(screen, name);
+    const items = definition.items() orelse {
         warnAboutFormat(definition);
         return null;
-    }
-    const count = c.WMGetPropListItemCount(definition);
-    if (count == 0) return null;
-    const first = c.WMGetFromPLArray(definition, 0);
-    const title = textOf(first) orelse {
-        warnAboutFormat(first);
+    };
+    if (items.len == 0) return null;
+    const title = items[0].text() orelse {
+        warnAboutFormat(items[0]);
         return null;
     };
     const menu = createMenu(screen, title, false);
-    var i: c_int = 1;
-    while (i < count) : (i += 1) {
-        const description: *c.WMPropList = c.WMGetFromPLArray(definition, i).?;
-        if (c.WMIsPLArray(description) != 0 and c.WMIsPLArray(c.WMGetFromPLArray(description, 1)) != 0) {
+    for (items[1..]) |description| {
+        if (isSubmenu(description)) {
             const submenu = createFrom(screen, description) orelse continue;
             _ = addSubmenu(menu, submenu.frame.*.title, submenu);
         } else if (itemFrom(description)) |item| {
@@ -833,42 +832,43 @@ fn createFrom(screen: *c.WScreen, definition: *c.WMPropList) ?*c.WMenu {
     return menu;
 }
 
+/// Its first entry is an array, too.
+fn isSubmenu(description: *const PropList) bool {
+    const items = description.items() orelse return false;
+    return items.len > 1 and items[1].items() != null;
+}
+
 /// Null if it is not a title, perhaps SHORTCUT and a shortcut, a command and perhaps a
 /// parameter.
-fn itemFrom(description: *c.WMPropList) ?Item {
-    if (c.WMIsPLArray(description) == 0) return null;
-    const title = textAt(description, 0) orelse return null;
-    const second = textAt(description, 1) orelse return null;
-    if (!eql(u8, span(second), "SHORTCUT"))
-        return .{ .title = title, .command = second, .parameter = textAt(description, 2) };
+fn itemFrom(description: *const PropList) ?Item {
+    const title = description.textAt(0) orelse return null;
+    const second = description.textAt(1) orelse return null;
+    if (!eql(u8, second, "SHORTCUT"))
+        return .{ .title = title, .command = second, .parameter = ptrOf(description.textAt(2)) };
     return .{
         .title = title,
-        .shortcut = textAt(description, 2) orelse return null,
-        .command = textAt(description, 3) orelse return null,
-        .parameter = textAt(description, 4),
+        .shortcut = description.textAt(2) orelse return null,
+        .command = description.textAt(3) orelse return null,
+        .parameter = ptrOf(description.textAt(4)),
     };
 }
 
-fn textAt(array: *c.WMPropList, index: c_int) ?[*:0]const u8 {
-    return textOf(c.WMGetFromPLArray(array, index));
+fn ptrOf(text: ?[:0]const u8) ?[*:0]const u8 {
+    return (text orelse return null).ptr;
 }
 
-fn textOf(item: ?*c.WMPropList) ?[*:0]const u8 {
-    return if (c.WMIsPLString(item) != 0) c.WMGetFromPLString(item) else null;
-}
-
-fn warnAboutFormat(item: ?*c.WMPropList) void {
-    const text = c.WMGetPropListDescription(item, c.False);
-    defer c.wfree(text);
-    common.warning(@src(), tr("%s:format error in root menu configuration \"%s\""), .{ "WMRootMenu", text });
+fn warnAboutFormat(item: *const PropList) void {
+    const text = item.describe(false);
+    defer gpa.free(text);
+    common.warning(@src(), tr("%s:format error in root menu configuration \"%s\""), .{ "WMRootMenu", text.ptr });
 }
 
 /// The file has a property list or text.
-fn createFromFile(screen: *c.WScreen, name_in_menu: [*:0]const u8) ?*c.WMenu {
+fn createFromFile(screen: *c.WScreen, name_in_menu: [:0]const u8) ?*c.WMenu {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const name = expanded(arena, span(name_in_menu));
+    const name = expanded(arena, name_in_menu);
 
     var is_default = false;
     const path = translated(arena, name) orelse found: {
@@ -897,8 +897,8 @@ fn createFromFile(screen: *c.WScreen, name_in_menu: [*:0]const u8) ?*c.WMenu {
 }
 
 fn readFile(screen: *c.WScreen, path: [*:0]const u8) ?*c.WMenu {
-    const definition = c.WMReadPropListFromFile(path) orelse return readTextFile(screen, path);
-    defer c.WMReleasePropList(definition);
+    const definition = proplist.readFile(span(path)) orelse return readTextFile(screen, path);
+    defer definition.release();
     const static = struct {
         /// That we are reading, each named in the one before.
         var files: usize = 0;
@@ -917,8 +917,8 @@ fn readFile(screen: *c.WScreen, path: [*:0]const u8) ?*c.WMenu {
 /// As the user wants it now. Null if the one that we have is up to date, or after a warning.
 fn createRootMenu(screen: *c.WScreen) ?*c.WMenu {
     const domain = c.w_global.domain.root_menu;
-    const definition = domain.*.dictionary orelse return null;
-    if (c.WMIsPLArray(definition) == 0) return createFrom(screen, definition);
+    const definition = plist.of(domain.*.dictionary) orelse return null;
+    if (definition.items() == null) return createFrom(screen, definition);
     if (@as(?*c.WMenu, screen.root_menu)) |old| if (old.timestamp == domain.*.timestamp) return null;
     const menu = createFrom(screen, definition) orelse return null;
     menu.timestamp = domain.*.timestamp;
