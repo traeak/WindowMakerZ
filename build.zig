@@ -241,7 +241,9 @@ pub fn build(b: *Build) void {
     wmaker_m.addImport("fontsettings", fontsettings_m);
     wmaker_m.addImport("fontnames", fontnames_m);
     pkg(wmaker_m, &.{ "x11", "x11-xcb", "xcb", "xcb-res", "xext", "xrandr", "xinerama", "xrender", "xft", "fontconfig" });
-    wmaker_m.linkLibrary(wutil);
+    // Not the library: src/ uses lib/base too, and there must be only one of it
+    wmaker_m.addImport("wutil", wutil_m);
+    wmaker_m.addImport("base", base_m);
     wmaker_m.linkLibrary(wraster);
     const wmaker = b.addExecutable(.{ .name = "wmaker", .root_module = wmaker_m });
     b.installArtifact(wmaker);
