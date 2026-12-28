@@ -3,14 +3,11 @@
 const std = @import("std");
 const cast = @import("cast").cast;
 const common = @import("common.zig");
-const memory = @import("memory.zig");
+const words_zig = @import("base").words;
+const dupe = common.dupe;
 const gpa = common.gpa;
 const oom = common.oom;
 const span = std.mem.span;
-
-pub fn dupe(text: []const u8) [:0]u8 {
-    return gpa.dupeSentinel(u8, text, 0) catch oom();
-}
 
 export fn wstrdup(text: [*:0]const u8) [*:0]u8 {
     return dupe(span(text));
@@ -60,47 +57,9 @@ export fn wtrimspace(text: ?[*:0]const u8) ?[*:0]u8 {
     return dupe(std.mem.trim(u8, span(text orelse return null), &std.ascii.whitespace));
 }
 
-/// Splits a command into words like a shell, but without expanding anything.
-const Words = struct {
-    rest: []const u8,
-
-    /// The word is written to the buffer. It is only empty if it is quoted.
-    fn next(words: *Words, buffer: *std.ArrayList(u8)) ?[]const u8 {
-        buffer.clearRetainingCapacity();
-        const line = std.mem.trimStart(u8, words.rest, " \t");
-        words.rest = "";
-        var quote: ?u8 = null;
-        var quoted = false;
-        var i: usize = 0;
-        while (i < line.len) : (i += 1) {
-            switch (line[i]) {
-                '\\' => {
-                    i += 1;
-                    if (i == line.len) break;
-                },
-                '"', '\'' => |c| if (quote == null) {
-                    quote = c;
-                    quoted = true;
-                    continue;
-                } else if (quote == c) {
-                    quote = null;
-                    continue;
-                },
-                ' ', '\t' => if (quote == null) {
-                    words.rest = line[i + 1 ..];
-                    break;
-                },
-                else => {},
-            }
-            buffer.append(gpa, line[i]) catch oom();
-        }
-        return if (buffer.items.len > 0 or quoted) buffer.items else null;
-    }
-};
-
 /// Free the words with wtokenfree().
 export fn wtokensplit(command: [*:0]const u8, argv: *?[*][*:0]u8, argc: *c_int) void {
-    var words: Words = .{ .rest = span(command) };
+    var words: words_zig.Words = .{ .rest = span(command) };
     var buffer: std.ArrayList(u8) = .empty;
     defer buffer.deinit(gpa);
     var list: std.ArrayList([*:0]u8) = .empty;
@@ -118,14 +77,10 @@ export fn wtokenfree(words_or_null: ?[*][*:0]u8, count: c_int) void {
 
 /// Quotes the words that contain blanks.
 export fn wtokenjoin(words: [*]const ?[*:0]const u8, count: c_int) [*:0]u8 {
-    var line: std.ArrayList(u8) = .empty;
-    for (words[0..cast(usize, count)], 0..) |item, i| {
-        const word = span(item orelse continue);
-        if (word.len == 0) continue;
-        const quote = if (std.mem.findAny(u8, word, " \t") != null) "\"" else "";
-        line.print(gpa, "{s}{s}{s}{s}", .{ if (i > 0) " " else "", quote, word, quote }) catch oom();
-    }
-    return line.toOwnedSliceSentinel(gpa, 0) catch oom();
+    const list = gpa.alloc([]const u8, cast(usize, count)) catch oom();
+    defer gpa.free(list);
+    for (list, words) |*word, item| word.* = if (item) |text| span(text) else "";
+    return words_zig.join(list);
 }
 
 /// More than ten minutes must be a mistake, and does not wait at all.

@@ -3,9 +3,9 @@
 
 const std = @import("std");
 const common = @import("common.zig");
-const paths = @import("paths.zig");
+const paths = @import("base").paths;
 const proplist = @import("proplist.zig");
-const put = @import("proplist").put;
+const put = @import("base").proplist.put;
 const PropList = proplist.PropList;
 const gpa = common.gpa;
 const io = common.io;
@@ -111,9 +111,9 @@ pub export fn w_save_defaults_changes() void {
 export fn WMGetStandardUserDefaults() *UserDefaults {
     if (UserDefaults.standard) |db| return db;
     const name = WMGetApplicationName() orelse "";
-    const db: *UserDefaults = .open(std.mem.span(paths.wdefaultspathfordomain(name)));
-    const global = paths.wdefaultspathfordomain("WMGLOBAL");
-    defer gpa.free(std.mem.span(global));
+    const db: *UserDefaults = .open(paths.ofDomain(std.mem.span(name)));
+    const global = paths.ofDomain("WMGLOBAL");
+    defer gpa.free(global);
     db.global = readDictionary(global);
     // wmaker does that itself
     db.save_on_exit = !std.mem.eql(u8, std.mem.span(name), "WindowMaker");

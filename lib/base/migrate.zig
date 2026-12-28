@@ -8,9 +8,6 @@
 const std = @import("std");
 const common = @import("common.zig");
 const proplist = @import("proplist.zig");
-const append = @import("proplist").append;
-const put = @import("proplist").put;
-const writeFile = @import("proplist").writeFile;
 const paths = @import("paths.zig");
 const PropList = proplist.PropList;
 const gpa = common.gpa;
@@ -211,14 +208,14 @@ const Migration = struct {
         };
         cwd.access(io, from, .{ .read = true }) catch |e| return m.skip(from, e);
         if (stat.size == 0) return;
-        const plist = proplist.WMReadPropListFromFile(from) orelse {
+        const plist = proplist.readFile(from) orelse {
             // There was a message about the syntax error
             return cwd.copyFile(from, cwd, try m.concat(to, ".broken"), io, .{});
         };
         defer plist.release();
         const moved = try m.changePaths(plist);
         defer moved.release();
-        try writeFile(moved, to);
+        try proplist.writeFile(moved, to);
         // The history is nobody else's business
         const file = try cwd.openFile(io, to, .{});
         defer file.close(io);
@@ -268,13 +265,13 @@ const Migration = struct {
             .data => return plist.retain(),
             .array => |array| {
                 const new: *PropList = .create(.{ .array = .empty });
-                for (array.items) |item| append(&new.value.array, try m.changePaths(item));
+                for (array.items) |item| proplist.append(&new.value.array, try m.changePaths(item));
                 return new;
             },
             .dictionary => |dictionary| {
                 const new: *PropList = .create(.{ .dictionary = .empty });
                 for (dictionary.keys(), dictionary.values()) |key, value| {
-                    put(&new.value.dictionary, key.retain(), try m.changePaths(value));
+                    proplist.put(&new.value.dictionary, key.retain(), try m.changePaths(value));
                 }
                 return new;
             },

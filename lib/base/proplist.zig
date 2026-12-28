@@ -6,30 +6,12 @@
 const std = @import("std");
 const ascii = std.ascii;
 const cast = @import("cast").cast;
-const builtin = @import("builtin");
-
-/// C code may free what this returns with free(). The tests look for leaks.
-const gpa = if (builtin.is_test) std.testing.allocator else std.heap.c_allocator;
-/// It starts no threads and leaves the signal handlers alone.
-const io = std.Io.Threaded.global_single_threaded.io();
-
-// From WUtil
-extern "c" fn __wmessage(function: [*:0]const u8, file: [*:0]const u8, line: c_int, kind: c_int, format: [*:0]const u8, ...) void;
-extern "c" fn wmkdirhier(path: [*:0]const u8) c_int;
-extern "c" fn wexhausted() noreturn;
-const oom = wexhausted;
-extern "c" fn dgettext(domain: [*:0]const u8, text: [*:0]const u8) [*:0]const u8;
-
-fn tr(text: [*:0]const u8) [*:0]const u8 {
-    return dgettext("WINGs", text);
-}
-
-const Kind = enum(c_int) { warning = 1, @"error" = 2 };
-
-fn send(src: std.builtin.SourceLocation, kind: Kind, format: [*:0]const u8, args: anytype) void {
-    if (builtin.is_test) return;
-    @call(.auto, __wmessage, .{ src.fn_name.ptr, src.file.ptr, cast(c_int, src.line), @backingInt(kind), format } ++ args);
-}
+const common = @import("common.zig");
+const paths = @import("paths.zig");
+const gpa = common.gpa;
+const io = common.io;
+const oom = common.oom;
+const tr = common.tr;
 
 const Dictionary = std.array_hash_map.Custom(*PropList, *PropList, KeyContext, true);
 
@@ -337,7 +319,7 @@ fn fromJson(value: std.json.Value) ?*PropList {
 }
 
 fn syntaxError(file: [*:0]const u8, line: c_int, text: [*:0]const u8) void {
-    send(@src(), .warning, tr("syntax error in %s %s, line %i: %s"), .{ @as([*:0]const u8, "file"), file, line, text });
+    common.warning(@src(), tr("syntax error in %s %s, line %i: %s"), .{ @as([*:0]const u8, "file"), file, line, text });
 }
 
 /// Of the older form.
@@ -359,7 +341,7 @@ const Parser = struct {
     }
 
     fn fail(p: *const Parser, text: [*:0]const u8) Error!noreturn {
-        send(@src(), .warning, tr("syntax error in %s %s, line %i: %s"), .{
+        common.warning(@src(), tr("syntax error in %s %s, line %i: %s"), .{
             @as([*:0]const u8, if (p.file == null) "PropList" else "file"),
             p.file orelse "description",
             p.line,
@@ -395,7 +377,7 @@ const Parser = struct {
         }
         if (isBare(first)) return p.bareString();
         if (first == '#') {
-            send(@src(), .warning, tr("Comments are not allowed inside WindowMaker owned domain files."), .{});
+            common.warning(@src(), tr("Comments are not allowed inside WindowMaker owned domain files."), .{});
         }
         try p.fail(tr("was expecting a string, data, array or dictionary. If it's a string, try enclosing it with \"."));
     }
@@ -701,7 +683,7 @@ pub fn readFile(path: [:0]const u8) ?*PropList {
         switch (e) {
             error.OutOfMemory => oom(),
             error.FileNotFound, error.NotDir, error.AccessDenied, error.PermissionDenied => {},
-            else => send(@src(), .@"error", tr("error reading from file '%s'"), .{path.ptr}),
+            else => common.err(@src(), tr("error reading from file '%s'"), .{path.ptr}),
         }
         return null;
     };
@@ -713,14 +695,14 @@ pub fn readFile(path: [:0]const u8) ?*PropList {
 /// needed. The old file stays if anything fails, and also when it has a syntax
 /// error, but then with another name. There is a message then, and false.
 pub fn saveFile(plist: *const PropList, path: [*:0]const u8) bool {
-    if (wmkdirhier(path) == 0) return false;
+    if (!paths.createDirectoryOf(std.mem.span(path))) return false;
     return replaceFile(plist, path);
 }
 
 /// For a file that the user has named. It may be anywhere, but outside of our
 /// directories its own directory must exist. A link stays a link.
 pub fn saveNamedFile(plist: *const PropList, path: [*:0]const u8) bool {
-    _ = wmkdirhier(path);
+    _ = paths.createDirectoryOf(std.mem.span(path));
     var buffer: [std.c.PATH_MAX]u8 = undefined;
     return replaceFile(plist, std.c.realpath(path, &buffer) orelse path);
 }
@@ -729,7 +711,7 @@ fn replaceFile(plist: *const PropList, path: [*:0]const u8) bool {
     keepBroken(path);
     writeFile(plist, std.mem.span(path)) catch |e| {
         if (e == error.OutOfMemory) oom();
-        send(@src(), .@"error", tr("writing to file: %s failed"), .{path});
+        common.err(@src(), tr("writing to file: %s failed"), .{path});
         return false;
     };
     return true;
@@ -747,7 +729,7 @@ fn keepBroken(path: [*:0]const u8) void {
     const kept = std.fmt.allocPrintSentinel(gpa, "{s}.broken", .{path}, 0) catch oom();
     defer gpa.free(kept);
     cwd.rename(std.mem.span(path), cwd, kept, io) catch return;
-    send(@src(), .warning, tr("the file with the syntax error is now %s"), .{kept.ptr});
+    common.warning(@src(), tr("the file with the syntax error is now %s"), .{kept.ptr});
 }
 
 pub fn writeFile(plist: *const PropList, path: []const u8) !void {

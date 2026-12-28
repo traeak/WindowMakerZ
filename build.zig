@@ -187,14 +187,13 @@ pub fn build(b: *Build) void {
     const wraster = cx.library("wraster", wraster_m);
 
     const cast_m = b.createModule(.{ .root_source_file = b.path("lib/cast.zig"), .target = target, .optimize = optimize });
-    // It needs WUtil, but WUtil needs it as well
-    const proplist_m = b.createModule(.{ .root_source_file = b.path("lib/proplist.zig"), .target = target, .optimize = optimize, .link_libc = true });
-    proplist_m.addImport("cast", cast_m);
+    const base_m = b.createModule(.{ .root_source_file = b.path("lib/base/base.zig"), .target = target, .optimize = optimize, .link_libc = true });
+    base_m.addImport("cast", cast_m);
+    base_m.addImport("config", config_c);
     const wutil_m = cx.module(&.{});
     wutil_m.root_source_file = b.path("WINGs/wutil.zig");
     wutil_m.addImport("cast", cast_m);
-    wutil_m.addImport("proplist", proplist_m);
-    wutil_m.addImport("config", config_c);
+    wutil_m.addImport("base", base_m);
     wutil_m.addIncludePath(b.path("WINGs/WINGs"));
     wutil_m.addIncludePath(cx.gen.path(b, "WINGs"));
     pkg(wutil_m, &.{ "x11", "pango" }); // pango is for the headers only
@@ -267,7 +266,7 @@ pub fn build(b: *Build) void {
     wprefs_m.addImport("render", render_m);
     wprefs_m.addImport("ui", ui_m);
     wprefs_m.addImport("fontsettings", fontsettings_m);
-    wprefs_m.addImport("proplist", proplist_m);
+    wprefs_m.addImport("base", base_m);
     pkg(wprefs_m, &.{ "x11", "xext", "xft", "xrender", "fontconfig" });
     wprefs_m.linkLibrary(wutil);
     wprefs_m.linkLibrary(wraster);
@@ -342,12 +341,9 @@ pub fn build(b: *Build) void {
         .imports = &.{.{ .name = "c", .module = util_c }},
     });
     util_m.linkLibrary(wutil);
-    const proplist_test_m = b.createModule(.{ .root_source_file = b.path("lib/proplist.zig"), .target = target, .optimize = optimize, .link_libc = true });
-    proplist_test_m.addImport("cast", cast_m);
-    proplist_test_m.linkLibrary(wutil);
     const autostart_m = b.createModule(.{ .root_source_file = b.path("WPrefs.app/autostart.zig"), .target = target, .optimize = optimize, .link_libc = true });
     const slots_m = b.createModule(.{ .root_source_file = b.path("src/slots.zig"), .target = target, .optimize = optimize });
-    for ([_]*Module{ util_m, proplist_test_m, autostart_m, processes_m, slots_m, windowsize_m, structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, freespace_m, heads_m, stack_m, directions_m, iconchoice_m, resistance_m, classname_m, corners_m, shorten_m }) |m| {
+    for ([_]*Module{ util_m, base_m, autostart_m, processes_m, slots_m, windowsize_m, structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, freespace_m, heads_m, stack_m, directions_m, iconchoice_m, resistance_m, classname_m, corners_m, shorten_m }) |m| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 

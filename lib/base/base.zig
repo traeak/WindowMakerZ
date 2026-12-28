@@ -1,0 +1,34 @@
+//! What programs need besides widgets: messages, the files of the user, property lists and timers.
+//!
+//! WUtil has it with an interface for C. A program should have it only once, either from there or directly.
+
+const common = @import("common.zig");
+
+pub const files = @import("files.zig");
+pub const handlers = @import("handlers.zig");
+pub const message = @import("message.zig");
+pub const paths = @import("paths.zig");
+pub const proplist = @import("proplist.zig");
+pub const words = @import("words.zig");
+
+pub const AbortHandler = common.AbortHandler;
+pub const dupe = common.dupe;
+pub const err = common.err;
+pub const exhausted = common.exhausted;
+pub const fatal = common.fatal;
+pub const gpa = common.gpa;
+pub const io = common.io;
+pub const setAbortHandler = common.setAbortHandler;
+pub const start = common.start;
+pub const tr = common.tr;
+pub const warning = common.warning;
+
+test {
+    _ = @import("migrate.zig");
+    _ = files;
+    _ = handlers;
+    _ = message;
+    _ = paths;
+    _ = proplist;
+    _ = words;
+}

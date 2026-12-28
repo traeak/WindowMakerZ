@@ -3,7 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const c = common.c;
-const PropList = @import("proplist").PropList;
+const PropList = @import("base").proplist.PropList;
 const settingsfile = @import("settingsfile.zig");
 
 /// Of the user. The sections change it only with their `store`.

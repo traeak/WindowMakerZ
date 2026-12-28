@@ -2,33 +2,14 @@
 //! can use free() on it.
 
 const std = @import("std");
-const builtin = @import("builtin");
+const base = @import("base");
 const common = @import("common.zig");
 
-const AbortHandler = fn (dump_core: c_int) callconv(.c) void;
-
-var abort_handler: ?*const AbortHandler = null;
+const exhausted = base.exhausted;
 
 /// The handler is for leaving the desktop in order before the program ends.
-export fn wsetabort(handler: ?*const AbortHandler) void {
-    abort_handler = handler;
-}
-
-/// Nobody recovers from this.
-pub fn exhausted() noreturn {
-    if (builtin.is_test) @panic("virtual memory exhausted");
-    common.fatal(@src(), "virtual memory exhausted", .{});
-    if (abort_handler) |handler| {
-        // It may run out of memory as well
-        abort_handler = null;
-        handler(0);
-    }
-    std.c.exit(1);
-}
-
-/// For the modules that WUtil shares with programs in Zig.
-export fn wexhausted() noreturn {
-    exhausted();
+export fn wsetabort(handler: ?*const base.AbortHandler) void {
+    base.setAbortHandler(handler);
 }
 
 /// The memory is filled with zeros.

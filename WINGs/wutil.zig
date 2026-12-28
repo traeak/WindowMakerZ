@@ -13,7 +13,6 @@ comptime {
     _ = @import("memory.zig");
     _ = @import("menuparser.zig");
     _ = @import("message.zig");
-    _ = @import("migrate.zig");
     _ = @import("notification.zig");
     _ = @import("paths.zig");
     _ = @import("proplist.zig");

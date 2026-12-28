@@ -5,7 +5,8 @@ const common = @import("common.zig");
 const defaults = @import("defaults.zig");
 const events = @import("events.zig");
 const host = @import("host.zig");
-const proplist = @import("proplist");
+const base = @import("base");
+const proplist = base.proplist;
 const Screen = @import("screen.zig").Screen;
 const textfonts = @import("textfonts.zig");
 const toplevel = @import("toplevel.zig");
@@ -16,6 +17,7 @@ const tr = common.tr;
 pub export fn main(count: c_int, arguments: [*c][*c]u8) c_int {
     var argc = count;
     c.WMInitializeApplication("WPrefs", &argc, arguments);
+    base.message.program = arguments[0];
     findResources();
     if (@hasDecl(c, "I18N")) openTranslations();
 

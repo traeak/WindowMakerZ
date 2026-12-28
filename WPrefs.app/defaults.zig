@@ -2,7 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
-const PropList = @import("proplist").PropList;
+const PropList = @import("base").proplist.PropList;
 const settingsfile = @import("settingsfile.zig");
 const c = common.c;
 const gpa = common.gpa;

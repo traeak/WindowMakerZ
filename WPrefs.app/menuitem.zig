@@ -5,7 +5,7 @@ const common = @import("common.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
-const PropList = @import("proplist").PropList;
+const PropList = @import("base").proplist.PropList;
 
 const Error = error{OutOfMemory};
 const Text = [:0]const u8;

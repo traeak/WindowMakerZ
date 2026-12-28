@@ -4,7 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const c = common.c;
 const gpa = common.gpa;
-const proplist = @import("proplist");
+const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
 
 pub const ReadError = error{ Unreadable, Damaged };

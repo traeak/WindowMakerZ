@@ -2,18 +2,14 @@
 
 const std = @import("std");
 const cast = @import("cast").cast;
-const config = @import("config");
+const base = @import("base");
 const common = @import("common.zig");
-const message = @import("message.zig");
 const notification = @import("notification.zig");
-const dupe = @import("strings.zig").dupe;
+const dupe = common.dupe;
 const w_save_defaults_changes = @import("userdefaults.zig").w_save_defaults_changes;
 const gpa = common.gpa;
 const oom = common.oom;
 const span = std.mem.span;
-
-extern "c" fn bindtextdomain(domain: [*:0]const u8, dir: [*:0]const u8) ?[*:0]const u8;
-extern "c" fn bind_textdomain_codeset(domain: [*:0]const u8, codeset: [*:0]const u8) ?[*:0]const u8;
 
 /// struct W_Application in WINGsP.h
 const Application = extern struct {
@@ -26,16 +22,11 @@ const Application = extern struct {
 export var WMApplication: Application = .{};
 
 export fn W_ApplicationInitialized() c_int {
-    return @intFromBool(message.program != null);
+    return @intFromBool(base.message.program != null);
 }
 
 export fn WMInitializeApplication(name: [*:0]const u8, argc: *const c_int, argv: [*]const [*:0]const u8) void {
-    _ = std.c.setlocale(.ALL, "");
-    if (@hasDecl(config, "I18N")) {
-        _ = bindtextdomain("WINGs", std.c.getenv("NLSPATH") orelse config.LOCALEDIR);
-        _ = bind_textdomain_codeset("WINGs", "UTF-8");
-    }
-    message.program = argv[0];
+    base.start(argv[0]);
 
     const args = argv[0..cast(usize, argc.*)];
     const copy = gpa.allocSentinel(?[*:0]u8, args.len, null) catch oom();

@@ -4,9 +4,9 @@
 const std = @import("std");
 const cast = @import("cast").cast;
 const common = @import("common.zig");
-const message = @import("message.zig");
-const files = @import("files.zig");
-const dupe = @import("strings.zig").dupe;
+const message = @import("base").message;
+const files = @import("base").files;
+const dupe = common.dupe;
 const gpa = common.gpa;
 const oom = common.oom;
 const tr = common.tr;
@@ -354,7 +354,7 @@ const Parser = struct {
             const path = std.mem.concatWithSentinel(p.arena.allocator(), u8, &.{ dir, name }, 0) catch oom();
             if (std.c.access(path, std.c.F_OK) == 0) return path;
         }
-        const found = span(files.wfindfile(p.include_paths, name) orelse return null);
+        const found = files.find(span(p.include_paths), name) orelse return null;
         defer gpa.free(found);
         return p.keep(found);
     }
@@ -670,10 +670,10 @@ export fn WMenuParserError(p: *Parser, format: [*:0]const u8, ...) callconv(.c) 
     if (@import("builtin").is_test) return;
     const name = p.current().name.ptr;
     const line = p.current().line_number;
-    message.__wmessage("WMenuParser", name, line, .warning, "%s", w.buffered().ptr);
+    message.send("WMenuParser", name, line, .warning, "%s", w.buffered().ptr);
     var parents = std.mem.reverseIterator(p.files.items[0 .. p.files.items.len - 1]);
     while (parents.next()) |parent| {
-        message.__wmessage(
+        message.send(
             "WMenuParser",
             name,
             line,
