@@ -2,6 +2,7 @@
 
 const common = @import("common.zig");
 const host_zig = @import("host.zig");
+const Screen = @import("screen.zig").Screen;
 const TopLevel = @import("toplevel.zig").TopLevel;
 const c = common.c;
 
@@ -12,7 +13,7 @@ pub const Dialog = struct {
     done: bool = false,
 
     /// After all widgets are there, `finish` of the host has to be called.
-    pub fn create(dialog: *Dialog, screen: *c.WMScreen, options: TopLevel.Options) error{OutOfMemory}!void {
+    pub fn create(dialog: *Dialog, screen: *const Screen, options: TopLevel.Options) error{OutOfMemory}!void {
         dialog.* = .{ .window = undefined, .host = undefined };
         try dialog.window.create(screen, options);
         try dialog.host.initWindow(&dialog.window);

@@ -9,6 +9,7 @@ const host_zig = @import("host.zig");
 const magnifier = @import("magnifier.zig");
 const palettes = @import("palettes.zig");
 const render = @import("render");
+const Screen = @import("screen.zig").Screen;
 const textures = @import("textures.zig");
 const ui = @import("ui");
 const x11colors = @import("x11colors.zig");
@@ -225,7 +226,7 @@ const ColorPanel = struct {
 
     const slider_modes = [_]Mode{ .gray, .rgb, .cmyk, .hsb };
 
-    fn create(panel: *ColorPanel, screen: *c.WMScreen) error{OutOfMemory}!void {
+    fn create(panel: *ColorPanel, screen: *const Screen) error{OutOfMemory}!void {
         panel.* = .{
             .window = undefined,
             .host = undefined,

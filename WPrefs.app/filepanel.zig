@@ -4,9 +4,11 @@ const std = @import("std");
 const alert = @import("alert.zig");
 const Browser = @import("browser.zig").Browser;
 const common = @import("common.zig");
+const defaults = @import("defaults.zig");
 const Dialog = @import("dialog.zig").Dialog;
 const host_zig = @import("host.zig");
 const render = @import("render");
+const Screen = @import("screen.zig").Screen;
 const toplevel = @import("toplevel.zig");
 const ui = @import("ui");
 const c = common.c;
@@ -24,7 +26,7 @@ pub const Options = struct {
 };
 
 /// Null if the user cancels. The caller has to free the path. That of a directory can end with a slash.
-pub fn choose(screen: *c.WMScreen, owner: *const TopLevel, options: Options) error{OutOfMemory}!?[:0]u8 {
+pub fn choose(screen: *const Screen, owner: *const TopLevel, options: Options) error{OutOfMemory}!?[:0]u8 {
     if (shared == null) {
         const new = try gpa.create(FilePanel);
         try new.create(screen);
@@ -70,7 +72,7 @@ const FilePanel = struct {
         .{ .x = 0, .y = 80, .background = ui.colors.white, .call = null },
     };
 
-    fn create(chooser: *FilePanel, screen: *c.WMScreen) error{OutOfMemory}!void {
+    fn create(chooser: *FilePanel, screen: *const Screen) error{OutOfMemory}!void {
         chooser.* = undefined;
         try chooser.dialog.create(screen, .{ .name = "openFilePanel", .style = .{ .resizable = true }, .w = min_w, .h = min_h });
         chooser.window().setMinSize(min_w, min_h);
@@ -257,11 +259,11 @@ const FilePanel = struct {
     }
 
     fn goToDisk(chooser: *FilePanel) error{OutOfMemory}!void {
-        const directory: [*:0]const u8 = c.WINGsConfiguration.floppyPath;
+        const directory = defaults.disk_path;
         const is_directory = isDirectory(directory) orelse
-            return chooser.complain(wingsText("An error occurred browsing '%s'."), .{directory});
-        if (!is_directory) return chooser.complain(wingsText("'%s' is not a directory."), .{directory});
-        try chooser.show(std.mem.span(directory));
+            return chooser.complain(wingsText("An error occurred browsing '%s'."), .{directory.ptr});
+        if (!is_directory) return chooser.complain(wingsText("'%s' is not a directory."), .{directory.ptr});
+        try chooser.show(directory);
     }
 
     fn createDirectory(chooser: *FilePanel) error{OutOfMemory}!void {

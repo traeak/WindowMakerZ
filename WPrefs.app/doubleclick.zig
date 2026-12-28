@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const defaults = @import("defaults.zig");
 const host_zig = @import("host.zig");
 const render = @import("render");
 const ui = @import("ui");
@@ -41,7 +42,7 @@ pub const DoubleClickTest = struct {
         if (point.clicks % 2 == 0) {
             tester.is_down = !tester.is_down;
         } else {
-            tester.timer = c.WMAddTimerHandler(@intCast(c.WINGsConfiguration.doubleClickDelay), onTimeout, tester);
+            tester.timer = c.WMAddTimerHandler(@intCast(defaults.double_click_delay), onTimeout, tester);
         }
         widget.paint();
     }

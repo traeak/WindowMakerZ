@@ -3,11 +3,13 @@
 const std = @import("std");
 const balloon = @import("balloon.zig");
 const common = @import("common.zig");
+const defaults = @import("defaults.zig");
 const events = @import("events.zig");
-const fontsettings = @import("fontsettings");
 const inputmethod = @import("inputmethod.zig");
 const selection = @import("selection.zig");
 const render = @import("render");
+const Screen = @import("screen.zig").Screen;
+const textfonts = @import("textfonts.zig");
 const toplevel = @import("toplevel.zig");
 const ui = @import("ui");
 const Well = @import("well.zig").Well;
@@ -114,7 +116,7 @@ pub fn locateImage(name: [*:0]const u8) ?[*:0]u8 {
 }
 
 pub const Host = struct {
-    screen: *c.WMScreen,
+    screen: *const Screen,
     context: *c.RContext,
     display: *c.Display,
     /// The window on the screen that it is in.
@@ -192,7 +194,7 @@ pub const Host = struct {
             .place = place,
             .is_section = section != null,
             .panel = undefined,
-            .font = systemFont(window.screen, 0),
+            .font = textfonts.system(.normal, 0),
         };
         try host.panel.init(place.w, place.h);
         host.panel.lists_take_keys = true;
@@ -341,20 +343,13 @@ pub const Host = struct {
         });
     }
 
-    /// Any font, in the way WINGs understands its name. The caller has to close it.
-    pub fn openFont(host: *Host, name: [*:0]const u8) ?*render.Font {
-        const font = c.WMCreateFont(host.screen, name) orelse return null;
-        defer c.WMReleaseFont(font);
-        return openSame(host.screen, font) catch null;
+    /// The font for text of this size, which stays open. Size 0 is the usual one.
+    pub fn fontOfSize(_: *Host, size: c_int) *render.Font {
+        return textfonts.system(.normal, size);
     }
 
-    /// The font for text of this size, which stays open.
-    pub fn fontOfSize(host: *Host, size: c_int) *render.Font {
-        return systemFont(host.screen, size);
-    }
-
-    pub fn boldFontOfSize(host: *Host, size: c_int) *render.Font {
-        return sameFont(host.screen, c.WMBoldSystemFontOfSize(host.screen, size) orelse c.WMDefaultBoldSystemFont(host.screen).?);
+    pub fn boldFontOfSize(_: *Host, size: c_int) *render.Font {
+        return textfonts.system(.bold, size);
     }
 
     // Windows
@@ -463,7 +458,7 @@ pub const Host = struct {
     /// How many there were at the same place without a pause.
     fn countClicks(host: *Host, event: *const c.XButtonEvent) u32 {
         const last = host.last_press;
-        const soon = event.time -% last.time <= @as(c.Time, @intCast(c.WINGsConfiguration.doubleClickDelay));
+        const soon = event.time -% last.time <= defaults.double_click_delay;
         const near = @abs(event.x - last.x) < 4 and @abs(event.y - last.y) < 4;
         const clicks = if (soon and near) last.clicks + 1 else 1;
         host.last_press = .{ .time = event.time, .x = event.x, .y = event.y, .clicks = clicks };
@@ -651,42 +646,6 @@ pub const Group = struct {
         _ = try group.host.panel.addLabel(place, .{ .font = group.host.font, .image = group.host.loadImage(name) });
     }
 };
-
-var opened: std.StringHashMapUnmanaged(*render.Font) = .empty;
-
-/// The one of WINGs. Size 0 is the usual one.
-fn systemFont(screen: *c.WMScreen, size: c_int) *render.Font {
-    return sameFont(screen, c.WMSystemFontOfSize(screen, size) orelse c.WMDefaultSystemFont(screen).?);
-}
-
-/// It stays open. The one of WINGs is released.
-fn sameFont(screen: *c.WMScreen, font: *c.WMFont) *render.Font {
-    defer c.WMReleaseFont(font);
-    const name = nameOf(font);
-    if (opened.get(name)) |old| return old;
-    if (opened.count() == 0) {
-        const display = c.WMScreenDisplay(screen).?;
-        render.setFontSettings(fontsettings.read(display, c.XDefaultScreen(display)));
-    }
-    const new = openSame(screen, font) catch render.Font.open("sans serif:pixelsize=12") catch {
-        common.warning(@src(), common.tr("could not load font: %s."), .{name.ptr});
-        c.exit(1);
-    };
-    opened.put(gpa, gpa.dupe(u8, name) catch common.oom(), new) catch common.oom();
-    return new;
-}
-
-fn openSame(screen: *c.WMScreen, font: *c.WMFont) error{ OutOfMemory, FontNotFound }!*render.Font {
-    const name = nameOf(font);
-    const suffix = if (c.WMIsAntialiasingEnabled(screen) != 0 or std.mem.find(u8, name, ":antialias=") != null) "" else ":antialias=false";
-    const complete = try std.fmt.allocPrintSentinel(gpa, "{s}{s}", .{ name, suffix }, 0);
-    defer gpa.free(complete);
-    return render.Font.open(complete);
-}
-
-fn nameOf(font: *c.WMFont) [:0]const u8 {
-    return std.mem.span(@as([*:0]const u8, c.WMGetFontName(font)));
-}
 
 /// Whether it is something that the user does in a window that has to wait for another one.
 fn isBlocked(event: *const c.XEvent) bool {

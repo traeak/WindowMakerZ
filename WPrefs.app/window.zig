@@ -7,7 +7,9 @@ const balloon = @import("balloon.zig");
 const host_zig = @import("host.zig");
 const settings = @import("settings.zig");
 const render = @import("render");
+const Screen = @import("screen.zig").Screen;
 const ui = @import("ui");
+const textfonts = @import("textfonts.zig");
 const toplevel = @import("toplevel.zig");
 const Version = @import("version.zig").Version;
 const c = common.c;
@@ -41,7 +43,7 @@ var entries = [_]Entry{
 /// The one that is visible.
 var current: ?*Entry = null;
 
-var screen: *c.WMScreen = undefined;
+var screen: *const Screen = undefined;
 var window: toplevel.TopLevel = undefined;
 /// Everything in it except for the sections.
 var host: host_zig.Host = undefined;
@@ -57,7 +59,7 @@ const Page = enum { start, section };
 const width = 520;
 const height = 390;
 
-pub fn open(on: *c.WMScreen) error{OutOfMemory}!void {
+pub fn open(on: *const Screen) error{OutOfMemory}!void {
     screen = on;
     loadIcon();
     try createWindow();
@@ -75,10 +77,10 @@ pub fn open(on: *c.WMScreen) error{OutOfMemory}!void {
 fn loadIcon() void {
     const path = c.WMPathForResourceOfType("WPrefs.png", null) orelse return;
     defer c.wfree(path);
-    const image = c.RLoadImage(c.WMScreenRContext(screen), path, 0) orelse
+    const image = c.RLoadImage(screen.context, path, 0) orelse
         return common.warning(@src(), tr("could not load image file %s:%s"), .{ path, c.RMessageForError(c.RErrorCode) });
     defer c.RReleaseImage(image);
-    toplevel.setIcon(c.WMScreenDisplay(screen).?, c.WMScreenRContext(screen), image);
+    toplevel.setIcon(screen.display, screen.context, image);
 }
 
 fn createWindow() error{OutOfMemory}!void {
@@ -111,7 +113,7 @@ fn addWidgets() error{OutOfMemory}!void {
     balloon.setEnabled(wanted);
 
     panel.adding_to = ui.onPage(@backingInt(Page.start));
-    const font = host.openFont("Lucida Sans,URW Gothic L,Times New Roman,serif:bold:pixelsize=26:antialias=true") orelse host.boldFontOfSize(24);
+    const font = textfonts.open("Lucida Sans,URW Gothic L,Times New Roman,serif:bold:pixelsize=26:antialias=true") orelse host.boldFontOfSize(24);
     _ = try addLabel(155, 60, tr("Window Maker Preferences"), font);
     const version = try common.print(tr("Version %s"), .{c.VERSION});
     defer common.gpa.free(version);

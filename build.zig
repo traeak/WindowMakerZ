@@ -263,7 +263,7 @@ pub fn build(b: *Build) void {
     wprefs_m.addImport("render", render_m);
     wprefs_m.addImport("ui", ui_m);
     wprefs_m.addImport("fontsettings", fontsettings_m);
-    pkg(wprefs_m, &.{ "x11", "xext", "xrender", "fontconfig", "pango" });
+    pkg(wprefs_m, &.{ "x11", "xext", "xft", "xrender", "fontconfig", "pango" });
     wprefs_m.linkLibrary(wings);
     wprefs_m.linkLibrary(wutil);
     wprefs_m.linkLibrary(wraster);

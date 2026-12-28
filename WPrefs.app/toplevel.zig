@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const host_zig = @import("host.zig");
 const render = @import("render");
+const Screen = @import("screen.zig").Screen;
 const c = common.c;
 const gpa = common.gpa;
 
@@ -95,7 +96,7 @@ fn setAttributes(display: *c.Display, window: c.Window, style: c_long, level: c_
 
 /// It must not move in memory.
 pub const TopLevel = struct {
-    screen: *c.WMScreen,
+    screen: *const Screen,
     display: *c.Display,
     context: *c.RContext,
     id: c.Window,
@@ -125,7 +126,7 @@ pub const TopLevel = struct {
     };
 
     /// Not visible yet.
-    pub fn create(window: *TopLevel, screen: *c.WMScreen, options: Options) error{OutOfMemory}!void {
+    pub fn create(window: *TopLevel, screen: *const Screen, options: Options) error{OutOfMemory}!void {
         try window.createPlain(screen, options.w, options.h);
         window.on_close = options.on_close;
         const display = window.display;
@@ -143,17 +144,17 @@ pub const TopLevel = struct {
     }
 
     /// For a menu, which Window Maker shows without a title bar.
-    pub fn createMenu(window: *TopLevel, screen: *c.WMScreen, w: i32, h: i32) error{OutOfMemory}!void {
+    pub fn createMenu(window: *TopLevel, screen: *const Screen, w: i32, h: i32) error{OutOfMemory}!void {
         try window.createPlain(screen, w, h);
         setAttributes(window.display, window.id, c.WMBorderlessWindowMask, c.WMSubmenuWindowLevel, null);
     }
 
-    fn createPlain(window: *TopLevel, screen: *c.WMScreen, w: i32, h: i32) error{OutOfMemory}!void {
-        const display = c.WMScreenDisplay(screen).?;
-        const context: *c.RContext = c.WMScreenRContext(screen);
+    fn createPlain(window: *TopLevel, screen: *const Screen, w: i32, h: i32) error{OutOfMemory}!void {
+        const display = screen.display;
+        const context = screen.context;
         var attributes: c.XSetWindowAttributes = undefined;
         // Of the widgets, for where they are not yet after the window has grown
-        attributes.background_pixel = c.WMColorPixel(c.WMGrayColor(screen));
+        attributes.background_pixel = screen.gray;
         attributes.border_pixel = context.black;
         attributes.colormap = context.cmap;
         attributes.event_mask = c.KeyPressMask | c.KeyReleaseMask | c.FocusChangeMask | c.StructureNotifyMask;

@@ -2,8 +2,11 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const defaults = @import("defaults.zig");
 const events = @import("events.zig");
 const host = @import("host.zig");
+const Screen = @import("screen.zig").Screen;
+const textfonts = @import("textfonts.zig");
 const toplevel = @import("toplevel.zig");
 const window = @import("window.zig");
 const c = common.c;
@@ -21,18 +24,25 @@ pub export fn main(count: c_int, arguments: [*c][*c]u8) c_int {
         common.fatal(@src(), tr("could not open display %s"), .{c.XDisplayName(display_name)});
         return 1;
     };
-    const screen = c.WMCreateSimpleApplicationScreen(display) orelse {
+    const screen = start(display) catch {
         common.fatal(@src(), tr("could not initialize application"), .{});
         return 1;
     };
     c.WMPLSetCaseSensitive(c.False);
     toplevel.createLeader(display, argv);
-    window.open(screen) catch common.oom();
+    window.open(&screen) catch common.oom();
 
     while (true) {
         var event = events.next(display);
         host.handleEvent(&event);
     }
+}
+
+fn start(display: *c.Display) error{ Unsupported, FontNotFound }!Screen {
+    const screen: Screen = try .open(display);
+    defaults.read();
+    try textfonts.init(display);
+    return screen;
 }
 
 /// The images, which may also be beside the program or in the directory above it.

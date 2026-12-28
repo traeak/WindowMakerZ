@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const Dialog = @import("dialog.zig").Dialog;
 const render = @import("render");
+const Screen = @import("screen.zig").Screen;
 const toplevel = @import("toplevel.zig");
 const ui = @import("ui");
 const c = common.c;
@@ -14,12 +15,12 @@ const TopLevel = toplevel.TopLevel;
 pub const Answer = enum { default, alternate, other };
 
 /// Returns when the user has seen the message.
-pub fn tell(screen: *c.WMScreen, owner: ?*const TopLevel, title: []const u8, message: []const u8) void {
+pub fn tell(screen: *const Screen, owner: ?*const TopLevel, title: []const u8, message: []const u8) void {
     _ = ask(screen, owner, title, message, .{ common.tr("OK"), null, null });
 }
 
 /// The buttons are in the order of the answers.
-pub fn ask(screen: *c.WMScreen, owner: ?*const TopLevel, title: []const u8, message: []const u8, texts: [3]?[]const u8) Answer {
+pub fn ask(screen: *const Screen, owner: ?*const TopLevel, title: []const u8, message: []const u8, texts: [3]?[]const u8) Answer {
     var alert: Alert = undefined;
     alert.create(screen, owner, title, message, texts) catch common.oom();
     alert.dialog.placeAbove(owner);
@@ -36,7 +37,7 @@ const Alert = struct {
     const w = 400;
     const h = 180;
 
-    fn create(alert: *Alert, screen: *c.WMScreen, owner: ?*const TopLevel, title: []const u8, message: []const u8, texts: [3]?[]const u8) error{OutOfMemory}!void {
+    fn create(alert: *Alert, screen: *const Screen, owner: ?*const TopLevel, title: []const u8, message: []const u8, texts: [3]?[]const u8) error{OutOfMemory}!void {
         alert.* = .{ .dialog = undefined };
         try alert.dialog.create(screen, .{ .name = "alertPanel", .w = w, .h = h, .owner = owner });
         const host = &alert.dialog.host;
@@ -84,7 +85,7 @@ const Alert = struct {
 
 /// A question with a line of text for the answer, which has this one at first. The caller has to free the
 /// result. Null if the user cancels.
-pub fn askText(screen: *c.WMScreen, owner: ?*const TopLevel, title: []const u8, message: []const u8, text: []const u8) error{OutOfMemory}!?[:0]u8 {
+pub fn askText(screen: *const Screen, owner: ?*const TopLevel, title: []const u8, message: []const u8, text: []const u8) error{OutOfMemory}!?[:0]u8 {
     var question: Question = undefined;
     try question.create(screen, owner, title, message);
     defer question.dialog.destroy();
@@ -100,7 +101,7 @@ const Question = struct {
     ok: *ui.Widget,
     accepted: bool = false,
 
-    fn create(question: *Question, screen: *c.WMScreen, owner: ?*const TopLevel, title: []const u8, message: []const u8) error{OutOfMemory}!void {
+    fn create(question: *Question, screen: *const Screen, owner: ?*const TopLevel, title: []const u8, message: []const u8) error{OutOfMemory}!void {
         question.* = .{ .dialog = undefined, .field = undefined, .ok = undefined };
         try question.dialog.create(screen, .{ .name = "inputPanel", .w = 320, .h = 160, .owner = owner });
         const host = &question.dialog.host;

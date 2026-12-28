@@ -6,6 +6,7 @@ const host_zig = @import("host.zig");
 const families_zig = @import("fontfamilies.zig");
 const render = @import("render");
 const settings = @import("settings.zig");
+const textfonts = @import("textfonts.zig");
 const ui = @import("ui");
 const c = common.c;
 const gpa = common.gpa;
@@ -83,14 +84,10 @@ pub const Fonts = struct {
     }
 
     pub fn load(fonts: *Fonts) error{OutOfMemory}!void {
-        const screen = fonts.host.screen;
         for (options, 0..) |option, i| switch (option.kind) {
             .window_manager => if (settings.string(option.setting)) |name| try fonts.setName(i, name),
-            .system, .bold_system => {
-                const font = (if (option.kind == .system) c.WMDefaultSystemFont(screen) else c.WMDefaultBoldSystemFont(screen)).?;
-                defer c.WMReleaseFont(font);
-                try fonts.setName(i, std.mem.span(@as([*:0]const u8, c.WMGetFontName(font))));
-            },
+            .system => try fonts.setName(i, textfonts.systemName(.normal)),
+            .bold_system => try fonts.setName(i, textfonts.systemName(.bold)),
         };
         fonts.family.paint();
         fonts.size.paint();
@@ -240,7 +237,7 @@ pub const Fonts = struct {
 
     fn showSample(fonts: *Fonts) void {
         const name = fonts.names[fonts.option.choice()] orelse return;
-        const font = fonts.host.openFont(name) orelse return;
+        const font = textfonts.open(name) orelse return;
         fonts.sample.setFont(font);
         if (fonts.font) |old| old.close();
         fonts.font = font;

@@ -3,6 +3,7 @@
 const std = @import("std");
 const autostart = @import("autostart.zig");
 const common = @import("common.zig");
+const defaults = @import("defaults.zig");
 const DoubleClickTest = @import("doubleclick.zig").DoubleClickTest;
 const alert = @import("alert.zig");
 const host_zig = @import("host.zig");
@@ -175,7 +176,7 @@ pub const MouseSettings = struct {
 
     fn onDelay(mouse: *MouseSettings, pushed: *Widget) void {
         for (mouse.delay_buttons, 0..) |button, i| if (button == pushed) {
-            c.WINGsConfiguration.doubleClickDelay = @intCast(delayOf(i));
+            defaults.double_click_delay = @intCast(delayOf(i));
             mouse.showDelay(delayOf(i)) catch common.oom();
         };
     }
