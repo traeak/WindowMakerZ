@@ -6,6 +6,8 @@ const common = @import("common.zig");
 const c = common.c;
 const gpa = common.gpa;
 const paint = @import("paint.zig");
+const proplist = @import("base").proplist;
+const PropList = proplist.PropList;
 const Dir = std.Io.Dir;
 
 const io = std.Io.Threaded.global_single_threaded.io();
@@ -24,13 +26,9 @@ pub const History = struct {
         errdefer history.deinit();
         const path = .{ paint.textOf(c.wuserstatepath()), if (name.len > 0) "." else "", name };
         history.path = try std.fmt.allocPrintSentinel(history.arena.allocator(), "{s}/History{s}{s}.json", path, 0);
-        const list = c.WMReadPropListFromFile(history.path) orelse return history;
-        defer c.WMReleasePropList(list);
-        if (c.WMIsPLArray(list) == 0) return history;
-        for (0..@intCast(c.WMGetPropListItemCount(list))) |i| {
-            const item = c.WMGetFromPLArray(list, @intCast(i));
-            if (c.WMIsPLString(item) != 0) try history.add(paint.textOf(c.WMGetFromPLString(item)));
-        }
+        const list = proplist.readFile(history.path) orelse return history;
+        defer list.release();
+        for (list.items() orelse return history) |item| try history.add(item.text() orelse continue);
         return history;
     }
 
@@ -63,14 +61,9 @@ pub const History = struct {
         history.lines = .empty;
         try history.add(line);
         for (old.items) |other| try history.add(other);
-        const list = c.WMCreatePLArray(null);
-        defer c.WMReleasePropList(list);
-        for (history.lines.items) |entry| {
-            const string = c.WMCreatePLString(try history.arena.allocator().dupeSentinel(u8, entry, 0));
-            c.WMAddToPLArray(list, string);
-            c.WMReleasePropList(string);
-        }
-        _ = c.WMWritePropListToFile(list, history.path);
+        const list: *PropList = .createArray(history.lines.items);
+        defer list.release();
+        _ = proplist.saveFile(list, history.path);
     }
 };
 

@@ -3,7 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const classname = @import("classname.zig");
-const plist = @import("plist.zig");
+const PropList = @import("base").proplist.PropList;
 const c = common.c;
 const gpa = common.gpa;
 
@@ -13,18 +13,32 @@ export fn EscapeWM_CLASS(instance: ?[*:0]const u8, class: ?[*:0]const u8) ?[*:0]
     return (classname.join(gpa, sliceOf(instance), sliceOf(class)) catch common.oom()).ptr;
 }
 
-/// The parts are for wfree(). `where` is for the message if there are none.
-export fn ParseWindowName(value: ?*c.WMPropList, instance: *?[*:0]u8, class: *?[*:0]u8, where: [*:0]const u8) void {
-    instance.* = null;
-    class.* = null;
-    const text = sliceOf(plist.textOf(value)) orelse "";
+pub const WindowName = struct {
+    instance: ?[*:0]u8 = null,
+    class: ?[*:0]u8 = null,
+
+    pub fn isEmpty(name: WindowName) bool {
+        return name.instance == null and name.class == null;
+    }
+
+    pub fn free(name: WindowName) void {
+        c.wfree(name.instance);
+        c.wfree(name.class);
+    }
+};
+
+/// `where` is for the message if there is no name.
+pub fn parseWindowName(value: *const PropList, where: [*:0]const u8) WindowName {
+    const text = value.text() orelse "";
     if (text.len == 0) {
         common.warning(@src(), common.tr("bad window name value in %s state info"), .{where});
-        return;
+        return .{};
     }
     const parts = classname.split(gpa, text) catch common.oom();
-    if (parts.instance) |part| instance.* = part.ptr;
-    if (parts.class) |part| class.* = part.ptr;
+    return .{
+        .instance = if (parts.instance) |part| part.ptr else null,
+        .class = if (parts.class) |part| part.ptr else null,
+    };
 }
 
 fn sliceOf(text: ?[*:0]const u8) ?[]const u8 {

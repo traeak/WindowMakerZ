@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const names = @import("names.zig");
 const plist = @import("plist.zig");
 const dock_file = @import("dock.zig");
 const drawers = @import("drawers.zig");
@@ -10,12 +11,14 @@ const slots = @import("dockslots.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
-const get = plist.get;
-const textOf = plist.textOf;
+const getText = plist.getText;
+const newDictionary = plist.newDictionary;
+const putBool = plist.putBool;
+const putText = plist.putText;
 
 const AppIcon = dock_file.AppIcon;
 const Dock = dock_file.Dock;
-const PropList = c.WMPropList;
+const PropList = @import("base").proplist.PropList;
 const Screen = dock_file.Screen;
 const coreOf = dock_file.coreOf;
 const has_drops = dock_file.has_drops;
@@ -27,23 +30,11 @@ const position = dock_file.position;
 const applications = "Applications";
 
 /// What is in the state for "yes".
-fn isYes(text: [*:0]const u8) bool {
-    return std.ascii.eqlIgnoreCase(std.mem.span(text), "YES");
+fn isYes(text: []const u8) bool {
+    return std.ascii.eqlIgnoreCase(text, "YES");
 }
 
 // Saving
-
-fn newDictionary() *PropList {
-    return c.WMCreatePLDictionary(null, null).?;
-}
-
-fn putText(dictionary: *PropList, name: [*:0]const u8, text: [*c]const u8) void {
-    plist.put(dictionary, name, c.WMCreatePLString(text));
-}
-
-fn putBool(dictionary: *PropList, name: [*:0]const u8, yes: bool) void {
-    putText(dictionary, name, if (yes) "Yes" else "No");
-}
 
 fn putPosition(dictionary: *PropList, x: c_int, y: c_int) void {
     var buffer: [32]u8 = undefined;
@@ -51,8 +42,8 @@ fn putPosition(dictionary: *PropList, x: c_int, y: c_int) void {
 }
 
 fn putCommands(dictionary: *PropList, icon: *const AppIcon) void {
-    if (has_drops and icon.dnd_command != null) putText(dictionary, "DropCommand", icon.dnd_command);
-    if (icon.paste_command != null) putText(dictionary, "PasteCommand", icon.paste_command);
+    if (has_drops) putText(dictionary, "DropCommand", icon.dnd_command);
+    putText(dictionary, "PasteCommand", icon.paste_command);
 }
 
 fn describeIcon(icon: *AppIcon) *PropList {
@@ -75,20 +66,16 @@ fn describeIcon(icon: *AppIcon) *PropList {
 }
 
 fn describe(dock: *Dock) *PropList {
-    const list = c.WMCreatePLArray(null);
+    const list = plist.newArray();
     const icons = if (dock.type == c.WM_DOCK) iconsOf(dock) else dock_file.programsOf(dock);
-    for (icons) |maybe| if (maybe) |icon| if (!icon.attracted) {
-        const state = describeIcon(icon);
-        c.WMAddToPLArray(list, state);
-        c.WMReleasePropList(state);
-    };
+    for (icons) |maybe| if (maybe) |icon| if (!icon.attracted) list.add(describeIcon(icon));
 
     const state = newDictionary();
     plist.put(state, applications, list);
     if (dock.type == c.WM_DOCK) {
         // Each height of the screen has its own
         var buffer: [64]u8 = undefined;
-        plist.put(state, nameForHeight(&buffer, dock.screen_ptr), c.WMRetainPropList(list));
+        plist.put(state, nameForHeight(&buffer, dock.screen_ptr), list.retain());
         putPosition(state, dock.x_pos, dock.y_pos);
     } else {
         putBool(state, "Collapsed", dock.collapsed);
@@ -107,31 +94,27 @@ fn nameForHeight(buffer: []u8, screen: *const Screen) [:0]u8 {
 }
 
 /// Keeps the icons for other heights of the screen.
-export fn wDockSaveState(screen: *Screen, maybe_old: ?*PropList) void {
+pub fn saveDock(screen: *Screen, old: *const PropList) void {
     const state = describe(screen.dock);
-    if (maybe_old) |old| if (@as(?*PropList, c.WMGetPLDictionaryKeys(old))) |keys| {
-        defer c.WMReleasePropList(keys);
-        for (0..@intCast(c.WMGetPropListItemCount(keys))) |i| {
-            const key = c.WMGetFromPLArray(keys, @intCast(i));
-            const name = std.mem.span(textOf(key) orelse continue);
-            if (!std.ascii.startsWithIgnoreCase(name, applications) or c.WMGetFromPLDictionary(state, key) != null) continue;
-            c.WMPutInPLDictionary(state, key, c.WMGetFromPLDictionary(old, key));
-        }
+    if (old.value == .dictionary) for (old.value.dictionary.keys(), old.value.dictionary.values()) |key, value| {
+        const name = key.text() orelse continue;
+        if (!std.ascii.startsWithIgnoreCase(name, applications) or state.get(name) != null) continue;
+        state.set(name, value);
     };
-    plist.put(screen.session_state.?, "Dock", state);
+    plist.put(plist.sessionOf(screen).?, "Dock", state);
 }
 
 /// The main icon.
 export fn wClipSaveState(screen: *Screen) void {
-    plist.put(screen.session_state.?, "Clip", describeIcon(screen.clip_icon));
+    plist.put(plist.sessionOf(screen).?, "Clip", describeIcon(screen.clip_icon));
 }
 
-export fn wClipSaveWorkspaceState(screen: *Screen, workspace: c_int) *PropList {
-    return describe(screen.workspaces[@intCast(workspace)].*.clip);
+pub fn describeClip(workspace: *const c.WWorkspace) *PropList {
+    return describe(workspace.clip);
 }
 
 export fn wDrawersSaveState(screen: *Screen) void {
-    const list = c.WMCreatePLArray(null);
+    const list = plist.newArray();
     var all: drawers.Iterator = .all(screen);
     while (all.next()) |drawer| {
         const main = mainIcon(drawer);
@@ -140,10 +123,9 @@ export fn wDrawersSaveState(screen: *Screen) void {
         putPosition(state, main.x_pos, main.y_pos);
         putCommands(state, main);
         plist.put(state, "Dock", describe(drawer));
-        c.WMAddToPLArray(list, state);
-        c.WMReleasePropList(state);
+        list.add(state);
     }
-    plist.put(screen.session_state.?, "Drawers", list);
+    plist.put(plist.sessionOf(screen).?, "Drawers", list);
 }
 
 // Restoring
@@ -156,45 +138,37 @@ fn complainAboutIcon(name: [*:0]const u8) void {
     common.warning(@src(), tr("bad value in docked icon state info %s"), .{name});
 }
 
-fn getText(dictionary: *PropList, name: [*:0]const u8) ?[*:0]const u8 {
-    return textOf(get(dictionary, name));
-}
-
 /// Keeps what is there if it is missing.
-fn restoreCommands(icon: *AppIcon, state: *PropList) void {
+fn restoreCommands(icon: *AppIcon, state: *const PropList) void {
     if (has_drops) if (getText(state, "DropCommand")) |command| {
         icon.dnd_command = c.wstrdup(command);
     };
     if (getText(state, "PasteCommand")) |command| icon.paste_command = c.wstrdup(command);
 }
 
-fn iconFlag(state: *PropList, name: [*:0]const u8) bool {
-    const value = get(state, name) orelse return false;
-    if (textOf(value)) |text| return isYes(text);
+fn iconFlag(state: *const PropList, name: [:0]const u8) bool {
+    const value = state.get(name) orelse return false;
+    if (value.text()) |text| return isYes(text);
     complainAboutIcon(name);
     return false;
 }
 
-fn dockFlag(state: *PropList, name: [*:0]const u8) bool {
-    const value = get(state, name) orelse return false;
-    if (textOf(value)) |text| return isYes(text);
+fn dockFlag(state: *const PropList, name: [:0]const u8) bool {
+    const value = state.get(name) orelse return false;
+    if (value.text()) |text| return isYes(text);
     complain(name);
     return false;
 }
 
 /// It has the row `index` if its place is unknown.
-fn restoreIcon(screen: *Screen, maybe: ?*PropList, kind: c_int, index: c_int) ?*AppIcon {
-    const state = maybe orelse return null;
+fn restoreIcon(screen: *Screen, state: *const PropList, kind: c_int, index: c_int) ?*AppIcon {
     const command = getText(state, "Command") orelse return null;
-    var class: [*c]u8 = null;
-    var instance: [*c]u8 = null;
-    c.ParseWindowName(get(state, "Name") orelse return null, &instance, &class, "dock");
-    defer c.wfree(class);
-    defer c.wfree(instance);
-    if (instance == null and class == null) return null;
-    if (std.mem.orderZ(u8, command, "-") == .eq) return null;
+    const name = names.parseWindowName(state.get("Name") orelse return null, "dock");
+    defer name.free();
+    if (name.isEmpty()) return null;
+    if (std.mem.eql(u8, command, "-")) return null;
 
-    const icon: *AppIcon = c.wAppIconCreateForDock(screen, command, instance, class, c.TILE_NORMAL);
+    const icon: *AppIcon = c.wAppIconCreateForDock(screen, command, name.instance, name.class, c.TILE_NORMAL);
     mouse.listen(icon);
     restoreCommands(icon, state);
     icon.auto_launch = iconFlag(state, "AutoLaunch");
@@ -202,7 +176,7 @@ fn restoreIcon(screen: *Screen, maybe: ?*PropList, kind: c_int, index: c_int) ?*
     icon.forced_dock = iconFlag(state, "Forced");
     icon.buggy_app = iconFlag(state, "BuggyApplication");
     if (getText(state, "Position")) |text| {
-        if (c.sscanf(text, "%hi,%hi", &icon.xindex, &icon.yindex) != 2) complainAboutIcon("Position");
+        if (c.sscanf(text.ptr, "%hi,%hi", &icon.xindex, &icon.yindex) != 2) complainAboutIcon("Position");
         if (kind == c.WM_DOCK) icon.xindex = 0;
     } else {
         icon.yindex = @truncate(index);
@@ -228,12 +202,12 @@ fn show(dock: *Dock, icon: *AppIcon) void {
 }
 
 /// The main icon, which is the same for all clips.
-export fn wClipRestoreState(screen: *Screen, maybe: ?*PropList) *AppIcon {
+pub fn restoreClipIcon(screen: *Screen, maybe: ?*const PropList) *AppIcon {
     const icon = dock_file.createMainIcon(screen, c.WM_CLIP, null);
     const state = maybe orelse return icon;
-    if (get(state, "Position")) |value| {
-        if (textOf(value)) |text| {
-            if (c.sscanf(text, "%i,%i", &icon.x_pos, &icon.y_pos) != 2) complain("Position");
+    if (state.get("Position")) |value| {
+        if (value.text()) |text| {
+            if (c.sscanf(text.ptr, "%i,%i", &icon.x_pos, &icon.y_pos) != 2) complain("Position");
             keepOnScreen(screen, &icon.x_pos, &icon.y_pos);
         } else complain("Position");
     }
@@ -246,12 +220,12 @@ fn keepOnScreen(screen: *Screen, x: *c_int, y: *c_int) void {
 }
 
 /// For the dock and for a clip.
-export fn wDockRestoreState(screen: *Screen, maybe: ?*PropList, kind: c_int) *Dock {
+pub fn restoreDock(screen: *Screen, maybe: ?*const PropList, kind: c_int) *Dock {
     const dock = dock_file.wDockCreate(screen, kind, null);
     const state = maybe orelse return dock;
-    if (get(state, "Position")) |value| {
-        if (textOf(value)) |text| {
-            if (c.sscanf(text, "%i,%i", &dock.x_pos, &dock.y_pos) != 2) complain("Position");
+    if (state.get("Position")) |value| {
+        if (value.text()) |text| {
+            if (c.sscanf(text.ptr, "%i,%i", &dock.x_pos, &dock.y_pos) != 2) complain("Position");
             var x = dock.x_pos;
             keepOnScreen(screen, &x, &dock.y_pos);
             if (kind == c.WM_CLIP) {
@@ -279,25 +253,23 @@ fn goToSide(dock: *Dock) void {
     dock.x_pos = if (dock.on_right_side) right else left;
 }
 
-fn restorePrograms(dock: *Dock, state: *PropList) void {
+fn restorePrograms(dock: *Dock, state: *const PropList) void {
     const screen: *Screen = dock.screen_ptr;
     var buffer: [64]u8 = undefined;
-    const list = get(state, nameForHeight(&buffer, screen)) orelse get(state, applications) orelse return;
-    if (c.WMIsPLArray(list) == 0) return;
-    const count = c.WMGetPropListItemCount(list);
-    if (count == 0) return;
+    const list = state.get(nameForHeight(&buffer, screen)) orelse state.get(applications) orelse return;
+    const states = list.items() orelse return;
+    if (states.len == 0) return;
 
     // The first one of the dock is its main icon, which can also be a program
     const default = mainIcon(dock);
     const is_dock = dock.type == c.WM_DOCK;
     if (is_dock) dock.icon_count = 0;
-    var i: c_int = 0;
-    while (i < count) : (i += 1) {
+    for (states) |its_state| {
         if (dock.icon_count >= dock.max_icons) {
             common.warning(@src(), tr("there are too many icons stored in dock. Ignoring what doesn't fit"), .{});
             break;
         }
-        const icon = restoreIcon(screen, c.WMGetFromPLArray(list, i), dock.type, dock.icon_count);
+        const icon = restoreIcon(screen, its_state, dock.type, dock.icon_count);
         dock.icon_array[@intCast(dock.icon_count)] = icon;
         if (icon) |known| show(dock, known) else if (is_dock and dock.icon_count == 0) dock.icon_count = 1;
     }
@@ -316,24 +288,20 @@ fn restorePrograms(dock: *Dock, state: *PropList) void {
 }
 
 export fn wDrawersRestoreState(screen: *Screen) void {
-    const session: *PropList = screen.session_state orelse return;
-    const list = get(session, "Drawers") orelse return;
-    var i: c_int = 0;
-    while (i < c.WMGetPropListItemCount(list)) : (i += 1) {
-        const state: *PropList = c.WMGetFromPLArray(list, i) orelse continue;
-        if (c.WMIsPLDictionary(state) != 0) restoreDrawer(screen, state);
-    }
+    const session = plist.sessionOf(screen) orelse return;
+    const list = session.get("Drawers") orelse return;
+    for (list.items() orelse return) |state| if (state.value == .dictionary) restoreDrawer(screen, state);
 }
 
-fn restoreDrawer(screen: *Screen, state: *PropList) void {
+fn restoreDrawer(screen: *Screen, state: *const PropList) void {
     const dock: *const Dock = screen.dock;
-    const drawer = dock_file.wDockCreate(screen, c.WM_DRAWER, getText(state, "Name"));
+    const drawer = dock_file.wDockCreate(screen, c.WM_DRAWER, if (getText(state, "Name")) |name| name.ptr else null);
     const main = mainIcon(drawer);
     restoreCommands(main, state);
     if (getText(state, "Position")) |text| {
         var x: c_int = 0;
         var y: c_int = 0;
-        if (c.sscanf(text, "%i,%i", &x, &y) != 2) complain("Position");
+        if (c.sscanf(text.ptr, "%i,%i", &x, &y) != 2) complain("Position");
         // The screen may have been bigger before
         const row = @min(@divTrunc(y -% dock.y_pos, iconSize()), dock.max_icons - 1);
         dock_file.move(drawer, dock.x_pos, position(dock.y_pos, row));
@@ -344,22 +312,20 @@ fn restoreDrawer(screen: *Screen, state: *PropList) void {
     dock_file.useLevel(drawer, main);
     c.wRaiseFrame(coreOf(main));
 
-    const its_dock = get(state, "Dock") orelse return;
+    const its_dock = state.get("Dock") orelse return;
     drawer.auto_collapse = drawerFlag(its_dock, "AutoCollapse");
     drawer.collapsed = drawer.auto_collapse or drawerFlag(its_dock, "Collapsed");
     drawer.auto_raise_lower = dock.auto_raise_lower;
     drawer.attract_icons = drawerFlag(its_dock, "AutoAttractIcons");
     if (drawer.attract_icons) screen.attracting_drawer = drawer;
 
-    const list = get(its_dock, applications) orelse return;
-    if (c.WMIsPLArray(list) == 0) return;
-    var i: c_int = 0;
-    while (i < c.WMGetPropListItemCount(list)) : (i += 1) {
+    const list = its_dock.get(applications) orelse return;
+    for (list.items() orelse return) |its_state| {
         if (drawer.icon_count >= drawer.max_icons) {
             common.warning(@src(), tr("there are too many icons stored in drawer. Ignoring what doesn't fit"), .{});
             break;
         }
-        const icon = restoreIcon(screen, c.WMGetFromPLArray(list, i), c.WM_DRAWER, drawer.icon_count) orelse continue;
+        const icon = restoreIcon(screen, its_state, c.WM_DRAWER, drawer.icon_count) orelse continue;
         drawer.icon_array[@intCast(drawer.icon_count)] = icon;
         // The dock may be on the other side now
         drawers.useSide(drawer, icon);
@@ -368,6 +334,6 @@ fn restoreDrawer(screen: *Screen, state: *PropList) void {
     drawers.number(drawer);
 }
 
-fn drawerFlag(state: *PropList, name: [*:0]const u8) bool {
+fn drawerFlag(state: *const PropList, name: [:0]const u8) bool {
     return isYes(getText(state, name) orelse return false);
 }

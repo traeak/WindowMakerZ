@@ -7,10 +7,14 @@ const common = @import("common.zig");
 const leaders = @import("leaders.zig");
 const Levels = @import("levels.zig").Levels;
 const defaults = @import("defaults.zig");
+const dockstate = @import("dockstate.zig");
 const ewmh = @import("ewmh.zig");
 const reserved = @import("reserved.zig");
 const freespace = @import("freespace.zig");
 const plist = @import("plist.zig");
+const proplist = @import("base").proplist;
+const PropList = proplist.PropList;
+const saveWorkspaces = @import("workspace.zig").saveState;
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -266,10 +270,10 @@ pub fn restoreState(screen: *c.WScreen) void {
     c.wMenuUnmap(screen.root_menu);
 
     const state = readState(screen);
-    screen.session_state = state;
+    screen.session_state = plist.forC(state);
     const flags = &c.wPreferences.flags;
-    if (!flags.nodock) screen.dock = c.wDockRestoreState(screen, plist.get(state, "Dock"), c.WM_DOCK);
-    if (!flags.noclip) screen.clip_icon = c.wClipRestoreState(screen, plist.get(state, "Clip"));
+    if (!flags.nodock) screen.dock = dockstate.restoreDock(screen, state.get("Dock"), c.WM_DOCK);
+    if (!flags.noclip) screen.clip_icon = dockstate.restoreClipIcon(screen, state.get("Clip"));
     if (!flags.nodrawer) {
         if (!screen.dock.*.on_right_side) {
             // Without a dock, when the settings were read, it was made for the right side
@@ -282,18 +286,18 @@ pub fn restoreState(screen: *c.WScreen) void {
     wScreenUpdateUsableArea(screen);
 }
 
-fn readState(screen: *const c.WScreen) *c.WMPropList {
+fn readState(screen: *const c.WScreen) *PropList {
     if (readFile(statePath(screen))) |state| return state;
     // There may have been only one screen before
     if (c.w_global.screen_count > 1) {
         if (readFile(c.wdefaultspathfordomain("WMState"))) |state| return state;
     }
-    return c.WMCreatePLDictionary(null, null).?;
+    return plist.newDictionary();
 }
 
-fn readFile(path: [*c]u8) ?*c.WMPropList {
+fn readFile(path: [*c]u8) ?*PropList {
     defer c.wfree(path);
-    return c.WMReadPropListFromFile(path);
+    return proplist.readFile(std.mem.span(path));
 }
 
 /// Free it.
@@ -306,7 +310,7 @@ fn statePath(screen: *const c.WScreen) [*c]u8 {
 
 export fn wScreenSaveState(screen: *c.WScreen) void {
     // A dialog about the menu can be open before the state is read. The file is still right
-    const old = screen.session_state orelse return;
+    const old = plist.sessionOf(screen) orelse return;
 
     var next: ?*c.WWindow = screen.focused_window;
     while (next) |window| : (next = window.prev) c.wWindowSaveState(window);
@@ -314,17 +318,17 @@ export fn wScreenSaveState(screen: *c.WScreen) void {
     const flags = &c.wPreferences.flags;
     if (flags.noupdates) return;
 
-    const new = c.WMCreatePLDictionary(null, null).?;
-    screen.session_state = new;
+    const new = plist.newDictionary();
+    screen.session_state = plist.forC(new);
     {
         // The names of programs may differ only in case
-        c.WMPLSetCaseSensitive(c.True);
-        defer c.WMPLSetCaseSensitive(c.False);
+        proplist.case_sensitive = true;
+        defer proplist.case_sensitive = false;
 
         // What is turned off now comes back when it is turned on
-        if (flags.nodock) keep(new, old, "Dock") else c.wDockSaveState(screen, old);
+        if (flags.nodock) keep(new, old, "Dock") else dockstate.saveDock(screen, old);
         if (flags.noclip) keep(new, old, "Clip") else c.wClipSaveState(screen);
-        c.wWorkspaceSaveState(screen, old);
+        saveWorkspaces(screen, old);
         if (flags.nodrawer) keep(new, old, "Drawers") else c.wDrawersSaveState(screen);
         if (c.wPreferences.save_session_on_exit != 0) {
             c.wSessionSaveState(screen);
@@ -337,11 +341,10 @@ export fn wScreenSaveState(screen: *c.WScreen) void {
 
     const path = statePath(screen);
     defer c.wfree(path);
-    if (c.WMWritePropListToFile(new, path) == 0) common.err(@src(), tr("could not save session state in %s"), .{path});
-    c.WMReleasePropList(old);
+    if (!proplist.saveFile(new, path)) common.err(@src(), tr("could not save session state in %s"), .{path});
+    old.release();
 }
 
-fn keep(new: *c.WMPropList, old: *c.WMPropList, name: [*:0]const u8) void {
-    const value = plist.get(old, name) orelse return;
-    plist.put(new, name, c.WMRetainPropList(value));
+fn keep(new: *PropList, old: *const PropList, name: [:0]const u8) void {
+    new.set(name, old.get(name) orelse return);
 }

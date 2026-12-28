@@ -6,6 +6,8 @@ const common = @import("common.zig");
 const notifications = @import("notifications.zig");
 const pagerinfo = @import("pagerinfo.zig");
 const plist = @import("plist.zig");
+const dockstate = @import("dockstate.zig");
+const PropList = @import("base").proplist.PropList;
 const shortcuts = @import("shortcuts.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -411,52 +413,49 @@ const name_key = "Name";
 const clip_key = "Clip";
 
 /// Without the clip its old state is kept.
-export fn wWorkspaceSaveState(screen: *c.WScreen, old_state: *c.WMPropList) void {
-    const old_list = plist.get(old_state, list_key);
-    const list = c.WMCreatePLArray(null);
+pub fn saveState(screen: *c.WScreen, old_state: *const PropList) void {
+    const old_list = old_state.get(list_key);
+    const old: []const *PropList = if (old_list) |old_workspaces| old_workspaces.items() orelse &.{} else &.{};
+    const list = plist.newArray();
     for (all(screen), 0..) |workspace, i| {
-        const state = c.WMCreatePLDictionary(null, null).?;
-        plist.put(state, name_key, c.WMCreatePLString(workspace.*.name));
+        const state = plist.newDictionary();
+        plist.putText(state, name_key, workspace.*.name);
         if (hasClips()) {
-            plist.put(state, clip_key, c.wClipSaveWorkspaceState(screen, @intCast(i)));
-        } else if (old_list) |old| {
-            if (c.WMGetFromPLArray(old, @intCast(i))) |old_workspace| {
-                if (plist.get(old_workspace, clip_key)) |clip| plist.put(state, clip_key, c.WMRetainPropList(clip));
-            }
+            plist.put(state, clip_key, dockstate.describeClip(workspace));
+        } else if (i < old.len) {
+            if (old[i].get(clip_key)) |clip| state.set(clip_key, clip);
         }
-        c.WMAddToPLArray(list, state);
-        c.WMReleasePropList(state);
+        list.add(state);
     }
-    plist.put(screen.session_state.?, list_key, list);
+    plist.put(plist.sessionOf(screen).?, list_key, list);
 }
 
 export fn wWorkspaceRestoreState(screen: *c.WScreen) void {
-    const list = plist.get(screen.session_state orelse return, list_key);
-    if (c.WMIsPLArray(list) == 0) return;
-    for (0..@intCast(@min(c.WMGetPropListItemCount(list), c.MAX_WORKSPACES))) |i| {
+    const list = (plist.sessionOf(screen) orelse return).get(list_key) orelse return;
+    const states = list.items() orelse return;
+    for (states[0..@min(states.len, c.MAX_WORKSPACES)], 0..) |state, i| {
         if (i >= screen.workspace_count) _ = wWorkspaceNew(screen);
         const workspace: *c.WWorkspace = screen.workspaces[i];
-        const state = c.WMGetFromPLArray(list, @intCast(i)).?;
         // Old versions wrote only the name
-        const name = plist.textOf(if (c.WMIsPLDictionary(state) != 0) plist.get(state, name_key) else state);
+        const name = state.text() orelse plist.getText(state, name_key);
         if (name) |text| replaceText(&workspace.name, text);
         if (@as(?*c.WMenu, screen.workspace_menu)) |menu| {
             replaceText(&entryFor(menu, i).text, workspace.name);
             menu.flags.realized = false;
         }
-        if (hasClips()) restoreClip(screen, i, plist.get(state, clip_key));
+        if (hasClips()) restoreClip(screen, i, state.get(clip_key));
         notifications.workspace_renamed.tell(.{ .screen = screen, .workspace = @intCast(i) });
     }
 }
 
-fn restoreClip(screen: *c.WScreen, number: usize, state: ?*c.WMPropList) void {
+fn restoreClip(screen: *c.WScreen, number: usize, state: ?*const PropList) void {
     const workspace: *c.WWorkspace = screen.workspaces[number];
     if (workspace.clip) |old| c.wDockDestroy(old);
-    const clip: *c.WDock = c.wDockRestoreState(screen, state, c.WM_CLIP);
+    const clip: *c.WDock = dockstate.restoreDock(screen, state, c.WM_CLIP);
     workspace.clip = clip;
     if (number > 0) c.wDockHideIcons(clip);
 
-    // wDockRestoreState() only marks the icons that are on all workspaces, because the clip
+    // restoreDock() only marks the icons that are on all workspaces, because the clip
     // was not in its place yet. The first workspace has them until another one is shown
     const first: *c.WDock = screen.workspaces[0].*.clip;
     var moved: c_int = 0;

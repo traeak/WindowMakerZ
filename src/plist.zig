@@ -1,4 +1,4 @@
-//! Shorter ways to use the property lists of WUtil, for what does not use those of lib/base directly.
+//! Shorter ways to use the property lists of lib/base.
 
 const std = @import("std");
 const common = @import("common.zig");
@@ -7,7 +7,8 @@ const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
 const c = common.c;
 
-/// It is the same in both, only the type is another one.
+// Some C structures have property lists. These are the same with another type.
+
 pub fn of(list: ?*c.WMPropList) ?*PropList {
     return @ptrCast(@alignCast(list));
 }
@@ -16,23 +17,36 @@ pub fn forC(list: ?*PropList) ?*c.WMPropList {
     return @ptrCast(list);
 }
 
-pub fn get(dictionary: *c.WMPropList, name: [*:0]const u8) ?*c.WMPropList {
-    const key = c.WMCreatePLString(name);
-    defer c.WMReleasePropList(key);
-    return c.WMGetFromPLDictionary(dictionary, key);
+/// What the last session has left. Null before it is read.
+pub fn sessionOf(screen: *const c.WScreen) ?*PropList {
+    return of(screen.session_state);
 }
 
-pub fn textOf(value: ?*c.WMPropList) ?[*:0]const u8 {
-    if (c.WMIsPLString(value) == 0) return null;
-    return c.WMGetFromPLString(value);
+pub fn newDictionary() *PropList {
+    return .create(.{ .dictionary = .empty });
 }
 
-/// The dictionary keeps `value`, the caller has to release it no more.
-pub fn put(dictionary: *c.WMPropList, name: [*:0]const u8, value: ?*c.WMPropList) void {
-    const key = c.WMCreatePLString(name);
-    c.WMPutInPLDictionary(dictionary, key, value);
-    c.WMReleasePropList(key);
-    c.WMReleasePropList(value);
+pub fn newArray() *PropList {
+    return .create(.{ .array = .empty });
+}
+
+/// The dictionary takes over the reference of the caller.
+pub fn put(dictionary: *PropList, name: []const u8, value: *PropList) void {
+    defer value.release();
+    dictionary.set(name, value);
+}
+
+/// Not if there is no text.
+pub fn putText(dictionary: *PropList, name: []const u8, maybe: ?[*:0]const u8) void {
+    put(dictionary, name, .createString(std.mem.span(maybe orelse return)));
+}
+
+pub fn putBool(dictionary: *PropList, name: []const u8, yes: bool) void {
+    putText(dictionary, name, if (yes) "Yes" else "No");
+}
+
+pub fn getText(dictionary: *const PropList, name: [:0]const u8) ?[:0]const u8 {
+    return (dictionary.get(name) orelse return null).text();
 }
 
 /// Everything that is no is also false, and nothing. Warns if it is no yes, either.

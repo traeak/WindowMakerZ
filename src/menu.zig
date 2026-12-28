@@ -14,6 +14,7 @@ const cast = common.cast;
 const gpa = common.gpa;
 const tr = common.tr;
 const plist = @import("plist.zig");
+const PropList = @import("base").proplist.PropList;
 
 /// How close to the edge of the screen a menu begins to scroll.
 const scroll_border = 5;
@@ -1241,42 +1242,34 @@ fn closeClicked(_: [*c]c.WCoreWindow, data: ?*anyopaque, _: [*c]c.WEvent) callco
 //     "Menus": {"\\Applications\\Editors": ["100,200", "lowered"]}
 
 export fn wMenuSaveState(screen: *c.WScreen) void {
-    const menus = c.WMCreatePLDictionary(@as(?*c.WMPropList, null), @as(?*c.WMPropList, null)).?;
+    const menus = plist.newDictionary();
+    defer menus.release();
     saveIfTornOff(menus, screen.switch_menu, "SwitchMenu");
     if (@as(?*c.WMenu, screen.root_menu)) |menu| saveWithSubmenus(menus, screen, menu);
     saveIfTornOff(menus, screen.workspace_menu, "WorkspaceMenu");
-    if (c.WMGetPropListItemCount(menus) > 0) {
-        plist.put(screen.session_state.?, "Menus", menus);
-    } else c.WMReleasePropList(menus);
+    if (menus.value.dictionary.count() > 0) plist.sessionOf(screen).?.set("Menus", menus);
 }
 
-fn saveIfTornOff(menus: *c.WMPropList, maybe: ?*c.WMenu, name: [*:0]const u8) void {
+fn saveIfTornOff(menus: *PropList, maybe: ?*c.WMenu, name: []const u8) void {
     const menu = maybe orelse return;
     if (menu.flags.buttoned) save(menus, menu, name);
 }
 
-fn save(menus: *c.WMPropList, menu: *const c.WMenu, name: [*:0]const u8) void {
-    const info = c.WMCreatePLArray(@as(?*c.WMPropList, null)).?;
+fn save(menus: *PropList, menu: *const c.WMenu, name: []const u8) void {
+    const info = plist.newArray();
     var buffer: [32]u8 = undefined;
-    append(info, std.fmt.bufPrintSentinel(&buffer, "{d},{d}", .{ menu.frame_x, menu.frame_y }, 0) catch unreachable);
-    if (menu.flags.lowered) append(info, "lowered");
+    info.add(.createString(std.fmt.bufPrint(&buffer, "{d},{d}", .{ menu.frame_x, menu.frame_y }) catch unreachable));
+    if (menu.flags.lowered) info.add(.createString("lowered"));
     plist.put(menus, name, info);
 }
 
-fn append(array: *c.WMPropList, text: [*:0]const u8) void {
-    const item = c.WMCreatePLString(text);
-    c.WMAddToPLArray(array, item);
-    c.WMReleasePropList(item);
-}
-
-fn saveWithSubmenus(menus: *c.WMPropList, screen: *c.WScreen, either: *c.WMenu) void {
+fn saveWithSubmenus(menus: *PropList, screen: *c.WScreen, either: *c.WMenu) void {
     const menu = originalOf(either);
     if (menu.flags.buttoned and menu != @as(?*c.WMenu, screen.switch_menu)) {
         var path: std.ArrayList(u8) = .empty;
         defer path.deinit(gpa);
         if (!writePath(&path, menu) or path.items.len > longest_path) return;
-        path.append(gpa, 0) catch common.oom();
-        save(menus, menu, @ptrCast(path.items.ptr));
+        save(menus, menu, path.items);
     }
     for (submenusOf(menu)) |submenu| saveWithSubmenus(menus, screen, submenu orelse continue);
 }
@@ -1295,8 +1288,8 @@ fn titleOf(menu: *const c.WMenu) []const u8 {
 }
 
 export fn wMenuRestoreState(screen: *c.WScreen) void {
-    const menus = plist.get(screen.session_state orelse return, "Menus") orelse return;
-    if (plist.get(menus, "SwitchMenu")) |info| if (Place.parse(info)) |place| {
+    const menus = (plist.sessionOf(screen) orelse return).get("Menus") orelse return;
+    if (menus.get("SwitchMenu")) |info| if (Place.parse(info)) |place| {
         c.OpenSwitchMenu(screen, place.x, place.y, c.False);
         if (@as(?*c.WMenu, screen.switch_menu)) |menu| place.restore(menu, widthOf(menu), heightOf(menu));
     };
@@ -1307,11 +1300,11 @@ export fn wMenuRestoreState(screen: *c.WScreen) void {
     restoreWithSubmenus(menus, screen.root_menu, "");
 }
 
-fn restoreWithSubmenus(menus: *c.WMPropList, menu: *c.WMenu, parents: []const u8) void {
+fn restoreWithSubmenus(menus: *const PropList, menu: *c.WMenu, parents: []const u8) void {
     const path = std.fmt.allocPrintSentinel(gpa, "{s}\\{s}", .{ parents, titleOf(menu) }, 0) catch common.oom();
     defer gpa.free(path);
     if (path.len > longest_path + 1) return;
-    if (plist.get(menus, path)) |info| if (Place.parse(info)) |place| if (!menu.flags.mapped) {
+    if (menus.get(path)) |info| if (Place.parse(info)) |place| if (!menu.flags.mapped) {
         const width = widthOf(menu);
         const height = heightOf(menu);
         wMenuMapAt(menu, place.x, place.y, c.False);
@@ -1327,14 +1320,11 @@ const Place = struct {
     lowered: bool,
 
     /// Null after a warning if it is wrong.
-    fn parse(info: *c.WMPropList) ?Place {
-        const has_flags = c.WMIsPLArray(info) != 0;
+    fn parse(info: *const PropList) ?Place {
         var place: Place = .{ .x = undefined, .y = undefined, .lowered = false };
-        if (has_flags) if (plist.textOf(c.WMGetFromPLArray(info, 1))) |flag| {
-            place.lowered = std.mem.orderZ(u8, flag, "lowered") == .eq;
-        };
-        const wrong = if (plist.textOf(if (has_flags) c.WMGetFromPLArray(info, 0) else info)) |text| wrong: {
-            if (c.sscanf(text, "%i,%i", &place.x, &place.y) == 2) return place;
+        if (info.textAt(1)) |flag| place.lowered = std.mem.eql(u8, flag, "lowered");
+        const wrong = if (info.text() orelse info.textAt(0)) |text| wrong: {
+            if (c.sscanf(text.ptr, "%i,%i", &place.x, &place.y) == 2) return place;
             break :wrong @as([*:0]const u8, "Position");
         } else "(position, flags...)";
         common.warning(@src(), tr("bad value in menus state info: %s"), .{wrong});

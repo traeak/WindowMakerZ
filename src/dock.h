@@ -60,7 +60,6 @@ typedef struct WDock {
 } WDock;
 
 WDock *wDockCreate(WScreen *scr, int type, const char *name);
-WDock *wDockRestoreState(WScreen *scr, WMPropList *dock_state, int type);
 
 void wDockDestroy(WDock *dock);
 void wDockHideIcons(WDock *dock);
@@ -68,7 +67,6 @@ void wDockShowIcons(WDock *dock);
 void wDockLower(WDock *dock);
 void wDockRaise(WDock *dock);
 void wDockRaiseLower(WDock *dock);
-void wDockSaveState(WScreen *scr, WMPropList *old_state);
 
 Bool wDockAttachIcon(WDock *dock, WAppIcon *icon, int x, int y);
 Bool wDockSnapIcon(WDock *dock, WAppIcon *icon, int req_x, int req_y,
@@ -95,8 +93,6 @@ void wDockReceiveDNDDrop(WScreen *scr, Window window);
 #endif
 
 void wClipSaveState(WScreen *scr);
-WMPropList *wClipSaveWorkspaceState(WScreen *scr, int workspace);
-WAppIcon *wClipRestoreState(WScreen *scr, WMPropList *clip_state);
 
 void wDrawersSaveState(WScreen *scr);
 void wDrawersRestoreState(WScreen *scr);

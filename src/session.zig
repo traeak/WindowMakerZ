@@ -3,59 +3,44 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const names = @import("names.zig");
 const windowlist = @import("windowlist.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
 const plist = @import("plist.zig");
-const get = plist.get;
-const put = plist.put;
-const textOf = plist.textOf;
+const proplist = @import("base").proplist;
+const PropList = proplist.PropList;
+const getText = plist.getText;
+const putBool = plist.putBool;
+const putText = plist.putText;
 
 const applications = "Applications";
 const workspace_key = "Workspace";
 
 // Property lists
 
-fn getText(dictionary: *c.WMPropList, name: [*:0]const u8) ?[*:0]const u8 {
-    return textOf(get(dictionary, name));
-}
-
-fn getBool(dictionary: *c.WMPropList, name: [*:0]const u8) bool {
-    return if (get(dictionary, name)) |value| plist.isTrue(plist.of(value)) else false;
+fn getBool(dictionary: *const PropList, name: [:0]const u8) bool {
+    return plist.isTrue(dictionary.get(name));
 }
 
 /// 0 if it is missing or no number.
-fn getNumber(dictionary: *c.WMPropList, name: [*:0]const u8, format: [*:0]const u8) c_uint {
+fn getNumber(dictionary: *const PropList, name: [:0]const u8, format: [*:0]const u8) c_uint {
     var number: c_uint = undefined;
     const text = getText(dictionary, name) orelse return 0;
-    return if (c.sscanf(text, format, &number) == 1) number else 0;
+    return if (c.sscanf(text.ptr, format, &number) == 1) number else 0;
 }
 
-fn putText(dictionary: *c.WMPropList, name: [*:0]const u8, text: [*c]const u8) void {
-    put(dictionary, name, c.WMCreatePLString(text));
-}
-
-fn putBool(dictionary: *c.WMPropList, name: [*:0]const u8, yes: bool) void {
-    putText(dictionary, name, if (yes) "Yes" else "No");
-}
-
-fn print(dictionary: *c.WMPropList, name: [*:0]const u8, comptime format: []const u8, args: anytype) void {
+fn print(dictionary: *PropList, name: []const u8, comptime format: []const u8, args: anytype) void {
     const text = std.fmt.allocPrintSentinel(gpa, format, args, 0) catch common.oom();
     defer gpa.free(text);
     putText(dictionary, name, text);
 }
 
-fn remove(dictionary: *c.WMPropList, name: [*:0]const u8) void {
-    const key = c.WMCreatePLString(name);
-    c.WMRemoveFromPLDictionary(dictionary, key);
-    c.WMReleasePropList(key);
-}
-
 // Saving
 
 /// NULL if we do not know how to start the program, or if it has no name.
-fn describe(window: *c.WWindow, application: ?*c.WApplication) ?*c.WMPropList {
+fn describe(window: *c.WWindow, application: ?*c.WApplication) ?*PropList {
     const screen: *c.WScreen = window.screen_ptr;
     const main_window = window.orig_main_window;
     const source = if (main_window != c.None) main_window else window.client_win;
@@ -78,7 +63,7 @@ fn describe(window: *c.WWindow, application: ?*c.WApplication) ?*c.WMPropList {
         class = c.wstrdup(window.wm_class);
     }
 
-    const state: *c.WMPropList = c.WMCreatePLDictionary(null, null).?;
+    const state = plist.newDictionary();
     const name = c.EscapeWM_CLASS(instance, if (class[0] != 0) class else null);
     defer c.wfree(name);
     putText(state, "Name", name);
@@ -90,7 +75,7 @@ fn describe(window: *c.WWindow, application: ?*c.WApplication) ?*c.WMPropList {
     putBool(state, "Hidden", window.flags.hidden);
     print(state, "ShortcutMask", "{d}", .{shortcutsOf(window)});
     print(state, "Geometry", "{d}x{d}+{d}+{d}", .{ window.client.width, window.client.height, window.frame_x, window.frame_y });
-    if (window.mark_key_label != null) putText(state, "MarkKey", window.mark_key_label);
+    putText(state, "MarkKey", window.mark_key_label);
     if (icon) |its_icon| {
         if (@as(?*c.WDock, its_icon.dock)) |dock| putText(state, "Dock", nameOfDock(screen, dock));
     }
@@ -133,10 +118,10 @@ fn nameOfDock(screen: *c.WScreen, dock: *c.WDock) [*c]const u8 {
 }
 
 export fn wSessionSaveState(screen: *c.WScreen) void {
-    if (screen.session_state == null) screen.session_state = c.WMCreatePLDictionary(null, null);
-    const session = screen.session_state.?;
+    if (screen.session_state == null) screen.session_state = plist.forC(plist.newDictionary());
+    const session = plist.sessionOf(screen).?;
 
-    const list = c.WMCreatePLArray(null);
+    const list = plist.newArray();
     var saved: std.ArrayList(c.Window) = .empty;
     defer saved.deinit(gpa);
 
@@ -149,19 +134,18 @@ export fn wSessionSaveState(screen: *c.WScreen) void {
         if (std.mem.findScalar(c.Window, saved.items, id) != null and !can_differ) continue;
         if (common.hasAttribute(window, "dont_save_session")) continue;
         const state = describe(window, c.wApplicationOf(window.main_window)) orelse continue;
-        c.WMAddToPLArray(list, state);
-        c.WMReleasePropList(state);
+        list.add(state);
         saved.append(gpa, id) catch common.oom();
     }
-    remove(session, applications);
-    put(session, applications, list);
+    session.unset(applications);
+    plist.put(session, applications, list);
     putText(session, workspace_key, workspaces(screen)[@intCast(screen.current_workspace)].*.name);
 }
 
 export fn wSessionClearState(screen: *c.WScreen) void {
-    const session = screen.session_state orelse return;
-    remove(session, applications);
-    remove(session, workspace_key);
+    const session = plist.sessionOf(screen) orelse return;
+    session.unset(applications);
+    session.unset(workspace_key);
 }
 
 // Restoring
@@ -191,7 +175,7 @@ fn start(screen: *c.WScreen, command: [*:0]const u8) c.pid_t {
 
 extern "c" fn execvp(file: [*:0]const u8, arguments: [*:null]const ?[*:0]const u8) c_int;
 
-fn readState(screen: *c.WScreen, saved: *c.WMPropList) *c.WSavedState {
+fn readState(screen: *c.WScreen, saved: *const PropList) *c.WSavedState {
     const state = gpa.create(c.WSavedState) catch common.oom();
     state.* = std.mem.zeroInit(c.WSavedState, .{
         .workspace = if (getText(saved, workspace_key)) |name| workspaceWithName(screen, name) else -1,
@@ -202,10 +186,10 @@ fn readState(screen: *c.WScreen, saved: *c.WMPropList) *c.WSavedState {
         .window_shortcuts = getNumber(saved, "ShortcutMask", "%u"),
     });
     if (getText(saved, "MarkKey")) |label| {
-        if (label[0] != 0) state.mark_key = c.wstrdup(label);
+        if (label.len > 0) state.mark_key = c.wstrdup(label);
     }
     if (getText(saved, "Geometry")) |text| {
-        const complete = c.sscanf(text, "%ix%i+%i+%i", &state.w, &state.h, &state.x, &state.y) == 4;
+        const complete = c.sscanf(text.ptr, "%ix%i+%i+%i", &state.w, &state.h, &state.x, &state.y) == 4;
         if (!complete or state.w == 0 or state.h == 0) {
             state.w = 0;
             state.h = 0;
@@ -242,32 +226,25 @@ fn same(a: [*c]const u8, b: [*c]const u8) bool {
 }
 
 export fn wSessionRestoreState(screen: *c.WScreen) void {
-    const session = screen.session_state orelse return;
-    c.WMPLSetCaseSensitive(c.True);
-    defer c.WMPLSetCaseSensitive(c.False);
-    const list = get(session, applications) orelse return;
-    const count = c.WMGetPropListItemCount(list);
-    if (count == 0) return;
-    var i: c_int = 0;
-    while (i < count) : (i += 1) restore(screen, c.WMGetFromPLArray(list, i).?);
+    const session = plist.sessionOf(screen) orelse return;
+    proplist.case_sensitive = true;
+    defer proplist.case_sensitive = false;
+    const list = session.get(applications) orelse return;
+    for (list.items() orelse return) |saved| restore(screen, saved);
 }
 
-fn restore(screen: *c.WScreen, saved: *c.WMPropList) void {
+fn restore(screen: *c.WScreen, saved: *const PropList) void {
     const command = getText(saved, "Command") orelse return;
-    const name = get(saved, "Name") orelse return;
-    var instance: [*c]u8 = null;
-    var class: [*c]u8 = null;
-    c.ParseWindowName(name, &instance, &class, "session");
-    if (instance == null and class == null) return;
-    defer c.wfree(instance);
-    defer c.wfree(class);
+    const name = names.parseWindowName(saved.get("Name") orelse return, "session");
+    if (name.isEmpty()) return;
+    defer name.free();
 
     const state = readState(screen, saved);
     if (getText(saved, "Dock")) |dock_name| {
         if (dockWithName(screen, dock_name)) |dock| {
             for (dock.icon_array[0..@intCast(dock.max_icons)]) |maybe| {
                 const icon: *c.WAppIcon = maybe orelse continue;
-                if (!same(instance, icon.wm_instance) or !same(class, icon.wm_class) or
+                if (!same(name.instance, icon.wm_instance) or !same(name.class, icon.wm_class) or
                     !same(command, icon.command) or icon.launching) continue;
                 return c.wDockLaunchWithState(icon, state);
             }
@@ -276,7 +253,7 @@ fn restore(screen: *c.WScreen, saved: *c.WMPropList) void {
 
     const pid = start(screen, command);
     if (pid > 0) {
-        c.wWindowAddSavedState(instance, class, command, pid, state);
+        c.wWindowAddSavedState(name.instance, name.class, command, pid, state);
     } else {
         c.wfree(state.mark_key);
         gpa.destroy(state);
@@ -284,10 +261,10 @@ fn restore(screen: *c.WScreen, saved: *c.WMPropList) void {
 }
 
 export fn wSessionRestoreLastWorkspace(screen: *c.WScreen) void {
-    const session = screen.session_state orelse return;
-    c.WMPLSetCaseSensitive(c.True);
+    const session = plist.sessionOf(screen) orelse return;
+    proplist.case_sensitive = true;
     const name = getText(session, workspace_key);
-    c.WMPLSetCaseSensitive(c.False);
+    proplist.case_sensitive = false;
     const workspace = workspaceWithName(screen, name orelse return);
     if (workspace >= 0 and workspace != screen.current_workspace and workspace < screen.workspace_count) c.wWorkspaceChange(screen, workspace);
 }
