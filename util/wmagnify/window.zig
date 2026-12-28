@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("../common.zig");
 const area = @import("area.zig");
+const toplevel = @import("toplevel.zig");
 const c = common.c;
 const gpa = common.gpa;
 const Area = area.Area;
@@ -12,24 +13,61 @@ pub const Program = struct {
     display: *c.Display,
     /// Where the pixels come from
     viewed: *c.Display,
-    screen: *c.WMScreen,
     /// In milliseconds
     delay: c_int,
     gc: c.GC,
-    horizontal_mark: *c.WMColor,
-    vertical_mark: *c.WMColor,
-    windows: usize = 0,
+    colors: Colors,
+    windows: std.ArrayList(*Window) = .empty,
+
+    pub fn handle(program: *Program, event: *c.XEvent) void {
+        if (event.type == c.MappingNotify) {
+            _ = c.XRefreshKeyboardMapping(&event.xmapping);
+            return;
+        }
+        for (program.windows.items) |window| {
+            if (window.id == event.xany.window) return window.handle(event);
+        }
+    }
 
     fn black(program: *const Program) c_ulong {
         return c.XBlackPixel(program.display, c.XDefaultScreen(program.display));
     }
 };
 
+pub const Colors = struct {
+    black: c_ulong,
+    dark: c_ulong,
+    light: c_ulong,
+    white: c_ulong,
+    horizontal_mark: c_ulong,
+    vertical_mark: c_ulong,
+
+    pub fn of(display: *c.Display) Colors {
+        return .{
+            .black = find(display, 0, 0, 0),
+            .dark = find(display, 0x5144, 0x5555, 0x5144),
+            .light = find(display, 0xaeba, 0xaaaa, 0xaeba),
+            .white = find(display, 0xffff, 0xffff, 0xffff),
+            .horizontal_mark = find(display, 0xffff, 0, 0),
+            .vertical_mark = find(display, 0, 0xffff, 0),
+        };
+    }
+
+    /// The nearest one of the screen. That cannot fail with TrueColor.
+    fn find(display: *c.Display, red: c_ushort, green: c_ushort, blue: c_ushort) c_ulong {
+        var color: c.XColor = .{ .red = red, .green = green, .blue = blue, .flags = c.DoRed | c.DoGreen | c.DoBlue };
+        _ = c.XAllocColor(display, c.XDefaultColormap(display, c.XDefaultScreen(display)), &color);
+        return color.pixel;
+    }
+};
+
 pub const Window = struct {
     program: *Program,
-    window: *c.WMWindow,
-    label: *c.WMLabel,
-    pixmap: *c.WMPixmap,
+    id: c.Window,
+    width: c_int,
+    height: c_int,
+    /// What the window shows, without the border
+    pixmap: c.Pixmap,
     timer: c.WMHandlerID = null,
     factor: c_int,
     size: area.Size,
@@ -46,69 +84,108 @@ pub const Window = struct {
     pub fn open(program: *Program, factor: c_int) void {
         const width = 300;
         const height = 200;
-        const window: *c.WMWindow = c.WMCreateWindow(program.screen, "magnify").?;
-        c.WMResizeWidget(window, width, height);
-        c.WMSetViewNotifySizeChanges(c.WMWidgetView(window), c.True);
-
-        const label: *c.WMLabel = c.WMCreateLabel(window).?;
-        c.WMResizeWidget(label, width, height);
-        c.WMMoveWidget(label, 0, 0);
-        c.WMSetLabelRelief(label, c.WRSunken);
-        c.WMSetLabelImagePosition(label, c.WIPImageOnly);
-
         const self = gpa.create(Window) catch common.oom();
+        var text: Title = undefined;
         self.* = .{
             .program = program,
-            .window = window,
-            .label = label,
+            .id = toplevel.create(program.display, width, height, program.colors.light, title(&text, factor, false)),
+            .width = width,
+            .height = height,
             .pixmap = undefined,
             .factor = undefined,
             .size = undefined,
             .pixels = undefined,
         };
-        self.prepare(width, height, factor);
-        self.showTitle();
-        program.windows += 1;
-
-        c.WMCreateEventHandler(c.WMWidgetView(window), c.KeyReleaseMask, onKey, self);
-        c.WMAddNotificationObserver(onResize, self, c.WMViewSizeDidChangeNotification, c.WMWidgetView(window));
-        c.WMRealizeWidget(window);
-        c.WMMapSubwidgets(window);
-        c.WMMapWidget(window);
-        c.WMSetWindowCloseAction(window, onClose, self);
+        self.prepare(factor);
+        program.windows.append(gpa, self) catch common.oom();
+        _ = c.XMapRaised(program.display, self.id);
         self.timer = c.WMAddTimerHandler(program.delay, onTimer, self);
     }
 
     /// For the size of the window.
-    fn prepare(self: *Window, width: c_int, height: c_int, factor: c_int) void {
+    fn prepare(self: *Window, factor: c_int) void {
         self.factor = factor;
-        self.size = .{ .width = area.partsIn(width, factor), .height = area.partsIn(height, factor) };
+        self.size = .{ .width = area.partsIn(self.width, factor), .height = area.partsIn(self.height, factor) };
         self.pixels = gpa.alloc(c_ulong, @intCast(self.size.width * self.size.height)) catch common.oom();
         self.is_new = true;
-        self.pixmap = c.WMCreatePixmap(self.program.screen, width, height, c.WMScreenDepth(self.program.screen), c.False).?;
-        c.WMSetLabelImage(self.label, self.pixmap);
+        self.pixmap = self.createPixmap();
+    }
+
+    fn createPixmap(self: *const Window) c.Pixmap {
+        const display = self.program.display;
+        return c.XCreatePixmap(display, self.id, @intCast(self.width), @intCast(self.height), @intCast(c.XDefaultDepth(display, c.XDefaultScreen(display))));
     }
 
     fn change(self: *Window, factor: c_int) void {
-        const size = c.WMGetViewSize(c.WMWidgetView(self.window));
         gpa.free(self.pixels);
-        c.WMResizeWidget(self.label, size.width, size.height);
-        c.WMReleasePixmap(self.pixmap);
-        self.prepare(@intCast(size.width), @intCast(size.height), factor);
+        _ = c.XFreePixmap(self.program.display, self.pixmap);
+        self.prepare(factor);
+        self.show();
+    }
+
+    const Title = [32]u8;
+
+    fn title(text: *Title, factor: c_int, is_frozen: bool) [:0]const u8 {
+        const result = if (is_frozen) std.fmt.bufPrintSentinel(text, "[Magnify {d}x]", .{factor}, 0) else std.fmt.bufPrintSentinel(text, "Magnify {d}x", .{factor}, 0);
+        return result catch unreachable;
     }
 
     fn showTitle(self: *Window) void {
-        var text: [32]u8 = undefined;
-        const format = if (self.frozen_at == null) "Magnify %ix" else "[Magnify %ix]";
-        _ = c.snprintf(&text, text.len, format, self.factor);
-        c.WMSetWindowTitle(self.window, &text);
+        var text: Title = undefined;
+        toplevel.setTitle(self.program.display, self.id, title(&text, self.factor, self.frozen_at != null));
     }
 
-    fn onKey(event: [*c]c.XEvent, data: ?*anyopaque) callconv(.c) void {
-        const self: *Window = @ptrCast(@alignCast(data));
+    /// The picture with the border, both at once so that nothing flickers.
+    fn show(self: *Window) void {
+        const display = self.program.display;
+        const gc = self.program.gc;
+        const whole = self.createPixmap();
+        defer _ = c.XFreePixmap(display, whole);
+        _ = c.XCopyArea(display, self.pixmap, whole, gc, 0, 0, @intCast(self.width), @intCast(self.height), 0, 0);
+        self.drawBorder(whole);
+        _ = c.XCopyArea(display, whole, self.id, gc, 0, 0, @intCast(self.width), @intCast(self.height), 0, 0);
+    }
+
+    /// As if the picture was lower than the window.
+    fn drawBorder(self: *Window, target: c.Drawable) void {
+        const colors = &self.program.colors;
+        const right = self.width - 1;
+        const bottom = self.height - 1;
+        self.line(target, colors.dark, 0, 0, right, 0);
+        if (self.width > 2) self.line(target, colors.black, 1, 1, right - 2, 1);
+        self.line(target, colors.dark, 0, 0, 0, bottom);
+        if (self.height > 2) self.line(target, colors.black, 1, 1, 1, bottom - 2);
+        self.line(target, colors.white, 0, bottom, right, bottom);
+        if (self.width > 2) self.line(target, colors.light, 1, bottom - 1, right - 1, bottom - 1);
+        self.line(target, colors.white, right, 0, right, bottom);
+        if (self.height > 2) self.line(target, colors.light, right - 1, 1, right - 1, bottom - 1);
+    }
+
+    fn line(self: *Window, target: c.Drawable, color: c_ulong, x1: c_int, y1: c_int, x2: c_int, y2: c_int) void {
+        _ = c.XSetForeground(self.program.display, self.program.gc, color);
+        _ = c.XDrawLine(self.program.display, target, self.program.gc, x1, y1, x2, y2);
+    }
+
+    fn handle(self: *Window, event: *c.XEvent) void {
+        switch (event.type) {
+            c.KeyRelease => self.onKey(&event.xkey),
+            c.Expose => if (event.xexpose.count == 0) self.show(),
+            c.ConfigureNotify => {
+                const new = &event.xconfigure;
+                if (new.width == self.width and new.height == self.height) return;
+                self.width = new.width;
+                self.height = new.height;
+                self.change(self.factor);
+            },
+            c.ClientMessage => if (toplevel.isCloseRequest(event)) self.close(),
+            else => {},
+        }
+    }
+
+    fn onKey(self: *Window, event: *c.XKeyEvent) void {
         var text: [32]u8 = undefined;
         var symbol: c.KeySym = undefined;
-        if (c.XLookupString(&event.*.xkey, &text, text.len - 1, &symbol, null) <= 0) return;
+        if (c.XLookupString(event, &text, text.len - 1, &symbol, null) <= 0) return;
         switch (text[0]) {
             'n' => open(self.program, self.factor),
             'm' => {
@@ -116,7 +193,7 @@ pub const Window = struct {
                 self.is_new = true;
             },
             'f', ' ' => {
-                self.frozen_at = if (self.frozen_at == null) .{ .x = event.*.xkey.x_root, .y = event.*.xkey.y_root } else null;
+                self.frozen_at = if (self.frozen_at == null) .{ .x = event.x_root, .y = event.y_root } else null;
                 self.is_new = true;
                 self.showTitle();
             },
@@ -128,24 +205,18 @@ pub const Window = struct {
         }
     }
 
-    fn onResize(data: ?*anyopaque, _: ?*c.WMNotification) callconv(.c) void {
-        const self: *Window = @ptrCast(@alignCast(data));
-        self.change(self.factor);
-    }
-
     /// The last one ends the program.
-    fn onClose(_: ?*c.WMWidget, data: ?*anyopaque) callconv(.c) void {
-        const self: *Window = @ptrCast(@alignCast(data));
-        self.program.windows -= 1;
-        if (self.program.windows == 0) {
+    fn close(self: *Window) void {
+        const program = self.program;
+        const windows = &program.windows;
+        _ = windows.swapRemove(std.mem.findScalar(*Window, windows.items, self).?);
+        if (windows.items.len == 0) {
             c.WMReleaseApplication();
             c.exit(0);
         }
         c.WMDeleteTimerHandler(self.timer);
-        // A new window can get the address of this one
-        c.WMRemoveNotificationObserver(self);
-        c.WMDestroyWidget(self.window);
-        c.WMReleasePixmap(self.pixmap);
+        _ = c.XDestroyWindow(program.display, self.id);
+        _ = c.XFreePixmap(program.display, self.pixmap);
         gpa.free(self.pixels);
         gpa.destroy(self);
     }
@@ -188,7 +259,7 @@ pub const Window = struct {
 
         const is_changed = self.draw(image, part);
         if (self.shows_mark and self.frozen_at == null) self.drawMark();
-        if (is_changed) c.WMRedisplayWidget(self.label);
+        if (is_changed) self.show();
         self.is_new = false;
     }
 
@@ -238,7 +309,7 @@ pub const Window = struct {
         if (squares.items.len == 0) return;
         const display = self.program.display;
         _ = c.XSetForeground(display, self.program.gc, color);
-        _ = c.XFillRectangles(display, c.WMGetPixmapXID(self.pixmap), self.program.gc, squares.items.ptr, @intCast(squares.items.len));
+        _ = c.XFillRectangles(display, self.pixmap, self.program.gc, squares.items.ptr, @intCast(squares.items.len));
         squares.clearRetainingCapacity();
     }
 
@@ -249,8 +320,9 @@ pub const Window = struct {
         var horizontal = [_]c.XRectangle{ self.square(x - 3, y, 2, 1), self.square(x + 2, y, 2, 1) };
         var vertical = [_]c.XRectangle{ self.square(x, y - 3, 1, 2), self.square(x, y + 2, 1, 2) };
         const program = self.program;
-        const drawable = c.WMGetPixmapXID(self.pixmap);
-        _ = c.XFillRectangles(program.display, drawable, c.WMColorGC(program.horizontal_mark), &horizontal, horizontal.len);
-        _ = c.XFillRectangles(program.display, drawable, c.WMColorGC(program.vertical_mark), &vertical, vertical.len);
+        _ = c.XSetForeground(program.display, program.gc, program.colors.horizontal_mark);
+        _ = c.XFillRectangles(program.display, self.pixmap, program.gc, &horizontal, horizontal.len);
+        _ = c.XSetForeground(program.display, program.gc, program.colors.vertical_mark);
+        _ = c.XFillRectangles(program.display, self.pixmap, program.gc, &vertical, vertical.len);
     }
 };

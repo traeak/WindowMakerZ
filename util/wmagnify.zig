@@ -3,6 +3,8 @@
 const std = @import("std");
 const common = @import("common.zig");
 const Arguments = @import("options.zig").Arguments;
+const loop = @import("wmagnify/loop.zig");
+const toplevel = @import("wmagnify/toplevel.zig");
 const windows = @import("wmagnify/window.zig");
 const c = common.c;
 
@@ -61,24 +63,22 @@ pub export fn main(count: c_int, values: [*][*:0]u8) c_int {
         arguments.fail("could not open display \"{s}\" to be viewed", .{std.mem.span(c.XDisplayName(name))}) else display;
 
     // The pixels come from the root window, so the windows need its visual
-    var attributes = std.mem.zeroes(c.RContextAttributes);
-    attributes.flags = c.RC_RenderMode | c.RC_DefaultVisual;
-    attributes.render_mode = c.RDitheredRendering;
-    const number = c.XDefaultScreen(display);
-    const context = c.RCreateContext(display, number, &attributes) orelse
-        arguments.fail("{s}", .{std.mem.span(c.RMessageForError(c.RErrorCode))});
-    const screen = c.WMCreateScreenWithRContext(display, number, context) orelse return 1;
+    const visual: *const c.Visual = c.XDefaultVisual(display, c.XDefaultScreen(display));
+    if (visual.class != c.TrueColor) arguments.fail("only TrueColor displays are supported", .{});
 
+    toplevel.createLeader(display, @ptrCast(values[0..@intCast(count)]));
+    var gc_values = std.mem.zeroes(c.XGCValues);
+    gc_values.graphics_exposures = c.False;
     var program: windows.Program = .{
         .display = display,
         .viewed = viewed,
-        .screen = screen,
         .delay = delay,
-        .gc = c.XCreateGC(display, c.XDefaultRootWindow(display), 0, null),
-        .horizontal_mark = c.WMCreateNamedColor(screen, "#ff0000", c.False).?,
-        .vertical_mark = c.WMCreateNamedColor(screen, "#00ff00", c.False).?,
+        .gc = c.XCreateGC(display, c.XDefaultRootWindow(display), c.GCGraphicsExposures, &gc_values),
+        .colors = .of(display),
     };
     windows.Window.open(&program, factor);
-    c.WMScreenMainLoop(screen);
-    return 0;
+    while (true) {
+        var event = loop.nextEvent(display);
+        program.handle(&event);
+    }
 }

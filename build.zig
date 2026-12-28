@@ -512,7 +512,7 @@ const utilities = [_]Utility{
     .{ .name = "seticons", .root = "util/seticons.zig" },
     .{ .name = "geticonset", .root = "util/geticonset.zig" },
     .{ .name = "wmsetbg", .libs = &.{ "x11", "xinerama", "pango" }, .wraster = true, .root = "util/wmsetbg.zig" },
-    .{ .name = "wmagnify", .libs = &.{ "x11", "pango" }, .wings = true, .wraster = true, .root = "util/wmagnify.zig" },
+    .{ .name = "wmagnify", .libs = &.{ "x11", "pango" }, .root = "util/wmagnify.zig" },
     .{ .name = "wmgenmenu", .root = "util/wmgenmenu.zig" },
     .{ .name = "wmmenugen", .root = "util/wmmenugen.zig" },
     .{ .name = "wmiv", .libs = &.{ "x11", "xrandr", "pango", "libarchive" }, .wraster = true, .root = "util/wmiv.zig", .headers = "util/wmiv/headers.h" },
