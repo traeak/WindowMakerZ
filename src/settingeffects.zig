@@ -231,10 +231,12 @@ pub fn Cursor(comptime which: c.w_cursor) type {
 pub fn setWorkspaceBacks(screen: *Screen, list: *Plist) Refresh {
     const textures = list.items().?;
     if (screen.flags.backimage_helper_launched) {
+        // Those that had one before
+        for (textures.len + 1..c.MAX_WORKSPACES + 1) |i| c.SendHelperMessage(screen, 'U', cast(c_int, i), null);
         if (textures.len == 0) {
             c.SendHelperMessage(screen, 'C', 0, null);
-            c.SendHelperMessage(screen, 'K', 0, null);
-            return .{};
+            // It may still have to show another one for all, so it ends later
+            return .{ .background_helper_unused = true };
         }
     } else {
         if (textures.len == 0 or c.start_bg_helper(screen) == 0) return .{};

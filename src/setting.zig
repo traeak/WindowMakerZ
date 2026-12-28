@@ -35,7 +35,9 @@ pub const Refresh = packed struct(u16) {
     icon_title_color: bool = false,
     icon_title_back: bool = false,
     workspace_menu: bool = false,
-    _: u2 = 0,
+    /// All workspaces have the same background now.
+    background_helper_unused: bool = false,
+    _: u1 = 0,
 
     pub fn with(one: Refresh, other: Refresh) Refresh {
         return @bitCast(@as(u16, @bitCast(one)) | @as(u16, @bitCast(other)));

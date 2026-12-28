@@ -63,8 +63,20 @@ fn reason() [*c]const u8 {
     return c.strerror(std.c._errno().*);
 }
 
-fn ended(_: c.pid_t, _: c_uint, data: ?*anyopaque) callconv(.c) void {
+/// It ends when it has done everything it was told before. Another one can start at once.
+export fn stop_bg_helper(screen: *c.WScreen) void {
+    if (!screen.flags.backimage_helper_launched) return;
+    SendHelperMessage(screen, 'K', 0, null);
+    forget(screen);
+}
+
+fn ended(pid: c.pid_t, _: c_uint, data: ?*anyopaque) callconv(.c) void {
     const screen: *c.WScreen = @ptrCast(@alignCast(data));
+    // It may be one that was told to stop
+    if (pid == screen.helper_pid) forget(screen);
+}
+
+fn forget(screen: *c.WScreen) void {
     _ = std.c.close(screen.helper_fd);
     screen.helper_fd = 0;
     screen.helper_pid = 0;

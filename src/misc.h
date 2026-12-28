@@ -37,6 +37,7 @@ static inline void slide_window(Window win, int from_x, int from_y, int to_x, in
 
 /* Helper is a 'wmsetbg' subprocess with sets the background for the current workspace */
 Bool start_bg_helper(WScreen *scr);
+void stop_bg_helper(WScreen *scr);
 void SendHelperMessage(WScreen *scr, char type, int workspace, const char *msg);
 
 char *FindImage(const char *paths, const char *file);
