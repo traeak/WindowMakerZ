@@ -1,6 +1,7 @@
 //! Which window gets the keyboard.
 
 const common = @import("common.zig");
+const windowlist = @import("windowlist.zig");
 const hide = @import("hide.zig");
 const miniaturize = @import("miniaturize.zig");
 const c = common.c;
@@ -192,9 +193,6 @@ export fn wSelectWindow(window: *c.WWindow, flag: c.Bool) void {
         c.wCoreSetBorderWidth(window.frame.*.core, if (is_selected) @bitCast(screen.frame_border_width) else 0);
     }
     if (is_selected) {
-        if (screen.selected_windows == null) screen.selected_windows = c.WMCreateArray(4);
-        c.WMAddToArray(screen.selected_windows, window);
-    } else if (screen.selected_windows != null) {
-        _ = c.WMRemoveFromArrayMatching(screen.selected_windows, null, window);
-    }
+        windowlist.add(&screen.selected_windows, window);
+    } else windowlist.remove(screen.selected_windows, window);
 }

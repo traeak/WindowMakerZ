@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const windowlist = @import("windowlist.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -121,7 +122,7 @@ export fn wWindowSaveState(window: *const c.WWindow) void {
     const own_size = flags.maximized == 0;
     var shortcuts: c_long = 0;
     for (window.screen_ptr.*.shortcutWindows, 0..) |windows, i| {
-        if (windows != null and c.WMCountInArray(windows, @constCast(window)) != 0) shortcuts |= @as(c_long, 1) << @intCast(i);
+        if (windowlist.has(windows, window)) shortcuts |= @as(c_long, 1) << @intCast(i);
     }
     const data = [10]c_long{
         window.frame.*.workspace,

@@ -4,6 +4,7 @@
 const fonts = @import("fonts.zig");
 const std = @import("std");
 const common = @import("common.zig");
+const leaders = @import("leaders.zig");
 const Levels = @import("levels.zig").Levels;
 const defaults = @import("defaults.zig");
 const ewmh = @import("ewmh.zig");
@@ -26,7 +27,7 @@ pub fn init(number: c_int) ?*c.WScreen {
     screen.root_win = c.wGetRootWindow(number);
     c.wGetScreenSize(number, &screen.scr_width, &screen.scr_height, &screen.depth);
     initMonitors(screen);
-    screen.fakeGroupLeaders = c.WMCreateArray(16);
+    leaders.init(screen);
 
     if (!manage(screen)) {
         giveUp(screen);
@@ -85,7 +86,7 @@ fn giveUp(screen: *c.WScreen) void {
     c.wStopManaging(screen);
     deinit(screen);
     c.wfree(screen.xine_info.screens);
-    c.WMFreeArray(screen.fakeGroupLeaders);
+    leaders.deinit(screen);
     c.wfree(screen.totalUsableArea);
     c.wfree(screen.usableArea);
     const levels: *Levels = .of(screen);

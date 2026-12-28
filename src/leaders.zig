@@ -6,6 +6,29 @@ const common = @import("common.zig");
 const processes = @import("processes.zig");
 const c = common.c;
 const gpa = common.gpa;
+const Group = c.WFakeGroupLeader;
+const List = std.ArrayList(*Group);
+
+pub fn init(screen: *c.WScreen) void {
+    const list = gpa.create(List) catch common.oom();
+    list.* = .empty;
+    screen.leaders = @ptrCast(list);
+}
+
+pub fn deinit(screen: *c.WScreen) void {
+    const list = listOf(screen);
+    list.deinit(gpa);
+    gpa.destroy(list);
+}
+
+fn listOf(screen: *const c.WScreen) *List {
+    return @ptrCast(@alignCast(screen.leaders));
+}
+
+/// Also those that no window needs at the moment.
+pub fn all(screen: *const c.WScreen) []const *Group {
+    return listOf(screen).items;
+}
 
 fn processOf(window: c.Window) c.pid_t {
     const process = c.wNETWMGetPidForWindow(window);
@@ -67,14 +90,14 @@ pub fn share(window: *c.WWindow) void {
 
     const name: [*:0]u8 = c.StrConcatDot(instance, class);
     const group = find(screen, name) orelse {
-        const new = gpa.create(c.WFakeGroupLeader) catch common.oom();
+        const new = gpa.create(Group) catch common.oom();
         new.* = .{
             .identifier = name,
             .leader = create(screen, window.main_window, instance, class),
             .origLeader = c.None,
             .retainCount = 0,
         };
-        c.WMAddToArray(screen.fakeGroupLeaders, new);
+        listOf(screen).append(gpa, new) catch common.oom();
         return join(new, window);
     };
     c.wfree(name);
@@ -82,16 +105,14 @@ pub fn share(window: *c.WWindow) void {
     join(group, window);
 }
 
-fn find(screen: *const c.WScreen, name: [*:0]const u8) ?*c.WFakeGroupLeader {
-    const groups = screen.fakeGroupLeaders;
-    for (0..@intCast(c.WMGetArrayItemCount(groups))) |i| {
-        const group: *c.WFakeGroupLeader = @ptrCast(@alignCast(c.WMGetFromArray(groups, @intCast(i))));
+fn find(screen: *const c.WScreen, name: [*:0]const u8) ?*Group {
+    for (all(screen)) |group| {
         if (std.mem.orderZ(u8, group.identifier, name) == .eq) return group;
     }
     return null;
 }
 
-fn join(group: *c.WFakeGroupLeader, window: *c.WWindow) void {
+fn join(group: *Group, window: *c.WWindow) void {
     group.retainCount += 1;
     const main = window.main_window;
     if (group.origLeader == c.None and main != c.None and main != window.client_win and main != group.leader) {
@@ -122,7 +143,7 @@ fn create(screen: *const c.WScreen, original: c.Window, instance: [*c]u8, class:
 }
 
 pub fn leave(window: *c.WWindow) void {
-    const group: *c.WFakeGroupLeader = window.fake_group orelse return;
+    const group: *Group = window.fake_group orelse return;
     if (group.retainCount <= 0) return;
     group.retainCount -= 1;
     if (group.retainCount != 0 or group.leader == c.None) return;

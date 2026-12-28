@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const windowlist = @import("windowlist.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 const isOmnipresent = common.isOmnipresent;
@@ -239,8 +240,7 @@ fn restoreStates(screen: *c.WScreen, window: *Window, saved: ?*const savedstates
     };
     for (&screen.shortcutWindows, 0..) |*list, i| {
         if (shortcuts & @as(c_uint, 1) << @intCast(i) == 0) continue;
-        if (list.* == null) list.* = c.WMCreateArray(4);
-        c.WMAddToArray(list.*, window);
+        windowlist.add(list, window);
     }
 
     const session_mark: ?[*:0]const u8 = if (session) |state| state.mark_key else null;

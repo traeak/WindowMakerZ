@@ -2,6 +2,7 @@
 //! Control they change the size. Return accepts it.
 
 const common = @import("common.zig");
+const windowlist = @import("windowlist.zig");
 const c = common.c;
 const drag = @import("dragdisplay.zig");
 const Rect = @import("freespace.zig").Rect;
@@ -267,8 +268,7 @@ const Change = struct {
         const rect = change.rect;
         if (!change.isAlone()) {
             drag.moveWindows(window, rect.x - change.before.x, rect.y - change.before.y);
-            var selected: drag.Selected = .of(change.screen);
-            while (selected.next()) |one| c.wWindowSynthConfigureNotify(one);
+            for (windowlist.windows(change.screen.selected_windows)) |one| c.wWindowSynthConfigureNotify(one);
         } else if (window.flags.shaded) {
             c.wWindowMove(window, drag.int(rect.x), drag.int(rect.y));
             c.wWindowSynthConfigureNotify(window);

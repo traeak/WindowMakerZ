@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const windowlist = @import("windowlist.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -100,7 +101,7 @@ fn describe(window: *c.WWindow, application: ?*c.WApplication) ?*c.WMPropList {
 fn shortcutsOf(window: *c.WWindow) c_uint {
     var mask: c_uint = 0;
     for (window.screen_ptr.*.shortcutWindows, 0..) |windows, i| {
-        if (windows != null and c.WMFindInArray(windows, null, window) != c.WANotFound) mask |= @as(c_uint, 1) << @intCast(i);
+        if (windowlist.has(windows, window)) mask |= @as(c_uint, 1) << @intCast(i);
     }
     return mask;
 }

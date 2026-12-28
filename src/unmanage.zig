@@ -1,6 +1,7 @@
 //! When a window goes away, or when we do.
 
 const common = @import("common.zig");
+const windowlist = @import("windowlist.zig");
 const c = common.c;
 const gpa = common.gpa;
 const hasAttribute = common.hasAttribute;
@@ -103,11 +104,8 @@ pub export fn wWindowDestroy(window: *Window) void {
     c.WMRemoveNotificationObserver(window);
     window.flags.destroyed = true;
     for (&screen.shortcutWindows) |*windows| {
-        if (windows.* == null) continue;
-        _ = c.WMRemoveFromArrayMatching(windows.*, null, window);
-        if (c.WMGetArrayItemCount(windows.*) != 0) continue;
-        c.WMFreeArray(windows.*);
-        windows.* = null;
+        windowlist.remove(windows.*, window);
+        if (windowlist.windows(windows.*).len == 0) windowlist.free(windows);
     }
     c.wWindowUnsetMark(window);
     leaders.leave(window);

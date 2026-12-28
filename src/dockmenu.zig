@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const leaders = @import("leaders.zig");
 const dock_file = @import("dock.zig");
 const drawers = @import("drawers.zig");
 const launching = @import("docklaunch.zig");
@@ -290,9 +291,7 @@ fn kill(menu: *Menu, entry: *Entry) void {
 /// The windows of a program without a leader.
 fn groupOf(screen: *Screen, icon: *const AppIcon) [*c]c.WFakeGroupLeader {
     if (icon.icon.*.owner != null) return icon.icon.*.owner.*.fake_group;
-    const groups = screen.fakeGroupLeaders;
-    for (0..@intCast(c.WMGetArrayItemCount(groups))) |i| {
-        const group: *c.WFakeGroupLeader = @ptrCast(@alignCast(c.WMGetFromArray(groups, @intCast(i))));
+    for (leaders.all(screen)) |group| {
         if (group.leader == icon.main_window) return group;
     }
     return null;

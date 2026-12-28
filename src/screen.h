@@ -37,6 +37,9 @@
 /* One of the renderer, see fonts.zig */
 typedef struct WFont WFont;
 
+/* See windowlist.zig */
+typedef struct WWindowList WWindowList;
+
 typedef struct {
     WMRect *screens;
     int count;                 /* screen count, 0 = inactive */
@@ -101,9 +104,9 @@ typedef struct _WScreen {
                                         * another window entered fullscreen
                                         */
 
-    WMArray *selected_windows;
+    WWindowList *selected_windows;
 
-    WMArray *fakeGroupLeaders;         /* list of fake window group ids */
+    struct WLeaderList *leaders;               /* that we made, see leaders.zig */
 
     struct WAppIcon *app_icon_list;    /* list of all app-icons on screen */
 
@@ -264,7 +267,7 @@ typedef struct _WScreen {
 #endif
 
     /* for window shortcuts */
-    WMArray *shortcutWindows[MAX_WINDOW_SHORTCUTS];
+    WWindowList *shortcutWindows[MAX_WINDOW_SHORTCUTS];
 
 #ifdef USE_DOCK_XDND
     char *xdestring;

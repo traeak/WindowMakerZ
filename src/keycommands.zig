@@ -2,12 +2,14 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const windowlist = @import("windowlist.zig");
 const keyboardmove = @import("keyboardmove.zig");
 const selectwindows = @import("selectwindows.zig");
 const focus = @import("focus.zig");
 const hide = @import("hide.zig");
 const maximize = @import("maximize.zig");
 const c = common.c;
+const gpa = common.gpa;
 const hasAttribute = common.hasAttribute;
 const isMovable = common.isMovable;
 const isResizable = common.isResizable;
@@ -226,45 +228,38 @@ fn windowShortcut(screen: *c.WScreen, maybe: ?*c.WWindow, number: usize) void {
     const has_selection = screen.selected_windows != null and window.flags.selected;
     if (isShown(window) and window.flags.focused) {
         if (has_selection) {
-            windows.* = c.WMCreateArrayWithArray(screen.selected_windows);
-        } else {
-            windows.* = c.WMCreateArray(4);
-            c.WMAddToArray(windows.*, window);
-        }
+            windowlist.set(windows, windowlist.windows(screen.selected_windows));
+        } else windowlist.add(windows, window);
         // Shows the user that it worked
         for (0..2) |i| {
             if (i > 0) _ = c.wusleep(3000);
             toggleSelected(window);
             c.wSendRequests();
         }
-    } else if (has_selection and c.WMGetArrayItemCount(screen.selected_windows) != 0) {
-        windows.* = c.WMCreateArrayWithArray(screen.selected_windows);
+    } else if (has_selection and windowlist.windows(screen.selected_windows).len != 0) {
+        windowlist.set(windows, windowlist.windows(screen.selected_windows));
     }
 }
 
-fn showWindows(screen: *c.WScreen, windows: *?*c.WMArray) void {
+fn showWindows(screen: *c.WScreen, windows: *windowlist.Handle) void {
     // Windows that go away meanwhile are taken out of the other one, which may be gone too
-    const list = c.WMCreateArrayWithArray(windows.*);
-    defer c.WMFreeArray(list);
-    const several = c.WMGetArrayItemCount(list) > 1;
+    const list = gpa.dupe(*c.WWindow, windowlist.windows(windows.*)) catch common.oom();
+    defer gpa.free(list);
+    const several = list.len > 1;
 
     selectwindows.unselectAll(screen);
     const workspace = screen.current_workspace;
-    var i = c.WMGetArrayItemCount(list);
+    var i = list.len;
     while (i > 0) {
         i -= 1;
-        const window: *c.WWindow = @ptrCast(@alignCast(c.WMGetFromArray(list, i) orelse continue));
+        const window = list[i];
         if (c.wWindowIsThere(screen, window) == 0) continue;
         if (several) c.wWindowChangeWorkspace(window, workspace);
         if (c.wMakeWindowVisible(window) != 0 and several) c.wSelectWindow(window, c.True);
     }
 
     // The next time another one gets the focus
-    if (windows.*) |left| {
-        const first = c.WMGetFromArray(left, 0);
-        _ = c.WMDeleteFromArray(left, 0);
-        c.WMAddToArray(left, first);
-    }
+    windowlist.rotate(windows.*);
 }
 
 const Point = struct { x: c_int, y: c_int };

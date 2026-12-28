@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const leaders = @import("leaders.zig");
 const fullscreen = @import("fullscreen.zig");
 const hide = @import("hide.zig");
 const requests = @import("requests.zig");
@@ -83,9 +84,7 @@ pub fn destroyed(parent: c.Window, window: c.Window) void {
 
 /// The programs that share an icon have a leader that we made.
 fn forgetLeader(screen: *c.WScreen, window: c.Window) void {
-    const count: usize = @intCast(c.WMGetArrayItemCount(screen.fakeGroupLeaders));
-    for (0..count) |i| {
-        const group: *c.WFakeGroupLeader = @ptrCast(@alignCast(c.WMGetFromArray(screen.fakeGroupLeaders, @intCast(i))));
+    for (leaders.all(screen)) |group| {
         if (group.origLeader != window) continue;
         if (group.retainCount > 0) {
             group.retainCount -= 1;

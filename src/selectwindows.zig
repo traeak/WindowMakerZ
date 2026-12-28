@@ -1,18 +1,20 @@
 //! Selecting several windows, to do something with all of them.
 
 const common = @import("common.zig");
+const windowlist = @import("windowlist.zig");
 const c = common.c;
 
 pub fn unselectAll(screen: *c.WScreen) void {
-    const list: *c.WMArray = screen.selected_windows orelse return;
-    while (c.WMGetArrayItemCount(list) != 0) {
-        const window: *c.WWindow = @ptrCast(@alignCast(c.WMGetFromArray(list, 0)));
+    while (true) {
+        // Each one leaves the list
+        const left = windowlist.windows(screen.selected_windows);
+        if (left.len == 0) break;
+        const window = left[0];
         const icon: ?*c.WIcon = window.icon;
         if (window.flags.miniaturized and icon != null and icon.?.selected) c.wIconSelect(icon);
         c.wSelectWindow(window, c.False);
     }
-    c.WMFreeArray(list);
-    screen.selected_windows = null;
+    windowlist.free(&screen.selected_windows);
 }
 
 /// The user draws a frame around them, beginning with this click.

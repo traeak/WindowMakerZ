@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const windowlist = @import("windowlist.zig");
 const keyboardmove = @import("keyboardmove.zig");
 const shortcuts = @import("shortcuts.zig");
 const c = common.c;
@@ -266,16 +267,9 @@ fn shortcutChosen(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
     const screen: *c.WScreen = window.screen_ptr;
     const windows = &screen.shortcutWindows[@as(usize, @intCast(entry.*.order)) - all_options.len];
 
-    if (windows.*) |old| {
-        c.WMFreeArray(old);
-        windows.* = null;
-    }
     if (window.flags.selected and screen.selected_windows != null) {
-        windows.* = c.WMCreateArrayWithArray(screen.selected_windows);
-    } else {
-        windows.* = c.WMCreateArray(4);
-        c.WMAddToArray(windows.*, window);
-    }
+        windowlist.set(windows, windowlist.windows(screen.selected_windows));
+    } else windowlist.set(windows, &.{window});
 
     // It flashes
     c.wSelectWindow(window, @intFromBool(!window.flags.selected));
@@ -381,7 +375,7 @@ fn updateShortcuts(menu: *c.WMenu, window: *c.WWindow) void {
     for (entriesOf(menu)[all_options.len..], 0..) |entry, i| {
         if (screen.shortcutWindows[i]) |windows| {
             entry.*.flags.indicator_on = true;
-            entry.*.flags.indicator_type = if (c.WMCountInArray(windows, window) != 0) c.MI_DIAMOND else c.MI_CHECK;
+            entry.*.flags.indicator_type = if (windowlist.has(windows, window)) c.MI_DIAMOND else c.MI_CHECK;
         } else {
             entry.*.flags.indicator_on = false;
         }

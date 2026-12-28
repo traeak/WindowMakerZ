@@ -2,6 +2,7 @@
 //! or its size.
 
 const common = @import("common.zig");
+const windowlist = @import("windowlist.zig");
 const c = common.c;
 const heads = @import("heads.zig");
 const framewin = @import("framewin.zig");
@@ -25,22 +26,6 @@ pub fn rectOf(window: *const c.WWindow) Rect {
     return .{ .x = window.frame_x, .y = window.frame_y, .w = core.width, .h = core.height };
 }
 
-pub const Selected = struct {
-    list: ?*c.WMArray,
-    index: c_int = 0,
-
-    pub fn of(screen: *const c.WScreen) Selected {
-        return .{ .list = screen.selected_windows };
-    }
-
-    pub fn next(selected: *Selected) ?*c.WWindow {
-        const list = selected.list orelse return null;
-        if (selected.index >= c.WMGetArrayItemCount(list)) return null;
-        defer selected.index += 1;
-        return @ptrCast(@alignCast(c.WMGetFromArray(list, selected.index)));
-    }
-};
-
 /// Where it is after such a move. A part of it stays on the screen.
 fn moved(window: *const c.WWindow, dx: i64, dy: i64) Rect {
     const screen: *const c.WScreen = window.screen_ptr;
@@ -57,11 +42,11 @@ fn reachable(place: i64, size: i64, end: i64) i64 {
 
 /// Moves all selected windows, or this one if there are none.
 pub fn moveWindows(window: *c.WWindow, dx: i64, dy: i64) void {
-    var selected: Selected = .of(window.screen_ptr);
-    if (selected.list == null or c.WMGetArrayItemCount(selected.list) == 0) {
+    const selected = windowlist.windows(window.screen_ptr.*.selected_windows);
+    if (selected.len == 0) {
         return c.wWindowMove(window, int(window.frame_x + dx), int(window.frame_y + dy));
     }
-    while (selected.next()) |one| {
+    for (selected) |one| {
         const rect = moved(one, dx, dy);
         c.wWindowMove(one, int(rect.x), int(rect.y));
     }
@@ -107,14 +92,14 @@ fn toggleLine(screen: *const c.WScreen, x: i64, w: i64, y: i64) void {
 
 /// Those of all windows that moveWindows() would move.
 pub fn toggleOutlines(window: *const c.WWindow, dx: i64, dy: i64) void {
-    var selected: Selected = .of(window.screen_ptr);
-    if (selected.list == null) {
+    const selected = window.screen_ptr.*.selected_windows;
+    if (selected == null) {
         var rect = rectOf(window);
         rect.x += dx;
         rect.y += dy;
         return toggleOutline(window, rect);
     }
-    while (selected.next()) |one| toggleOutline(one, moved(one, dx, dy));
+    for (windowlist.windows(selected)) |one| toggleOutline(one, moved(one, dx, dy));
 }
 
 // Position and size
