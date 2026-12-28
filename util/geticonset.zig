@@ -1,6 +1,7 @@
 //! Makes a set of icons from those that the windows have now.
 
 const plist = @import("plist.zig");
+const proplist = @import("base").proplist;
 const c = @import("common.zig").c;
 const Command = @import("command.zig").Command;
 
@@ -21,27 +22,24 @@ pub export fn main(count: c_int, all: [*][*:0]u8) c_int {
     const rest = Command.rest(arguments);
 
     const path = c.wdefaultspathfordomain("WMWindowAttributes");
-    const windows = c.WMReadPropListFromFile(path) orelse {
+    const windows = plist.read(path) orelse {
         _ = c.printf("%s: could not load WindowMaker configuration file \"%s\".\n", program, path);
         return 1;
     };
-    if (!plist.isDictionary(windows)) {
+    if (windows.value != .dictionary) {
         _ = c.printf("%s: \"%s\" is not a dictionary\n", program, path);
         return 1;
     }
 
     const icons = plist.newDictionary();
-    var names: plist.Keys = .of(windows);
-    defer names.deinit();
-    while (names.next()) |name| {
-        const attributes = c.WMGetFromPLDictionary(windows, name) orelse continue;
-        const icon = plist.get(attributes, "Icon") orelse continue;
+    const entries = windows.value.dictionary;
+    for (entries.keys(), entries.values()) |name, attributes| {
+        const icon = attributes.get("Icon") orelse continue;
         const only_icon = plist.newDictionary();
-        defer c.WMReleasePropList(only_icon);
-        plist.put(only_icon, "Icon", icon);
-        c.WMPutInPLDictionary(icons, name, only_icon);
+        only_icon.set("Icon", icon);
+        proplist.put(icons.dict().?, name.retain(), only_icon);
     }
     if (rest.len == 1) return plist.writeNamed(icons, rest[0], program);
-    _ = c.puts(c.WMGetPropListDescription(icons, c.True));
+    plist.print(icons);
     return 0;
 }

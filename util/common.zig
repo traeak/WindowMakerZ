@@ -2,6 +2,11 @@
 
 const std = @import("std");
 
+comptime {
+    // Its functions for C
+    _ = @import("wutil");
+}
+
 /// The headers.
 pub const c = @import("c");
 

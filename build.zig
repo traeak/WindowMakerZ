@@ -192,7 +192,6 @@ pub fn build(b: *Build) void {
     wutil_m.addImport("cast", cast_m);
     wutil_m.addImport("base", base_m);
     pkg(wutil_m, &.{"x11"});
-    const wutil = cx.library("WUtil", wutil_m);
 
     const wmlib_m = cx.module(&.{});
     sources(wmlib_m, b, "wmlib", &wmlib_sources, &.{});
@@ -241,7 +240,6 @@ pub fn build(b: *Build) void {
     wmaker_m.addImport("fontsettings", fontsettings_m);
     wmaker_m.addImport("fontnames", fontnames_m);
     pkg(wmaker_m, &.{ "x11", "x11-xcb", "xcb", "xcb-res", "xext", "xrandr", "xinerama", "xrender", "xft", "fontconfig" });
-    // Not the library: src/ uses lib/base too, and there must be only one of it
     wmaker_m.addImport("wutil", wutil_m);
     wmaker_m.addImport("base", base_m);
     wmaker_m.linkLibrary(wraster);
@@ -269,7 +267,8 @@ pub fn build(b: *Build) void {
         m.addImport("c", if (u.headers) |path| utilityHeaders(b, cx, path) else util_c);
         pkg(m, u.libs);
         if (u.wraster) m.linkLibrary(wraster);
-        m.linkLibrary(wutil);
+        m.addImport("wutil", wutil_m);
+        m.addImport("base", base_m);
         b.installArtifact(b.addExecutable(.{ .name = u.name, .root_module = m }));
     }
 
@@ -330,9 +329,12 @@ pub fn build(b: *Build) void {
         .target = target,
         .optimize = optimize,
         .link_libc = true,
-        .imports = &.{.{ .name = "c", .module = util_c }},
+        .imports = &.{
+            .{ .name = "c", .module = util_c },
+            .{ .name = "wutil", .module = wutil_m },
+            .{ .name = "base", .module = base_m },
+        },
     });
-    util_m.linkLibrary(wutil);
     const autostart_m = b.createModule(.{ .root_source_file = b.path("WPrefs.app/autostart.zig"), .target = target, .optimize = optimize, .link_libc = true });
     const observers_m = b.createModule(.{ .root_source_file = b.path("src/observers.zig"), .target = target, .optimize = optimize });
     const slots_m = b.createModule(.{ .root_source_file = b.path("src/slots.zig"), .target = target, .optimize = optimize });

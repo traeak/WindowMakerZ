@@ -2,45 +2,41 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const plist = @import("../plist.zig");
 const c = common.c;
 const gpa = common.gpa;
 
-const PropList = c.WMPropList;
+const PropList = plist.PropList;
 
 /// Of the user, or of all users. Release it.
-fn valueOf(domain: [*:0]const u8, name: [*:0]const u8) ?*PropList {
+fn valueOf(domain: [*:0]const u8, name: [:0]const u8) ?*PropList {
     const own = c.wdefaultspathfordomain(domain);
     defer c.wfree(own);
-    const settings: ?*PropList = c.WMReadPropListFromFile(own);
+    const settings = plist.read(own);
     if (settings == null) common.warning(@src(), "could not open domain file %s", .{own});
     if (takeFrom(settings, name)) |value| return value;
 
     const shared = c.wglobaldefaultspathfordomain(domain);
     defer c.wfree(shared);
-    return takeFrom(c.WMReadPropListFromFile(shared), name);
+    return takeFrom(plist.read(shared), name);
 }
 
 /// Releases the settings.
-fn takeFrom(maybe: ?*PropList, name: [*:0]const u8) ?*PropList {
+fn takeFrom(maybe: ?*PropList, name: [:0]const u8) ?*PropList {
     const settings = maybe orelse return null;
-    defer c.WMReleasePropList(settings);
-    if (c.WMIsPLDictionary(settings) == 0) return null;
-    const key = c.WMCreatePLString(name);
-    defer c.WMReleasePropList(key);
-    const value: *PropList = c.WMGetFromPLDictionary(settings, key) orelse return null;
-    return c.WMRetainPropList(value);
+    defer settings.release();
+    return (settings.get(name) orelse return null).retain();
 }
 
 /// The folders with pictures, with colons between them.
 pub fn imageDirs(domain: [*:0]const u8) [:0]const u8 {
     var dirs: std.ArrayList(u8) = .empty;
     if (valueOf(domain, "PixmapPath")) |list| {
-        defer c.WMReleasePropList(list);
-        for (0..@intCast(if (c.WMIsPLArray(list) != 0) c.WMGetPropListItemCount(list) else 0)) |i| {
-            const dir = c.WMGetFromPLArray(list, @intCast(i));
-            if (c.WMIsPLString(dir) == 0) continue;
+        defer list.release();
+        for (list.items() orelse &.{}) |dir| {
+            const path = dir.text() orelse continue;
             if (dirs.items.len > 0) dirs.append(gpa, ':') catch common.oom();
-            dirs.appendSlice(gpa, std.mem.span(c.WMGetFromPLString(dir))) catch common.oom();
+            dirs.appendSlice(gpa, path) catch common.oom();
         }
     }
     return dirs.toOwnedSliceSentinel(gpa, 0) catch common.oom();
@@ -48,8 +44,8 @@ pub fn imageDirs(domain: [*:0]const u8) [:0]const u8 {
 
 pub fn wantsSmooth(domain: [*:0]const u8) bool {
     const value = valueOf(domain, "SmoothWorkspaceBack") orelse return false;
-    defer c.WMReleasePropList(value);
-    return c.WMIsPLString(value) != 0 and std.ascii.eqlIgnoreCase(std.mem.span(c.WMGetFromPLString(value)), "YES");
+    defer value.release();
+    return std.ascii.eqlIgnoreCase(value.text() orelse return false, "YES");
 }
 
 pub const Change = struct {
@@ -77,33 +73,30 @@ pub const Change = struct {
 
     /// The first workspace is 0.
     pub fn forWorkspace(change: Change, texture: [*:0]const u8, workspace: c_int) void {
-        const value: *PropList = c.WMCreatePropListFromDescription(texture) orelse
+        const value = plist.parse(texture) orelse
             return common.warning(@src(), "could not parse texture %s", .{texture});
-        defer c.WMReleasePropList(value);
 
         const list = change.backgrounds();
-        defer c.WMReleasePropList(list);
-        if (workspace < c.WMGetPropListItemCount(list)) {
-            c.WMDeleteFromPLArray(list, workspace);
-            c.WMInsertInPLArray(list, workspace, value);
+        defer list.release();
+        const index: usize = @intCast(workspace);
+        if (index < list.items().?.len) {
+            plist.replace(list, index, value);
         } else {
-            const none = c.WMCreatePLArray(null);
-            defer c.WMReleasePropList(none);
-            while (c.WMGetPropListItemCount(list) < workspace) c.WMAddToPLArray(list, none);
-            c.WMAddToPLArray(list, value);
+            while (list.items().?.len < index) list.add(plist.newList(&.{}));
+            list.add(value);
         }
 
-        const text = c.WMGetPropListDescription(list, c.False);
-        defer c.wfree(text);
+        const text = list.describe(false);
+        defer gpa.free(text);
         change.write("WorkspaceSpecificBack", text);
     }
 
     fn backgrounds(change: Change) *PropList {
         if (valueOf(change.domain, "WorkspaceSpecificBack")) |list| {
-            if (c.WMIsPLArray(list) != 0) return list;
-            c.WMReleasePropList(list);
+            if (list.value == .array) return list;
+            list.release();
         }
-        return c.WMCreatePLArray(null).?;
+        return plist.newList(&.{});
     }
 };
 

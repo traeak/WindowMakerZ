@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const files = @import("base").files;
 const fonts = @import("fonts.zig");
 const plist = @import("plist.zig");
 const style_file = @import("style.zig");
@@ -79,47 +80,47 @@ pub export fn main(count: c_int, all: [*][*:0]u8) c_int {
         return 1;
     }
 
-    c.WMPLSetCaseSensitive(c.False);
+    plist.ignoreCase();
     const settings = readSettings(program) orelse return 1;
     const style = plist.newDictionary();
     for (style_options) |name| {
-        const value = plist.get(settings, name) orelse continue;
+        const value = settings.get(name) orelse continue;
         if (convertedFont(name, value)) |font| {
             defer gpa.free(font);
             plist.putText(style, name, font);
-        } else plist.put(style, name, value);
+        } else style.set(name, value);
     }
     if (has_theme) for (theme_options) |name| {
-        if (plist.get(settings, name)) |value| plist.put(style, name, value);
+        if (settings.get(name)) |value| style.set(name, value);
     };
 
     if (is_pack) {
-        const pack: Pack = .create(rest[0], plist.get(settings, "PixmapPath"));
+        const pack: Pack = .create(rest[0], settings.get("PixmapPath"));
         if (pack.exists) pack.takeFiles(style);
         const path = std.fmt.allocPrintSentinel(gpa, "{s}/style", .{pack.dir}, 0) catch common.oom();
         return plist.write(style, path, program);
     }
     if (rest.len == 1) return plist.writeNamed(style, rest[0], program);
-    _ = c.puts(c.WMGetPropListDescription(style, c.True));
+    plist.print(style);
     return 0;
 }
 
 /// Those of the user, over those of all users.
 fn readSettings(program: [*:0]const u8) ?*PropList {
     const path = c.wdefaultspathfordomain("WindowMaker");
-    const own = c.WMReadPropListFromFile(path) orelse {
+    const own = plist.read(path) orelse {
         _ = c.printf("%s: could not load WindowMaker configuration file \"%s\".\n", program, path);
         return null;
     };
-    const shared = c.WMReadPropListFromFile(c.wglobaldefaultspathfordomain("WindowMaker")) orelse return own;
-    _ = c.WMMergePLDictionaries(shared, own, c.True);
-    c.WMReleasePropList(own);
+    const shared = plist.read(c.wglobaldefaultspathfordomain("WindowMaker")) orelse return own;
+    shared.merge(own, true);
+    own.release();
     return shared;
 }
 
 fn convertedFont(name: []const u8, value: *PropList) ?[:0]u8 {
     if (!style_file.isIn(&fonts.names, name)) return null;
-    return fonts.converted(plist.textOf(value) orelse return null, false);
+    return fonts.converted(value.text() orelse return null, false);
 }
 
 /// A folder with a style and all files that it needs.
@@ -139,28 +140,24 @@ const Pack = struct {
 
     /// Only their names stay in the style.
     fn takeFiles(pack: Pack, style: *PropList) void {
-        var names: plist.Keys = .of(style);
-        defer names.deinit();
-        while (names.next()) |name| {
-            const value = c.WMGetFromPLDictionary(style, name) orelse continue;
+        for (style.dict().?.values()) |value| {
             for (style_file.filesIn(value)) |index| pack.takeFile(value, index);
         }
     }
 
-    fn takeFile(pack: Pack, texture: *PropList, index: c_int) void {
-        const path = plist.textOf(plist.at(texture, index)) orelse return;
+    fn takeFile(pack: Pack, texture: *PropList, index: usize) void {
+        const path = texture.textAt(index) orelse return;
         const slash = std.mem.findScalarLast(u8, path, '/') orelse {
-            const found = c.wfindfileinarray(pack.picture_dirs, path) orelse
+            const found = files.findInArray(pack.picture_dirs, path) orelse
                 return common.warning(@src(), "Could not find file %s", .{path.ptr});
-            defer c.wfree(found);
+            defer gpa.free(found);
             _ = c.wcopy_file(pack.dir, found, path);
             return;
         };
-        const name = gpa.dupeSentinel(u8, path[slash + 1 ..], 0) catch common.oom();
-        defer gpa.free(name);
+        const name: *PropList = .createString(path[slash + 1 ..]);
         if (@as(?[*:0]u8, c.wexpandpath(path))) |source| {
             defer c.wfree(source);
-            _ = c.wcopy_file(pack.dir, source, name);
+            _ = c.wcopy_file(pack.dir, source, name.text().?);
         }
         plist.replace(texture, index, name);
     }

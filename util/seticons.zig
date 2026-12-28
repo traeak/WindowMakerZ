@@ -1,6 +1,7 @@
 //! Takes over the icons of a set of icons.
 
 const plist = @import("plist.zig");
+const proplist = @import("base").proplist;
 const c = @import("common.zig").c;
 const Command = @import("command.zig").Command;
 
@@ -18,26 +19,25 @@ pub export fn main(count: c_int, arguments: [*][*:0]u8) c_int {
     const program = arguments[0];
     const file = command.only(arguments[0..@intCast(count)], 1)[0];
     const path = c.wdefaultspathfordomain("WMWindowAttributes");
-    const windows = c.WMReadPropListFromFile(path) orelse {
+    const windows = plist.read(path) orelse {
         _ = c.printf("%s: could not load WindowMaker configuration file \"%s\".\n", program, path);
         return 1;
     };
-    const icons = c.WMReadPropListFromFile(file) orelse {
+    const icons = plist.read(file) orelse {
         _ = c.printf("%s: could not load icon set file \"%s\".\n", program, file);
         return 1;
     };
-    if (!plist.isDictionary(windows)) return refuse(program, path);
-    if (!plist.isDictionary(icons)) return refuse(program, file);
+    if (windows.value != .dictionary) return refuse(program, path);
+    if (icons.value != .dictionary) return refuse(program, file);
 
-    var names: plist.Keys = .of(icons);
-    defer names.deinit();
-    while (names.next()) |name| {
-        const icon = c.WMGetFromPLDictionary(icons, name);
-        if (!plist.isDictionary(icon)) continue;
-        if (c.WMGetFromPLDictionary(windows, name)) |attributes| {
+    const known = windows.dict().?;
+    const new = icons.value.dictionary;
+    for (new.keys(), new.values()) |name, icon| {
+        if (icon.value != .dictionary) continue;
+        if (known.get(name)) |attributes| {
             // Does nothing if that is no dictionary
-            _ = c.WMMergePLDictionaries(attributes, icon, c.True);
-        } else c.WMPutInPLDictionary(windows, name, icon);
+            attributes.merge(icon, true);
+        } else proplist.put(known, name.retain(), icon.retain());
     }
     return plist.write(windows, path, program);
 }

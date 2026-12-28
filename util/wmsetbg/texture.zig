@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("../common.zig");
 const fit_file = @import("fit.zig");
+const plist = @import("../plist.zig");
 const Rect = @import("view.zig").Rect;
 const View = @import("view.zig").View;
 const reason = @import("view.zig").reason;
@@ -24,8 +25,8 @@ pub const Texture = struct {
 
     /// Says what is wrong if it returns nothing.
     pub fn create(view: *const View, dirs: [*:0]const u8, text: [*:0]const u8) ?*Texture {
-        const list: ?*c.WMPropList = c.WMCreatePropListFromDescription(text);
-        defer if (list) |known| c.WMReleasePropList(known);
+        const list = plist.parse(text);
+        defer if (list) |known| known.release();
         const parser: Parser = .{ .view = view, .dirs = dirs, .text = text, .list = list };
         const texture = gpa.create(Texture) catch common.oom();
         texture.* = parser.parse() catch {
@@ -86,11 +87,11 @@ const Parser = struct {
     view: *const View,
     dirs: [*:0]const u8,
     text: [*:0]const u8,
-    list: ?*c.WMPropList,
+    list: ?*const plist.PropList,
 
     fn parse(parser: Parser) Told!Texture {
         const list = parser.list orelse return parser.unparsed();
-        if (c.WMIsPLArray(list) == 0 or c.WMGetPropListItemCount(list) < 2) return parser.unparsed();
+        if ((list.items() orelse return parser.unparsed()).len < 2) return parser.unparsed();
         const kind = kinds.get(std.mem.span(try parser.item(0))) orelse {
             common.warning(@src(), "invalid texture type %s", .{parser.text});
             return error.Told;
@@ -115,13 +116,11 @@ const Parser = struct {
         return error.Told;
     }
 
-    fn item(parser: Parser, index: c_int) Told![*:0]const u8 {
-        const value: ?*c.WMPropList = c.WMGetFromPLArray(parser.list, index);
-        if (c.WMIsPLString(value) == 0) return parser.unparsed();
-        return c.WMGetFromPLString(value);
+    fn item(parser: Parser, index: usize) Told![*:0]const u8 {
+        return parser.list.?.textAt(index) orelse parser.unparsed();
     }
 
-    fn color(parser: Parser, index: c_int) Told!c.XColor {
+    fn color(parser: Parser, index: usize) Told!c.XColor {
         const name = try parser.item(index);
         var result: c.XColor = undefined;
         if (c.XParseColor(parser.view.display, parser.view.colormap, name, &result) == 0) {
@@ -131,7 +130,7 @@ const Parser = struct {
         return result;
     }
 
-    fn rgb(parser: Parser, index: c_int) Told!c.RColor {
+    fn rgb(parser: Parser, index: usize) Told!c.RColor {
         return rgbOf(try parser.color(index));
     }
 
@@ -168,13 +167,13 @@ const Parser = struct {
 
     /// The first color was for screens with a palette.
     fn gradientOfMany(parser: Parser, direction: Direction) Told!Texture {
-        const count: usize = @intCast(c.WMGetPropListItemCount(parser.list) - 2);
+        const count = parser.list.?.items().?.len - 2;
         const colors = gpa.alloc(c.RColor, count) catch common.oom();
         defer gpa.free(colors);
         const pointers = gpa.allocSentinel(?*c.RColor, count, null) catch common.oom();
         defer gpa.free(pointers);
         for (colors, pointers, 2..) |*one, *pointer, i| {
-            one.* = try parser.rgb(@intCast(i));
+            one.* = try parser.rgb(i);
             pointer.* = one;
         }
         const width, const height = parser.sizeOf(direction, 32, 32);

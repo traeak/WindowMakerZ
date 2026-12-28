@@ -50,8 +50,8 @@ both know nothing about X. `src/x11/present.zig` puts the images on a window.
 
 `WINGs` has what is left of the old widget library: WUtil, with property lists,
 settings and timers for programs that use the C headers. The code behind it is in
-`lib/base`. The tools in `util` link WUtil, WPrefs uses only `lib/base`, and `wmaker`
-has both built in.
+`lib/base`. `wmaker` and the tools in `util` have both built in, WPrefs
+uses only `lib/base`.
 
 ## Tests
 

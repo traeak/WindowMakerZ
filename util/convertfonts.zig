@@ -44,19 +44,19 @@ pub export fn main(count: c_int, all: [*][*:0]u8) c_int {
 
     // The names of the fonts depend on it
     _ = c.setlocale(c.LC_ALL, "");
-    c.WMPLSetCaseSensitive(c.False);
+    plist.ignoreCase();
 
-    const style = c.WMReadPropListFromFile(file) orelse {
+    const style = plist.read(file) orelse {
         c.perror(file);
         _ = c.printf("%s: could not load style file\n", program);
         return 1;
     };
-    if (!plist.isDictionary(style)) {
+    if (style.value != .dictionary) {
         _ = c.printf("%s: '%s' is not a well formatted style file\n", program, file);
         return 1;
     }
     for (fonts.names ++ [_][:0]const u8{ "SystemFont", "BoldSystemFont" }) |name| {
-        const old = plist.textOf(plist.get(style, name)) orelse continue;
+        const old = plist.getText(style, name) orelse continue;
         const new = fonts.converted(old, keep_old_names) orelse continue;
         defer common.gpa.free(new);
         plist.putText(style, name, new);

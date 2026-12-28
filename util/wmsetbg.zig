@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const helper = @import("wmsetbg/helper.zig");
+const plist = @import("plist.zig");
 const settings = @import("wmsetbg/settings.zig");
 const show = @import("wmsetbg/show.zig").show;
 const Texture = @import("wmsetbg/texture.zig").Texture;
@@ -208,11 +209,11 @@ fn textureFor(request: Request, dirs: [*:0]const u8) [*:0]const u8 {
     const path = pathOf(request.image.?, dirs);
     defer gpa.free(path);
     // It can also have the quotes that it needs in a texture
-    const quoted: ?*c.WMPropList = if (request.color[0] == '"') c.WMCreatePropListFromDescription(request.color) else null;
-    const color = quoted orelse c.WMCreatePLString(request.color);
-    const list = c.WMCreatePLArray(c.WMCreatePLString(request.style), c.WMCreatePLString(path), color, @as(?*c.WMPropList, null));
-    defer c.WMReleasePropList(list);
-    return c.WMGetPropListDescription(list, c.False);
+    const quoted = if (request.color[0] == '"') plist.parse(request.color) else null;
+    const list = plist.newList(&.{ request.style, path });
+    defer list.release();
+    list.add(quoted orelse .createString(std.mem.span(request.color)));
+    return list.describe(false);
 }
 
 /// The window manager runs in another folder.

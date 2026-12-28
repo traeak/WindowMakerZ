@@ -54,31 +54,25 @@ pub export fn main(count: c_int, all: [*][*:0]u8) c_int {
     const rest = Command.rest(arguments);
     if (rest.len != 1) command.refuse(arguments);
 
-    c.WMPLSetCaseSensitive(c.False);
+    plist.ignoreCase();
     const path = c.wdefaultspathfordomain("WindowMaker");
-    const settings = c.WMReadPropListFromFile(path) orelse {
+    const settings = plist.read(path) orelse {
         c.perror(path);
         _ = c.printf("%s: could not load WindowMaker configuration file.\n", program);
         return 1;
     };
-    if (!plist.isDictionary(settings)) {
+    if (settings.value != .dictionary) {
         _ = c.printf("%s: \"%s\" is not a dictionary\n", program, path);
         return 1;
     }
 
     const style = read(program, rest[0]) orelse return 1;
     complete(style, ignored);
-    for (ignored.names[0..ignored.count]) |name| remove(style, name);
-    _ = c.WMMergePLDictionaries(settings, style, c.True);
+    for (ignored.names[0..ignored.count]) |name| style.unset(std.mem.span(name));
+    settings.merge(style, true);
     const status = plist.write(settings, path, program);
     if (status == 0) tellWindowMaker();
     return status;
-}
-
-fn remove(style: *PropList, name: [*:0]const u8) void {
-    const key = c.WMCreatePLString(name);
-    defer c.WMReleasePropList(key);
-    c.WMRemoveFromPLDictionary(style, key);
 }
 
 // Reading
@@ -92,12 +86,12 @@ fn read(program: [*:0]const u8, file: [*:0]const u8) ?*PropList {
     }
     if (status.st_mode & c.S_IFMT == c.S_IFDIR) return readTheme(program, file);
 
-    const style = c.WMReadPropListFromFile(file) orelse {
+    const style = plist.read(file) orelse {
         c.perror(file);
         _ = c.printf("%s:could not load style file.\n", program);
         return null;
     };
-    return if (plist.isDictionary(style)) style else refuse(program, file);
+    return if (style.value == .dictionary) style else refuse(program, file);
 }
 
 fn refuse(program: [*:0]const u8, file: [*:0]const u8) ?*PropList {
@@ -120,12 +114,12 @@ fn readTheme(program: [*:0]const u8, file: [*:0]const u8) ?*PropList {
         _ = c.printf("%s: %s: style file not found or not a file\n", program, path.ptr);
         return null;
     }
-    const style = c.WMReadPropListFromFile(path) orelse {
+    const style = plist.read(path) orelse {
         c.perror(path);
         _ = c.printf("%s: could not load style file.\n", program);
         return null;
     };
-    if (!plist.isDictionary(style)) return refuse(program, file);
+    if (style.value != .dictionary) return refuse(program, file);
 
     const short = shortened(std.mem.span(dir), std.mem.span(@as([*:0]const u8, c.wgethomedir())));
     defer gpa.free(short);
@@ -142,72 +136,56 @@ fn shortened(dir: []const u8, home: []const u8) []u8 {
 
 /// The files of the style are in this folder.
 fn completePaths(style: *PropList, dir: []const u8) void {
-    var names: plist.Keys = .of(style);
-    defer names.deinit();
-    while (names.next()) |name| {
-        const value = c.WMGetFromPLDictionary(style, name) orelse continue;
-        if (!std.ascii.eqlIgnoreCase(plist.textOf(name) orelse "", "WorkspaceSpecificBack")) {
+    for (style.dict().?.keys(), style.dict().?.values()) |name, value| {
+        if (!std.ascii.eqlIgnoreCase(name.text() orelse "", "WorkspaceSpecificBack")) {
             completePathsIn(value, dir);
             continue;
         }
-        var i: c_int = 0;
-        while (plist.at(value, i)) |texture| : (i += 1) completePathsIn(texture, dir);
+        for (value.items() orelse &.{}) |texture| completePathsIn(texture, dir);
     }
 }
 
 fn completePathsIn(texture: *PropList, dir: []const u8) void {
     for (style_file.filesIn(texture)) |index| {
-        const file = plist.textOf(plist.at(texture, index)) orelse continue;
+        const file = texture.textAt(index) orelse continue;
         const path = std.fmt.allocPrintSentinel(gpa, "{s}/{s}", .{ dir, file }, 0) catch common.oom();
         defer gpa.free(path);
-        plist.replace(texture, index, path);
+        plist.replace(texture, index, .createString(path));
     }
 }
 
 // Older styles do not have all settings
 
 fn complete(style: *PropList, ignored: Ignored) void {
-    var has_icon_title = false;
-    var has_resizebar = false;
-    var names: plist.Keys = .of(style);
-    defer names.deinit();
-    while (names.next()) |key| {
-        const name = plist.textOf(key) orelse continue;
-        const is_font = style_file.isIn(&fonts.names, name);
-        if ((ignored.fonts and is_font) or (ignored.cursors and style_file.isIn(&style_file.cursors, name))) {
-            c.WMRemoveFromPLDictionary(style, key);
-            continue;
-        }
-        if (is_font) convertFont(style, key);
-        if (style_file.isIn(&.{ "IconTitleColor", "IconTitleBack" }, name)) has_icon_title = true;
-        if (style_file.isIn(&.{"ResizebarBack"}, name)) has_resizebar = true;
-    }
+    if (ignored.fonts) for (fonts.names) |name| style.unset(name);
+    if (ignored.cursors) for (style_file.cursors) |name| style.unset(name);
+    convertFonts(style);
 
-    if (!has_icon_title) {
-        if (plist.get(style, "FTitleColor")) |color| plist.put(style, "IconTitleColor", color);
-        if (colorOf(plist.get(style, "FTitleBack"))) |color| {
-            defer c.WMReleasePropList(color);
-            plist.put(style, "IconTitleBack", color);
+    if (style.get("IconTitleColor") == null and style.get("IconTitleBack") == null) {
+        if (style.get("FTitleColor")) |color| style.set("IconTitleColor", color);
+        if (colorOf(style.get("FTitleBack"))) |color| {
+            defer color.release();
+            style.set("IconTitleBack", color);
         }
     }
-    if (!has_resizebar) if (colorOf(plist.get(style, "UTitleBack"))) |color| {
-        defer c.WMReleasePropList(color);
-        const kind = c.WMCreatePLString("solid");
-        defer c.WMReleasePropList(kind);
-        const texture = c.WMCreatePLArray(kind, color, @as(?*PropList, null)).?;
-        defer c.WMReleasePropList(texture);
-        plist.put(style, "ResizebarBack", texture);
+    if (style.get("ResizebarBack") == null) if (colorOf(style.get("UTitleBack"))) |color| {
+        const texture = plist.newList(&.{"solid"});
+        defer texture.release();
+        texture.add(color);
+        style.set("ResizebarBack", texture);
     };
-    if (plist.get(style, "MenuStyle") == null) plist.putText(style, "MenuStyle", "normal");
+    if (style.get("MenuStyle") == null) plist.putText(style, "MenuStyle", "normal");
 }
 
-fn convertFont(style: *PropList, key: *PropList) void {
-    const old = plist.textOf(c.WMGetFromPLDictionary(style, key)) orelse return;
-    const new = fonts.converted(old, false) orelse return;
-    defer gpa.free(new);
-    const value = c.WMCreatePLString(new);
-    defer c.WMReleasePropList(value);
-    c.WMPutInPLDictionary(style, key, value);
+/// Their settings keep the names that they have in the style, also with other cases.
+fn convertFonts(style: *PropList) void {
+    for (style.dict().?.keys(), style.dict().?.values()) |name, *value| {
+        if (!style_file.isIn(&fonts.names, name.text() orelse continue)) continue;
+        const new = fonts.converted(value.*.text() orelse continue, false) orelse continue;
+        defer gpa.free(new);
+        value.*.release();
+        value.* = .createString(new);
+    }
 }
 
 const Color = enum { first, average, behind_picture };
@@ -230,13 +208,13 @@ const colors = std.StaticStringMapWithEql(Color, std.static_string_map.eqlAsciiI
 /// One that goes with the texture. Release it.
 fn colorOf(maybe: ?*PropList) ?*PropList {
     const texture = maybe orelse return null;
-    const kind = colors.get(plist.textOf(plist.at(texture, 0)) orelse return null) orelse return null;
+    const kind = colors.get(texture.textAt(0) orelse return null) orelse return null;
     const color = plist.at(texture, if (kind == .behind_picture) 2 else 1) orelse return null;
     if (kind == .average) {
-        const from = plist.textOf(color) orelse return null;
-        if (plist.textOf(plist.at(texture, 2))) |to| if (average(from, to)) |text| return c.WMCreatePLString(&text);
+        const from = color.text() orelse return null;
+        if (texture.textAt(2)) |to| if (average(from, to)) |text| return .createString(&text);
     }
-    return c.WMRetainPropList(color);
+    return color.retain();
 }
 
 /// Only for colors like #102030.

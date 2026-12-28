@@ -50,11 +50,11 @@ pub export fn main(count: c_int, arguments: [*][*:0]u8) c_int {
     if (@hasDecl(c, "I18N")) openTranslations();
 
     const menu = plist.newList(&.{"Window Maker"});
-    plist.add(menu, programs());
+    menu.add(programs());
     add(menu, &.{ tr("Run..."), "SHEXEC", tr("%A(Run, Type command:)") });
-    plist.add(menu, appearance());
+    menu.add(appearance());
     add(menu, &.{ tr("Workspaces"), "WORKSPACE_MENU" });
-    plist.add(menu, workspace());
+    menu.add(workspace());
     add(menu, &.{ tr("Configure Window Maker"), "EXEC", "WPrefs" });
     add(menu, &.{ tr("Info Panel"), "INFO_PANEL" });
     add(menu, &.{ tr("Restart Window Maker"), "RESTART" });
@@ -62,7 +62,7 @@ pub export fn main(count: c_int, arguments: [*][*:0]u8) c_int {
     if (isInstalled("xlock")) add(menu, &.{ tr("Lock Screen"), "EXEC", "xlock -allowroot -usefirst -mode matrix" });
     add(menu, &.{ tr("Exit Window Maker"), "EXIT" });
 
-    _ = c.puts(c.WMGetPropListJSON(menu));
+    _ = c.puts(menu.describeJson());
     return 0;
 }
 
@@ -78,7 +78,7 @@ fn openTranslations() void {
 
 /// A name, what it does and the arguments of that.
 fn add(menu: *PropList, item: []const [*:0]const u8) void {
-    plist.add(menu, plist.newList(item));
+    menu.add(plist.newList(item));
 }
 
 fn addFormatted(menu: *PropList, name: [*:0]const u8, action: [*:0]const u8, comptime format: []const u8, values: anytype) void {
@@ -121,7 +121,7 @@ fn programs() *PropList {
 
 /// It has at least its name.
 fn addUnlessEmpty(menu: *PropList, submenu: *PropList) void {
-    if (c.WMGetPropListItemCount(submenu) > 1) plist.add(menu, submenu) else c.WMReleasePropList(submenu);
+    if (submenu.items().?.len > 1) menu.add(submenu) else submenu.release();
 }
 
 fn addWindowManagers(menu: *PropList) void {
@@ -141,7 +141,7 @@ fn appearance() *PropList {
     addFormatted(menu, tr("Themes"), "OPEN_MENU", open_menu, .{ "Themes", "Themes", "setstyle" });
     addFormatted(menu, tr("Styles"), "OPEN_MENU", open_menu, .{ "Styles", "Styles", "setstyle" });
     addFormatted(menu, tr("Icon Sets"), "OPEN_MENU", open_menu, .{ "IconSets", "IconSets", "seticons" });
-    plist.add(menu, background());
+    menu.add(background());
     add(menu, &.{ tr("Save Theme"), "SHEXEC", "getstyle -p \"%a(Theme name, Name to save theme as)\"" });
     add(menu, &.{
         tr("Save IconSet"),
@@ -157,12 +157,12 @@ fn background() *PropList {
 
     const solid = plist.newList(&.{tr("Solid")});
     for (colors) |color| addFormatted(solid, tr(color[0]), "EXEC", set ++ "'(solid, \"{s}\")'", .{color[1]});
-    plist.add(menu, solid);
+    menu.add(solid);
 
     const gradient = plist.newList(&.{tr("Gradient")});
     add(gradient, &.{ tr("Sunset"), "EXEC", set ++ "'(mvgradient, deepskyblue4, black, deepskyblue4, tomato4)'" });
     for (gradients) |g| addFormatted(gradient, tr(g[0]), "EXEC", set ++ "'(vgradient, \"{s}\", \"{s}\")'", .{ g[1], g[2] });
-    plist.add(menu, gradient);
+    menu.add(gradient);
 
     add(menu, &.{ tr("Images"), "OPEN_MENU", "-noext $XDG_CONFIG_HOME/windowmaker/Backgrounds WITH wmsetbg -u -t" });
     return menu;

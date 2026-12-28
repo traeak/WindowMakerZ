@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const desktop_entry = @import("wmmenugen/desktop_entry.zig");
+const plist = @import("plist.zig");
 const programs = @import("wmmenugen/programs.zig");
 const wmconfig = @import("wmmenugen/wmconfig.zig");
 const Menu = @import("wmmenugen/menu.zig").Menu;
@@ -91,7 +92,7 @@ fn run(arena: Allocator, arguments: []const [*:0]const u8) Error!Status {
         _ = c.fprintf(c.stderr, "%s: parsers failed to create a valid menu\n", program);
         return .failed;
     }
-    _ = c.puts(c.WMGetPropListDescription(try reader.menu.toList(arena, programs.findTerminal()), c.True));
+    plist.print(try reader.menu.toList(arena, programs.findTerminal()));
     return .done;
 }
 

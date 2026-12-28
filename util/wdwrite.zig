@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const plist = @import("plist.zig");
+const proplist = @import("base").proplist;
 const c = @import("common.zig").c;
 const Command = @import("command.zig").Command;
 
@@ -18,13 +19,13 @@ const command: Command = .{
 pub export fn main(count: c_int, arguments: [*][*:0]u8) c_int {
     const program = arguments[0];
     const domain, const key, const text = command.only(arguments[0..@intCast(count)], 3).*;
-    const value = c.WMCreatePropListFromDescription(text) orelse {
+    const value = plist.parse(text) orelse {
         _ = c.printf("%s: syntax error in value \"%s\"", program, text);
         return 1;
     };
 
     const path = c.wdefaultspathfordomain(domain);
-    const settings = c.WMReadPropListFromFile(path) orelse new: {
+    const settings = plist.read(path) orelse new: {
         // It may have a mistake that can be corrected
         if (!isEmpty(path)) {
             _ = c.fprintf(c.stderr, "%s: could not read \"%s\", so it is not changed\n", program, path);
@@ -32,12 +33,12 @@ pub export fn main(count: c_int, arguments: [*][*:0]u8) c_int {
         }
         break :new plist.newDictionary();
     };
-    if (!plist.isDictionary(settings)) {
+    if (settings.value != .dictionary) {
         _ = c.fprintf(c.stderr, "%s: \"%s\" is not a dictionary\n", program, path);
         return 1;
     }
-    plist.put(settings, key, value);
-    return @intFromBool(c.WMWritePropListToFile(settings, path) == 0);
+    settings.set(std.mem.span(key), value);
+    return @intFromBool(!proplist.saveFile(settings, path));
 }
 
 /// Or does not exist

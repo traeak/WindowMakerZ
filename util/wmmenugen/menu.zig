@@ -3,7 +3,6 @@
 const std = @import("std");
 const common = @import("../common.zig");
 const plist = @import("../plist.zig");
-const c = common.c;
 const tr = common.tr;
 const Allocator = std.mem.Allocator;
 const Error = Allocator.Error;
@@ -92,8 +91,8 @@ pub const Menu = struct {
         std.mem.sort(*Menu, menu.menus.items, {}, lessThan);
         std.mem.sort(Program, menu.programs.items, {}, Program.lessThan);
         const list = plist.newList(&.{try arena.dupeSentinel(u8, menu.name, 0)});
-        for (menu.menus.items) |item| plist.add(list, try item.toList(arena, terminal));
-        for (menu.programs.items) |item| plist.add(list, try item.toList(arena, terminal));
+        for (menu.menus.items) |item| list.add(try item.toList(arena, terminal));
+        for (menu.programs.items) |item| list.add(try item.toList(arena, terminal));
         return list;
     }
 };

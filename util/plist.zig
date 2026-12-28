@@ -1,100 +1,73 @@
-//! Property lists, as far as the small tools need them. Values that these functions get still
-//! belong to the caller, and those that they return belong to the list.
+//! Shorter ways to use the property lists of lib/base.
 
 const std = @import("std");
-const common = @import("common.zig");
-const c = common.c;
+const c = @import("common.zig").c;
+const proplist = @import("base").proplist;
 
-pub const PropList = c.WMPropList;
+pub const PropList = proplist.PropList;
 
-/// Nothing if it is no string.
-pub fn textOf(maybe: ?*PropList) ?[:0]const u8 {
-    if (!isText(maybe)) return null;
-    return std.mem.span(@as([*:0]const u8, c.WMGetFromPLString(maybe)));
+/// For the names in styles and in the settings of the window manager.
+pub fn ignoreCase() void {
+    proplist.case_sensitive = false;
 }
 
-pub fn isText(maybe: ?*PropList) bool {
-    return c.WMIsPLString(maybe) != 0;
+pub fn read(path: [*:0]const u8) ?*PropList {
+    return proplist.readFile(std.mem.span(path));
 }
 
-pub fn isDictionary(maybe: ?*PropList) bool {
-    return c.WMIsPLDictionary(maybe) != 0;
-}
-
-/// Nothing if it is no array, or too short.
-pub fn at(list: *PropList, index: c_int) ?*PropList {
-    return c.WMGetFromPLArray(list, index);
-}
-
-pub fn replace(list: *PropList, index: c_int, text: [*:0]const u8) void {
-    const value = c.WMCreatePLString(text);
-    defer c.WMReleasePropList(value);
-    c.WMDeleteFromPLArray(list, index);
-    c.WMInsertInPLArray(list, index, value);
+/// Takes both forms.
+pub fn parse(c_text: [*:0]const u8) ?*PropList {
+    const text = std.mem.span(c_text);
+    return proplist.parseText(.ofText(text), text, null);
 }
 
 /// An array of strings.
 pub fn newList(texts: []const [*:0]const u8) *PropList {
-    const list = c.WMCreatePLArray(null).?;
-    for (texts) |text| add(list, c.WMCreatePLString(text).?);
+    const list: *PropList = .createArray(&.{});
+    for (texts) |text| list.add(.createString(std.mem.span(text)));
     return list;
 }
 
-/// The value then belongs to the list.
-pub fn add(list: *PropList, value: *PropList) void {
-    defer c.WMReleasePropList(value);
-    c.WMAddToPLArray(list, value);
-}
-
 pub fn newDictionary() *PropList {
-    return c.WMCreatePLDictionary(null, null).?;
+    return .create(.{ .dictionary = .empty });
 }
 
-pub fn get(dictionary: *PropList, name: [*:0]const u8) ?*PropList {
-    const key = c.WMCreatePLString(name);
-    defer c.WMReleasePropList(key);
-    return c.WMGetFromPLDictionary(dictionary, key);
+/// Nothing if it is no array, or too short.
+pub fn at(list: *const PropList, index: usize) ?*PropList {
+    const items = list.items() orelse return null;
+    return if (index < items.len) items[index] else null;
 }
 
-pub fn put(dictionary: *PropList, name: [*:0]const u8, value: *PropList) void {
-    const key = c.WMCreatePLString(name);
-    defer c.WMReleasePropList(key);
-    c.WMPutInPLDictionary(dictionary, key, value);
+/// An item that the array has. The new one then belongs to the array.
+pub fn replace(list: *PropList, index: usize, item: *PropList) void {
+    const old = &list.array().?.items[index];
+    old.*.release();
+    old.* = item;
 }
 
-pub fn putText(dictionary: *PropList, name: [*:0]const u8, text: [*:0]const u8) void {
-    const value = c.WMCreatePLString(text).?;
-    defer c.WMReleasePropList(value);
-    put(dictionary, name, value);
+pub fn getText(dictionary: *const PropList, name: [:0]const u8) ?[:0]const u8 {
+    return (dictionary.get(name) orelse return null).text();
 }
 
-/// Of a dictionary. They stay the same if it changes.
-pub const Keys = struct {
-    list: *PropList,
-    index: c_int = 0,
+pub fn putText(dictionary: *PropList, name: []const u8, text: []const u8) void {
+    const value: *PropList = .createString(text);
+    defer value.release();
+    dictionary.set(name, value);
+}
 
-    pub fn of(dictionary: *PropList) Keys {
-        return .{ .list = c.WMGetPLDictionaryKeys(dictionary).? };
-    }
-
-    pub fn deinit(keys: Keys) void {
-        c.WMReleasePropList(keys.list);
-    }
-
-    pub fn next(keys: *Keys) ?*PropList {
-        defer keys.index += 1;
-        return at(keys.list, keys.index);
-    }
-};
+/// In the older form.
+pub fn print(list: *const PropList) void {
+    _ = c.puts(list.describe(true));
+}
 
 /// For our own settings. Returns the exit status of the program.
-pub fn write(list: *PropList, path: [*:0]const u8, program: [*:0]const u8) c_int {
-    return finish(c.WMWritePropListToFile(list, path) != 0, path, program);
+pub fn write(list: *const PropList, path: [*:0]const u8, program: [*:0]const u8) c_int {
+    return finish(proplist.saveFile(list, path), path, program);
 }
 
 /// For a file that the user has named, anywhere.
-pub fn writeNamed(list: *PropList, path: [*:0]const u8, program: [*:0]const u8) c_int {
-    return finish(c.WMWritePropListToNamedFile(list, path) != 0, path, program);
+pub fn writeNamed(list: *const PropList, path: [*:0]const u8, program: [*:0]const u8) c_int {
+    return finish(proplist.saveNamedFile(list, path), path, program);
 }
 
 fn finish(is_written: bool, path: [*:0]const u8, program: [*:0]const u8) c_int {
