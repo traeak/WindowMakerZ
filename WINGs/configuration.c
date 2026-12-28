@@ -89,13 +89,14 @@ void W_ReadConfigurations(void)
 		WINGsConfiguration.defaultFontSize = WMGetUDIntegerForKey(defaults, "DefaultFontSize");
 	}
 
-	if (!WINGsConfiguration.systemFont) {
+	/* An empty name says as much as none, and a size below zero is none */
+	if (!WINGsConfiguration.systemFont || !*WINGsConfiguration.systemFont) {
 		WINGsConfiguration.systemFont = SYSTEM_FONT;
 	}
-	if (!WINGsConfiguration.boldSystemFont) {
+	if (!WINGsConfiguration.boldSystemFont || !*WINGsConfiguration.boldSystemFont) {
 		WINGsConfiguration.boldSystemFont = BOLD_SYSTEM_FONT;
 	}
-	if (WINGsConfiguration.defaultFontSize == 0) {
+	if (WINGsConfiguration.defaultFontSize <= 0) {
 		WINGsConfiguration.defaultFontSize = DEFAULT_FONT_SIZE;
 	}
 	if (!aaIsSet) {

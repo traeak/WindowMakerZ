@@ -32,10 +32,17 @@ pub fn read() void {
     global.load("WMGLOBAL") catch {};
     _ = atexit(saveOwn);
 
-    if (string("SystemFont")) |name| system_font = copy(name);
-    if (string("BoldSystemFont")) |name| bold_system_font = copy(name);
+    // An empty name says as much as none, and a size below zero is none
+    if (string("SystemFont")) |name| if (name.len > 0) {
+        system_font = copy(name);
+    };
+    if (string("BoldSystemFont")) |name| if (name.len > 0) {
+        bold_system_font = copy(name);
+    };
     if (string("FloppyPath")) |path| disk_path = copy(path);
-    if (number("DefaultFontSize")) |size| font_size = size;
+    if (number("DefaultFontSize")) |size| if (size > 0) {
+        font_size = size;
+    };
     if (number("DoubleClickTime")) |delay| double_click_delay = @bitCast(delay);
     if (string("AntialiasedText") != null) antialiased_text = boolean("AntialiasedText");
 }
