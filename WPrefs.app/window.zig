@@ -8,6 +8,7 @@ const host_zig = @import("host.zig");
 const settings = @import("settings.zig");
 const render = @import("render");
 const ui = @import("ui");
+const toplevel = @import("toplevel.zig");
 const Version = @import("version.zig").Version;
 const c = common.c;
 const tr = common.tr;
@@ -41,7 +42,7 @@ var entries = [_]Entry{
 var current: ?*Entry = null;
 
 var screen: *c.WMScreen = undefined;
-var window: *c.WMWindow = undefined;
+var window: toplevel.TopLevel = undefined;
 /// Everything in it except for the sections.
 var host: host_zig.Host = undefined;
 /// Where the buttons of the sections are.
@@ -59,19 +60,11 @@ const height = 390;
 pub fn open(on: *c.WMScreen) error{OutOfMemory}!void {
     screen = on;
     loadIcon();
-    createWindow();
-    c.WMRealizeWidget(window);
-    try host.initWindow(window);
+    try createWindow();
+    try host.initWindow(&window);
     try addWidgets();
-    c.WMMapWidget(host.box);
     host.finish();
-
-    const pid: c_long = c.getpid();
-    const property = c.XInternAtom(host.display, "_NET_WM_PID", c.False);
-    _ = c.XChangeProperty(host.display, c.WMWidgetXID(window), property, c.XA_CARDINAL, 32, c.PropModeReplace, @ptrCast(&pid), 1);
-    c.WMSetWindowMiniwindowImage(window, c.WMGetApplicationIconImage(screen));
-
-    c.WMMapWidget(window);
+    window.map();
     say(tr("Loading Window Maker configuration files..."));
     try loadSettings();
     say(tr("Initializing configuration panels..."));
@@ -85,18 +78,27 @@ fn loadIcon() void {
     const image = c.RLoadImage(c.WMScreenRContext(screen), path, 0) orelse
         return common.warning(@src(), tr("could not load image file %s:%s"), .{ path, c.RMessageForError(c.RErrorCode) });
     defer c.RReleaseImage(image);
-    c.WMSetApplicationIconImage(screen, image);
+    toplevel.setIcon(c.WMScreenDisplay(screen).?, c.WMScreenRContext(screen), image);
 }
 
-fn createWindow() void {
-    window = c.WMCreateWindow(screen, "wprefs") orelse common.oom();
-    host_zig.main_window = window;
-    c.WMResizeWidget(window, width, height);
-    c.WMSetWindowTitle(window, tr("Window Maker Preferences"));
-    c.WMSetWindowCloseAction(window, quit, null);
-    c.WMSetWindowMaxSize(window, width, height);
-    c.WMSetWindowMinSize(window, width, height);
-    c.WMSetWindowMiniwindowTitle(window, tr("Preferences"));
+fn createWindow() error{OutOfMemory}!void {
+    try window.create(screen, .{
+        .name = "wprefs",
+        .title = tr("Window Maker Preferences"),
+        .icon_title = tr("Preferences"),
+        .style = .{ .closable = true, .miniaturizable = true },
+        .w = width,
+        .h = height,
+        .on_close = .init(&host, quit),
+    });
+    host_zig.main_window = &window;
+    window.setMinSize(width, height);
+    window.setMaxSize(width, height);
+    window.setProcess();
+    if (toplevel.copyIcon()) |image| {
+        defer image.release();
+        try window.setPicture(image);
+    }
 }
 
 fn addWidgets() error{OutOfMemory}!void {
@@ -160,9 +162,9 @@ fn showSection(entry: *Entry, _: *ui.Widget) void {
     // The section may ask something
     host.update();
     const section = &entry.section;
-    if (!entry.exists) section.create(window);
+    if (!entry.exists) section.create();
     entry.exists = true;
-    c.WMSetWindowTitle(window, tr(section.title));
+    window.setTitle(tr(section.title));
     section.show();
     if (current) |old| old.section.hide();
     current = entry;
@@ -171,10 +173,10 @@ fn showSection(entry: *Entry, _: *ui.Widget) void {
 // The buttons
 
 fn onClose(_: *host_zig.Host, _: *ui.Widget) void {
-    quit(null, null);
+    quit(&host);
 }
 
-fn quit(_: ?*c.WMWidget, _: ?*anyopaque) callconv(.c) void {
+fn quit(_: *host_zig.Host) void {
     for (&entries) |*entry| if (entry.exists) entry.section.close();
     c.WMReleaseApplication();
     c.exit(0);
@@ -213,7 +215,7 @@ fn reconfigure() void {
 }
 
 fn tell(title: [:0]const u8, message: [:0]const u8) void {
-    alert.tell(screen, window, title, message);
+    alert.tell(screen, &window, title, message);
 }
 
 /// The format is that of printf().

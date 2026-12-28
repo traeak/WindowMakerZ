@@ -13,6 +13,7 @@ const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
 const N_ = common.N_;
+const TopLevel = @import("toplevel.zig").TopLevel;
 const Well = @import("well.zig").Well;
 const Direction = textures.Direction;
 const Image = render.Image;
@@ -53,7 +54,7 @@ const w = 325;
 const h = 423;
 
 pub const TexturePanel = struct {
-    window: *c.WMWindow,
+    window: *TopLevel,
     host: *host_zig.Host,
     name: *ui.Widget,
     kind: *ui.Widget,
@@ -91,18 +92,21 @@ pub const TexturePanel = struct {
 
     const all_directions = std.enums.values(Direction);
 
-    pub fn create(owner: *c.WMWindow) error{OutOfMemory}!*TexturePanel {
-        const window = c.WMCreatePanelWithStyleForWindow(owner, "texturePanel", c.WMTitledWindowMask | c.WMClosableWindowMask) orelse
-            return error.OutOfMemory;
-        c.WMResizeWidget(window, w, h);
-        c.WMSetWindowTitle(window, tr("Texture Panel"));
+    pub fn create(owner: *const TopLevel) error{OutOfMemory}!*TexturePanel {
         const texture = try gpa.create(TexturePanel);
+        const window = try gpa.create(TopLevel);
+        try window.create(owner.screen, .{
+            .name = "texturePanel",
+            .title = tr("Texture Panel"),
+            .style = .{ .closable = true },
+            .w = w,
+            .h = h,
+            .on_close = .init(texture, onClose),
+            .owner = owner,
+        });
         const host = try gpa.create(host_zig.Host);
         try host.initWindow(window);
         try texture.addWidgets(window, host);
-        c.WMSetWindowCloseAction(window, onClose, texture);
-        c.WMRealizeWidget(window);
-        c.WMMapWidget(host.box);
         host.finish();
         try texture.changeColor(.hue);
         try texture.changeColor(.saturation);
@@ -110,7 +114,7 @@ pub const TexturePanel = struct {
         return texture;
     }
 
-    fn addWidgets(texture: *TexturePanel, window: *c.WMWindow, host: *host_zig.Host) error{OutOfMemory}!void {
+    fn addWidgets(texture: *TexturePanel, window: *TopLevel, host: *host_zig.Host) error{OutOfMemory}!void {
         const panel = &host.panel;
         const font = host.font;
         var kinds: [kind_texts.len]ui.PopUp.Item = undefined;
@@ -208,16 +212,14 @@ pub const TexturePanel = struct {
 
         const display = texture.host.display;
         const screen = c.XDefaultScreen(display);
-        c.WMSetWindowInitialPosition(
-            texture.window,
-            @divTrunc(c.XDisplayWidth(display, screen) - w, 2),
-            @divTrunc(c.XDisplayHeight(display, screen) - h, 2),
-        );
-        c.WMMapWidget(texture.window);
+        const x = @divTrunc(c.XDisplayWidth(display, screen) - w, 2);
+        const y = @divTrunc(c.XDisplayHeight(display, screen) - h, 2);
+        texture.window.place(x, y, .program);
+        texture.window.map();
     }
 
     pub fn hide(texture: *TexturePanel) void {
-        c.WMUnmapWidget(texture.window);
+        texture.window.unmap();
     }
 
     /// Valid until the user changes it.
@@ -530,8 +532,7 @@ pub const TexturePanel = struct {
         texture.hide();
     }
 
-    fn onClose(_: ?*c.WMWidget, data: ?*anyopaque) callconv(.c) void {
-        const texture: *TexturePanel = @ptrCast(@alignCast(data));
+    fn onClose(texture: *TexturePanel) void {
         texture.hide();
     }
 

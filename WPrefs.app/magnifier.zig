@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const events = @import("events.zig");
 const host_zig = @import("host.zig");
 const render = @import("render");
 const ui = @import("ui");
@@ -40,8 +41,7 @@ pub fn takeColor(host: *const host_zig.Host, cancelled: *const bool) ?render.Col
     }
 
     while (!cancelled.*) {
-        var event: c.XEvent = undefined;
-        c.WMNextEvent(display, &event);
+        var event = events.next(display);
         if (event.type == c.ButtonPress) {
             return if (event.xbutton.button == c.Button1) colorAt(screen, event.xbutton.x_root, event.xbutton.y_root) else null;
         } else if (event.type == c.MotionNotify) {
@@ -50,9 +50,7 @@ pub fn takeColor(host: *const host_zig.Host, cancelled: *const bool) ?render.Col
             place = .{ event.xmotion.x_root, event.xmotion.y_root };
             _ = c.XMoveWindow(display, glass, place[0] - hot, place[1] - hot);
             show(host, glass, screen, place);
-        } else if (!host_zig.handleEvent(&event)) {
-            _ = c.WMHandleEvent(&event);
-        }
+        } else host_zig.handleEvent(&event);
     }
     return null;
 }

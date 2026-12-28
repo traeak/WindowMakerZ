@@ -3,9 +3,11 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const events = @import("events.zig");
 const host_zig = @import("host.zig");
 const menuitem = @import("menuitem.zig");
 const render = @import("render");
+const TopLevel = @import("toplevel.zig").TopLevel;
 const ui = @import("ui");
 const c = common.c;
 const gpa = common.gpa;
@@ -106,17 +108,12 @@ pub const Shared = struct {
     }
 };
 
-/// A window of a menu. For WINGs it is a widget.
+/// A window of a menu.
 const Window = struct {
-    widget: c.W_WidgetType,
-    view: *c.WMView,
+    top: TopLevel,
     host: Host,
     field: *ui.Widget,
     close: *ui.Widget,
-
-    fn id(own: *const Window) c.Window {
-        return c.WMViewXID(own.view);
-    }
 };
 
 const edge = 1;
@@ -176,7 +173,7 @@ pub const Menu = struct {
         if (std.mem.findScalar(*Menu, menu.shared.all.items, menu)) |i| _ = menu.shared.all.orderedRemove(i);
         if (menu.window()) |own| {
             own.host.deinit();
-            c.W_DestroyView(own.view);
+            own.top.destroy();
             gpa.destroy(own);
         }
         gpa.destroy(menu);
@@ -256,7 +253,7 @@ pub const Menu = struct {
             place.w = w;
             place.h = h;
             own.close.place.x = w - 20 + edge;
-            c.W_ResizeView(own.view, @intCast(w), @intCast(h));
+            own.top.resize(w, h);
             own.host.resize(w, h) catch common.oom();
         }
         menu.repaint();
@@ -288,13 +285,10 @@ pub const Menu = struct {
 
     fn realize(menu: *Menu) Error!*Window {
         if (menu.window()) |own| return own;
-        const screen = menu.shared.host.screen;
         const w, const h = menu.measure();
         const own = try gpa.create(Window);
-        const view: *c.WMView = c.W_CreateTopView(screen) orelse return error.OutOfMemory;
-        own.* = .{ .widget = .{ .widgetClass = widgetClass(), .view = view }, .view = view, .host = undefined, .field = undefined, .close = undefined };
-        c.W_ResizeView(view, @intCast(w), @intCast(h));
-        try own.host.initWindow(&own.widget);
+        try own.top.createMenu(menu.shared.host.screen, w, h);
+        try own.host.initWindow(&own.top);
         const panel = &own.host.panel;
         panel.adding_to = ui.onPages(&.{ @backingInt(Page.editing), @backingInt(Page.editing_closeable) });
         own.field = try panel.addField(.{ .x = 0, .y = 0, .w = w, .h = menu.shared.itemHeight() }, menu.shared.font, "", true);
@@ -306,34 +300,25 @@ pub const Menu = struct {
         menu.kind = .{ .window = own };
         menu.drawing = try panel.addDrawing(.{ .x = 0, .y = 0, .w = w, .h = h }, menu.asDrawing());
 
-        c.W_RealizeView(view);
-        c.WMMapWidget(own.host.box);
-        writeAttributes(own.host.display, own.id());
         own.host.finish();
         return own;
     }
 
     fn map(menu: *Menu) void {
         const own = menu.window() orelse return;
-        c.W_MapView(own.view);
+        own.top.map();
         menu.is_mapped = true;
     }
 
     fn unmap(menu: *Menu) void {
         const own = menu.window() orelse return;
-        c.W_UnmapView(own.view);
+        own.top.unmap();
         menu.is_mapped = false;
     }
 
     pub fn open(menu: *Menu, x: i32, y: i32) Error!void {
         const own = try menu.realize();
-        const hints: *c.XSizeHints = c.XAllocSizeHints() orelse return error.OutOfMemory;
-        defer _ = c.XFree(hints);
-        hints.flags = c.USPosition;
-        hints.x = x;
-        hints.y = y;
-        c.W_MoveView(own.view, x, y);
-        c.XSetWMNormalHints(own.host.display, own.id(), hints);
+        own.top.place(x, y, .user);
         menu.map();
     }
 
@@ -353,11 +338,12 @@ pub const Menu = struct {
     fn openSubmenu(menu: *Menu, item: *const Item) Error!void {
         const submenu = item.submenu orelse return;
         if (submenu.is_mapped) return;
-        const place = c.WMGetViewScreenPosition(menu.window().?.view);
+        const top = &menu.window().?.top;
+        const x, const y = top.frameOrigin(top.id);
         const index = std.mem.findScalar(*Item, menu.items.items, @constCast(item)).?;
         const w = menu.drawing.?.place.w;
         // Its first item is beside this one
-        try submenu.open(place.x + w, place.y + menu.offsetOf(index) - edge - menu.shared.titleHeight());
+        try submenu.open(x + w, y + menu.offsetOf(index) - edge - menu.shared.titleHeight());
         submenu.is_torn_off = false;
     }
 
@@ -503,8 +489,7 @@ pub const Menu = struct {
         const display = menu.shared.host.display;
         const start = pointer(display);
         while (true) {
-            var event: c.XEvent = undefined;
-            c.WMNextEvent(display, &event);
+            var event = events.next(display);
             switch (event.type) {
                 c.ButtonRelease => return,
                 c.MotionNotify => {
@@ -521,19 +506,18 @@ pub const Menu = struct {
     fn dragWindow(menu: *Menu, start: [2]c_int) void {
         const own = menu.window().?;
         const display = own.host.display;
-        c.W_RaiseView(own.view);
-        const x, const y = positionOf(display, own.id());
+        own.top.raise();
+        const x, const y = positionOf(display, own.top.id);
         grabPointer(display);
         defer _ = c.XUngrabPointer(display, c.CurrentTime);
         menu.tearOff();
         while (true) {
-            var event: c.XEvent = undefined;
-            c.WMNextEvent(display, &event);
+            var event = events.next(display);
             switch (event.type) {
                 c.ButtonRelease => return,
                 c.MotionNotify => {
                     while (c.XCheckMaskEvent(display, c.ButtonMotionMask, &event) != 0) {}
-                    c.W_MoveView(own.view, event.xmotion.x_root - start[0] + x, event.xmotion.y_root - start[1] + y);
+                    own.top.move(event.xmotion.x_root - start[0] + x, event.xmotion.y_root - start[1] + y);
                 },
                 else => pass(&event),
             }
@@ -585,8 +569,7 @@ fn dragItem(item: *Item, wants_copy: bool, start: [2]c_int) Error!void {
     var target: Target = .at(item, is_copy, pointer(display));
     icon.follow(target, offset);
     while (true) {
-        var event: c.XEvent = undefined;
-        c.WMNextEvent(display, &event);
+        var event = events.next(display);
         switch (event.type) {
             c.ButtonRelease => break,
             c.MotionNotify => {
@@ -650,7 +633,7 @@ const Target = struct {
 
     /// The first menu there, also below the windows of others.
     fn findMenu(shared: *const Shared, display: *c.Display, window: c.Window, x: c_int, y: c_int) ?*Menu {
-        for (shared.all.items) |menu| if (menu.window()) |own| if (own.id() == window) return menu;
+        for (shared.all.items) |menu| if (menu.window()) |own| if (own.top.id == window) return menu;
         var root: c.Window = undefined;
         var parent: c.Window = undefined;
         var children: [*c]c.Window = null;
@@ -788,7 +771,7 @@ fn grabPointer(display: *c.Display) void {
 /// For what else happens while something is dragged.
 fn pass(event: *c.XEvent) void {
     if (event.type == c.ButtonPress) return;
-    if (!host_zig.handleEvent(event)) _ = c.WMHandleEvent(event);
+    host_zig.handleEvent(event);
 }
 
 fn pointer(display: *c.Display) [2]c_int {
@@ -809,21 +792,4 @@ fn positionOf(display: *c.Display, window: c.Window) [2]c_int {
     var child: c.Window = undefined;
     _ = c.XTranslateCoordinates(display, window, c.XDefaultRootWindow(display), 0, 0, &x, &y, &child);
     return .{ x, y };
-}
-
-fn widgetClass() c.W_Class {
-    const static = struct {
-        var class: c.W_Class = 0;
-    };
-    if (static.class == 0) static.class = c.W_RegisterUserWidget();
-    return static.class;
-}
-
-/// The window manager shows it like a submenu, without a title bar.
-fn writeAttributes(display: *c.Display, window: c.Window) void {
-    const atom = c.XInternAtom(display, "_GNUSTEP_WM_ATTR", c.False);
-    const has_style = 1 << 0;
-    const has_level = 1 << 1;
-    const data = [9]c_long{ has_style | has_level, c.WMBorderlessWindowMask, c.WMSubmenuWindowLevel, 0, 0, 0, 0, 0, 0 };
-    _ = c.XChangeProperty(display, window, atom, atom, 32, c.PropModeReplace, @ptrCast(&data), data.len);
 }

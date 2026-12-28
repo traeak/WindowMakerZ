@@ -242,7 +242,7 @@ pub const KeyboardShortcuts = struct {
             button.setLabel(tr("Cancel"));
             keys.instructions.setLabel(tr("Press the desired shortcut key(s) or click Cancel to stop capturing."));
             keys.host.update();
-            _ = c.XGrabKeyboard(display, c.WMWidgetXID(keys.host.box), c.True, c.GrabModeAsync, c.GrabModeAsync, c.CurrentTime);
+            _ = c.XGrabKeyboard(display, keys.host.window, c.True, c.GrabModeAsync, c.GrabModeAsync, c.CurrentTime);
             if (capture.readShortcut(display, &keys.capturing, true)) |text| {
                 defer c.wfree(text);
                 keys.use(std.mem.span(text)) catch common.oom();

@@ -2,7 +2,9 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const events = @import("events.zig");
 const host = @import("host.zig");
+const toplevel = @import("toplevel.zig");
 const window = @import("window.zig");
 const c = common.c;
 const tr = common.tr;
@@ -19,17 +21,17 @@ pub export fn main(count: c_int, arguments: [*c][*c]u8) c_int {
         common.fatal(@src(), tr("could not open display %s"), .{c.XDisplayName(display_name)});
         return 1;
     };
-    const screen = c.WMCreateScreen(display, c.XDefaultScreen(display)) orelse {
+    const screen = c.WMCreateSimpleApplicationScreen(display) orelse {
         common.fatal(@src(), tr("could not initialize application"), .{});
         return 1;
     };
     c.WMPLSetCaseSensitive(c.False);
+    toplevel.createLeader(display, argv);
     window.open(screen) catch common.oom();
 
     while (true) {
-        var event: c.XEvent = undefined;
-        c.WMNextEvent(display, &event);
-        if (!host.handleEvent(&event)) _ = c.WMHandleEvent(&event);
+        var event = events.next(display);
+        host.handleEvent(&event);
     }
 }
 

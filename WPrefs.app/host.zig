@@ -1,17 +1,20 @@
-//! Shows widgets of the toolkit in windows of WINGs, which is still there for the windows themselves.
+//! Shows widgets of the toolkit in windows, and gives them their events.
 
 const std = @import("std");
 const balloon = @import("balloon.zig");
 const common = @import("common.zig");
+const events = @import("events.zig");
 const fontsettings = @import("fontsettings");
 const inputmethod = @import("inputmethod.zig");
 const selection = @import("selection.zig");
 const render = @import("render");
+const toplevel = @import("toplevel.zig");
 const ui = @import("ui");
 const Well = @import("well.zig").Well;
 const c = common.c;
 const gpa = common.gpa;
 const Rect = render.Rect;
+const TopLevel = toplevel.TopLevel;
 
 /// The section that is visible.
 var current: ?*Host = null;
@@ -23,7 +26,7 @@ var main_has_keys = false;
 var modal: ?*Host = null;
 
 /// The one with all sections.
-pub var main_window: *c.WMWindow = undefined;
+pub var main_window: *TopLevel = undefined;
 /// Of the frame around the sections in it. The edges at its sides are outside of the window.
 pub const frame_width = 524;
 const section_place: Rect = .{ .x = 0, .y = 107, .w = 520, .h = 231 };
@@ -35,7 +38,7 @@ pub const Section = struct {
     /// The name of its image.
     icon: [:0]const u8,
     /// Has to be called before the others.
-    create: *const fn (window: *c.WMWindow) void,
+    create: *const fn () void,
     store: *const fn () void,
     show: *const fn () void,
     /// The next one is visible already.
@@ -50,14 +53,14 @@ pub const Section = struct {
             var host: Host = undefined;
             var contents: Contents = undefined;
 
-            fn create(window: *c.WMWindow) void {
-                host.init(window, section_place) catch common.oom();
+            fn create() void {
+                host.init(main_window, section_place) catch common.oom();
                 contents.create(&host) catch common.oom();
                 contents.load() catch common.oom();
                 host.finish();
                 if (@hasDecl(Contents, "ready")) {
                     // It may ask something
-                    c.WMMapWidget(host.box);
+                    host.appear();
                     contents.ready() catch common.oom();
                     host.update();
                 }
@@ -71,11 +74,11 @@ pub const Section = struct {
                 current = &host;
                 host.handleFocus(main_has_keys);
                 if (@hasDecl(Contents, "shown")) contents.shown();
-                c.WMMapWidget(host.box);
+                host.appear();
             }
 
             fn hide() void {
-                c.WMUnmapWidget(host.box);
+                host.disappear();
                 if (current == &host) current = null;
                 // Not for the fields: they are not finished by that
                 host.panel.removeFocus();
@@ -114,17 +117,20 @@ pub const Host = struct {
     screen: *c.WMScreen,
     context: *c.RContext,
     display: *c.Display,
-    box: *c.WMBox,
+    /// The window on the screen that it is in.
+    top: *TopLevel,
+    /// Where it is there.
+    place: Rect,
+    /// The others have a window of their own.
+    is_section: bool,
     panel: ui.Panel,
     font: *render.Font,
-    /// A widget of WINGs. Null for a section.
-    own_window: ?*anyopaque = null,
     has_keys: bool = false,
     /// The colors that the user can change.
     wells: std.ArrayList(*Well) = .empty,
     /// Where it was at last, on the screen.
     mouse: [2]i32 = .{ 0, 0 },
-    /// Inside of the box.
+    /// Inside of the other one.
     window: c.Window = c.None,
     /// What it shows. The server repaints it.
     pixmap: c.Pixmap = c.None,
@@ -141,12 +147,11 @@ pub const Host = struct {
     hint: ?*const ui.Widget = null,
     last_press: struct { time: c.Time = 0, x: i32 = 0, y: i32 = 0, clicks: u32 = 0 } = .{},
 
-    const events = c.ButtonPressMask | c.ButtonReleaseMask | c.PointerMotionMask | c.LeaveWindowMask;
+    const event_mask = c.ButtonPressMask | c.ButtonReleaseMask | c.PointerMotionMask | c.LeaveWindowMask;
 
-    /// The window has to have its size already. After all widgets are there, `finish` has to be called.
-    pub fn initWindow(host: *Host, window: *anyopaque) error{OutOfMemory}!void {
+    /// The whole window is for this one. After all widgets are there, `finish` has to be called.
+    pub fn initWindow(host: *Host, window: *TopLevel) error{OutOfMemory}!void {
         try host.init(window, null);
-        host.own_window = window;
     }
 
     /// Only for one with a window of its own, which has to be destroyed after it. Not from inside of its
@@ -176,23 +181,20 @@ pub const Host = struct {
         _ = c.XClearWindow(host.display, host.window);
     }
 
-    /// Without a place it takes the whole parent.
-    fn init(host: *Host, parent: ?*anyopaque, wanted: ?Rect) error{OutOfMemory}!void {
-        const screen = c.WMWidgetScreen(parent).?;
-        const box = c.WMCreateBox(parent) orelse return error.OutOfMemory;
-        if (wanted) |place| {
-            c.WMMoveWidget(box, place.x, place.y);
-            c.WMResizeWidget(box, @intCast(place.w), @intCast(place.h));
-        } else c.WMSetViewExpandsToParent(viewOf(box), 0, 0, 0, 0);
+    /// Only a section has a place.
+    fn init(host: *Host, window: *TopLevel, section: ?Rect) error{OutOfMemory}!void {
+        const place: Rect = section orelse .{ .x = 0, .y = 0, .w = window.w, .h = window.h };
         host.* = .{
-            .screen = screen,
-            .context = c.WMScreenRContext(screen),
-            .display = c.WMScreenDisplay(screen).?,
-            .box = box,
+            .screen = window.screen,
+            .context = window.context,
+            .display = window.display,
+            .top = window,
+            .place = place,
+            .is_section = section != null,
             .panel = undefined,
-            .font = systemFont(screen, 0),
+            .font = systemFont(window.screen, 0),
         };
-        try host.panel.init(@intCast(c.WMWidgetWidth(box)), @intCast(c.WMWidgetHeight(box)));
+        try host.panel.init(place.w, place.h);
         host.panel.lists_take_keys = true;
         host.panel.pages_take_keys = false;
         host.panel.host = .{
@@ -206,22 +208,27 @@ pub const Host = struct {
         };
     }
 
-    /// After all widgets are there.
+    /// After all widgets are there. A section is not visible yet.
     pub fn finish(host: *Host) void {
         // No field has the keys before a click
         host.panel.focus = null;
-        c.WMRealizeWidget(host.box);
-        const image = host.panel.image;
-        host.window = host.createWindow(c.WMWidgetXID(host.box), .{ .x = 0, .y = 0, .w = image.width, .h = image.height }, false, events);
-        host.pixmap = host.upload(image);
+        host.window = host.createWindow(host.top.id, host.place, false, event_mask);
+        host.pixmap = host.upload(host.panel.image);
         _ = host.panel.takeDamage();
         _ = c.XSetWindowBackgroundPixmap(host.display, host.window, host.pixmap);
-        _ = c.XMapWindow(host.display, host.window);
+        if (!host.is_section) host.appear();
         hosts.append(gpa, host) catch common.oom();
     }
 
-    fn topLevel(host: *const Host) c.Window {
-        return c.WMWidgetXID(host.own_window orelse main_window);
+    /// Above the other section.
+    fn appear(host: *Host) void {
+        _ = c.XMapRaised(host.display, host.window);
+        _ = c.XFlush(host.display);
+    }
+
+    fn disappear(host: *Host) void {
+        _ = c.XUnmapWindow(host.display, host.window);
+        _ = c.XFlush(host.display);
     }
 
     /// The user has to finish this one before anything else, which is when `done` is true.
@@ -230,16 +237,15 @@ pub const Host = struct {
         modal = host;
         defer modal = before;
         while (!done.*) {
-            var event: c.XEvent = undefined;
-            c.WMNextEvent(host.display, &event);
-            if (!handleEvent(&event)) _ = c.WMHandleEvent(&event);
+            var event = events.next(host.display);
+            handleEvent(&event);
         }
         // There may be no event for the end of what the mouse was doing
         host.panel.releaseMouse();
     }
 
     fn owns(host: *const Host, window: c.Window) bool {
-        return window == host.window or window == host.topLevel() or window == c.WMWidgetXID(host.box);
+        return window == host.window or window == host.top.id;
     }
 
     // For the contents
@@ -490,7 +496,7 @@ pub const Host = struct {
     }
 
     fn handleKey(host: *Host, event: *c.XKeyEvent) void {
-        if (host.input == null) host.input = .init(host.display, host.topLevel());
+        if (host.input == null) host.input = .init(host.display, host.top.id);
         var buffer: [64]u8 = undefined;
         const key = host.input.?.lookup(event, &buffer);
         defer inputmethod.Context.free(key.text, &buffer);
@@ -646,11 +652,6 @@ pub const Group = struct {
     }
 };
 
-pub fn viewOf(widget: *anyopaque) *c.WMView {
-    const any: *c.W_WidgetType = @ptrCast(@alignCast(widget));
-    return any.view.?;
-}
-
 var opened: std.StringHashMapUnmanaged(*render.Font) = .empty;
 
 /// The one of WINGs. Size 0 is the usual one.
@@ -696,31 +697,36 @@ fn isBlocked(event: *const c.XEvent) bool {
     };
 }
 
-/// Whether the event is finished, else it is for WINGs.
-pub fn handleEvent(event: *c.XEvent) bool {
-    if (isBlocked(event)) return true;
+/// Every event has to come here, unless it is only for whoever waits for it.
+pub fn handleEvent(event: *c.XEvent) void {
+    if (isBlocked(event)) return;
     switch (event.type) {
         c.ButtonPress, c.ButtonRelease => selection.last_time = event.xbutton.time,
         c.KeyPress => {
             selection.last_time = event.xkey.time;
-            const host = hostInside(event.xkey.display.?, event.xkey.window) orelse return false;
-            if (c.XFilterEvent(event, c.None) == 0) host.handleKey(&event.xkey);
-            return true;
+            if (c.XFilterEvent(event, c.None) != 0) return;
+            if (hostWithKeys(event.xkey.window)) |host| host.handleKey(&event.xkey);
+            return;
         },
         c.FocusIn, c.FocusOut => {
             const change = event.xfocus;
             // The keys may move between the windows inside
-            if (change.detail == c.NotifyInferior or change.detail == c.NotifyPointer) return false;
-            const focus = event.type == c.FocusIn;
-            if (change.window == c.WMWidgetXID(main_window)) main_has_keys = focus;
-            if (hostOf(change.window)) |host| host.handleFocus(focus);
-            return false;
+            if (change.detail != c.NotifyInferior and change.detail != c.NotifyPointer) {
+                const focus = event.type == c.FocusIn;
+                if (change.window == main_window.id) main_has_keys = focus;
+                if (hostOf(change.window)) |host| host.handleFocus(focus);
+            }
         },
+        c.MappingNotify => _ = c.XRefreshKeyboardMapping(&event.xmapping),
         else => {},
     }
     const host = for (hosts.items) |host| {
         if (host.window == event.xany.window) break host;
-    } else return false;
+    } else {
+        // Input methods have events of their own
+        if (c.XFilterEvent(event, c.None) == 0) toplevel.handleEvent(event);
+        return;
+    };
     switch (event.type) {
         c.ButtonPress, c.ButtonRelease => host.mouse = .{ event.xbutton.x_root, event.xbutton.y_root },
         c.MotionNotify => host.mouse = .{ event.xmotion.x_root, event.xmotion.y_root },
@@ -740,19 +746,19 @@ pub fn handleEvent(event: *c.XEvent) bool {
         c.SelectionClear => host.handle(.selection_lost),
         else => {},
     }
-    return true;
 }
 
 /// The visible one of a window on the screen.
 fn hostOf(window: c.Window) ?*Host {
-    if (window == c.WMWidgetXID(main_window)) return current;
+    if (window == main_window.id) return current;
     return for (hosts.items) |host| {
-        if (host.own_window != null and host.topLevel() == window) break host;
+        if (!host.is_section and host.top.id == window) break host;
     } else null;
 }
 
-/// Text fields of WINGs take the keys to their own windows.
-fn hostInside(display: *c.Display, window: c.Window) ?*Host {
-    const view = c.W_GetViewForXWindow(display, window) orelse return null;
-    return hostOf(c.WMViewXID(c.W_TopLevelOfView(view)));
+/// While the keyboard is grabbed, it is the window inside that gets the keys.
+fn hostWithKeys(window: c.Window) ?*Host {
+    return hostOf(window) orelse for (hosts.items) |host| {
+        if (host.window == window) break host;
+    } else null;
 }

@@ -2,62 +2,48 @@
 
 const common = @import("common.zig");
 const host_zig = @import("host.zig");
+const TopLevel = @import("toplevel.zig").TopLevel;
 const c = common.c;
 
 pub const Dialog = struct {
-    window: *c.WMWindow,
+    window: TopLevel,
     host: host_zig.Host,
     /// It disappears as soon as this is true.
     done: bool = false,
 
-    /// Without an owner it belongs to no other window. After all widgets are there, `finish` has to be
-    /// called.
-    pub fn create(dialog: *Dialog, screen: *c.WMScreen, owner: ?*c.WMWindow, name: [*:0]const u8, style: c_int, w: i32, h: i32) error{OutOfMemory}!void {
-        const window = (if (owner) |other|
-            c.WMCreatePanelWithStyleForWindow(other, name, style)
-        else
-            c.WMCreateWindowWithStyle(screen, name, style)) orelse return error.OutOfMemory;
-        c.WMResizeWidget(window, @intCast(w), @intCast(h));
-        c.WMSetWindowTitle(window, "");
-        dialog.* = .{ .window = window, .host = undefined };
-        try dialog.host.initWindow(window);
-    }
-
-    pub fn finish(dialog: *Dialog) void {
-        c.WMRealizeWidget(dialog.window);
-        c.WMMapWidget(dialog.host.box);
-        dialog.host.finish();
+    /// After all widgets are there, `finish` of the host has to be called.
+    pub fn create(dialog: *Dialog, screen: *c.WMScreen, options: TopLevel.Options) error{OutOfMemory}!void {
+        dialog.* = .{ .window = undefined, .host = undefined };
+        try dialog.window.create(screen, options);
+        try dialog.host.initWindow(&dialog.window);
     }
 
     pub fn destroy(dialog: *Dialog) void {
         dialog.host.deinit();
-        c.WMUnmapWidget(dialog.window);
-        c.WMDestroyWidget(dialog.window);
+        dialog.window.destroy();
     }
 
     /// In the middle of its owner, or else of the screen.
-    pub fn placeAbove(dialog: *Dialog, owner: ?*c.WMWindow) void {
-        const image = dialog.host.panel.image;
-        const screen = dialog.host.screen;
+    pub fn placeAbove(dialog: *Dialog, owner: ?*const TopLevel) void {
+        const window = &dialog.window;
+        const number = window.context.screen_number;
         var x: c_int = 0;
         var y: c_int = 0;
-        var w: c_int = @intCast(c.WMScreenWidth(screen));
-        var h: c_int = @intCast(c.WMScreenHeight(screen));
+        var w = c.XDisplayWidth(window.display, number);
+        var h = c.XDisplayHeight(window.display, number);
         if (owner) |other| {
-            const corner = c.WMGetViewScreenPosition(host_zig.viewOf(other));
-            x = corner.x;
-            y = corner.y;
-            w = @intCast(c.WMWidgetWidth(other));
-            h = @intCast(c.WMWidgetHeight(other));
+            x, y = other.frameOrigin(other.id);
+            w = other.w;
+            h = other.h;
         }
-        c.WMSetWindowInitialPosition(dialog.window, x + @divTrunc(w - image.width, 2), y + @divTrunc(h - image.height, 2));
+        window.place(x + @divTrunc(w - window.w, 2), y + @divTrunc(h - window.h, 2), .program);
     }
 
     /// Returns when it is done. The window is still visible then.
     pub fn run(dialog: *Dialog) void {
         dialog.done = false;
         dialog.host.update();
-        c.WMMapWidget(dialog.window);
+        dialog.window.map();
         dialog.host.runUntil(&dialog.done);
     }
 };

@@ -4,20 +4,22 @@ const std = @import("std");
 const common = @import("common.zig");
 const Dialog = @import("dialog.zig").Dialog;
 const render = @import("render");
+const toplevel = @import("toplevel.zig");
 const ui = @import("ui");
 const c = common.c;
 const gpa = common.gpa;
+const TopLevel = toplevel.TopLevel;
 
 /// Which button the user has pressed, from the right to the left.
 pub const Answer = enum { default, alternate, other };
 
 /// Returns when the user has seen the message.
-pub fn tell(screen: *c.WMScreen, owner: ?*c.WMWindow, title: []const u8, message: []const u8) void {
+pub fn tell(screen: *c.WMScreen, owner: ?*const TopLevel, title: []const u8, message: []const u8) void {
     _ = ask(screen, owner, title, message, .{ common.tr("OK"), null, null });
 }
 
 /// The buttons are in the order of the answers.
-pub fn ask(screen: *c.WMScreen, owner: ?*c.WMWindow, title: []const u8, message: []const u8, texts: [3]?[]const u8) Answer {
+pub fn ask(screen: *c.WMScreen, owner: ?*const TopLevel, title: []const u8, message: []const u8, texts: [3]?[]const u8) Answer {
     var alert: Alert = undefined;
     alert.create(screen, owner, title, message, texts) catch common.oom();
     alert.dialog.placeAbove(owner);
@@ -34,13 +36,13 @@ const Alert = struct {
     const w = 400;
     const h = 180;
 
-    fn create(alert: *Alert, screen: *c.WMScreen, owner: ?*c.WMWindow, title: []const u8, message: []const u8, texts: [3]?[]const u8) error{OutOfMemory}!void {
+    fn create(alert: *Alert, screen: *c.WMScreen, owner: ?*const TopLevel, title: []const u8, message: []const u8, texts: [3]?[]const u8) error{OutOfMemory}!void {
         alert.* = .{ .dialog = undefined };
-        try alert.dialog.create(screen, owner, "alertPanel", c.WMTitledWindowMask, w, h);
+        try alert.dialog.create(screen, .{ .name = "alertPanel", .w = w, .h = h, .owner = owner });
         const host = &alert.dialog.host;
         const panel = &host.panel;
         const font = host.fontOfSize(12);
-        _ = try panel.addLabel(.{ .x = 5, .y = 5, .w = 64, .h = 64 }, .{ .font = font, .image = programIcon(screen) });
+        _ = try panel.addLabel(.{ .x = 5, .y = 5, .w = 64, .h = 64 }, .{ .font = font, .image = toplevel.copyIcon() });
         _ = try panel.addLabel(.{ .x = 79, .y = 5, .w = w - 84, .h = 64 }, .{ .text = title, .font = host.boldFontOfSize(24) });
         _ = try panel.addLine(.{ .x = 0, .y = 79, .w = w, .h = 2 }, .groove);
         _ = try panel.addLabel(.{ .x = 0, .y = 86, .w = w, .h = 45 }, .{ .text = message, .font = font, .alignment = .center, .wrap = true });
@@ -58,7 +60,7 @@ const Alert = struct {
         panel.on_enter = alert.buttons[0];
         // Never the one that says yes to more than the question
         panel.on_escape = alert.buttons[1] orelse alert.buttons[0];
-        alert.dialog.finish();
+        host.finish();
     }
 
     /// All the same if there is enough space. Those that are missing count as well.
@@ -80,14 +82,9 @@ const Alert = struct {
     }
 };
 
-/// Null if there is none. The caller has to release it.
-pub fn programIcon(screen: *c.WMScreen) ?*render.Image {
-    return @ptrCast(c.RCloneImage(c.WMGetApplicationIconImage(screen) orelse return null));
-}
-
 /// A question with a line of text for the answer, which has this one at first. The caller has to free the
 /// result. Null if the user cancels.
-pub fn askText(screen: *c.WMScreen, owner: ?*c.WMWindow, title: []const u8, message: []const u8, text: []const u8) error{OutOfMemory}!?[:0]u8 {
+pub fn askText(screen: *c.WMScreen, owner: ?*const TopLevel, title: []const u8, message: []const u8, text: []const u8) error{OutOfMemory}!?[:0]u8 {
     var question: Question = undefined;
     try question.create(screen, owner, title, message);
     defer question.dialog.destroy();
@@ -103,9 +100,9 @@ const Question = struct {
     ok: *ui.Widget,
     accepted: bool = false,
 
-    fn create(question: *Question, screen: *c.WMScreen, owner: ?*c.WMWindow, title: []const u8, message: []const u8) error{OutOfMemory}!void {
+    fn create(question: *Question, screen: *c.WMScreen, owner: ?*const TopLevel, title: []const u8, message: []const u8) error{OutOfMemory}!void {
         question.* = .{ .dialog = undefined, .field = undefined, .ok = undefined };
-        try question.dialog.create(screen, owner, "inputPanel", c.WMTitledWindowMask, 320, 160);
+        try question.dialog.create(screen, .{ .name = "inputPanel", .w = 320, .h = 160, .owner = owner });
         const host = &question.dialog.host;
         const panel = &host.panel;
         const font = host.fontOfSize(12);
@@ -122,7 +119,7 @@ const Question = struct {
         const left: render.Rect = .{ .x = place.x - w - 10, .y = place.y, .w = w, .h = place.h };
         panel.on_enter = question.ok;
         panel.on_escape = try panel.addButton(left, .{ .text = cancel, .font = font }, .init(question, choose));
-        question.dialog.finish();
+        host.finish();
         panel.setFocus(question.field);
     }
 

@@ -15,6 +15,7 @@ const x11colors = @import("x11colors.zig");
 const Palette = palettes.Palette;
 const Point = colorwheel.Point;
 const Rect = render.Rect;
+const TopLevel = @import("toplevel.zig").TopLevel;
 const Well = @import("well.zig").Well;
 const Wheel = colorwheel.Wheel;
 const c = common.c;
@@ -79,7 +80,7 @@ pub fn open(well: *Well) error{OutOfMemory}!void {
     panel.setColor(well.color);
     if (panel.mode != .wheel) panel.setMode(.wheel);
     panel.host.update();
-    c.WMMapWidget(panel.window);
+    panel.window.map();
 }
 
 /// The color as the user has chosen it. The other part has to be calculated.
@@ -167,7 +168,7 @@ const sliders_x = 4;
 const sliders_y = 80 + 34;
 
 const ColorPanel = struct {
-    window: *c.WMWindow,
+    window: TopLevel,
     host: host_zig.Host,
     /// The one that has opened the panel at last, which gets the color. There is always one while the
     /// panel is visible.
@@ -225,12 +226,8 @@ const ColorPanel = struct {
     const slider_modes = [_]Mode{ .gray, .rgb, .cmyk, .hsb };
 
     fn create(panel: *ColorPanel, screen: *c.WMScreen) error{OutOfMemory}!void {
-        const style = c.WMTitledWindowMask | c.WMClosableWindowMask | c.WMResizableWindowMask;
-        const window = c.WMCreateWindowWithStyle(screen, "colorPanel", style) orelse return error.OutOfMemory;
-        c.WMResizeWidget(window, w, h);
-        c.WMSetWindowTitle(window, wingsText("Colors"));
         panel.* = .{
-            .window = window,
+            .window = undefined,
             .host = undefined,
             .own = undefined,
             .magnify = undefined,
@@ -256,13 +253,18 @@ const ColorPanel = struct {
             .list_menus = undefined,
         };
         panel.wheel.init();
-        try panel.host.initWindow(window);
+        try panel.window.create(screen, .{
+            .name = "colorPanel",
+            .title = wingsText("Colors"),
+            .style = .{ .closable = true },
+            .w = w,
+            .h = h,
+            .on_close = .init(panel, onClose),
+        });
+        try panel.host.initWindow(&panel.window);
         try panel.addWidgets();
-        c.WMSetWindowCloseAction(window, onClose, panel);
-        c.WMRealizeWidget(window);
-        c.WMMapWidget(panel.host.box);
         panel.host.finish();
-        c.WMCreateEventHandler(host_zig.viewOf(window), c.StructureNotifyMask, onStructure, panel);
+        panel.window.on_resize = .init(panel, onResize);
     }
 
     fn destroy(panel: *ColorPanel) void {
@@ -273,13 +275,11 @@ const ColorPanel = struct {
         panel.palette.deinit();
         gpa.free(panel.directory);
         if (panel.last_directory) |path| gpa.free(path);
-        c.WMUnmapWidget(panel.window);
-        c.WMDestroyWidget(panel.window);
+        panel.window.destroy();
         gpa.destroy(panel);
     }
 
-    fn onClose(_: ?*c.WMWidget, data: ?*anyopaque) callconv(.c) void {
-        const panel: *ColorPanel = @ptrCast(@alignCast(data));
+    fn onClose(panel: *ColorPanel) void {
         if (panel.closing) return;
         if (panel.busy == 0) return panel.destroy();
         panel.closing = true;
@@ -302,20 +302,18 @@ const ColorPanel = struct {
         if (panel.busy == 0) panel.destroy();
     }
 
-    fn onStructure(event: ?*c.XEvent, data: ?*anyopaque) callconv(.c) void {
-        const panel: *ColorPanel = @ptrCast(@alignCast(data));
-        if (event.?.type != c.ConfigureNotify) return;
-        const new_w = @max(1, event.?.xconfigure.width);
-        const new_h = @max(1, event.?.xconfigure.height);
+    /// Window Maker does not let the user change the size, but others may.
+    fn onResize(panel: *ColorPanel) void {
         const image = panel.host.panel.image;
-        if (new_w != image.width or new_h != image.height) panel.host.resize(new_w, new_h) catch common.oom();
+        const new = &panel.window;
+        if (new.w != image.width or new.h != image.height) panel.host.resize(new.w, new.h) catch common.oom();
     }
 
     fn complain(panel: *ColorPanel, message: [:0]const u8) void {
         panel.host.update();
         panel.begin();
         defer panel.end();
-        _ = alert.ask(panel.host.screen, panel.window, wingsText("File Error"), wingsText(message), .{ wingsText("OK"), null, null });
+        _ = alert.ask(panel.host.screen, &panel.window, wingsText("File Error"), wingsText(message), .{ wingsText("OK"), null, null });
     }
 
     // What is in it
@@ -937,7 +935,7 @@ const ColorPanel = struct {
 
     fn addPalette(panel: *ColorPanel) error{OutOfMemory}!void {
         const start = panel.last_directory orelse std.mem.span(@as([*:0]const u8, c.wgethomedir()));
-        const source = try filepanel.choose(panel.host.screen, panel.window, .{ .title = wingsText("Open Palette"), .path = start, .directories = false }) orelse return;
+        const source = try filepanel.choose(panel.host.screen, &panel.window, .{ .title = wingsText("Open Palette"), .path = start, .directories = false }) orelse return;
         defer gpa.free(source);
         const base = std.fs.path.basename(source);
         const directory = try gpa.dupe(u8, source[0 .. source.len - base.len]);
@@ -978,7 +976,7 @@ const ColorPanel = struct {
         const screen = panel.host.screen;
         const names = panel.palette_names;
         const old = panel.nameOfPalette(names.choice());
-        const new = try alert.askText(screen, panel.window, wingsText("Rename"), wingsText("Rename palette to:"), old) orelse return;
+        const new = try alert.askText(screen, &panel.window, wingsText("Rename"), wingsText("Rename palette to:"), old) orelse return;
         defer gpa.free(new);
         if (std.mem.eql(u8, new, old)) return;
         const from = try panel.pathOf(old);
@@ -988,7 +986,7 @@ const ColorPanel = struct {
 
         if (c.access(to, c.F_OK) == 0) {
             const question = wingsText("Palette already exists !\n\nOverwrite ?");
-            if (alert.ask(screen, panel.window, wingsText("Warning"), question, .{ wingsText("No"), wingsText("Yes"), null }) != .alternate) return;
+            if (alert.ask(screen, &panel.window, wingsText("Warning"), question, .{ wingsText("No"), wingsText("Yes"), null }) != .alternate) return;
             _ = c.remove(to);
             for (1..panel.countPalettes()) |i| if (std.mem.eql(u8, panel.nameOfPalette(i), new)) {
                 names.removeItem(i);
@@ -1018,7 +1016,7 @@ const ColorPanel = struct {
             wingsText(".\n\nAre you sure you want to remove this palette ?"),
         });
         defer gpa.free(question);
-        if (alert.ask(panel.host.screen, panel.window, wingsText("Remove"), question, .{ wingsText("Yes"), wingsText("No"), null }) != .default) return;
+        if (alert.ask(panel.host.screen, &panel.window, wingsText("Remove"), question, .{ wingsText("Yes"), wingsText("No"), null }) != .default) return;
 
         const path = try panel.pathOf(name);
         defer gpa.free(path);

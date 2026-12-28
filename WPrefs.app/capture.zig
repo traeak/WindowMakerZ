@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const events = @import("events.zig");
 const host_zig = @import("host.zig");
 const settings = @import("settings.zig");
 const c = common.c;
@@ -22,13 +23,10 @@ pub fn readShortcut(display: *c.Display, capturing: *c.Bool, capitals: bool) ?[*
             if ((std.posix.poll(&descriptors, timeout) catch 0) == 0) break;
             continue;
         }
-        var event: c.XEvent = undefined;
-        c.WMNextEvent(display, &event);
+        var event = events.next(display);
         if (event.type == c.KeyPress) {
             append(&text, display, &event.xkey, capitals) catch common.oom();
-        } else if (!host_zig.handleEvent(&event)) {
-            _ = c.WMHandleEvent(&event);
-        }
+        } else host_zig.handleEvent(&event);
     }
     if (capturing.* == 0) return null;
     capturing.* = 0;

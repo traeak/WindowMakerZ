@@ -335,8 +335,8 @@ pub const MenuSection = struct {
     pub fn ready(section: *MenuSection) error{OutOfMemory}!void {
         try section.read();
         const menu = section.menu orelse return;
-        const place = c.WMGetViewScreenPosition(c.WMWidgetView(section.host.box));
-        try menu.open(if (place.x < 200) place.x + host_zig.frame_width + 20 else 10, @max(place.y - 100, 0));
+        const x, const y = section.host.top.frameOrigin(section.host.window);
+        try menu.open(if (x < 200) x + host_zig.frame_width + 20 else 10, @max(y - 100, 0));
     }
 
     fn read(section: *MenuSection) error{OutOfMemory}!void {
@@ -658,7 +658,7 @@ pub const MenuSection = struct {
             button.setLabel(tr("Cancel"));
             section.host.update();
             // It stays visible when the user goes to another section
-            _ = c.XGrabKeyboard(display, c.WMWidgetXID(host_zig.main_window), c.True, c.GrabModeAsync, c.GrabModeAsync, c.CurrentTime);
+            _ = c.XGrabKeyboard(display, host_zig.main_window.id, c.True, c.GrabModeAsync, c.GrabModeAsync, c.CurrentTime);
             if (capture.readShortcut(display, &section.capturing, false)) |text| {
                 defer c.wfree(text);
                 section.setShortcut(std.mem.span(text));

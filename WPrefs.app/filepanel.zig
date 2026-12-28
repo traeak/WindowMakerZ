@@ -7,10 +7,12 @@ const common = @import("common.zig");
 const Dialog = @import("dialog.zig").Dialog;
 const host_zig = @import("host.zig");
 const render = @import("render");
+const toplevel = @import("toplevel.zig");
 const ui = @import("ui");
 const c = common.c;
 const gpa = common.gpa;
 const Rect = render.Rect;
+const TopLevel = toplevel.TopLevel;
 const wingsText = common.wingsText;
 
 pub const Options = struct {
@@ -22,7 +24,7 @@ pub const Options = struct {
 };
 
 /// Null if the user cancels. The caller has to free the path. That of a directory can end with a slash.
-pub fn choose(screen: *c.WMScreen, owner: *c.WMWindow, options: Options) error{OutOfMemory}!?[:0]u8 {
+pub fn choose(screen: *c.WMScreen, owner: *const TopLevel, options: Options) error{OutOfMemory}!?[:0]u8 {
     if (shared == null) {
         const new = try gpa.create(FilePanel);
         try new.create(screen);
@@ -70,13 +72,13 @@ const FilePanel = struct {
 
     fn create(chooser: *FilePanel, screen: *c.WMScreen) error{OutOfMemory}!void {
         chooser.* = undefined;
-        try chooser.dialog.create(screen, null, "openFilePanel", c.WMTitledWindowMask | c.WMResizableWindowMask, min_w, min_h);
-        c.WMSetWindowMinSize(chooser.window(), min_w, min_h);
+        try chooser.dialog.create(screen, .{ .name = "openFilePanel", .style = .{ .resizable = true }, .w = min_w, .h = min_h });
+        chooser.window().setMinSize(min_w, min_h);
         const host = &chooser.dialog.host;
         const panel = &host.panel;
         const places: Places = .init(min_w, min_h);
 
-        _ = try panel.addLabel(.{ .x = 0, .y = 0, .w = 64, .h = 64 }, .{ .font = host.font, .image = alert.programIcon(screen) });
+        _ = try panel.addLabel(.{ .x = 0, .y = 0, .w = 64, .h = 64 }, .{ .font = host.font, .image = toplevel.copyIcon() });
         chooser.title = try panel.addLabel(.{ .x = 64, .y = 0, .w = min_w - 64, .h = 64 }, .{ .font = host.boldFontOfSize(24) });
         chooser.line = try panel.addLine(places.line, .groove);
         try chooser.browser.create(host, places.browser, .init(chooser, onChoice), .init(chooser, accept));
@@ -104,9 +106,9 @@ const FilePanel = struct {
             widget.*.paint();
         }
 
-        chooser.dialog.finish();
+        host.finish();
         chooser.dialog.placeAbove(null);
-        c.WMCreateEventHandler(host_zig.viewOf(chooser.window()), c.StructureNotifyMask, onStructure, chooser);
+        chooser.window().on_resize = .init(chooser, onResize);
     }
 
     /// The space below the browser stays the same, whatever the size of the window is.
@@ -134,11 +136,9 @@ const FilePanel = struct {
         }
     };
 
-    fn onStructure(event: ?*c.XEvent, data: ?*anyopaque) callconv(.c) void {
-        const chooser: *FilePanel = @ptrCast(@alignCast(data));
-        if (event.?.type != c.ConfigureNotify) return;
-        const w = @max(event.?.xconfigure.width, min_w);
-        const h = @max(event.?.xconfigure.height, min_h);
+    fn onResize(chooser: *FilePanel) void {
+        const w = @max(chooser.window().w, min_w);
+        const h = @max(chooser.window().h, min_h);
         const image = chooser.dialog.host.panel.image;
         if (w != image.width or h != image.height) chooser.resize(w, h) catch common.oom();
     }
@@ -156,20 +156,20 @@ const FilePanel = struct {
         try chooser.dialog.host.resize(w, h);
     }
 
-    fn run(chooser: *FilePanel, owner: *c.WMWindow, options: Options) error{OutOfMemory}!?[:0]u8 {
+    fn run(chooser: *FilePanel, owner: *const TopLevel, options: Options) error{OutOfMemory}!?[:0]u8 {
         chooser.options = options;
         chooser.title.setLabel(options.title);
-        c.WMChangePanelOwner(chooser.dialog.window, owner);
+        chooser.window().setOwner(owner);
         try chooser.show(options.path);
         chooser.dialog.host.panel.setFocus(chooser.field);
         chooser.dialog.run();
         // The next time it may belong to another window, which has to be known before it appears
-        c.WMCloseWindow(chooser.dialog.window);
+        chooser.window().withdraw();
         return if (chooser.accepted) try chooser.path() else null;
     }
 
-    fn window(chooser: *FilePanel) *c.WMWindow {
-        return chooser.dialog.window;
+    fn window(chooser: *FilePanel) *TopLevel {
+        return &chooser.dialog.window;
     }
 
     fn tell(chooser: *FilePanel, message: []const u8) void {
