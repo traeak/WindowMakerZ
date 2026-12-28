@@ -233,7 +233,7 @@ pub fn setWorkspaceBacks(screen: *Screen, list: *Plist) Refresh {
     const was_running = screen.flags.backimage_helper_launched;
     if (was_running) {
         // Those that had one before
-        for (textures.len + 1..c.MAX_WORKSPACES + 1) |i| c.SendHelperMessage(screen, 'U', cast(c_int, i), null);
+        for (@min(textures.len, c.MAX_WORKSPACES) + 1..c.MAX_WORKSPACES + 1) |i| c.SendHelperMessage(screen, 'U', cast(c_int, i), null);
         if (textures.len == 0) {
             c.SendHelperMessage(screen, 'C', 0, null);
             // It may still have to show another one for all, so it ends later
