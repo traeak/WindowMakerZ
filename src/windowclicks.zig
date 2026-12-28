@@ -1,5 +1,6 @@
 //! What clicks on a window and its frame do.
 
+const std = @import("std");
 const common = @import("common.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
@@ -81,6 +82,26 @@ fn toggleSelection(window: *Window) void {
     c.wSelectWindow(window, @intFromBool(!window.flags.selected));
 }
 
+var wheel_up: c_uint = c.Button4;
+var wheel_down: c_uint = c.Button5;
+
+/// These are among the settings for all programs with our widgets, and are read once.
+pub fn readWheelButtons() void {
+    const up = wheelButton("MouseWheelUp") orelse c.Button4;
+    const down = wheelButton("MouseWheelDown") orelse c.Button5;
+    if (up == down) return;
+    wheel_up = up;
+    wheel_down = down;
+}
+
+/// From "Button1" to "Button5".
+fn wheelButton(setting: [*:0]const u8) ?c_uint {
+    const name = c.WMGetUDStringForKey(c.WMGetStandardUserDefaults(), setting) orelse return null;
+    const digits = std.mem.cutPrefix(u8, std.mem.span(@as([*:0]const u8, name)), "Button") orelse return null;
+    if (digits.len != 1 or digits[0] < '1' or digits[0] > '5') return null;
+    return digits[0] - '0';
+}
+
 pub fn titleDoubleClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callconv(.c) void {
     const window = windowOf(data);
     const event: *c.WEvent = event_;
@@ -92,9 +113,9 @@ pub fn titleDoubleClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) 
         if (hasModifier(event)) c.wHideOtherApplications(window);
     } else if (button == c.Button2) {
         toggleSelection(window);
-    } else if (button == c.W_getconf_mouseWheelUp()) {
+    } else if (button == wheel_up) {
         c.wShadeWindow(window);
-    } else if (button == c.W_getconf_mouseWheelDown()) {
+    } else if (button == wheel_down) {
         c.wUnshadeWindow(window);
     }
 }

@@ -27,10 +27,28 @@
 #include "wconfig.h"
 #include <assert.h>
 #include <limits.h>
-#include <WINGs/WINGs.h>
+#include <WINGs/WUtil.h>
+#include <wraster.h>
 #include "keytree.h"
 #include "eventqueue.h"
 
+
+typedef unsigned long WMPixel;
+
+typedef struct {
+	unsigned int width;
+	unsigned int height;
+} WMSize;
+
+typedef struct {
+	int x;
+	int y;
+} WMPoint;
+
+typedef struct {
+	WMPoint pos;
+	WMSize size;
+} WMRect;
 
 /* class codes */
 typedef enum {

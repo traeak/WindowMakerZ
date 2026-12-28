@@ -38,7 +38,4 @@ int wDefaultScreen(void);
 void wGetScreenSize(int number, int *width, int *height, int *depth);
 Window wGetRootWindow(int number);
 
-/* What WINGs needs for a screen; NULL if that fails */
-WMScreen *wCreateToolkitScreen(const WScreen *scr);
-
 #endif

@@ -47,7 +47,7 @@ screens have to be TrueColor.
 
 `render` draws into images in memory and `ui` has the widgets of the dialogs;
 both know nothing about X. `src/x11/present.zig` puts the images on a window.
-WPrefs still draws with WINGs.
+`wmaker` and WPrefs do without the widgets of WINGs. Only some tools in `util` need them.
 
 ## Tests
 

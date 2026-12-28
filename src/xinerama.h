@@ -23,7 +23,6 @@
 #include "appicon.h"
 #include "screen.h"
 #include "window.h"
-#include <WINGs/WINGs.h>
 
 void wInitXinerama(WScreen *scr);
 /* See x11/monitors.zig */

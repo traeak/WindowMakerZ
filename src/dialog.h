@@ -30,6 +30,13 @@ enum {
 };
 
 
+/* What the message dialogs return */
+enum {
+    WAPRDefault = 0,
+    WAPRAlternate = 1,
+    WAPROther = -1
+};
+
 int wMessageDialog(WScreen *scr, const char *title, const char *message,
                    const char *defBtn, const char *altBtn, const char *othBtn);
 int wAdvancedInputDialog(WScreen *scr, const char *title, const char *message, const char *name, char **text);

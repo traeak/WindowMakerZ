@@ -66,7 +66,7 @@ fn settings() fontnames.Settings {
     return known_settings.?;
 }
 
-/// Reads what the user has set. Only once: the text of dialogs has to fit to that of WINGs.
+/// Reads what the user has set. Only once, for the next start.
 fn prepare() void {
     if (known_settings != null) return;
     render.setFontSettings(fontsettings.read(c.dpy.?, display.wDefaultScreen()));

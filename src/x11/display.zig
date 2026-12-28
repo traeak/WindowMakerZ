@@ -81,7 +81,3 @@ export fn wGetScreenSize(number: c_int, width: *c_int, height: *c_int, depth: ?*
 export fn wGetRootWindow(number: c_int) c.Window {
     return c.XRootWindow(dpy, number);
 }
-
-export fn wCreateToolkitScreen(screen: *const c.WScreen) ?*c.WMScreen {
-    return c.WMCreateScreenWithRContext(dpy, screen.screen, screen.rcontext);
-}

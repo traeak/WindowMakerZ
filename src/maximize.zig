@@ -42,7 +42,10 @@ fn saveGeometry(window: *Window, only: struct { x: bool = false, y: bool = false
 /// Where it was, or where it is if that is not known or on another monitor.
 fn geometryBefore(window: *Window) Place {
     const old = window.old_geometry;
-    const head = c.wGetHeadForRect(window.screen_ptr, c.wmkrect(old.x, old.y, old.width, old.height));
+    const head = c.wGetHeadForRect(window.screen_ptr, .{
+        .pos = .{ .x = old.x, .y = old.y },
+        .size = .{ .width = @bitCast(old.width), .height = @bitCast(old.height) },
+    });
     const is_same_head = c.wGetHeadForWindow(window) == head;
     return .{
         .x = if (is_same_head and (old.x != 0 or old.width != 0)) old.x else window.frame_x,

@@ -71,12 +71,7 @@ fn manage(screen: *c.WScreen) bool {
     if (c.wHaveErrors() != 0 or !is_free) return false;
 
     if (c.wInitColors(screen) == 0) return false;
-    screen.wmscreen = c.wCreateToolkitScreen(screen);
-    if (screen.wmscreen == null) {
-        common.fatal(@src(), tr("could not initialize WINGs widget set"), .{});
-        c.RDestroyContext(screen.rcontext);
-        return false;
-    }
+    c.wCreateCutBuffers();
     // Not before: if it is not our screen, the cursor belongs to somebody else
     c.wShowCursor(screen.root_win, c.WCUR_ROOT);
     return true;
@@ -150,8 +145,8 @@ export fn create_logo_image(screen: *c.WScreen) void {
         common.warning(@src(), tr("could not load logo image for panels: %s"), .{c.RMessageForError(c.RErrorCode)});
         return;
     };
-    c.WMSetApplicationIconImage(screen.wmscreen, image);
-    c.RReleaseImage(image);
+    if (screen.logo) |old| c.RReleaseImage(old);
+    screen.logo = image;
 }
 
 fn headCount(screen: *const c.WScreen) usize {

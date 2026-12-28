@@ -44,7 +44,6 @@ pub fn setWrapInDock(on: bool) Refresh {
 
 pub fn setDoubleClickTime(time: c_int) Refresh {
     prefs.dblclick_time = if (time <= 0) 1 else time;
-    c.W_setconf_doubleClickDelay(prefs.dblclick_time);
     return .{};
 }
 

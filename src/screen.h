@@ -223,7 +223,7 @@ typedef struct _WScreen {
 
     struct RContext *rcontext;	       /* wrlib context */
 
-    WMScreen *wmscreen;		       /* for widget library */
+    RImage *logo;		       /* for the dialogs; can be NULL */
 
     struct RImage *icon_tile;
     struct RImage *clip_tile;          /* tile with arrows to change workspace */

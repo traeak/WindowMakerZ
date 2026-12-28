@@ -73,6 +73,7 @@ void wStopManaging(const WScreen *scr);
 
 /* See x11/selection.zig. Free it with wfree(). */
 char *wSelectedText(const WScreen *scr);
+void wCreateCutBuffers(void);
 
 /* See x11/errors.zig */
 void wHandleLostServer(void);

@@ -7,6 +7,7 @@ const settings = @import("settings.zig");
 const shortcuts = @import("settingshortcuts.zig");
 const pagerinfo = @import("pagerinfo.zig");
 const managed = @import("screen.zig");
+const windowclicks = @import("windowclicks.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -160,6 +161,7 @@ fn findExtensions() void {
 }
 
 fn initScreens(default_only: bool) void {
+    windowclicks.readWheelButtons();
     const count = if (default_only) 1 else cast(usize, c.wScreenCount());
     screens = gpa.alloc(*c.WScreen, count) catch common.oom();
     c.w_global.screen_count = 0;

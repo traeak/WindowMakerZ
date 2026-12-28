@@ -34,7 +34,7 @@ const Alert = struct {
 
         const edge = scale.x(5);
         const inner_h = top_h - 2 * edge;
-        const logo: ?*render.Image = if (c.WMGetApplicationIconImage(screen.wmscreen)) |image| @ptrCast(c.RCloneImage(image)) else null;
+        const logo: ?*render.Image = if (screen.logo) |image| @ptrCast(c.RCloneImage(image)) else null;
         if (logo) |image| _ = try panel.addLabel(.{ .x = edge, .y = edge, .w = 64, .h = inner_h }, .{ .font = font, .image = image });
         const title_x = edge + 64 + 10;
         if (title != null) _ = try panel.addLabel(

@@ -68,7 +68,7 @@ fn fillInfo(dialog: *DialogWindow, screen: *c.WScreen) error{OutOfMemory}!void {
     const font = fonts.system(.normal, 0);
     const small = fonts.system(.normal, scale.y(11));
 
-    if (c.WMGetApplicationIconImage(screen.wmscreen)) |image| {
+    if (screen.logo) |image| {
         const logo: *render.Image = @ptrCast(c.RCloneImage(image) orelse return error.OutOfMemory);
         _ = try panel.addLabel(.{ .x = scale.x(30), .y = scale.y(20), .w = scale.x(64), .h = scale.y(64) }, .{ .font = font, .image = logo });
     }

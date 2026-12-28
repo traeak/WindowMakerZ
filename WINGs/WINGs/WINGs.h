@@ -618,19 +618,6 @@ WMRect wmkrect(int x, int y, unsigned int width, unsigned int height);
 /* ---[ WINGs/application.zig ]------------------------------------------- */
 
 
-void WMInitializeApplication(const char *applicationName, int *argc, char **argv);
-
-/* You're supposed to call this funtion before exiting so WINGs can terminate properly */
-void WMReleaseApplication(void);
-
-void WMSetResourcePath(const char *path);
-
-/* don't free the returned string */
-char* WMGetApplicationName(void);
-
-/* Try to locate resource file. ext may be NULL */
-char* WMPathForResourceOfType(const char *resource, const char *ext);
-
 /* ---[ WINGs/widgets.c ]------------------------------------------------- */
 
 WMScreen* WMOpenScreen(const char *display);

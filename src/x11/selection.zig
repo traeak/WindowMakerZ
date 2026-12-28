@@ -1,5 +1,6 @@
 //! Text that is copied from one program to another.
 
+const std = @import("std");
 const common = @import("../common.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -84,6 +85,24 @@ export fn wSelectedText(screen: *const c.WScreen) ?[*:0]u8 {
     const data: [*:0]u8 = c.XFetchBuffer(c.dpy, &size, 0) orelse return null;
     defer _ = c.XFree(data);
     return c.wstrdup(data);
+}
+
+/// Old programs exchange text with these. They can turn them only if there are all.
+export fn wCreateCutBuffers() void {
+    // XStoreBuffer() uses this one too
+    const root = c.XRootWindow(c.dpy, 0);
+    var count: c_int = 0;
+    const properties: ?[*]c.Atom = c.XListProperties(c.dpy, root, &count);
+    defer if (properties) |list| {
+        _ = c.XFree(list);
+    };
+    const known: []const c.Atom = if (properties) |list| list[0..@intCast(count)] else &.{};
+    for ([_]c.Atom{
+        c.XA_CUT_BUFFER0, c.XA_CUT_BUFFER1, c.XA_CUT_BUFFER2, c.XA_CUT_BUFFER3,
+        c.XA_CUT_BUFFER4, c.XA_CUT_BUFFER5, c.XA_CUT_BUFFER6, c.XA_CUT_BUFFER7,
+    }, 0..) |buffer, i| {
+        if (std.mem.findScalar(c.Atom, known, buffer) == null) _ = c.XStoreBuffer(c.dpy, "", 0, @intCast(i));
+    }
 }
 
 fn askOwner(screen: *const c.WScreen) ?[*:0]u8 {
