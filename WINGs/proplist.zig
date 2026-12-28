@@ -83,41 +83,14 @@ export fn WMRemoveFromPLDictionary(plist: *PropList, key: *PropList) void {
 }
 
 pub export fn WMMergePLDictionaries(dest: *PropList, source: *PropList, recursive: c_int) ?*PropList {
-    const to = dest.dict() orelse return null;
-    const from = source.dict() orelse return null;
-    if (dest == source) return dest;
-
-    for (from.keys(), from.values()) |key, value| {
-        if (recursive != 0 and value.value == .dictionary) {
-            if (to.get(key)) |old| if (old.value == .dictionary) {
-                _ = WMMergePLDictionaries(old, value, recursive);
-                continue;
-            };
-        }
-        put(to, key.retain(), value.retain());
-    }
+    if (dest.value != .dictionary or source.value != .dictionary) return null;
+    dest.merge(source, recursive != 0);
     return dest;
 }
 
 export fn WMSubtractPLDictionaries(dest: *PropList, source: *PropList, recursive: c_int) ?*PropList {
-    const from = dest.dict() orelse return null;
-    const entries = source.dict() orelse return null;
-    if (dest == source) {
-        while (from.pop()) |entry| {
-            entry.key.release();
-            entry.value.release();
-        }
-        return dest;
-    }
-
-    for (entries.keys(), entries.values()) |key, value| {
-        const old = from.get(key) orelse continue;
-        if (value.eql(old)) {
-            remove(from, key);
-        } else if (recursive != 0) {
-            _ = WMSubtractPLDictionaries(old, value, recursive);
-        }
-    }
+    if (dest.value != .dictionary or source.value != .dictionary) return null;
+    dest.subtract(source, recursive != 0);
     return dest;
 }
 

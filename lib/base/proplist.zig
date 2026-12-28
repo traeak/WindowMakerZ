@@ -112,6 +112,41 @@ pub const PropList = struct {
         append(plist.array() orelse return item.release(), item);
     }
 
+    /// Entries of the other dictionary replace those with the same name. If `recursive`, dictionaries in both are merged as well.
+    pub fn merge(plist: *PropList, other: *const PropList, recursive: bool) void {
+        const to = plist.dict() orelse return;
+        if (other.value != .dictionary or plist == other) return;
+        const from = other.value.dictionary;
+        for (from.keys(), from.values()) |key, value| {
+            if (recursive and value.value == .dictionary) {
+                if (to.get(key)) |old| if (old.value == .dictionary) {
+                    old.merge(value, recursive);
+                    continue;
+                };
+            }
+            put(to, key.retain(), value.retain());
+        }
+    }
+
+    /// Removes the entries that are the same in the other dictionary. If `recursive`, also from dictionaries in both.
+    pub fn subtract(plist: *PropList, other: *const PropList, recursive: bool) void {
+        const from = plist.dict() orelse return;
+        if (other.value != .dictionary) return;
+        if (plist == other) {
+            while (from.pop()) |entry| {
+                entry.key.release();
+                entry.value.release();
+            }
+            return;
+        }
+        for (other.value.dictionary.keys(), other.value.dictionary.values()) |key, value| {
+            const old = from.get(key) orelse continue;
+            if (value.eql(old)) {
+                remove(from, key);
+            } else if (recursive) old.subtract(value, recursive);
+        }
+    }
+
     pub fn createArray(texts: []const []const u8) *PropList {
         const plist = create(.{ .array = .empty });
         for (texts) |string| plist.add(createString(string));
