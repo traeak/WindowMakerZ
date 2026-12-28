@@ -74,7 +74,7 @@ pub export fn main(count: c_int, arguments: [*c][*c]u8) c_int {
     var argc = count;
     c.WMInitializeApplication("WindowMaker", &argc, arguments);
     const argv: []const [*:0]const u8 = @ptrCast(arguments[0..cast(usize, argc)]);
-    listOtherManagers();
+    monitor.listOtherManagers();
     // The options can have mistakes, which we want to explain
     if (@hasDecl(c, "I18N")) openTranslations();
 
@@ -83,19 +83,6 @@ pub export fn main(count: c_int, arguments: [*c][*c]u8) c_int {
     _ = c.setenv("DISPLAY", display_name, 1);
     if (is_monitor) return monitor.watch(argv);
     manageWindows(argv);
-}
-
-/// What can be started if we crash.
-fn listOtherManagers() void {
-    c.wPreferences.fallbackWMs = c.WMCreateArray(8);
-    if (std.c.getenv("WINDOWMAKER_ALT_WM")) |own| {
-        if (std.mem.trim(u8, span(own), " ").len > 0) addManager(own);
-    }
-    for ([_][*:0]const u8{ "blackbox", "metacity", "fvwm", "twm", "rxvt", "xterm" }) |name| addManager(name);
-}
-
-fn addManager(command: [*:0]const u8) void {
-    c.WMAddToArray(c.wPreferences.fallbackWMs, c.wstrdup(command));
 }
 
 extern "c" fn bindtextdomain(domain: [*:0]const u8, directory: [*:0]const u8) ?[*:0]const u8;

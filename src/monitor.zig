@@ -3,12 +3,25 @@
 const std = @import("std");
 const common = @import("common.zig");
 const c = common.c;
-const cast = common.cast;
 const gpa = common.gpa;
 const tr = common.tr;
 
 /// After a crash that comes sooner than that the user has to decide.
 const soon = 3;
+
+/// What can be started if we crash.
+var other_managers: std.ArrayList([*:0]u8) = .empty;
+
+pub fn listOtherManagers() void {
+    if (std.c.getenv("WINDOWMAKER_ALT_WM")) |own| {
+        if (std.mem.trim(u8, std.mem.span(own), " ").len > 0) addManager(own);
+    }
+    for ([_][*:0]const u8{ "blackbox", "metacity", "fvwm", "twm", "rxvt", "xterm" }) |name| addManager(name);
+}
+
+fn addManager(command: [*:0]const u8) void {
+    other_managers.append(gpa, c.wstrdup(command)) catch common.oom();
+}
 
 /// Starts this program again with one more argument. Returns the exit status.
 pub fn watch(own: []const [*:0]const u8) c_int {
@@ -73,8 +86,7 @@ fn startAgain(signal: c_int) bool {
     if (action != c.WMStartAlternate) return action != c.WMAbort;
 
     common.message(@src(), tr("trying to start alternate window manager..."), .{});
-    for (0..cast(usize, c.WMGetArrayItemCount(c.wPreferences.fallbackWMs))) |i|
-        c.Restart(@ptrCast(c.WMGetFromArray(c.wPreferences.fallbackWMs, cast(c_int, i))), c.False);
+    for (other_managers.items) |command| c.Restart(command, c.False);
     common.fatal(@src(), tr("failed to start alternate window manager. Aborting."), .{});
     return false;
 }
