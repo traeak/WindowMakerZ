@@ -84,7 +84,7 @@ export fn wFrameWindowCreate(
     title_texture: [*c][*c]c.WTexture,
     resize_texture: [*c][*c]c.WTexture,
     color: [*c]c.RColor,
-    font: *?*c.WMFont,
+    font: *?*c.WFont,
     like: ?*const c.WWindowInfo,
 ) *Frame {
     const frame = gpa.create(Frame) catch common.oom();
@@ -271,7 +271,7 @@ pub fn newTitleHeight(screen: *const c.WScreen) c_int {
     return heightFor(screen.title_font, settings.window_title_clearance, settings.window_title_min_height, settings.window_title_max_height);
 }
 
-fn heightFor(title_font: ?*c.WMFont, clearance: c_int, least: c_int, most: c_int) c_int {
+fn heightFor(title_font: ?*c.WFont, clearance: c_int, least: c_int, most: c_int) c_int {
     const height = fonts.get(title_font).height + (clearance + c.TITLEBAR_EXTEND_SPACE) * 2;
     return @max(0, @min(height, most), least);
 }

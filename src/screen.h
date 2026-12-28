@@ -34,6 +34,9 @@
 #define PRINT_WINDOW 2
 #define PRINT_PARTIAL 3
 
+/* One of the renderer, see fonts.zig */
+typedef struct WFont WFont;
+
 typedef struct {
     WMRect *screens;
     int count;                 /* screen count, 0 = inactive */
@@ -129,15 +132,15 @@ typedef struct _WScreen {
                                         * the dock and other stuff */
 
 
-    WMFont *title_font;		       /* default font for the titlebars */
-    WMFont *menu_title_font;	       /* font for menu titlebars */
-    WMFont *menu_entry_font;	       /* font for menu items */
-    WMFont *icon_title_font;	       /* for icon titles */
-    WMFont *clip_title_font;	       /* for clip titles */
-    WMFont *info_text_font;	       /* text on things like geometry
+    WFont *title_font;		       /* default font for the titlebars */
+    WFont *menu_title_font;	       /* font for menu titlebars */
+    WFont *menu_entry_font;	       /* font for menu items */
+    WFont *icon_title_font;	       /* for icon titles */
+    WFont *clip_title_font;	       /* for clip titles */
+    WFont *info_text_font;	       /* text on things like geometry
                                         * hint boxes */
 
-    WMFont *workspace_name_font;
+    WFont *workspace_name_font;
 
     RColor select_color;
     RColor select_text_color;

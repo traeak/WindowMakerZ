@@ -1,6 +1,7 @@
 //! An X screen: what belongs to it, how much of it windows may use, and what is
 //! remembered about it until the next start.
 
+const fonts = @import("fonts.zig");
 const std = @import("std");
 const common = @import("common.zig");
 const defaults = @import("defaults.zig");
@@ -46,7 +47,7 @@ pub fn init(number: c_int) ?*c.WScreen {
         c.wSetNumber(window, noticeboard, c.XA_WINDOW, @bitCast(screen.info_window));
 
     if (@hasDecl(c, "BALLOON_TEXT")) c.wBalloonInitialize(screen);
-    screen.info_text_font = c.WMBoldSystemFontOfSize(screen.wmscreen, 12);
+    screen.info_text_font = fonts.forHeaders(fonts.system(.bold, 12));
     screen.gview = c.WCreateGeometryView(screen.rcontext);
     wScreenUpdateUsableArea(screen);
     return screen;

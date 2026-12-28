@@ -75,7 +75,7 @@ fn findImage(screen: *c.WScreen, window: *c.WWindow, size: c_int) ?*c.RImage {
 fn titleOf(screen: *c.WScreen, window: *const c.WWindow, comptime limit: usize) [*:0]u8 {
     var buffer: [limit]u8 = undefined;
     _ = c.wstrlcpy(&buffer, if (window.frame.*.title) |title| title else c.DEF_WINDOW_TITLE, limit);
-    return fonts.shorten(screen.menu_entry_font, @ptrCast(&buffer), c.MAX_WINDOWLIST_WIDTH);
+    return fonts.shorten(fonts.get(screen.menu_entry_font), @ptrCast(&buffer), c.MAX_WINDOWLIST_WIDTH);
 }
 
 /// The mark of the window and its workspace.

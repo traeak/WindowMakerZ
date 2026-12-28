@@ -71,7 +71,7 @@ typedef struct WFrameWindow {
     union WTexture **title_texture;
     union WTexture **resizebar_texture;
     RColor *title_color;
-    WMFont **font;
+    WFont **font;
 
     char *title;		       /* window name (title) */
 
@@ -131,7 +131,7 @@ wFrameWindowCreate(WScreen *scr, int wlevel, int x, int y,
                    int *title_min, int *title_max, int flags,
                    union WTexture **title_texture,
                    union WTexture **resize_texture,
-                   RColor *color, WMFont **font,
+                   RColor *color, WFont **font,
                    const WWindowInfo *like);
 
 void wFrameWindowUpdateBorders(WFrameWindow *fwin, int flags);

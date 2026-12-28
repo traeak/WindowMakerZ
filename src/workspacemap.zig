@@ -211,9 +211,7 @@ fn drawPicture(map: *const Map, canvas: Canvas, picture: ?*c.RImage, current: bo
         // Nobody was there yet
         const texture: ?*const c.WTexture = screen.window_title_texture[c.WS_UNFOCUSED];
         part.fill(place, if (texture) |t| paint.colorOf(t.any.color) else paint.gray(screen));
-        const name = c.WMBoldSystemFontOfSize(screen.wmscreen, @divTrunc(place.w, 3));
-        defer c.WMReleaseFont(name);
-        const font = fonts.get(name);
+        const font = fonts.system(.bold, @divTrunc(place.w, 3));
         const x = place.x + @divTrunc(place.w, 2) - @divTrunc(font.width("?"), 2);
         const y = place.y + @divTrunc(place.h, 2) - @divTrunc(font.height, 2);
         return part.text(font, x, y, "?", paint.black);

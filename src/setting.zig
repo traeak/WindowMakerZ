@@ -1,5 +1,6 @@
 //! One setting of the file WindowMaker, and the kinds of values that it can have.
 
+const fonts = @import("fonts.zig");
 const std = @import("std");
 const common = @import("common.zig");
 const plist = @import("plist.zig");
@@ -334,10 +335,9 @@ pub const backgrounds = orDefault(struct {
     }
 }.attempt);
 
-pub fn font(context: Context, value: *Plist) ?*c.WMFont {
+pub fn font(context: Context, value: *Plist) ?*c.WFont {
     const name = context.text(value, "Font");
-    const screen = context.screen.?.wmscreen;
-    return c.WMCreateFont(screen, name) orelse c.WMCreateFont(screen, "fixed") orelse {
+    return fonts.chosen(std.mem.span(name)) orelse fonts.chosen("fixed") orelse {
         common.fatal(@src(), tr("could not load any usable font!!!"), .{});
         c.exit(1);
     };

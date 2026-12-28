@@ -52,7 +52,7 @@ const Look = struct {
     back: ?*Image,
     /// What is behind the icon of the current window.
     tile: ?*c.RImage,
-    font: ?*c.WMFont,
+    font: *render.Font,
     w: i32,
     h: i32,
     tile_size: i32,
@@ -83,15 +83,15 @@ export fn wInitSwitchPanel(screen: *c.WScreen, current: *c.WWindow, class_only: 
     if (!visible) return panel;
 
     for (entries) |*entry| entry.icon = iconOf(screen, entry.window, icon_size, tile_size);
-    const border = scaled(screen, 10);
-    const label_h = scaled(screen, 25);
+    const border = scaled(10);
+    const label_h = scaled(25);
     const w = panel.visible_count * tile_size + 2 * border;
     const h = label_h + tile_size + 2 * border;
     const back = if (c.wPreferences.swbackImage[8] != null) stretchBack(w, h) else null;
     panel.look = .{
         .back = back,
         .tile = c.RScaleImage(c.wPreferences.swtileImage, @intCast(tile_size), @intCast(tile_size)),
-        .font = c.WMBoldSystemFontOfSize(screen.wmscreen, scaled(screen, 12)),
+        .font = fonts.system(.bold, scaled(12)),
         .w = w,
         .h = if (back == null) h + label_gap else h,
         .tile_size = tile_size,
@@ -112,10 +112,8 @@ export fn wInitSwitchPanel(screen: *c.WScreen, current: *c.WWindow, class_only: 
 }
 
 /// Sizes are for a system font of 15 pixels.
-fn scaled(screen: *c.WScreen, value: f64) i32 {
-    const name = c.WMDefaultSystemFont(screen.wmscreen);
-    defer c.WMReleaseFont(name);
-    const h = fonts.get(name).height;
+fn scaled(value: f64) i32 {
+    const h = fonts.system(.normal, 0).height;
     return @intFromFloat(value / 15.0 * @as(f64, @floatFromInt(h)) + 0.5);
 }
 
@@ -130,7 +128,6 @@ export fn wSwitchPanelDestroy(panel: *Panel) void {
         for (panel.entries) |entry| c.RReleaseImage(entry.icon);
         if (panel.look.back) |image| image.release();
         c.RReleaseImage(panel.look.tile);
-        c.WMReleaseFont(panel.look.font);
     }
     gpa.free(panel.entries);
     gpa.destroy(panel);
@@ -290,7 +287,7 @@ fn draw(panel: *const Panel) void {
 
 fn drawTitle(panel: *const Panel, canvas: Canvas) void {
     const look = panel.look;
-    const font = fonts.get(look.font);
+    const font = look.font;
     const title: [*c]const u8 = panel.at(panel.current).window.frame.*.title;
     const available = look.w - 2 * look.border;
     const shortened: [*c]u8 = if (title != null) fonts.shorten(look.font, title, available) else null;

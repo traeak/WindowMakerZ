@@ -136,7 +136,7 @@ fn renderTitle(frame: *const c.WFrameWindow, back: Back) ?*Image {
     }
     const all_buttons = new_style or (shown.left and (shown.language or !has_language) and shown.right);
 
-    const shortened = fonts.shorten(frame.font.*, frame.title, titlebar.width - left - right);
+    const shortened = fonts.shorten(fonts.get(frame.font.*), frame.title, titlebar.width - left - right);
     defer c.wfree(shortened);
     const title = paint.textOf(shortened);
     const font = fonts.get(frame.font.*);
@@ -238,9 +238,7 @@ fn drawLanguage(frame: *const c.WFrameWindow, canvas: Canvas, pushed: bool) void
     const area: render.Rect = .{ .x = start, .y = start, .w = canvas.image.width - 3, .h = canvas.image.height - 3 };
     if (area.isEmpty()) return;
 
-    const small = c.WMBoldSystemFontOfSize(frame.screen_ptr.*.wmscreen, @divTrunc(fonts.get(frame.font.*).height * 55, 100)) orelse return;
-    defer c.WMReleaseFont(small);
-    const font = fonts.get(small);
+    const font = fonts.system(.bold, @divTrunc(fonts.get(frame.font.*).height * 55, 100));
 
     const color: Color = switch (c.wPreferences.new_style) {
         c.TS_NEW => if (pushed) paint.black else paint.colorOf(frame.title_color[frame.flags.state]),

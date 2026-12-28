@@ -97,10 +97,8 @@ pub fn moveDock(screen: *Screen) Refresh {
 
 pub fn Font(comptime field: []const u8, comptime refresh: Refresh) type {
     return struct {
-        pub fn use(screen: *Screen, font: *c.WMFont) Refresh {
-            const place = &@field(screen, field);
-            if (place.* != null) c.WMReleaseFont(place.*);
-            place.* = font;
+        pub fn use(screen: *Screen, font: *c.WFont) Refresh {
+            @field(screen, field) = font;
             return refresh;
         }
     };

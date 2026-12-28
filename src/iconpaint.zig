@@ -97,7 +97,7 @@ fn drawTitle(icon: *const c.WIcon, canvas: Canvas) void {
     canvas.line(w - 1, 0, w - 1, bottom, paint.colorOf(back.dim));
 
     if (icon.icon_name == null) return;
-    const shortened = fonts.shorten(screen.icon_title_font, icon.icon_name, w - 4);
+    const shortened = fonts.shorten(fonts.get(screen.icon_title_font), icon.icon_name, w - 4);
     defer c.wfree(shortened);
     const title = paint.textOf(shortened);
     const length = font.width(title);

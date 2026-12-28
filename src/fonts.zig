@@ -13,9 +13,19 @@ const shortening = @import("shorten.zig");
 pub const Weight = fontnames.Weight;
 const Fonts = fontnames.Fonts(common, settings);
 
-/// That of a font of WINGs.
-pub fn get(font: ?*c.WMFont) *render.Font {
-    return named(std.mem.span(@as([*:0]const u8, c.WMGetFontName(font))));
+/// The headers know the type only by its name.
+pub fn get(font: ?*c.WFont) *render.Font {
+    return @ptrCast(@alignCast(font.?));
+}
+
+/// One that the user has chosen. Null if it cannot be opened.
+pub fn chosen(name: [:0]const u8) ?*c.WFont {
+    prepare();
+    return forHeaders((Fonts.keep(name) orelse return null).font);
+}
+
+pub fn forHeaders(font: *render.Font) *c.WFont {
+    return @ptrCast(font);
 }
 
 /// The fonts for text in dialogs. Size 0 is the usual one.
@@ -46,8 +56,8 @@ fn lastResort() *render.Font {
 }
 
 /// The text as it fits, for wfree().
-pub fn shorten(font: ?*c.WMFont, text: [*:0]const u8, longest: c_int) [*:0]u8 {
-    return (shortening.shorten(gpa, std.mem.span(text), longest, get(font)) catch common.oom()).ptr;
+pub fn shorten(font: *render.Font, text: [*:0]const u8, longest: c_int) [*:0]u8 {
+    return (shortening.shorten(gpa, std.mem.span(text), longest, font) catch common.oom()).ptr;
 }
 
 var known_settings: ?fontnames.Settings = null;
