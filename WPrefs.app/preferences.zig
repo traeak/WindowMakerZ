@@ -125,10 +125,10 @@ pub const Preferences = struct {
         for (preferences.balloons, balloon_settings) |button, balloon| button.setSelected(settings.boolean(balloon[0]));
     }
 
-    fn wantedDisplay(name: [*:0]const u8, choices: []const Choice) usize {
+    fn wantedDisplay(name: [:0]const u8, choices: []const Choice) usize {
         const wanted = settings.string(name) orelse return 0;
         for (choices, 0..) |choice, i| if (settings.eql(choice[0], wanted)) return i;
-        common.warning(@src(), tr("bad value \"%s\" for option %s, using default \"%s\""), .{ wanted.ptr, name, choices[0][0].ptr });
+        common.warning(@src(), tr("bad value \"%s\" for option %s, using default \"%s\""), .{ wanted.ptr, name.ptr, choices[0][0].ptr });
         return 0;
     }
 

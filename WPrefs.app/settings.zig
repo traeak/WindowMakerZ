@@ -3,13 +3,13 @@
 const std = @import("std");
 const common = @import("common.zig");
 const c = common.c;
-const PropList = c.WMPropList;
+const PropList = @import("proplist").PropList;
 const settingsfile = @import("settingsfile.zig");
 
 /// Of the user. The sections change it only with their `store`.
 pub var own: settingsfile.SettingsFile = undefined;
 /// Valid after it was loaded.
-pub var system_path: [*:0]const u8 = undefined;
+pub var system_path: [:0]const u8 = undefined;
 
 /// There are none if this fails.
 pub fn loadOwn() settingsfile.ReadError!void {
@@ -18,7 +18,7 @@ pub fn loadOwn() settingsfile.ReadError!void {
 
 /// Those for everybody, which are only read.
 pub fn loadSystem() settingsfile.ReadError!void {
-    system_path = c.wglobaldefaultspathfordomain("WindowMaker");
+    system_path = std.mem.span(@as([*:0]const u8, c.wglobaldefaultspathfordomain("WindowMaker")));
     own.system = settingsfile.read(system_path) catch |err| {
         own.system = settingsfile.empty();
         return err;
@@ -26,8 +26,8 @@ pub fn loadSystem() settingsfile.ReadError!void {
 }
 
 /// Valid until it changes.
-pub fn object(name: [*:0]const u8) ?*PropList {
-    return settingsfile.get(own.contents, name) orelse settingsfile.get(own.system orelse return null, name);
+pub fn object(name: [:0]const u8) ?*PropList {
+    return own.contents.get(name) orelse (own.system orelse return null).get(name);
 }
 
 /// The name has to stay valid, as for the others that set something.
@@ -41,20 +41,20 @@ pub fn removeNone(name: [:0]const u8) void {
 }
 
 /// Valid until it changes.
-pub fn string(name: [*:0]const u8) ?[:0]const u8 {
-    return settingsfile.textOf(object(name) orelse return null);
+pub fn string(name: [:0]const u8) ?[:0]const u8 {
+    return (object(name) orelse return null).text();
 }
 
-pub fn isSet(name: [*:0]const u8) bool {
+pub fn isSet(name: [:0]const u8) bool {
     return object(name) != null;
 }
 
 /// 0 if there is none.
-pub fn integer(name: [*:0]const u8) c_int {
+pub fn integer(name: [:0]const u8) c_int {
     return parse(string(name) orelse return 0);
 }
 
-pub fn boolean(name: [*:0]const u8) bool {
+pub fn boolean(name: [:0]const u8) bool {
     const value = string(name) orelse return false;
     return parse(value) != 0 or eql(value, "YES") or eql(value, "Y");
 }
@@ -62,15 +62,15 @@ pub fn boolean(name: [*:0]const u8) bool {
 const speeds = [_][:0]const u8{ "ultraslow", "slow", "medium", "fast", "ultrafast" };
 
 /// From 0 to 4.
-pub fn speed(name: [*:0]const u8) usize {
+pub fn speed(name: [:0]const u8) usize {
     const medium = 2;
     const value = string(name) orelse return medium;
     for (speeds, 0..) |known, i| if (eql(value, known)) return i;
-    common.warning(@src(), common.tr("bad speed value for option %s; using default Medium"), .{name});
+    common.warning(@src(), common.tr("bad speed value for option %s; using default Medium"), .{name.ptr});
     return medium;
 }
 
-pub fn setString(name: [:0]const u8, value: [*:0]const u8) void {
+pub fn setString(name: [:0]const u8, value: []const u8) void {
     own.setText(name, value);
 }
 
@@ -93,38 +93,28 @@ pub fn Texts(comptime n: usize) type {
 }
 
 /// Null if there is none.
-pub fn texts(comptime n: usize, name: [*:0]const u8) error{Invalid}!?Texts(n) {
+pub fn texts(comptime n: usize, name: [:0]const u8) error{Invalid}!?Texts(n) {
     const array = object(name) orelse return null;
-    if (c.WMIsPLArray(array) == 0 or c.WMGetPropListItemCount(array) != n) return error.Invalid;
+    const items = array.items() orelse return error.Invalid;
+    if (items.len != n) return error.Invalid;
     var result: Texts(n) = undefined;
-    for (&result, 0..) |*text, i| {
-        const item = c.WMGetFromPLArray(array, @intCast(i));
-        text.* = if (c.WMIsPLString(item) != 0) std.mem.span(@as([*:0]const u8, c.WMGetFromPLString(item))) else null;
-    }
+    for (&result, items) |*text, item| text.* = item.text();
     return result;
 }
 
 /// Those of an array of any length that are texts. Null if there is none.
-pub fn allTexts(allocator: std.mem.Allocator, name: [*:0]const u8) error{ Invalid, OutOfMemory }!?[]const [:0]const u8 {
+pub fn allTexts(allocator: std.mem.Allocator, name: [:0]const u8) error{ Invalid, OutOfMemory }!?[]const [:0]const u8 {
     const array = object(name) orelse return null;
-    if (c.WMIsPLArray(array) == 0) return error.Invalid;
+    const items = array.items() orelse return error.Invalid;
     var result: std.ArrayList([:0]const u8) = .empty;
     errdefer result.deinit(allocator);
-    for (0..@intCast(c.WMGetPropListItemCount(array))) |i| {
-        const item = c.WMGetFromPLArray(array, @intCast(i));
-        if (c.WMIsPLString(item) != 0) try result.append(allocator, std.mem.span(@as([*:0]const u8, c.WMGetFromPLString(item))));
-    }
+    for (items) |item| if (item.text()) |text| try result.append(allocator, text);
     return try result.toOwnedSlice(allocator);
 }
 
-pub fn setTexts(name: [:0]const u8, values: []const [*:0]const u8) void {
-    const array = c.WMCreatePLArray(@as(?*c.WMPropList, null), @as(?*c.WMPropList, null)).?;
-    defer c.WMReleasePropList(array);
-    for (values) |value| {
-        const item = c.WMCreatePLString(value);
-        defer c.WMReleasePropList(item);
-        c.WMAddToPLArray(array, item);
-    }
+pub fn setTexts(name: [:0]const u8, values: []const []const u8) void {
+    const array: *PropList = .createArray(values);
+    defer array.release();
     setObject(name, array);
 }
 

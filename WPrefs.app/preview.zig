@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const host_zig = @import("host.zig");
+const PropList = @import("proplist").PropList;
 const render = @import("render");
 const textures = @import("textures.zig");
 const ui = @import("ui");
@@ -115,7 +116,7 @@ pub const Preview = struct {
     back: *Image,
     hand: *Image,
     /// Those of the section, which have to be complete.
-    textures: std.enums.EnumArray(Part, *c.WMPropList) = .initUndefined(),
+    textures: std.enums.EnumArray(Part, *PropList) = .initUndefined(),
     colors: std.enums.EnumArray(Colored, render.Color) = .initUndefined(),
     menu_style: MenuStyle = .normal,
     alignment: ui.Align = .center,

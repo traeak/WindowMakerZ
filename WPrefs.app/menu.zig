@@ -8,6 +8,7 @@ const alert = @import("alert.zig");
 const filepanel = @import("filepanel.zig");
 const host_zig = @import("host.zig");
 const menuitem = @import("menuitem.zig");
+const proplist = @import("proplist");
 const render = @import("render");
 const settingsfile = @import("settingsfile.zig");
 const ui = @import("ui");
@@ -18,7 +19,7 @@ const N_ = common.N_;
 const Data = menuitem.Data;
 const Item = editmenu.Item;
 const Menu = editmenu.Menu;
-const PropList = c.WMPropList;
+const PropList = proplist.PropList;
 const Widget = ui.Widget;
 
 /// An item that can be dragged into the menu.
@@ -346,25 +347,26 @@ pub const MenuSection = struct {
 
     fn read(section: *MenuSection) error{OutOfMemory}!void {
         section.path = std.mem.span(@as([*:0]const u8, c.wdefaultspathfordomain("WMRootMenu")));
-        var contents: ?*PropList = c.WMReadPropListFromFile(section.path);
-        defer if (contents) |menu| c.WMReleasePropList(menu);
+        var contents = proplist.readFile(section.path);
+        defer if (contents) |menu| menu.release();
 
         // It can be the name of another file
         var references: usize = 0;
-        while (contents != null and c.WMIsPLString(contents) != 0 and references < max_references) : (references += 1) {
-            const path = findFile(c.WMGetFromPLString(contents)) orelse break;
+        while (references < max_references) : (references += 1) {
+            const named = contents orelse break;
+            const path = findFile(named.text() orelse break) orelse break;
             if (c.access(path, c.W_OK) < 0) {
                 const message = try common.print(tr("The menu file \"%s\" referenced by WMRootMenu is read-only.\nYou cannot use WPrefs to modify it."), .{path.ptr});
                 defer gpa.free(message);
                 section.tell(tr("Warning"), message);
                 return;
             }
-            c.WMReleasePropList(contents);
-            contents = c.WMReadPropListFromFile(path);
+            named.release();
+            contents = proplist.readFile(path);
             section.path = path;
         }
 
-        if (contents == null or c.WMIsPLArray(contents) == 0) {
+        if (contents == null or contents.?.items() == null) {
             const answer = alert.ask(
                 section.host.screen,
                 host_zig.main_window,
@@ -373,12 +375,12 @@ pub const MenuSection = struct {
                 .{ tr("Yes, Discard and Update"), tr("No, Keep Current Menu"), null },
             );
             if (answer != .default) return;
-            if (contents) |old| c.WMReleasePropList(old);
+            if (contents) |old| old.release();
             contents = null;
             contents = try section.readDefault();
         }
 
-        section.contents = c.WMReadPropListFromFile(section.path);
+        section.contents = proplist.readFile(section.path);
         const label = &section.instructions.kind.label;
         const suffix = try common.print(tr("\n\nWhen saved, the menu will be written to the file\n\"%s\"."), .{section.path.ptr});
         defer gpa.free(suffix);
@@ -389,7 +391,7 @@ pub const MenuSection = struct {
     }
 
     /// Null if there is none.
-    fn findFile(name: [*c]const u8) ?[:0]const u8 {
+    fn findFile(name: [:0]const u8) ?[:0]const u8 {
         const path: [*:0]u8 = c.wexpandpath(name) orelse return null;
         if (c.access(path, c.F_OK) == 0) return std.mem.span(path);
         defer c.wfree(path);
@@ -398,24 +400,21 @@ pub const MenuSection = struct {
 
     fn readDefault(section: *MenuSection) error{OutOfMemory}!*PropList {
         const path = c.PKGDATADIR ++ "/plmenu";
-        if (c.WMReadPropListFromFile(path)) |menu| return menu;
+        if (proplist.readFile(path)) |menu| return menu;
         const message = try common.print(tr("Could not open default menu from '%s'"), .{@as([*:0]const u8, path)});
         defer gpa.free(message);
         section.tell(tr("Error"), message);
-        const menu = menuitem.newArray();
-        menuitem.add(menu, "Applications");
-        return menu;
+        return .createArray(&.{"Applications"});
     }
 
     fn build(section: *MenuSection, contents: *PropList) error{OutOfMemory}!*Menu {
-        const menu: *Menu = try .create(&section.shared, menuitem.textAt(contents, 0) orelse "");
-        var i: c_int = 1;
-        while (i < c.WMGetPropListItemCount(contents)) : (i += 1) {
-            const item = c.WMGetFromPLArray(contents, i).?;
-            const second = c.WMGetFromPLArray(item, 1);
-            const label = menuitem.textAt(item, 0);
+        const menu: *Menu = try .create(&section.shared, contents.textAt(0) orelse "");
+        const items = contents.items().?;
+        for (items[@min(1, items.len)..]) |item| {
+            const label = item.textAt(0);
             if (label) |text| {
-                if (second == null or c.WMIsPLArray(second) != 0) {
+                const parts = item.items().?;
+                if (parts.len == 1 or parts[1].value == .array) {
                     try menu.addSubmenu(text, try section.build(item));
                     continue;
                 }
@@ -424,7 +423,7 @@ pub const MenuSection = struct {
                     continue;
                 }
             }
-            const command = menuitem.textAt(item, 1) orelse "";
+            const command = item.textAt(1) orelse "";
             const shown_label = label orelse "";
             const message = try common.print(tr("Invalid menu command \"%s\" with label \"%s\" cleared"), .{ command.ptr, shown_label.ptr });
             defer gpa.free(message);
@@ -439,14 +438,14 @@ pub const MenuSection = struct {
     pub fn save(section: *MenuSection) void {
         const menu = section.menu orelse return;
         const contents = write(menu) catch common.oom();
-        if (section.isOutdated(contents)) return c.WMReleasePropList(contents);
-        if (c.WMWritePropListToNamedFile(contents, section.path) != 0) {
-            for ([_]?*PropList{ section.contents, section.old }) |old| if (old) |list| c.WMReleasePropList(list);
-            section.contents = c.WMRetainPropList(contents);
+        if (section.isOutdated(contents)) return contents.release();
+        if (proplist.saveNamedFile(contents, section.path)) {
+            for ([_]?*PropList{ section.contents, section.old }) |old| if (old) |list| list.release();
+            section.contents = contents.retain();
             section.old = contents;
             return;
         }
-        c.WMReleasePropList(contents);
+        contents.release();
         const message = std.mem.concatWithSentinel(gpa, u8, &.{ tr("Could not save the settings in this file:\n"), section.path }, 0) catch common.oom();
         defer gpa.free(message);
         section.tell(tr("Error"), message);
@@ -455,18 +454,15 @@ pub const MenuSection = struct {
     /// Whether somebody else has changed the file, but not the user here.
     fn isOutdated(section: *const MenuSection, contents: *PropList) bool {
         if (!settingsfile.isSame(contents, section.old)) return false;
-        const file: *PropList = c.WMReadPropListFromFile(section.path) orelse return false;
-        defer c.WMReleasePropList(file);
+        const file = proplist.readFile(section.path) orelse return false;
+        defer file.release();
         return !settingsfile.isSame(file, section.contents);
     }
 
     fn write(menu: *const Menu) error{OutOfMemory}!*PropList {
-        const array = menuitem.newArray();
-        menuitem.add(array, menu.title().?.label);
+        const array: *PropList = .createArray(&.{menu.title().?.label});
         for (menu.contents()) |item| {
-            const written = if (item.submenu) |submenu| try write(submenu) else try item.data.?.write(item.label) orelse continue;
-            defer c.WMReleasePropList(written);
-            c.WMAddToPLArray(array, written);
+            array.add(if (item.submenu) |submenu| try write(submenu) else try item.data.?.write(item.label) orelse continue);
         }
         return array;
     }

@@ -137,12 +137,10 @@ pub const HotCorners = struct {
         settings.setBoolean("HotCorners", corners.is_on.isSelected());
         settings.setInteger("HotCornerDelay", settings.parse(corners.delay.text()));
         settings.setInteger("HotCornerEdge", corners.size.value());
-        var commands: [4][*:0]const u8 = undefined;
+        var commands: [4][]const u8 = undefined;
         for (&commands, corners.actions) |*command, field| {
-            const text = if (field.text().len > 0) field.text() else no_action;
-            command.* = gpa.dupeSentinel(u8, text, 0) catch common.oom();
+            command.* = if (field.text().len > 0) field.text() else no_action;
         }
-        defer for (commands) |command| gpa.free(std.mem.span(command));
         settings.setTexts("HotCornerActions", &commands);
     }
 };

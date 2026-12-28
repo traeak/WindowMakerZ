@@ -149,11 +149,6 @@ const PathList = struct {
     }
 
     fn store(paths: *PathList, setting: [:0]const u8) error{OutOfMemory}!void {
-        var arena: std.heap.ArenaAllocator = .init(gpa);
-        defer arena.deinit();
-        const rows = paths.widget.kind.list.rows.items;
-        const texts = try arena.allocator().alloc([*:0]const u8, rows.len);
-        for (texts, rows) |*text, row| text.* = try arena.allocator().dupeSentinel(u8, row, 0);
-        settings.setTexts(setting, texts);
+        settings.setTexts(setting, paths.widget.kind.list.rows.items);
     }
 };

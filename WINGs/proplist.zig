@@ -179,11 +179,11 @@ export fn WMCreatePropListFromDescription(c_text: [*:0]const u8) ?*PropList {
 }
 
 export fn WMGetPropListDescription(plist: *const PropList, indented: c_int) [*:0]u8 {
-    return proplist.describe(plist, indented != 0);
+    return plist.describe(indented != 0);
 }
 
 export fn WMGetPropListJSON(plist: *const PropList) [*:0]u8 {
-    return proplist.describeJson(plist);
+    return plist.describeJson();
 }
 
 pub export fn WMReadPropListFromFile(path: [*:0]const u8) ?*PropList {

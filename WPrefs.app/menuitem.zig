@@ -5,7 +5,7 @@ const common = @import("common.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
-const PropList = c.WMPropList;
+const PropList = @import("proplist").PropList;
 
 const Error = error{OutOfMemory};
 const Text = [:0]const u8;
@@ -108,15 +108,15 @@ pub const Data = union(enum) {
 
     /// Null if the item is not valid. The first element is its label.
     pub fn read(item: *PropList) Error!?Data {
-        var i: c_int = 1;
-        var command = textAt(item, i) orelse return null;
+        var i: usize = 1;
+        var command = item.textAt(i) orelse return null;
         var shortcut: ?Text = null;
         if (std.mem.eql(u8, command, "SHORTCUT")) {
-            shortcut = textAt(item, i + 1);
+            shortcut = item.textAt(i + 1);
             i += 2;
-            command = textAt(item, i) orelse return null;
+            command = item.textAt(i) orelse return null;
         }
-        return parse(command, textAt(item, i + 1), shortcut);
+        return parse(command, item.textAt(i + 1), shortcut);
     }
 
     fn parse(command: Text, parameter: ?Text, shortcut: ?Text) Error!?Data {
@@ -183,10 +183,9 @@ pub const Data = union(enum) {
 
     /// The item for the file. Null if something is missing.
     pub fn write(data: Data, label: Text) Error!?*PropList {
-        const item = newArray();
-        add(item, label);
+        const item: *PropList = .createArray(&.{label});
         data.writeCommand(item) catch |err| {
-            c.WMReleasePropList(item);
+            item.release();
             return switch (err) {
                 error.Incomplete => null,
                 error.OutOfMemory => error.OutOfMemory,
@@ -245,24 +244,12 @@ fn findWith(text: []const u8) ?usize {
     return null;
 }
 
-/// Null if there is none, or if it is no text.
-pub fn textAt(array: *PropList, index: c_int) ?Text {
-    const item = c.WMGetFromPLArray(array, index) orelse return null;
-    return std.mem.span(@as([*:0]const u8, c.WMGetFromPLString(item) orelse return null));
-}
-
-pub fn newArray() *PropList {
-    return c.WMCreatePLArray(@as(?*PropList, null), @as(?*PropList, null)).?;
-}
-
-pub fn add(array: *PropList, text: Text) void {
-    const item = c.WMCreatePLString(text);
-    defer c.WMReleasePropList(item);
-    c.WMAddToPLArray(array, item);
+fn add(array: *PropList, text: []const u8) void {
+    array.add(.createString(text));
 }
 
 fn addJoined(array: *PropList, parts: []const []const u8) Error!void {
-    const text = try std.mem.concatWithSentinel(gpa, u8, parts, 0);
+    const text = try std.mem.concat(gpa, u8, parts);
     defer gpa.free(text);
     add(array, text);
 }

@@ -2,11 +2,11 @@
 
 const std = @import("std");
 const common = @import("common.zig");
-const settings = @import("settings.zig");
 const alert = @import("alert.zig");
 const filepanel = @import("filepanel.zig");
 const host_zig = @import("host.zig");
 const render = @import("render");
+const PropList = @import("proplist").PropList;
 const textures = @import("textures.zig");
 const ui = @import("ui");
 const c = common.c;
@@ -201,7 +201,7 @@ pub const TexturePanel = struct {
     // For the section
 
     /// Without a texture, it keeps what it had. The texture has to be complete.
-    pub fn open(texture: *TexturePanel, name: []const u8, wanted: ?*c.WMPropList, on_ok: host_zig.Callback) error{OutOfMemory}!void {
+    pub fn open(texture: *TexturePanel, name: []const u8, wanted: ?*PropList, on_ok: host_zig.Callback) error{OutOfMemory}!void {
         try texture.name.setText(name);
         if (wanted) |array| try texture.setTexture(array);
         texture.host.update();
@@ -224,8 +224,8 @@ pub const TexturePanel = struct {
         return texture.name.text();
     }
 
-    fn setTexture(texture: *TexturePanel, wanted: *c.WMPropList) error{OutOfMemory}!void {
-        const kind = textures.textAt(wanted, 0).?;
+    fn setTexture(texture: *TexturePanel, wanted: *PropList) error{OutOfMemory}!void {
+        const kind = wanted.textAt(0).?;
         const ends_with = std.ascii.endsWithIgnoreCase;
         var direction: ?Direction = null;
         if (std.ascii.eqlIgnoreCase(kind, "solid")) {
@@ -235,7 +235,7 @@ pub const TexturePanel = struct {
             texture.kind.choose(@backingInt(Kind.image));
             for (fits, 0..) |fit, i| if (std.ascii.eqlIgnoreCase(kind, fit.type)) texture.fit.choose(i);
             texture.setWell(texture.default_color, wanted, 2);
-            try texture.setFile(kind, textures.textAt(wanted, 1).?);
+            try texture.setFile(kind, wanted.textAt(1).?);
         } else if (ends_with(kind, "gradient")) {
             const letter = kind[kind.len - "gradient".len - 1];
             direction = Direction.of(letter) orelse .diagonal;
@@ -245,13 +245,13 @@ pub const TexturePanel = struct {
                 texture.setWell(texture.to, wanted, 2);
             } else if (std.ascii.toLower(kind[0]) == 't') {
                 texture.kind.choose(@backingInt(Kind.textured_gradient));
-                const text = textures.textAt(wanted, 2).?;
+                const text = wanted.textAt(2).?;
                 var end: [*c]u8 = null;
                 const opacity = c.strtol(text, &end, 0);
                 texture.opacity.setValue(if (end == @constCast(text.ptr)) 180 else std.math.lossyCast(i32, opacity));
                 texture.setWell(texture.from, wanted, 3);
                 texture.setWell(texture.to, wanted, 4);
-                try texture.setFile(kind, textures.textAt(wanted, 1).?);
+                try texture.setFile(kind, wanted.textAt(1).?);
             } else {
                 texture.kind.choose(@backingInt(Kind.gradient));
                 texture.setWell(texture.default_color, wanted, 1);
@@ -266,25 +266,25 @@ pub const TexturePanel = struct {
     }
 
     /// The caller has to release it.
-    pub fn getTexture(texture: *const TexturePanel) *c.WMPropList {
+    pub fn getTexture(texture: *const TexturePanel) *PropList {
         var buffers: [3][8]u8 = undefined;
         const default = textures.describeColor(&buffers[0], texture.default_color.color);
         const from = textures.describeColor(&buffers[1], texture.from.color);
         const to = textures.describeColor(&buffers[2], texture.to.color);
         switch (texture.currentKind()) {
-            .solid => return textures.listOf(&.{ "solid", default }),
-            .image => return textures.listOf(&.{ fits[texture.fit.choice()].type, texture.file.?, default }),
-            .simple_gradient => return textures.listOf(&.{ texture.gradientType(.{ "vgradient", "hgradient", "dgradient" }), from, to }),
+            .solid => return .createArray(&.{ "solid", default }),
+            .image => return .createArray(&.{ fits[texture.fit.choice()].type, texture.file.?, default }),
+            .simple_gradient => return .createArray(&.{ texture.gradientType(.{ "vgradient", "hgradient", "dgradient" }), from, to }),
             .textured_gradient => {
                 var buffer: [16]u8 = undefined;
                 const opacity = std.fmt.bufPrintSentinel(&buffer, "{d}", .{texture.opacity.value()}, 0) catch unreachable;
-                return textures.listOf(&.{ texture.gradientType(.{ "tvgradient", "thgradient", "tdgradient" }), texture.file.?, opacity, from, to });
+                return .createArray(&.{ texture.gradientType(.{ "tvgradient", "thgradient", "tdgradient" }), texture.file.?, opacity, from, to });
             },
             .gradient => {
-                const result = textures.listOf(&.{ texture.gradientType(.{ "mvgradient", "mhgradient", "mdgradient" }), default });
+                const result: *PropList = .createArray(&.{ texture.gradientType(.{ "mvgradient", "mhgradient", "mdgradient" }), default });
                 for (texture.colors.items) |color| {
                     var buffer: [8]u8 = undefined;
-                    textures.append(result, textures.describeColor(&buffer, .{ .red = color.red, .green = color.green, .blue = color.blue, .alpha = 255 }));
+                    result.add(.createString(textures.describeColor(&buffer, .{ .red = color.red, .green = color.green, .blue = color.blue, .alpha = 255 })));
                 }
                 return result;
             },
@@ -300,8 +300,8 @@ pub const TexturePanel = struct {
         return types[@backingInt(texture.chosenDirection() orelse .horizontal)];
     }
 
-    fn setWell(texture: *TexturePanel, well: *Well, array: *c.WMPropList, index: usize) void {
-        well.setColor(textures.parseColor(texture.host.context, textures.textAt(array, index) orelse "black") orelse ui.colors.black);
+    fn setWell(texture: *TexturePanel, well: *Well, array: *PropList, index: usize) void {
+        well.setColor(textures.parseColor(texture.host.context, array.textAt(index) orelse "black") orelse ui.colors.black);
     }
 
     // What it shows
@@ -350,12 +350,12 @@ pub const TexturePanel = struct {
 
     // The colors of the list
 
-    fn setColors(texture: *TexturePanel, array: *c.WMPropList) error{OutOfMemory}!void {
+    fn setColors(texture: *TexturePanel, array: *PropList) error{OutOfMemory}!void {
         const list = &texture.list.kind.list;
         list.clear();
         texture.colors.clearRetainingCapacity();
-        for (2..@intCast(c.WMGetPropListItemCount(array))) |i| {
-            const color = textures.parseColor(texture.host.context, textures.textAt(array, i) orelse "black") orelse ui.colors.black;
+        for (2..array.items().?.len) |i| {
+            const color = textures.parseColor(texture.host.context, array.textAt(i) orelse "black") orelse ui.colors.black;
             try texture.colors.append(gpa, textures.colorOf(color));
             try list.append("");
             try texture.showNumbers(i - 2);
@@ -465,10 +465,9 @@ pub const TexturePanel = struct {
         texture.image = null;
         texture.view.setImage(null);
         try texture.file_field.setText(name);
-        const path = c.wfindfileinarray(settings.object("PixmapPath"), name);
-        defer if (path != null) c.wfree(path);
+        const path = textures.findImage(name);
         const old = texture.file;
-        texture.file = try gpa.dupeSentinel(u8, if (path != null) std.mem.span(@as([*:0]const u8, path)) else name, 0);
+        texture.file = path orelse try gpa.dupeSentinel(u8, name, 0);
         if (old) |text| gpa.free(text);
         if (path == null) {
             common.warning(@src(), tr("could not find file '%s' for texture type %s"), .{ name.ptr, kind.ptr });
@@ -596,9 +595,9 @@ pub const TexturePanel = struct {
         texture.loadImage(path);
         // Only its name if that is enough to find it
         const name = std.fs.path.basename(path);
-        const found = c.wfindfileinarray(settings.object("PixmapPath"), path[path.len - name.len ..]);
-        defer if (found != null) c.wfree(found);
-        const is_found = found != null and std.mem.eql(u8, std.mem.span(@as([*:0]const u8, found)), path);
+        const found = textures.findImage(path[path.len - name.len ..]);
+        defer if (found) |own| gpa.free(own);
+        const is_found = found != null and std.mem.eql(u8, found.?, path);
         const new = try gpa.dupeSentinel(u8, if (is_found) name else path, 0);
         if (texture.file) |old| gpa.free(old);
         texture.file = new;

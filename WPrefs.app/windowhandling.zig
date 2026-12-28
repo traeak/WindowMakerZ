@@ -233,7 +233,7 @@ const Distance = struct {
         distance.label = try host.panel.addLabel(label_place, .{ .font = host.font });
     }
 
-    fn load(distance: *Distance, name: [*:0]const u8) void {
+    fn load(distance: *Distance, name: [:0]const u8) void {
         distance.slider.setValue(settings.integer(name));
         onChange(distance, distance.slider);
     }

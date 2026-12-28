@@ -5,6 +5,7 @@ const common = @import("common.zig");
 const defaults = @import("defaults.zig");
 const host_zig = @import("host.zig");
 const preview_zig = @import("preview.zig");
+const PropList = @import("proplist").PropList;
 const render = @import("render");
 const settings = @import("settings.zig");
 const settingsfile = @import("settingsfile.zig");
@@ -89,9 +90,9 @@ const sample_colors = [_][:0]const u8{
 /// Every part has one for its setting, in the order of the enum. Those of the user are after them.
 const Texture = struct {
     name: [:0]const u8,
-    value: *c.WMPropList,
+    value: *PropList,
     /// The value, as the list shows it.
-    text: [*:0]u8,
+    text: [:0]u8,
     image: *render.Image,
     /// Of the copy of the image. Only those of the user have one.
     file: ?[:0]const u8 = null,
@@ -102,12 +103,12 @@ const Texture = struct {
     const h = 24;
 
     /// Takes the value and the file.
-    fn create(context: *c.RContext, name: []const u8, value: *c.WMPropList, file: ?[:0]const u8, restored: ?*render.Image) error{OutOfMemory}!*Texture {
+    fn create(context: *c.RContext, name: []const u8, value: *PropList, file: ?[:0]const u8, restored: ?*render.Image) error{OutOfMemory}!*Texture {
         const texture = try gpa.create(Texture);
         texture.* = .{
             .name = try gpa.dupeSentinel(u8, name, 0),
             .value = value,
-            .text = c.WMGetPropListDescription(value, c.False),
+            .text = value.describe(false),
             .image = restored orelse textures.draw(context, value, w, h, .none, file),
             .file = file,
         };
@@ -120,12 +121,12 @@ const Texture = struct {
         texture.name = own;
     }
 
-    fn setValue(texture: *Texture, context: *c.RContext, value: *c.WMPropList) void {
-        c.WMReleasePropList(texture.value);
-        c.wfree(texture.text);
+    fn setValue(texture: *Texture, context: *c.RContext, value: *PropList) void {
+        texture.value.release();
+        gpa.free(texture.text);
         texture.image.release();
         texture.value = value;
-        texture.text = c.WMGetPropListDescription(value, c.False);
+        texture.text = value.describe(false);
         texture.image = textures.draw(context, value, w, h, .none, texture.file);
     }
 
@@ -136,8 +137,8 @@ const Texture = struct {
             gpa.free(path);
         }
         gpa.free(texture.name);
-        c.WMReleasePropList(texture.value);
-        c.wfree(texture.text);
+        texture.value.release();
+        gpa.free(texture.text);
         texture.image.release();
         gpa.destroy(texture);
     }
@@ -319,11 +320,11 @@ pub const Appearance = struct {
     }
 
     /// The caller has to release it.
-    fn textureOf(option: PartOption) *c.WMPropList {
-        const value: ?*c.WMPropList = settings.object(option.setting);
-        if (textures.isComplete(value)) return c.WMRetainPropList(value).?;
+    fn textureOf(option: PartOption) *PropList {
+        const value = settings.object(option.setting);
+        if (textures.isComplete(value)) return value.?.retain();
         if (value) |wrong| textures.warnAbout(wrong);
-        return textures.listOf(&.{ "solid", option.default });
+        return .createArray(&.{ "solid", option.default });
     }
 
     pub fn store(appearance: *Appearance) void {
@@ -340,10 +341,8 @@ pub const Appearance = struct {
     // The settings of WPrefs itself: the textures of the user and the colors to drag from
 
     fn loadTextures(appearance: *Appearance) error{OutOfMemory}!void {
-        const array: *c.WMPropList = defaults.object("TextureList") orelse return;
-        if (c.WMIsPLArray(array) == 0) return;
-        for (0..@intCast(c.WMGetPropListItemCount(array))) |i| {
-            const entry: *c.WMPropList = c.WMGetFromPLArray(array, @intCast(i)).?;
+        const array = defaults.object("TextureList") orelse return;
+        for (array.items() orelse return) |entry| {
             appearance.loadTexture(entry) catch |err| switch (err) {
                 error.Invalid => textures.warnAbout(entry),
                 error.OutOfMemory => return error.OutOfMemory,
@@ -352,20 +351,21 @@ pub const Appearance = struct {
     }
 
     /// An entry has the name, the texture and the file.
-    fn loadTexture(appearance: *Appearance, entry: *c.WMPropList) error{ OutOfMemory, Invalid }!void {
-        if (c.WMIsPLArray(entry) == 0 or c.WMGetPropListItemCount(entry) < 3) return error.Invalid;
-        const name = textures.textAt(entry, 0) orelse return error.Invalid;
-        const value = c.WMGetFromPLArray(entry, 1);
+    fn loadTexture(appearance: *Appearance, entry: *PropList) error{ OutOfMemory, Invalid }!void {
+        const items = entry.items() orelse return error.Invalid;
+        if (items.len < 3) return error.Invalid;
+        const name = items[0].text() orelse return error.Invalid;
+        const value = items[1];
         if (!textures.isComplete(value)) return error.Invalid;
-        const file = try gpa.dupeSentinel(u8, textures.textAt(entry, 2) orelse return error.Invalid, 0);
-        const image = textures.restore(file) orelse textures.draw(appearance.host.context, value.?, Texture.w, Texture.h, .none, null);
-        _ = try appearance.append(try .create(appearance.host.context, name, c.WMRetainPropList(value).?, file, image));
+        const file = try gpa.dupeSentinel(u8, items[2].text() orelse return error.Invalid, 0);
+        const image = textures.restore(file) orelse textures.draw(appearance.host.context, value, Texture.w, Texture.h, .none, null);
+        _ = try appearance.append(try .create(appearance.host.context, name, value.retain(), file, image));
     }
 
     fn loadSamples(appearance: *Appearance) void {
-        const array: ?*c.WMPropList = defaults.object("ColorList");
+        const array = defaults.object("ColorList");
         for (appearance.samples, sample_colors, 0..) |sample, default, i| {
-            const name = if (array) |own| (if (c.WMIsPLArray(own) != 0) textures.textAt(own, i) else null) orelse continue else default;
+            const name = if (array) |own| own.textAt(i) orelse continue else default;
             sample.setColor(textures.parseColor(appearance.host.context, name) orelse continue);
         }
     }
@@ -375,22 +375,21 @@ pub const Appearance = struct {
     }
 
     fn storeLists(appearance: *Appearance) void {
-        const list = textures.listOf(&.{});
-        defer c.WMReleasePropList(list);
+        const list: *PropList = .createArray(&.{});
+        defer list.release();
         for (appearance.textures.items[part_options.values.len..]) |texture| {
-            const entry = textures.listOf(&.{texture.name});
-            defer c.WMReleasePropList(entry);
-            c.WMAddToPLArray(entry, texture.value);
-            textures.append(entry, texture.file.?);
-            c.WMAddToPLArray(list, entry);
+            const entry: *PropList = .createArray(&.{texture.name});
+            entry.add(texture.value.retain());
+            entry.add(.createString(texture.file.?));
+            list.add(entry);
         }
         defaults.own.set("TextureList", list);
 
-        const colors = textures.listOf(&.{});
-        defer c.WMReleasePropList(colors);
+        const colors: *PropList = .createArray(&.{});
+        defer colors.release();
         for (appearance.samples) |sample| {
             var buffer: [8]u8 = undefined;
-            textures.append(colors, textures.describeColor(&buffer, sample.color));
+            colors.add(.createString(textures.describeColor(&buffer, sample.color)));
         }
         defaults.own.set("ColorList", colors);
     }
@@ -539,7 +538,7 @@ pub const Appearance = struct {
             canvas.draw(appearance.dark_led, x + 10, place.y + 6);
         }
         canvas.text(appearance.host.boldFontOfSize(12), x + 22, place.y + 2, texture.name, ui.colors.black);
-        canvas.text(appearance.host.fontOfSize(10), x + 14, place.y + 18, std.mem.span(texture.text), ui.colors.black);
+        canvas.text(appearance.host.fontOfSize(10), x + 14, place.y + 18, texture.text, ui.colors.black);
     }
 
     fn selected(appearance: *const Appearance) ?*Texture {
@@ -551,7 +550,7 @@ pub const Appearance = struct {
         const texture = appearance.selected();
         appearance.delete.setEnabled(if (texture) |one| one.file != null else false);
         // The texture panel does not know this kind
-        appearance.edit.setEnabled(if (texture) |one| !settings.eql(textures.textAt(one.value, 0).?, "igradient") else false);
+        appearance.edit.setEnabled(if (texture) |one| !settings.eql(one.value.textAt(0).?, "igradient") else false);
     }
 
     fn onTexture(appearance: *Appearance, _: *Widget) void {

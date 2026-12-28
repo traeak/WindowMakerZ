@@ -136,6 +136,19 @@ pub const PropList = struct {
         return plist;
     }
 
+    /// The older form. The caller frees it.
+    pub fn describe(plist: *const PropList, indented: bool) [:0]u8 {
+        var out: Text = .empty;
+        (if (indented) writeIndented(&out, plist, 0) else write(&out, plist)) catch oom();
+        return out.toOwnedSliceSentinel(gpa, 0) catch oom();
+    }
+
+    pub fn describeJson(plist: *const PropList) [:0]u8 {
+        var out: Text = .empty;
+        writeJson(&out, plist, 0) catch oom();
+        return out.toOwnedSliceSentinel(gpa, 0) catch oom();
+    }
+
     /// Also if strings differ only in case, if that does not matter now.
     pub fn eql(plist: *const PropList, other: *const PropList) bool {
         if (std.meta.activeTag(plist.value) != other.value) return false;
@@ -679,19 +692,6 @@ fn writeData(text: *Text, data: []const u8) Oom!void {
     try text.append(gpa, '>');
 }
 
-/// The caller frees it.
-pub fn describe(plist: *const PropList, indented: bool) [:0]u8 {
-    var text: Text = .empty;
-    (if (indented) writeIndented(&text, plist, 0) else write(&text, plist)) catch oom();
-    return text.toOwnedSliceSentinel(gpa, 0) catch oom();
-}
-
-pub fn describeJson(plist: *const PropList) [:0]u8 {
-    var text: Text = .empty;
-    writeJson(&text, plist, 0) catch oom();
-    return text.toOwnedSliceSentinel(gpa, 0) catch oom();
-}
-
 // Files
 
 /// A file with the extension .json has to be JSON, others may have both forms.
@@ -773,7 +773,7 @@ fn parse(text: []const u8) !*PropList {
 }
 
 fn expectText(expected: []const u8, plist: *PropList, indented: bool) !void {
-    const text = describe(plist, indented);
+    const text = plist.describe(indented);
     defer gpa.free(text);
     try testing.expectEqualStrings(expected, text);
 }
@@ -819,7 +819,7 @@ test "every string can be read back" {
         for ([_][]const u8{ &.{c}, &.{ 'a', c, '7' } }) |string| {
             const plist: *PropList = .createString(string);
             defer plist.release();
-            const text = describe(plist, false);
+            const text = plist.describe(false);
             defer gpa.free(text);
             const read = try parse(text);
             defer read.release();
@@ -859,7 +859,7 @@ test "keys with and without regard to case" {
 }
 
 fn expectJson(expected: []const u8, plist: *PropList) !void {
-    const text = describeJson(plist);
+    const text = plist.describeJson();
     defer gpa.free(text);
     try testing.expectEqualStrings(expected, text);
     const read = parseJson(text, null) orelse return error.NotParsed;

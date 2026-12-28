@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const PropList = @import("proplist").PropList;
 const settings = @import("settings.zig");
 const render = @import("render");
 const c = common.c;
@@ -71,23 +72,20 @@ pub fn describeColor(buffer: *[8]u8, color: render.Color) [:0]const u8 {
     return std.fmt.bufPrintSentinel(buffer, "#{x:0>2}{x:0>2}{x:0>2}", .{ color.red, color.green, color.blue }, 0) catch unreachable;
 }
 
-/// The text at this place of an array. Null if there is none.
-pub fn textAt(array: *c.WMPropList, index: usize) ?[:0]const u8 {
-    const item = c.WMGetFromPLArray(array, @intCast(index)) orelse return null;
-    if (c.WMIsPLString(item) == 0) return null;
-    return std.mem.span(@as([*:0]const u8, c.WMGetFromPLString(item)));
-}
-
-pub fn listOf(texts: []const [*:0]const u8) *c.WMPropList {
-    const array = c.WMCreatePLArray(@as(?*c.WMPropList, null), @as(?*c.WMPropList, null)).?;
-    for (texts) |text| append(array, text);
-    return array;
-}
-
-pub fn append(array: *c.WMPropList, text: [*:0]const u8) void {
-    const item = c.WMCreatePLString(text);
-    defer c.WMReleasePropList(item);
-    c.WMAddToPLArray(array, item);
+/// Looks for the image in the directories of the user. The caller frees the path.
+pub fn findImage(name: [:0]const u8) ?[:0]u8 {
+    const directories = settings.object("PixmapPath");
+    if (directories == null or std.mem.startsWith(u8, name, "/") or std.mem.startsWith(u8, name, "~")) {
+        return std.mem.span(@as([*:0]u8, c.wfindfile(null, name) orelse return null));
+    }
+    for (directories.?.items() orelse return null) |directory| {
+        const path = std.mem.concatWithSentinel(common.gpa, u8, &.{ directory.text() orelse continue, "/", name }, 0) catch common.oom();
+        defer common.gpa.free(path);
+        const expanded = std.mem.span(@as([*:0]u8, c.wexpandpath(path) orelse continue));
+        if (c.access(expanded, c.F_OK) == 0) return expanded;
+        common.gpa.free(expanded);
+    }
+    return null;
 }
 
 // Descriptions
@@ -102,13 +100,12 @@ fn isTextured(kind: []const u8) bool {
 }
 
 /// Whether everything is there that is necessary to draw it.
-pub fn isComplete(texture: ?*c.WMPropList) bool {
-    const array = texture orelse return false;
-    if (c.WMIsPLArray(array) == 0) return false;
-    const count: usize = @intCast(c.WMGetPropListItemCount(array));
-    for (0..count) |i| if (textAt(array, i) == null) return false;
+pub fn isComplete(texture: ?*PropList) bool {
+    const items = (texture orelse return false).items() orelse return false;
+    for (items) |item| if (item.text() == null) return false;
+    const count = items.len;
     if (count == 0) return false;
-    const kind = textAt(array, 0).?;
+    const kind = items[0].text().?;
     if (eql(kind, "solid")) return count >= 2;
     if (eql(kind, "igradient")) return count >= 7;
     if (endsWith(kind, 1, "gradient")) return count >= 3;
@@ -120,14 +117,14 @@ pub fn isComplete(texture: ?*c.WMPropList) bool {
     return endsWith(kind, 1, "pixmap") and std.mem.findScalar(u8, "tcfsm", std.ascii.toLower(kind[0])) != null and count >= 3;
 }
 
-pub fn isPixmap(texture: *c.WMPropList) bool {
-    return endsWith(textAt(texture, 0).?, 1, "pixmap");
+pub fn isPixmap(texture: *PropList) bool {
+    return endsWith(texture.textAt(0).?, 1, "pixmap");
 }
 
-pub fn warnAbout(texture: *c.WMPropList) void {
-    const text = c.WMGetPropListDescription(texture, c.False);
-    defer c.wfree(text);
-    common.warning(@src(), tr("error creating texture %s"), .{text});
+pub fn warnAbout(texture: *PropList) void {
+    const text = texture.describe(false);
+    defer common.gpa.free(text);
+    common.warning(@src(), tr("error creating texture %s"), .{text.ptr});
 }
 
 // Drawing them
@@ -143,7 +140,7 @@ pub const Edge = enum {
 };
 
 /// It has to be complete. The file gets a copy without the edge.
-pub fn draw(context: *c.RContext, texture: *c.WMPropList, w: i32, h: i32, edge: Edge, file: ?[:0]const u8) *render.Image {
+pub fn draw(context: *c.RContext, texture: *PropList, w: i32, h: i32, edge: Edge, file: ?[:0]const u8) *render.Image {
     const image = drawPlain(context, texture, w, h);
     if (file) |path| save(path, @ptrCast(image));
     const target: *c.RImage = @ptrCast(image);
@@ -160,12 +157,12 @@ pub fn draw(context: *c.RContext, texture: *c.WMPropList, w: i32, h: i32, edge: 
     return withoutAlpha(image);
 }
 
-fn drawPlain(context: *c.RContext, texture: *c.WMPropList, w: i32, h: i32) *render.Image {
-    const kind = textAt(texture, 0).?;
+fn drawPlain(context: *c.RContext, texture: *PropList, w: i32, h: i32) *render.Image {
+    const kind = texture.textAt(0).?;
     const width: c_uint = @intCast(w);
     const height: c_uint = @intCast(h);
     if (isPixmap(texture)) {
-        const source = load(context, kind, textAt(texture, 1).?) orelse return drawSolid(w, h, black);
+        const source = load(context, kind, texture.textAt(1).?) orelse return drawSolid(w, h, black);
         defer c.RReleaseImage(source);
         return made(switch (std.ascii.toLower(kind[0])) {
             't' => c.RMakeTiledImage(source, width, height),
@@ -174,24 +171,24 @@ fn drawPlain(context: *c.RContext, texture: *c.WMPropList, w: i32, h: i32) *rend
         });
     }
     if (isTextured(kind)) {
-        const source = load(context, kind, textAt(texture, 1).?) orelse return drawSolid(w, h, black);
+        const source = load(context, kind, texture.textAt(1).?) orelse return drawSolid(w, h, black);
         defer c.RReleaseImage(source);
         const above = gradient(w, h, colorAt(context, texture, 3), colorAt(context, texture, 4), directionOf(kind, 1));
         defer above.release();
         const image = made(c.RMakeTiledImage(source, width, height));
-        combine(image, above, c.atoi(textAt(texture, 2).?));
+        combine(image, above, c.atoi(texture.textAt(2).?));
         return image;
     }
     if (eql(kind, "solid")) return drawSolid(w, h, colorAt(context, texture, 1));
     if (eql(kind, "igradient")) {
         var first = [_]c.RColor{ colorAt(context, texture, 1), colorAt(context, texture, 2) };
         var second = [_]c.RColor{ colorAt(context, texture, 4), colorAt(context, texture, 5) };
-        const widths = [_]c_int{ c.atoi(textAt(texture, 3).?), c.atoi(textAt(texture, 6).?) };
+        const widths = [_]c_int{ c.atoi(texture.textAt(3).?), c.atoi(texture.textAt(6).?) };
         return made(c.RRenderInterwovenGradient(width, height, &first, widths[0], &second, widths[1]));
     }
     if (endsWith(kind, 1, "gradient")) return gradient(w, h, colorAt(context, texture, 1), colorAt(context, texture, 2), directionOf(kind, 0));
 
-    const colors = common.gpa.alloc(c.RColor, @intCast(c.WMGetPropListItemCount(texture) - 2)) catch common.oom();
+    const colors = common.gpa.alloc(c.RColor, texture.items().?.len - 2) catch common.oom();
     defer common.gpa.free(colors);
     for (colors, 2..) |*color, i| color.* = colorAt(context, texture, i);
     return multiGradient(w, h, colors, directionOf(kind, 1));
@@ -206,9 +203,9 @@ fn drawSolid(w: i32, h: i32, color: c.RColor) *render.Image {
 }
 
 /// White if there is no color with this name.
-fn colorAt(context: *c.RContext, texture: *c.WMPropList, index: usize) c.RColor {
+fn colorAt(context: *c.RContext, texture: *PropList, index: usize) c.RColor {
     var color: c.XColor = undefined;
-    if (c.XParseColor(context.dpy, context.cmap, textAt(texture, index).?, &color) == 0) return .{ .red = 255, .green = 255, .blue = 255, .alpha = 255 };
+    if (c.XParseColor(context.dpy, context.cmap, texture.textAt(index).?, &color) == 0) return .{ .red = 255, .green = 255, .blue = 255, .alpha = 255 };
     return .{ .red = @truncate(color.red >> 8), .green = @truncate(color.green >> 8), .blue = @truncate(color.blue >> 8), .alpha = 255 };
 }
 
@@ -221,14 +218,13 @@ fn directionOf(kind: [:0]const u8, letter: usize) Direction {
 
 /// An image of the user.
 fn load(context: *c.RContext, kind: [:0]const u8, name: [:0]const u8) ?*c.RImage {
-    const path = c.wfindfileinarray(settings.object("PixmapPath"), name);
-    if (path == null) {
+    const path = findImage(name) orelse {
         common.warning(@src(), tr("could not find file '%s' for texture type %s"), .{ name.ptr, kind.ptr });
         return null;
-    }
-    defer c.wfree(path);
+    };
+    defer common.gpa.free(path);
     return c.RLoadImage(context, path, 0) orelse {
-        common.warning(@src(), tr("could not load file '%s': %s"), .{ path, c.RMessageForError(c.RErrorCode) });
+        common.warning(@src(), tr("could not load file '%s': %s"), .{ path.ptr, c.RMessageForError(c.RErrorCode) });
         return null;
     };
 }

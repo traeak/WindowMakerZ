@@ -5,6 +5,7 @@ const common = @import("common.zig");
 const defaults = @import("defaults.zig");
 const events = @import("events.zig");
 const host = @import("host.zig");
+const proplist = @import("proplist");
 const Screen = @import("screen.zig").Screen;
 const textfonts = @import("textfonts.zig");
 const toplevel = @import("toplevel.zig");
@@ -28,7 +29,7 @@ pub export fn main(count: c_int, arguments: [*c][*c]u8) c_int {
         common.fatal(@src(), tr("could not initialize application"), .{});
         return 1;
     };
-    c.WMPLSetCaseSensitive(c.False);
+    proplist.case_sensitive = false;
     toplevel.createLeader(display, argv);
     window.open(&screen) catch common.oom();
 

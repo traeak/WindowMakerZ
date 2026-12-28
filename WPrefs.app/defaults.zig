@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const PropList = @import("proplist").PropList;
 const settingsfile = @import("settingsfile.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -45,25 +46,25 @@ fn saveOwn() callconv(.c) void {
 }
 
 /// Valid until it changes.
-pub fn object(name: [*:0]const u8) ?*c.WMPropList {
-    return settingsfile.get(own.contents, name) orelse settingsfile.get(global.contents, name);
+pub fn object(name: [:0]const u8) ?*PropList {
+    return own.contents.get(name) orelse global.contents.get(name);
 }
 
 /// It may be empty. Valid until it changes.
-fn string(name: [*:0]const u8) ?[:0]const u8 {
-    return settingsfile.textOf(object(name) orelse return null);
+fn string(name: [:0]const u8) ?[:0]const u8 {
+    return (object(name) orelse return null).text();
 }
 
 fn copy(text: [:0]const u8) [:0]const u8 {
     return gpa.dupeSentinel(u8, text, 0) catch common.oom();
 }
 
-fn number(name: [*:0]const u8) ?c_int {
+fn number(name: [:0]const u8) ?c_int {
     const value = numberIn(string(name) orelse return null);
     return if (value == 0) null else value;
 }
 
-pub fn boolean(name: [*:0]const u8) bool {
+pub fn boolean(name: [:0]const u8) bool {
     const text = string(name) orelse return false;
     return numberIn(text) != 0 or std.ascii.eqlIgnoreCase(text, "YES") or std.ascii.eqlIgnoreCase(text, "Y");
 }

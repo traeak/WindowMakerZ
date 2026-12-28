@@ -4,7 +4,8 @@ const std = @import("std");
 const common = @import("common.zig");
 const c = common.c;
 const gpa = common.gpa;
-const PropList = c.WMPropList;
+const proplist = @import("proplist");
+const PropList = proplist.PropList;
 
 pub const ReadError = error{ Unreadable, Damaged };
 
@@ -13,11 +14,8 @@ pub const ReadError = error{ Unreadable, Damaged };
 pub var is_noting = false;
 
 /// Whether they do not differ, not even in capitals. Each may be missing.
-pub fn isSame(a: ?*PropList, b: ?*PropList) bool {
-    if (a == null or b == null) return a == b;
-    c.WMPLSetCaseSensitive(c.True);
-    defer c.WMPLSetCaseSensitive(c.False);
-    return c.WMIsPropListEqualTo(a, b) != 0;
+pub fn isSame(a: ?*const PropList, b: ?*const PropList) bool {
+    return (a orelse return b == null).isIdentical(b orelse return false);
 }
 
 const Change = union(enum) {
@@ -27,7 +25,7 @@ const Change = union(enum) {
     not_none,
 
     fn deinit(change: Change) void {
-        if (change == .value) c.WMReleasePropList(change.value);
+        if (change == .value) change.value.release();
     }
 
     fn isSameAs(change: Change, other: Change) bool {
@@ -39,10 +37,10 @@ const Change = union(enum) {
 
     fn apply(change: Change, contents: *PropList, name: [:0]const u8) void {
         switch (change) {
-            .value => |value| put(contents, name, value),
+            .value => |value| contents.set(name, value),
             .not_none => {
-                const old = textOf(get(contents, name)) orelse return;
-                if (std.ascii.eqlIgnoreCase(old, "None")) remove(contents, name);
+                const old = (contents.get(name) orelse return).text() orelse return;
+                if (std.ascii.eqlIgnoreCase(old, "None")) contents.unset(name);
             },
         }
     }
@@ -55,7 +53,7 @@ const Shown = struct {
 
     fn deinit(shown: Shown) void {
         shown.change.deinit();
-        if (shown.value) |value| c.WMReleasePropList(value);
+        if (shown.value) |value| value.release();
     }
 };
 
@@ -87,17 +85,17 @@ pub const SettingsFile = struct {
         if (std.meta.eql(state, file.state)) return;
         file.state = state;
         const new = read(file.path) catch return;
-        c.WMReleasePropList(file.contents);
+        file.contents.release();
         file.contents = new;
     }
 
     /// The value stays the caller's.
     pub fn set(file: *SettingsFile, name: [:0]const u8, value: *PropList) void {
-        file.add(name, .{ .value = c.WMRetainPropList(value).? });
+        file.add(name, .{ .value = value.retain() });
     }
 
-    pub fn setText(file: *SettingsFile, name: [:0]const u8, text: [*:0]const u8) void {
-        file.add(name, .{ .value = c.WMCreatePLString(text).? });
+    pub fn setText(file: *SettingsFile, name: [:0]const u8, text: []const u8) void {
+        file.add(name, .{ .value = .createString(text) });
     }
 
     pub fn removeNone(file: *SettingsFile, name: [:0]const u8) void {
@@ -114,13 +112,13 @@ pub const SettingsFile = struct {
     fn note(file: *SettingsFile, name: [:0]const u8, change: Change) void {
         const entry = file.shown.getOrPut(gpa, name) catch common.oom();
         if (entry.found_existing) entry.value_ptr.deinit();
-        const value = get(file.contents, name);
-        entry.value_ptr.* = .{ .change = change, .value = if (value) |own| c.WMRetainPropList(own) else null };
+        const value = file.contents.get(name);
+        entry.value_ptr.* = .{ .change = change, .value = if (value) |own| own.retain() else null };
     }
 
     /// Keeps what others have changed in the file, except for the settings that the user has changed here.
     pub fn save(file: *SettingsFile) error{NotSaved}!void {
-        const new = read(file.path) catch c.WMDeepCopyPropList(file.contents).?;
+        const new = read(file.path) catch file.contents.copy();
         var i = file.changes.count();
         while (i > 0) {
             i -= 1;
@@ -130,11 +128,11 @@ pub const SettingsFile = struct {
         }
         for (file.changes.keys(), file.changes.values()) |name, change| change.apply(new, sentinel(name));
         if (file.system) |system| removeSame(new, system);
-        if (c.WMWritePropListToFile(new, file.path) == 0) {
-            c.WMReleasePropList(new);
+        if (!proplist.saveFile(new, file.path)) {
+            new.release();
             return error.NotSaved;
         }
-        c.WMReleasePropList(file.contents);
+        file.contents.release();
         file.contents = new;
         file.state = .of(file.path);
         for (file.changes.keys(), file.changes.values()) |name, change| file.note(sentinel(name), change);
@@ -144,7 +142,7 @@ pub const SettingsFile = struct {
     /// Whether somebody else has changed a setting, but not the user here.
     fn isOutdated(file: *const SettingsFile, name: []const u8, change: Change, new: *PropList) bool {
         const shown = file.shown.get(name) orelse return false;
-        return change.isSameAs(shown.change) and !isSame(shown.value, get(new, sentinel(name)));
+        return change.isSameAs(shown.change) and !isSame(shown.value, new.get(sentinel(name)));
     }
 };
 
@@ -168,48 +166,21 @@ const State = struct {
     }
 };
 
-pub fn read(path: [*:0]const u8) ReadError!*PropList {
-    const contents: *PropList = c.WMReadPropListFromFile(path) orelse return error.Unreadable;
-    if (c.WMIsPLDictionary(contents) != 0) return contents;
-    c.WMReleasePropList(contents);
+pub fn read(path: [:0]const u8) ReadError!*PropList {
+    const contents = proplist.readFile(path) orelse return error.Unreadable;
+    if (contents.value == .dictionary) return contents;
+    contents.release();
     return error.Damaged;
 }
 
 pub fn empty() *PropList {
-    return c.WMCreatePLDictionary(@as(?*PropList, null), @as(?*PropList, null)).?;
+    return .create(.{ .dictionary = .empty });
 }
 
-/// Valid until it changes.
-pub fn get(contents: *PropList, name: [*:0]const u8) ?*PropList {
-    const key = c.WMCreatePLString(name);
-    defer c.WMReleasePropList(key);
-    return c.WMGetFromPLDictionary(contents, key);
-}
-
-/// Null if it is something else. Valid until it changes.
-pub fn textOf(value: ?*PropList) ?[:0]const u8 {
-    if (c.WMIsPLString(value) == 0) return null;
-    return std.mem.span(@as([*:0]const u8, c.WMGetFromPLString(value)));
-}
-
-fn put(contents: *PropList, name: [*:0]const u8, value: *PropList) void {
-    const key = c.WMCreatePLString(name);
-    defer c.WMReleasePropList(key);
-    c.WMPutInPLDictionary(contents, key, value);
-}
-
-fn remove(contents: *PropList, name: [*:0]const u8) void {
-    const key = c.WMCreatePLString(name);
-    defer c.WMReleasePropList(key);
-    c.WMRemoveFromPLDictionary(contents, key);
-}
-
-fn removeSame(contents: *PropList, system: *PropList) void {
-    const names = c.WMGetPLDictionaryKeys(system);
-    defer c.WMReleasePropList(names);
-    for (0..@intCast(c.WMGetPropListItemCount(names))) |i| {
-        const name = c.WMGetFromPLArray(names, @intCast(i));
-        const value = c.WMGetFromPLDictionary(contents, name) orelse continue;
-        if (c.WMIsPropListEqualTo(value, c.WMGetFromPLDictionary(system, name)) != 0) c.WMRemoveFromPLDictionary(contents, name);
+/// Takes the settings out that are the same for everybody.
+fn removeSame(contents: *PropList, system: *const PropList) void {
+    for (system.value.dictionary.keys(), system.value.dictionary.values()) |key, value| {
+        const own = contents.value.dictionary.get(key) orelse continue;
+        if (own.eql(value)) proplist.remove(&contents.value.dictionary, key);
     }
 }

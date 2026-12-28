@@ -249,7 +249,7 @@ fn loadSettings() error{OutOfMemory}!void {
     settings.loadSystem() catch |err| try complain(switch (err) {
         error.Damaged => tr("Window Maker domain (%s) is corrupted!"),
         error.Unreadable => tr("Could not load global Window Maker domain (%s)."),
-    }, .{settings.system_path});
+    }, .{settings.system_path.ptr});
 }
 
 fn checkVersion() error{OutOfMemory}!void {
