@@ -104,11 +104,16 @@ pub const Window = struct {
 
     /// For the size of the window.
     fn prepare(self: *Window, factor: c_int) void {
+        const display = self.program.display;
+        const gc = self.program.gc;
         self.factor = factor;
         self.size = .{ .width = area.partsIn(self.width, factor), .height = area.partsIn(self.height, factor) };
         self.pixels = gpa.alloc(c_ulong, @intCast(self.size.width * self.size.height)) catch common.oom();
         self.is_new = true;
         self.pixmap = self.createPixmap();
+        // Until the timer comes
+        _ = c.XSetForeground(display, gc, self.program.black());
+        _ = c.XFillRectangle(display, self.pixmap, gc, 0, 0, @intCast(self.width), @intCast(self.height));
     }
 
     fn createPixmap(self: *const Window) c.Pixmap {
