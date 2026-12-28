@@ -26,7 +26,9 @@ pub fn paint(icon: *AppIcon) void {
 }
 
 fn paintLater(data: ?*anyopaque) callconv(.c) void {
-    paint(@ptrCast(@alignCast(data)));
+    const icon: *AppIcon = @ptrCast(@alignCast(data));
+    icon.launch_timer = null;
+    paint(icon);
 }
 
 const Kind = enum { click, paste, drop };
@@ -63,7 +65,8 @@ pub fn launch(icon: *AppIcon, kind: Kind) void {
         icon.launching = true;
         paint(icon);
         icon.launching = false;
-        _ = c.WMAddTimerHandler(200, paintLater, icon);
+        if (icon.launch_timer != null) c.WMDeleteTimerHandler(icon.launch_timer);
+        icon.launch_timer = c.WMAddTimerHandler(200, paintLater, icon);
     } else {
         if (kind != .drop) common.warning(@src(), tr("could not launch application %s"), .{icon.command});
         icon.launching = false;

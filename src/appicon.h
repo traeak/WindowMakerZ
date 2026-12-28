@@ -46,6 +46,7 @@ typedef struct WAppIcon {
 					 * something is pasted */
 	char *wm_class;
 	char *wm_instance;
+	WMHandlerID launch_timer;	/* until it looks normal again */
 	pid_t pid;			 /* for apps launched from the dock */
 	Window main_window;
 	struct WDock *dock;		 /* In which dock is docked. */
