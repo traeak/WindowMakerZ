@@ -30,6 +30,8 @@ var the_map: ?*c.PangoFontMap = null;
 
 /// Before the first font is opened.
 pub fn setSettings(new: Settings) void {
+    // Also for the names of fonts, which others look at before
+    _ = c.FcInit();
     settings = new;
     if (the_map) |map| {
         c.pango_ft2_font_map_set_resolution(@ptrCast(map), new.dpi, new.dpi);
