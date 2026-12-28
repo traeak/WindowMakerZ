@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const Levels = @import("levels.zig").Levels;
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -59,15 +60,11 @@ fn iconPosition(object: *const c.WCoreWindow, workspace: c_int) ?Point {
 /// The screen consists of slots with the size of an icon. An icon that is between
 /// them needs more than one.
 fn isTaken(screen: *c.WScreen, area: Area, size: i64, place: Point) bool {
-    var iterator: c.WMBagIterator = undefined;
-    var item = c.WMBagLast(screen.stacking_list, &iterator);
-    while (iterator != null) : (item = c.WMBagPrevious(screen.stacking_list, &iterator)) {
-        var next: ?*const c.WCoreWindow = @ptrCast(@alignCast(item));
-        while (next) |object| : (next = object.stacking.*.under) {
-            const icon = iconPosition(object, screen.current_workspace) orelse continue;
-            if (icon.x < area.x1 - size or icon.x > area.x2 or icon.y < area.y1 - size or icon.y > area.y2) continue;
-            if (usesSlot(icon.x, place.x, size) and usesSlot(icon.y, place.y, size)) return true;
-        }
+    var cores = Levels.of(screen).fromTop();
+    while (cores.next()) |object| {
+        const icon = iconPosition(object, screen.current_workspace) orelse continue;
+        if (icon.x < area.x1 - size or icon.x > area.x2 or icon.y < area.y1 - size or icon.y > area.y2) continue;
+        if (usesSlot(icon.x, place.x, size) and usesSlot(icon.y, place.y, size)) return true;
     }
     return false;
 }

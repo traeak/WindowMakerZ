@@ -1,8 +1,9 @@
 //! Which window is above which. Windows are only above others of the same level or of a
-//! lower one. The stacking list of the screen has the top window of each level.
+//! lower one. The levels of the screen have the top window of each.
 
 const std = @import("std");
 const common = @import("common.zig");
+const Levels = @import("levels.zig").Levels;
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -14,11 +15,11 @@ fn levelOf(core: *const Core) c_int {
 }
 
 fn topOf(screen: *const c.WScreen, level: c_int) ?*Core {
-    return @ptrCast(@alignCast(c.WMGetFromBag(screen.stacking_list, level)));
+    return Levels.of(screen).top(level);
 }
 
 fn setTop(screen: *const c.WScreen, level: c_int, core: ?*Core) void {
-    c.WMSetInBag(screen.stacking_list, level, core);
+    Levels.of(screen).setTop(gpa, level, core) catch common.oom();
 }
 
 fn putOnTop(core: *Core) void {
@@ -30,19 +31,6 @@ fn putOnTop(core: *Core) void {
 fn takeOut(core: *Core) void {
     if (stack.above(core) == null) setTop(core.screen_ptr, levelOf(core), stack.under(core));
     stack.unlink(core);
-}
-
-/// The top window of the next level that has windows.
-fn topOfHigherLevel(screen: *const c.WScreen, level: c_int) ?*Core {
-    var found: ?*Core = null;
-    var iterator: c.WMBagIterator = undefined;
-    var item = c.WMBagLast(screen.stacking_list, &iterator);
-    while (iterator != null) : (item = c.WMBagPrevious(screen.stacking_list, &iterator)) {
-        const top: *Core = @ptrCast(@alignCast(item));
-        if (levelOf(top) <= level) break;
-        found = top;
-    }
-    return found;
 }
 
 fn tellOrderChanged(screen: *c.WScreen) void {
@@ -61,7 +49,7 @@ export fn RemakeStackList(screen: *c.WScreen) void {
         return;
     };
     defer c.wfree(windows);
-    c.WMEmptyBag(screen.stacking_list);
+    Levels.of(screen).entries.clearRetainingCapacity();
     screen.window_count = 0;
     for (windows[0..count]) |window| {
         const core: *Core = c.wStackedOf(window) orelse continue;
@@ -75,12 +63,8 @@ export fn RemakeStackList(screen: *c.WScreen) void {
 export fn CommitStacking(screen: *c.WScreen) void {
     var cores: std.ArrayList(*Core) = .empty;
     defer cores.deinit(gpa);
-    var iterator: c.WMBagIterator = undefined;
-    var item = c.WMBagLast(screen.stacking_list, &iterator);
-    while (iterator != null) : (item = c.WMBagPrevious(screen.stacking_list, &iterator)) {
-        var next: ?*Core = @ptrCast(@alignCast(item));
-        while (next) |core| : (next = stack.under(core)) cores.append(gpa, core) catch common.oom();
-    }
+    var all = Levels.of(screen).fromTop();
+    while (all.next()) |core| cores.append(gpa, core) catch common.oom();
     c.wCoreRestack(cores.items.ptr, cast(c_int, cores.items.len));
     tellOrderChanged(screen);
 }
@@ -89,7 +73,7 @@ export fn CommitStacking(screen: *c.WScreen) void {
 export fn CommitStackingForWindow(core: *Core) void {
     if (stack.above(core)) |above| {
         c.wCorePlaceUnder(core, above);
-    } else if (topOfHigherLevel(core.screen_ptr, levelOf(core))) |top| {
+    } else if (Levels.of(core.screen_ptr).topAbove(levelOf(core))) |top| {
         c.wCorePlaceUnder(core, stack.lowest(top));
     } else {
         c.wCoreRaise(core);
@@ -159,12 +143,7 @@ export fn MoveInStackListUnder(other: ?*Core, core: *Core) void {
 export fn RemoveFromStackList(core: *Core) void {
     if (!remove(core)) return;
     tellOrderChanged(core.screen_ptr);
-    var iterator: c.WMBagIterator = undefined;
-    const screen: *const c.WScreen = core.screen_ptr;
-    var item = c.WMBagLast(screen.stacking_list, &iterator);
-    while (iterator != null) : (item = c.WMBagPrevious(screen.stacking_list, &iterator)) {
-        stack.disown(@ptrCast(@alignCast(item)), core);
-    }
+    for (Levels.of(core.screen_ptr).entries.items) |level| stack.disown(level.top, core);
 }
 
 /// Does not tell anybody, because it may come back. Returns whether it was there.

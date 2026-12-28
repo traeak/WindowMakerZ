@@ -107,13 +107,7 @@ typedef struct _WScreen {
 
     struct WAppIcon *app_icon_list;    /* list of all app-icons on screen */
 
-    WMBag *stacking_list;	       /* bag of lists of windows
-                                        * in stacking order.
-                                        * Indexed by window level
-                                        * and each list on the array
-                                        * is ordered from the topmost to
-                                        * the lowest window
-                                        */
+    struct WLevels *levels;            /* the stacking order, see levels.zig */
 
     int window_count;		       /* number of windows in window_list */
 

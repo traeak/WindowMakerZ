@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const Levels = @import("levels.zig").Levels;
 const ewmh = @import("ewmh.zig");
 const reserved = @import("reserved.zig");
 const windowstates = @import("windowstates.zig");
@@ -115,14 +116,10 @@ fn tellWindows(screen: *c.WScreen) void {
 fn tellStacking(screen: *c.WScreen, leave_out: ?*const c.WWindow) void {
     var windows: std.ArrayList(c.Window) = .empty;
     defer windows.deinit(gpa);
-    var iterator: c.WMBagIterator = undefined;
-    var item = c.WMBagLast(screen.stacking_list, &iterator);
-    while (iterator != null) : (item = c.WMBagPrevious(screen.stacking_list, &iterator)) {
-        var next: ?*c.WCoreWindow = @ptrCast(@alignCast(item));
-        while (next) |core| : (next = core.stacking.*.under) {
-            const window: *c.WWindow = c.wWindowFor(core.window) orelse continue;
-            if (window != leave_out) windows.append(gpa, window.client_win) catch common.oom();
-        }
+    var cores = Levels.of(screen).fromTop();
+    while (cores.next()) |core| {
+        const window: *c.WWindow = c.wWindowFor(core.window) orelse continue;
+        if (window != leave_out) windows.append(gpa, window.client_win) catch common.oom();
     }
     std.mem.reverse(c.Window, windows.items);
     c.wSetNumbers(screen.root_win, atom(.client_list_stacking), c.XA_WINDOW, windows.items.ptr, cast(c_int, windows.items.len));

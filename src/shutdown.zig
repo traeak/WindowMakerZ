@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const Levels = @import("levels.zig").Levels;
 const ewmh = @import("ewmh.zig");
 const managed = @import("screen.zig");
 const c = common.c;
@@ -45,16 +46,14 @@ export fn RestoreDesktop(screen: *c.WScreen) void {
 
 /// In an order that keeps the stacking: the highest level first, and each from the bottom.
 fn releaseWindows(screen: *c.WScreen) void {
-    var levels: std.ArrayList(*c.WCoreWindow) = .empty;
-    defer levels.deinit(gpa);
-    var iterator: c.WMBagIterator = null;
-    var item = c.WMBagFirst(screen.stacking_list, &iterator);
-    while (item) |top| : (item = c.WMBagNext(screen.stacking_list, &iterator)) {
-        levels.append(gpa, @ptrCast(@alignCast(top))) catch common.oom();
-    }
+    // They leave the order while we go through it
+    const levels = gpa.dupe(Levels.Entry, Levels.of(screen).entries.items) catch common.oom();
+    defer gpa.free(levels);
 
-    while (levels.pop()) |top| {
-        var core = top;
+    var left = levels.len;
+    while (left > 0) {
+        left -= 1;
+        var core = levels[left].top;
         while (@as(?*c.WCoreWindow, core.stacking.*.under)) |under| core = under;
         var next: ?*c.WCoreWindow = core;
         while (next) |current| {

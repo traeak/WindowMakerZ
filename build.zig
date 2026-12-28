@@ -306,6 +306,12 @@ pub fn build(b: *Build) void {
         .optimize = optimize,
         .imports = &.{.{ .name = "c", .module = wm_c }},
     });
+    const levels_m = b.createModule(.{
+        .root_source_file = b.path("src/levels.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "c", .module = wm_c }},
+    });
     const iconchoice_m = b.createModule(.{ .root_source_file = b.path("src/iconchoice.zig"), .target = target, .optimize = optimize });
     const resistance_m = b.createModule(.{ .root_source_file = b.path("src/resistance.zig"), .target = target, .optimize = optimize });
     const directions_m = b.createModule(.{
@@ -329,7 +335,7 @@ pub fn build(b: *Build) void {
     util_m.linkLibrary(wutil);
     const autostart_m = b.createModule(.{ .root_source_file = b.path("WPrefs.app/autostart.zig"), .target = target, .optimize = optimize, .link_libc = true });
     const slots_m = b.createModule(.{ .root_source_file = b.path("src/slots.zig"), .target = target, .optimize = optimize });
-    for ([_]*Module{ util_m, base_m, autostart_m, processes_m, slots_m, windowsize_m, structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, freespace_m, heads_m, stack_m, directions_m, iconchoice_m, resistance_m, classname_m, corners_m, shorten_m }) |m| {
+    for ([_]*Module{ util_m, base_m, autostart_m, processes_m, slots_m, windowsize_m, structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, freespace_m, heads_m, stack_m, levels_m, directions_m, iconchoice_m, resistance_m, classname_m, corners_m, shorten_m }) |m| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 

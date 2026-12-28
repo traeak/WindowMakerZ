@@ -4,6 +4,7 @@
 const fonts = @import("fonts.zig");
 const std = @import("std");
 const common = @import("common.zig");
+const Levels = @import("levels.zig").Levels;
 const defaults = @import("defaults.zig");
 const ewmh = @import("ewmh.zig");
 const reserved = @import("reserved.zig");
@@ -18,7 +19,9 @@ const tr = common.tr;
 pub fn init(number: c_int) ?*c.WScreen {
     const screen = gpa.create(c.WScreen) catch common.oom();
     screen.* = std.mem.zeroes(c.WScreen);
-    screen.stacking_list = c.WMCreateBag();
+    const levels = gpa.create(Levels) catch common.oom();
+    levels.* = .{};
+    screen.levels = @ptrCast(levels);
     screen.screen = number;
     screen.root_win = c.wGetRootWindow(number);
     c.wGetScreenSize(number, &screen.scr_width, &screen.scr_height, &screen.depth);
@@ -85,7 +88,9 @@ fn giveUp(screen: *c.WScreen) void {
     c.WMFreeArray(screen.fakeGroupLeaders);
     c.wfree(screen.totalUsableArea);
     c.wfree(screen.usableArea);
-    c.WMFreeBag(screen.stacking_list);
+    const levels: *Levels = .of(screen);
+    levels.entries.deinit(gpa);
+    gpa.destroy(levels);
     gpa.destroy(screen);
 }
 
