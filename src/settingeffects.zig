@@ -230,7 +230,8 @@ pub fn Cursor(comptime which: c.w_cursor) type {
 
 pub fn setWorkspaceBacks(screen: *Screen, list: *Plist) Refresh {
     const textures = list.items().?;
-    if (screen.flags.backimage_helper_launched) {
+    const was_running = screen.flags.backimage_helper_launched;
+    if (was_running) {
         // Those that had one before
         for (textures.len + 1..c.MAX_WORKSPACES + 1) |i| c.SendHelperMessage(screen, 'U', cast(c_int, i), null);
         if (textures.len == 0) {
@@ -252,6 +253,8 @@ pub fn setWorkspaceBacks(screen: *Screen, list: *Plist) Refresh {
             c.SendHelperMessage(screen, 'S', number, text.ptr);
         } else c.SendHelperMessage(screen, 'U', number, null);
     }
+    // The one of this workspace may be new
+    if (was_running) c.SendHelperMessage(screen, 'C', screen.current_workspace + 1, null);
     _ = std.c.nanosleep(&.{ .sec = 1, .nsec = 0 }, null);
     return .{};
 }
