@@ -14,6 +14,8 @@ pub const Options = struct {
     stretch: bool = false,
 };
 
+pub const Rect = struct { x: c_int, y: c_int, width: c_int, height: c_int };
+
 pub const View = struct {
     display: *c.Display,
     options: Options,
@@ -27,7 +29,7 @@ pub const View = struct {
     height: c_int,
     context: *c.RContext,
     /// Where the pictures are
-    monitors: []const c.WMRect,
+    monitors: []const Rect,
 
     pub fn open(options: Options) error{Told}!View {
         const display = c.XOpenDisplay(options.display) orelse {
@@ -58,8 +60,8 @@ pub const View = struct {
             .height = height,
             .context = context,
             .monitors = monitors orelse whole: {
-                const all = gpa.create([1]c.WMRect) catch common.oom();
-                all[0] = rect(0, 0, width, height);
+                const all = gpa.create([1]Rect) catch common.oom();
+                all[0] = .{ .x = 0, .y = 0, .width = width, .height = height };
                 break :whole all;
             },
         };
@@ -75,19 +77,15 @@ pub const View = struct {
     }
 };
 
-fn rect(x: c_int, y: c_int, width: c_int, height: c_int) c.WMRect {
-    return .{ .pos = .{ .x = x, .y = y }, .size = .{ .width = @intCast(width), .height = @intCast(height) } };
-}
-
 /// Nothing if the server knows none.
-fn findMonitors(display: *c.Display) ?[]const c.WMRect {
+fn findMonitors(display: *c.Display) ?[]const Rect {
     if (!@hasDecl(c, "USE_XINERAMA") or c.XineramaIsActive(display) == 0) return null;
     var count: c_int = 0;
     const found = c.XineramaQueryScreens(display, &count) orelse return null;
     defer _ = c.XFree(found);
     if (count <= 0) return null;
-    const monitors = gpa.alloc(c.WMRect, @intCast(count)) catch common.oom();
-    for (monitors, found) |*monitor, info| monitor.* = rect(info.x_org, info.y_org, info.width, info.height);
+    const monitors = gpa.alloc(Rect, @intCast(count)) catch common.oom();
+    for (monitors, found) |*monitor, info| monitor.* = .{ .x = info.x_org, .y = info.y_org, .width = info.width, .height = info.height };
     return monitors;
 }
 

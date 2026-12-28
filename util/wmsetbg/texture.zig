@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("../common.zig");
 const fit_file = @import("fit.zig");
+const Rect = @import("view.zig").Rect;
 const View = @import("view.zig").View;
 const reason = @import("view.zig").reason;
 const Fit = fit_file.Fit;
@@ -272,8 +273,8 @@ fn convert(view: *const View, image: *c.RImage) ?c.Pixmap {
 }
 
 /// Draws the picture on this monitor. The background stays there if it fails.
-fn put(view: *const View, pixmap: c.Pixmap, picture: *c.RImage, fit: Fit, monitor: c.WMRect) void {
-    const area: [2]c_int = .{ @intCast(monitor.size.width), @intCast(monitor.size.height) };
+fn put(view: *const View, pixmap: c.Pixmap, picture: *c.RImage, fit: Fit, monitor: Rect) void {
+    const area: [2]c_int = .{ monitor.width, monitor.height };
     const size = fit_file.scaledSize(fit, .{ picture.width, picture.height }, area);
     const is_scaled = size[0] != picture.width or size[1] != picture.height;
     const image: *c.RImage = if (is_scaled) scaled: {
@@ -287,5 +288,5 @@ fn put(view: *const View, pixmap: c.Pixmap, picture: *c.RImage, fit: Fit, monito
     defer _ = c.XFreePixmap(view.display, source);
     const x: Span = .center(image.width, area[0]);
     const y: Span = .center(image.height, area[1]);
-    _ = c.XCopyArea(view.display, source, pixmap, view.gc, x.from, y.from, @intCast(x.length), @intCast(y.length), monitor.pos.x + x.to, monitor.pos.y + y.to);
+    _ = c.XCopyArea(view.display, source, pixmap, view.gc, x.from, y.from, @intCast(x.length), @intCast(y.length), monitor.x + x.to, monitor.y + y.to);
 }

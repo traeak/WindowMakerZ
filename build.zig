@@ -511,7 +511,7 @@ const utilities = [_]Utility{
     .{ .name = "convertfonts", .root = "util/convertfonts.zig" },
     .{ .name = "seticons", .root = "util/seticons.zig" },
     .{ .name = "geticonset", .root = "util/geticonset.zig" },
-    .{ .name = "wmsetbg", .libs = &.{ "x11", "xinerama", "pango" }, .wings = true, .wraster = true, .root = "util/wmsetbg.zig" },
+    .{ .name = "wmsetbg", .libs = &.{ "x11", "xinerama", "pango" }, .wraster = true, .root = "util/wmsetbg.zig" },
     .{ .name = "wmagnify", .libs = &.{ "x11", "pango" }, .wings = true, .wraster = true, .root = "util/wmagnify.zig" },
     .{ .name = "wmgenmenu", .root = "util/wmgenmenu.zig" },
     .{ .name = "wmmenugen", .root = "util/wmmenugen.zig" },
