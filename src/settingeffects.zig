@@ -8,7 +8,7 @@ const tr = common.tr;
 const c = common.c;
 const gpa = common.gpa;
 const Refresh = setting.Refresh;
-const Plist = c.WMPropList;
+const Plist = @import("base").proplist.PropList;
 const Screen = c.WScreen;
 const prefs = &c.wPreferences;
 
@@ -229,26 +229,26 @@ pub fn Cursor(comptime which: c.w_cursor) type {
 // Backgrounds, which wmsetbg shows. It keeps running if the workspaces have different ones.
 
 pub fn setWorkspaceBacks(screen: *Screen, list: *Plist) Refresh {
-    const count = c.WMGetPropListItemCount(list);
+    const textures = list.items().?;
     if (screen.flags.backimage_helper_launched) {
-        if (count == 0) {
+        if (textures.len == 0) {
             c.SendHelperMessage(screen, 'C', 0, null);
             c.SendHelperMessage(screen, 'K', 0, null);
             return .{};
         }
     } else {
-        if (count == 0 or c.start_bg_helper(screen) == 0) return .{};
+        if (textures.len == 0 or c.start_bg_helper(screen) == 0) return .{};
         c.SendHelperMessage(screen, 'P', -1, prefs.pixmap_path);
     }
 
-    var i: c_int = 0;
-    while (i < count) : (i += 1) {
-        const texture = c.WMGetFromPLArray(list, i);
-        if (c.WMIsPLArray(texture) != 0 and c.WMGetPropListItemCount(texture) > 0) {
-            const text = c.WMGetPropListDescription(texture, c.False);
-            defer c.wfree(text);
-            c.SendHelperMessage(screen, 'S', i + 1, text);
-        } else c.SendHelperMessage(screen, 'U', i + 1, null);
+    for (textures, 1..) |texture, i| {
+        const number = cast(c_int, i);
+        const items = texture.items() orelse &.{};
+        if (items.len > 0) {
+            const text = texture.describe(false);
+            defer gpa.free(text);
+            c.SendHelperMessage(screen, 'S', number, text.ptr);
+        } else c.SendHelperMessage(screen, 'U', number, null);
     }
     _ = std.c.nanosleep(&.{ .sec = 1, .nsec = 0 }, null);
     return .{};
@@ -260,14 +260,14 @@ pub fn setWorkspaceBack(screen: *Screen, background: setting.Background) Refresh
         if (has_helper) c.SendHelperMessage(screen, 'U', 0, null);
         return .{};
     };
-    const text: [*:0]u8 = c.WMGetPropListDescription(texture, c.False);
-    defer c.wfree(text);
+    const text = texture.describe(false);
+    defer gpa.free(text);
 
     if (has_helper) {
         // For all workspaces that have no other one
-        c.SendHelperMessage(screen, 'S', 0, text);
+        c.SendHelperMessage(screen, 'S', 0, text.ptr);
         c.SendHelperMessage(screen, 'C', screen.current_workspace + 1, null);
-    } else if (std.mem.findAny(u8, std.mem.span(text), "'\\") == null) {
+    } else if (std.mem.findAny(u8, text, "'\\") == null) {
         const command = std.fmt.allocPrintSentinel(gpa, "wmsetbg {s}{s} -p '{s}' &", .{
             if (prefs.no_dithering != 0) "-m" else "-d",
             if (prefs.smooth_workspace_back != 0) " -S" else "",
@@ -275,7 +275,7 @@ pub fn setWorkspaceBack(screen: *Screen, background: setting.Background) Refresh
         }, 0) catch common.oom();
         defer gpa.free(command);
         c.ExecuteShellCommand(screen, command);
-    } else common.warning(@src(), tr("Invalid arguments for background \"%s\""), .{text});
+    } else common.warning(@src(), tr("Invalid arguments for background \"%s\""), .{text.ptr});
     return .{};
 }
 
@@ -285,18 +285,18 @@ pub fn SwitchPanelImages(comptime key: [:0]const u8) type {
     return struct {
         /// A picture for the icon in front, and maybe one for the panel with the size of its middle.
         pub fn use(screen: *Screen, list: *Plist) Refresh {
-            const count = if (c.WMIsPLArray(list) != 0) c.WMGetPropListItemCount(list) else 0;
-            switch (count) {
+            const items = list.items() orelse &.{};
+            switch (items.len) {
                 0 => replaceImage(&prefs.swtileImage, null),
-                1 => setTile(screen, list),
+                1 => setTile(screen, items[0]),
                 4 => {
                     const file, const width, const height = .{
-                        setting.textAt(list, 1) orelse return wrong(),
-                        setting.textAt(list, 2) orelse return wrong(),
-                        setting.textAt(list, 3) orelse return wrong(),
+                        items[1].text() orelse return wrong(),
+                        items[2].text() orelse return wrong(),
+                        items[3].text() orelse return wrong(),
                     };
                     setPanel(screen, file, c.atoi(width), c.atoi(height));
-                    setTile(screen, list);
+                    setTile(screen, items[0]);
                 },
                 else => common.warning(@src(), tr("Invalid number of arguments for option \"%s\""), .{key.ptr}),
             }
@@ -308,8 +308,8 @@ pub fn SwitchPanelImages(comptime key: [:0]const u8) type {
             return .{};
         }
 
-        fn setTile(screen: *Screen, list: *Plist) void {
-            const file = setting.textAt(list, 0) orelse {
+        fn setTile(screen: *Screen, value: *const Plist) void {
+            const file = value.text() orelse {
                 _ = wrong();
                 return;
             };
@@ -376,23 +376,24 @@ pub fn Texts(
     return struct {
         pub fn use(screen: *Screen, list: *Plist) Refresh {
             const places = &@field(prefs, field);
-            if (c.WMIsPLArray(list) == 0 or c.WMGetPropListItemCount(list) != places.len) {
+            const items = list.items() orelse &.{};
+            if (items.len != places.len) {
                 common.warning(@src(), tr(wrong_count), .{key.ptr});
                 return .{};
             }
             c.DestroyWindowMenu(screen);
-            for (places, 0..) |*place, i| {
+            for (places, items, 0..) |*place, item, i| {
                 if (place.* != null) c.wfree(place.*);
                 place.* = null;
-                const text = setting.textAt(list, i) orelse {
+                const text = item.text() orelse {
                     common.warning(@src(), tr("Invalid argument for option \"%s\" item %d"), .{ key.ptr, cast(c_int, i) });
                     continue;
                 };
-                if (special == .must_not_be_empty and text[0] == 0) {
+                if (special == .must_not_be_empty and text.len == 0) {
                     common.warning(@src(), tr("Invalid argument for option \"%s\" item %d, cannot be empty"), .{ key.ptr, cast(c_int, i) });
                     continue;
                 }
-                if (special == .none_is_empty and std.ascii.eqlIgnoreCase(std.mem.span(text), "NONE")) continue;
+                if (special == .none_is_empty and std.ascii.eqlIgnoreCase(text, "NONE")) continue;
                 place.* = c.wstrdup(text);
             }
             return .{};

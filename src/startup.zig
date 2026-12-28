@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const defaults = @import("defaults.zig");
+const plist = @import("plist.zig");
 const settings = @import("settings.zig");
 const shortcuts = @import("settingshortcuts.zig");
 const pagerinfo = @import("pagerinfo.zig");
@@ -121,7 +122,7 @@ fn readSettings() void {
     domains.wmaker = defaults.open("WindowMaker", true);
     checkDomain(domains.wmaker);
     // What does not change until a restart, and is the same for all screens
-    settings.readLasting(domains.wmaker.*.dictionary);
+    settings.readLasting(plist.of(domains.wmaker.*.dictionary));
 
     const size = &c.wPreferences.icon_size;
     if (size.* < 16) {

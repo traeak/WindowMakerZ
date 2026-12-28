@@ -8,12 +8,13 @@ const c = common.c;
 const gpa = common.gpa;
 const Context = setting.Context;
 const Refresh = setting.Refresh;
+const Plist = @import("base").proplist.PropList;
 
 const longest = c.MAX_SHORTCUT_LENGTH - 1;
 
 /// Several keys, one after the other, have spaces between them. What is longer than `longest` is cut.
-pub fn read(context: Context, value: *c.WMPropList) ?c.WShortKey {
-    const string = std.mem.span(context.text(value, "Key spec"));
+pub fn read(context: Context, value: *Plist) ?c.WShortKey {
+    const string = context.text(value, "Key spec");
     if (std.ascii.eqlIgnoreCase(string, "NONE")) return single(0, 0);
 
     var modifiers: [longest]c_uint = undefined;

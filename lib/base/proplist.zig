@@ -112,6 +112,13 @@ pub const PropList = struct {
         append(plist.array() orelse return item.release(), item);
     }
 
+    /// At this place of an array, which has to exist or be the end. Others may have the items, too.
+    pub fn insert(plist: *PropList, index: usize, new: []const *PropList) void {
+        const list = plist.array() orelse return;
+        list.insertSlice(gpa, index, new) catch oom();
+        for (new) |item| _ = item.retain();
+    }
+
     /// Entries of the other dictionary replace those with the same name. If `recursive`, dictionaries in both are merged as well.
     pub fn merge(plist: *PropList, other: *const PropList, recursive: bool) void {
         const to = plist.dict() orelse return;
@@ -948,6 +955,15 @@ test "change by name" {
     try testing.expectEqual(null, plist.get("Beta").?.textAt(3));
     try testing.expectEqual(null, plist.get("Zoom"));
     try testing.expectEqual(null, value.get("Zoom"));
+}
+
+test "insert into an array" {
+    const plist = try parse("(a, d)");
+    const more = try parse("(b, c)");
+    plist.insert(1, more.items().?);
+    more.release();
+    defer plist.release();
+    try expectText("(a, b, c, d)", plist, false);
 }
 
 test "identical means that every character is" {

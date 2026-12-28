@@ -3,12 +3,11 @@
 const fonts = @import("fonts.zig");
 const std = @import("std");
 const common = @import("common.zig");
-const plist = @import("plist.zig");
 const textures = @import("settingtextures.zig");
 const tr = common.tr;
 const c = common.c;
 const gpa = common.gpa;
-const Plist = c.WMPropList;
+const Plist = @import("base").proplist.PropList;
 
 pub const Setting = struct {
     key: [:0]const u8,
@@ -50,11 +49,11 @@ pub const Context = struct {
     default: *Plist,
 
     /// The value, or the default if it is no text.
-    pub fn text(context: Context, value: *Plist, kind: [*:0]const u8) [*:0]const u8 {
-        if (plist.textOf(value)) |string| return string;
+    pub fn text(context: Context, value: *Plist, kind: [*:0]const u8) [:0]const u8 {
+        if (value.text()) |string| return string;
         context.wrongFormat(kind);
         context.useDefault();
-        return plist.textOf(context.default).?;
+        return context.default.text().?;
     }
 
     fn wrongFormat(context: Context, kind: [*:0]const u8) void {
@@ -66,9 +65,9 @@ pub const Context = struct {
     }
 
     /// The same without the quotation marks.
-    fn useDefaultText(context: Context) [*:0]const u8 {
-        const default = plist.textOf(context.default).?;
-        common.warning(@src(), tr("using default \"%s\" instead"), .{default});
+    fn useDefaultText(context: Context) [:0]const u8 {
+        const default = context.default.text().?;
+        common.warning(@src(), tr("using default \"%s\" instead"), .{default.ptr});
         return default;
     }
 };
@@ -137,16 +136,15 @@ pub fn OwnedIn(comptime field: []const u8) type {
 pub fn flag(context: Context, value: *Plist) ?bool {
     const string = context.text(value, "Boolean");
     if (truth(string)) |is_true| return is_true;
-    common.warning(@src(), tr("can't convert \"%s\" to boolean for key \"%s\""), .{ string, context.setting.key.ptr });
+    common.warning(@src(), tr("can't convert \"%s\" to boolean for key \"%s\""), .{ string.ptr, context.setting.key.ptr });
     return truth(context.useDefaultText());
 }
 
-fn truth(string: [*:0]const u8) ?bool {
-    const word = std.mem.span(string);
+fn truth(word: [:0]const u8) ?bool {
     const eql = std.ascii.eqlIgnoreCase;
     if (eql(word, "y") or eql(word, "yes")) return true;
     if (eql(word, "n") or eql(word, "no")) return false;
-    return (integer(string) orelse return null) != 0;
+    return (integer(word) orelse return null) != 0;
 }
 
 /// It can be octal or hexadecimal, and there can be something behind it.
@@ -158,28 +156,28 @@ fn integer(string: [*:0]const u8) ?c_int {
 pub fn number(context: Context, value: *Plist) ?c_int {
     const string = context.text(value, "Integer");
     if (integer(string)) |result| return result;
-    common.warning(@src(), tr("can't convert \"%s\" to integer for key \"%s\""), .{ string, context.setting.key.ptr });
+    common.warning(@src(), tr("can't convert \"%s\" to integer for key \"%s\""), .{ string.ptr, context.setting.key.ptr });
     return integer(context.useDefaultText());
 }
 
 pub fn text(context: Context, value: *Plist) ?[:0]u8 {
-    return gpa.dupeSentinel(u8, std.mem.span(context.text(value, "String")), 0) catch common.oom();
+    return gpa.dupeSentinel(u8, context.text(value, "String"), 0) catch common.oom();
 }
 
 /// Not more than a third of the screen.
 pub const coordinates = orDefault(struct {
     fn attempt(context: Context, value: *Plist) ?c.WCoord {
         const key = context.setting.key.ptr;
-        if (c.WMIsPLArray(value) == 0) {
+        const items = value.items() orelse {
             context.wrongFormat("Coordinate");
             return null;
-        }
-        if (c.WMGetPropListItemCount(value) != 2) {
+        };
+        if (items.len != 2) {
             common.warning(@src(), tr("Incorrect number of elements in array for key \"%s\"."), .{key});
             return null;
         }
-        var texts: [2][*:0]const u8 = undefined;
-        for (&texts, 0..) |*string, i| string.* = textAt(value, i) orelse {
+        var texts: [2][:0]const u8 = undefined;
+        for (&texts, items) |*string, item| string.* = item.text() orelse {
             common.warning(@src(), tr("Wrong value for key \"%s\". Should be Coordinate."), .{key});
             return null;
         };
@@ -198,27 +196,22 @@ fn inFirstThird(position: c_int, length: c_int) c_int {
     return @max(0, @min(position, @divTrunc(length, 3)));
 }
 
-/// The element of an array, if it is a text.
-pub fn textAt(array: *Plist, index: usize) ?[*:0]const u8 {
-    return plist.textOf(c.WMGetFromPLArray(array, @intCast(index)));
-}
-
 /// What comes after something that is no text is not used.
 pub const paths = orDefault(struct {
     fn attempt(context: Context, value: *Plist) ?[:0]u8 {
         const kind = "an array of paths";
-        if (c.WMIsPLArray(value) == 0) {
+        const items = value.items() orelse {
             context.wrongFormat(kind);
             return null;
-        }
+        };
         var all: std.ArrayList(u8) = .empty;
         defer all.deinit(gpa);
-        var i: usize = 0;
-        while (textAt(value, i)) |path| : (i += 1) {
+        const count = for (items, 0..) |item, i| {
+            const path = item.text() orelse break i;
             if (i > 0) all.append(gpa, ':') catch common.oom();
-            all.appendSlice(gpa, std.mem.span(path)) catch common.oom();
-        }
-        if (i == 0) {
+            all.appendSlice(gpa, path) catch common.oom();
+        } else items.len;
+        if (count == 0) {
             context.wrongFormat(kind);
             return null;
         }
@@ -255,12 +248,12 @@ pub fn choice(comptime key: [:0]const u8, comptime default: [:0]const u8, compti
         }
 
         fn read(context: Context, value: *Plist) ?i8 {
-            const string = plist.textOf(value);
-            if (string) |name| if (valueOf(std.mem.span(name))) |result| return result;
+            const string = value.text() orelse "(unknown)";
+            if (valueOf(string)) |result| return result;
             common.warning(
                 @src(),
                 tr("wrong option value for key \"%s\"; got \"%s\", should be one of %s."),
-                .{ key.ptr, string orelse "(unknown)", all.ptr },
+                .{ key.ptr, string.ptr, all.ptr },
             );
             context.useDefault();
             return usual;
@@ -272,7 +265,7 @@ pub fn choice(comptime key: [:0]const u8, comptime default: [:0]const u8, compti
 pub const texture = orDefault(textureOnce);
 
 fn textureOnce(context: Context, value: *Plist) ?*c.WTexture {
-    if (c.WMIsPLArray(value) == 0) {
+    if (value.items() == null) {
         context.wrongFormat("Texture");
         return null;
     }
@@ -285,7 +278,7 @@ fn textureOnce(context: Context, value: *Plist) ?*c.WTexture {
 /// A texture of only one color.
 pub const solid = orDefault(struct {
     fn attempt(context: Context, value: *Plist) ?*c.WTexSolid {
-        if (c.WMIsPLArray(value) != 0 and !isNamed(value, "solid")) {
+        if (value.items() != null and !isNamed(value, "solid")) {
             context.wrongFormat("Solid Texture");
             return null;
         }
@@ -293,8 +286,9 @@ pub const solid = orDefault(struct {
     }
 }.attempt);
 
-fn isNamed(array: *Plist, name: []const u8) bool {
-    return std.ascii.eqlIgnoreCase(std.mem.span(textAt(array, 0) orelse return false), name);
+/// An array that begins with this word.
+fn isNamed(value: *const Plist, name: []const u8) bool {
+    return std.ascii.eqlIgnoreCase(value.textAt(0) orelse return false, name);
 }
 
 /// What wmsetbg gets.
@@ -305,12 +299,12 @@ pub const Background = struct {
 
 pub const background = orDefault(struct {
     fn attempt(context: Context, value: *Plist) ?Background {
-        if (c.WMIsPLArray(value) == 0) {
+        const items = value.items() orelse {
             context.wrongFormat("Texture or None");
             return null;
-        }
-        if (c.WMGetPropListItemCount(value) == 0) return .{ .texture = null };
-        if (textAt(value, 0) == null) {
+        };
+        if (items.len == 0) return .{ .texture = null };
+        if (items[0].text() == null) {
             common.warning(@src(), tr("Wrong type for workspace background. Should be a texture type."), .{});
             return null;
         }
@@ -321,15 +315,15 @@ pub const background = orDefault(struct {
 /// One for each workspace. Those that are no textures are no reason to use the default.
 pub const backgrounds = orDefault(struct {
     fn attempt(context: Context, value: *Plist) ?*Plist {
-        if (c.WMIsPLArray(value) == 0) {
+        const items = value.items() orelse {
             context.wrongFormat("an array of textures");
             return null;
-        }
-        var i = c.WMGetPropListItemCount(value);
+        };
+        var i = items.len;
         while (i > 0) {
             i -= 1;
-            if (c.WMIsPLArray(c.WMGetFromPLArray(value, i)) == 0)
-                common.warning(@src(), tr("Wrong type for background of workspace %i. Should be a texture."), .{i});
+            if (items[i].items() == null)
+                common.warning(@src(), tr("Wrong type for background of workspace %i. Should be a texture."), .{common.cast(c_int, i)});
         }
         return value;
     }
@@ -337,7 +331,7 @@ pub const backgrounds = orDefault(struct {
 
 pub fn font(context: Context, value: *Plist) ?*c.WFont {
     const name = context.text(value, "Font");
-    return fonts.chosen(std.mem.span(name)) orelse fonts.chosen("fixed") orelse {
+    return fonts.chosen(name) orelse fonts.chosen("fixed") orelse {
         common.fatal(@src(), tr("could not load any usable font!!!"), .{});
         c.exit(1);
     };
@@ -361,7 +355,7 @@ fn colorNamed(context: Context, name: [*:0]const u8) ?c.RColor {
 pub fn modifier(context: Context, value: *Plist) ?c_int {
     const name = context.text(value, "Modifier Key");
     if (modifierNamed(name)) |mask| return mask;
-    common.warning(@src(), tr("%s: modifier key %s is not valid"), .{ context.setting.key.ptr, name });
+    common.warning(@src(), tr("%s: modifier key %s is not valid"), .{ context.setting.key.ptr, name.ptr });
     return modifierNamed(context.useDefaultText());
 }
 
@@ -377,11 +371,11 @@ pub fn anything(_: Context, value: *Plist) ?*Plist {
 
 pub const cursor = orDefault(struct {
     fn attempt(context: Context, value: *Plist) ?c.WCursor {
-        if (c.WMIsPLArray(value) == 0) {
+        const items = value.items() orelse {
             context.wrongFormat("cursor specification");
             return null;
-        }
-        return cursorOf(value) orelse {
+        };
+        return cursorOf(items) orelse {
             common.warning(@src(), tr("Error in cursor specification for key \"%s\""), .{context.setting.key.ptr});
             return null;
         };
@@ -389,39 +383,41 @@ pub const cursor = orDefault(struct {
 }.attempt);
 
 /// (none), (builtin, <name>) or (bitmap, <file>, <file of the mask>)
-fn cursorOf(list: *Plist) ?c.WCursor {
+fn cursorOf(items: []const *Plist) ?c.WCursor {
     const Kind = enum { none, builtin, bitmap };
-    const kind = inline for (comptime std.enums.values(Kind)) |kind| {
-        if (isNamed(list, @tagName(kind))) break kind;
+    if (items.len == 0) return null;
+    const word = items[0].text() orelse return null;
+    const kind = for (std.enums.values(Kind)) |kind| {
+        if (std.ascii.eqlIgnoreCase(word, @tagName(kind))) break kind;
     } else return null;
 
-    const count: c_int = switch (kind) {
+    const count: usize = switch (kind) {
         .none => return c.None,
         .builtin => 2,
         .bitmap => 3,
     };
-    if (c.WMGetPropListItemCount(list) != count) {
+    if (items.len != count) {
         common.warning(@src(), tr("bad number of arguments in cursor specification"), .{});
         return null;
     }
     var result: c.WCursor = c.None;
     if (kind == .builtin) {
-        const name = textAt(list, 1) orelse return null;
+        const name = items[1].text() orelse return null;
         if (c.wFindCursor(name, &result) != 0) return result;
-        common.warning(@src(), tr("unknown builtin cursor name \"%s\""), .{name});
+        common.warning(@src(), tr("unknown builtin cursor name \"%s\""), .{name.ptr});
         return null;
     }
-    const image = cursorFile(list, 1) orelse return null;
+    const image = cursorFile(items[1]) orelse return null;
     defer c.wfree(image);
-    const mask = cursorFile(list, 2) orelse return null;
+    const mask = cursorFile(items[2]) orelse return null;
     defer c.wfree(mask);
     return if (c.wReadCursor(image, mask, &result) != 0) result else null;
 }
 
-fn cursorFile(list: *Plist, index: usize) ?[*:0]u8 {
-    const name = textAt(list, index) orelse return null;
+fn cursorFile(value: *const Plist) ?[*:0]u8 {
+    const name = value.text() orelse return null;
     return c.FindImage(c.wPreferences.pixmap_path, name) orelse {
-        common.warning(@src(), tr("could not find cursor bitmap file \"%s\""), .{name});
+        common.warning(@src(), tr("could not find cursor bitmap file \"%s\""), .{name.ptr});
         return null;
     };
 }

@@ -1,8 +1,18 @@
-//! Shorter ways to use the property lists of WINGs.
+//! Shorter ways to use the property lists of WUtil, for what does not use those of lib/base directly.
 
 const std = @import("std");
 const common = @import("common.zig");
+const PropList = @import("base").proplist.PropList;
 const c = common.c;
+
+/// It is the same in both, only the type is another one.
+pub fn of(list: ?*c.WMPropList) ?*PropList {
+    return @ptrCast(@alignCast(list));
+}
+
+pub fn forC(list: ?*PropList) ?*c.WMPropList {
+    return @ptrCast(list);
+}
 
 pub fn get(dictionary: *c.WMPropList, name: [*:0]const u8) ?*c.WMPropList {
     const key = c.WMCreatePLString(name);

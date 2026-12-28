@@ -4,12 +4,12 @@
 const std = @import("std");
 const common = @import("common.zig");
 const notifications = @import("notifications.zig");
-const plist = @import("plist.zig");
 const setting = @import("setting.zig");
 const effects = @import("settingeffects.zig");
 const shortcuts = @import("settingshortcuts.zig");
 const c = common.c;
-const Plist = c.WMPropList;
+const proplist = @import("base").proplist;
+const Plist = proplist.PropList;
 const Name = setting.Name;
 const Refresh = setting.Refresh;
 const Setting = setting.Setting;
@@ -448,8 +448,12 @@ var changeable_defaults: [changeable.len]*Plist = undefined;
 
 /// Has to be called before the others.
 pub fn prepare() void {
-    for (&lasting, &lasting_defaults) |*one, *default| default.* = c.WMCreatePropListFromDescription(one.default.ptr).?;
-    for (&changeable, &changeable_defaults) |*one, *default| default.* = c.WMCreatePropListFromDescription(one.default.ptr).?;
+    for (&lasting, &lasting_defaults) |*one, *default| default.* = parse(one.default);
+    for (&changeable, &changeable_defaults) |*one, *default| default.* = parse(one.default);
+}
+
+fn parse(text: [:0]const u8) *Plist {
+    return proplist.parseText(.ofText(text), text, null).?;
 }
 
 pub fn readLasting(maybe: ?*Plist) void {
@@ -459,7 +463,7 @@ pub fn readLasting(maybe: ?*Plist) void {
 }
 
 fn valueOf(maybe: ?*Plist, one: *const Setting) ?*Plist {
-    return plist.get(maybe orelse return null, one.key);
+    return (maybe orelse return null).get(one.key);
 }
 
 /// Looks at what is not the same as in `old`, and puts the defaults of what is missing into the new dictionary.
@@ -472,13 +476,13 @@ pub fn read(screen: *c.WScreen, maybe: ?*Plist, old: ?*Plist) void {
         const value = valueOf(maybe, one) orelse value: {
             // What has disappeared stays as it is
             if (old_value != null) continue;
-            if (maybe) |dictionary| plist.put(dictionary, one.key, c.WMRetainPropList(default));
+            if (maybe) |dictionary| dictionary.set(one.key, default);
             break :value default;
         };
         const has_helper = screen.flags.backimage_helper_launched;
-        if (old_value != null and c.WMIsPropListEqualTo(value, old_value) != 0) {
+        if (old_value) |known| if (value.eql(known)) {
             if (!needs_background or !has_helper or !std.mem.eql(u8, one.key, "WorkspaceBack")) continue;
-        }
+        };
         const change = one.apply(.{ .screen = screen, .setting = one, .default = default }, value) orelse continue;
         refresh = refresh.with(change);
         if (!has_helper and std.mem.eql(u8, one.key, "WorkspaceSpecificBack")) needs_background = true;

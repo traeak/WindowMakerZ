@@ -34,7 +34,7 @@ pub fn init(number: c_int) ?*c.WScreen {
         return null;
     }
     c.wInitOutline(screen);
-    defaults.readSettings(screen, c.w_global.domain.wmaker.*.dictionary);
+    defaults.readSettings(screen, plist.of(c.w_global.domain.wmaker.*.dictionary));
 
     c.wInitFocus(screen);
     screen.dock_shadow = c.wCoreCreateShadow(screen, c.wPreferences.icon_size);

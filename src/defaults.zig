@@ -2,11 +2,14 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const paths = @import("base").paths;
+const plist = @import("plist.zig");
+const proplist = @import("base").proplist;
 const settings = @import("settings.zig");
 const tr = common.tr;
 const c = common.c;
 const gpa = common.gpa;
-const Plist = c.WMPropList;
+const Plist = proplist.PropList;
 const Domain = c.WDDomain;
 
 var is_prepared = false;
@@ -15,24 +18,28 @@ var is_prepared = false;
 pub fn open(name: [:0]const u8, needs_dictionary: bool) *Domain {
     if (!is_prepared) {
         is_prepared = true;
-        c.WMPLSetCaseSensitive(c.False);
+        proplist.case_sensitive = false;
         settings.prepare();
     }
 
     const domain = gpa.create(Domain) catch common.oom();
-    domain.* = .{ .domain_name = name.ptr, .dictionary = null, .path = c.wdefaultspathfordomain(name.ptr), .timestamp = 0 };
+    domain.* = .{ .domain_name = name.ptr, .dictionary = null, .path = paths.ofDomain(name).ptr, .timestamp = 0 };
+    var own: ?*Plist = null;
     if (modifiedFile(domain.path)) |time| {
-        const own: ?*Plist = c.WMReadPropListFromFile(domain.path);
-        if (own) |list| {
+        if (readFile(domain)) |list| {
             if (needs_dictionary and !isDictionary(list)) {
-                c.WMReleasePropList(list);
+                list.release();
                 corrupted(domain);
-            } else domain.dictionary = list;
+            } else own = list;
             domain.timestamp = time;
         } else unreadable(domain);
     }
-    domain.dictionary = together(readShared(name, needs_dictionary), domain.dictionary);
+    domain.dictionary = plist.forC(together(readShared(name, needs_dictionary), own));
     return domain;
+}
+
+fn readFile(domain: *const Domain) ?*Plist {
+    return proplist.readFile(std.mem.span(domain.path));
 }
 
 /// When the file was changed, or nothing if there is none.
@@ -46,8 +53,8 @@ pub fn modified(info: c.struct_stat) c_longlong {
     return info.st_mtim.tv_sec * std.time.ns_per_s + info.st_mtim.tv_nsec;
 }
 
-fn isDictionary(list: *Plist) bool {
-    return c.WMIsPLDictionary(list) != 0;
+fn isDictionary(list: *const Plist) bool {
+    return list.value == .dictionary;
 }
 
 fn corrupted(domain: *const Domain) void {
@@ -59,16 +66,16 @@ fn unreadable(domain: *const Domain) void {
 }
 
 fn readShared(name: [*:0]const u8, needs_dictionary: bool) ?*Plist {
-    const path = c.wglobaldefaultspathfordomain(name);
-    defer c.wfree(path);
+    const path = paths.ofGlobalDomain(std.mem.span(name));
+    defer gpa.free(path);
     if (modifiedFile(path) == null) return null;
-    const shared: *Plist = c.WMReadPropListFromFile(path) orelse {
+    const shared = proplist.readFile(path) orelse {
         common.warning(@src(), tr("could not load domain %s from global defaults database"), .{name});
         return null;
     };
     if (!needs_dictionary or isDictionary(shared)) return shared;
-    common.warning(@src(), tr("Domain %s (%s) of global defaults database is corrupted!"), .{ name, path });
-    c.WMReleasePropList(shared);
+    common.warning(@src(), tr("Domain %s (%s) of global defaults database is corrupted!"), .{ name, path.ptr });
+    shared.release();
     return null;
 }
 
@@ -77,35 +84,34 @@ fn together(maybe_shared: ?*Plist, maybe_own: ?*Plist) ?*Plist {
     const shared = maybe_shared orelse return maybe_own;
     const own = maybe_own orelse return shared;
     if (!isDictionary(shared) or !isDictionary(own)) {
-        c.WMReleasePropList(shared);
+        shared.release();
         return own;
     }
-    _ = c.WMMergePLDictionaries(shared, own, c.True);
-    c.WMReleasePropList(own);
+    shared.merge(own, true);
+    own.release();
     return shared;
 }
 
 /// The administrator can add entries for everybody to the root menu.
 pub fn addSharedMenus(domain: *Domain) void {
-    const menu: *Plist = domain.dictionary orelse return;
-    if (c.WMIsPLArray(menu) == 0) return;
+    const menu = plist.of(domain.dictionary) orelse return;
+    if (menu.value != .array) return;
     // The title comes first
     addMenu(menu, c.GLOBAL_PREAMBLE_MENU_FILE, 1);
     addMenu(menu, c.GLOBAL_EPILOGUE_MENU_FILE, null);
 }
 
-fn addMenu(menu: *Plist, comptime name: [:0]const u8, position: ?c_int) void {
-    const shared: *Plist = c.WMReadPropListFromFile(c.PKGCONFDIR ++ "/" ++ name) orelse return;
-    defer c.WMReleasePropList(shared);
-    if (c.WMIsPLArray(shared) == 0) {
+fn addMenu(menu: *Plist, comptime name: [:0]const u8, position: ?usize) void {
+    const shared = proplist.readFile(c.PKGCONFDIR ++ "/" ++ name) orelse return;
+    defer shared.release();
+    const items = shared.items() orelse {
         common.warning(@src(), tr("invalid global menu file %s"), .{name.ptr});
         return;
-    }
-    var i: c_int = 0;
-    while (i < c.WMGetPropListItemCount(shared)) : (i += 1) {
-        const item = c.WMGetFromPLArray(shared, i);
-        if (position) |first| c.WMInsertInPLArray(menu, first + i, item) else c.WMAddToPLArray(menu, item);
-    }
+    };
+    const place = position orelse menu.items().?.len;
+    // A menu without a title gets nothing before the end
+    if (place > menu.items().?.len) return;
+    menu.insert(place, items);
 }
 
 /// Reads the files again that have changed.
@@ -123,19 +129,18 @@ fn changed(domain: *const Domain) ?c_longlong {
 
 fn readAgain(domain: *const Domain) ?*Plist {
     const shared = readShared(domain.domain_name, true);
-    const own: ?*Plist = c.WMReadPropListFromFile(domain.path);
-    if (own) |list| {
+    if (readFile(domain)) |list| {
         if (isDictionary(list)) return together(shared, list);
-        c.WMReleasePropList(list);
+        list.release();
         corrupted(domain);
     } else unreadable(domain);
-    if (shared) |list| c.WMReleasePropList(list);
+    if (shared) |list| list.release();
     return null;
 }
 
 fn replace(domain: *Domain, dictionary: *Plist) void {
-    if (domain.dictionary != null) c.WMReleasePropList(domain.dictionary);
-    domain.dictionary = dictionary;
+    if (plist.of(domain.dictionary)) |old| old.release();
+    domain.dictionary = plist.forC(dictionary);
 }
 
 fn checkSettings() void {
@@ -148,7 +153,7 @@ fn checkSettings() void {
 
 /// Only looks at what is new, unless they are read for the first time.
 pub fn readSettings(screen: *c.WScreen, dictionary: ?*Plist) void {
-    const old: ?*Plist = c.w_global.domain.wmaker.*.dictionary;
+    const old = plist.of(c.w_global.domain.wmaker.*.dictionary);
     settings.read(screen, dictionary, if (old != dictionary) old else null);
 }
 
@@ -157,8 +162,8 @@ fn checkAttributes() void {
     domain.timestamp = changed(domain) orelse return;
     const dictionary = read: {
         // The names of programs are not the same in capitals
-        c.WMPLSetCaseSensitive(c.True);
-        defer c.WMPLSetCaseSensitive(c.False);
+        proplist.case_sensitive = true;
+        defer proplist.case_sensitive = false;
         break :read readAgain(domain) orelse return;
     };
     replace(domain, dictionary);
@@ -189,14 +194,13 @@ fn updateIcons(screen: *c.WScreen) void {
 fn checkMenu() void {
     const domain: *Domain = c.w_global.domain.root_menu;
     domain.timestamp = changed(domain) orelse return;
-    const own: ?*Plist = c.WMReadPropListFromFile(domain.path);
-    if (own) |menu| {
+    if (readFile(domain)) |menu| {
         // A text is the name of a file with the menu
-        if (c.WMIsPLArray(menu) != 0 or c.WMIsPLString(menu) != 0) {
+        if (menu.value == .array or menu.value == .string) {
             replace(domain, menu);
             addSharedMenus(domain);
         } else {
-            c.WMReleasePropList(menu);
+            menu.release();
             corrupted(domain);
         }
     } else unreadable(domain);

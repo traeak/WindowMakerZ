@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const timers = @import("timers.zig");
+const plist = @import("plist.zig");
 const settings = @import("settings.zig");
 const c = common.c;
 const keycommands = @import("keycommands.zig");
@@ -130,7 +131,7 @@ fn timedOut(_: @TypeOf(shortcut)) void {
 /// The keys may have other codes now.
 pub fn keyboardChanged() void {
     for (0..@intCast(c.w_global.screen_count)) |i| {
-        settings.readShortcuts(c.wScreenWithNumber(@intCast(i)), c.w_global.domain.wmaker.*.dictionary);
+        settings.readShortcuts(c.wScreenWithNumber(@intCast(i)), plist.of(c.w_global.domain.wmaker.*.dictionary));
     }
 }
 

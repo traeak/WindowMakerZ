@@ -9,12 +9,10 @@
 
 const std = @import("std");
 const common = @import("common.zig");
-const textAt = @import("setting.zig").textAt;
-const cast = common.cast;
 const tr = common.tr;
 const c = common.c;
 const gpa = common.gpa;
-const Plist = c.WMPropList;
+const Plist = @import("base").proplist.PropList;
 
 const Kind = enum {
     solid,
@@ -43,9 +41,9 @@ const Kind = enum {
 
 /// Warns if there is something wrong with it.
 pub fn make(screen: *c.WScreen, list: *Plist) ?*c.WTexture {
-    const name = textAt(list, 0) orelse return null;
-    const kind = Kind.named(std.mem.span(name)) orelse {
-        common.warning(@src(), tr("invalid texture type %s"), .{name});
+    const name = list.textAt(0) orelse return null;
+    const kind = Kind.named(name) orelse {
+        common.warning(@src(), tr("invalid texture type %s"), .{name.ptr});
         return null;
     };
     return switch (kind) {
@@ -73,15 +71,15 @@ pub fn make(screen: *c.WScreen, list: *Plist) ?*c.WTexture {
     };
 }
 
-fn count(list: *Plist) usize {
-    return cast(usize, c.WMGetPropListItemCount(list));
+fn count(list: *const Plist) usize {
+    return list.items().?.len;
 }
 
 fn colorAt(list: *Plist, index: usize) ?c.RColor {
-    const name = textAt(list, index) orelse return null;
+    const name = list.textAt(index) orelse return null;
     var color: c.RColor = undefined;
     if (c.wParseColor(name, &color) != 0) return color;
-    common.warning(@src(), tr("\"%s\" is not a valid color name"), .{name});
+    common.warning(@src(), tr("\"%s\" is not a valid color name"), .{name.ptr});
     return null;
 }
 
@@ -106,9 +104,9 @@ fn interwoven(screen: *c.WScreen, list: *Plist) ?*c.WTexture {
         return null;
     }
     const first = pairAt(list, 1) orelse return null;
-    const first_thickness = c.atoi(textAt(list, 3) orelse return null);
+    const first_thickness = c.atoi(list.textAt(3) orelse return null);
     const second = pairAt(list, 4) orelse return null;
-    const second_thickness = c.atoi(textAt(list, 6) orelse return null);
+    const second_thickness = c.atoi(list.textAt(6) orelse return null);
     return @ptrCast(@alignCast(c.wTextureMakeIGradient(screen, first_thickness, &first, second_thickness, &second)));
 }
 
@@ -136,7 +134,7 @@ fn manyColors(screen: *c.WScreen, list: *Plist, style: c_int) ?*c.WTexture {
 fn picture(screen: *c.WScreen, list: *Plist, style: c_int) ?*c.WTexture {
     if (count(list) != 3) return null;
     const color = colorAt(list, 2) orelse return null;
-    return @ptrCast(@alignCast(c.wTextureMakePixmap(screen, style, textAt(list, 1) orelse return null, color)));
+    return @ptrCast(@alignCast(c.wTextureMakePixmap(screen, style, list.textAt(1) orelse return null, color)));
 }
 
 fn textured(screen: *c.WScreen, list: *Plist, style: c_int) ?*c.WTexture {
@@ -146,14 +144,14 @@ fn textured(screen: *c.WScreen, list: *Plist, style: c_int) ?*c.WTexture {
     }
     const colors = pairAt(list, 3) orelse return null;
     const opacity = opacityAt(list, 2);
-    const file = textAt(list, 1) orelse return null;
+    const file = list.textAt(1) orelse return null;
     return @ptrCast(@alignCast(c.wTextureMakeTGradient(screen, style, &colors[0], &colors[1], file, opacity)));
 }
 
 fn opacityAt(list: *Plist, index: usize) c_int {
-    const text = textAt(list, index) orelse "";
+    const text = list.textAt(index) orelse "";
     const opacity = c.atoi(text);
-    if (text[0] != 0 and opacity >= 0 and opacity <= 255) return opacity;
-    common.warning(@src(), tr("bad opacity value for tgradient texture \"%s\". Should be [0..255]"), .{text});
+    if (text.len > 0 and opacity >= 0 and opacity <= 255) return opacity;
+    common.warning(@src(), tr("bad opacity value for tgradient texture \"%s\". Should be [0..255]"), .{text.ptr});
     return 128;
 }
