@@ -69,6 +69,14 @@ fn substitute(pattern: ?*c.FcPattern, _: ?*anyopaque) callconv(.c) void {
     c.FcDefaultSubstitute(pattern);
 }
 
+/// Names can have a size in pixels or in points. If there is none, it is that of fontconfig.
+fn pixelSize(pattern: ?*c.FcPattern) f64 {
+    var size: f64 = 0;
+    if (c.FcPatternGetDouble(pattern, "pixelsize", 0, &size) == c.FcResultMatch and size > 0) return size;
+    if (c.FcPatternGetDouble(pattern, "size", 0, &size) != c.FcResultMatch or size <= 0) size = 12;
+    return size * settings.dpi / 72;
+}
+
 pub const Font = struct {
     layout: *c.PangoLayout,
     ascent: i32,
@@ -82,10 +90,7 @@ pub const Font = struct {
         defer c.FcPatternDestroy(pattern);
         const description = c.pango_fc_font_description_from_pattern(pattern, 0) orelse return error.FontNotFound;
         defer c.pango_font_description_free(description);
-        // Pango only looks for the size in points
-        var size: f64 = 0;
-        if (c.FcPatternGetDouble(pattern, "pixelsize", 0, &size) == c.FcResultMatch)
-            c.pango_font_description_set_absolute_size(description, size * c.PANGO_SCALE);
+        c.pango_font_description_set_absolute_size(description, pixelSize(pattern) * c.PANGO_SCALE);
 
         const context = c.pango_font_map_create_context(fontMap()) orelse return error.OutOfMemory;
         defer c.g_object_unref(context);
@@ -404,6 +409,24 @@ test "text has a size and stays inside" {
         try testing.expect(part.clip.contains(@intCast(x), @intCast(y)));
     };
     try testing.expect(inside > 20);
+}
+
+test "sizes in points and names without a size" {
+    const heights = [_][2][*:0]const u8{
+        .{ "Sans:size=9", "Sans:pixelsize=12" },
+        .{ "Sans-9", "Sans:pixelsize=12" },
+        .{ "Sans", "Sans:pixelsize=16" },
+        .{ "Sans:pixelsize=0", "Sans:pixelsize=16" },
+        .{ "Sans:size=9:pixelsize=20", "Sans:pixelsize=20" },
+    };
+    for (heights) |names| {
+        const font = Font.open(names[0]) catch return error.SkipZigTest;
+        defer font.close();
+        const same = Font.open(names[1]) catch return error.SkipZigTest;
+        defer same.close();
+        try testing.expectEqual(same.height, font.height);
+        try testing.expectEqual(same.width("Window Maker"), font.width("Window Maker"));
+    }
 }
 
 test "pictures of a glyph in all formats" {
