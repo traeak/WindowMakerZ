@@ -283,8 +283,8 @@ pub fn build(b: *Build) void {
         pkg(m, u.libs);
         if (u.wings) {
             m.linkLibrary(wings);
-            m.linkLibrary(wraster);
         }
+        if (u.wraster) m.linkLibrary(wraster);
         m.linkLibrary(wutil);
         b.installArtifact(b.addExecutable(.{ .name = u.name, .root_module = m }));
     }
@@ -495,6 +495,7 @@ const Utility = struct {
     name: []const u8,
     libs: []const []const u8 = &.{"x11"},
     wings: bool = false,
+    wraster: bool = false,
     root: []const u8,
     /// For the module c, if util.h does not have everything
     headers: ?[]const u8 = null,
@@ -510,11 +511,11 @@ const utilities = [_]Utility{
     .{ .name = "convertfonts", .root = "util/convertfonts.zig" },
     .{ .name = "seticons", .root = "util/seticons.zig" },
     .{ .name = "geticonset", .root = "util/geticonset.zig" },
-    .{ .name = "wmsetbg", .libs = &.{ "x11", "xinerama", "pango" }, .wings = true, .root = "util/wmsetbg.zig" },
-    .{ .name = "wmagnify", .libs = &.{ "x11", "pango" }, .wings = true, .root = "util/wmagnify.zig" },
+    .{ .name = "wmsetbg", .libs = &.{ "x11", "xinerama", "pango" }, .wings = true, .wraster = true, .root = "util/wmsetbg.zig" },
+    .{ .name = "wmagnify", .libs = &.{ "x11", "pango" }, .wings = true, .wraster = true, .root = "util/wmagnify.zig" },
     .{ .name = "wmgenmenu", .root = "util/wmgenmenu.zig" },
     .{ .name = "wmmenugen", .root = "util/wmmenugen.zig" },
-    .{ .name = "wmiv", .libs = &.{ "x11", "xrandr", "pango", "libarchive" }, .wings = true, .root = "util/wmiv.zig", .headers = "util/wmiv/headers.h" },
+    .{ .name = "wmiv", .libs = &.{ "x11", "xrandr", "pango", "libarchive" }, .wraster = true, .root = "util/wmiv.zig", .headers = "util/wmiv/headers.h" },
 };
 
 /// convertfonts has no man page.

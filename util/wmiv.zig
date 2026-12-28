@@ -115,8 +115,19 @@ fn ignoreLostWindows(display: ?*c.Display, event: [*c]c.XErrorEvent) callconv(.c
     return default_error_handler.?(display, event);
 }
 
-/// In WINGs.
-extern fn W_KeycodeToKeysym(display: *c.Display, code: c.KeyCode, index: c_int) c.KeySym;
+/// The first or, with shift, the second one that the key has.
+fn symbolOf(display: *c.Display, code: c.KeyCode, has_shift: bool) c.KeySym {
+    var first: c_int = undefined;
+    var last: c_int = undefined;
+    _ = c.XDisplayKeycodes(display, &first, &last);
+    if (code < first or code > last) return c.NoSymbol;
+
+    var count: c_int = undefined;
+    const symbols: [*]c.KeySym = c.XGetKeyboardMapping(display, code, 1, &count) orelse return c.NoSymbol;
+    defer _ = c.XFree(symbols);
+    const index: c_int = @intFromBool(has_shift);
+    return if (index < count) symbols[@intCast(index)] else c.NoSymbol;
+}
 
 const Program = struct {
     viewer: *Viewer,
@@ -319,8 +330,7 @@ const Program = struct {
 
     fn onKey(program: *Program, event: *c.XKeyEvent) enum { stay, quit } {
         const viewer = program.viewer;
-        const shift = @intFromBool(event.state & c.ShiftMask != 0);
-        const symbol = W_KeycodeToKeysym(program.display, @intCast(event.keycode), shift);
+        const symbol = symbolOf(program.display, @intCast(event.keycode), event.state & c.ShiftMask != 0);
         const slideshow = viewer.next_picture;
         if (symbol != c.XK_Right) viewer.next_picture = null;
         if (event.state & c.ControlMask != 0 and (symbol == c.XK_c or symbol == c.XK_C)) {
