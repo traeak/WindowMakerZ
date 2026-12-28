@@ -4,8 +4,6 @@
 
 comptime {
     _ = @import("application.zig");
-    _ = @import("array.zig");
-    _ = @import("bag.zig");
     _ = @import("data.zig");
     _ = @import("files.zig");
     _ = @import("handlers.zig");

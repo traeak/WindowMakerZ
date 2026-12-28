@@ -18,11 +18,6 @@ export fn WMDeleteTimerHandler(id: Id) void {
     handlers.deleteTimer(id);
 }
 
-/// Deletes only the first one with the data.
-export fn WMDeleteTimerWithClientData(data: Pointer) void {
-    handlers.deleteTimerWith(data);
-}
-
 export fn W_CheckTimerHandlers() void {
     handlers.checkTimers();
 }

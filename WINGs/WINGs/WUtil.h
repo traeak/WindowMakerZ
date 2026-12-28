@@ -94,13 +94,6 @@ extern "C" {
 #endif /* __cplusplus */
 
 
-enum {
-    WANotFound = -1       /* element was not found in WMArray */
-};
-
-
-typedef struct W_Array WMArray;
-typedef struct W_Bag WMBag;
 typedef struct W_Data WMData;
 typedef struct W_HashTable WMHashTable;
 typedef struct W_UserDefaults WMUserDefaults;
@@ -116,11 +109,7 @@ typedef void WMCallback(void *data);
 
 
 
-typedef int WMCompareDataProc(const void *item1, const void *item2);
 typedef void WMFreeDataProc(void *data);
-
-/* Used by WMArray for matching data */
-typedef int WMMatchDataProc(const void *item, const void *cdata);
 
 
 
@@ -144,10 +133,6 @@ typedef struct {
     /* NULL is pointer compare */
     Bool	(*keyIsEqual)(const void *, const void *);
 } WMHashTableCallbacks;
-
-
-typedef int WMArrayIterator;
-typedef void *WMBagIterator;
 
 
 typedef void WMNotificationObserverAction(void *observerData,
@@ -284,8 +269,6 @@ WMHandlerID WMAddTimerHandler(int milliseconds, WMCallback *callback,
 WMHandlerID WMAddPersistentTimerHandler(int milliseconds, WMCallback *callback,
                                         void *cdata);
 
-void WMDeleteTimerWithClientData(void *cdata);
-
 void WMDeleteTimerHandler(WMHandlerID handlerID);
 
 WMHandlerID WMAddIdleHandler(WMCallback *callback, void *cdata);
@@ -320,141 +303,6 @@ extern const WMHashTableCallbacks WMIntHashCallbacks;
 
 extern const WMHashTableCallbacks WMStringPointerHashCallbacks;
 /* keys are strings, but they are not copied */
-
-
-/* ---[ WINGs/array.zig ]------------------------------------------------- */
-
-/*
- * WMArray use an array to store the elements.
- * Item indexes may be only positive integer numbers.
- * The array cannot contain holes in it.
- *
- * Pros:
- * Fast [O(1)] access to elements
- * Fast [O(1)] push/pop
- *
- * Cons:
- * A little slower [O(n)] for insertion/deletion of elements that
- * 	aren't in the end
- */
-
-WMArray* WMCreateArray(int initialSize);
-
-WMArray* WMCreateArrayWithDestructor(int initialSize, WMFreeDataProc *destructor);
-
-WMArray* WMCreateArrayWithArray(WMArray *array);
-
-#define WMDuplicateArray(array) WMCreateArrayWithArray(array)
-
-void WMEmptyArray(WMArray *array);
-
-void WMFreeArray(WMArray *array);
-
-int WMGetArrayItemCount(WMArray *array);
-
-/* appends other to array. other remains unchanged */
-void WMAppendArray(WMArray *array, WMArray *other);
-
-/* add will place the element at the end of the array */
-void WMAddToArray(WMArray *array, void *item);
-
-/* insert will increment the index of elements after it by 1 */
-void WMInsertInArray(WMArray *array, int index, void *item);
-
-/* replace and set will return the old item WITHOUT calling the
- * destructor on it even if its available. Free the returned item yourself.
- */
-void* WMReplaceInArray(WMArray *array, int index, void *item);
-
-#define WMSetInArray(array, index, item) WMReplaceInArray(array, index, item)
-
-/* delete and remove will remove the elements and cause the elements
- * after them to decrement their indexes by 1. Also will call the
- * destructor on the deleted element if there's one available.
- */
-int WMDeleteFromArray(WMArray *array, int index);
-
-#define WMRemoveFromArray(array, item) WMRemoveFromArrayMatching(array, NULL, item)
-
-int WMRemoveFromArrayMatching(WMArray *array, WMMatchDataProc *match, void *cdata);
-
-void* WMGetFromArray(WMArray *array, int index);
-
-#define WMGetFirstInArray(array, item) WMFindInArray(array, NULL, item)
-
-/* pop will return the last element from the array, also removing it
- * from the array. The destructor is NOT called, even if available.
- * Free the returned element if needed by yourself
- */
-void* WMPopFromArray(WMArray *array);
-
-int WMFindInArray(WMArray *array, WMMatchDataProc *match, void *cdata);
-
-int WMCountInArray(WMArray *array, void *item);
-
-/* comparer must return:
- * < 0 if a < b
- * > 0 if a > b
- * = 0 if a = b
- */
-void WMSortArray(WMArray *array, WMCompareDataProc *comparer);
-
-void WMMapArray(WMArray *array, void (*function)(void*, void*), void *data);
-
-void* WMArrayFirst(WMArray *array, WMArrayIterator *iter);
-
-void* WMArrayLast(WMArray *array, WMArrayIterator *iter);
-
-/* The following 2 functions assume that the array doesn't change between calls */
-void* WMArrayNext(WMArray *array, WMArrayIterator *iter);
-
-void* WMArrayPrevious(WMArray *array, WMArrayIterator *iter);
-
-
-/* The following 2 macros assume that the array doesn't change in the for loop */
-#define WM_ITERATE_ARRAY(array, var, i) \
-    for (var = WMArrayFirst(array, &(i)); (i) != WANotFound; \
-    var = WMArrayNext(array, &(i)))
-
-#define WM_ETARETI_ARRAY(array, var, i) \
-    for (var = WMArrayLast(array, &(i)); (i) != WANotFound; \
-    var = WMArrayPrevious(array, &(i)))
-
-/* ---[ WINGs/bag.zig ]--------------------------------------------------- */
-
-/*
- * A list of pointers that is sorted by their indexes. An index may be any
- * number, and there may be holes.
- */
-
-WMBag* WMCreateBag(void);
-
-void WMFreeBag(WMBag *bag);
-
-void WMEmptyBag(WMBag *bag);
-
-/* NULL if there is nothing */
-void* WMGetFromBag(WMBag *bag, int index);
-
-/* Replaces what is there. NULL removes it */
-void WMSetInBag(WMBag *bag, int index, void *item);
-
-/* The following functions assume that no items are added or removed between
- * the calls. The iterator is NULL at the end */
-void* WMBagFirst(WMBag *bag, WMBagIterator *ptr);
-
-void* WMBagLast(WMBag *bag, WMBagIterator *ptr);
-
-void* WMBagNext(WMBag *bag, WMBagIterator *ptr);
-
-void* WMBagPrevious(WMBag *bag, WMBagIterator *ptr);
-
-void* WMBagIteratorAtIndex(WMBag *bag, int index, WMBagIterator *ptr);
-
-/* From the last one to the first */
-#define WM_ETARETI_BAG(bag, var, i) \
-    for (var = WMBagLast(bag, &(i)); (i) != NULL; \
-    var = WMBagPrevious(bag, &(i)))
 
 
 /* ---[ WINGs/data.zig ]-------------------------------------------------- */

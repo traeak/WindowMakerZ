@@ -72,15 +72,6 @@ pub fn deleteTimer(id: Id) void {
     if (find(id)) |i| _ = timers.orderedRemove(i);
 }
 
-/// Deletes only the first one with the data.
-pub fn deleteTimerWith(data: Pointer) void {
-    if (data == null) return;
-    for (timers.items, 0..) |timer, i| if (timer.data == data) {
-        _ = timers.orderedRemove(i);
-        return;
-    };
-}
-
 /// Calls the timers whose time has come. The functions may add and delete
 /// timers, and may also get here again, for example with a dialog.
 pub fn checkTimers() void {
@@ -239,8 +230,7 @@ test "timers" {
 
     // Without the time to run for a deleted one
     recorder.id = addRepeatingTimer(1, &recorder.deleteItself, &a);
-    _ = addTimer(1, &recorder.record, &b);
-    deleteTimerWith(&b);
+    deleteTimer(addTimer(1, &recorder.record, &b));
     runTimers(now() + 100);
     try recorder.expect("a");
     try testing.expectEqual(0, timers.items.len);
