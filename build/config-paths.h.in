@@ -3,11 +3,7 @@
 #define PIXMAPDIR "@prefix@/share/pixmaps"
 #define PKGDATADIR "@prefix@/share/WindowMaker"
 #define PKGCONFDIR "@prefix@/etc/WindowMaker"
-/* Pictures that WPrefs uses too */
+/* The pictures and other files of WPrefs */
 #define WINGS_IMAGES_PATH "@prefix@/share/WINGs/Images.png"
 
-#ifdef BUILDING_WPREFS
 #define RESOURCE_PATH "@prefix@/share/WPrefs"
-#else
-#define RESOURCE_PATH "@prefix@/share/WINGs"
-#endif

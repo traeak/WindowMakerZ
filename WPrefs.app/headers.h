@@ -1,6 +1,4 @@
 /* The headers of WPrefs, as the Zig code sees them. */
-/* For RESOURCE_PATH */
-#define BUILDING_WPREFS
 #include "config.h"
 #include "wconfig.h"
 #include <errno.h>

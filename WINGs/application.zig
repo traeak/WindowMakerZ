@@ -11,15 +11,14 @@ const gpa = common.gpa;
 const oom = common.oom;
 const span = std.mem.span;
 
-/// struct W_Application in WINGsP.h
-const Application = extern struct {
+const Application = struct {
     name: ?[*:0]u8 = null,
     argc: c_int = 0,
     argv: ?[*:null]?[*:0]u8 = null,
     resource_path: ?[*:0]u8 = null,
 };
 
-export var WMApplication: Application = .{};
+var WMApplication: Application = .{};
 
 export fn W_ApplicationInitialized() c_int {
     return @intFromBool(base.message.program != null);

@@ -18,7 +18,7 @@
 #ifdef USE_XINERAMA
 #include <X11/extensions/Xinerama.h>
 #endif
-#include <WINGs/WINGs.h>
+#include <WINGs/WUtil.h>
 #include <wraster.h>
 
 /* MB_CUR_MAX is a function call in some systems, and a variable in others */

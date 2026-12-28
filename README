@@ -117,7 +117,9 @@ Directories & Files in the Source Tree
 * src/wconfig.h has compile time options you can change to select some
   options/features and other stuff.
 
-* WINGs/ NEXTSTEP lookalike widget library
+* WINGs/ lists, settings and timers: what is left of the WINGs widget library
+
+* ui/ widgets of the dialogs and of WPrefs
 
 * wrlib/ image processing library
 

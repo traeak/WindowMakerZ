@@ -26,8 +26,7 @@ const Context = struct {
     sanitize_c: std.zig.SanitizeC,
     gen: LazyPath,
 
-    /// The directories in `first` are searched first: both src/ and WINGs/ have
-    /// a header named wconfig.h.
+    /// The directories in `first` are searched first.
     fn module(cx: Context, first: []const LazyPath) *Module {
         const m = cx.b.createModule(.{
             .target = cx.target,
@@ -52,7 +51,6 @@ fn utilityHeaders(b: *Build, cx: Context, path: []const u8) *Module {
     const headers = b.addTranslateC(.{ .root_source_file = b.path(path), .target = cx.target, .optimize = cx.optimize });
     for ([_]LazyPath{ cx.gen.path(b, "src"), cx.gen, cx.gen.path(b, "wraster"), b.path("WINGs") }) |dir| headers.addIncludePath(dir);
     headers.defineCMacro("_GNU_SOURCE", "1");
-    headers.linkSystemLibrary("pango", .{ .use_pkg_config = .force });
     return headers.createModule();
 }
 
@@ -145,7 +143,6 @@ pub fn build(b: *Build) void {
     _ = headers.addCopyFile(config_h, "config.h");
     _ = headers.addCopyFile(substitute(b, b.path("build/config-paths.h.in"), "config-paths.h", &prefix_key), "config-paths.h");
     _ = headers.addCopyFile(b.path("src/wconfig.h.in"), "src/wconfig.h");
-    _ = headers.addCopyFile(filterKeywords(b, config_h, &.{"USE_PANGO"}, b.path("WINGs/WINGs/WINGsP.h.in"), "WINGsP.h"), "WINGs/WINGsP.h");
     _ = headers.addCopyFile(b.path("wrlib/wraster.h"), "wraster/wraster.h");
 
     const cx: Context = .{
@@ -194,20 +191,8 @@ pub fn build(b: *Build) void {
     wutil_m.root_source_file = b.path("WINGs/wutil.zig");
     wutil_m.addImport("cast", cast_m);
     wutil_m.addImport("base", base_m);
-    wutil_m.addIncludePath(b.path("WINGs/WINGs"));
-    wutil_m.addIncludePath(cx.gen.path(b, "WINGs"));
-    pkg(wutil_m, &.{ "x11", "pango" }); // pango is for the headers only
+    pkg(wutil_m, &.{"x11"});
     const wutil = cx.library("WUtil", wutil_m);
-
-    const wings_m = cx.module(&.{});
-    wings_m.addIncludePath(b.path("WINGs/WINGs"));
-    wings_m.addIncludePath(cx.gen.path(b, "WINGs"));
-    wings_m.addIncludePath(b.path("src"));
-    sources(wings_m, b, "WINGs", &wings_sources, &.{});
-    pkg(wings_m, &.{ "x11", "xext", "xft", "fontconfig", "pangoxft" });
-    wings_m.linkLibrary(wutil);
-    wings_m.linkLibrary(wraster);
-    const wings = cx.library("WINGs", wings_m);
 
     const wmlib_m = cx.module(&.{});
     sources(wmlib_m, b, "wmlib", &wmlib_sources, &.{});
@@ -244,7 +229,7 @@ pub fn build(b: *Build) void {
     }
     wm_headers.defineCMacro("HAVE_CONFIG_H", "1");
     wm_headers.defineCMacro("_GNU_SOURCE", "1");
-    for ([_][]const u8{ "pango", "x11-xcb", "xrender", "fontconfig" }) |name| wm_headers.linkSystemLibrary(name, .{ .use_pkg_config = .force });
+    for ([_][]const u8{ "x11-xcb", "xrender", "fontconfig" }) |name| wm_headers.linkSystemLibrary(name, .{ .use_pkg_config = .force });
     const wm_c = wm_headers.createModule();
 
     const wmaker_m = cx.module(&.{ cx.gen.path(b, "src"), b.path("src") });
@@ -255,7 +240,7 @@ pub fn build(b: *Build) void {
     wmaker_m.addImport("ui", ui_m);
     wmaker_m.addImport("fontsettings", fontsettings_m);
     wmaker_m.addImport("fontnames", fontnames_m);
-    pkg(wmaker_m, &.{ "x11", "x11-xcb", "xcb", "xcb-res", "xext", "xrandr", "xinerama", "xrender", "xft", "fontconfig", "pango" });
+    pkg(wmaker_m, &.{ "x11", "x11-xcb", "xcb", "xcb-res", "xext", "xrandr", "xinerama", "xrender", "xft", "fontconfig" });
     wmaker_m.linkLibrary(wutil);
     wmaker_m.linkLibrary(wraster);
     const wmaker = b.addExecutable(.{ .name = "wmaker", .root_module = wmaker_m });
@@ -281,9 +266,6 @@ pub fn build(b: *Build) void {
         m.root_source_file = b.path(u.root);
         m.addImport("c", if (u.headers) |path| utilityHeaders(b, cx, path) else util_c);
         pkg(m, u.libs);
-        if (u.wings) {
-            m.linkLibrary(wings);
-        }
         if (u.wraster) m.linkLibrary(wraster);
         m.linkLibrary(wutil);
         b.installArtifact(b.addExecutable(.{ .name = u.name, .root_module = m }));
@@ -306,7 +288,7 @@ pub fn build(b: *Build) void {
         structs_m.addIncludePath(dir);
     }
     sources(structs_m, b, "test", &.{"structs.c"}, &.{});
-    pkg(structs_m, &.{ "x11", "pango" });
+    pkg(structs_m, &.{"x11"});
     const test_step = b.step("test", "Run the unit tests");
     test_step.dependOn(&wmaker.step);
     const freespace_m = b.createModule(.{ .root_source_file = b.path("src/freespace.zig"), .target = target, .optimize = optimize });
@@ -436,7 +418,6 @@ fn installData(b: *Build) void {
     }
     b.installFile("WPrefs.app/WPrefs.png", "share/WPrefs/WPrefs.png");
     b.installFile("WINGs/Resources/Images.png", "share/WINGs/Images.png");
-    b.installFile("WINGs/Resources/defaultIcon.png", "share/WINGs/defaultIcon.png");
 
     b.installDirectory(.{
         .source_dir = b.path("WPrefs.app/images"),
@@ -494,7 +475,6 @@ fn installData(b: *Build) void {
 const Utility = struct {
     name: []const u8,
     libs: []const []const u8 = &.{"x11"},
-    wings: bool = false,
     wraster: bool = false,
     root: []const u8,
     /// For the module c, if util.h does not have everything
@@ -511,11 +491,11 @@ const utilities = [_]Utility{
     .{ .name = "convertfonts", .root = "util/convertfonts.zig" },
     .{ .name = "seticons", .root = "util/seticons.zig" },
     .{ .name = "geticonset", .root = "util/geticonset.zig" },
-    .{ .name = "wmsetbg", .libs = &.{ "x11", "xinerama", "pango" }, .wraster = true, .root = "util/wmsetbg.zig" },
-    .{ .name = "wmagnify", .libs = &.{ "x11", "pango" }, .root = "util/wmagnify.zig" },
+    .{ .name = "wmsetbg", .libs = &.{ "x11", "xinerama" }, .wraster = true, .root = "util/wmsetbg.zig" },
+    .{ .name = "wmagnify", .root = "util/wmagnify.zig" },
     .{ .name = "wmgenmenu", .root = "util/wmgenmenu.zig" },
     .{ .name = "wmmenugen", .root = "util/wmmenugen.zig" },
-    .{ .name = "wmiv", .libs = &.{ "x11", "xrandr", "pango", "libarchive" }, .wraster = true, .root = "util/wmiv.zig", .headers = "util/wmiv/headers.h" },
+    .{ .name = "wmiv", .libs = &.{ "x11", "xrandr", "libarchive" }, .wraster = true, .root = "util/wmiv.zig", .headers = "util/wmiv/headers.h" },
 };
 
 /// convertfonts has no man page.
@@ -528,45 +508,6 @@ const utility_names = blk: {
         n += 1;
     }
     break :blk names;
-};
-
-const wings_sources = [_][]const u8{
-    "configuration.c",
-    "dragcommon.c",
-    "dragdestination.c",
-    "dragsource.c",
-    "selection.c",
-    "wappresource.c",
-    "wballoon.c",
-    "wbox.c",
-    "wbrowser.c",
-    "wbutton.c",
-    "wcolor.c",
-    "wevent.c",
-    "wfilepanel.c",
-    "wframe.c",
-    "wfont.c",
-    "wfontpanel.c",
-    "widgets.c",
-    "winputmethod.c",
-    "wlabel.c",
-    "wlist.c",
-    "wmenuitem.c",
-    "wmisc.c",
-    "wpanel.c",
-    "wpixmap.c",
-    "wpopupbutton.c",
-    "wprogressindicator.c",
-    "wruler.c",
-    "wscroller.c",
-    "wscrollview.c",
-    "wslider.c",
-    "wsplitview.c",
-    "wtabview.c",
-    "wtext.c",
-    "wtextfield.c",
-    "wview.c",
-    "wwindow.c",
 };
 
 const wmlib_sources = [_][]const u8{

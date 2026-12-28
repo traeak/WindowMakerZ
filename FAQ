@@ -109,7 +109,6 @@ Summary of Contents:
      6.1 How do I get a normal X application to produce an appicon?
      6.2 How do I get my tcl/tk application to produce an appicon?
      6.3 What is WINGs?
-     6.4 Where can I get more information about WINGs?
 
 7 - Miscellaneous Questions
      7.1 Is there a pager for Window Maker?
@@ -1339,25 +1338,9 @@ be added for each 'toplevel .child' call.
 ----------------------------------
 WINGs Is Not GNUstep. ;)
 
-It is the Widget Library written for the widgets in Window Maker.
-
-It is currently under heavy development but several people have started
-writing applications in it. Its goal is to emulate the NeXT(tm)-style widgets.
-
-http://www.ozemail.com.au/~crn/wm/wings.html is the closest thing to an
-information center about WINGs by <crn@ozemail.com.au>.
-
-
-6.4 Where can I get more information about WINGs?
-----------------------------------
-Nic Berstein <nic@postilion.org> has created a WINGs Development list.
-
-The purpose of this list is to provide a forum for support, ideas,
-suggestions, bug reports etc. for the WINGs widget set library.
-
-To subscribe to this list, send a message with the word ``subscribe'' in the
-_BODY_ of the message to: <wings-request@postilion.org>.
-
+It was the widget library for the dialogs of Window Maker and for WPrefs. They
+have widgets of their own now, and the library is not part of Window Maker
+anymore.
 
 
 -=-=-=-=-=-=-=-=-=-=-=-=-

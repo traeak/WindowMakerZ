@@ -19,7 +19,6 @@
 #define USE_DOCK_XDND 1
 #define USE_JPEG 1
 #define USE_MWM_HINTS 1
-#define USE_PANGO 1
 #define USE_PNG 1
 #define USE_RANDR 1
 #define USE_XINERAMA 1
