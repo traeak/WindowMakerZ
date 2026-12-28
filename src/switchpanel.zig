@@ -113,9 +113,9 @@ export fn wInitSwitchPanel(screen: *c.WScreen, current: *c.WWindow, class_only: 
 
 /// Sizes are for a system font of 15 pixels.
 fn scaled(screen: *c.WScreen, value: f64) i32 {
-    var w: c_int = undefined;
-    var h: c_int = undefined;
-    c.WMGetScaleBaseFromSystemFont(screen.wmscreen, &w, &h);
+    const name = c.WMDefaultSystemFont(screen.wmscreen);
+    defer c.WMReleaseFont(name);
+    const h = fonts.get(name).height;
     return @intFromFloat(value / 15.0 * @as(f64, @floatFromInt(h)) + 0.5);
 }
 

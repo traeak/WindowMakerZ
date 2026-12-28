@@ -51,7 +51,7 @@ fn placeFor(menu: *const c.WMenu, window: *const c.WWindow) c_int {
 }
 
 fn iconFor(screen: *c.WScreen, window: *c.WWindow) ?*c.WPixmap {
-    const size = @max(cast(c_int, c.WMFontHeight(screen.menu_entry_font)) + 2, 12);
+    const size = @max(fonts.get(screen.menu_entry_font).height + 2, 12);
     const image = c.wIconValidateIconSize(findImage(screen, window, size) orelse return null, size) orelse return null;
     const pixmap = gpa.create(c.WPixmap) catch common.oom();
     pixmap.* = std.mem.zeroInit(c.WPixmap, .{ .picture = image, .width = image.*.width, .height = image.*.height });

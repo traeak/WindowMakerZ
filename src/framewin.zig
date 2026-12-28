@@ -1,6 +1,7 @@
 //! The frame of a window or a menu: a title bar with buttons, a resize bar and a
 //! border. What they look like is in framepaint.zig.
 
+const fonts = @import("fonts.zig");
 const std = @import("std");
 const common = @import("common.zig");
 const c = common.c;
@@ -271,7 +272,7 @@ pub fn newTitleHeight(screen: *const c.WScreen) c_int {
 }
 
 fn heightFor(title_font: ?*c.WMFont, clearance: c_int, least: c_int, most: c_int) c_int {
-    const height = cast(c_int, c.WMFontHeight(title_font)) + (clearance + c.TITLEBAR_EXTEND_SPACE) * 2;
+    const height = fonts.get(title_font).height + (clearance + c.TITLEBAR_EXTEND_SPACE) * 2;
     return @max(0, @min(height, most), least);
 }
 
@@ -401,7 +402,7 @@ export fn wFrameWindowChangeTitle(frame: *Frame, title: ?[*:0]const u8) c_int {
 /// The balloon shows titles that do not fit.
 fn checkTitleSize(frame: *Frame) void {
     frame.flags.incomplete_title = frame.title != null and
-        (frame.titlebar == null or c.WMWidthOfString(frame.font.*, frame.title, cast(c_int, std.mem.len(frame.title))) > titleSpace(frame));
+        (frame.titlebar == null or fonts.get(frame.font.*).width(std.mem.span(@as([*:0]const u8, frame.title))) > titleSpace(frame));
 }
 
 fn titleSpace(frame: *Frame) c_int {
