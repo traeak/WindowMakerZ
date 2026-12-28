@@ -66,7 +66,6 @@ void W_ReadConfigurations(void)
 		buttonName = WMGetUDStringForKey(defaults, "MouseWheelUp");
 		if (buttonName) {
 			button = getButtonWithName(buttonName, Button4);
-			wfree(buttonName);
 		} else {
 			button = Button4;
 		}
@@ -75,7 +74,6 @@ void W_ReadConfigurations(void)
 		buttonName = WMGetUDStringForKey(defaults, "MouseWheelDown");
 		if (buttonName) {
 			button = getButtonWithName(buttonName, Button5);
-			wfree(buttonName);
 		} else {
 			button = Button5;
 		}
