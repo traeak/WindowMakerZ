@@ -14,7 +14,7 @@ const Font = render.Font;
 const Image = render.Image;
 
 /// Next to an object at that place.
-export fn wBalloonShowText(screen: *c.WScreen, window: c.Window, x: c_int, y: c_int, w: c_int, h: c_int, string: [*c]const u8) void {
+pub fn wBalloonShowText(screen: *c.WScreen, window: c.Window, x: c_int, y: c_int, w: c_int, h: c_int, string: [*c]const u8) void {
     const object: render.Rect = .{ .x = x, .y = y, .w = w, .h = h };
     if (@hasDecl(c, "SHAPED_BALLOON"))
         showBubble(screen, window, object, fonts.get(screen.info_text_font), paint.textOf(string))
@@ -49,7 +49,7 @@ fn showBox(screen: *c.WScreen, window: c.Window, object: render.Rect, string: []
 }
 
 /// What a miniaturized window contained, and its title above that if there is one.
-export fn wBalloonShowPreview(screen: *c.WScreen, window: c.Window, object_x: c_int, object_y: c_int, title: [*c]const u8, preview: *const c.RImage) void {
+pub fn wBalloonShowPreview(screen: *c.WScreen, window: c.Window, object_x: c_int, object_y: c_int, title: [*c]const u8, preview: *const c.RImage) void {
     const border = c.MINIPREVIEW_BORDER;
     const font = fonts.get(screen.info_text_font);
     const w: i32 = c.wPreferences.minipreview_size;

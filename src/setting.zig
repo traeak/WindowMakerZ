@@ -4,6 +4,8 @@ const fonts = @import("fonts.zig");
 const std = @import("std");
 const common = @import("common.zig");
 const textures = @import("settingtextures.zig");
+const colors = @import("x11/colors.zig");
+const cursors = @import("x11/cursors.zig");
 const tr = common.tr;
 const c = common.c;
 const gpa = common.gpa;
@@ -346,12 +348,12 @@ pub fn color(context: Context, value: *Plist) ?c.RColor {
 
 fn colorNamed(context: Context, name: [*:0]const u8) ?c.RColor {
     var result: c.RColor = undefined;
-    if (c.wParseColor(name, &result) == 0) {
+    if (colors.wParseColor(name, &result) == 0) {
         common.warning(@src(), tr("could not parse color \"%s\""), .{name});
         common.warning(@src(), tr("could not get color for key \"%s\""), .{context.setting.key.ptr});
         return null;
     }
-    return c.wShownColor(context.screen.?, result);
+    return colors.wShownColor(context.screen.?, result);
 }
 
 pub fn modifier(context: Context, value: *Plist) ?c_int {
@@ -372,7 +374,7 @@ pub fn anything(_: Context, value: *Plist) ?*Plist {
 }
 
 pub const cursor = orDefault(struct {
-    fn attempt(context: Context, value: *Plist) ?c.WCursor {
+    fn attempt(context: Context, value: *Plist) ?c.Cursor {
         const items = value.items() orelse {
             context.wrongFormat("cursor specification");
             return null;
@@ -385,7 +387,7 @@ pub const cursor = orDefault(struct {
 }.attempt);
 
 /// (none), (builtin, <name>) or (bitmap, <file>, <file of the mask>)
-fn cursorOf(items: []const *Plist) ?c.WCursor {
+fn cursorOf(items: []const *Plist) ?c.Cursor {
     const Kind = enum { none, builtin, bitmap };
     if (items.len == 0) return null;
     const word = items[0].text() orelse return null;
@@ -402,10 +404,10 @@ fn cursorOf(items: []const *Plist) ?c.WCursor {
         common.warning(@src(), tr("bad number of arguments in cursor specification"), .{});
         return null;
     }
-    var result: c.WCursor = c.None;
+    var result: c.Cursor = c.None;
     if (kind == .builtin) {
         const name = items[1].text() orelse return null;
-        if (c.wFindCursor(name, &result) != 0) return result;
+        if (cursors.wFindCursor(name, &result) != 0) return result;
         common.warning(@src(), tr("unknown builtin cursor name \"%s\""), .{name.ptr});
         return null;
     }
@@ -413,7 +415,7 @@ fn cursorOf(items: []const *Plist) ?c.WCursor {
     defer common.free(image);
     const mask = cursorFile(items[2]) orelse return null;
     defer common.free(mask);
-    return if (c.wReadCursor(image, mask, &result) != 0) result else null;
+    return if (cursors.wReadCursor(image, mask, &result) != 0) result else null;
 }
 
 fn cursorFile(value: *const Plist) ?[*:0]u8 {

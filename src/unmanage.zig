@@ -8,6 +8,8 @@ const gpa = common.gpa;
 const hasAttribute = common.hasAttribute;
 const leaders = @import("leaders.zig");
 const appmenu = @import("appmenu.zig");
+const inspector = @import("inspector.zig");
+const winmenu = @import("winmenu.zig");
 
 const Window = c.WWindow;
 
@@ -16,8 +18,8 @@ const Window = c.WWindow;
 export fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) void {
     const screen: *c.WScreen = window.screen_ptr;
     const frame: *c.WFrameWindow = window.frame;
-    if (window.flags.inspector_open) c.wCloseInspectorForWindow(window);
-    if (window.flags.menu_open_for_me) c.CloseWindowMenu(screen);
+    if (window.flags.inspector_open) inspector.wCloseInspectorForWindow(window);
+    if (window.flags.menu_open_for_me) winmenu.CloseWindowMenu(screen);
     if (screen.bfs_focused_window == window) screen.bfs_focused_window = null;
 
     // Of a leader we still want to know when it is destroyed

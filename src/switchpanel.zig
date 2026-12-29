@@ -21,7 +21,7 @@ const Entry = struct {
     dim: bool = false,
 };
 
-const Panel = struct {
+pub const Panel = struct {
     screen: *c.WScreen,
     entries: []Entry,
     /// -1 if the window that has the focus is not among them.
@@ -60,7 +60,7 @@ const Look = struct {
     label_h: i32,
 };
 
-export fn wInitSwitchPanel(screen: *c.WScreen, current: *c.WWindow, class_only: c.Bool) ?*Panel {
+pub fn wInitSwitchPanel(screen: *c.WScreen, current: *c.WWindow, class_only: c.Bool) ?*Panel {
     const visible = c.wPreferences.swtileImage != null;
     const entries = listWindows(screen, visible, class_only != 0);
     if (entries.len == 0) return null;
@@ -117,7 +117,7 @@ fn scaled(value: f64) i32 {
     return @intFromFloat(value / 15.0 * @as(f64, @floatFromInt(h)) + 0.5);
 }
 
-export fn wSwitchPanelDestroy(panel: *Panel) void {
+pub fn wSwitchPanelDestroy(panel: *Panel) void {
     if (panel.window != c.None) {
         // The pointer enters what is below. That must not change the focus.
         present.ignoreFocusEvents(panel.screen, true);
@@ -133,11 +133,11 @@ export fn wSwitchPanelDestroy(panel: *Panel) void {
     gpa.destroy(panel);
 }
 
-export fn wSwitchPanelGetWindow(panel: *const Panel) c.Window {
+pub fn wSwitchPanelGetWindow(panel: *const Panel) c.Window {
     return panel.window;
 }
 
-export fn wSwitchPanelSelectNext(panel: *Panel, back: c_int, ignore_minimized: c_int, class_only: c.Bool) ?*c.WWindow {
+pub fn wSwitchPanelSelectNext(panel: *Panel, back: c_int, ignore_minimized: c_int, class_only: c.Bool) ?*c.WWindow {
     const start = panel.current;
     const before: ?*c.WWindow = if (start >= 0) panel.at(start).window else null;
     const count = panel.count();
@@ -157,7 +157,7 @@ export fn wSwitchPanelSelectNext(panel: *Panel, back: c_int, ignore_minimized: c
     return select(panel);
 }
 
-export fn wSwitchPanelSelectFirst(panel: *Panel, back: c_int) *c.WWindow {
+pub fn wSwitchPanelSelectFirst(panel: *Panel, back: c_int) *c.WWindow {
     panel.current = if (back != 0) panel.count() - 1 else 0;
     for (panel.entries) |*entry| entry.dim = false;
     return select(panel);
@@ -165,7 +165,7 @@ export fn wSwitchPanelSelectFirst(panel: *Panel, back: c_int) *c.WWindow {
 
 /// The window whose icon the pointer has moved to, if that is a new one, or
 /// whose icon was clicked.
-export fn wSwitchPanelHandleEvent(panel: *Panel, event: *const c.WEvent) ?*c.WWindow {
+pub fn wSwitchPanelHandleEvent(panel: *Panel, event: *const c.WEvent) ?*c.WWindow {
     if (panel.window == c.None or event.window != panel.window) return null;
     const clicked = event.type == c.ButtonRelease and event.button == c.Button1;
     const x, const y = if (clicked)

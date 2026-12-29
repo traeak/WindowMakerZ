@@ -2,7 +2,9 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const cursors = @import("x11/cursors.zig");
 const setting = @import("setting.zig");
+const winmenu = @import("winmenu.zig");
 const cast = common.cast;
 const tr = common.tr;
 const c = common.c;
@@ -219,8 +221,8 @@ fn replaceImage(place: *[*c]c.RImage, image: [*c]c.RImage) void {
 
 pub fn Cursor(comptime which: c.w_cursor) type {
     return struct {
-        pub fn use(screen: *Screen, cursor: c.WCursor) Refresh {
-            c.wUseCursor(screen, which, cursor);
+        pub fn use(screen: *Screen, cursor: c.Cursor) Refresh {
+            cursors.wUseCursor(screen, which, cursor);
             return .{};
         }
     };
@@ -386,7 +388,7 @@ pub fn Texts(
                 common.warning(@src(), tr(wrong_count), .{key.ptr});
                 return .{};
             }
-            c.DestroyWindowMenu(screen);
+            winmenu.DestroyWindowMenu(screen);
             for (places, items, 0..) |*place, item, i| {
                 if (place.* != null) common.free(place.*);
                 place.* = null;

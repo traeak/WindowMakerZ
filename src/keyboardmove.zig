@@ -5,6 +5,7 @@ const common = @import("common.zig");
 const windowlist = @import("windowlist.zig");
 const c = common.c;
 const drag = @import("dragdisplay.zig");
+const geometryview = @import("geometryview.zig");
 const Rect = @import("freespace.zig").Rect;
 const selectwindows = @import("selectwindows.zig");
 const settings = &c.wPreferences;
@@ -38,7 +39,7 @@ pub fn run(window: *c.WWindow) void {
 
     change.toggle();
     if (change.resizes) change.showSize();
-    c.WUnmapGeometryView(screen.gview);
+    geometryview.WUnmapGeometryView(geometryview.of(screen));
     c.wUngrabKeyboard();
     c.wUngrabPointer();
     c.wUngrabServer();
@@ -136,7 +137,7 @@ const Change = struct {
             else => c.wHandleEvent(&event),
         }
         if (state == .gone) {
-            c.WUnmapGeometryView(screen.gview);
+            geometryview.WUnmapGeometryView(geometryview.of(screen));
             c.wUngrabKeyboard();
             c.wUngrabPointer();
             return .gone;
@@ -147,10 +148,10 @@ const Change = struct {
         if (window.flags.shaded and change.isAlone()) {
             drag.centerDisplay(screen, rect.x + @divTrunc(change.w, 2), rect.y + @divTrunc(change.h, 2));
         } else if (change.resizes) {
-            c.WUnmapGeometryView(screen.gview);
+            geometryview.WUnmapGeometryView(geometryview.of(screen));
             drag.startSize(window, rect);
         } else if (change.isAlone()) {
-            c.WUnmapGeometryView(screen.gview);
+            geometryview.WUnmapGeometryView(geometryview.of(screen));
             drag.startPosition(window, rect);
         }
         change.toggle();

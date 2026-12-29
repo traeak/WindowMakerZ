@@ -5,6 +5,7 @@ const c = common.c;
 const drag = @import("dragdisplay.zig");
 const framewin = @import("framewin.zig");
 const freespace = @import("freespace.zig");
+const geometryview = @import("geometryview.zig");
 const Point = freespace.Point;
 const Rect = freespace.Rect;
 
@@ -56,6 +57,6 @@ pub fn ask(window: *c.WWindow, client: freespace.Size) Point {
     c.wWaitForServer();
     c.wUngrabPointer();
     c.wUngrabKeyboard();
-    c.WUnmapGeometryView(screen.gview);
+    geometryview.WUnmapGeometryView(geometryview.of(screen));
     return .{ .x = rect.x, .y = rect.y };
 }

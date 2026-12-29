@@ -5,6 +5,7 @@ const common = @import("common.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 const programsettings = @import("programsettings.zig");
+const winmenu = @import("winmenu.zig");
 const settings = &c.wPreferences;
 
 const Window = c.WWindow;
@@ -17,7 +18,7 @@ fn windowOf(data: ?*anyopaque) *Window {
 /// Without the state of keys like NumLock. The menu of the window disappears.
 fn begin(window: *Window, event: *c.WEvent) void {
     event.state &= c.w_global.shortcut.modifiers_mask;
-    c.CloseWindowMenu(window.screen_ptr);
+    winmenu.CloseWindowMenu(window.screen_ptr);
 }
 
 fn focusIfClicked(window: *Window, event: *const c.WEvent) void {
@@ -68,7 +69,7 @@ pub fn titlePressed(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callco
         c.Button3 => {
             if (event.state != 0 or window.flags.internal_window or c.w_global.program.state == c.WSTATE_MODAL) return;
             if (!grab(event, frame.titlebar, c.False)) return;
-            c.OpenWindowMenu(window, event.x_root, window.frame_y + frame.top_width, c.False);
+            winmenu.OpenWindowMenu(window, event.x_root, window.frame_y + frame.top_width, c.False);
             // The user can keep the button and choose with it
             const menu = &window.screen_ptr.*.window_menu.*.menu.*.descriptor;
             event.send_event = c.True;
@@ -230,7 +231,7 @@ pub fn closeClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callco
 
 pub fn closeDoubleClicked(_: [*c]Core, data: ?*anyopaque, event: [*c]c.WEvent) callconv(.c) void {
     const window = windowOf(data);
-    c.CloseWindowMenu(window.screen_ptr);
+    winmenu.CloseWindowMenu(window.screen_ptr);
     if (!isMouseButton(event)) return;
     if (window.protocols.DELETE_WINDOW) askToClose(window) else c.wClientKill(window);
 }

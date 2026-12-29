@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const present = @import("x11/present.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -29,8 +30,8 @@ export fn wPixmapCreateFromXBMData(data: [*]const u8, width: c_int, height: c_in
 export fn wPixmapCreateFromClient(screen: *c.WScreen, image: c.Pixmap, mask: c.Pixmap) ?*Pixmap {
     if (image == c.None) return null;
     // A bitmap only says where there is something
-    const shape = if (mask == c.None and c.wIsBitmap(image) != 0) image else mask;
-    const pixmap = create(c.wGrabAll(screen, image, shape) orelse return null);
+    const shape = if (mask == c.None and present.wIsBitmap(image) != 0) image else mask;
+    const pixmap = create(present.wGrabAll(screen, image, shape) orelse return null);
     pixmap.client_image = image;
     pixmap.client_mask = mask;
     return pixmap;

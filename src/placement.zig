@@ -15,13 +15,8 @@ const Rect = freespace.Rect;
 const Size = freespace.Size;
 
 /// What two sections of a line have in common.
-export fn calcIntersectionLength(p1: c_int, l1: c_int, p2: c_int, l2: c_int) c_int {
+pub fn calcIntersectionLength(p1: c_int, l1: c_int, p2: c_int, l2: c_int) c_int {
     return @intCast(freespace.commonLength(p1, l1, p2, l2));
-}
-
-export fn calcIntersectionArea(x1: c_int, y1: c_int, w1: c_int, h1: c_int, x2: c_int, y2: c_int, w2: c_int, h2: c_int) c_int {
-    const area = freespace.commonArea(.{ .x = x1, .y = y1, .w = w1, .h = h1 }, .{ .x = x2, .y = y2, .w = w2, .h = h2 });
-    return @truncate(area);
 }
 
 fn areaOf(screen: *c.WScreen, head: c_int, without_icons: bool) Area {
@@ -74,7 +69,7 @@ fn usesSlot(icon: i64, place: i64, size: i64) bool {
     return @divTrunc(icon, size) == slot or @divTrunc(icon + @divTrunc(size, 2), size) == slot;
 }
 
-export fn PlaceIcon(screen: *c.WScreen, x: *c_int, y: *c_int, head: c_int) void {
+pub fn PlaceIcon(screen: *c.WScreen, x: *c_int, y: *c_int, head: c_int) void {
     const size: i64 = c.wPreferences.icon_size;
     var area = areaOf(screen, head, false);
     // Not under the dock
@@ -218,7 +213,7 @@ fn clip(place: i64, size: i64, start: i64, end: i64) c_int {
     return cast(c_int, @max(start, @min(place, end - size)));
 }
 
-export fn PlaceWindow(window: *c.WWindow, x: *c_int, y: *c_int, width: c_uint, height: c_uint) void {
+pub fn PlaceWindow(window: *c.WWindow, x: *c_int, y: *c_int, width: c_uint, height: c_uint) void {
     const screen: *c.WScreen = window.screen_ptr;
     const area = areaOf(screen, c.wGetHeadForPointerLocation(screen), true);
     const place = choose(window, area, .{ .w = width, .h = height }) catch common.oom();

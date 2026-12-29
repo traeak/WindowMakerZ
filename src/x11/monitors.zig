@@ -11,14 +11,8 @@ const gpa = common.gpa;
 
 const has_randr = @hasDecl(c, "USE_RANDR");
 
-comptime {
-    if (has_randr) {
-        @export(&watch, .{ .name = "wWatchMonitors" });
-        @export(&forget, .{ .name = "wForgetMonitors" });
-        @export(&update, .{ .name = "wUpdateMonitors" });
-        @export(&list, .{ .name = "wListMonitors" });
-    }
-}
+/// More are not looked at.
+pub const max_monitors = 32;
 
 /// What the Xinerama extension says, for servers without a RandR that we can use. NULL
 /// if it is not in use. Free it with free().
@@ -63,7 +57,7 @@ const Output = struct {
 
 /// Belongs to a screen, as its `randr_state`.
 const Outputs = struct {
-    storage: [c.MAX_MONITORS]Output = undefined,
+    storage: [max_monitors]Output = undefined,
     count: usize = 0,
 
     fn of(screen: *const c.WScreen) *Outputs {
@@ -257,7 +251,7 @@ fn resize(screen: *const c.WScreen, w: c_int, h: c_int) void {
 
 /// From now on wMonitorsChanged() is called when something changes. Returns False if
 /// the server cannot do that.
-fn watch(screen: *c.WScreen) callconv(.c) c.Bool {
+pub fn watch(screen: *c.WScreen) c.Bool {
     if (c.w_global.xext.randr.supported == 0) return c.False;
     const outputs = gpa.create(Outputs) catch common.oom();
     outputs.* = .{};
@@ -268,14 +262,14 @@ fn watch(screen: *c.WScreen) callconv(.c) c.Bool {
     return c.True;
 }
 
-fn forget(screen: *c.WScreen) callconv(.c) void {
+pub fn forget(screen: *c.WScreen) void {
     if (screen.randr_state == null) return;
     gpa.destroy(Outputs.of(screen));
     screen.randr_state = null;
 }
 
 /// Asks the server again. Returns False if nothing should be done about it yet.
-fn update(screen: *c.WScreen) callconv(.c) c.Bool {
+pub fn update(screen: *c.WScreen) c.Bool {
     const outputs = Outputs.of(screen);
     const resources: *c.XRRScreenResources = c.XRRGetScreenResourcesCurrent(c.dpy, screen.root_win) orelse {
         common.warning(@src(), "wRandR_Update: XRRGetScreenResourcesCurrent failed", .{});
@@ -294,8 +288,8 @@ fn update(screen: *c.WScreen) callconv(.c) c.Bool {
 
 /// Those that show something, but only one of those that show the same. Returns how
 /// many there are; `primary` is the number of the one that the user prefers.
-fn list(screen: *const c.WScreen, places: [*]c.WMRect, primary: *c_int) callconv(.c) c_int {
-    var ids: [c.MAX_MONITORS]c.RROutput = undefined;
+pub fn list(screen: *const c.WScreen, places: [*]c.WMRect, primary: *c_int) c_int {
+    var ids: [max_monitors]c.RROutput = undefined;
     var count: usize = 0;
     for (Outputs.of(screen).all()) |*output| {
         if (!output.isActive()) continue;

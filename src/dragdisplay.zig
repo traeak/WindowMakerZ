@@ -7,6 +7,8 @@ const c = common.c;
 const heads = @import("heads.zig");
 const framewin = @import("framewin.zig");
 const freespace = @import("freespace.zig");
+const geometryview = @import("geometryview.zig");
+const outline = @import("x11/outline.zig");
 const Point = freespace.Point;
 const Rect = freespace.Rect;
 
@@ -76,7 +78,7 @@ pub fn toggleOutline(window: *const c.WWindow, rect: Rect) void {
     const screen: *const c.WScreen = window.screen_ptr;
     const border = borderOf(window);
     const w = rect.w + 2 * border;
-    c.wToggleRectangle(screen, int(rect.x), int(rect.y), int(w - 1), int(rect.h + 2 * border - 1));
+    outline.wToggleRectangle(screen, int(rect.x), int(rect.y), int(w - 1), int(rect.h + 2 * border - 1));
     if (window.flags.shaded) return;
 
     // There may be no frame yet
@@ -87,7 +89,7 @@ pub fn toggleOutline(window: *const c.WWindow, rect: Rect) void {
 }
 
 fn toggleLine(screen: *const c.WScreen, x: i64, w: i64, y: i64) void {
-    c.wToggleLine(screen, int(x), int(y), int(x + w), int(y));
+    outline.wToggleLine(screen, int(x), int(y), int(x + w), int(y));
 }
 
 /// Those of all windows that moveWindows() would move.
@@ -108,7 +110,7 @@ pub fn toggleOutlines(window: *const c.WWindow, dx: i64, dy: i64) void {
 pub fn centerDisplay(screen: *c.WScreen, x: i64, y: i64) void {
     var w: c_uint = undefined;
     var h: c_uint = undefined;
-    c.WGetGeometryViewSize(screen.gview, &w, &h);
+    geometryview.WGetGeometryViewSize(geometryview.of(screen), &w, &h);
     const place: Point = .{ .x = x - w / 2, .y = y - h / 2 };
 
     var area: Rect = .{ .x = 0, .y = 0, .w = screen.scr_width, .h = screen.scr_height };
@@ -120,7 +122,7 @@ pub fn centerDisplay(screen: *c.WScreen, x: i64, y: i64) void {
         }, &flags);
         if (flags & (c.XFLAG_DEAD | c.XFLAG_PARTIAL) != 0) area = heads.rectOf(c.wGetRectForHead(screen, head));
     }
-    c.WMoveGeometryView(screen.gview, int(inside(place.x, w, area.x, area.x + area.w)), int(inside(place.y, h, area.y, area.y + area.h)));
+    geometryview.WMoveGeometryView(geometryview.of(screen), int(inside(place.x, w, area.x, area.x + area.w)), int(inside(place.y, h, area.y, area.y + area.h)));
 }
 
 fn inside(place: i64, size: i64, start: i64, end: i64) i64 {
@@ -158,12 +160,12 @@ pub fn startPosition(window: *c.WWindow, rect: Rect) void {
     const kind = c.wPreferences.move_display;
     if (kind == c.WDIS_NEW or kind == c.WDIS_NONE) return;
     placeDisplay(window, kind, rect);
-    c.WMapGeometryView(screen.gview);
-    c.WSetGeometryViewShownPosition(screen.gview, int(rect.x), int(rect.y));
+    geometryview.WMapGeometryView(geometryview.of(screen));
+    geometryview.WSetGeometryViewShownPosition(geometryview.of(screen), int(rect.x), int(rect.y));
 }
 
 pub fn showPosition(window: *const c.WWindow, x: i64, y: i64) void {
-    if (c.wPreferences.move_display != c.WDIS_NEW) c.WSetGeometryViewShownPosition(window.screen_ptr.*.gview, int(x), int(y));
+    if (c.wPreferences.move_display != c.WDIS_NEW) geometryview.WSetGeometryViewShownPosition(geometryview.of(window.screen_ptr), int(x), int(y));
 }
 
 /// The next kind. There is no position on the outline.
@@ -172,16 +174,16 @@ pub fn cyclePosition(window: *c.WWindow, rect: Rect) void {
     const kind = &c.wPreferences.move_display;
     kind.* = next(kind.*);
     if (kind.* == c.WDIS_NEW) kind.* = next(kind.*);
-    if (kind.* == c.WDIS_NONE) return c.WUnmapGeometryView(screen.gview);
+    if (kind.* == c.WDIS_NONE) return geometryview.WUnmapGeometryView(geometryview.of(screen));
     placeDisplay(window, kind.*, rect);
-    c.WMapGeometryView(screen.gview);
+    geometryview.WMapGeometryView(geometryview.of(screen));
 }
 
 pub fn startSize(window: *c.WWindow, rect: Rect) void {
     const kind = c.wPreferences.size_display;
     if (kind == c.WDIS_NEW or kind == c.WDIS_NONE) return;
     placeDisplay(window, kind, rect);
-    c.WMapGeometryView(window.screen_ptr.*.gview);
+    geometryview.WMapGeometryView(geometryview.of(window.screen_ptr));
     showSize(window, rect, false);
 }
 
@@ -194,13 +196,13 @@ pub fn showSize(window: *const c.WWindow, rect: Rect, at_right: bool) void {
     const columns = int(@divTrunc(rect.w - hints.base_width, hints.width_inc));
     const rows = int(@divTrunc(height - hints.base_height, hints.height_inc));
     if (c.wPreferences.size_display != c.WDIS_NEW) {
-        return c.WSetGeometryViewShownSize(screen.gview, @bitCast(columns), @bitCast(rows));
+        return geometryview.WSetGeometryViewShownSize(geometryview.of(screen), @bitCast(columns), @bitCast(rows));
     }
     const border = borderOf(window);
     const left = rect.x + border - 1;
     const top = rect.y + border;
     const inner = top + frame.top_width;
-    c.wToggleMeasures(
+    outline.wToggleMeasures(
         screen,
         int(left),
         int(left + rect.w),
@@ -218,9 +220,9 @@ pub fn cycleSize(window: *c.WWindow, rect: Rect, at_right: bool) void {
     const screen: *c.WScreen = window.screen_ptr;
     const kind = &c.wPreferences.size_display;
     kind.* = next(kind.*);
-    if (kind.* == c.WDIS_NEW or kind.* == c.WDIS_NONE) return c.WUnmapGeometryView(screen.gview);
+    if (kind.* == c.WDIS_NEW or kind.* == c.WDIS_NONE) return geometryview.WUnmapGeometryView(geometryview.of(screen));
     placeDisplay(window, kind.*, rect);
-    c.WMapGeometryView(screen.gview);
+    geometryview.WMapGeometryView(geometryview.of(screen));
     showSize(window, rect, at_right);
 }
 

@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const outline = @import("x11/outline.zig");
 const c = common.c;
 const cast = common.cast;
 
@@ -83,10 +84,10 @@ fn turn(
         angle = @min(angle, last);
         const points = corners(box, angle);
         c.wGrabServer();
-        c.wTogglePolygon(screen, &points);
+        outline.wTogglePolygon(screen, &points);
         c.wSendRequests();
         common.sleep(how.delay);
-        c.wTogglePolygon(screen, &points);
+        outline.wTogglePolygon(screen, &points);
         c.wUngrabServer();
         box = box.plus(step);
         if (angle >= last) break;
@@ -151,5 +152,5 @@ fn zoom(screen: *c.WScreen, from: Rect, to: Rect) void {
 }
 
 fn toggle(screen: *c.WScreen, box: Box) void {
-    c.wToggleRectangle(screen, whole(box.x), whole(box.y), whole(box.width), whole(box.height));
+    outline.wToggleRectangle(screen, whole(box.x), whole(box.y), whole(box.width), whole(box.height));
 }

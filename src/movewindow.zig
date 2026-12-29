@@ -6,7 +6,9 @@ const c = common.c;
 const gpa = common.gpa;
 const drag = @import("dragdisplay.zig");
 const freespace = @import("freespace.zig");
+const geometryview = @import("geometryview.zig");
 const heads = @import("heads.zig");
+const present = @import("x11/present.zig");
 const Other = @import("resistance.zig").Other;
 const Others = @import("resistance.zig").Others;
 const selectwindows = @import("selectwindows.zig");
@@ -220,8 +222,8 @@ const Move = struct {
 
     fn giveUp(move: *Move) void {
         // Its outline cannot be removed without the window
-        if (move.snap != .none) c.wRepaintScreen(move.screen);
-        c.WUnmapGeometryView(move.screen.gview);
+        if (move.snap != .none) present.wRepaintScreen(move.screen);
+        geometryview.WUnmapGeometryView(geometryview.of(move.screen));
         c.wUngrabKeyboard();
         c.wUngrabPointer();
         c.wUngrabServer();
@@ -298,7 +300,7 @@ const Move = struct {
         // They would change the focus
         discardUntil(release.time, c.EnterNotify);
         discardUntil(release.time, c.LeaveNotify);
-        if (move.isAlone()) c.WUnmapGeometryView(screen.gview);
+        if (move.isAlone()) geometryview.WUnmapGeometryView(geometryview.of(screen));
     }
 
     // To another workspace

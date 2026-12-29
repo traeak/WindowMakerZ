@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const inspector = @import("inspector.zig");
 const windowlist = @import("windowlist.zig");
 const keyboardmove = @import("keyboardmove.zig");
 const shortcuts = @import("shortcuts.zig");
@@ -215,7 +216,7 @@ fn commandChosen(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
         } else {
             c.wSelectWindow(window, @intFromBool(!window.flags.selected));
         },
-        .attributes => c.wShowInspectorForWindow(window),
+        .attributes => inspector.wShowInspectorForWindow(window),
         .launch => _ = c.RelaunchWindow(window),
         .close => c.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, c.w_global.timestamp.last_event),
         .kill => {
@@ -486,7 +487,7 @@ fn openAt(menu: *c.WMenu, window: *const c.WWindow, x: c_int, y: c_int, keyboard
 }
 
 /// Centered at `x`, but within the width of the window.
-export fn OpenWindowMenu(window: *c.WWindow, x: c_int, y: c_int, keyboard: c_int) void {
+pub fn OpenWindowMenu(window: *c.WWindow, x: c_int, y: c_int, keyboard: c_int) void {
     const menu = prepare(window) orelse return;
     const right = window.frame_x + cast(c_int, window.frame.*.core.*.width);
     const left = @min(x - @divTrunc(widthOf(menu), 2), right - widthOf(menu));
@@ -494,19 +495,19 @@ export fn OpenWindowMenu(window: *c.WWindow, x: c_int, y: c_int, keyboard: c_int
 }
 
 /// From the list of windows: the window may be on another workspace.
-export fn OpenWindowMenu2(window: *c.WWindow, x: c_int, y: c_int, keyboard: c_int) void {
+pub fn OpenWindowMenu2(window: *c.WWindow, x: c_int, y: c_int, keyboard: c_int) void {
     const menu = prepare(window) orelse return;
     const screen: *c.WScreen = window.screen_ptr;
     enableWorkspaces(screen.workspace_submenu, window, null);
     openAt(menu, window, x - @divTrunc(widthOf(menu), 2), y, keyboard);
 }
 
-export fn OpenMiniwindowMenu(window: *c.WWindow, x: c_int, y: c_int) void {
+pub fn OpenMiniwindowMenu(window: *c.WWindow, x: c_int, y: c_int) void {
     const menu = prepare(window) orelse return;
     c.wMenuMapAt(menu, x - @divTrunc(widthOf(menu), 2), y, c.False);
 }
 
-export fn CloseWindowMenu(screen: *c.WScreen) void {
+pub fn CloseWindowMenu(screen: *c.WScreen) void {
     const menu: *c.WMenu = screen.window_menu orelse return;
     if (menu.flags.mapped) c.wMenuUnmap(menu);
     if (menu.entries[0].*.clientdata != null) windowOf(menu.entries[0]).flags.menu_open_for_me = false;
@@ -514,7 +515,7 @@ export fn CloseWindowMenu(screen: *c.WScreen) void {
 }
 
 /// It is made again when it is needed.
-export fn DestroyWindowMenu(screen: *c.WScreen) void {
+pub fn DestroyWindowMenu(screen: *c.WScreen) void {
     const menu = screen.window_menu orelse return;
     c.wMenuDestroy(menu, c.True);
     screen.window_menu = null;

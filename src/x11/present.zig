@@ -56,13 +56,13 @@ pub fn setBackground(context: *c.RContext, window: c.Window, image: *Image) void
     _ = c.XClearWindow(c.dpy, window);
 }
 
-export fn wShowImage(screen: *const c.WScreen, window: c.Window, image: *c.RImage) void {
+pub fn wShowImage(screen: *const c.WScreen, window: c.Window, image: *c.RImage) void {
     setBackground(screen.rcontext.?, window, @ptrCast(image));
 }
 
 /// What there is to see in a part of a window. Null if a part of it is not on the
 /// screen.
-pub export fn wGrabArea(screen: *const c.WScreen, window: c.Window, x: c_int, y: c_int, width: c_int, height: c_int) ?*c.RImage {
+pub fn wGrabArea(screen: *const c.WScreen, window: c.Window, x: c_int, y: c_int, width: c_int, height: c_int) ?*c.RImage {
     if (width <= 0 or height <= 0) return null;
     const contents: *c.XImage = c.XGetImage(c.dpy, window, x, y, @intCast(width), @intCast(height), c.AllPlanes, c.ZPixmap) orelse return null;
     defer _ = contents.f.destroy_image.?(contents);
@@ -70,13 +70,13 @@ pub export fn wGrabArea(screen: *const c.WScreen, window: c.Window, x: c_int, y:
 }
 
 /// All of a pixmap or window, where the mask has bits if there is one.
-export fn wGrabAll(screen: *const c.WScreen, drawable: c.Drawable, mask: c.Pixmap) ?*c.RImage {
+pub fn wGrabAll(screen: *const c.WScreen, drawable: c.Drawable, mask: c.Pixmap) ?*c.RImage {
     if (drawable == c.None) return null;
     return c.RCreateImageFromDrawable(screen.rcontext, drawable, mask);
 }
 
 /// With only one bit for each pixel.
-export fn wIsBitmap(drawable: c.Drawable) c.Bool {
+pub fn wIsBitmap(drawable: c.Drawable) c.Bool {
     var root: c.Window = undefined;
     var x: c_int = undefined;
     var y: c_int = undefined;
@@ -137,7 +137,7 @@ pub fn createWindow(context: *c.RContext, name: [*:0]const u8, place: render.Rec
 
 /// Like above, for what is written in C. Something that comes and goes often, so the
 /// server should keep what it covers. It has no size yet, and no events.
-export fn wCreatePopup(screen: *const c.WScreen, border_width: c_int, background: c.RColor) c.Window {
+pub fn wCreatePopup(screen: *const c.WScreen, border_width: c_int, background: c.RColor) c.Window {
     var attributes: c.XSetWindowAttributes = undefined;
     attributes.save_under = c.True;
     attributes.override_redirect = c.True;
@@ -161,12 +161,12 @@ export fn wCreatePopup(screen: *const c.WScreen, border_width: c_int, background
 }
 
 /// Above the others.
-pub export fn wShowPopup(window: c.Window, x: c_int, y: c_int, width: c_int, height: c_int) void {
+pub fn wShowPopup(window: c.Window, x: c_int, y: c_int, width: c_int, height: c_int) void {
     putAt(window, .{ .x = x, .y = y, .w = width, .h = height });
     raise(window);
 }
 
-pub export fn wMoveWindow(window: c.Window, x: c_int, y: c_int) void {
+pub fn wMoveWindow(window: c.Window, x: c_int, y: c_int) void {
     _ = c.XMoveWindow(c.dpy, window, x, y);
 }
 
@@ -205,16 +205,16 @@ pub fn screenSize(context: *const c.RContext) struct { c_int, c_int } {
     return .{ c.XDisplayWidth(c.dpy, context.screen_number), c.XDisplayHeight(c.dpy, context.screen_number) };
 }
 
-pub export fn wHidePopup(window: c.Window) void {
+pub fn wHidePopup(window: c.Window) void {
     _ = c.XUnmapWindow(c.dpy, window);
 }
 
-pub export fn wDestroyPopup(window: c.Window) void {
+pub fn wDestroyPopup(window: c.Window) void {
     _ = c.XDestroyWindow(c.dpy, window);
 }
 
 /// Everything has to be painted again after something has covered it.
-export fn wRepaintScreen(screen: *const c.WScreen) void {
+pub fn wRepaintScreen(screen: *const c.WScreen) void {
     var attributes: c.XSetWindowAttributes = undefined;
     attributes.backing_store = c.NotUseful;
     attributes.save_under = c.False;

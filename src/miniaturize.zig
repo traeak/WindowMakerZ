@@ -4,6 +4,8 @@ const std = @import("std");
 const common = @import("common.zig");
 const focus = @import("focus.zig");
 const notifications = @import("notifications.zig");
+const placement = @import("placement.zig");
+const present = @import("x11/present.zig");
 const zoom = @import("zoom.zig");
 const c = common.c;
 const cast = common.cast;
@@ -163,7 +165,7 @@ const Place = struct { x: c_int, y: c_int, width: c_uint, height: c_uint };
 fn createIcon(window: *Window, place: Place) void {
     const screen: *c.WScreen = window.screen_ptr;
     if (!window.flags.icon_moved) {
-        c.PlaceIcon(screen, &window.icon_x, &window.icon_y, c.wGetHeadForWindow(window));
+        placement.PlaceIcon(screen, &window.icon_x, &window.icon_y, c.wGetHeadForWindow(window));
     }
     window.icon = c.icon_create_for_wwindow(window);
     window.icon.*.mapped = true;
@@ -176,7 +178,7 @@ fn createIcon(window: *Window, place: Place) void {
     c.wClientOrigin(window, &x, &y);
     const width = onScreen(x -% place.x, place.width, screen.scr_width);
     const height = onScreen(y -% place.y, place.height, screen.scr_height);
-    if (@as(?*c.RImage, c.wGrabArea(screen, window.client_win, 0, 0, width, height))) |preview| {
+    if (@as(?*c.RImage, present.wGrabArea(screen, window.client_win, 0, 0, width, height))) |preview| {
         c.set_icon_minipreview(window.icon, preview);
         c.RReleaseImage(preview);
         return;

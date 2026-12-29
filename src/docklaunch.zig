@@ -9,6 +9,7 @@ const dock_file = @import("dock.zig");
 const drawers = @import("drawers.zig");
 const menus = @import("dockmenu.zig");
 const mouse = @import("dockmouse.zig");
+const placement = @import("placement.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -287,7 +288,7 @@ fn slideIn(dock: *const Dock, icon: *const AppIcon, program: Program) void {
     defer c.wAppIconDestroy(copy);
     var x: c_int = 0;
     var y: c_int = 0;
-    c.PlaceIcon(screen, &x, &y, c.wGetHeadForWindow(copy.icon.*.owner));
+    placement.PlaceIcon(screen, &x, &y, c.wGetHeadForWindow(copy.icon.*.owner));
     c.wAppIconMove(copy, x, y);
     if (dock.lowered) c.wLowerFrame(coreOf(copy));
     c.wCoreMap(coreOf(copy));

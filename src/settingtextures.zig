@@ -9,6 +9,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const colors_zig = @import("x11/colors.zig");
 const tr = common.tr;
 const c = common.c;
 const gpa = common.gpa;
@@ -78,7 +79,7 @@ fn count(list: *const Plist) usize {
 fn colorAt(list: *Plist, index: usize) ?c.RColor {
     const name = list.textAt(index) orelse return null;
     var color: c.RColor = undefined;
-    if (c.wParseColor(name, &color) != 0) return color;
+    if (colors_zig.wParseColor(name, &color) != 0) return color;
     common.warning(@src(), tr("\"%s\" is not a valid color name"), .{name.ptr});
     return null;
 }

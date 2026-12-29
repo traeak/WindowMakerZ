@@ -273,11 +273,11 @@ const DockSettings = struct {
     }
 };
 
-export fn ShowDockAppSettingsPanel(icon: *c.WAppIcon) void {
+pub fn ShowDockAppSettingsPanel(icon: *c.WAppIcon) void {
     DockSettings.open(icon) catch common.oom();
 }
 
-export fn DestroyDockAppSettingsPanel(panel: *c.AppSettingsPanel) void {
+pub fn DestroyDockAppSettingsPanel(panel: *anyopaque) void {
     const settings: *DockSettings = @ptrCast(@alignCast(panel));
     settings.close();
 }

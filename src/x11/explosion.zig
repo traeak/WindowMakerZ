@@ -37,7 +37,7 @@ const Piece = struct {
 
 /// Hides the window, which is at x and y on the screen. Returns when it is over, or
 /// when somebody presses a button.
-export fn wExplode(core: *const c.WCoreWindow, x: c_int, y: c_int) void {
+pub fn wExplode(core: *const c.WCoreWindow, x: c_int, y: c_int) void {
     const screen: *const c.WScreen = core.screen_ptr;
     const root = screen.root_win;
     // Pixels can only be copied to the root window if it has the same ones

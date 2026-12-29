@@ -10,6 +10,7 @@ const isOmnipresent = common.isOmnipresent;
 const attributes = @import("attributes.zig");
 const colormap = @import("x11/colormap.zig");
 const leaders = @import("leaders.zig");
+const placement = @import("placement.zig");
 const savedstates = @import("savedstates.zig");
 const superfluous = @import("superfluous.zig");
 const windowframe = @import("windowframe.zig");
@@ -303,7 +304,7 @@ const Place = struct {
             if (owner != null and owner.?.flags.mapped) {
                 place.putOn(screen, owner.?);
             } else {
-                c.PlaceWindow(window, &place.x, &place.y, place.width, place.height);
+                placement.PlaceWindow(window, &place.x, &place.y, place.width, place.height);
             }
             if (by_hand and hasAttribute(window, "dont_move_off")) place.bringInside(screen);
             return true;

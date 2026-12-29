@@ -4,6 +4,7 @@ const common = @import("common.zig");
 const notifications = @import("notifications.zig");
 const c = common.c;
 const windows = @import("window.zig");
+const winmenu = @import("winmenu.zig");
 
 const Window = c.WWindow;
 
@@ -74,7 +75,7 @@ export fn wWindowFocus(window: *Window, before: ?*Window) void {
 }
 
 pub export fn wWindowUnfocus(window: *Window) void {
-    c.CloseWindowMenu(window.screen_ptr);
+    winmenu.CloseWindowMenu(window.screen_ptr);
     show(window, if (window.flags.semi_focused) c.WS_PFOCUSED else c.WS_UNFOCUSED);
 
     if (window.transient_for != c.None and window.transient_for != window.screen_ptr.*.root_win) {

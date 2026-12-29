@@ -4,6 +4,8 @@
 const std = @import("std");
 const common = @import("common.zig");
 const dragdrop = @import("x11/dragdrop.zig");
+const explosion = @import("x11/explosion.zig");
+const placement = @import("placement.zig");
 const timers = @import("timers.zig");
 const plist = @import("plist.zig");
 const superfluous = @import("superfluous.zig");
@@ -204,7 +206,7 @@ export fn paint_app_icon(maybe: ?*Application) void {
         icon.icon.*.shadowed = true;
         _ = c.wDockAttachIcon(attracting, icon, x, y);
     } else if (is_new) {
-        c.PlaceIcon(screen, &x, &y, c.wGetHeadForWindow(leader));
+        placement.PlaceIcon(screen, &x, &y, c.wGetHeadForWindow(leader));
         wAppIconMove(icon, x, y);
         c.wLowerFrame(icon.icon.*.core);
     }
@@ -738,7 +740,7 @@ const Move = struct {
         if (move.superfluous and !icon.running and c.wPreferences.no_animations == 0) {
             // It has to look as usual for this
             if (icon.icon.*.selected) c.wIconSelect(icon.icon);
-            c.wExplode(icon.icon.*.core, move.x, move.y);
+            explosion.wExplode(icon.icon.*.core, move.x, move.y);
         }
         c.wDockDetach(home, icon);
         tidyUp(home);

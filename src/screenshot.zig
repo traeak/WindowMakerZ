@@ -3,6 +3,8 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const outline = @import("x11/outline.zig");
+const present = @import("x11/present.zig");
 const paths = @import("base").paths;
 const timers = @import("timers.zig");
 const c = common.c;
@@ -19,7 +21,7 @@ export fn ScreenCapture(screen: *c.WScreen, mode: c_int) void {
     const image = switch (mode) {
         c.PRINT_WINDOW => focusedWindow(screen),
         c.PRINT_PARTIAL => markedArea(screen),
-        else => c.wGrabAll(screen, screen.root_win, c.None),
+        else => present.wGrabAll(screen, screen.root_win, c.None),
     } orelse return;
     defer c.RReleaseImage(image);
 
@@ -79,14 +81,14 @@ fn focusedWindow(screen: *const c.WScreen) ?*c.RImage {
     const window: *const c.WWindow = screen.focused_window orelse return null;
     if (window.flags.shaded) return null;
     // It has WM_TAKE_FOCUS. Then we can also get what is outside of the screen
-    if (window.focus_mode >= c.WFM_LOCALLY_ACTIVE) return c.wGrabAll(screen, window.client_win, c.None);
+    if (window.focus_mode >= c.WFM_LOCALLY_ACTIVE) return present.wGrabAll(screen, window.client_win, c.None);
 
     const place = window.client;
     const left = @max(place.x, 0);
     const top = @max(place.y, 0);
     const right = @min(place.x +% @as(c_int, @bitCast(place.width)), screen.scr_width);
     const bottom = @min(place.y +% @as(c_int, @bitCast(place.height)), screen.scr_height);
-    return c.wGrabArea(screen, screen.root_win, left, top, right -% left, bottom -% top);
+    return present.wGrabArea(screen, screen.root_win, left, top, right -% left, bottom -% top);
 }
 
 const Area = struct {
@@ -100,7 +102,7 @@ const Area = struct {
     }
 
     fn toggle(area: Area, screen: *const c.WScreen) void {
-        c.wToggleRectangle(screen, area.x, area.y, area.w, area.h);
+        outline.wToggleRectangle(screen, area.x, area.y, area.w, area.h);
     }
 };
 
@@ -117,7 +119,7 @@ fn markedArea(screen: *c.WScreen) ?*c.RImage {
 
     const area = marked orelse return null;
     if (area.w == 0 or area.h == 0) return null;
-    return c.wGrabArea(screen, screen.root_win, area.x, area.y, area.w, area.h);
+    return present.wGrabArea(screen, screen.root_win, area.x, area.y, area.w, area.h);
 }
 
 /// Follows the pointer until the button is released.
@@ -157,10 +159,10 @@ fn previewPlace(screen: *const c.WScreen) Area {
 fn showPreview(screen: *c.WScreen, image: *c.RImage) void {
     // The one of a screenshot shortly before may still be there
     const is_new = screen.mini_screenshot_timeout == 0;
-    if (is_new) screen.mini_screenshot = c.wCreatePopup(screen, screen.frame_border_width, .{ .red = 0, .green = 0, .blue = 0, .alpha = 255 });
+    if (is_new) screen.mini_screenshot = present.wCreatePopup(screen, screen.frame_border_width, .{ .red = 0, .green = 0, .blue = 0, .alpha = 255 });
     const place = previewPlace(screen);
-    c.wShowImage(screen, screen.mini_screenshot, image);
-    c.wShowPopup(screen.mini_screenshot, place.x, place.y, place.w, place.h);
+    present.wShowImage(screen, screen.mini_screenshot, image);
+    present.wShowPopup(screen.mini_screenshot, place.x, place.y, place.w, place.h);
     c.wSendRequests();
 
     if (is_new) wait(screen);
@@ -175,7 +177,7 @@ fn hidePreview(screen: *c.WScreen) void {
     if (c.time(null) < screen.mini_screenshot_timeout) return wait(screen);
     const place = previewPlace(screen);
     c.slide_window(screen.mini_screenshot, place.x, place.y, place.x + place.w, place.y);
-    c.wHidePopup(screen.mini_screenshot);
-    c.wDestroyPopup(screen.mini_screenshot);
+    present.wHidePopup(screen.mini_screenshot);
+    present.wDestroyPopup(screen.mini_screenshot);
     screen.mini_screenshot_timeout = 0;
 }

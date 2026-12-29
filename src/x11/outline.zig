@@ -19,9 +19,9 @@ const Outline = struct {
     }
 };
 
-export fn wInitOutline(screen: *c.WScreen) void {
+pub fn wInitOutline(screen: *c.WScreen) void {
     var color: c.RColor = undefined;
-    const pixel = if (c.wParseColor(c.DEF_FRAME_COLOR, &color) != 0) colors.Look.of(screen).pixel(color) else 0;
+    const pixel = if (colors.wParseColor(c.DEF_FRAME_COLOR, &color) != 0) colors.Look.of(screen).pixel(color) else 0;
     const visual: *const c.Visual = c.XDefaultVisual(c.dpy, screen.screen);
     const outline = common.gpa.create(Outline) catch common.oom();
 
@@ -54,16 +54,16 @@ export fn wInitOutline(screen: *c.WScreen) void {
     screen.outline = @ptrCast(outline);
 }
 
-export fn wToggleRectangle(screen: *const c.WScreen, x: c_int, y: c_int, width: c_int, height: c_int) void {
+pub fn wToggleRectangle(screen: *const c.WScreen, x: c_int, y: c_int, width: c_int, height: c_int) void {
     _ = c.XDrawRectangle(c.dpy, screen.root_win, Outline.of(screen).frame, x, y, @bitCast(width), @bitCast(height));
 }
 
-export fn wToggleLine(screen: *const c.WScreen, x1: c_int, y1: c_int, x2: c_int, y2: c_int) void {
+pub fn wToggleLine(screen: *const c.WScreen, x1: c_int, y1: c_int, x2: c_int, y2: c_int) void {
     _ = c.XDrawLine(c.dpy, screen.root_win, Outline.of(screen).frame, x1, y1, x2, y2);
 }
 
 /// From the first corner to the others and back.
-export fn wTogglePolygon(screen: *const c.WScreen, corners: *const [4]c.WMPoint) void {
+pub fn wTogglePolygon(screen: *const c.WScreen, corners: *const [4]c.WMPoint) void {
     var points: [5]c.XPoint = undefined;
     for (points[0..4], corners) |*point, corner| point.* = .{ .x = @truncate(corner.x), .y = @truncate(corner.y) };
     points[4] = points[0];
@@ -73,7 +73,7 @@ export fn wTogglePolygon(screen: *const c.WScreen, corners: *const [4]c.WMPoint)
 /// Arrows and numbers next to a window, like on a technical drawing, for the height
 /// from `top` to `bottom` and the width from `left` to `right`. The numbers are not in
 /// pixels. `frame_top` is where the title bar begins.
-export fn wToggleMeasures(
+pub fn wToggleMeasures(
     screen: *const c.WScreen,
     left: c_int,
     right: c_int,

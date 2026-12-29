@@ -15,6 +15,7 @@ const present = @import("x11/present.zig");
 const properties = @import("x11/properties.zig");
 const selection = @import("x11/selection.zig");
 const balloonpaint = @import("balloonpaint.zig");
+const cursors = @import("x11/cursors.zig");
 const render = @import("render");
 const ui = @import("ui");
 
@@ -337,7 +338,7 @@ pub const DialogWindow = struct {
 
     fn setPointer(dialog: *DialogWindow, pointer: Pointer) void {
         dialog.pointer = pointer;
-        c.wShowCursor(dialog.window, switch (pointer) {
+        cursors.wShowCursor(dialog.window, switch (pointer) {
             .normal => c.WCUR_NORMAL,
             .text => c.WCUR_TEXT,
             .hidden => c.WCUR_EMPTY,

@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const directions = @import("directions.zig");
 const notifications = @import("notifications.zig");
+const placement = @import("placement.zig");
 const c = common.c;
 const cast = common.cast;
 const hasAttribute = common.hasAttribute;
@@ -205,7 +206,7 @@ const Edges = struct {
 
     /// Whether they are above or below each other, at least in part.
     fn sharesColumns(edges: Edges, other: Edges) bool {
-        return c.calcIntersectionLength(edges.left, edges.right -% edges.left, other.left, other.right -% other.left) != 0;
+        return placement.calcIntersectionLength(edges.left, edges.right -% edges.left, other.left, other.right -% other.left) != 0;
     }
 };
 
@@ -254,7 +255,7 @@ fn withoutOverlap(window: *Window, area: c.WArea) Place {
     var beside: Others = .of(window);
     const height = free.bottom -% free.top -% around;
     while (beside.edges()) |other| {
-        if (c.calcIntersectionLength(free.top, height, other.top, other.bottom -% other.top) == 0) continue;
+        if (placement.calcIntersectionLength(free.top, height, other.top, other.bottom -% other.top) == 0) continue;
         if (other.right < start.left and other.right > free.left) free.left = other.right + 1;
         if (start.right < other.left and other.left < free.right) free.right = other.left - 1;
     }

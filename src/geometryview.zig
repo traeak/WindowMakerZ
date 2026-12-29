@@ -10,7 +10,7 @@ const ui = @import("ui");
 
 const background: render.Color = .{ .red = 0x33, .green = 0x66, .blue = 0x99, .alpha = 0xff };
 
-const GeometryView = struct {
+pub const GeometryView = struct {
     context: *c.RContext,
     window: c.Window,
     image: *render.Image,
@@ -27,11 +27,16 @@ const GeometryView = struct {
     }
 };
 
+/// Every screen that is managed has one.
+pub fn of(screen: *const c.WScreen) *GeometryView {
+    return @ptrCast(@alignCast(screen.gview.?));
+}
+
 fn font() *render.Font {
     return fonts.system(.normal, 12);
 }
 
-export fn WCreateGeometryView(context: *c.RContext) *GeometryView {
+pub fn WCreateGeometryView(context: *c.RContext) *GeometryView {
     const w = font().width("+0000,  +0000") + 8;
     const h = font().height + 6;
     const view = gpa.create(GeometryView) catch common.oom();
@@ -43,27 +48,27 @@ export fn WCreateGeometryView(context: *c.RContext) *GeometryView {
     return view;
 }
 
-export fn WSetGeometryViewShownPosition(view: *GeometryView, x: c_int, y: c_int) void {
+pub fn WSetGeometryViewShownPosition(view: *GeometryView, x: c_int, y: c_int) void {
     view.show("%+5i , %+5i    ", .{ x, y });
 }
 
-export fn WSetGeometryViewShownSize(view: *GeometryView, width: c_uint, height: c_uint) void {
+pub fn WSetGeometryViewShownSize(view: *GeometryView, width: c_uint, height: c_uint) void {
     view.show("%+5i x %+5i    ", .{ @as(c_int, @bitCast(width)), @as(c_int, @bitCast(height)) });
 }
 
-export fn WGetGeometryViewSize(view: *const GeometryView, width: *c_uint, height: *c_uint) void {
+pub fn WGetGeometryViewSize(view: *const GeometryView, width: *c_uint, height: *c_uint) void {
     width.* = @intCast(view.image.width);
     height.* = @intCast(view.image.height);
 }
 
-export fn WMoveGeometryView(view: *GeometryView, x: c_int, y: c_int) void {
+pub fn WMoveGeometryView(view: *GeometryView, x: c_int, y: c_int) void {
     present.wMoveWindow(view.window, x, y);
 }
 
-export fn WMapGeometryView(view: *GeometryView) void {
+pub fn WMapGeometryView(view: *GeometryView) void {
     present.raise(view.window);
 }
 
-export fn WUnmapGeometryView(view: *GeometryView) void {
+pub fn WUnmapGeometryView(view: *GeometryView) void {
     present.wHidePopup(view.window);
 }

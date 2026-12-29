@@ -12,6 +12,7 @@ const colormap = @import("colormap.zig");
 const dragdrop = @import("dragdrop.zig");
 const events = @import("events.zig");
 const manager = @import("manager.zig");
+const randr = @import("../randr.zig");
 
 /// The handlers may change the event, and may handle others meanwhile.
 pub fn dispatch(event: *c.WEvent) void {
@@ -151,7 +152,7 @@ fn extension(event: *c.WEvent) void {
         if (screen.randr_state == null) return;
         // Xlib keeps the size of the screen
         if (resized) _ = c.XRRUpdateConfiguration(&event.x11);
-        c.wMonitorsChanged(screen);
+        randr.monitorsChanged(screen);
     }
 }
 

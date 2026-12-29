@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const colors_zig = @import("x11/colors.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -11,7 +12,7 @@ const Color = render.Color;
 const Image = render.Image;
 
 export fn wTextureMakeSolid(screen: *c.WScreen, color: c.RColor) *c.WTexSolid {
-    const shown = c.wShownColor(screen, color);
+    const shown = colors_zig.wShownColor(screen, color);
     var light = shown;
     var dim = shown;
     if (shown.red == 0 and shown.green == 0 and shown.blue == 0) {
@@ -29,8 +30,8 @@ export fn wTextureMakeSolid(screen: *c.WScreen, color: c.RColor) *c.WTexSolid {
     return create("solid", .{
         .type = c.WTEX_SOLID,
         .normal = shown,
-        .light = c.wShownColor(screen, light),
-        .dim = c.wShownColor(screen, dim),
+        .light = colors_zig.wShownColor(screen, light),
+        .dim = colors_zig.wShownColor(screen, dim),
         .dark = c.RColor{ .red = 0, .green = 0, .blue = 0, .alpha = 255 },
     });
 }
@@ -61,7 +62,7 @@ export fn wTextureMakeIGradient(screen: *c.WScreen, thickness1: c_int, colors1: 
 export fn wTextureMakeMGradient(screen: *c.WScreen, style: c_int, colors: [*c][*c]c.RColor) *c.WTexMGradient {
     return create("mgradient", .{
         .type = @as(c_short, @intCast(style)),
-        .normal = c.wShownColor(screen, colors[0].*),
+        .normal = colors_zig.wShownColor(screen, colors[0].*),
         .colors = colors,
     });
 }
@@ -72,7 +73,7 @@ export fn wTextureMakePixmap(screen: *c.WScreen, style: c_int, name: [*:0]const 
     return create("pixmap", .{
         .type = c.WTEX_PIXMAP,
         .subtype = @as(u8, @intCast(style)),
-        .normal = c.wShownColor(screen, color),
+        .normal = colors_zig.wShownColor(screen, color),
         .pixmap = picture,
     });
 }
@@ -99,7 +100,7 @@ fn create(comptime kind: []const u8, values: anytype) *@FieldType(c.WTexture, ki
 
 /// The color in the middle.
 fn between(screen: *c.WScreen, a: *const c.RColor, b: *const c.RColor) c.RColor {
-    return c.wShownColor(screen, .{
+    return colors_zig.wShownColor(screen, .{
         .red = middle(a.red, b.red),
         .green = middle(a.green, b.green),
         .blue = middle(a.blue, b.blue),

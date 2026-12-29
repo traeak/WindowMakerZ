@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const present = @import("x11/present.zig");
 const timers = @import("timers.zig");
 const zoom = @import("zoom.zig");
 const c = common.c;
@@ -14,7 +15,7 @@ pub fn wShowGhostIcon(icon: *c.WIcon, window: c.Window) void {
     const image: *c.RImage = c.wIconRenderPicture(icon) orelse return;
     defer c.RReleaseImage(image);
     c.RClearImage(image, &.{ .red = 0xff, .green = 0xff, .blue = 0xff, .alpha = 200 });
-    c.wShowImage(icon.core.*.screen_ptr, window, image);
+    present.wShowImage(icon.core.*.screen_ptr, window, image);
 }
 
 pub fn DoWindowBirth(window: *c.WWindow) void {

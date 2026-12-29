@@ -48,6 +48,8 @@ const proplist = base.proplist;
 const settingshortcuts = @import("settingshortcuts.zig");
 const shutdown_zig = @import("shutdown.zig");
 const switchmenu = @import("switchmenu.zig");
+const colors = @import("x11/colors.zig");
+const present = @import("x11/present.zig");
 const modified = @import("defaults.zig").modified;
 const c = common.c;
 const gpa = common.gpa;
@@ -230,7 +232,7 @@ fn restart(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
 }
 
 fn refresh(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
-    c.wRepaintScreen(screenOf(menu));
+    present.wRepaintScreen(screenOf(menu));
 }
 
 fn arrangeIcons(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
@@ -744,7 +746,7 @@ fn registerMacros(parser: *Parser) void {
 
     var visual: c_int = undefined;
     var class: c_int = undefined;
-    c.wDefaultVisual(&visual, &class);
+    colors.wDefaultVisual(&visual, &class);
     registerNumber(parser, "VISUAL", class);
 
     var width: c_int = undefined;

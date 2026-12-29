@@ -1,6 +1,7 @@
 //! Selecting several windows, to do something with all of them.
 
 const common = @import("common.zig");
+const outline = @import("x11/outline.zig");
 const windowlist = @import("windowlist.zig");
 const c = common.c;
 
@@ -58,7 +59,7 @@ const Frame = struct {
 
     /// Drawing it again removes it.
     fn toggle(frame: Frame, screen: *const c.WScreen) void {
-        c.wToggleRectangle(screen, frame.x1, frame.y1, frame.x2 - frame.x1, frame.y2 - frame.y1);
+        outline.wToggleRectangle(screen, frame.x1, frame.y1, frame.x2 - frame.x1, frame.y2 - frame.y1);
     }
 
     /// Those that are completely inside.

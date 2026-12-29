@@ -7,7 +7,7 @@ const c = common.c;
 
 /// Decides which of the visuals of the screen our windows have, and gives it what
 /// images are prepared with. Returns False after a message if that isn't possible.
-export fn wInitColors(screen: *c.WScreen) c.Bool {
+pub fn wInitColors(screen: *c.WScreen) c.Bool {
     var wanted = std.mem.zeroes(c.RContextAttributes);
     wanted.flags = c.RC_RenderMode;
     wanted.render_mode = if (c.wPreferences.no_dithering != 0) c.RBestMatchRendering else c.RDitheredRendering;
@@ -31,7 +31,7 @@ export fn wInitColors(screen: *c.WScreen) c.Bool {
 }
 
 /// What programs get that don't ask for something else.
-export fn wDefaultVisual(id: *c_int, class: *c_int) void {
+pub fn wDefaultVisual(id: *c_int, class: *c_int) void {
     const visual: *const c.Visual = c.XDefaultVisual(c.dpy, c.XDefaultScreen(c.dpy));
     id.* = @intCast(visual.visualid);
     class.* = visual.class;
@@ -49,7 +49,7 @@ pub fn describe(screen: *const c.WScreen) struct { visual: c_uint, class: [*:0]c
 }
 
 /// The names of the X server, "#rgb" and "rgb:r/g/b" and so on.
-export fn wParseColor(name: [*:0]const u8, color: *c.RColor) c.Bool {
+pub fn wParseColor(name: [*:0]const u8, color: *c.RColor) c.Bool {
     var found: c.XColor = undefined;
     const map = c.XDefaultColormap(c.dpy, c.XDefaultScreen(c.dpy));
     if (c.XParseColor(c.dpy, map, name, &found) == 0) return c.False;
@@ -80,7 +80,7 @@ pub const Look = struct {
 
 /// The nearest color that the screen has. Areas in one color would be dithered
 /// without this on screens that have only a few.
-export fn wShownColor(screen: *const c.WScreen, color: c.RColor) c.RColor {
+pub fn wShownColor(screen: *const c.WScreen, color: c.RColor) c.RColor {
     const found = find(.of(screen), color);
     return .{
         .red = @truncate(found.red >> 8),

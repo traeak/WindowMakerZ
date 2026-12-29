@@ -2,6 +2,7 @@
 //! go. Finding out where the monitors are is in x11/monitors.zig.
 
 const common = @import("common.zig");
+const monitors = @import("x11/monitors.zig");
 const timers = @import("timers.zig");
 const reserved = @import("reserved.zig");
 const c = common.c;
@@ -13,32 +14,24 @@ const rectOf = @import("heads.zig").rectOf;
 /// A change consists of many events. This many milliseconds after the last one we look.
 const delay = 100;
 
-comptime {
-    if (@hasDecl(c, "USE_RANDR")) {
-        @export(&init, .{ .name = "wRandRInit" });
-        @export(&teardown, .{ .name = "wRandRTeardown" });
-        @export(&monitorsChanged, .{ .name = "wMonitorsChanged" });
-    }
+pub fn init(screen: *c.WScreen) void {
+    if (monitors.watch(screen) != 0) readMonitors(screen);
 }
 
-fn init(screen: *c.WScreen) callconv(.c) void {
-    if (c.wWatchMonitors(screen) != 0) readMonitors(screen);
-}
-
-fn teardown(screen: *c.WScreen) callconv(.c) void {
+pub fn teardown(screen: *c.WScreen) void {
     if (screen.randr_state == null) return;
     timers.stop(&screen.randr_debounce_timer);
-    c.wForgetMonitors(screen);
+    monitors.forget(screen);
 }
 
-fn monitorsChanged(screen: *c.WScreen) callconv(.c) void {
+pub fn monitorsChanged(screen: *c.WScreen) void {
     timers.stop(&screen.randr_debounce_timer);
     screen.randr_debounce_timer = timers.start(delay, screen, settled);
 }
 
 fn settled(screen: *c.WScreen) void {
     screen.randr_debounce_timer = 0;
-    if (c.wUpdateMonitors(screen) == 0) return;
+    if (monitors.update(screen) == 0) return;
 
     const old_primary = screen.xine_info.primary_head;
     readMonitors(screen);
@@ -60,9 +53,9 @@ fn settled(screen: *c.WScreen) void {
 
 /// The places of the monitors, and as a start all of each is usable.
 fn readMonitors(screen: *c.WScreen) void {
-    var places: [c.MAX_MONITORS]c.WMRect = undefined;
+    var places: [monitors.max_monitors]c.WMRect = undefined;
     var primary: c_int = undefined;
-    var count: usize = @intCast(c.wListMonitors(screen, &places, &primary));
+    var count: usize = @intCast(monitors.list(screen, &places, &primary));
     if (count == 0) {
         // There is always at least one
         places[0] = .{

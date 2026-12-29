@@ -3,8 +3,10 @@
 const std = @import("std");
 const common = @import("common.zig");
 const focus = @import("focus.zig");
+const inspector = @import("inspector.zig");
 const miniaturize = @import("miniaturize.zig");
 const notifications = @import("notifications.zig");
+const placement = @import("placement.zig");
 const zoom = @import("zoom.zig");
 const c = common.c;
 const cast = common.cast;
@@ -46,7 +48,7 @@ fn hideWindow(window: *Window, app_icon: *const c.WAppIcon, animate: bool) void 
         return changed(window);
     }
 
-    if (window.flags.inspector_open) c.wHideInspectorForWindow(window);
+    if (window.flags.inspector_open) inspector.wHideInspectorForWindow(window);
     window.flags.hidden = true;
     c.wWindowUnmap(window);
     c.wClientSetState(window, c.IconicState, app_icon.icon.*.icon_win);
@@ -90,7 +92,7 @@ fn showFrom(window: *Window, maybe: ?*const c.WAppIcon) void {
         window.flags.mapped = true;
         c.wRaiseFrame(core);
     }
-    if (window.flags.inspector_open) c.wUnhideInspectorForWindow(window);
+    if (window.flags.inspector_open) inspector.wUnhideInspectorForWindow(window);
     changed(window);
 }
 
@@ -213,7 +215,7 @@ fn showIcon(screen: *c.WScreen, window: *Window, is_here: bool) void {
     if (!icon.mapped) {
         var x: c_int = undefined;
         var y: c_int = undefined;
-        c.PlaceIcon(screen, &x, &y, c.wGetHeadForWindow(window));
+        placement.PlaceIcon(screen, &x, &y, c.wGetHeadForWindow(window));
         if (window.icon_x != x or window.icon_y != y) c.wCoreMove(icon.core, x, y);
         window.icon_x = x;
         window.icon_y = y;
@@ -258,7 +260,7 @@ export fn wHideOtherApplications(maybe: ?*Window) void {
     var next: ?*Window = screen.focused_window;
     while (next) |window| {
         if (window != stays and canBeHidden(screen, window) and
-            c.wGetWindowOfInspectorForWindow(window) != stays and !hasAttribute(window, "no_hide_others"))
+            inspector.wGetWindowOfInspectorForWindow(window) != stays and !hasAttribute(window, "no_hide_others"))
         {
             hideOther(window, stays);
             // Other events are handled meanwhile, so windows can be gone

@@ -6,6 +6,7 @@ const Arguments = @import("base").words.Arguments;
 const common = @import("common.zig");
 const leaders = @import("leaders.zig");
 const dock_file = @import("dock.zig");
+const docksettings = @import("docksettings.zig");
 const drawers = @import("drawers.zig");
 const launching = @import("docklaunch.zig");
 const shortName = @import("appicon.zig").shortName;
@@ -243,7 +244,7 @@ fn launch(_: *Menu, entry: *Entry) void {
 
 fn openSettings(_: *Menu, entry: *Entry) void {
     const icon = iconOf(entry);
-    if (!icon.editing) c.ShowDockAppSettingsPanel(icon);
+    if (!icon.editing) docksettings.ShowDockAppSettingsPanel(icon);
 }
 
 fn unhideHere(_: *Menu, entry: *Entry) void {

@@ -3,11 +3,13 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const docksettings = @import("docksettings.zig");
 const timers = @import("timers.zig");
 const drawers = @import("drawers.zig");
 const launching = @import("docklaunch.zig");
 const menus = @import("dockmenu.zig");
 const mouse = @import("dockmouse.zig");
+const placement = @import("placement.zig");
 const slots = @import("dockslots.zig");
 const c = common.c;
 const cast = common.cast;
@@ -156,7 +158,7 @@ pub fn takeOut(dock: *Dock, icon: *AppIcon) void {
     const is_hidden = !dock.mapped or dock.collapsed;
     wDockDetach(dock, icon);
     if (!stays) return;
-    c.PlaceIcon(dock.screen_ptr, &icon.x_pos, &icon.y_pos, c.wGetHeadForWindow(icon.icon.*.owner));
+    placement.PlaceIcon(dock.screen_ptr, &icon.x_pos, &icon.y_pos, c.wGetHeadForWindow(icon.icon.*.owner));
     c.wCoreMove(coreOf(icon), icon.x_pos, icon.y_pos);
     if (is_hidden) c.wCoreMap(coreOf(icon));
 }
@@ -292,7 +294,7 @@ pub export fn wDockMoveIconBetweenDocks(from: *Dock, maybe: ?*Dock, icon: *AppIc
 
 /// Destroys the icon if its program does not run.
 export fn wDockDetach(dock: *Dock, icon: *AppIcon) void {
-    if (icon.panel != null) c.DestroyDockAppSettingsPanel(icon.panel);
+    if (icon.panel) |panel| docksettings.DestroyDockAppSettingsPanel(panel);
     // It has to know its dock for this
     _ = wClipMakeIconOmnipresent(icon, c.False);
 

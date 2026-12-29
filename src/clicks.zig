@@ -6,6 +6,7 @@ const rootmenu = @import("rootmenu.zig");
 const shortcuts = @import("settingshortcuts.zig");
 const selectwindows = @import("selectwindows.zig");
 const switchmenu = @import("switchmenu.zig");
+const balloon = @import("balloon.zig");
 const c = common.c;
 
 /// Whether it belongs to the click before. The next one starts from the beginning then.
@@ -20,7 +21,7 @@ export fn IsDoubleClick(screen: *c.WScreen, event: *const c.WEvent) c.Bool {
 
 pub fn pressed(event: *c.WEvent) void {
     const screen: *c.WScreen = c.wScreenForRootWindow(event.root) orelse return;
-    if (@hasDecl(c, "BALLOON_TEXT")) c.wBalloonHide(screen);
+    if (@hasDecl(c, "BALLOON_TEXT")) balloon.wBalloonHide(screen);
     if (c.wPreferences.disable_root_mouse == 0 and event.window == screen.root_win) onRootWindow(screen, event);
 
     // An action may have changed the window

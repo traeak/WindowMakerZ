@@ -3,6 +3,8 @@
 const std = @import("std");
 const common = @import("common.zig");
 const timers = @import("timers.zig");
+const balloonpaint = @import("balloonpaint.zig");
+const present = @import("x11/present.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -34,23 +36,23 @@ const Balloon = struct {
     }
 };
 
-export fn wBalloonInitialize(screen: *c.WScreen) void {
+pub fn wBalloonInitialize(screen: *c.WScreen) void {
     const balloon = gpa.create(Balloon) catch common.oom();
-    balloon.* = .{ .window = c.wCreatePopup(screen, 1, screen.icon_back_texture.*.normal) };
+    balloon.* = .{ .window = present.wCreatePopup(screen, 1, screen.icon_back_texture.*.normal) };
     screen.balloon = @ptrCast(balloon);
 }
 
-export fn wBalloonHide(maybe: ?*c.WScreen) void {
+pub fn wBalloonHide(maybe: ?*c.WScreen) void {
     const balloon = Balloon.of(maybe orelse return);
     if (balloon.mapped) {
-        c.wHidePopup(balloon.window);
+        present.wHidePopup(balloon.window);
         balloon.mapped = false;
     }
     timers.stop(&balloon.timer);
     balloon.previous = c.WCLASS_UNKNOWN;
 }
 
-export fn wBalloonEnteredObject(screen: *c.WScreen, maybe: ?*c.WObjDescriptor) void {
+pub fn wBalloonEnteredObject(screen: *c.WScreen, maybe: ?*c.WObjDescriptor) void {
     const balloon = Balloon.of(screen);
     if (balloon.timer != 0) {
         timers.stop(&balloon.timer);
@@ -155,7 +157,7 @@ fn countWindows(app_icon: *c.WAppIcon) c_uint {
 fn showSoon(screen: *c.WScreen, kind: c.WClassType, similar: c.WClassType) void {
     const balloon = Balloon.of(screen);
     if (!balloon.at_once or (balloon.previous != kind and balloon.previous != similar)) return showLater(screen);
-    c.wHidePopup(balloon.window);
+    present.wHidePopup(balloon.window);
     show(screen);
 }
 
@@ -180,9 +182,9 @@ fn show(screen: *c.WScreen) void {
     const with_preview = c.wPreferences.miniwin_preview_balloon != 0;
     if (if (with_preview) balloon.preview else null) |preview| {
         const title = if (c.wPreferences.miniwin_title_balloon != 0) balloon.text else null;
-        c.wBalloonShowPreview(screen, balloon.window, x, y, title, preview);
+        balloonpaint.wBalloonShowPreview(screen, balloon.window, x, y, title, preview);
     } else {
-        c.wBalloonShowText(screen, balloon.window, x, y, cast(c_int, width), balloon.height, balloon.text);
+        balloonpaint.wBalloonShowText(screen, balloon.window, x, y, cast(c_int, width), balloon.height, balloon.text);
     }
     balloon.mapped = true;
 }

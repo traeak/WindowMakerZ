@@ -881,12 +881,12 @@ const Inspector = struct {
     }
 };
 
-export fn wShowInspectorForWindow(window: *c.WWindow) void {
+pub fn wShowInspectorForWindow(window: *c.WWindow) void {
     if (window.flags.inspector_open) return;
     Inspector.open(window, null, .attributes) catch common.oom();
 }
 
-export fn wHideInspectorForWindow(window: *c.WWindow) void {
+pub fn wHideInspectorForWindow(window: *c.WWindow) void {
     const inspector = Inspector.of(window) orelse return;
     const managed = inspector.dialog.managed orelse return;
     c.wWindowUnmap(managed);
@@ -894,7 +894,7 @@ export fn wHideInspectorForWindow(window: *c.WWindow) void {
     c.wClientSetState(managed, c.IconicState, c.None);
 }
 
-export fn wUnhideInspectorForWindow(window: *c.WWindow) void {
+pub fn wUnhideInspectorForWindow(window: *c.WWindow) void {
     const inspector = Inspector.of(window) orelse return;
     const managed = inspector.dialog.managed orelse return;
     managed.flags.hidden = false;
@@ -904,15 +904,15 @@ export fn wUnhideInspectorForWindow(window: *c.WWindow) void {
     c.wClientSetState(managed, c.NormalState, c.None);
 }
 
-export fn wGetWindowOfInspectorForWindow(window: *c.WWindow) ?*c.WWindow {
+pub fn wGetWindowOfInspectorForWindow(window: *c.WWindow) ?*c.WWindow {
     const inspector = Inspector.of(window) orelse return null;
     return inspector.dialog.managed;
 }
 
-export fn wCloseInspectorForWindow(window: *c.WWindow) void {
+pub fn wCloseInspectorForWindow(window: *c.WWindow) void {
     if (Inspector.of(window)) |inspector| inspector.close();
 }
 
-export fn wDestroyInspectorPanels() void {
+pub fn wDestroyInspectorPanels() void {
     while (inspectors.items.len > 0) inspectors.items[0].close();
 }

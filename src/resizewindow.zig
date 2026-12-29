@@ -3,6 +3,7 @@
 const common = @import("common.zig");
 const c = common.c;
 const drag = @import("dragdisplay.zig");
+const geometryview = @import("geometryview.zig");
 const Rect = @import("freespace.zig").Rect;
 const selectwindows = @import("selectwindows.zig");
 const settings = &c.wPreferences;
@@ -233,7 +234,7 @@ const Resize = struct {
         resize.showSize();
         resize.toggle();
         c.wUngrabKeyboard();
-        c.WUnmapGeometryView(resize.screen.gview);
+        geometryview.WUnmapGeometryView(geometryview.of(resize.screen));
         c.wUngrabServer();
         drag.forgetMaximized(resize.window, resize.rect.w != resize.before.w, resize.rect.h != resize.before.h);
         resize.configure();

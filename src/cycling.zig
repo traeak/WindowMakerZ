@@ -2,14 +2,16 @@
 //! is down, the switch panel shows the windows.
 
 const common = @import("common.zig");
+const switchpanel = @import("switchpanel.zig");
 const c = common.c;
 
-const Panel = c.WSwitchPanel;
+const Panel = switchpanel.Panel;
 const Window = c.WWindow;
 
 const Cycle = struct {
     screen: *c.WScreen,
     /// Null if it has no windows. The user can make it invisible, but it exists then.
+    /// Without it there is nothing to choose, and none of the functions below are called.
     panel: ?*Panel,
     /// Only windows of the same application.
     class_only: bool,
@@ -33,7 +35,7 @@ const Cycle = struct {
 
     /// Without a change of the stacking order.
     fn raiseForNow(cycle: *const Cycle, window: *const Window) void {
-        const panel_window = c.wSwitchPanelGetWindow(cycle.panel);
+        const panel_window = switchpanel.wSwitchPanelGetWindow(cycle.panel.?);
         if (!window.flags.mapped and !window.flags.shaded) return;
         if (panel_window != c.None) {
             c.wCorePlaceUnderWindow(window.frame.*.core, panel_window);
@@ -43,8 +45,8 @@ const Cycle = struct {
     }
 
     fn step(cycle: *Cycle, back: bool, by_arrow: bool, by_group_key: bool) void {
-        const window = c.wSwitchPanelSelectNext(
-            cycle.panel,
+        const window = switchpanel.wSwitchPanelSelectNext(
+            cycle.panel.?,
             @intFromBool(back),
             @intFromBool(!by_arrow),
             @intFromBool(!cycle.class_only and by_group_key),
@@ -58,9 +60,9 @@ const Cycle = struct {
             c.KeyRelease => return cycle.released(event.keycode),
             c.EnterNotify => {},
             // If it stays in the queue, its release is gone when somebody looks at it
-            c.ButtonPress => if (event.window != c.wSwitchPanelGetWindow(cycle.panel)) return .not_ours,
+            c.ButtonPress => if (event.window != switchpanel.wSwitchPanelGetWindow(cycle.panel.?)) return .not_ours,
             c.LeaveNotify, c.MotionNotify, c.ButtonRelease => {
-                const window: *Window = c.wSwitchPanelHandleEvent(cycle.panel, event) orelse return .go_on;
+                const window: *Window = switchpanel.wSwitchPanelHandleEvent(cycle.panel.?, event) orelse return .go_on;
                 cycle.choose(window, true);
                 if (event.type == c.ButtonRelease) return .done;
             },
@@ -80,12 +82,12 @@ const Cycle = struct {
         } else if (isKey(c.WKBD_FOCUSPREV, event) or previous_in_group or left) {
             cycle.step(true, left, previous_in_group);
         } else if (code == c.wKeycodeOf(c.XK_Home)) {
-            cycle.choose(c.wSwitchPanelSelectFirst(cycle.panel, c.False), true);
+            cycle.choose(switchpanel.wSwitchPanelSelectFirst(cycle.panel.?, c.False), true);
         } else if (code == c.wKeycodeOf(c.XK_End)) {
-            cycle.choose(c.wSwitchPanelSelectFirst(cycle.panel, c.True), true);
+            cycle.choose(switchpanel.wSwitchPanelSelectFirst(cycle.panel.?, c.True), true);
         } else if (code == c.wKeycodeOf(c.XK_Escape)) {
             // The first one is where it started
-            cycle.choose(c.wSwitchPanelSelectFirst(cycle.panel, c.False), false);
+            cycle.choose(switchpanel.wSwitchPanelSelectFirst(cycle.panel.?, c.False), false);
             return .canceled;
         } else if (code == c.wKeycodeOf(c.XK_Return)) {
             return .done;
@@ -140,7 +142,7 @@ pub fn StartWindozeCycle(window: ?*Window, start: *const c.WEvent, next: c.Bool,
 
     var cycle: Cycle = .{
         .screen = screen,
-        .panel = c.wInitSwitchPanel(screen, first, class_only),
+        .panel = switchpanel.wInitSwitchPanel(screen, first, class_only),
         .class_only = class_only != 0,
         .binding = binding,
         .focused = first,
@@ -148,9 +150,9 @@ pub fn StartWindozeCycle(window: ?*Window, start: *const c.WEvent, next: c.Bool,
     };
     if (cycle.panel) |panel| {
         cycle.choose(if (first.flags.mapped and c.wPreferences.panel_only_open == 0)
-            c.wSwitchPanelSelectNext(panel, @intFromBool(!forward), c.True, c.False)
+            switchpanel.wSwitchPanelSelectNext(panel, @intFromBool(!forward), c.True, c.False)
         else
-            c.wSwitchPanelSelectFirst(panel, c.False), true);
+            switchpanel.wSwitchPanelSelectFirst(panel, c.False), true);
     }
 
     var event: c.WEvent = undefined;
@@ -162,7 +164,7 @@ pub fn StartWindozeCycle(window: ?*Window, start: *const c.WEvent, next: c.Bool,
     }
 
     if (has_modifier) c.wUngrabKeyboard();
-    if (cycle.panel) |panel| c.wSwitchPanelDestroy(panel);
+    if (cycle.panel) |panel| switchpanel.wSwitchPanelDestroy(panel);
 
     if (outcome != .canceled) if (cycle.chosen) |chosen| {
         c.wRaiseFrame(chosen.frame.*.core);

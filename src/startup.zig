@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const cursors = @import("x11/cursors.zig");
 const defaults = @import("defaults.zig");
 const dragdrop = @import("x11/dragdrop.zig");
 const plist = @import("plist.zig");
@@ -101,7 +102,7 @@ pub fn manageScreens(default_screen_only: bool) void {
 
     findAtoms();
     if (@hasDecl(c, "USE_DOCK_XDND")) dragdrop.wPrepareDrops();
-    c.wInitCursors();
+    cursors.wInitCursors();
     // A crash is not handled here: the monitor process sees it and restarts us
     c.wLoopHandleSignals();
     c.wHandleLostServer();

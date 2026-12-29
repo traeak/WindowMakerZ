@@ -5,6 +5,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const timers = @import("timers.zig");
 const colormap = @import("x11/colormap.zig");
+const balloon = @import("balloon.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 const Corner = @import("corners.zig").Corner;
@@ -31,7 +32,7 @@ pub fn entered(event: *c.WEvent) void {
     if (event.window == event.root and event.detail == c.NotifyAncestor and c.wPreferences.focus_mode != c.WKF_CLICK) {
         c.wSetFocusTo(screen, screen.focused_window);
     }
-    if (@hasDecl(c, "BALLOON_TEXT")) c.wBalloonEnteredObject(screen, object);
+    if (@hasDecl(c, "BALLOON_TEXT")) balloon.wBalloonEnteredObject(screen, object);
 }
 
 /// The window comes up after a while, also if it had the focus before: the pointer may

@@ -7,6 +7,7 @@ const Levels = @import("levels.zig").Levels;
 const ewmh = @import("ewmh.zig");
 const managed = @import("screen.zig");
 const colormap = @import("x11/colormap.zig");
+const inspector = @import("inspector.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -37,7 +38,7 @@ pub fn RestoreDesktop(screen: *c.WScreen) void {
     }
 
     c.wGrabServer();
-    c.wDestroyInspectorPanels();
+    inspector.wDestroyInspectorPanels();
     releaseWindows(screen);
     c.wUngrabServer();
 

@@ -16,6 +16,7 @@ const tr = common.tr;
 const plist = @import("plist.zig");
 const rootmenu = @import("rootmenu.zig");
 const switchmenu = @import("switchmenu.zig");
+const winmenu = @import("winmenu.zig");
 const PropList = @import("base").proplist.PropList;
 
 /// How close to the edge of the screen a menu begins to scroll.
@@ -880,7 +881,7 @@ fn renameWorkspace(screen: *c.WScreen, number: c_int) void {
 /// The same press goes on in the menu of the window.
 fn openWindowMenu(window: *c.WWindow, event: *c.WEvent) void {
     const screen: *c.WScreen = window.screen_ptr;
-    c.OpenWindowMenu2(window, event.x_root, event.y_root, c.False);
+    winmenu.OpenWindowMenu2(window, event.x_root, event.y_root, c.False);
     event.send_event = c.True;
     pressed(&screen.window_menu.*.menu.*.descriptor, event);
     c.wUngrabPointer();

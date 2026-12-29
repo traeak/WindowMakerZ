@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const present = @import("x11/present.zig");
 const cast = common.cast;
 const c = common.c;
 
@@ -27,7 +28,7 @@ export fn move_window(window: c.Window, from_x: c_int, from_y: c_int, to_x: c_in
     if (@hasDecl(c, "USE_ANIMATIONS") and c.wPreferences.no_animations == 0) {
         slide_windows(&.{window}, 1, from_x, from_y, to_x, to_y);
     } else {
-        c.wMoveWindow(window, to_x, to_y);
+        present.wMoveWindow(window, to_x, to_y);
     }
 }
 
@@ -72,7 +73,7 @@ export fn slide_windows(windows: [*]const c.Window, count: c_int, from_x: c_int,
 fn moveRow(row: []const c.Window, x: c_int, y: c_int) void {
     var next = x;
     for (row) |window| {
-        c.wMoveWindow(window, next, y);
+        present.wMoveWindow(window, next, y);
         next +%= c.wPreferences.icon_size;
     }
 }

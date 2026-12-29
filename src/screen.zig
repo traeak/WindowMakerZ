@@ -15,6 +15,13 @@ const paths = @import("base").paths;
 const plist = @import("plist.zig");
 const rootmenu = @import("rootmenu.zig");
 const session = @import("session.zig");
+const colors = @import("x11/colors.zig");
+const cursors = @import("x11/cursors.zig");
+const balloon = @import("balloon.zig");
+const geometryview = @import("geometryview.zig");
+const outline = @import("x11/outline.zig");
+const present = @import("x11/present.zig");
+const randr = @import("randr.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
 const saveWorkspaces = @import("workspace.zig").saveState;
@@ -40,12 +47,12 @@ pub fn init(number: c_int) ?*c.WScreen {
         giveUp(screen);
         return null;
     }
-    c.wInitOutline(screen);
+    outline.wInitOutline(screen);
     defaults.readSettings(screen, plist.of(c.w_global.domain.wmaker.*.dictionary));
 
     c.wInitFocus(screen);
     screen.dock_shadow = c.wCoreCreateShadow(screen, c.wPreferences.icon_size);
-    screen.workspace_name = c.wCreatePopup(screen, 0, screen.icon_back_texture.*.normal);
+    screen.workspace_name = present.wCreatePopup(screen, 0, screen.icon_back_texture.*.normal);
     ewmh.start(screen);
     _ = c.wWorkspaceNew(screen);
     createPixmaps(screen);
@@ -57,9 +64,9 @@ pub fn init(number: c_int) ?*c.WScreen {
     for ([_]c.Window{ screen.info_window, screen.root_win }) |window|
         c.wSetNumber(window, noticeboard, c.XA_WINDOW, @bitCast(screen.info_window));
 
-    if (@hasDecl(c, "BALLOON_TEXT")) c.wBalloonInitialize(screen);
+    if (@hasDecl(c, "BALLOON_TEXT")) balloon.wBalloonInitialize(screen);
     screen.info_text_font = fonts.forHeaders(fonts.system(.bold, 12));
-    screen.gview = c.WCreateGeometryView(screen.rcontext);
+    screen.gview = @ptrCast(geometryview.WCreateGeometryView(screen.rcontext));
     wScreenUpdateUsableArea(screen);
     return screen;
 }
@@ -70,7 +77,7 @@ fn initMonitors(screen: *c.WScreen) void {
     for (usable, 0..) |*area, i| area.* = areaOf(c.wGetRectForHead(screen, cast(c_int, i)));
     screen.usableArea = usable.ptr;
     screen.totalUsableArea = (gpa.dupe(c.WArea, usable) catch common.oom()).ptr;
-    if (@hasDecl(c, "USE_RANDR")) c.wRandRInit(screen);
+    if (@hasDecl(c, "USE_RANDR")) randr.init(screen);
 }
 
 /// Whether we are the window manager now, and can open windows.
@@ -81,10 +88,10 @@ fn manage(screen: *c.WScreen) bool {
     // Also if it has failed, or errors would never be shown again
     if (c.wHaveErrors() != 0 or !is_free) return false;
 
-    if (c.wInitColors(screen) == 0) return false;
+    if (colors.wInitColors(screen) == 0) return false;
     c.wCreateCutBuffers();
     // Not before: if it is not our screen, the cursor belongs to somebody else
-    c.wShowCursor(screen.root_win, c.WCUR_ROOT);
+    cursors.wShowCursor(screen.root_win, c.WCUR_ROOT);
     return true;
 }
 
@@ -104,7 +111,7 @@ fn giveUp(screen: *c.WScreen) void {
 
 /// The end comes soon, so this is only what would do harm until then.
 pub fn deinit(screen: *c.WScreen) void {
-    if (@hasDecl(c, "USE_RANDR")) c.wRandRTeardown(screen);
+    if (@hasDecl(c, "USE_RANDR")) randr.teardown(screen);
 }
 
 const indicators = .{

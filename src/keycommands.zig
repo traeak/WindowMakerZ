@@ -17,6 +17,7 @@ const isResizable = common.isResizable;
 const marks = @import("marks.zig");
 const rootmenu = @import("rootmenu.zig");
 const switchmenu = @import("switchmenu.zig");
+const winmenu = @import("winmenu.zig");
 const workspacemap = @import("workspacemap.zig");
 
 /// The window is the one that had the focus when the key was pressed. Most commands are only
@@ -34,7 +35,7 @@ pub fn run(command: c_int, screen: *c.WScreen, window: ?*c.WWindow, event: *c.WE
             switchmenu.OpenSwitchMenu(screen, middle.x, middle.y, c.True);
         },
         c.WKBD_MINIMIZEALL => {
-            c.CloseWindowMenu(screen);
+            winmenu.CloseWindowMenu(screen);
             hide.miniaturizeAll(screen);
         },
         c.WKBD_RAISELOWER => {
@@ -97,52 +98,52 @@ fn isFullscreen(screen: *const c.WScreen) bool {
 fn forFocused(command: c_int, screen: *c.WScreen, window: *c.WWindow, event: *const c.WEvent) bool {
     if (maximizing(command)) |wanted| {
         if (!isResizable(window)) return true;
-        c.CloseWindowMenu(screen);
+        winmenu.CloseWindowMenu(screen);
         c.handleMaximize(window, wanted.directions | c.MAX_KEYBOARD);
         if (wanted.moves_pointer) focus.movePointerTo(window);
         return true;
     }
     const core = window.frame.*.core;
     switch (command) {
-        c.WKBD_WINDOWMENU => c.OpenWindowMenu(window, window.frame_x, window.frame_y + window.frame.*.top_width, c.True),
+        c.WKBD_WINDOWMENU => winmenu.OpenWindowMenu(window, window.frame_x, window.frame_y + window.frame.*.top_width, c.True),
         c.WKBD_MINIATURIZE => if (!hasAttribute(window, "no_miniaturizable")) {
-            c.CloseWindowMenu(screen);
+            winmenu.CloseWindowMenu(screen);
             if (window.protocols.MINIATURIZE_WINDOW) {
                 c.wClientSendProtocol(window, c.w_global.atom.gnustep.wm_miniaturize_window, event.time);
             } else c.wIconifyWindow(window);
         },
         c.WKBD_HIDE => {
             const application: ?*c.WApplication = c.wApplicationOf(window.main_window);
-            c.CloseWindowMenu(screen);
+            winmenu.CloseWindowMenu(screen);
             if (application) |known| if (!hasAttribute(known.main_window_desc, "no_appicon")) c.wHideApplication(known);
         },
         c.WKBD_HIDE_OTHERS => {
-            c.CloseWindowMenu(screen);
+            winmenu.CloseWindowMenu(screen);
             c.wHideOtherApplications(window);
         },
         c.WKBD_KEEP_ON_TOP => toggleLevel(screen, core, c.WMFloatingLevel),
         c.WKBD_KEEP_AT_BOTTOM => toggleLevel(screen, core, c.WMSunkenLevel),
         c.WKBD_OMNIPRESENT => {
-            c.CloseWindowMenu(screen);
+            winmenu.CloseWindowMenu(screen);
             c.wWindowSetOmnipresent(window, @intFromBool(!window.flags.omnipresent));
         },
         c.WKBD_RAISE => {
-            c.CloseWindowMenu(screen);
+            winmenu.CloseWindowMenu(screen);
             c.wRaiseFrame(core);
         },
         c.WKBD_LOWER => {
-            c.CloseWindowMenu(screen);
+            winmenu.CloseWindowMenu(screen);
             c.wLowerFrame(core);
         },
         c.WKBD_SHADE => if (!hasAttribute(window, "no_shadeable")) {
             if (window.flags.shaded) c.wUnshadeWindow(window) else c.wShadeWindow(window);
         },
         c.WKBD_MOVERESIZE => if (isResizable(window) or isMovable(window)) {
-            c.CloseWindowMenu(screen);
+            winmenu.CloseWindowMenu(screen);
             keyboardmove.run(window);
         },
         c.WKBD_CLOSE => if (!hasAttribute(window, "no_closable")) {
-            c.CloseWindowMenu(screen);
+            winmenu.CloseWindowMenu(screen);
             if (window.protocols.DELETE_WINDOW) c.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, event.time);
         },
         c.WKBD_SELECT => toggleSelected(window),
@@ -177,7 +178,7 @@ fn maximizing(command: c_int) ?Maximizing {
 }
 
 fn toggleLevel(screen: *c.WScreen, core: *c.WCoreWindow, level: c_int) void {
-    c.CloseWindowMenu(screen);
+    winmenu.CloseWindowMenu(screen);
     c.ChangeStackingLevel(core, if (core.stacking.*.window_level != level) level else c.WMNormalLevel);
 }
 

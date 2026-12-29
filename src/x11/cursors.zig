@@ -6,7 +6,7 @@ const common = @import("../common.zig");
 const c = common.c;
 
 /// None shows the one of the window behind.
-var cursors: [c.WCUR_LAST]c.WCursor = @splat(c.None);
+var cursors: [c.WCUR_LAST]c.Cursor = @splat(c.None);
 
 /// The ones of X that the configuration can name.
 const names = .{
@@ -33,7 +33,7 @@ const glyphs = blk: {
 };
 
 /// Before the configuration is read.
-export fn wInitCursors() void {
+pub fn wInitCursors() void {
     const first = .{
         .{ c.WCUR_ROOT, c.XC_left_ptr },
         .{ c.WCUR_ARROW, c.XC_top_left_arrow },
@@ -55,7 +55,7 @@ export fn wInitCursors() void {
     cursors[c.WCUR_EMPTY] = createEmpty();
 }
 
-fn createEmpty() c.WCursor {
+fn createEmpty() c.Cursor {
     const nothing: [1]u8 = .{0};
     const bitmap = c.XCreateBitmapFromData(c.dpy, c.XDefaultRootWindow(c.dpy), &nothing, 1, 1);
     defer _ = c.XFreePixmap(c.dpy, bitmap);
@@ -64,7 +64,7 @@ fn createEmpty() c.WCursor {
 }
 
 /// Returns False if there is none with this name.
-export fn wFindCursor(name: [*:0]const u8, cursor: *c.WCursor) c.Bool {
+pub fn wFindCursor(name: [*:0]const u8, cursor: *c.Cursor) c.Bool {
     for (glyphs) |entry| {
         if (std.ascii.eqlIgnoreCase(entry.name, std.mem.span(name))) {
             cursor.* = c.XCreateFontCursor(c.dpy, entry.glyph);
@@ -76,7 +76,7 @@ export fn wFindCursor(name: [*:0]const u8, cursor: *c.WCursor) c.Bool {
 
 /// From two files with bitmaps: what is black, and what isn't transparent. Returns
 /// False after a warning if one of them can't be used.
-export fn wReadCursor(image_file: [*:0]const u8, mask_file: [*:0]const u8, cursor: *c.WCursor) c.Bool {
+pub fn wReadCursor(image_file: [*:0]const u8, mask_file: [*:0]const u8, cursor: *c.Cursor) c.Bool {
     const image = readBitmap(image_file);
     defer if (image) |bitmap| bitmap.free();
     const mask = readBitmap(mask_file);
@@ -130,18 +130,18 @@ fn readBitmap(name: [*:0]const u8) ?Bitmap {
 }
 
 /// From now on, instead of the one that there was.
-export fn wUseCursor(screen: *const c.WScreen, which: c.w_cursor, cursor: c.WCursor) void {
+pub fn wUseCursor(screen: *const c.WScreen, which: c.w_cursor, cursor: c.Cursor) void {
     if (cursors[which] != c.None) _ = c.XFreeCursor(c.dpy, cursors[which]);
     cursors[which] = cursor;
     if (which == c.WCUR_ROOT and cursor != c.None) wShowCursor(screen.root_win, which);
 }
 
 /// While the pointer is in this window.
-export fn wShowCursor(window: c.Window, which: c.w_cursor) void {
+pub fn wShowCursor(window: c.Window, which: c.w_cursor) void {
     _ = c.XDefineCursor(c.dpy, window, cursors[which]);
 }
 
 /// For calls of X.
-pub fn wCursorOf(which: c.w_cursor) c.WCursor {
+pub fn wCursorOf(which: c.w_cursor) c.Cursor {
     return cursors[which];
 }

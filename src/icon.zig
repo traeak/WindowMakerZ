@@ -5,10 +5,12 @@
 const std = @import("std");
 const common = @import("common.zig");
 const notifications = @import("notifications.zig");
+const present = @import("x11/present.zig");
 const paths = @import("base").paths;
 const timers = @import("timers.zig");
 const windowhints = @import("windowhints.zig");
 const windowicon = @import("windowicon.zig");
+const winmenu = @import("winmenu.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -313,7 +315,7 @@ export fn get_rimage_icon_from_wm_hints(hinted: ?*Icon) ?*Image {
 fn imageFromHints(icon: *Icon, window: *Window) ?*Image {
     const hints: *const c.XWMHints = window.wm_hints orelse return null;
     if (hints.flags & c.IconPixmapHint == 0 or hints.icon_pixmap == c.None) return null;
-    return c.wGrabAll(icon.core.*.screen_ptr, hints.icon_pixmap, if (hints.flags & c.IconMaskHint != 0) hints.icon_mask else c.None);
+    return present.wGrabAll(icon.core.*.screen_ptr, hints.icon_pixmap, if (hints.flags & c.IconMaskHint != 0) hints.icon_mask else c.None);
 }
 
 fn iconOf(descriptor: [*c]c.WObjDescriptor) *Icon {
@@ -342,7 +344,7 @@ fn pressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) v
             c.wSelectWindow(window, @intFromBool(!window.flags.selected));
         }
     } else if (button == c.Button3) {
-        c.OpenMiniwindowMenu(window, event.*.x_root, event.*.y_root);
+        winmenu.OpenMiniwindowMenu(window, event.*.x_root, event.*.y_root);
         // The button can stay pressed to choose an entry
         const menu = &window.screen_ptr.*.window_menu.*.menu.*.descriptor;
         event.*.send_event = c.True;
