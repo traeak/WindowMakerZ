@@ -9,6 +9,7 @@ const freespace = @import("freespace.zig");
 const heads = @import("heads.zig");
 const input = @import("x11/input.zig");
 const monitors = @import("x11/monitors.zig");
+const preferences = @import("preferences.zig");
 const Rect = freespace.Rect;
 
 fn known(screen: *const c.WScreen) []const c.WMRect {
@@ -132,14 +133,14 @@ pub fn wGetUsableAreaForHead(screen: *c.WScreen, head: c_int, total: ?*c.WArea, 
     if (without_icons == 0 or screen.dock == null) return area;
 
     const dock: *const c.WDock = screen.dock;
-    const offset = c.wPreferences.icon_size + c.DOCK_EXTRA_SPACE;
-    if (c.wPreferences.no_window_over_dock != 0) {
+    const offset = preferences.icon_size + c.DOCK_EXTRA_SPACE;
+    if (preferences.no_window_over_dock != 0) {
         if (wAppIconTouchesHead(dock.icon_array[0], head) != 0) {
             if (dock.on_right_side) area.x2 -= offset else area.x1 += offset;
         }
-    } else if (c.wPreferences.no_window_over_icons != 0 and c.wPreferences.icon_yard & c.IY_VERT != 0) {
+    } else if (preferences.no_window_over_icons != 0 and preferences.icon_yard & preferences.yard.vertical != 0) {
         // The icons are next to the dock if both are on the same side
-        const icons_on_right_side = c.wPreferences.icon_yard & c.IY_RIGHT != 0;
+        const icons_on_right_side = preferences.icon_yard & preferences.yard.right != 0;
         if (dock.on_right_side and icons_on_right_side) area.x2 -= offset;
         if (!dock.on_right_side and !icons_on_right_side) area.x1 += offset;
     }

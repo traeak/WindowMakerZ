@@ -7,6 +7,7 @@ const iconchoice = @import("iconchoice.zig");
 const icons = @import("icon.zig");
 const miniaturize = @import("miniaturize.zig");
 const objects = @import("x11/objects.zig");
+const preferences = @import("preferences.zig");
 const properties = @import("x11/properties.zig");
 const stacking = @import("stacking.zig");
 const c = common.c;
@@ -14,8 +15,8 @@ const cast = common.cast;
 const atom = ewmh.atom;
 
 fn wantedSize() c_int {
-    const size = c.wPreferences.icon_size;
-    if (c.wPreferences.enforce_icon_margin == 0) return size;
+    const size = preferences.icon_size;
+    if (preferences.enforce_icon_margin == 0) return size;
     // Three quarters of it leave room for the title of a miniwindow. It should be a multiple of 4
     return @as(c_int, @trunc(@as(f64, @floatFromInt(size)) * 0.75 + 0.5)) & ~@as(c_int, 3);
 }
@@ -51,7 +52,7 @@ pub fn read(window: c.Window) ?*c.RImage {
     const numbers = properties.wGetNumbers(window, atom(.wm_icon), c.XA_CARDINAL, 2, &count) orelse return null;
     defer common.free(numbers);
     const image = bestImage(numbers[0..cast(usize, count)], wantedSize()) orelse return null;
-    return icons.wIconValidateIconSize(image, c.wPreferences.icon_size);
+    return icons.wIconValidateIconSize(image, preferences.icon_size);
 }
 
 pub fn update(window: *c.WWindow) void {

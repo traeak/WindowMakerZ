@@ -11,6 +11,7 @@ const arrange = @import("arrange.zig");
 const backgrounds = @import("backgrounds.zig");
 const docks = @import("dock.zig");
 const imagefile = @import("imagefile.zig");
+const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const texture_zig = @import("texture.zig");
 const workspaces = @import("workspace.zig");
@@ -21,12 +22,11 @@ const gpa = common.gpa;
 const Refresh = setting.Refresh;
 const Plist = @import("base").proplist.PropList;
 const Screen = c.WScreen;
-const prefs = &c.wPreferences;
 
 // The same for all screens
 
 pub fn setNoDock(off: bool) Refresh {
-    const flags = &prefs.flags;
+    const flags = &preferences.flags;
     flags.nodock = flags.nodock or off;
     // Drawers need the dock
     flags.nodrawer = flags.nodrawer or flags.nodock;
@@ -34,27 +34,27 @@ pub fn setNoDock(off: bool) Refresh {
 }
 
 pub fn setNoClip(off: bool) Refresh {
-    prefs.flags.noclip = prefs.flags.noclip or off;
+    preferences.flags.noclip = preferences.flags.noclip or off;
     return .{};
 }
 
 pub fn setNoDrawers(off: bool) Refresh {
-    prefs.flags.nodrawer = prefs.flags.nodrawer or off;
+    preferences.flags.nodrawer = preferences.flags.nodrawer or off;
     return .{};
 }
 
 pub fn setClipInDock(on: bool) Refresh {
-    prefs.flags.clip_merged_in_dock = on;
+    preferences.flags.clip_merged_in_dock = on;
     return setNoClip(on);
 }
 
 pub fn setWrapInDock(on: bool) Refresh {
-    prefs.flags.wrap_appicons_in_dock = on;
+    preferences.flags.wrap_appicons_in_dock = on;
     return .{};
 }
 
 pub fn setDoubleClickTime(time: c_int) Refresh {
-    prefs.dblclick_time = if (time <= 0) 1 else time;
+    preferences.dblclick_time = if (time <= 0) 1 else time;
     return .{};
 }
 
@@ -63,7 +63,7 @@ pub fn setDoubleClickTime(time: c_int) Refresh {
 pub fn Space(comptime field: []const u8) type {
     return struct {
         pub fn use(space: c_int) Refresh {
-            @field(prefs, field) = @max(-1000, @min(space, 1000));
+            @field(preferences, field) = @max(-1000, @min(space, 1000));
             return .{ .window_font = true, .menu_title_font = true, .menu_font = true };
         }
     };
@@ -198,15 +198,15 @@ pub fn setMenuTextBack(screen: *Screen, texture: *c.WTexture) Refresh {
 }
 
 pub fn setWorkspaceMapBack(_: *Screen, texture: *c.WTexture) Refresh {
-    if (prefs.wsmbackTexture != null) texture_zig.wTextureDestroy(prefs.wsmbackTexture);
-    prefs.wsmbackTexture = texture;
+    if (preferences.wsmbackTexture != null) texture_zig.wTextureDestroy(preferences.wsmbackTexture);
+    preferences.wsmbackTexture = texture;
     return .{ .window_textures = true };
 }
 
 /// The texture is only needed for the pictures that are made of it.
 pub fn setIconBack(screen: *Screen, texture: *c.WTexture) Refresh {
     defer texture_zig.wTextureDestroy(texture);
-    const size = prefs.icon_size;
+    const size = preferences.icon_size;
     const relief: c_int = if (texture.any.type & c.WREL_BORDER_MASK != 0) c.WREL_ICON else c.WREL_FLAT;
     const tile = texture_zig.wTextureRenderImage(texture, size, size, relief) orelse {
         common.warning(@src(), tr("could not render texture for icon background"), .{});
@@ -216,8 +216,8 @@ pub fn setIconBack(screen: *Screen, texture: *c.WTexture) Refresh {
     const is_first = screen.icon_tile == null;
     replaceImage(&screen.icon_tile, tile);
     properties.PropSetIconTileHint(screen, tile);
-    if (!prefs.flags.noclip or prefs.flags.clip_merged_in_dock) replaceImage(&screen.clip_tile, docks.wClipMakeTile(tile));
-    if (!prefs.flags.nodrawer) replaceImage(&screen.drawer_tile, docks.wDrawerMakeTile(screen, tile));
+    if (!preferences.flags.noclip or preferences.flags.clip_merged_in_dock) replaceImage(&screen.clip_tile, docks.wClipMakeTile(tile));
+    if (!preferences.flags.nodrawer) replaceImage(&screen.drawer_tile, docks.wDrawerMakeTile(screen, tile));
     replaceImage(&screen.def_icon_rimage, null);
     replaceSolid(&screen.icon_back_texture, texture_zig.wTextureMakeSolid(screen, texture.any.color));
     return .{ .icon_tile = !is_first };
@@ -252,7 +252,7 @@ pub fn setWorkspaceBacks(screen: *Screen, list: *Plist) Refresh {
         }
     } else {
         if (textures.len == 0 or backgrounds.start_bg_helper(screen) == 0) return .{};
-        backgrounds.SendHelperMessage(screen, 'P', -1, prefs.pixmap_path);
+        backgrounds.SendHelperMessage(screen, 'P', -1, preferences.pixmap_path);
     }
 
     for (textures, 1..) |texture, i| {
@@ -285,8 +285,8 @@ pub fn setWorkspaceBack(screen: *Screen, background: setting.Background) Refresh
         backgrounds.SendHelperMessage(screen, 'C', screen.current_workspace + 1, null);
     } else if (std.mem.findAny(u8, text, "'\\") == null) {
         const command = std.fmt.allocPrintSentinel(gpa, "wmsetbg {s}{s} -p '{s}' &", .{
-            if (prefs.no_dithering != 0) "-m" else "-d",
-            if (prefs.smooth_workspace_back != 0) " -S" else "",
+            if (preferences.no_dithering != 0) "-m" else "-d",
+            if (preferences.smooth_workspace_back != 0) " -S" else "",
             text,
         }, 0) catch common.oom();
         defer gpa.free(command);
@@ -303,7 +303,7 @@ pub fn SwitchPanelImages(comptime key: [:0]const u8) type {
         pub fn use(screen: *Screen, list: *Plist) Refresh {
             const items = list.items() orelse &.{};
             switch (items.len) {
-                0 => replaceImage(&prefs.swtileImage, null),
+                0 => replaceImage(&preferences.swtileImage, null),
                 1 => setTile(screen, items[0]),
                 4 => {
                     const file, const width, const height = .{
@@ -331,11 +331,11 @@ pub fn SwitchPanelImages(comptime key: [:0]const u8) type {
             };
             const path = find(file) orelse return;
             defer common.free(path);
-            replaceImage(&prefs.swtileImage, load(screen, path));
+            replaceImage(&preferences.swtileImage, load(screen, path));
         }
 
         fn find(file: [*:0]const u8) ?[*:0]u8 {
-            return imagefile.FindImage(prefs.pixmap_path, file) orelse {
+            return imagefile.FindImage(preferences.pixmap_path, file) orelse {
                 common.warning(@src(), tr("Could not find image \"%s\" for option \"%s\""), .{ file, key.ptr });
                 return null;
             };
@@ -364,11 +364,11 @@ pub fn SwitchPanelImages(comptime key: [:0]const u8) type {
             const columns = [_][2]c_int{ .{ 0, side }, .{ side, width }, .{ side + width, side } };
             const rows = [_][2]c_int{ .{ 0, end }, .{ end, height }, .{ end + height, end } };
             var has_all = true;
-            for (&prefs.swbackImage, 0..) |*part, i| {
+            for (&preferences.swbackImage, 0..) |*part, i| {
                 replaceImage(part, cut(image, columns[i % 3], rows[i / 3]));
                 if (part.* == null) has_all = false;
             }
-            if (!has_all) for (&prefs.swbackImage) |*part| replaceImage(part, null);
+            if (!has_all) for (&preferences.swbackImage) |*part| replaceImage(part, null);
         }
 
         fn cut(image: *c.RImage, column: [2]c_int, row: [2]c_int) ?*c.RImage {
@@ -391,7 +391,7 @@ pub fn Texts(
 ) type {
     return struct {
         pub fn use(screen: *Screen, list: *Plist) Refresh {
-            const places = &@field(prefs, field);
+            const places = &@field(preferences, field);
             const items = list.items() orelse &.{};
             if (items.len != places.len) {
                 common.warning(@src(), tr(wrong_count), .{key.ptr});

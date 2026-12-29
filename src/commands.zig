@@ -6,6 +6,7 @@ const dialogs = @import("dialogs.zig");
 const events = @import("x11/events.zig");
 const input = @import("x11/input.zig");
 const main = @import("main.zig");
+const preferences = @import("preferences.zig");
 const selection_zig = @import("x11/selection.zig");
 const shutdown = @import("shutdown.zig");
 const tr = common.tr;
@@ -171,7 +172,7 @@ pub fn ExecuteExitCommand(screen: *c.WScreen, mode: c_long) void {
     defer static.inside = false;
 
     if (mode != quick) {
-        const save_session = c.wPreferences.save_session_on_exit;
+        const save_session = preferences.save_session_on_exit;
         const answer = dialogs.wExitDialog(
             screen,
             tr("Exit"),
@@ -181,7 +182,7 @@ pub fn ExecuteExitCommand(screen: *c.WScreen, mode: c_long) void {
             null,
         );
         // Then this does not change, either
-        if (answer == dialogs.Answer.alternate) c.wPreferences.save_session_on_exit = save_session;
+        if (answer == dialogs.Answer.alternate) preferences.save_session_on_exit = save_session;
         if (answer != dialogs.Answer.default) return;
     }
     shutdown.Shutdown(.exit);

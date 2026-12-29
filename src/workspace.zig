@@ -22,6 +22,7 @@ const iconpaint = @import("iconpaint.zig");
 const menupaint = @import("menupaint.zig");
 const menus = @import("menu.zig");
 const objects = @import("x11/objects.zig");
+const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
@@ -42,7 +43,7 @@ fn all(screen: *const c.WScreen) []const [*c]c.WWorkspace {
 }
 
 fn hasClips() bool {
-    return !c.wPreferences.flags.noclip;
+    return !preferences.flags.noclip;
 }
 
 /// What the notifications about workspaces carry.
@@ -216,15 +217,15 @@ pub fn wWorkspaceRelativeChange(screen: *c.WScreen, amount: c_int) void {
     if (amount < 0) {
         if (wanted >= 0) {
             wWorkspaceChange(screen, wanted);
-        } else if (c.wPreferences.ws_cycle != 0) {
+        } else if (preferences.ws_cycle != 0) {
             wWorkspaceChange(screen, count + wanted);
         }
     } else if (amount > 0) {
         if (wanted < count) {
             wWorkspaceChange(screen, wanted);
-        } else if (c.wPreferences.ws_advance != 0) {
+        } else if (preferences.ws_advance != 0) {
             wWorkspaceChange(screen, @min(wanted, c.MAX_WORKSPACES - 1));
-        } else if (c.wPreferences.ws_cycle != 0) {
+        } else if (preferences.ws_cycle != 0) {
             wWorkspaceChange(screen, @rem(wanted, count));
         }
     }
@@ -233,7 +234,7 @@ pub fn wWorkspaceRelativeChange(screen: *c.WScreen, amount: c_int) void {
 /// Also if it is the current one.
 pub fn wWorkspaceForceChange(screen: *c.WScreen, number: c_int) void {
     if (number >= c.MAX_WORKSPACES or number < 0) return;
-    if (c.wPreferences.enable_workspace_pager != 0 and c.w_global.process_workspacemap_event == 0) workspacemap.wWorkspaceMapUpdate(screen);
+    if (preferences.enable_workspace_pager != 0 and c.w_global.process_workspacemap_event == 0) workspacemap.wWorkspaceMapUpdate(screen);
     backgrounds.SendHelperMessage(screen, 'C', number + 1, null);
     wWorkspaceMake(screen, number - screen.workspace_count + 1);
     docks.wClipUpdateForWorkspaceChange(screen, number);
@@ -252,7 +253,7 @@ pub fn wWorkspaceForceChange(screen: *c.WScreen, number: c_int) void {
     }
 
     // The icons of several workspaces could lie on top of each other
-    if (c.wPreferences.sticky_icons == 0) arrange.wArrangeIcons(screen, c.False);
+    if (preferences.sticky_icons == 0) arrange.wArrangeIcons(screen, c.False);
     if (screen.dock) |dock| iconpaint.wIconPaint(dock.*.icon_array[0].*.icon);
     const clip = screen.workspaces[@intCast(number)].*.clip;
     if (hasClips() and (clip.*.auto_collapse or clip.*.auto_raise_lower)) {
@@ -321,7 +322,7 @@ fn showWindows(screen: *c.WScreen, number: c_int) ?*c.WWindow {
 
 /// The miniwindow, if it is only on the workspace of its window.
 fn ownMiniwindow(window: *c.WWindow) ?*c.WIcon {
-    if (c.wPreferences.sticky_icons != 0 or !window.flags.miniaturized or isOmnipresent(window)) return null;
+    if (preferences.sticky_icons != 0 or !window.flags.miniaturized or isOmnipresent(window)) return null;
     return window.icon;
 }
 
@@ -338,11 +339,11 @@ fn focusOne(screen: *c.WScreen, maybe: ?*c.WWindow) void {
     if (@as(?*c.WWindow, screen.focused_window)) |window| {
         if (wanted == null and window.flags.mapped) wanted = window;
     }
-    if (c.wPreferences.focus_mode == c.WKF_CLICK) return focus.wSetFocusTo(screen, wanted);
+    if (preferences.focus_mode == preferences.focus.click) return focus.wSetFocusTo(screen, wanted);
 
     var below: c.Window = undefined;
     const under_pointer: ?*c.WWindow = if (input.wQueryPointer(screen, &below, null, null, null) != 0) windows.wWindowFor(below) else null;
-    const use_wanted = under_pointer == null and c.wPreferences.focus_mode == c.WKF_SLOPPY;
+    const use_wanted = under_pointer == null and preferences.focus_mode == preferences.focus.sloppy;
     focus.wSetFocusTo(screen, if (use_wanted) wanted else under_pointer);
 }
 

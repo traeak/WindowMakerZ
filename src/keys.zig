@@ -14,6 +14,7 @@ const c = common.c;
 const keycommands = @import("keycommands.zig");
 const keytree = @import("keytree.zig");
 const marks = @import("marks.zig");
+const preferences = @import("preferences.zig");
 const startup = @import("startup.zig");
 const windows = @import("window.zig");
 
@@ -122,9 +123,9 @@ pub fn wCancelKeyChain() void {
 
 /// The user may have changed their mind.
 fn startTimer() void {
-    if (c.wPreferences.keychain_timeout_delay <= 0) return;
+    if (preferences.keychain_timeout_delay <= 0) return;
     timers.stop(&shortcut.chain_timer);
-    shortcut.chain_timer = timers.start(c.wPreferences.keychain_timeout_delay, shortcut, timedOut);
+    shortcut.chain_timer = timers.start(preferences.keychain_timeout_delay, shortcut, timedOut);
 }
 
 fn timedOut(_: @TypeOf(shortcut)) void {

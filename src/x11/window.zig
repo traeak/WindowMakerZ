@@ -7,6 +7,7 @@ const c = common.c;
 const colors = @import("colors.zig");
 const cursors = @import("cursors.zig");
 const objects = @import("objects.zig");
+const preferences = @import("../preferences.zig");
 const gpa = common.gpa;
 const Core = c.WCoreWindow;
 
@@ -35,7 +36,7 @@ pub fn wCoreCreateTopLevel(
     attributes.border_pixel = 0;
     attributes.event_mask = c.SubstructureRedirectMask | pointer_events;
     attributes.colormap = look.colormap;
-    if (c.wPreferences.use_saveunders != 0) {
+    if (preferences.use_saveunders != 0) {
         mask |= c.CWSaveUnder;
         attributes.save_under = c.True;
     }

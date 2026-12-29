@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const loop = @import("loop.zig");
 const main = @import("main.zig");
+const preferences = @import("preferences.zig");
 const cast = common.cast;
 const tr = common.tr;
 const c = common.c;
@@ -46,8 +47,8 @@ fn become(screen: *c.WScreen, input: c_int) noreturn {
     }
     _ = std.c.close(input);
 
-    const dither = if (c.wPreferences.no_dithering != 0) "-m" else "-d";
-    const arguments: [:null]const ?[*:0]const u8 = if (c.wPreferences.smooth_workspace_back != 0)
+    const dither = if (preferences.no_dithering != 0) "-m" else "-d";
+    const arguments: [:null]const ?[*:0]const u8 = if (preferences.smooth_workspace_back != 0)
         &.{ "wmsetbg", "-helper", "-S", dither }
     else
         &.{ "wmsetbg", "-helper", dither };

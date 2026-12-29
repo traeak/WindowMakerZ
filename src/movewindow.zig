@@ -14,6 +14,7 @@ const geometryview = @import("geometryview.zig");
 const heads = @import("heads.zig");
 const input = @import("x11/input.zig");
 const maximize = @import("maximize.zig");
+const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
 const Other = @import("resistance.zig").Other;
 const Others = @import("resistance.zig").Others;
@@ -25,7 +26,6 @@ const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
 const Point = freespace.Point;
 const Rect = freespace.Rect;
-const settings = &c.wPreferences;
 
 /// Together with the other selected windows if it is one of them. Returns whether it was
 /// moved. It may be gone then.
@@ -48,7 +48,7 @@ pub fn wMouseMoveWindow(window: *c.WWindow, press: *const c.WEvent) c.Bool {
 }
 
 fn needsSaveUnder() bool {
-    return settings.opaque_move != 0 and settings.use_saveunders == 0;
+    return preferences.opaque_move != 0 and preferences.use_saveunders == 0;
 }
 
 const Move = struct {
@@ -83,7 +83,7 @@ const Move = struct {
             .window = window,
             .screen = window.screen_ptr,
             .press = press,
-            .is_opaque = settings.opaque_move != 0,
+            .is_opaque = preferences.opaque_move != 0,
             .others = othersOf(window),
             .rect = rect,
             .wanted = .{ .x = rect.x, .y = rect.y },
@@ -149,7 +149,7 @@ const Move = struct {
     }
 
     fn hasNoDisplay(move: *const Move) bool {
-        return settings.move_display == c.WDIS_NEW and move.isAlone();
+        return preferences.move_display == preferences.geometry.line and move.isAlone();
     }
 
     /// Draws or removes the outline.
@@ -168,9 +168,9 @@ const Move = struct {
 
     fn start(move: *Move) void {
         const window = move.window;
-        if (window.flags.maximized != 0) switch (settings.drag_maximized_window) {
-            c.DRAGMAX_RESTORE => move.restoreSize(),
-            c.DRAGMAX_UNMAXIMIZE => {
+        if (window.flags.maximized != 0) switch (preferences.drag_maximized_window) {
+            preferences.maximized_drag.restore => move.restoreSize(),
+            preferences.maximized_drag.unmaximize => {
                 window.flags.maximized = 0;
                 window.flags.old_maximized = 0;
             },
@@ -204,7 +204,7 @@ const Move = struct {
         move.toggleSnap();
         move.moveTo(.{ .x = event.x_root, .y = event.y_root });
         move.toggleSnap();
-        if (move.warped or settings.no_autowrap != 0) {
+        if (move.warped or preferences.no_autowrap != 0) {
             move.warped = false;
             return true;
         }
@@ -241,7 +241,7 @@ const Move = struct {
     }
 
     fn hasResistance(move: *const Move) bool {
-        return move.isAlone() and settings.edge_resistance > 0;
+        return move.isAlone() and preferences.edge_resistance > 0;
     }
 
     fn moveTo(move: *Move, pointer: Point) void {
@@ -262,8 +262,8 @@ const Move = struct {
             const monitor = heads.rectOf(xinerama.wGetRectForHead(move.screen, head));
             const usable = move.screen.totalUsableArea[@intCast(head)];
             const how: @import("resistance.zig").Settings = .{
-                .distance = @divTrunc(@as(i64, settings.edge_resistance) * 20, 30),
-                .attract = settings.attract != 0,
+                .distance = @divTrunc(@as(i64, preferences.edge_resistance) * 20, 30),
+                .attract = preferences.attract != 0,
             };
             const area: @import("resistance.zig").Area = .{
                 .x1 = @max(usable.x1, monitor.x),
@@ -280,7 +280,7 @@ const Move = struct {
         move.rect.x = x;
         move.rect.y = y;
         if (move.is_opaque) drag.moveWindows(window, x - window.frame_x, y - window.frame_y);
-        if (move.isAlone() and settings.move_display == c.WDIS_FRAME_CENTER) {
+        if (move.isAlone() and preferences.move_display == preferences.geometry.floating) {
             drag.centerDisplay(move.screen, x + @divTrunc(rect.w, 2), y + @divTrunc(rect.h, 2));
         }
         move.toggle();
@@ -321,7 +321,7 @@ const Move = struct {
         const screen = move.screen;
         const current = screen.current_workspace;
         const last = screen.workspace_count - 1;
-        const cycles = settings.ws_cycle != 0;
+        const cycles = preferences.ws_cycle != 0;
         if (move.pointer.x <= 1) {
             if (current > 0) return move.cross(current - 1, .left);
             if (current == 0 and cycles) return move.cross(last, .left);
@@ -332,7 +332,7 @@ const Move = struct {
         } else if (current == last) {
             if (cycles or screen.workspace_count == c.MAX_WORKSPACES) return move.cross(0, .right);
             // Whoever insists gets a new one
-            if (move.old_pointer.x == move.pointer.x and settings.ws_advance != 0) move.countRubs();
+            if (move.old_pointer.x == move.pointer.x and preferences.ws_advance != 0) move.countRubs();
             if (@abs(move.rubs) > 2) {
                 _ = workspaces.wWorkspaceNew(screen);
                 return move.cross(screen.current_workspace + 1, .right);
@@ -378,10 +378,10 @@ const Move = struct {
     // Snapping
 
     fn updateSnap(move: *Move) void {
-        if (!common.isResizable(move.window) or settings.window_snapping == 0) return;
+        if (!common.isResizable(move.window) or preferences.window_snapping == 0) return;
         var snap: Snap = .at(move.screen, move.pointer);
         // The other edges lead to another workspace
-        if (settings.no_autowrap == 0 and snap != .top and snap != .bottom) snap = .none;
+        if (preferences.no_autowrap == 0 and snap != .top and snap != .bottom) snap = .none;
         if (move.snap == snap) return;
         move.toggleSnap();
         move.snap = snap;
@@ -442,8 +442,8 @@ const Snap = enum {
     bottom_right,
 
     fn at(screen: *const c.WScreen, point: Point) Snap {
-        const edge = settings.snap_edge_detect;
-        const corner = settings.snap_corner_detect;
+        const edge = preferences.snap_edge_detect;
+        const corner = preferences.snap_corner_detect;
         const right: i64 = screen.scr_width;
         const bottom: i64 = screen.scr_height;
         const in_top = point.y < corner;
@@ -467,7 +467,7 @@ const Snap = enum {
         }
         switch (snap) {
             .none, .left, .right => {},
-            .top => if (settings.snap_to_top_maximizes_fullscreen == 0) {
+            .top => if (preferences.snap_to_top_maximizes_fullscreen == 0) {
                 rect.h = @divTrunc(rect.h, 2);
             },
             else => rect.h = @divTrunc(rect.h, 2),
@@ -488,7 +488,7 @@ const Snap = enum {
             .none => 0,
             .left => directions_zig.vertical | directions_zig.left,
             .right => directions_zig.vertical | directions_zig.right,
-            .top => if (settings.snap_to_top_maximizes_fullscreen != 0)
+            .top => if (preferences.snap_to_top_maximizes_fullscreen != 0)
                 directions_zig.horizontal | directions_zig.vertical
             else
                 directions_zig.horizontal | directions_zig.top,

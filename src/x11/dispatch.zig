@@ -15,6 +15,7 @@ const dragdrop = @import("dragdrop.zig");
 const events = @import("events.zig");
 const manager = @import("manager.zig");
 const objects = @import("objects.zig");
+const preferences = @import("../preferences.zig");
 const randr = @import("../randr.zig");
 const startup = @import("../startup.zig");
 const window_zig = @import("../window.zig");
@@ -147,7 +148,7 @@ fn extension(event: *c.WEvent) void {
             c.XkbNewKeyboardNotify => keys.keyboardChanged(),
             c.XkbIndicatorStateNotify, c.XkbStateNotify => if (@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) {
                 // The second one comes when the language changes
-                if (c.wPreferences.modelock != 0) keys.languageChanged();
+                if (preferences.modelock != 0) keys.languageChanged();
             },
             else => {},
         }

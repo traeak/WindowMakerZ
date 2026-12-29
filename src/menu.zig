@@ -24,6 +24,7 @@ const cast = common.cast;
 const gpa = common.gpa;
 const tr = common.tr;
 const plist = @import("plist.zig");
+const preferences = @import("preferences.zig");
 const rootmenu = @import("rootmenu.zig");
 const stacking = @import("stacking.zig");
 const switchmenu = @import("switchmenu.zig");
@@ -148,9 +149,9 @@ fn createOne(screen: *c.WScreen, title: ?[*:0]const u8, is_main: bool) *c.WMenu 
         2,
         1,
         1,
-        &c.wPreferences.menu_title_clearance,
-        &c.wPreferences.menu_title_min_height,
-        &c.wPreferences.menu_title_max_height,
+        &preferences.menu_title_clearance,
+        &preferences.menu_title_min_height,
+        &preferences.menu_title_max_height,
         flags,
         @ptrCast(&screen.menu_title_texture),
         null,
@@ -173,7 +174,7 @@ fn createOne(screen: *c.WScreen, title: ?[*:0]const u8, is_main: bool) *c.WMenu 
         frame.on_mousedown_titlebar = titlePressed;
         frame.on_dblclick_titlebar = titleDoubleClicked;
     }
-    frame.flags.justification = c.WTJ_LEFT;
+    frame.flags.justification = preferences.justification.left;
     frame.rbutton_image = screen.b_pixmaps[c.WBUT_CLOSE];
     frame.on_click_right = closeClicked;
     frame.child = menu;
@@ -406,7 +407,7 @@ pub fn wMenuMapAt(menu: *c.WMenu, x: c_int, y: c_int, keyboard: c_int) void {
     } else {
         var left = x;
         var top = y;
-        if (c.wPreferences.wrap_menus != 0) {
+        if (preferences.wrap_menus != 0) {
             const area: Area = .current(screenOf(menu));
             left = @min(@max(left, area.left), area.right - widthOf(menu));
             top = @min(@max(top, area.top), area.bottom - heightOf(menu));
@@ -460,7 +461,7 @@ pub fn wMenuMove(menu: *c.WMenu, x: c_int, y: c_int, submenus: c_int) void {
     cores.wCoreMove(menu.frame.*.core, x, y);
     if (submenus == 0) return;
     const submenu = openSubmenuOf(menu) orelse return;
-    const below = if (c.wPreferences.align_menus != 0) 0 else @as(c_int, submenu.entry_height) * menu.selected_entry;
+    const below = if (preferences.align_menus != 0) 0 else @as(c_int, submenu.entry_height) * menu.selected_entry;
     wMenuMove(submenu, x + widthOf(menu), y + below, submenus);
 }
 
@@ -478,7 +479,7 @@ fn moveWithParents(menu: *c.WMenu, x: c_int, y: c_int) void {
     while (@as(?*c.WMenu, first.parent)) |parent| {
         first = parent;
         left -= widthOf(parent);
-        if (c.wPreferences.align_menus == 0 and parent.selected_entry >= 0) top -= entryTop(parent, parent.selected_entry);
+        if (preferences.align_menus == 0 and parent.selected_entry >= 0) top -= entryTop(parent, parent.selected_entry);
     }
     wMenuMove(first, left, top, c.True);
 }
@@ -563,7 +564,7 @@ fn openSubmenu(menu: *c.WMenu, index: c_int) bool {
 
     var x = menu.frame_x + widthOf(menu);
     const x_on_left = menu.frame_x - widthOf(submenu);
-    if (c.wPreferences.wrap_menus != 0) {
+    if (preferences.wrap_menus != 0) {
         if (menu.flags.open_to_left) submenu.flags.open_to_left = true;
         if (submenu.flags.open_to_left) {
             x = @max(0, x_on_left);
@@ -574,7 +575,7 @@ fn openSubmenu(menu: *c.WMenu, index: c_int) bool {
         }
     }
     var y = menu.frame_y;
-    if (c.wPreferences.align_menus == 0) {
+    if (preferences.align_menus == 0) {
         y += entryTop(menu, index);
         if (menu.flags.titled) y += menu.frame.*.top_width;
         if (submenu.flags.titled) y -= submenu.frame.*.top_width;
@@ -705,7 +706,7 @@ fn useKeyboard(menu: *c.WMenu) bool {
 
 fn symbolOf(event: *c.WEvent) c.KeySym {
     const symbol = keyboard_zig.wKeysymOfEvent(event);
-    if (c.wPreferences.vi_key_menus == 0) return symbol;
+    if (preferences.vi_key_menus == 0) return symbol;
     return switch (symbol) {
         c.XK_h => c.XK_Left,
         c.XK_j => c.XK_Down,
@@ -815,13 +816,13 @@ fn pressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) v
     const first: *c.WMenu = @ptrCast(@alignCast(descriptor.*.parent));
     const old_x = outermost(first).frame_x;
     const old_y = outermost(first).frame_y;
-    const wraps = c.wPreferences.wrap_menus != 0;
+    const wraps = preferences.wrap_menus != 0;
 
     var late: LateSelection = .{ .menu = first };
     defer timers.stop(&late.timer);
     if (wraps and event.*.window == first.frame.*.core.*.window) {
         late.is_new = true;
-        late.start(c.wPreferences.dblclick_time);
+        late.start(preferences.dblclick_time);
     }
     stacking.wRaiseFrame(first.frame.*.core);
     const closes = event.*.send_event != 0 or first.flags.brother;
@@ -873,7 +874,7 @@ fn press(first: *c.WMenu, hit: ?Hit, event: *c.WEvent, late: *LateSelection, clo
             return .done;
         }
     }
-    if (c.wPreferences.wrap_menus == 0 and c.wPreferences.scrollable_menus == 0 and menu.timer == 0) dragScroll(menu);
+    if (preferences.wrap_menus == 0 and preferences.scrollable_menus == 0 and menu.timer == 0) dragScroll(menu);
     return .follow;
 }
 
@@ -971,7 +972,7 @@ fn hasSubmenuSelected(menu: *const c.WMenu) bool {
 }
 
 fn goesToSubmenu(menu: *const c.WMenu, dx: c_int, dy: c_int) bool {
-    if (c.wPreferences.align_menus == 0 and dy < 0) return false;
+    if (preferences.align_menus == 0 and dy < 0) return false;
     const submenu = selectedSubmenu(menu) orelse return false;
     return if (submenu.frame_x > menu.frame_x) dx > 0 else dx < 0;
 }
@@ -1005,7 +1006,7 @@ fn scrollSpeed() Speed {
         .{ .step = c.MENU_SCROLL_STEPS_S, .delay = c.MENU_SCROLL_DELAY_S },
         .{ .step = c.MENU_SCROLL_STEPS_US, .delay = c.MENU_SCROLL_DELAY_US },
     };
-    return speeds[@intCast(c.wPreferences.menu_scroll_speed)];
+    return speeds[@intCast(preferences.menu_scroll_speed)];
 }
 
 /// Moves the menus one step if the pointer is at an edge of the screen and there is more of
@@ -1096,7 +1097,7 @@ pub fn wMenuScroll(first: *c.WMenu) void {
     const old_x = all.frame_x;
     const old_y = all.frame_y;
     if (JumpBack.of(all)) |jump| timers.stop(&jump.timer);
-    const wraps = c.wPreferences.wrap_menus != 0;
+    const wraps = preferences.wrap_menus != 0;
     if (wraps) raise(first, false) else raise(all, true);
 
     var menu = first;
@@ -1170,7 +1171,7 @@ fn isNearEdge(menu: *const c.WMenu, x: c_int, y: c_int) bool {
 // The title
 
 fn hasModifier(event: *const c.WEvent) bool {
-    return event.state & @as(c_uint, @intCast(c.wPreferences.modifier_mask)) != 0;
+    return event.state & @as(c_uint, @intCast(preferences.modifier_mask)) != 0;
 }
 
 fn titleDoubleClicked(_: [*c]c.WCoreWindow, data: ?*anyopaque, event: [*c]c.WEvent) callconv(.c) void {

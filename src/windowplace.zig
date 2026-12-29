@@ -8,6 +8,7 @@ const focus = @import("focus.zig");
 const framewin = @import("framewin.zig");
 const notifications = @import("notifications.zig");
 const objects = @import("x11/objects.zig");
+const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const windowhints = @import("windowhints.zig");
 const c = common.c;
@@ -17,7 +18,6 @@ const windowsize = @import("windowsize.zig");
 const workspaces = @import("workspace.zig");
 const x11_client = @import("x11/client.zig");
 const Size = windowsize.Size;
-const settings = &c.wPreferences;
 
 const Window = c.WWindow;
 
@@ -40,7 +40,7 @@ pub fn wWindowUnmap(window: *Window) void {
 /// The nearest size that the program allows, without the frame.
 pub fn wWindowConstrainSize(window: *const Window, width: *c_uint, height: *c_uint) void {
     const screen: *const c.WScreen = window.screen_ptr;
-    const icon: i64 = settings.icon_size;
+    const icon: i64 = preferences.icon_size;
     var limits: windowsize.Limits = .{
         .max = .{ .w = @as(i64, screen.scr_width) * 2, .h = @as(i64, screen.scr_height) * 2 },
         .fallback = .{ .w = screen.scr_width - 2 * icon, .h = screen.scr_height - 2 * icon },
@@ -157,7 +157,7 @@ pub fn wWindowChangeWorkspace(window: *Window, workspace: c_int) void {
     if (workspace >= screen.workspace_count or workspace < 0 or workspace == frame.workspace) return;
 
     var disappears = false;
-    const icon_changes = flags.miniaturized and settings.sticky_icons == 0;
+    const icon_changes = flags.miniaturized and preferences.sticky_icons == 0;
     if (workspace == screen.current_workspace) {
         if (icon_changes) {
             showIcon(window, true);
@@ -192,7 +192,7 @@ pub fn wWindowChangeWorkspaceRelative(window: *Window, amount: c_int) void {
     const screen: *c.WScreen = window.screen_ptr;
     const count = screen.workspace_count;
     const workspace = screen.current_workspace + amount;
-    const cycles = settings.ws_cycle != 0;
+    const cycles = preferences.ws_cycle != 0;
     if (amount < 0) {
         if (workspace >= 0) {
             wWindowChangeWorkspace(window, workspace);
@@ -202,7 +202,7 @@ pub fn wWindowChangeWorkspaceRelative(window: *Window, amount: c_int) void {
     } else if (amount > 0) {
         if (workspace < count) {
             wWindowChangeWorkspace(window, workspace);
-        } else if (settings.ws_advance != 0) {
+        } else if (preferences.ws_advance != 0) {
             const last = @min(workspace, c.MAX_WORKSPACES - 1);
             workspaces.wWorkspaceMake(screen, last - count + 1);
             wWindowChangeWorkspace(window, last);

@@ -23,6 +23,7 @@ const names = @import("names.zig");
 const xinerama = @import("xinerama.zig");
 const appicons = @import("appicon.zig");
 const objects = @import("x11/objects.zig");
+const preferences = @import("preferences.zig");
 const savedstates = @import("savedstates.zig");
 const wdefaults = @import("wdefaults.zig");
 const c = common.c;
@@ -281,7 +282,7 @@ fn arrived(dock: *Dock, icon: *AppIcon, window: c.Window, program: Program) void
         if (!icon.forced_dock) icon.main_window = window;
     }
     const screen: *Screen = dock.screen_ptr;
-    if (c.wPreferences.no_animations == 0 and !icon.launching and !screen.flags.startup and !dock.collapsed) {
+    if (preferences.no_animations == 0 and !icon.launching and !screen.flags.startup and !dock.collapsed) {
         icon.launching = true;
         paint(icon);
         slideIn(dock, icon, program);

@@ -4,6 +4,7 @@ const common = @import("common.zig");
 const slide = @import("slide.zig");
 const xinerama = @import("xinerama.zig");
 const appicons = @import("appicon.zig");
+const preferences = @import("preferences.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -22,16 +23,16 @@ const Yard = struct {
     row: c_int = 0,
 
     fn of(screen: *c.WScreen, head: c_int) Yard {
-        const size: c_int = c.wPreferences.icon_size;
-        const style: c_int = c.wPreferences.icon_yard;
+        const size: c_int = preferences.icon_size;
+        const style: c_int = preferences.icon_yard;
         var area = xinerama.wGetUsableAreaForHead(screen, head, null, c.False);
         if (screen.dock != null) {
             const offset = size + c.DOCK_EXTRA_SPACE;
             if (screen.dock.*.on_right_side) area.x2 -= offset else area.x1 += offset;
         }
-        const is_right = style & c.IY_RIGHT != 0;
-        const is_top = style & c.IY_TOP != 0;
-        const length = if (style & c.IY_VERT != 0) area.y2 - area.y1 else area.x2 - area.x1;
+        const is_right = style & preferences.yard.right != 0;
+        const is_top = style & preferences.yard.top != 0;
+        const length = if (style & preferences.yard.vertical != 0) area.y2 - area.y1 else area.x2 - area.x1;
         return .{
             .x = if (is_right) area.x2 - size else area.x1,
             .y = if (is_top) area.y1 else area.y2 - size,
@@ -42,7 +43,7 @@ const Yard = struct {
     }
 
     fn next(yard: *Yard) struct { x: c_int, y: c_int } {
-        const is_vertical = c.wPreferences.icon_yard & c.IY_VERT != 0;
+        const is_vertical = preferences.icon_yard & preferences.yard.vertical != 0;
         const column, const line = if (is_vertical) .{ yard.row, yard.index } else .{ yard.index, yard.row };
         yard.index += 1;
         if (yard.index >= yard.length) {
@@ -68,7 +69,7 @@ pub fn wArrangeIcons(screen: *c.WScreen, all: c.Bool) void {
         // Where most of the main window is
         const head = xinerama.wGetHeadForWindow(icon.icon.*.owner);
         const place = yards[cast(usize, head)].next();
-        if (@hasDecl(c, "USE_ANIMATIONS") and c.wPreferences.no_animations == 0 and
+        if (@hasDecl(c, "USE_ANIMATIONS") and preferences.no_animations == 0 and
             (icon.x_pos != place.x or icon.y_pos != place.y))
         {
             slide.slide_window(icon.icon.*.core.*.window, icon.x_pos, icon.y_pos, place.x, place.y);
@@ -84,7 +85,7 @@ pub fn wArrangeIcons(screen: *c.WScreen, all: c.Bool) void {
         };
         if (window.icon == null or !window.flags.miniaturized or window.flags.hidden) continue;
         if (window.frame.*.workspace != screen.current_workspace and !common.isOmnipresent(window) and
-            c.wPreferences.sticky_icons == 0) continue;
+            preferences.sticky_icons == 0) continue;
         const head = xinerama.wGetHeadForWindow(window);
         if (all == 0 and window.flags.icon_moved) continue;
 

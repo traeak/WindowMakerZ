@@ -6,6 +6,7 @@ const common = @import("../common.zig");
 const c = common.c;
 const tr = common.tr;
 const events = @import("events.zig");
+const preferences = @import("../preferences.zig");
 const properties = @import("properties.zig");
 const shutdown = @import("../shutdown.zig");
 const startup = @import("../startup.zig");
@@ -29,7 +30,7 @@ pub fn wBecomeManager(screen: *c.WScreen) c.Bool {
 
     const other = c.XGetSelectionOwner(c.dpy, selection);
     if (other != c.None) {
-        if (!c.wPreferences.flags.replace) {
+        if (!preferences.flags.replace) {
             common.message(@src(), tr("another window manager is running"), .{});
             common.warning(@src(), tr("use the --replace flag to replace it"), .{});
             return c.False;

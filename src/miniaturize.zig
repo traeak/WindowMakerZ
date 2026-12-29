@@ -16,6 +16,7 @@ const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
 const events = @import("x11/events.zig");
 const icons = @import("icon.zig");
+const preferences = @import("preferences.zig");
 const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
 const xinerama = @import("xinerama.zig");
@@ -42,13 +43,13 @@ fn rectOf(window: *const Window) zoom.Rect {
 /// Where the icon is. Null if there should be no animation.
 fn target(window: *const Window) ?zoom.Rect {
     if (!@hasDecl(c, "USE_ANIMATIONS")) return null;
-    if (window.screen_ptr.*.flags.startup or c.wPreferences.no_animations != 0) return null;
+    if (window.screen_ptr.*.flags.startup or preferences.no_animations != 0) return null;
     if (window.flags.skip_next_animation or window.icon == null) return null;
 
     if (window.flags.net_handle_icon) {
         return .{ .x = window.icon_x, .y = window.icon_y, .width = window.icon_w, .height = window.icon_h };
     }
-    if (c.wPreferences.disable_miniwindows != 0) {
+    if (preferences.disable_miniwindows != 0) {
         return .{ .x = 0, .y = 0, .width = window.screen_ptr.*.scr_width, .height = window.screen_ptr.*.scr_height };
     }
     const core = window.icon.*.core;
@@ -57,7 +58,7 @@ fn target(window: *const Window) ?zoom.Rect {
 
 /// We show the icon, not a pager or something like that.
 fn hasMiniwindow(window: *const Window) bool {
-    return c.wPreferences.disable_miniwindows == 0 and !window.flags.net_handle_icon;
+    return preferences.disable_miniwindows == 0 and !window.flags.net_handle_icon;
 }
 
 /// So that nothing is empty during an animation.
@@ -152,7 +153,7 @@ pub fn wIconifyWindow(window: *Window) void {
     if (hasMiniwindow(window)) {
         const core = window.icon.*.core;
         if (screen.current_workspace == window.frame.*.workspace or common.isOmnipresent(window) or
-            c.wPreferences.sticky_icons != 0) cores.wCoreMap(core);
+            preferences.sticky_icons != 0) cores.wCoreMap(core);
         stacking.AddToStackList(core);
         stacking.wLowerFrame(core);
     }
@@ -168,7 +169,7 @@ pub fn wIconifyWindow(window: *Window) void {
     // It may not be miniaturized anymore
     if (window.flags.selected and hasMiniwindow(window) and window.icon != null) icons.wIconSelect(window.icon);
     changed(window);
-    if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
+    if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
 }
 
 /// Of a window of the program inside of the frame.
@@ -210,7 +211,7 @@ fn onScreen(place: c_int, size: c_uint, end: c_int) c_int {
 fn giveFocusAway(window: *Window) void {
     const screen: *c.WScreen = window.screen_ptr;
     const owner = ownerOf(screen.focused_window);
-    if (c.wPreferences.focus_mode != c.WKF_CLICK) return focus.wSetFocusTo(screen, null);
+    if (preferences.focus_mode != preferences.focus.click) return focus.wSetFocusTo(screen, null);
     if (!window.flags.focused and (owner == null or owner.?.client_win != window.client_win)) return;
 
     var next: ?*Window = window.prev;
@@ -243,7 +244,7 @@ pub fn wDeiconifyWindow(window: *Window) void {
 
     window.flags.miniaturized = false;
     if (!stays_there and !window.flags.shaded) window.flags.mapped = true;
-    if ((!stays_there or c.wPreferences.sticky_icons != 0) and hasMiniwindow(window) and window.icon != null) {
+    if ((!stays_there or preferences.sticky_icons != 0) and hasMiniwindow(window) and window.icon != null) {
         if (window.icon.*.selected) icons.wIconSelect(window.icon);
         cores.wCoreUnmap(window.icon.*.core);
     }
@@ -277,7 +278,7 @@ pub fn wDeiconifyWindow(window: *Window) void {
         }
     }
 
-    if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
+    if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
     changed(window);
     // It may have been shaded before
     if (!stays_there) shade.wUnshadeWindow(window);

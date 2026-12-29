@@ -7,6 +7,7 @@ const events = @import("x11/events.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const outline = @import("x11/outline.zig");
+const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
 const slide = @import("slide.zig");
 const paths = @import("base").paths;
@@ -73,7 +74,7 @@ fn choosePath() ?[:0]u8 {
 
 /// Without the file type.
 fn nameOfNow(buffer: []u8) ?[]const u8 {
-    const template = c.wPreferences.screenshot_filename_template;
+    const template = preferences.screenshot_filename_template;
     if (template[0] == 0) return "";
     const now = c.time(null);
     const length = c.strftime(buffer.ptr, buffer.len, template, c.localtime(&now));

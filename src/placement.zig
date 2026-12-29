@@ -9,6 +9,7 @@ const gpa = common.gpa;
 const framewin = @import("framewin.zig");
 const freespace = @import("freespace.zig");
 const handplacement = @import("handplacement.zig");
+const preferences = @import("preferences.zig");
 const xinerama = @import("xinerama.zig");
 const Area = freespace.Area;
 const Point = freespace.Point;
@@ -29,7 +30,7 @@ fn areaOf(screen: *c.WScreen, head: c_int, without_icons: bool) Area {
 
 fn isHere(window: *const c.WWindow, workspace: c_int) bool {
     return window.frame.*.workspace == workspace or window.flags.omnipresent or
-        common.hasAttribute(window, "omnipresent") or c.wPreferences.sticky_icons != 0;
+        common.hasAttribute(window, "omnipresent") or preferences.sticky_icons != 0;
 }
 
 /// Null if it is not an icon, and has none that the user has moved.
@@ -71,7 +72,7 @@ fn usesSlot(icon: i64, place: i64, size: i64) bool {
 }
 
 pub fn PlaceIcon(screen: *c.WScreen, x: *c_int, y: *c_int, head: c_int) void {
-    const size: i64 = c.wPreferences.icon_size;
+    const size: i64 = preferences.icon_size;
     var area = areaOf(screen, head, false);
     // Not under the dock
     if (screen.dock) |dock| {
@@ -85,8 +86,8 @@ pub fn PlaceIcon(screen: *c.WScreen, x: *c_int, y: *c_int, head: c_int) void {
 
 /// The first one, from the corner that the user has chosen.
 fn freeSlot(screen: *c.WScreen, area: Area, size: i64) ?Point {
-    const yard = c.wPreferences.icon_yard;
-    const vertical = yard & c.IY_VERT != 0;
+    const yard = preferences.icon_yard;
+    const vertical = yard & preferences.yard.vertical != 0;
     const columns = @divTrunc(area.x2 - area.x1, size);
     const rows = @divTrunc(area.y2 - area.y1, size);
     var line: i64 = 0;
@@ -95,8 +96,8 @@ fn freeSlot(screen: *c.WScreen, area: Area, size: i64) ?Point {
         while (i < if (vertical) rows else columns) : (i += 1) {
             const column, const row = if (vertical) .{ line, i } else .{ i, line };
             const place: Point = .{
-                .x = if (yard & c.IY_RIGHT != 0) area.x2 - size * (column + 1) else area.x1 + size * column,
-                .y = if (yard & c.IY_TOP != 0) area.y1 + size * row else area.y2 - size * (row + 1),
+                .x = if (yard & preferences.yard.right != 0) area.x2 - size * (column + 1) else area.x1 + size * column,
+                .y = if (yard & preferences.yard.top != 0) area.y1 + size * row else area.y2 - size * (row + 1),
             };
             if (!isTaken(screen, area, size, place)) return place;
         }
@@ -178,18 +179,18 @@ fn random(start: i64, end: i64, size: i64) i64 {
 
 fn choose(window: *c.WWindow, area: Area, client: Size) error{OutOfMemory}!Point {
     const screen: *c.WScreen = window.screen_ptr;
-    const origin = c.wPreferences.window_place_origin;
+    const origin = preferences.window_place_origin;
     const start: Point = .{ .x = @max(area.x1, origin.x), .y = @max(area.y1, origin.y) };
     const size = withFrame(window, client);
-    const kind = c.wPreferences.window_placement;
+    const kind = preferences.window_placement;
     switch (kind) {
-        c.WPM_SMART => {
+        preferences.placement.smart => {
             var others: Others = try .init(screen);
             defer others.deinit();
             return freespace.leastCovering(.{ .x1 = start.x, .y1 = start.y, .x2 = area.x2, .y2 = area.y2 }, size, others.normal.items);
         },
-        c.WPM_CENTER, c.WPM_AUTO => {
-            if (kind == c.WPM_CENTER) if (freespace.center(area, size)) |place| return place;
+        preferences.placement.center, preferences.placement.auto => {
+            if (kind == preferences.placement.center) if (freespace.center(area, size)) |place| return place;
             var others: Others = try .init(screen);
             defer others.deinit();
             if (automatic(area, start, size, others)) |place| return place;
@@ -197,11 +198,11 @@ fn choose(window: *c.WWindow, area: Area, client: Size) error{OutOfMemory}!Point
             screen.cascade_index += 1;
             return cascade(screen, area, start, size);
         },
-        c.WPM_CASCADE => {
+        preferences.placement.cascade => {
             defer screen.cascade_index += 1;
             return cascade(screen, area, start, size);
         },
-        c.WPM_RANDOM => {
+        preferences.placement.random => {
             const x = random(start.x, area.x2, size.w);
             return .{ .x = x, .y = random(start.y, area.y2, size.h) };
         },

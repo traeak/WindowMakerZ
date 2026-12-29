@@ -8,6 +8,7 @@ const colors = @import("x11/colors.zig");
 const cursors = @import("x11/cursors.zig");
 const imagefile = @import("imagefile.zig");
 const keyboard = @import("x11/keyboard.zig");
+const preferences = @import("preferences.zig");
 const tr = common.tr;
 const c = common.c;
 const gpa = common.gpa;
@@ -101,11 +102,11 @@ fn orDefault(comptime attempt: anytype) @TypeOf(attempt) {
 
 // Where the values go
 
-/// Keeps the value in wPreferences.
+/// Keeps the value in preferences.zig.
 pub fn In(comptime field: []const u8) type {
     return struct {
         pub fn use(value: anytype) Refresh {
-            const place = &@field(c.wPreferences, field);
+            const place = &@field(preferences, field);
             place.* = switch (@TypeOf(value)) {
                 bool => @intFromBool(value),
                 c_int, i8 => @bitCast(value),
@@ -129,7 +130,7 @@ pub fn InThen(comptime field: []const u8, comptime then: fn (*c.WScreen) Refresh
 pub fn OwnedIn(comptime field: []const u8) type {
     return struct {
         pub fn use(value: [:0]u8) Refresh {
-            const place = &@field(c.wPreferences, field);
+            const place = &@field(preferences, field);
             if (place.* != null) common.free(place.*);
             place.* = value.ptr;
             return .{};
@@ -422,7 +423,7 @@ fn cursorOf(items: []const *Plist) ?c.Cursor {
 
 fn cursorFile(value: *const Plist) ?[*:0]u8 {
     const name = value.text() orelse return null;
-    return imagefile.FindImage(c.wPreferences.pixmap_path, name) orelse {
+    return imagefile.FindImage(preferences.pixmap_path, name) orelse {
         common.warning(@src(), tr("could not find cursor bitmap file \"%s\""), .{name.ptr});
         return null;
     };

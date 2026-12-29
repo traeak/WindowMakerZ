@@ -8,6 +8,7 @@ const setting = @import("setting.zig");
 const effects = @import("settingeffects.zig");
 const shortcuts = @import("settingshortcuts.zig");
 const backgrounds = @import("backgrounds.zig");
+const preferences = @import("preferences.zig");
 const workspaces = @import("workspace.zig");
 const c = common.c;
 const proplist = @import("base").proplist;
@@ -40,122 +41,122 @@ fn shortcut(comptime key: [:0]const u8, comptime default: [:0]const u8, comptime
 }
 
 const focus_modes = [_]Name{
-    .{ .name = "Manual", .value = c.WKF_CLICK },
-    .{ .name = "ClickToFocus", .value = c.WKF_CLICK, .is_alias = true },
-    .{ .name = "Sloppy", .value = c.WKF_SLOPPY },
-    .{ .name = "SemiAuto", .value = c.WKF_SLOPPY, .is_alias = true },
-    .{ .name = "Auto", .value = c.WKF_SLOPPY, .is_alias = true },
+    .{ .name = "Manual", .value = preferences.focus.click },
+    .{ .name = "ClickToFocus", .value = preferences.focus.click, .is_alias = true },
+    .{ .name = "Sloppy", .value = preferences.focus.sloppy },
+    .{ .name = "SemiAuto", .value = preferences.focus.sloppy, .is_alias = true },
+    .{ .name = "Auto", .value = preferences.focus.sloppy, .is_alias = true },
 };
 
 const titlebars = [_]Name{
-    .{ .name = "new", .value = c.TS_NEW },
-    .{ .name = "old", .value = c.TS_OLD },
-    .{ .name = "next", .value = c.TS_NEXT },
+    .{ .name = "new", .value = preferences.titlebars.new },
+    .{ .name = "old", .value = preferences.titlebars.old },
+    .{ .name = "next", .value = preferences.titlebars.next },
 };
 
 const colormap_modes = [_]Name{
-    .{ .name = "Manual", .value = c.WCM_CLICK },
-    .{ .name = "ClickToFocus", .value = c.WCM_CLICK, .is_alias = true },
-    .{ .name = "Auto", .value = c.WCM_POINTER },
-    .{ .name = "FocusFollowMouse", .value = c.WCM_POINTER, .is_alias = true },
+    .{ .name = "Manual", .value = preferences.colormaps.click },
+    .{ .name = "ClickToFocus", .value = preferences.colormaps.click, .is_alias = true },
+    .{ .name = "Auto", .value = preferences.colormaps.pointer },
+    .{ .name = "FocusFollowMouse", .value = preferences.colormaps.pointer, .is_alias = true },
 };
 
 const placements = [_]Name{
-    .{ .name = "Auto", .value = c.WPM_AUTO },
-    .{ .name = "Smart", .value = c.WPM_SMART },
-    .{ .name = "Cascade", .value = c.WPM_CASCADE },
-    .{ .name = "Random", .value = c.WPM_RANDOM },
-    .{ .name = "Manual", .value = c.WPM_MANUAL },
-    .{ .name = "Center", .value = c.WPM_CENTER },
+    .{ .name = "Auto", .value = preferences.placement.auto },
+    .{ .name = "Smart", .value = preferences.placement.smart },
+    .{ .name = "Cascade", .value = preferences.placement.cascade },
+    .{ .name = "Random", .value = preferences.placement.random },
+    .{ .name = "Manual", .value = preferences.placement.manual },
+    .{ .name = "Center", .value = preferences.placement.center },
 };
 
 const geometry_displays = [_]Name{
-    .{ .name = "None", .value = c.WDIS_NONE },
-    .{ .name = "Center", .value = c.WDIS_CENTER },
-    .{ .name = "Corner", .value = c.WDIS_TOPLEFT },
-    .{ .name = "Floating", .value = c.WDIS_FRAME_CENTER },
-    .{ .name = "Line", .value = c.WDIS_NEW },
+    .{ .name = "None", .value = preferences.geometry.none },
+    .{ .name = "Center", .value = preferences.geometry.center },
+    .{ .name = "Corner", .value = preferences.geometry.corner },
+    .{ .name = "Floating", .value = preferences.geometry.floating },
+    .{ .name = "Line", .value = preferences.geometry.line },
 };
 
 const speeds = [_]Name{
-    .{ .name = "UltraFast", .value = c.SPEED_ULTRAFAST },
-    .{ .name = "Fast", .value = c.SPEED_FAST },
-    .{ .name = "Medium", .value = c.SPEED_MEDIUM },
-    .{ .name = "Slow", .value = c.SPEED_SLOW },
-    .{ .name = "UltraSlow", .value = c.SPEED_ULTRASLOW },
+    .{ .name = "UltraFast", .value = preferences.speed.ultra_fast },
+    .{ .name = "Fast", .value = preferences.speed.fast },
+    .{ .name = "Medium", .value = preferences.speed.medium },
+    .{ .name = "Slow", .value = preferences.speed.slow },
+    .{ .name = "UltraSlow", .value = preferences.speed.ultra_slow },
 };
 
 const button_actions = [_]Name{
-    .{ .name = "None", .value = c.WA_NONE },
-    .{ .name = "SelectWindows", .value = c.WA_SELECT_WINDOWS },
-    .{ .name = "OpenApplicationsMenu", .value = c.WA_OPEN_APPMENU },
-    .{ .name = "OpenWindowListMenu", .value = c.WA_OPEN_WINLISTMENU },
-    .{ .name = "MoveToPrevWorkspace", .value = c.WA_MOVE_PREVWORKSPACE },
-    .{ .name = "MoveToNextWorkspace", .value = c.WA_MOVE_NEXTWORKSPACE },
-    .{ .name = "MoveToPrevWindow", .value = c.WA_MOVE_PREVWINDOW },
-    .{ .name = "MoveToNextWindow", .value = c.WA_MOVE_NEXTWINDOW },
+    .{ .name = "None", .value = preferences.root_action.none },
+    .{ .name = "SelectWindows", .value = preferences.root_action.select_windows },
+    .{ .name = "OpenApplicationsMenu", .value = preferences.root_action.open_applications },
+    .{ .name = "OpenWindowListMenu", .value = preferences.root_action.open_window_list },
+    .{ .name = "MoveToPrevWorkspace", .value = preferences.root_action.previous_workspace },
+    .{ .name = "MoveToNextWorkspace", .value = preferences.root_action.next_workspace },
+    .{ .name = "MoveToPrevWindow", .value = preferences.root_action.previous_window },
+    .{ .name = "MoveToNextWindow", .value = preferences.root_action.next_window },
 };
 
 const wheel_actions = [_]Name{
-    .{ .name = "None", .value = c.WA_NONE },
-    .{ .name = "SwitchWorkspaces", .value = c.WA_SWITCH_WORKSPACES },
-    .{ .name = "SwitchWindows", .value = c.WA_SWITCH_WINDOWS },
+    .{ .name = "None", .value = preferences.root_action.none },
+    .{ .name = "SwitchWorkspaces", .value = preferences.root_action.switch_workspaces },
+    .{ .name = "SwitchWindows", .value = preferences.root_action.switch_windows },
 };
 
 const iconifications = [_]Name{
-    .{ .name = "Zoom", .value = c.WIS_ZOOM },
-    .{ .name = "Twist", .value = c.WIS_TWIST },
-    .{ .name = "Flip", .value = c.WIS_FLIP },
-    .{ .name = "None", .value = c.WIS_NONE },
-    .{ .name = "random", .value = c.WIS_RANDOM },
+    .{ .name = "Zoom", .value = preferences.iconification.zoom },
+    .{ .name = "Twist", .value = preferences.iconification.twist },
+    .{ .name = "Flip", .value = preferences.iconification.flip },
+    .{ .name = "None", .value = preferences.iconification.none },
+    .{ .name = "random", .value = preferences.iconification.random },
 };
 
 const justifications = [_]Name{
-    .{ .name = "Left", .value = c.WTJ_LEFT },
-    .{ .name = "Center", .value = c.WTJ_CENTER },
-    .{ .name = "Right", .value = c.WTJ_RIGHT },
+    .{ .name = "Left", .value = preferences.justification.left },
+    .{ .name = "Center", .value = preferences.justification.center },
+    .{ .name = "Right", .value = preferences.justification.right },
 };
 
 const icon_positions = [_]Name{
-    .{ .name = "blv", .value = c.IY_BOTTOM | c.IY_LEFT | c.IY_VERT },
-    .{ .name = "blh", .value = c.IY_BOTTOM | c.IY_LEFT | c.IY_HORIZ },
-    .{ .name = "brv", .value = c.IY_BOTTOM | c.IY_RIGHT | c.IY_VERT },
-    .{ .name = "brh", .value = c.IY_BOTTOM | c.IY_RIGHT | c.IY_HORIZ },
-    .{ .name = "tlv", .value = c.IY_TOP | c.IY_LEFT | c.IY_VERT },
-    .{ .name = "tlh", .value = c.IY_TOP | c.IY_LEFT | c.IY_HORIZ },
-    .{ .name = "trv", .value = c.IY_TOP | c.IY_RIGHT | c.IY_VERT },
-    .{ .name = "trh", .value = c.IY_TOP | c.IY_RIGHT | c.IY_HORIZ },
+    .{ .name = "blv", .value = preferences.yard.bottom | preferences.yard.left | preferences.yard.vertical },
+    .{ .name = "blh", .value = preferences.yard.bottom | preferences.yard.left | preferences.yard.horizontal },
+    .{ .name = "brv", .value = preferences.yard.bottom | preferences.yard.right | preferences.yard.vertical },
+    .{ .name = "brh", .value = preferences.yard.bottom | preferences.yard.right | preferences.yard.horizontal },
+    .{ .name = "tlv", .value = preferences.yard.top | preferences.yard.left | preferences.yard.vertical },
+    .{ .name = "tlh", .value = preferences.yard.top | preferences.yard.left | preferences.yard.horizontal },
+    .{ .name = "trv", .value = preferences.yard.top | preferences.yard.right | preferences.yard.vertical },
+    .{ .name = "trh", .value = preferences.yard.top | preferences.yard.right | preferences.yard.horizontal },
 };
 
 const menu_styles = [_]Name{
-    .{ .name = "normal", .value = c.MS_NORMAL },
-    .{ .name = "singletexture", .value = c.MS_SINGLE_TEXTURE },
-    .{ .name = "flat", .value = c.MS_FLAT },
+    .{ .name = "normal", .value = preferences.menus.normal },
+    .{ .name = "singletexture", .value = preferences.menus.single_texture },
+    .{ .name = "flat", .value = preferences.menus.flat },
 };
 
 const display_positions = [_]Name{
-    .{ .name = "none", .value = c.WD_NONE },
-    .{ .name = "center", .value = c.WD_CENTER },
-    .{ .name = "top", .value = c.WD_TOP },
-    .{ .name = "bottom", .value = c.WD_BOTTOM },
-    .{ .name = "topleft", .value = c.WD_TOPLEFT },
-    .{ .name = "topright", .value = c.WD_TOPRIGHT },
-    .{ .name = "bottomleft", .value = c.WD_BOTTOMLEFT },
-    .{ .name = "bottomright", .value = c.WD_BOTTOMRIGHT },
+    .{ .name = "none", .value = preferences.name_position.none },
+    .{ .name = "center", .value = preferences.name_position.center },
+    .{ .name = "top", .value = preferences.name_position.top },
+    .{ .name = "bottom", .value = preferences.name_position.bottom },
+    .{ .name = "topleft", .value = preferences.name_position.top_left },
+    .{ .name = "topright", .value = preferences.name_position.top_right },
+    .{ .name = "bottomleft", .value = preferences.name_position.bottom_left },
+    .{ .name = "bottomright", .value = preferences.name_position.bottom_right },
 };
 
 const borders = [_]Name{
-    .{ .name = "None", .value = c.WB_NONE },
-    .{ .name = "LeftRight", .value = c.WB_LEFTRIGHT },
-    .{ .name = "TopBottom", .value = c.WB_TOPBOTTOM },
-    .{ .name = "AllDirections", .value = c.WB_ALLDIRS },
+    .{ .name = "None", .value = preferences.workspace_border.none },
+    .{ .name = "LeftRight", .value = preferences.workspace_border.left_right },
+    .{ .name = "TopBottom", .value = preferences.workspace_border.top_bottom },
+    .{ .name = "AllDirections", .value = preferences.workspace_border.all },
 };
 
 const maximized_drags = [_]Name{
-    .{ .name = "Move", .value = c.DRAGMAX_MOVE },
-    .{ .name = "RestoreGeometry", .value = c.DRAGMAX_RESTORE },
-    .{ .name = "Unmaximize", .value = c.DRAGMAX_UNMAXIMIZE },
-    .{ .name = "NoMove", .value = c.DRAGMAX_NOMOVE },
+    .{ .name = "Move", .value = preferences.maximized_drag.move },
+    .{ .name = "RestoreGeometry", .value = preferences.maximized_drag.restore },
+    .{ .name = "Unmaximize", .value = preferences.maximized_drag.unmaximize },
+    .{ .name = "NoMove", .value = preferences.maximized_drag.no_move },
 };
 
 /// These have no effect before the window manager starts again. There is no screen yet when they are read.

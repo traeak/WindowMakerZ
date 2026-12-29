@@ -8,6 +8,7 @@ const framewin = @import("framewin.zig");
 const freespace = @import("freespace.zig");
 const geometryview = @import("geometryview.zig");
 const input = @import("x11/input.zig");
+const preferences = @import("preferences.zig");
 const Point = freespace.Point;
 const Rect = freespace.Rect;
 
@@ -45,7 +46,7 @@ pub fn ask(window: *c.WWindow, client: freespace.Size) Point {
                 drag.toggleOutline(window, rect);
                 rect.x = event.x_root - @divTrunc(rect.w, 2);
                 rect.y = event.y_root - @divTrunc(title, 2);
-                if (c.wPreferences.move_display == c.WDIS_FRAME_CENTER) {
+                if (preferences.move_display == preferences.geometry.floating) {
                     drag.centerDisplay(screen, event.x_root, event.y_root + @divTrunc(rect.h - title, 2));
                 }
                 drag.showPosition(window, rect.x, rect.y);

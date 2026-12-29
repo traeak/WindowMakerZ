@@ -5,6 +5,7 @@ const common = @import("common.zig");
 const c = common.c;
 const fonts = @import("fonts.zig");
 const paint = @import("paint.zig");
+const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
 const render = @import("render");
 const ui = @import("ui");
@@ -52,7 +53,7 @@ fn showBox(screen: *c.WScreen, window: c.Window, object: render.Rect, string: []
 pub fn wBalloonShowPreview(screen: *c.WScreen, window: c.Window, object_x: c_int, object_y: c_int, title: [*c]const u8, preview: *const c.RImage) void {
     const border = c.MINIPREVIEW_BORDER;
     const font = fonts.get(screen.info_text_font);
-    const w: i32 = c.wPreferences.minipreview_size;
+    const w: i32 = preferences.minipreview_size;
     const shortened: [*c]u8 = if (title != null) fonts.shorten(fonts.get(screen.info_text_font), title, w - border * 2) else null;
     defer if (shortened != null) common.free(shortened);
     const title_h = if (shortened != null) ui.bubble.sizeOf(font, paint.textOf(shortened))[1] + 4 else 0;
@@ -60,7 +61,7 @@ pub fn wBalloonShowPreview(screen: *c.WScreen, window: c.Window, object_x: c_int
 
     const x = if (object_x < 0) 0 else if (object_x + w > screen.scr_width - 1) screen.scr_width - w - 1 else object_x;
     const above = object_y - (h + 2);
-    const y = if (above < 0) @max(0, object_y + c.wPreferences.icon_size) else above;
+    const y = if (above < 0) @max(0, object_y + preferences.icon_size) else above;
 
     const image = Image.create(@intCast(w), @intCast(h), .rgb) catch return;
     defer image.release();

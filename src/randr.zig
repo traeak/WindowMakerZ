@@ -8,6 +8,7 @@ const timers = @import("timers.zig");
 const reserved = @import("reserved.zig");
 const arrange = @import("arrange.zig");
 const docks = @import("dock.zig");
+const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const windowplace = @import("windowplace.zig");
 const c = common.c;
@@ -42,10 +43,10 @@ fn settled(screen: *c.WScreen) void {
     readMonitors(screen);
     if (screen.dock) |dock| {
         const primary_changed = screen.xine_info.primary_head != old_primary;
-        if ((primary_changed and c.wPreferences.keep_dock_on_primary_head != 0) or
+        if ((primary_changed and preferences.keep_dock_on_primary_head != 0) or
             dock.*.x_pos < 0 or dock.*.x_pos >= screen.scr_width) docks.wDockSwap(dock);
     }
-    if (!c.wPreferences.flags.noclip) {
+    if (!preferences.flags.noclip) {
         for (screen.workspaces[0..@intCast(screen.workspace_count)]) |workspace| {
             if (workspace.*.clip) |clip| docks.wClipSnapToHead(clip);
         }

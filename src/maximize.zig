@@ -6,6 +6,7 @@ const directions = @import("directions.zig");
 const heads = @import("heads.zig");
 const notifications = @import("notifications.zig");
 const placement = @import("placement.zig");
+const preferences = @import("preferences.zig");
 const shade = @import("shade.zig");
 const windowplace = @import("windowplace.zig");
 const x11_client = @import("x11/client.zig");
@@ -81,7 +82,7 @@ pub fn wMaximizeWindow(window: *Window, requested: c_int, wanted_head: c_int) vo
     const borders: c_int = if (common.hasBorder(window)) screen.frame_border_width * 2 else 0;
     const covers_all = hasAttribute(window, "full_maximize");
 
-    if (c.wPreferences.drag_maximized_window == c.DRAGMAX_NOMOVE) window.client_flags.no_movable = true;
+    if (preferences.drag_maximized_window == preferences.maximized_drag.no_move) window.client_flags.no_movable = true;
     if (window.flags.maximized == 0) saveGeometry(window, .{ .x = true, .y = true, .width = true, .height = true });
 
     const head = if (requested & (directions.ignore_monitors | directions.keyboard) == 0)
@@ -278,7 +279,7 @@ pub fn handleMaximize(window: *Window, asked: c_int) void {
     const requested = asked & directions.all;
     const how = asked & ~directions.all;
     const head = xinerama.wGetHeadForWindow(window);
-    const alternate = c.wPreferences.alt_half_maximize != 0;
+    const alternate = preferences.alt_half_maximize != 0;
 
     if (requested != current) return switch (directions.change(current, requested, alternate)) {
         .unmaximize => wUnmaximizeWindow(window),
@@ -292,7 +293,7 @@ pub fn handleMaximize(window: *Window, asked: c_int) void {
     }
     const everything = directions.horizontal | directions.vertical;
     if (alternate and current & everything == everything) return wUnmaximizeWindow(window);
-    if (c.wPreferences.move_half_max_between_heads != 0) if (directions.beyond(current)) |next| {
+    if (preferences.move_half_max_between_heads != 0) if (directions.beyond(current)) |next| {
         const other = xinerama.wGetHeadRelativeToCurrentHead(window.screen_ptr, head, next.direction);
         if (other != -1) return wMaximizeWindow(window, next.becomes | how | directions.keyboard, other);
     };
@@ -305,7 +306,7 @@ pub fn wUnmaximizeWindow(window: *Window) void {
         window.flags.skip_next_animation = true;
         shade.wUnshadeWindow(window);
     }
-    if (c.wPreferences.drag_maximized_window == c.DRAGMAX_NOMOVE) window.client_flags.no_movable = false;
+    if (preferences.drag_maximized_window == preferences.maximized_drag.no_move) window.client_flags.no_movable = false;
 
     var place = geometryBefore(window);
     if (window.flags.maximized & directions.maximus != 0) {

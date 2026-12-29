@@ -9,6 +9,7 @@ const fonts = @import("fonts.zig");
 const icon_zig = @import("icon.zig");
 const objects = @import("x11/objects.zig");
 const paint = @import("paint.zig");
+const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
 const wdefaults = @import("wdefaults.zig");
 const xinerama = @import("xinerama.zig");
@@ -65,14 +66,14 @@ const Look = struct {
 };
 
 pub fn wInitSwitchPanel(screen: *c.WScreen, current: *c.WWindow, class_only: c.Bool) ?*Panel {
-    const visible = c.wPreferences.swtileImage != null;
+    const visible = preferences.swtileImage != null;
     const entries = listWindows(screen, visible, class_only != 0);
     if (entries.len == 0) return null;
 
     const head = xinerama.wGetHeadForPointerLocation(screen);
     const head_w: i32 = @intCast(xinerama.wGetRectForHead(screen, head).size.width);
     // Nobody has a screen for more
-    const icon_size: i32 = std.math.clamp(c.wPreferences.switch_panel_icon_size, 0, 1024);
+    const icon_size: i32 = std.math.clamp(preferences.switch_panel_icon_size, 0, 1024);
     const tile_size: i32 = @intFromFloat(@as(f32, @floatFromInt(icon_size)) * 1.2 + 0.5);
     const all: i32 = @intCast(entries.len);
     const panel = gpa.create(Panel) catch common.oom();
@@ -91,10 +92,10 @@ pub fn wInitSwitchPanel(screen: *c.WScreen, current: *c.WWindow, class_only: c.B
     const label_h = scaled(25);
     const w = panel.visible_count * tile_size + 2 * border;
     const h = label_h + tile_size + 2 * border;
-    const back = if (c.wPreferences.swbackImage[8] != null) stretchBack(w, h) else null;
+    const back = if (preferences.swbackImage[8] != null) stretchBack(w, h) else null;
     panel.look = .{
         .back = back,
-        .tile = c.RScaleImage(c.wPreferences.swtileImage, @intCast(tile_size), @intCast(tile_size)),
+        .tile = c.RScaleImage(preferences.swtileImage, @intCast(tile_size), @intCast(tile_size)),
         .font = fonts.system(.bold, scaled(12)),
         .w = w,
         .h = if (back == null) h + label_gap else h,
@@ -145,7 +146,7 @@ pub fn wSwitchPanelSelectNext(panel: *Panel, back: c_int, ignore_minimized: c_in
     const start = panel.current;
     const before: ?*c.WWindow = if (start >= 0) panel.at(start).window else null;
     const count = panel.count();
-    const skip_hidden = ignore_minimized != 0 and c.wPreferences.cycle_ignore_minimized != 0 and
+    const skip_hidden = ignore_minimized != 0 and preferences.cycle_ignore_minimized != 0 and
         focusOf(panel.at(@mod(start, count)).window) != .hidden;
 
     for (0..panel.entries.len) |_| {
@@ -200,10 +201,10 @@ fn select(panel: *Panel) *c.WWindow {
 const Focus = enum { never, hidden, possible };
 
 fn focusOf(window: *c.WWindow) Focus {
-    const all_workspaces = c.wPreferences.cycle_all_workspaces != 0;
+    const all_workspaces = preferences.cycle_all_workspaces != 0;
     const screen = window.screen_ptr;
     if (!all_workspaces and window.frame.*.workspace != screen.*.current_workspace) return .never;
-    if (c.wPreferences.cycle_active_head_only != 0 and xinerama.wGetHeadForWindow(window) != xinerama.wGetHeadForPointerLocation(screen)) return .never;
+    if (preferences.cycle_active_head_only != 0 and xinerama.wGetHeadForWindow(window) != xinerama.wGetHeadForPointerLocation(screen)) return .never;
     if (common.hasAttribute(window, "no_focusable")) return .never;
     const flags = window.flags;
     if (flags.mapped) return .possible;
@@ -319,7 +320,7 @@ fn drawTitle(panel: *const Panel, canvas: Canvas) void {
 ///     3 4 5
 ///     6 7 8
 fn stretchBack(w: i32, h: i32) ?*Image {
-    const parts = &c.wPreferences.swbackImage;
+    const parts = &preferences.swbackImage;
     const left = parts[0].*.width;
     const top = parts[0].*.height;
     const inner_w = w - left - parts[2].*.width;

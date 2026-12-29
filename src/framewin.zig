@@ -14,6 +14,7 @@ const clicks = @import("clicks.zig");
 const cores = @import("x11/window.zig");
 const events = @import("x11/events.zig");
 const pixmaps = @import("pixmap.zig");
+const preferences = @import("preferences.zig");
 const has_language = framepaint.has_language;
 const Shown = framepaint.Shown;
 
@@ -73,7 +74,7 @@ const Button = enum {
 
 /// The buttons are beside the title bar, not in it.
 fn isNewStyle() bool {
-    return c.wPreferences.new_style == c.TS_NEW;
+    return preferences.new_style == preferences.titlebars.new;
 }
 
 /// `like` is the window of a program, which can have other colours than ours, or null.
@@ -274,7 +275,7 @@ fn titleHeight(frame: *const Frame) c_int {
 
 /// The title bar of a window that has no frame yet. Zero if there will be none.
 pub fn newTitleHeight(screen: *const c.WScreen) c_int {
-    const settings = &c.wPreferences;
+    const settings = preferences;
     return heightFor(screen.title_font, settings.window_title_clearance, settings.window_title_min_height, settings.window_title_max_height);
 }
 
@@ -285,9 +286,9 @@ fn heightFor(title_font: ?*c.WFont, clearance: c_int, least: c_int, most: c_int)
 
 /// In a title bar of this height.
 fn buttonSize(title_height: c_int) c_int {
-    return @max(1, switch (c.wPreferences.new_style) {
-        c.TS_NEW => title_height,
-        c.TS_OLD => title_height - 7,
+    return @max(1, switch (preferences.new_style) {
+        preferences.titlebars.new => title_height,
+        preferences.titlebars.old => title_height - 7,
         else => title_height - 8,
     });
 }
@@ -459,7 +460,7 @@ fn buttonPressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv
         return;
     }
     const is_language = has_language and window == @as(?*Core, frame.language_button);
-    if (is_language and c.wPreferences.modelock == 0) return;
+    if (is_language and preferences.modelock == 0) return;
 
     var inside = true;
     framepaint.wFrameWindowPaintButton(frame, window, c.True);

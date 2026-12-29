@@ -5,6 +5,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const motif = @import("motif.zig");
 const objects = @import("x11/objects.zig");
+const preferences = @import("preferences.zig");
 const properties = @import("x11/properties.zig");
 const wdefaults = @import("wdefaults.zig");
 const windowframe = @import("windowframe.zig");
@@ -86,7 +87,7 @@ fn useHints(window: *c.WWindow, level: *c_int, workspace: *c_int) void {
     var wanted_level: c_int = none;
     if (@hasDecl(c, "USE_MWM_HINTS")) motif.wMWMCheckClientHints(window);
     windowhints.wNETWMCheckClientHints(window, &wanted_level, &wanted_workspace);
-    if (c.wPreferences.ignore_gtk_decoration_hints != 0) ignoreGtk(window);
+    if (preferences.ignore_gtk_decoration_hints != 0) ignoreGtk(window);
 
     level.* = if (wanted_level != none)
         wanted_level

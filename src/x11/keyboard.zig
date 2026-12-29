@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const preferences = @import("../preferences.zig");
 const c = common.c;
 const tr = common.tr;
 
@@ -218,7 +219,7 @@ pub fn wModifierLabel(mask: c_int) ?[*:0]const u8 {
     };
     for (all) |one| {
         if (one[0] != mask) continue;
-        return c.wPreferences.modifier_short_labels[one[1]] orelse one[2];
+        return preferences.modifier_short_labels[one[1]] orelse one[2];
     }
     common.warning(@src(), tr("Can't convert keymask 0x%04X to a shortcut label"), .{mask});
     return null;

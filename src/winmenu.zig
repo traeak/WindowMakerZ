@@ -18,6 +18,7 @@ const menupaint = @import("menupaint.zig");
 const menus = @import("menu.zig");
 const miniaturize = @import("miniaturize.zig");
 const objects = @import("x11/objects.zig");
+const preferences = @import("preferences.zig");
 const shade = @import("shade.zig");
 const shortcuts = @import("shortcuts.zig");
 const stacking = @import("stacking.zig");
@@ -248,7 +249,7 @@ fn commandChosen(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
 }
 
 fn mayKill(screen: *c.WScreen) bool {
-    if (c.wPreferences.dont_confirm_kill != 0) return true;
+    if (preferences.dont_confirm_kill != 0) return true;
     const question = tr("This will kill the application.\nAny unsaved changes will be lost.\nPlease confirm.");
     return dialogs.wMessageDialog(screen, tr("Kill Application"), question, tr("Yes"), tr("No"), null) == dialogs.Answer.default;
 }

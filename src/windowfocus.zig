@@ -6,6 +6,7 @@ const framepaint = @import("framepaint.zig");
 const framewin = @import("framewin.zig");
 const keyboard = @import("x11/keyboard.zig");
 const notifications = @import("notifications.zig");
+const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const windowplace = @import("windowplace.zig");
 const c = common.c;
@@ -50,7 +51,7 @@ pub fn wWindowFocusNext(maybe: ?*Window, same_workspace: c.Bool) void {
 /// It has the focus now, and `before` has lost it. The owner of a dialog keeps half of it.
 pub fn wWindowFocus(window: *Window, before: ?*Window) void {
     if (@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) {
-        if (c.wPreferences.modelock != 0) keyboard.wUseLanguage(window.frame.*.languagemode);
+        if (preferences.modelock != 0) keyboard.wUseLanguage(window.frame.*.languagemode);
     }
     window.flags.semi_focused = false;
     show(window, c.WS_FOCUSED);

@@ -7,6 +7,7 @@ const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
+const preferences = @import("preferences.zig");
 const stacking = @import("stacking.zig");
 const startup = @import("startup.zig");
 const switchpanel = @import("switchpanel.zig");
@@ -36,7 +37,7 @@ const Cycle = struct {
         if (cycle.focused.flags.fullscreen) stacking.ChangeStackingLevel(cycle.focused.frame.*.core, c.WMNormalLevel);
         windowfocus.wWindowFocus(new, cycle.focused);
         cycle.focused = new;
-        if (c.wPreferences.circ_raise == 0) return;
+        if (preferences.circ_raise == 0) return;
         stacking.CommitStacking(cycle.screen);
         if (raise) cycle.raiseForNow(new);
     }
@@ -106,7 +107,7 @@ const Cycle = struct {
     }
 
     fn released(cycle: *const Cycle, code: c_uint) Outcome {
-        if (isShift(code) and c.wPreferences.strict_windoze_cycle != 0) return .go_on;
+        if (isShift(code) and preferences.strict_windoze_cycle != 0) return .go_on;
         for ([_]c.KeySym{ c.XK_Left, c.XK_Right, c.XK_Home, c.XK_End }) |key| {
             if (code == keyboard.wKeycodeOf(key)) return .go_on;
         }
@@ -157,7 +158,7 @@ pub fn StartWindozeCycle(window: ?*Window, start: *const c.WEvent, next: c.Bool,
         .chosen = if (first.frame.*.workspace == screen.current_workspace) first else null,
     };
     if (cycle.panel) |panel| {
-        cycle.choose(if (first.flags.mapped and c.wPreferences.panel_only_open == 0)
+        cycle.choose(if (first.flags.mapped and preferences.panel_only_open == 0)
             switchpanel.wSwitchPanelSelectNext(panel, @intFromBool(!forward), c.True, c.False)
         else
             switchpanel.wSwitchPanelSelectFirst(panel, c.False), true);

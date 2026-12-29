@@ -6,6 +6,7 @@ const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const framewin = @import("framewin.zig");
 const notifications = @import("notifications.zig");
+const preferences = @import("preferences.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
 const cast = common.cast;
@@ -71,11 +72,11 @@ fn fullHeight(window: *const c.WWindow) i64 {
 }
 
 fn isAnimated(window: *const c.WWindow) bool {
-    return @hasDecl(c, "USE_ANIMATIONS") and !window.flags.skip_next_animation and c.wPreferences.no_animations == 0;
+    return @hasDecl(c, "USE_ANIMATIONS") and !window.flags.skip_next_animation and preferences.no_animations == 0;
 }
 
 fn currentSpeed() Speed {
-    return speeds[cast(usize, c.wPreferences.shade_speed)];
+    return speeds[cast(usize, preferences.shade_speed)];
 }
 
 fn rollUp(window: *c.WWindow) void {

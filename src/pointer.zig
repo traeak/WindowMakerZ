@@ -11,6 +11,7 @@ const focus = @import("focus.zig");
 const main = @import("main.zig");
 const menus = @import("menu.zig");
 const objects = @import("x11/objects.zig");
+const preferences = @import("preferences.zig");
 const stacking = @import("stacking.zig");
 const startup = @import("startup.zig");
 const windows = @import("window.zig");
@@ -29,16 +30,16 @@ pub fn entered(event: *c.WEvent) void {
 
     if (windows.wWindowFor(event.window)) |window| {
         const in_frame = window.frame.*.core.*.window == event.window;
-        if (c.wPreferences.focus_mode == c.WKF_SLOPPY and in_frame and !screen.flags.doing_alt_tab) follow(screen, window);
-        if (c.wPreferences.colormap_mode == c.WCM_POINTER) {
+        if (preferences.focus_mode == preferences.focus.sloppy and in_frame and !screen.flags.doing_alt_tab) follow(screen, window);
+        if (preferences.colormap_mode == preferences.colormaps.pointer) {
             colormap.wColormapInstallForWindow(screen, if (window.client_win == event.window) window else null);
         }
     } else {
-        if (c.wPreferences.colormap_mode == c.WCM_POINTER) colormap.wColormapInstallForWindow(screen, null);
+        if (preferences.colormap_mode == preferences.colormaps.pointer) colormap.wColormapInstallForWindow(screen, null);
         if (event.root == event.window) timers.stop(&screen.autoRaiseTimer);
     }
 
-    if (event.window == event.root and event.detail == c.NotifyAncestor and c.wPreferences.focus_mode != c.WKF_CLICK) {
+    if (event.window == event.root and event.detail == c.NotifyAncestor and preferences.focus_mode != preferences.focus.click) {
         focus.wSetFocusTo(screen, screen.focused_window);
     }
     if (@hasDecl(c, "BALLOON_TEXT")) balloon.wBalloonEnteredObject(screen, object);
@@ -50,9 +51,9 @@ fn follow(screen: *c.WScreen, window: *c.WWindow) void {
     const can_focus = !hasAttribute(window, "no_focusable");
     if (!window.flags.focused and can_focus) focus.wSetFocusTo(screen, window);
     timers.stop(&screen.autoRaiseTimer);
-    if (c.wPreferences.raise_delay != 0 and can_focus) {
+    if (preferences.raise_delay != 0 and can_focus) {
         screen.autoRaiseWindow = window.frame.*.core.*.window;
-        screen.autoRaiseTimer = timers.start(c.wPreferences.raise_delay, screen, raise);
+        screen.autoRaiseTimer = timers.start(preferences.raise_delay, screen, raise);
     }
 }
 
@@ -66,7 +67,7 @@ fn raise(screen: *c.WScreen) void {
 }
 
 pub fn moved(event: *const c.WEvent) void {
-    if (c.wPreferences.scrollable_menus == 0 and c.wPreferences.hot_corners == 0) return;
+    if (preferences.scrollable_menus == 0 and preferences.hot_corners == 0) return;
     const screen: *c.WScreen = startup.wScreenForRootWindow(event.root) orelse return;
     const x, const y = .{ event.x_root, event.y_root };
     const rect = xinerama.wGetRectForHead(screen, xinerama.wGetHeadForPoint(screen, .{ .x = x, .y = y }));
@@ -76,8 +77,8 @@ pub fn moved(event: *const c.WEvent) void {
         .width = @bitCast(rect.size.width),
         .height = @bitCast(rect.size.height),
     };
-    if (c.wPreferences.hot_corners != 0) watchCorners(screen, monitor, x, y);
-    if (c.wPreferences.scrollable_menus != 0) {
+    if (preferences.hot_corners != 0) watchCorners(screen, monitor, x, y);
+    if (preferences.scrollable_menus != 0) {
         const at_edge = x <= monitor.x + 1 or x >= monitor.x + monitor.width - 2 or
             y <= monitor.y + 1 or y >= monitor.y + monitor.height - 2;
         if (!screen.flags.jump_back_pending and !at_edge) return;
@@ -87,13 +88,13 @@ pub fn moved(event: *const c.WEvent) void {
 
 /// The pointer has to stay in the corner for a while.
 fn watchCorners(screen: *c.WScreen, monitor: Monitor, x: c_int, y: c_int) void {
-    const size = c.wPreferences.hot_corner_edge;
+    const size = preferences.hot_corner_edge;
     const corner: Corner = @fromBackingInt(@intCast(screen.flags.in_hot_corner));
     if (corner == .none) {
         const now = monitor.cornerAt(size, x, y);
         screen.flags.in_hot_corner = @backingInt(now);
         if (now != .none and screen.hot_corner_timer == 0) {
-            screen.hot_corner_timer = timers.start(c.wPreferences.hot_corner_delay, screen, runCorner);
+            screen.hot_corner_timer = timers.start(preferences.hot_corner_delay, screen, runCorner);
         }
     } else if (!monitor.isIn(corner, size, x, y)) {
         screen.flags.in_hot_corner = @backingInt(Corner.none);
@@ -105,5 +106,5 @@ fn runCorner(screen: *c.WScreen) void {
     screen.hot_corner_timer = 0;
     const corner = screen.flags.in_hot_corner;
     if (corner == @backingInt(Corner.none)) return;
-    if (c.wPreferences.hot_corner_actions[corner - 1]) |command| main.ExecuteShellCommand(screen, command);
+    if (preferences.hot_corner_actions[corner - 1]) |command| main.ExecuteShellCommand(screen, command);
 }

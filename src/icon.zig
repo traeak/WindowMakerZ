@@ -24,6 +24,7 @@ const events = @import("x11/events.zig");
 const iconpaint = @import("iconpaint.zig");
 const imagefile = @import("imagefile.zig");
 const objects = @import("x11/objects.zig");
+const preferences = @import("preferences.zig");
 const wdefaults = @import("wdefaults.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -66,7 +67,7 @@ pub fn icon_create_for_dock(
 }
 
 fn create(screen: *c.WScreen, x: c_int, y: c_int) *Icon {
-    const size = c.wPreferences.icon_size;
+    const size = preferences.icon_size;
     const core: *c.WCoreWindow = cores.wCoreCreateTopLevel(screen, x, y, size, size, 0, null);
     const icon = gpa.create(Icon) catch common.oom();
     icon.* = std.mem.zeroInit(Icon, .{ .core = core });
@@ -147,9 +148,9 @@ fn scaled(length: c_int, size: c_int, longest: c_int) c_int {
 /// Returns 0 if there is no such image.
 pub fn wIconChangeImageFile(icon: *Icon, file: [*c]const u8) c_int {
     if (file == null) return 1;
-    const path = imagefile.FindImage(c.wPreferences.icon_path, file);
+    const path = imagefile.FindImage(preferences.icon_path, file);
     if (path == null) return 0;
-    const image = wdefaults.get_rimage_from_file(icon.core.*.screen_ptr, path, c.wPreferences.icon_size);
+    const image = wdefaults.get_rimage_from_file(icon.core.*.screen_ptr, path, preferences.icon_size);
     if (image == null) {
         common.free(path);
         return 0;
@@ -228,7 +229,7 @@ pub fn wIconSelect(icon: *Icon) void {
     icon.selected = !icon.selected;
     if (icon.selected) {
         icon.step = 0;
-        if (c.wPreferences.dont_blink == 0) blinkLater(icon);
+        if (preferences.dont_blink == 0) blinkLater(icon);
     } else timers.stop(&icon.blink_timer);
     iconpaint.wIconPaint(icon);
 }
@@ -263,12 +264,12 @@ pub fn set_icon_image_from_database(icon: *Icon, instance: [*c]const u8, class: 
     if (file == null) return;
     forgetImage(icon);
     icon.file = file;
-    icon.file_image = wdefaults.get_rimage_from_file(icon.core.*.screen_ptr, file, c.wPreferences.icon_size);
+    icon.file_image = wdefaults.get_rimage_from_file(icon.core.*.screen_ptr, file, preferences.icon_size);
 }
 
 /// Does not take the image.
 pub fn set_icon_minipreview(icon: *Icon, image: *Image) void {
-    const size: c_uint = @bitCast(c.wPreferences.minipreview_size -% 2 * c.MINIPREVIEW_BORDER);
+    const size: c_uint = @bitCast(preferences.minipreview_size -% 2 * c.MINIPREVIEW_BORDER);
     const preview = c.RSmoothScaleImage(image, size, size);
     if (preview == null) return;
     if (icon.mini_preview != null) c.RReleaseImage(icon.mini_preview);
@@ -311,7 +312,7 @@ fn takeWindow(icon: *Icon) void {
         return common.warning(@src(), "Drawable invalid, skip reparenting dock app to icon.", .{});
     // The program would get the clicks that move the icon
     if (x11_client.wIconWindowWantsClicks(icon) != 0)
-        input.wGrabButton(icon.core.*.window, c.Button1, @bitCast(c.wPreferences.modifier_mask), c.ButtonPressMask, c.WCUR_ARROW);
+        input.wGrabButton(icon.core.*.window, c.Button1, @bitCast(preferences.modifier_mask), c.ButtonPressMask, c.WCUR_ARROW);
 }
 
 /// The caller has to release it.
@@ -323,7 +324,7 @@ pub fn get_rimage_icon_from_wm_hints(hinted: ?*Icon) ?*Image {
         hints.flags &= ~@as(c_long, c.IconPixmapHint);
         return null;
     }
-    return wIconValidateIconSize(imageFromHints(icon, window), c.wPreferences.icon_size);
+    return wIconValidateIconSize(imageFromHints(icon, window), preferences.icon_size);
 }
 
 fn imageFromHints(icon: *Icon, window: *Window) ?*Image {
@@ -352,7 +353,7 @@ fn pressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) v
     if (clicks.IsDoubleClick(core.*.screen_ptr, event) != 0) return miniaturize.wDeiconifyWindow(window);
 
     if (button == c.Button1) {
-        if (event.*.state & @as(c_uint, @bitCast(c.wPreferences.modifier_mask)) != 0) stacking_zig.wLowerFrame(core) else stacking_zig.wRaiseFrame(core);
+        if (event.*.state & @as(c_uint, @bitCast(preferences.modifier_mask)) != 0) stacking_zig.wLowerFrame(core) else stacking_zig.wRaiseFrame(core);
         if (event.*.state & c.ShiftMask != 0) {
             wIconSelect(icon);
             focus.wSelectWindow(window, @intFromBool(!window.flags.selected));
@@ -366,8 +367,8 @@ fn pressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) v
     }
 
     const moved = drag(core, window, event);
-    if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(window.screen_ptr, c.True);
-    if (c.wPreferences.single_click != 0 and !moved) miniaturize.wDeiconifyWindow(window);
+    if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(window.screen_ptr, c.True);
+    if (preferences.single_click != 0 and !moved) miniaturize.wDeiconifyWindow(window);
 }
 
 /// Until the button is released. Returns whether the pointer moved at all, also if

@@ -12,6 +12,7 @@ const maximize = @import("maximize.zig");
 const miniaturize = @import("miniaturize.zig");
 const movewindow = @import("movewindow.zig");
 const objects = @import("x11/objects.zig");
+const preferences = @import("preferences.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 const programsettings = @import("programsettings.zig");
@@ -22,7 +23,6 @@ const windowplace = @import("windowplace.zig");
 const winmenu = @import("winmenu.zig");
 const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
-const settings = &c.wPreferences;
 
 const Window = c.WWindow;
 const Core = c.WCoreWindow;
@@ -38,12 +38,12 @@ fn begin(window: *Window, event: *c.WEvent) void {
 }
 
 fn focusIfClicked(window: *Window, event: *const c.WEvent) void {
-    if (settings.focus_mode != c.WKF_CLICK or event.state & c.ControlMask != 0) return;
+    if (preferences.focus_mode != preferences.focus.click or event.state & c.ControlMask != 0) return;
     if (!hasAttribute(window, "no_focusable")) focus.wSetFocusTo(window.screen_ptr, window);
 }
 
 fn hasModifier(event: *const c.WEvent) bool {
-    return event.state & settings.modifier_mask != 0;
+    return event.state & preferences.modifier_mask != 0;
 }
 
 /// The click may have been on a part that is not the one that gets the events now.
@@ -140,7 +140,7 @@ pub fn titleDoubleClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) 
 
 /// Or shades it. Another double click does the opposite.
 fn enlarge(window: *Window, state: c_uint) void {
-    if (settings.double_click_fullscreen != 0) {
+    if (preferences.double_click_fullscreen != 0) {
         if (state == 0) toggleMaximized(window, directions_zig.vertical | directions_zig.horizontal);
         return;
     }
@@ -169,7 +169,7 @@ pub fn pressed(object: [*c]c.WObjDescriptor, event_: [*c]c.WEvent) callconv(.c) 
     const button = event.button;
     const is_wheel = button == c.Button4 or button == c.Button5;
     const with_control = event.state & c.ControlMask != 0;
-    if ((settings.mouse_wheel_focus != 0 or !is_wheel) and !with_control and !hasAttribute(window, "no_focusable")) {
+    if ((preferences.mouse_wheel_focus != 0 or !is_wheel) and !with_control and !hasAttribute(window, "no_focusable")) {
         focus.wSetFocusTo(window.screen_ptr, window);
     }
     if (button == c.Button1) stacking.wRaiseFrame(window.frame.*.core);
@@ -197,7 +197,7 @@ const Step = struct {
     height: c_int = 0,
 
     fn of(window: *const Window) Step {
-        const wanted = settings.resize_increment;
+        const wanted = preferences.resize_increment;
         var step: Step = .{};
         if (@as(?*const c.XSizeHints, window.normal_hints)) |hints| {
             step = .{ .width = roundUp(wanted, hints.width_inc), .height = roundUp(wanted, hints.height_inc) };

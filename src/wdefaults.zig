@@ -7,6 +7,7 @@ const icons = @import("icon.zig");
 const imagefile = @import("imagefile.zig");
 const plist = @import("plist.zig");
 const appicons = @import("appicon.zig");
+const preferences = @import("preferences.zig");
 const workspaces = @import("workspace.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
@@ -156,7 +157,7 @@ fn get_default_image_path() ?[*:0]u8 {
 }
 
 fn find(file: ?[*:0]u8) ?[*:0]u8 {
-    return imagefile.FindImage(c.wPreferences.icon_path, file orelse return null);
+    return imagefile.FindImage(preferences.icon_path, file orelse return null);
 }
 
 pub fn get_rimage_from_file(screen: *c.WScreen, path: ?[*:0]const u8, max_size: c_int) ?*c.RImage {
@@ -170,7 +171,7 @@ pub fn get_rimage_from_file(screen: *c.WScreen, path: ?[*:0]const u8, max_size: 
 pub fn get_default_image(screen: *c.WScreen) ?*c.RImage {
     const path = get_default_image_path() orelse return null;
     defer common.free(path);
-    return get_rimage_from_file(screen, path, c.wPreferences.icon_size) orelse {
+    return get_rimage_from_file(screen, path, preferences.icon_size) orelse {
         common.warning(@src(), tr("could not find default icon \"%s\""), .{path});
         return null;
     };
@@ -229,5 +230,5 @@ pub fn wDefaultPurgeInfo(instance: ?[*:0]const u8, class: ?[*:0]const u8) void {
 }
 
 fn save() void {
-    if (!c.wPreferences.flags.noupdates) plist.save(c.w_global.domain.window_attr);
+    if (!preferences.flags.noupdates) plist.save(c.w_global.domain.window_attr);
 }

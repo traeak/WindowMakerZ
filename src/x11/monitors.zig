@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const preferences = @import("../preferences.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -278,7 +279,7 @@ pub fn update(screen: *c.WScreen) c.Bool {
     defer c.XRRFreeScreenResources(resources);
     outputs.read(resources);
     outputs.removeStale();
-    if (c.wPreferences.hotplug_monitor != 0) {
+    if (preferences.hotplug_monitor != 0) {
         const off = outputs.turnOff(screen, resources);
         const on = outputs.turnOn(screen, resources);
         if (off or on) return c.False;

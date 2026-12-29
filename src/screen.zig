@@ -33,6 +33,7 @@ const cores = @import("x11/window.zig");
 const docks = @import("dock.zig");
 const menus = @import("menu.zig");
 const pixmaps = @import("pixmap.zig");
+const preferences = @import("preferences.zig");
 const savedstates = @import("savedstates.zig");
 const wdefaults = @import("wdefaults.zig");
 const workspaces = @import("workspace.zig");
@@ -66,13 +67,13 @@ pub fn init(number: c_int) ?*c.WScreen {
     defaults.readSettings(screen, plist.of(c.w_global.domain.wmaker.*.dictionary));
 
     input.wInitFocus(screen);
-    screen.dock_shadow = cores.wCoreCreateShadow(screen, c.wPreferences.icon_size);
+    screen.dock_shadow = cores.wCoreCreateShadow(screen, preferences.icon_size);
     screen.workspace_name = present.wCreatePopup(screen, 0, screen.icon_back_texture.*.normal);
     ewmh.start(screen);
     _ = workspaces.wWorkspaceNew(screen);
     createPixmaps(screen);
 
-    properties.wSetIconSizes(screen.root_win, 8, c.wPreferences.icon_size - 4);
+    properties.wSetIconSizes(screen.root_win, 8, preferences.icon_size - 4);
     properties.PropSetWMakerProtocols(screen.root_win);
     // Programs recognize us by it
     const noticeboard = c.w_global.atom.wmaker.noticeboard;
@@ -159,7 +160,7 @@ fn createPixmaps(screen: *c.WScreen) void {
     }
     create_logo_image(screen);
 
-    const next = c.wPreferences.new_style == c.TS_NEXT;
+    const next = preferences.new_style == preferences.titlebars.next;
     const buttons = [_]struct { usize, [*c][*c]u8 }{
         .{ c.WBUT_CLOSE, if (next) &c.NEXT_CLOSE_XPM else &c.PRED_CLOSE_XPM },
         .{ c.WBUT_BROKENCLOSE, if (next) &c.NEXT_BROKEN_CLOSE_XPM else &c.PRED_BROKEN_CLOSE_XPM },
@@ -218,13 +219,13 @@ pub fn wScreenUpdateUsableArea(screen: *c.WScreen) void {
         screen.usableArea[i] = icons;
 
         var windows = icons;
-        if (c.wPreferences.no_window_over_icons != 0) keepOffIcons(&windows);
+        if (preferences.no_window_over_icons != 0) keepOffIcons(&windows);
         if (windows.x2 -% windows.x1 < @divTrunc(all.x2 -% all.x1, 2)) useWidth(&windows, all);
         if (windows.y2 -% windows.y1 < @divTrunc(all.y2 -% all.y1, 2)) useHeight(&windows, all);
         addBorder(&windows);
         screen.totalUsableArea[i] = windows;
     }
-    if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
+    if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
 }
 
 fn useWidth(area: *c.WArea, all: c.WArea) void {
@@ -238,23 +239,23 @@ fn useHeight(area: *c.WArea, all: c.WArea) void {
 }
 
 fn keepOffIcons(area: *c.WArea) void {
-    const size = c.wPreferences.icon_size;
-    const yard = c.wPreferences.icon_yard;
-    if (yard & c.IY_VERT != 0) {
-        if (yard & c.IY_RIGHT != 0) area.x2 -%= size else area.x1 +%= size;
+    const size = preferences.icon_size;
+    const yard = preferences.icon_yard;
+    if (yard & preferences.yard.vertical != 0) {
+        if (yard & preferences.yard.right != 0) area.x2 -%= size else area.x1 +%= size;
     } else {
-        if (yard & c.IY_TOP != 0) area.y1 +%= size else area.y2 -%= size;
+        if (yard & preferences.yard.top != 0) area.y1 +%= size else area.y2 -%= size;
     }
 }
 
 fn addBorder(area: *c.WArea) void {
-    const size: c_int = @bitCast(c.wPreferences.workspace_border_size);
-    const position = c.wPreferences.workspace_border_position;
-    if (position & c.WB_LEFTRIGHT != 0) {
+    const size: c_int = @bitCast(preferences.workspace_border_size);
+    const position = preferences.workspace_border_position;
+    if (position & preferences.workspace_border.left_right != 0) {
         area.x1 +%= size;
         area.x2 -%= size;
     }
-    if (position & c.WB_TOPBOTTOM != 0) {
+    if (position & preferences.workspace_border.top_bottom != 0) {
         area.y1 +%= size;
         area.y2 -%= size;
     }
@@ -296,7 +297,7 @@ pub fn restoreState(screen: *c.WScreen) void {
 
     const state = readState(screen);
     screen.session_state = plist.forC(state);
-    const flags = &c.wPreferences.flags;
+    const flags = &preferences.flags;
     if (!flags.nodock) screen.dock = dockstate.restoreDock(screen, state.get("Dock"), c.WM_DOCK);
     if (!flags.noclip) screen.clip_icon = dockstate.restoreClipIcon(screen, state.get("Clip"));
     if (!flags.nodrawer) {
@@ -340,7 +341,7 @@ pub fn wScreenSaveState(screen: *c.WScreen) void {
     var next: ?*c.WWindow = screen.focused_window;
     while (next) |window| : (next = window.prev) savedstates.wWindowSaveState(window);
 
-    const flags = &c.wPreferences.flags;
+    const flags = &preferences.flags;
     if (flags.noupdates) return;
 
     const new = plist.newDictionary();
@@ -355,7 +356,7 @@ pub fn wScreenSaveState(screen: *c.WScreen) void {
         if (flags.noclip) keep(new, old, "Clip") else dockstate.wClipSaveState(screen);
         saveWorkspaces(screen, old);
         if (flags.nodrawer) keep(new, old, "Drawers") else dockstate.wDrawersSaveState(screen);
-        if (c.wPreferences.save_session_on_exit != 0) {
+        if (preferences.save_session_on_exit != 0) {
             session.wSessionSaveState(screen);
         } else {
             keep(new, old, "Applications");

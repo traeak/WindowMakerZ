@@ -17,6 +17,7 @@ const x11_client = @import("x11/client.zig");
 const applications = @import("application.zig");
 const framewin = @import("framewin.zig");
 const objects = @import("x11/objects.zig");
+const preferences = @import("preferences.zig");
 const windowfocus = @import("windowfocus.zig");
 const windows = @import("window.zig");
 const workspaces = @import("workspace.zig");
@@ -34,7 +35,7 @@ fn isLater(time: c.Time, other: c.Time) bool {
 
 fn deactivate(application: *c.WApplication) void {
     appmenu.wAppMenuUnmap(application.menu);
-    if (c.wPreferences.highlight_active_app != 0) applications.wApplicationDeactivate(application);
+    if (preferences.highlight_active_app != 0) applications.wApplicationDeactivate(application);
 }
 
 /// The window becomes the head of the list of windows. Without one nothing has the focus.
@@ -80,14 +81,14 @@ pub fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
             // Only with the mouse, not with Alt+Tab
             if (window.flags.mapped) appmenu.wAppMenuMap(known.menu, window);
         }
-        if (c.wPreferences.highlight_active_app != 0) applications.wApplicationActivate(known);
+        if (preferences.highlight_active_app != 0) applications.wApplicationActivate(known);
     }
     events.wSendRequests();
     last_screen = screen;
 }
 
 fn give(screen: *c.WScreen, window: *c.WWindow, time: c.Time) void {
-    if (c.wPreferences.colormap_mode == c.WCM_CLICK) colormap.wColormapInstallForWindow(screen, window);
+    if (preferences.colormap_mode == preferences.colormaps.click) colormap.wColormapInstallForWindow(screen, window);
     switch (window.focus_mode) {
         c.WFM_NO_INPUT => input.wFocusNothing(screen),
         c.WFM_PASSIVE, c.WFM_LOCALLY_ACTIVE => input.wFocusClient(window),
@@ -132,7 +133,7 @@ pub fn toDirection(screen: *c.WScreen, direction: heads.Direction) void {
         if (!window.flags.mapped or hasAttribute(window, "no_focusable")) continue;
         if (window.frame == null or window.frame.*.workspace != screen.current_workspace) continue;
         // One cannot see it, and it will not be raised
-        if (c.wPreferences.circ_raise == 0 and windows.wWindowIsFullyCovered(window) != 0) continue;
+        if (preferences.circ_raise == 0 and windows.wWindowIsFullyCovered(window) != 0) continue;
 
         const middle = middleOf(window);
         const x = middle.x - start.x;
@@ -153,7 +154,7 @@ pub fn toDirection(screen: *c.WScreen, direction: heads.Direction) void {
         }
     }
     const window = best orelse return;
-    if (c.wPreferences.circ_raise != 0) stacking.wRaiseFrame(window.frame.*.core);
+    if (preferences.circ_raise != 0) stacking.wRaiseFrame(window.frame.*.core);
     wSetFocusTo(screen, window);
 }
 
@@ -187,7 +188,7 @@ pub fn wMakeWindowVisible(window: *c.WWindow) c.Bool {
 
 /// If the setting for that is on.
 pub fn movePointerTo(window: *c.WWindow) void {
-    if (c.wPreferences.pointer_with_half_max_windows == 0) return;
+    if (preferences.pointer_with_half_max_windows == 0) return;
     x11_client.wClientListen(window);
     input.wWarpPointer(
         window.screen_ptr,

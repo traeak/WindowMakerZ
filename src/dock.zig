@@ -20,6 +20,7 @@ const names = @import("names.zig");
 const xinerama = @import("xinerama.zig");
 const appicons = @import("appicon.zig");
 const objects = @import("x11/objects.zig");
+const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const c = common.c;
 const cast = common.cast;
@@ -33,7 +34,7 @@ pub const Screen = c.WScreen;
 pub const has_drops = @hasDecl(c, "USE_DOCK_XDND");
 
 pub fn iconSize() c_int {
-    return c.wPreferences.icon_size;
+    return preferences.icon_size;
 }
 
 /// The position of an icon so many places away.
@@ -132,13 +133,13 @@ pub fn createMainIcon(screen: *Screen, kind: c_int, name: ?[*:0]const u8) *AppIc
     icon.x_pos = if (kind == c.WM_DOCK) xOnSide(screen, true) else 0;
     icon.y_pos = 0;
     icon.docked = true;
-    if (kind == c.WM_CLIP or (kind == c.WM_DOCK and c.wPreferences.flags.clip_merged_in_dock)) screen.clip_icon = icon;
+    if (kind == c.WM_CLIP or (kind == c.WM_DOCK and preferences.flags.clip_merged_in_dock)) screen.clip_icon = icon;
     return icon;
 }
 
 /// Where the dock is on the left or on the right.
 pub fn xOnSide(screen: *Screen, right: bool) c_int {
-    if (c.wPreferences.keep_dock_on_primary_head == 0) return if (right) screen.scr_width - iconSize() else 0;
+    if (preferences.keep_dock_on_primary_head == 0) return if (right) screen.scr_width - iconSize() else 0;
     const head = xinerama.wGetRectForHead(screen, screen.xine_info.primary_head);
     return if (right) head.pos.x + cast(c_int, head.size.width) - iconSize() else head.pos.x;
 }
@@ -147,7 +148,7 @@ pub fn xOnSide(screen: *Screen, right: bool) c_int {
 pub fn wDockDestroy(clip: *Dock) void {
     for (programsOf(clip)) |maybe| if (maybe) |icon| takeOut(clip, icon);
     const screen: *Screen = clip.screen_ptr;
-    if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
+    if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
     free(clip);
 }
 
@@ -175,7 +176,7 @@ pub fn takeOut(dock: *Dock, icon: *AppIcon) void {
 
 pub fn takeAllOut(dock: *Dock, icons: []const *AppIcon) void {
     for (icons) |icon| takeOut(dock, icon);
-    if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(dock.screen_ptr, c.True);
+    if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(dock.screen_ptr, c.True);
 }
 
 const Answer = enum { told, cancelled, gone };
@@ -252,7 +253,7 @@ pub fn wDockAttachIcon(dock: *Dock, icon: *AppIcon, column: c_int, row: c_int) c
     appicons.wAppIconMove(icon, icon.x_pos, icon.y_pos);
     iconpaint.wIconPaint(icon.icon);
     appicons.save_appicon(icon);
-    if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(dock.screen_ptr, c.True);
+    if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(dock.screen_ptr, c.True);
 
     if (has_drops) proposeCommand(&icon.dnd_command, icon.command, "%d");
     proposeCommand(&icon.paste_command, icon.command, "%s");
@@ -341,7 +342,7 @@ pub fn wDockDetach(dock: *Dock, icon: *AppIcon) void {
         descriptor.parent = icon;
         stacking_zig.ChangeStackingLevel(image.core, c.NORMAL_ICON_LEVEL);
         iconpaint.wIconPaint(image);
-        if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(dock.screen_ptr, c.True);
+        if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(dock.screen_ptr, c.True);
     }
     if (dock.auto_collapse or dock.auto_raise_lower) mouse.left(dock);
 }
@@ -394,7 +395,7 @@ pub fn wClipMakeIconOmnipresent(icon: *AppIcon, omnipresent: c_int) c_int {
 }
 
 pub fn wClipUpdateForWorkspaceChange(screen: *Screen, number: c_int) void {
-    if (c.wPreferences.flags.noclip) return;
+    if (preferences.flags.noclip) return;
     const clip: *Dock = screen.workspaces[@intCast(number)].*.clip;
     screen.clip_icon.*.dock = clip;
     if (screen.current_workspace == number) return;

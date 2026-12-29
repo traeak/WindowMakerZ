@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("../common.zig");
 const main = @import("../main.zig");
+const preferences = @import("../preferences.zig");
 const c = common.c;
 
 /// Decides which of the visuals of the screen our windows have, and gives it what
@@ -11,7 +12,7 @@ const c = common.c;
 pub fn wInitColors(screen: *c.WScreen) c.Bool {
     var wanted = std.mem.zeroes(c.RContextAttributes);
     wanted.flags = c.RC_RenderMode;
-    wanted.render_mode = if (c.wPreferences.no_dithering != 0) c.RBestMatchRendering else c.RDitheredRendering;
+    wanted.render_mode = if (preferences.no_dithering != 0) c.RBestMatchRendering else c.RDitheredRendering;
     if (main.getWVisualID(screen.screen) >= 0) {
         wanted.flags |= c.RC_VisualID;
         wanted.visualid = @intCast(main.getWVisualID(screen.screen));

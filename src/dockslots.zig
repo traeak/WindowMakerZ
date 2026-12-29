@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const dock_file = @import("dock.zig");
 const drawers = @import("drawers.zig");
+const preferences = @import("preferences.zig");
 const slots = @import("slots.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
@@ -39,7 +40,7 @@ fn placeOf(offset: c_int) c_int {
 /// Where an icon would go that is moved to this position. The place has to be free, or one that
 /// is there already can move away. Leaves the place alone if there is none.
 pub fn wDockSnapIcon(dock: *Dock, icon: *AppIcon, x: c_int, y: c_int, column: *c_int, row: *c_int, redocking: c_int) c.Bool {
-    if (c.wPreferences.flags.noupdates) return c.False;
+    if (preferences.flags.noupdates) return c.False;
     const stays = redocking != 0;
     if (!stays and dock.icon_count >= dock.max_icons) return c.False;
 
@@ -162,7 +163,7 @@ fn freePlace(dock: *Dock) ?Place {
 
     const size = iconSize();
     if (dock.type == c.WM_CLIP) {
-        const has_dock_right = !c.wPreferences.flags.nodock and screen.dock != null and screen.dock.*.on_right_side;
+        const has_dock_right = !preferences.flags.nodock and screen.dock != null and screen.dock.*.on_right_side;
         const width = @max(if (has_dock_right) screen.scr_width - size else screen.scr_width, dock.x_pos);
         if (slots.Corner.at(dock.x_pos, dock.y_pos, width - size, screen.scr_height - size)) |corner| {
             const columns = @min(dock.max_icons, @divTrunc(screen.scr_width, size));

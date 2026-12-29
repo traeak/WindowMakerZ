@@ -8,6 +8,7 @@ const c = common.c;
 const fonts = @import("fonts.zig");
 const objects = @import("x11/objects.zig");
 const paint = @import("paint.zig");
+const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
 const render = @import("render");
 const Canvas = render.Canvas;
@@ -59,7 +60,7 @@ fn renderPicture(icon: *const c.WIcon) ?*Image {
     // The window of a dockapp covers the tile
     if (icon.icon_win == c.None and icon.file_image != null) {
         const picture: *c.RImage = icon.file_image;
-        const size: c_int = c.wPreferences.icon_size;
+        const size: c_int = preferences.icon_size;
         const above = if (icon.show_title) fonts.get(screen.icon_title_font).height else 0;
         const w = @min(size, picture.width);
         const h = if (picture.height + above > size) size - above else picture.height;
@@ -171,10 +172,10 @@ fn drawClip(aicon: *const c.WAppIcon, canvas: Canvas) void {
     // There are no workspaces yet when the clip is created
     if (screen.workspace_count > 0) {
         const workspace: *const c.WWorkspace = screen.workspaces[@intCast(screen.current_workspace)];
-        const collapsed = !c.wPreferences.flags.noclip and workspace.clip != null and workspace.clip.*.collapsed;
+        const collapsed = !preferences.flags.noclip and workspace.clip != null and workspace.clip.*.collapsed;
         const color = if (collapsed) paint.colorOf(screen.clip_title_color[c.CLIP_COLLAPSED]) else normal;
         const font = fonts.get(screen.clip_title_font);
-        if (c.wPreferences.show_clip_title != 0)
+        if (preferences.show_clip_title != 0)
             canvas.text(font, corner, size - font.height - 3, paint.textOf(workspace.name), color);
         var buffer: [16]u8 = undefined;
         const number = std.fmt.bufPrint(&buffer, "{d}", .{screen.current_workspace + 1}) catch unreachable;

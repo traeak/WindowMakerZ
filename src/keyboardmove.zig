@@ -11,13 +11,13 @@ const geometryview = @import("geometryview.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const maximize = @import("maximize.zig");
+const preferences = @import("preferences.zig");
 const Rect = @import("freespace.zig").Rect;
 const selectwindows = @import("selectwindows.zig");
 const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
 const workspaces = @import("workspace.zig");
 const x11_client = @import("x11/client.zig");
-const settings = &c.wPreferences;
 
 const slowest = c.KEY_CONTROL_WINDOW_WEIGHT;
 
@@ -91,7 +91,7 @@ const Change = struct {
         return .{
             .window = window,
             .screen = window.screen_ptr,
-            .is_opaque = settings.opaque_move_resize_keyboard != 0,
+            .is_opaque = preferences.opaque_move_resize_keyboard != 0,
             .can_move = can_move,
             .can_resize = can_resize,
             .resizes = can_resize and !can_move,
@@ -254,21 +254,21 @@ const Change = struct {
         const current = screen.current_workspace;
         const last = screen.workspace_count - 1;
         if (rect.x + rect.w < least) {
-            if (settings.ws_cycle != 0) {
+            if (preferences.ws_cycle != 0) {
                 workspaces.wWorkspaceChange(screen, if (current == 0) last else current - 1);
                 rect.x += right;
             } else {
                 rect.x = least - rect.w;
             }
         } else if (rect.x + least > right) {
-            if (settings.ws_cycle != 0) {
+            if (preferences.ws_cycle != 0) {
                 workspaces.wWorkspaceChange(screen, if (current == last) 0 else current + 1);
                 rect.x -= right;
             } else {
                 rect.x = right - least;
             }
         }
-        if (settings.ws_cycle != 0 and windows.wWindowIsThere(screen, change.window) == 0) return false;
+        if (preferences.ws_cycle != 0 and windows.wWindowIsThere(screen, change.window) == 0) return false;
         if (rect.y + rect.h < least) rect.y = least - rect.h else rect.y = @min(rect.y, bottom - least);
         return true;
     }

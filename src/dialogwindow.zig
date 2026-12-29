@@ -20,6 +20,7 @@ const focus = @import("focus.zig");
 const framewin = @import("framewin.zig");
 const keyboard = @import("x11/keyboard.zig");
 const manage = @import("manage.zig");
+const preferences = @import("preferences.zig");
 const stacking = @import("stacking.zig");
 const unmanage = @import("unmanage.zig");
 const windowframe = @import("windowframe.zig");
@@ -317,7 +318,7 @@ pub const DialogWindow = struct {
             dialog.hint_window = c.None;
             dialog.last_hint = time;
         }
-        if (hint == null or dialog.screen == null or c.wPreferences.help_balloon == 0) return;
+        if (hint == null or dialog.screen == null or preferences.help_balloon == 0) return;
         if (dialog.last_hint != 0 and time -% dialog.last_hint <= hint_pause)
             dialog.showHint()
         else
@@ -357,7 +358,7 @@ pub const DialogWindow = struct {
     /// How many there were at the same place without a pause.
     fn countClicks(dialog: *DialogWindow, event: *const c.WEvent) u32 {
         const last = dialog.last_press;
-        const soon = event.time -% last.time <= @as(c.Time, @intCast(c.wPreferences.dblclick_time));
+        const soon = event.time -% last.time <= @as(c.Time, @intCast(preferences.dblclick_time));
         const near = @abs(event.x - last.x) < 4 and @abs(event.y - last.y) < 4;
         const clicks = if (soon and near) last.clicks + 1 else 1;
         dialog.last_press = .{ .time = event.time, .x = event.x, .y = event.y, .clicks = clicks };

@@ -5,6 +5,7 @@ const std = @import("std");
 const common = @import("../common.zig");
 const c = common.c;
 const events = @import("events.zig");
+const preferences = @import("../preferences.zig");
 const Window = c.WWindow;
 
 const has_shape = @hasDecl(c, "USE_XSHAPE");
@@ -303,7 +304,7 @@ pub fn wIconTakeWindow(icon: *const c.WIcon) c.Bool {
     var border: c_uint = undefined;
     var depth: c_uint = undefined;
     if (c.XGetGeometry(c.dpy, window, &root, &x, &y, &width, &height, &border, &depth) == 0) return c.False;
-    const size: c_int = c.wPreferences.icon_size;
+    const size: c_int = preferences.icon_size;
     _ = c.XSetWindowBorderWidth(c.dpy, window, 0);
     _ = c.XReparentWindow(
         c.dpy,

@@ -22,6 +22,7 @@ const appicons = @import("appicon.zig");
 const menupaint = @import("menupaint.zig");
 const menus = @import("menu.zig");
 const objects = @import("x11/objects.zig");
+const preferences = @import("preferences.zig");
 const workspace_zig = @import("workspace.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -287,7 +288,7 @@ fn kill(menu: *Menu, entry: *Entry) void {
     icon.editing = true;
     defer icon.editing = false;
     const group = groupOf(screen, icon);
-    if (c.wPreferences.dont_confirm_kill == 0) {
+    if (preferences.dont_confirm_kill == 0) {
         const question = questionFor(icon);
         defer gpa.free(question);
         if (dialogs.wMessageDialog(screen, tr("Kill Application"), question, tr("Yes"), tr("No"), null) != dialogs.Answer.default) return;
@@ -365,7 +366,7 @@ fn toggleAttracting(menu: *Menu, entry: *Entry) void {
     if (!starts) return;
 
     const is_drawer = dock.type == c.WM_DRAWER;
-    if (is_drawer and !c.wPreferences.flags.noclip) {
+    if (is_drawer and !preferences.flags.noclip) {
         for (screen.workspaces[0..@intCast(screen.workspace_count)]) |workspace| workspace.*.clip.*.attract_icons = false;
     }
     if (screen.attracting_drawer != null) screen.attracting_drawer.*.attract_icons = false;
@@ -419,7 +420,7 @@ pub fn create(screen: *Screen, kind: c_int) *Menu {
         const options = add(menu, tr("Dock position"), null);
         if (screen.dock_pos_menu == null) screen.dock_pos_menu = createPositions(screen);
         menus.wMenuEntrySetCascade(menu, options, screen.dock_pos_menu);
-        if (!c.wPreferences.flags.nodrawer) _ = add(menu, tr("Add a drawer"), callback(addDrawer));
+        if (!preferences.flags.nodrawer) _ = add(menu, tr("Add a drawer"), callback(addDrawer));
     } else {
         const is_clip = kind == c.WM_CLIP;
         const options = add(menu, if (is_clip) tr("Clip Options") else tr("Drawer options"), null);
@@ -536,7 +537,7 @@ pub fn open(dock: *Dock, icon: *AppIcon, event: *c.WEvent) void {
     var walk: Walk = .{ .menu = menu, .index = 0 };
     if (dock.type == c.WM_DOCK) {
         updatePositions(screen.dock_pos_menu, dock);
-        if (!c.wPreferences.flags.nodrawer) {
+        if (!preferences.flags.nodrawer) {
             _ = walk.nextFor(icon);
             walk.enable(true);
         }
@@ -661,7 +662,7 @@ fn updateProgramPart(walk: *Walk, icon: *AppIcon) void {
     setText(walk.nextFor(icon), if (is_hidden) tr("Unhide") else tr("Hide"));
     walk.enable(is_running);
     _ = walk.nextFor(icon);
-    walk.enable(!icon.editing and !c.wPreferences.flags.noupdates);
+    walk.enable(!icon.editing and !preferences.flags.noupdates);
 
     const last = walk.nextFor(icon);
     const is_drawer = drawers.isMainIcon(icon);

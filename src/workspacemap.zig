@@ -9,6 +9,7 @@ const fonts = @import("fonts.zig");
 const paint = @import("paint.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
+const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
 const slide_zig = @import("slide.zig");
 const textures = @import("texture.zig");
@@ -176,7 +177,7 @@ fn draw(map: *const Map) void {
     const canvas: Canvas = .init(image);
     const all: Rect = .{ .x = 0, .y = 0, .w = map.w, .h = map.h };
     image.fill(paint.gray(screen));
-    drawTexture(image, c.wPreferences.wsmbackTexture, all);
+    drawTexture(image, preferences.wsmbackTexture, all);
     // Pictures behind it may give it a shape
     present.setShape(map.window, image, 250);
 

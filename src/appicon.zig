@@ -30,6 +30,7 @@ const iconpaint = @import("iconpaint.zig");
 const icons = @import("icon.zig");
 const menupaint = @import("menupaint.zig");
 const menus = @import("menu.zig");
+const preferences = @import("preferences.zig");
 const wdefaults = @import("wdefaults.zig");
 const workspaces = @import("workspace.zig");
 const xinerama = @import("xinerama.zig");
@@ -62,7 +63,7 @@ pub fn wAppIconCreateForDock(
     addToList(screen, icon);
     if (command) |text| icon.command = common.copyText(text);
 
-    const is_clip = c.wPreferences.flags.clip_merged_in_dock and class != null and std.mem.orderZ(u8, class.?, "WMDock") == .eq;
+    const is_clip = preferences.flags.clip_merged_in_dock and class != null and std.mem.orderZ(u8, class.?, "WMDock") == .eq;
     attach(icon, icons.icon_create_for_dock(screen, command, instance, class, if (is_clip) c.TILE_CLIP else tile));
     return icon;
 }
@@ -228,7 +229,7 @@ pub fn paint_app_icon(maybe: ?*Application) void {
     if (is_new and !hasAttribute(leader, "no_appicon")) addToList(screen, icon);
 
     if (attracting == null or !icon.attracted or !attracting.?.collapsed) cores.wCoreMap(icon.icon.*.core);
-    if (c.wPreferences.auto_arrange_icons != 0 and !icon.attracted) arrange.wArrangeIcons(screen, c.True);
+    if (preferences.auto_arrange_icons != 0 and !icon.attracted) arrange.wArrangeIcons(screen, c.True);
 }
 
 fn currentClip(screen: *const Screen) ?*Dock {
@@ -246,13 +247,13 @@ pub fn unpaint_app_icon(maybe: ?*Application) void {
 
     // Or there would be a hole when the icons are arranged
     removeFromList(screen, icon);
-    if (c.wPreferences.auto_arrange_icons != 0 and !icon.attracted) arrange.wArrangeIcons(screen, c.True);
+    if (preferences.auto_arrange_icons != 0 and !icon.attracted) arrange.wArrangeIcons(screen, c.True);
 }
 
 /// The application is gone. In the dock the icon stays.
 pub fn removeAppIconFor(application: *Application) void {
     const icon: *AppIcon = application.app_icon orelse return;
-    if (c.wPreferences.highlight_active_app != 0) icons.wIconSetHighlited(icon.icon, c.False);
+    if (preferences.highlight_active_app != 0) icons.wIconSetHighlited(icon.icon, c.False);
     if (icon.docked and !icon.attracted) {
         icon.running = false;
         icon.main_window = c.None;
@@ -269,7 +270,7 @@ pub fn removeAppIconFor(application: *Application) void {
         dock_zig.wDockDetach(icon.dock, icon);
     } else wAppIconDestroy(icon);
     application.app_icon = null;
-    if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(application.main_window_desc.*.screen_ptr, c.True);
+    if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(application.main_window_desc.*.screen_ptr, c.True);
 }
 
 // Their images
@@ -313,7 +314,7 @@ fn useImage(file: [*:0]const u8, instance: ?[*:0]const u8, class: ?[*:0]const u8
     const value: *PropList = .createString(std.mem.span(file));
     defer value.release();
     attributes.set("Icon", value);
-    if (!c.wPreferences.flags.noupdates) plist.save(c.w_global.domain.window_attr);
+    if (!preferences.flags.noupdates) plist.save(c.w_global.domain.window_attr);
 }
 
 // The menu
@@ -418,7 +419,7 @@ fn kill(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
     const group = leader.fake_group;
     common.retain(leader);
     defer common.release(leader);
-    if (c.wPreferences.dont_confirm_kill == 0 and
+    if (preferences.dont_confirm_kill == 0 and
         dialogs.wMessageDialog(menu.*.frame.*.screen_ptr, tr("Kill Application"), question, tr("Yes"), tr("No"), null) != dialogs.Answer.default) return;
 
     if (group != null) {
@@ -477,7 +478,7 @@ pub fn appIconMouseDown(descriptor: [*c]c.WObjDescriptor, pressed: [*c]c.WEvent)
         },
         else => {
             const moved = wHandleAppIconMove(icon, event) != 0;
-            if (c.wPreferences.single_click != 0 and !moved and icon.dock != null) unhide(icon, event);
+            if (preferences.single_click != 0 and !moved and icon.dock != null) unhide(icon, event);
         },
     }
 }
@@ -495,16 +496,16 @@ fn unhide(icon: *AppIcon, event: *const c.WEvent) void {
     // It may have quit meanwhile
     if (objects.wApplicationOf(leader) == null) return;
     hide.wUnhideApplication(objects.wApplicationOf(leader), @intFromBool(event.button == c.Button2), @intFromBool(is_here));
-    if (has(event, c.wPreferences.modifier_mask)) hide.wHideOtherApplications(owner);
+    if (has(event, preferences.modifier_mask)) hide.wHideOtherApplications(owner);
 }
 
 /// Until the button is released. Returns whether the pointer moved at all, also if that was not
 /// enough to move the icon. The icon may be gone after that if it moved.
 pub fn wHandleAppIconMove(icon: *AppIcon, press: *c.WEvent) c.Bool {
-    if (c.wPreferences.flags.noupdates and icon.dock != null) return c.False;
+    if (preferences.flags.noupdates and icon.dock != null) return c.False;
 
     const core: *c.WCoreWindow = icon.icon.*.core;
-    if (!has(press, c.wPreferences.modifier_mask)) {
+    if (!has(press, preferences.modifier_mask)) {
         stacking.wRaiseFrame(core);
     } else if (icon.dock == null) stacking.wLowerFrame(core); // Else the user wants to take it out of the dock
     if (input.wGrabPointer(core.window, c.True, input.drag_events, c.WCUR_NORMAL) == 0)
@@ -529,7 +530,7 @@ pub fn wHandleAppIconMove(icon: *AppIcon, press: *c.WEvent) c.Bool {
                     input.wChangeGrabCursor(c.WCUR_MOVE);
                     dragged = true;
                 }
-                move.to(event.x_root - press.x, event.y_root - press.y, has(&event, c.wPreferences.modifier_mask));
+                move.to(event.x_root - press.x, event.y_root - press.y, has(&event, preferences.modifier_mask));
             },
             c.ButtonRelease => if (event.button == press.button) break,
             else => {},
@@ -574,7 +575,7 @@ const Move = struct {
             .home = home,
             .dock = home,
             // They may change until the end
-            .superfluous = c.wPreferences.superfluous != 0,
+            .superfluous = preferences.superfluous != 0,
             .omnipresent = icon.omnipresent,
             .old_x = icon.x_pos,
             .old_y = icon.y_pos,
@@ -589,14 +590,14 @@ const Move = struct {
         if (home) |dock| move.add(dock);
         var next = screen.drawers;
         while (next != null) : (next = next.*.next) move.addOther(next.*.adrawer);
-        if (!c.wPreferences.flags.nodock) move.addOther(screen.dock);
-        if (!c.wPreferences.flags.noclip) move.addOther(currentClip(screen));
+        if (!preferences.flags.nodock) move.addOther(screen.dock);
+        if (!preferences.flags.noclip) move.addOther(currentClip(screen));
         return move;
     }
 
     fn isDockable(icon: *const AppIcon) bool {
         if (icon.dock != null) return true;
-        const flags = &c.wPreferences.flags;
+        const flags = &preferences.flags;
         if (flags.nodock and flags.noclip and flags.nodrawer) return false;
         const owner: *const Window = icon.icon.*.owner orelse return false;
         return owner.wm_class != null or owner.wm_instance != null;
@@ -613,7 +614,7 @@ const Move = struct {
 
     fn showShadow(move: *Move) void {
         const shadow = move.screen.dock_shadow;
-        const size: c_uint = @bitCast(c.wPreferences.icon_size);
+        const size: c_uint = @bitCast(preferences.icon_size);
         cores.wCorePlaceUnder(shadow, move.icon.icon.*.core);
         cores.wCoreMoveResize(shadow, move.icon.x_pos, move.icon.y_pos, size, size);
         if (move.superfluous) superfluous.wShowGhostIcon(move.icon.icon, shadow.*.window);
@@ -636,8 +637,8 @@ const Move = struct {
         if (next) |dock| {
             const was_shown = move.dock != null;
             if (move.dock != next) move.enter(dock);
-            move.shadow_x = dock.x_pos +% move.column *% c.wPreferences.icon_size;
-            move.shadow_y = dock.y_pos +% move.row *% c.wPreferences.icon_size;
+            move.shadow_x = dock.x_pos +% move.column *% preferences.icon_size;
+            move.shadow_y = dock.y_pos +% move.row *% preferences.icon_size;
             cores.wCoreMove(shadow, move.shadow_x, move.shadow_y);
             if (!was_shown) cores.wCoreMap(shadow);
         } else if (move.dock != null) cores.wCoreUnmap(shadow);
@@ -693,7 +694,7 @@ const Move = struct {
         };
         if (move.superfluous) cores.wCoreSetBackground(move.screen.dock_shadow, .{ .red = 255, .green = 255, .blue = 255, .alpha = 255 });
         if (move.shows_all_clips) move.forOtherClips(dock_zig.wDockHideIcons);
-        if (c.wPreferences.auto_arrange_icons != 0 and !stays_docked) arrange.wArrangeIcons(move.screen, c.True);
+        if (preferences.auto_arrange_icons != 0 and !stays_docked) arrange.wArrangeIcons(move.screen, c.True);
     }
 
     /// Returns whether it was in a dock and still is.
@@ -752,7 +753,7 @@ const Move = struct {
 
     fn takeOut(move: *Move, home: *Dock) void {
         const icon = move.icon;
-        if (move.superfluous and !icon.running and c.wPreferences.no_animations == 0) {
+        if (move.superfluous and !icon.running and preferences.no_animations == 0) {
             // It has to look as usual for this
             if (icon.icon.*.selected) icons.wIconSelect(icon.icon);
             explosion.wExplode(icon.icon.*.core, move.x, move.y);

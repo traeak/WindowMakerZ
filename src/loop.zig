@@ -13,6 +13,7 @@ const files = @import("base").files;
 const shortcuts = @import("settingshortcuts.zig");
 const events = @import("x11/events.zig");
 const main = @import("main.zig");
+const preferences = @import("preferences.zig");
 const handlers = @import("base").handlers;
 const paths = @import("base").paths;
 const savedstates = @import("savedstates.zig");
@@ -261,7 +262,7 @@ fn readChanges(fd: c_int) callconv(.c) void {
             if (event.mask & linux.IN.UNMOUNT != 0) {
                 common.warning(@src(), tr("the unit containing the defaults database has" ++
                     " been unmounted. Setting --static mode." ++ " Any changes will not be saved."), .{});
-                c.wPreferences.flags.noupdates = true;
+                preferences.flags.noupdates = true;
             }
             // Comes after each of the two
             if (event.mask & linux.IN.IGNORED != 0) {

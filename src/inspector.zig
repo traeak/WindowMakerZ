@@ -37,6 +37,7 @@ const attributes_zig = @import("attributes.zig");
 const framepaint = @import("framepaint.zig");
 const framewin = @import("framewin.zig");
 const objects = @import("x11/objects.zig");
+const preferences = @import("preferences.zig");
 const wdefaults = @import("wdefaults.zig");
 const window_zig = @import("window.zig");
 const windowframe = @import("windowframe.zig");
@@ -308,7 +309,7 @@ const Inspector = struct {
         inspector.apply_button = try panel.addButton(place, .{ .text = paint.textOf(tr("Apply")), .font = font }, .init(inspector, clickApply));
         place.x += button_w + scale.x(10);
         inspector.save_button = try panel.addButton(place, .{ .text = paint.textOf(tr("Save")), .font = font }, .init(inspector, clickSave));
-        if (c.wPreferences.flags.noupdates or !has_name) inspector.save_button.setEnabled(false);
+        if (preferences.flags.noupdates or !has_name) inspector.save_button.setEnabled(false);
 
         var items = [_]ui.PopUp.Item{
             .{ .text = paint.textOf(tr("Window Specification")), .enabled = has_name },
@@ -623,7 +624,7 @@ const Inspector = struct {
             return true;
         };
         defer gpa.free(name);
-        const path = imagefile.FindImage(c.wPreferences.icon_path, name) orelse {
+        const path = imagefile.FindImage(preferences.icon_path, name) orelse {
             inspector.tell(tr("Error"), tr("Could not find icon \"%s\" specified for this window"), .{name.ptr});
             return false;
         };

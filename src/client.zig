@@ -22,6 +22,7 @@ const x11_client = @import("x11/client.zig");
 const applications = @import("application.zig");
 const attributes_zig = @import("attributes.zig");
 const framewin = @import("framewin.zig");
+const preferences = @import("preferences.zig");
 const windowframe = @import("windowframe.zig");
 const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
@@ -278,7 +279,7 @@ fn menuChanged(window: *Window) void {
         applications.wApplicationDestroy(application);
         endGroup(screen, group);
         if (objects.wApplicationOf(window.main_window)) |new| new.menu = appmenu.wAppMenuGet(screen, window.main_window);
-        if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
+        if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
     } else application.menu = appmenu.wAppMenuGet(screen, window.main_window);
 
     // So that the menu appears

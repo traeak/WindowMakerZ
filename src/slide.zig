@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const events = @import("x11/events.zig");
+const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
 const cast = common.cast;
 const c = common.c;
@@ -26,7 +27,7 @@ const speeds = [_]Speed{
 };
 
 pub fn move_window(window: c.Window, from_x: c_int, from_y: c_int, to_x: c_int, to_y: c_int) void {
-    if (@hasDecl(c, "USE_ANIMATIONS") and c.wPreferences.no_animations == 0) {
+    if (@hasDecl(c, "USE_ANIMATIONS") and preferences.no_animations == 0) {
         slide_windows(&.{window}, 1, from_x, from_y, to_x, to_y);
     } else {
         present.wMoveWindow(window, to_x, to_y);
@@ -43,7 +44,7 @@ pub fn slide_windows(windows: [*]const c.Window, count: c_int, from_x: c_int, fr
     const row = windows[0..cast(usize, count)];
     const start = c.time(null);
     // Must not be known when this is compiled: the result of a division could be another one
-    var speed = speeds[cast(usize, c.wPreferences.icon_slide_speed)];
+    var speed = speeds[cast(usize, preferences.icon_slide_speed)];
     std.mem.doNotOptimizeAway(&speed);
 
     const distance_x = to_x -% from_x;
@@ -79,7 +80,7 @@ fn moveRow(row: []const c.Window, x: c_int, y: c_int) void {
     var next = x;
     for (row) |window| {
         present.wMoveWindow(window, next, y);
-        next +%= c.wPreferences.icon_size;
+        next +%= preferences.icon_size;
     }
 }
 

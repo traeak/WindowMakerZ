@@ -29,6 +29,7 @@ const manage = @import("manage.zig");
 const menus = @import("menu.zig");
 const miniaturize = @import("miniaturize.zig");
 const objects = @import("x11/objects.zig");
+const preferences = @import("preferences.zig");
 const shade = @import("shade.zig");
 const windowplace = @import("windowplace.zig");
 const workspaces = @import("workspace.zig");
@@ -148,7 +149,7 @@ fn readSettings() void {
     // What does not change until a restart, and is the same for all screens
     settings.readLasting(plist.of(domains.wmaker.*.dictionary));
 
-    const size = &c.wPreferences.icon_size;
+    const size = &preferences.icon_size;
     if (size.* < 16) {
         common.warning(@src(), tr("icon size is configured to %i, but it's too small. Using 16 instead"), .{size.*});
         size.* = 16;
@@ -179,9 +180,9 @@ fn findExtensions() void {
     if (c.w_global.xext.xkb.supported != 0) return;
     if (!@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) {
         common.warning(@src(), tr("XKB is not supported."), .{});
-    } else if (c.wPreferences.modelock != 0) {
+    } else if (preferences.modelock != 0) {
         common.warning(@src(), tr("XKB is not supported. KbdModeLock is automatically disabled."), .{});
-        c.wPreferences.modelock = 0;
+        preferences.modelock = 0;
     }
 }
 
@@ -207,7 +208,7 @@ fn initScreens(default_only: bool) void {
 
 /// Brings back what was there before.
 fn restore(screen: *c.WScreen) void {
-    const flags = &c.wPreferences.flags;
+    const flags = &preferences.flags;
     const last_workspace = pagerinfo.lastWorkspace(screen);
     managed.restoreState(screen);
 
@@ -222,7 +223,7 @@ fn restore(screen: *c.WScreen) void {
 }
 
 fn launchDocked(screen: *c.WScreen) void {
-    const flags = &c.wPreferences.flags;
+    const flags = &preferences.flags;
     if (!flags.nodock and screen.dock != null) launch(screen, screen.dock, 0);
     if (!flags.noclip) {
         var i: c_int = 0;
@@ -271,7 +272,7 @@ fn manageAll(screen: *c.WScreen, after_crash: bool) void {
     }
     screen.last_workspace = 0;
     workspaces.wWorkspaceForceChange(screen, 0);
-    if (!c.wPreferences.flags.noclip) docks.wDockShowIcons(screen.workspaces[cast(usize, screen.current_workspace)].*.clip);
+    if (!preferences.flags.noclip) docks.wDockShowIcons(screen.workspaces[cast(usize, screen.current_workspace)].*.clip);
     screen.flags.startup2 = false;
 }
 

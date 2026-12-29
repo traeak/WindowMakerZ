@@ -11,6 +11,7 @@ const events = @import("x11/events.zig");
 const input = @import("x11/input.zig");
 const menus = @import("menu.zig");
 const objects = @import("x11/objects.zig");
+const preferences = @import("preferences.zig");
 const startup = @import("startup.zig");
 const windowfocus = @import("windowfocus.zig");
 const workspaces = @import("workspace.zig");
@@ -18,7 +19,7 @@ const c = common.c;
 
 /// Whether it belongs to the click before. The next one starts from the beginning then.
 pub fn IsDoubleClick(screen: *c.WScreen, event: *const c.WEvent) c.Bool {
-    const longest: c.Time = @bitCast(@as(c_long, c.wPreferences.dblclick_time));
+    const longest: c.Time = @bitCast(@as(c_long, preferences.dblclick_time));
     if (screen.last_click_time == 0 or event.time -% screen.last_click_time > longest) return c.False;
     if (event.button != @as(c_uint, @bitCast(screen.last_click_button)) or event.window != screen.last_click_window) return c.False;
     screen.flags.next_click_is_not_double = true;
@@ -29,7 +30,7 @@ pub fn IsDoubleClick(screen: *c.WScreen, event: *const c.WEvent) c.Bool {
 pub fn pressed(event: *c.WEvent) void {
     const screen: *c.WScreen = startup.wScreenForRootWindow(event.root) orelse return;
     if (@hasDecl(c, "BALLOON_TEXT")) balloon.wBalloonHide(screen);
-    if (c.wPreferences.disable_root_mouse == 0 and event.window == screen.root_win) onRootWindow(screen, event);
+    if (preferences.disable_root_mouse == 0 and event.window == screen.root_win) onRootWindow(screen, event);
 
     // An action may have changed the window
     const object: *c.WObjDescriptor = objects.wObjectOf(event.subwindow) orelse objects.wObjectOf(event.window) orelse return;
@@ -37,15 +38,15 @@ pub fn pressed(event: *c.WEvent) void {
         // The click stopped the pointer
         c.WCLASS_WINDOW => {
             events.wWaitForServer();
-            if (event.state & (c.wPreferences.modifier_mask | c.ControlMask) != 0) {
+            if (event.state & (preferences.modifier_mask | c.ControlMask) != 0) {
                 input.wReleasePointer();
             } else {
-                if (c.wPreferences.ignore_focus_click != 0) input.wReleasePointer();
+                if (preferences.ignore_focus_click != 0) input.wReleasePointer();
                 input.wPassClickOn();
             }
             events.wWaitForServer();
         },
-        c.WCLASS_APPICON, c.WCLASS_MINIWINDOW, c.WCLASS_DOCK_ICON => if (event.state & c.wPreferences.modifier_mask != 0) {
+        c.WCLASS_APPICON, c.WCLASS_MINIWINDOW, c.WCLASS_DOCK_ICON => if (event.state & preferences.modifier_mask != 0) {
             events.wWaitForServer();
             input.wReleasePointer();
             events.wWaitForServer();
@@ -65,7 +66,7 @@ pub fn pressed(event: *c.WEvent) void {
 }
 
 fn onRootWindow(screen: *c.WScreen, event: *c.WEvent) void {
-    const chosen = &c.wPreferences;
+    const chosen = preferences;
     switch (event.button) {
         c.Button1 => act(screen, event, chosen.mouse_button1),
         c.Button2 => act(screen, event, chosen.mouse_button2),
@@ -82,8 +83,8 @@ fn onRootWindow(screen: *c.WScreen, event: *c.WEvent) void {
 
 fn turn(screen: *c.WScreen, action: c_int, forward: bool) void {
     switch (action) {
-        c.WA_SWITCH_WORKSPACES => workspaces.wWorkspaceRelativeChange(screen, if (forward) 1 else -1),
-        c.WA_SWITCH_WINDOWS => focusNeighbour(screen, forward),
+        preferences.root_action.switch_workspaces => workspaces.wWorkspaceRelativeChange(screen, if (forward) 1 else -1),
+        preferences.root_action.switch_windows => focusNeighbour(screen, forward),
         else => {},
     }
 }
@@ -94,23 +95,23 @@ fn focusNeighbour(screen: *c.WScreen, forward: bool) void {
 
 fn act(screen: *c.WScreen, event: *c.WEvent, action: c_int) void {
     switch (action) {
-        c.WA_SELECT_WINDOWS => {
+        preferences.root_action.select_windows => {
             selectwindows.unselectAll(screen);
             selectwindows.drawFrame(screen, event);
-            if (c.wPreferences.close_rootmenu_left_right_click != 0) closeRootMenu(screen);
+            if (preferences.close_rootmenu_left_right_click != 0) closeRootMenu(screen);
         },
-        c.WA_OPEN_APPMENU => {
+        preferences.root_action.open_applications => {
             rootmenu.OpenRootMenu(screen, event.x_root, event.y_root, c.False);
             if (screen.root_menu) |menu| giveTo(menu, event);
         },
-        c.WA_OPEN_WINLISTMENU => {
+        preferences.root_action.open_window_list => {
             switchmenu.OpenSwitchMenu(screen, event.x_root, event.y_root, c.False);
             if (screen.switch_menu) |menu| giveTo(menu, event);
         },
-        c.WA_MOVE_PREVWORKSPACE => workspaces.wWorkspaceRelativeChange(screen, -1),
-        c.WA_MOVE_NEXTWORKSPACE => workspaces.wWorkspaceRelativeChange(screen, 1),
-        c.WA_MOVE_PREVWINDOW => focusNeighbour(screen, false),
-        c.WA_MOVE_NEXTWINDOW => focusNeighbour(screen, true),
+        preferences.root_action.previous_workspace => workspaces.wWorkspaceRelativeChange(screen, -1),
+        preferences.root_action.next_workspace => workspaces.wWorkspaceRelativeChange(screen, 1),
+        preferences.root_action.previous_window => focusNeighbour(screen, false),
+        preferences.root_action.next_window => focusNeighbour(screen, true),
         else => {},
     }
 }

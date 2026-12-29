@@ -5,6 +5,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const colors_zig = @import("x11/colors.zig");
 const imagefile = @import("imagefile.zig");
+const preferences = @import("preferences.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -114,7 +115,7 @@ fn middle(a: u8, b: u8) u8 {
 }
 
 fn load(screen: *c.WScreen, name: [*:0]const u8) ?*c.RImage {
-    const file = imagefile.FindImage(c.wPreferences.pixmap_path, name) orelse {
+    const file = imagefile.FindImage(preferences.pixmap_path, name) orelse {
         common.warning(@src(), tr("image file \"%s\" used as texture could not be found."), .{name});
         return null;
     };

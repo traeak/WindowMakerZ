@@ -3,6 +3,7 @@
 const common = @import("../common.zig");
 const c = common.c;
 const events = @import("events.zig");
+const preferences = @import("../preferences.zig");
 const cast = common.cast;
 
 const enabled = @hasDecl(c, "NORMAL_ICON_KABOOM");
@@ -30,7 +31,7 @@ const Piece = struct {
         piece.x += piece.speed_x;
         piece.y += piece.speed_y;
         piece.speed_y += 1;
-        return piece.left() >= -@as(i32, c.wPreferences.icon_size) and
+        return piece.left() >= -@as(i32, preferences.icon_size) and
             piece.left() <= screen.scr_width and piece.y < screen.scr_height;
     }
 };
@@ -46,7 +47,7 @@ pub fn wExplode(core: *const c.WCoreWindow, x: c_int, y: c_int) void {
         return;
     }
 
-    const size: c_uint = @intCast(c.wPreferences.icon_size);
+    const size: c_uint = @intCast(preferences.icon_size);
     const gc = screen.rcontext.*.copy_gc;
     _ = c.XSetClipMask(c.dpy, gc, c.None);
     const picture = c.XCreatePixmap(c.dpy, root, size, size, cast(c_uint, screen.depth));
@@ -84,7 +85,7 @@ pub fn wExplode(core: *const c.WCoreWindow, x: c_int, y: c_int) void {
 
 /// About a half of the squares, each with a speed of its own.
 fn breakUp(storage: []Piece, x: i32, y: i32) []Piece {
-    const per_side: usize = @intCast(@divTrunc(c.wPreferences.icon_size, piece_size));
+    const per_side: usize = @intCast(@divTrunc(preferences.icon_size, piece_size));
     var count: usize = 0;
     for (0..per_side) |column| for (0..per_side) |row| {
         if (count == storage.len) break;

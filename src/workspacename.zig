@@ -8,6 +8,7 @@ const c = common.c;
 const gpa = common.gpa;
 const fonts = @import("fonts.zig");
 const paint = @import("paint.zig");
+const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
 const xinerama = @import("xinerama.zig");
 const render = @import("render");
@@ -42,7 +43,7 @@ const Fading = struct {
 };
 
 pub fn wWorkspaceNameShow(screen: *c.WScreen, workspace: c_int) void {
-    if (c.wPreferences.workspace_name_display_position == c.WD_NONE or screen.workspace_count < 2) return;
+    if (preferences.workspace_name_display_position == preferences.name_position.none or screen.workspace_count < 2) return;
     const window = screen.workspace_name;
     if (screen.workspace_name_timer != 0) {
         timers.stop(&screen.workspace_name_timer);
@@ -101,19 +102,19 @@ fn callLater(screen: *c.WScreen, delay: c_int) void {
 }
 
 fn placeFor(screen: *c.WScreen, w: i32, h: i32) struct { i32, i32 } {
-    const position = c.wPreferences.workspace_name_display_position;
+    const position = preferences.workspace_name_display_position;
     const head = xinerama.wGetRectForHead(screen, xinerama.wGetHeadForPointerLocation(screen));
     const center_x = head.pos.x + @divTrunc(@as(i32, @intCast(head.size.width)) - w, 2);
     const center_y = head.pos.y + @divTrunc(@as(i32, @intCast(head.size.height)) - h, 2);
     const right = screen.scr_width - w - padding;
     const bottom = screen.scr_height - h - padding;
     return switch (position) {
-        c.WD_TOP => .{ center_x, padding },
-        c.WD_BOTTOM => .{ center_x, bottom },
-        c.WD_TOPLEFT => .{ padding, padding },
-        c.WD_TOPRIGHT => .{ right, padding },
-        c.WD_BOTTOMLEFT => .{ padding, bottom },
-        c.WD_BOTTOMRIGHT => .{ right, bottom },
+        preferences.name_position.top => .{ center_x, padding },
+        preferences.name_position.bottom => .{ center_x, bottom },
+        preferences.name_position.top_left => .{ padding, padding },
+        preferences.name_position.top_right => .{ right, padding },
+        preferences.name_position.bottom_left => .{ padding, bottom },
+        preferences.name_position.bottom_right => .{ right, bottom },
         else => .{ center_x, center_y },
     };
 }

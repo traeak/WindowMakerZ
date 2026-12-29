@@ -13,6 +13,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const cores = @import("x11/window.zig");
 const menus = @import("menu.zig");
+const preferences = @import("preferences.zig");
 const properties = @import("x11/properties.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
@@ -165,7 +166,7 @@ pub fn wAppMenuDestroy(menu: ?*c.WMenu) void {
 pub fn wAppMenuMap(shown: ?*c.WMenu, beside: ?*c.WWindow) void {
     const menu = shown orelse return;
     if (!menu.flags.mapped) menus.wMenuMap(menu);
-    if (beside) |window| if (c.wPreferences.focus_mode != c.WKF_CLICK) {
+    if (beside) |window| if (preferences.focus_mode != preferences.focus.click) {
         // At least so much of it is visible
         const min = 20;
         const edge = if (window.frame_x > min) window.frame_x else min;

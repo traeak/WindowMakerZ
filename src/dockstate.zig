@@ -11,6 +11,7 @@ const mouse = @import("dockmouse.zig");
 const slots = @import("dockslots.zig");
 const stacking = @import("stacking.zig");
 const appicons = @import("appicon.zig");
+const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -61,7 +62,7 @@ fn describeIcon(icon: *AppIcon) *PropList {
     putBool(state, "Lock", icon.lock);
     putBool(state, "Forced", icon.forced_dock);
     putBool(state, "BuggyApplication", icon.buggy_app);
-    const is_clip = dock_file.isMainClipIcon(icon) and !c.wPreferences.flags.clip_merged_in_dock;
+    const is_clip = dock_file.isMainClipIcon(icon) and !preferences.flags.clip_merged_in_dock;
     if (is_clip) putPosition(state, icon.x_pos, icon.y_pos) else putPosition(state, icon.xindex, icon.yindex);
     const is_main = icon.xindex == 0 and icon.yindex == 0;
     if (icon.dock != screen.dock and !is_main) putBool(state, "Omnipresent", icon.omnipresent);

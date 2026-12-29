@@ -5,6 +5,7 @@ const common = @import("common.zig");
 const timers = @import("timers.zig");
 const balloonpaint = @import("balloonpaint.zig");
 const objects = @import("x11/objects.zig");
+const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
@@ -67,7 +68,7 @@ pub fn wBalloonEnteredObject(screen: *c.WScreen, maybe: ?*c.WObjDescriptor) void
         balloon.at_once = false;
         return;
     };
-    const prefs = &c.wPreferences;
+    const prefs = preferences;
     const wanted = switch (object.parent_type) {
         c.WCLASS_FRAME => prefs.window_balloon != 0,
         c.WCLASS_DOCK_ICON, c.WCLASS_APPICON => prefs.appicon_balloon != 0,
@@ -181,9 +182,9 @@ fn show(screen: *c.WScreen) void {
         balloon.previous = c.WCLASS_UNKNOWN;
         return;
     }
-    const with_preview = c.wPreferences.miniwin_preview_balloon != 0;
+    const with_preview = preferences.miniwin_preview_balloon != 0;
     if (if (with_preview) balloon.preview else null) |preview| {
-        const title = if (c.wPreferences.miniwin_title_balloon != 0) balloon.text else null;
+        const title = if (preferences.miniwin_title_balloon != 0) balloon.text else null;
         balloonpaint.wBalloonShowPreview(screen, balloon.window, x, y, title, preview);
     } else {
         balloonpaint.wBalloonShowText(screen, balloon.window, x, y, cast(c_int, width), balloon.height, balloon.text);

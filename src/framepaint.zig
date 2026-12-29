@@ -7,6 +7,7 @@ const c = common.c;
 const cast = common.cast;
 const fonts = @import("fonts.zig");
 const paint = @import("paint.zig");
+const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
 const textures = @import("texture.zig");
 const render = @import("render");
@@ -19,7 +20,7 @@ pub fn wFrameWindowPaint(frame: *c.WFrameWindow) void {
     const all = frame.flags.need_texture_remake;
     frame.flags.need_texture_remake = false;
     frame.flags.painted = true;
-    if (frame.flags.is_client_window_frame) frame.flags.justification = @intCast(c.wPreferences.title_justification);
+    if (frame.flags.is_client_window_frame) frame.flags.justification = @intCast(preferences.title_justification);
 
     if (frame.titlebar != null) {
         const back: Back = .of(frame);
@@ -35,7 +36,7 @@ pub fn wFrameWindowPaint(frame: *c.WFrameWindow) void {
 
 /// Paints one of the buttons in the title bar.
 pub fn wFrameWindowPaintButton(frame: *c.WFrameWindow, button: *c.WCoreWindow, pushed: c_int) void {
-    const back: Back = if (c.wPreferences.new_style == c.TS_NEW) .of(frame) else .{ .texture = frame.title_texture[frame.flags.state], .image = null };
+    const back: Back = if (preferences.new_style == preferences.titlebars.new) .of(frame) else .{ .texture = frame.title_texture[frame.flags.state], .image = null };
     defer back.release();
     show(button, renderButton(frame, button, back, pushed != 0));
 }
@@ -116,7 +117,7 @@ pub const Shown = struct {
 
 fn renderTitle(frame: *const c.WFrameWindow, back: Back) ?*Image {
     const titlebar: *c.WCoreWindow = frame.titlebar;
-    const new_style = c.wPreferences.new_style == c.TS_NEW;
+    const new_style = preferences.new_style == preferences.titlebars.new;
     const shown: Shown = .of(frame);
 
     var start: c_int = 0;
@@ -143,8 +144,8 @@ fn renderTitle(frame: *const c.WFrameWindow, back: Back) ?*Image {
     const font = fonts.get(frame.font.*);
     const w = font.width(title);
     const x = switch (frame.flags.justification) {
-        c.WTJ_LEFT => left,
-        c.WTJ_RIGHT => titlebar.width - w - right,
+        preferences.justification.left => left,
+        preferences.justification.right => titlebar.width - w - right,
         // Not below the buttons on the left if there are more of them
         else => if (all_buttons)
             @max(left, @divTrunc(titlebar.width - w, 2))
@@ -170,27 +171,27 @@ fn renderButton(frame: *const c.WFrameWindow, button: *const c.WCoreWindow, back
     const w = button.width;
     const h = button.height;
 
-    const image = switch (c.wPreferences.new_style) {
-        c.TS_NEW => back.piece(if (button == @as(?*const c.WCoreWindow, frame.right_button))
+    const image = switch (preferences.new_style) {
+        preferences.titlebars.new => back.piece(if (button == @as(?*const c.WCoreWindow, frame.right_button))
             frame.core.*.width + 1 - w
         else if (button == @as(?*const c.WCoreWindow, languageButton(frame)) and Shown.of(frame).left)
             frame.left_button.*.width
         else
             0, w, h),
         else => |style| solid: {
-            const image = blank(w, h, paint.colorOf(if (style == c.TS_OLD) widget.normal else widget.dark)) orelse return null;
+            const image = blank(w, h, paint.colorOf(if (style == preferences.titlebars.old) widget.normal else widget.dark)) orelse return null;
             paint.drawBevel(.init(image), widget);
             break :solid image;
         },
     } orelse return null;
     const canvas: Canvas = .init(image);
 
-    if (pushed) switch (c.wPreferences.new_style) {
-        c.TS_NEW => {
+    if (pushed) switch (preferences.new_style) {
+        preferences.titlebars.new => {
             canvas.fill(.{ .x = 0, .y = 0, .w = w, .h = h }, paint.black);
             canvas.fill(.{ .x = 1, .y = 1, .w = w - 2, .h = h - 2 }, paint.white);
         },
-        c.TS_OLD => {
+        preferences.titlebars.old => {
             canvas.fill(.{ .x = 0, .y = 0, .w = w, .h = h }, paint.white);
             canvas.line(0, 0, w - 1, 0, paint.black);
             canvas.line(0, 0, 0, h - 1, paint.black);
@@ -219,9 +220,9 @@ fn drawSymbol(frame: *const c.WFrameWindow, canvas: Canvas, symbol: *const Image
     const y = @divTrunc(canvas.image.height - symbol.height, 2) + moved;
     const part = canvas.clipped(.{ .x = x, .y = y, .w = width, .h = symbol.height });
 
-    const color: ?Color = switch (c.wPreferences.new_style) {
-        c.TS_NEW => if (pushed) paint.black else paint.colorOf(frame.title_color[frame.flags.state]),
-        c.TS_OLD => if (pushed) paint.darkGray(frame.screen_ptr) else null,
+    const color: ?Color = switch (preferences.new_style) {
+        preferences.titlebars.new => if (pushed) paint.black else paint.colorOf(frame.title_color[frame.flags.state]),
+        preferences.titlebars.old => if (pushed) paint.darkGray(frame.screen_ptr) else null,
         else => null,
     };
     if (color != null and symbol.channels() == 4)
@@ -241,9 +242,9 @@ fn drawLanguage(frame: *const c.WFrameWindow, canvas: Canvas, pushed: bool) void
 
     const font = fonts.system(.bold, @divTrunc(fonts.get(frame.font.*).height * 55, 100));
 
-    const color: Color = switch (c.wPreferences.new_style) {
-        c.TS_NEW => if (pushed) paint.black else paint.colorOf(frame.title_color[frame.flags.state]),
-        c.TS_OLD => if (pushed) paint.darkGray(frame.screen_ptr) else paint.black,
+    const color: Color = switch (preferences.new_style) {
+        preferences.titlebars.new => if (pushed) paint.black else paint.colorOf(frame.title_color[frame.flags.state]),
+        preferences.titlebars.old => if (pushed) paint.darkGray(frame.screen_ptr) else paint.black,
         else => .{ .red = 0xc0, .green = 0xc0, .blue = 0xc0, .alpha = 255 },
     };
     const x = area.x + @divTrunc(area.w - font.width(label), 2);

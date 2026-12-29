@@ -11,6 +11,7 @@ const timers = @import("timers.zig");
 const xinerama = @import("xinerama.zig");
 const zoom = @import("zoom.zig");
 const applications = @import("application.zig");
+const preferences = @import("preferences.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -73,7 +74,7 @@ const Bounce = struct {
 };
 
 pub fn wAppBounce(application: *c.WApplication) void {
-    const wanted = &c.wPreferences;
+    const wanted = preferences;
     if (wanted.no_animations != 0 or wanted.do_not_make_appicons_bounce != 0) return;
     if (application.flags.bouncing) return;
     const app_icon: *c.WAppIcon = application.app_icon orelse return;
@@ -95,7 +96,7 @@ fn move(bounce: *Bounce) void {
 
     // If we are the last one that needs it, the program has ended
     if (application.refcount > 1) {
-        if (c.wPreferences.raise_appicons_when_bouncing != 0) cores.wCoreRaise(core);
+        if (preferences.raise_appicons_when_bouncing != 0) cores.wCoreRaise(core);
         if (bounce.next()) |offset| return switch (bounce.direction) {
             .right => cores.wCoreMove(core, x + offset, y),
             .left => cores.wCoreMove(core, x - offset, y),
@@ -147,7 +148,7 @@ pub fn wAppBounceWhileUrgent(maybe: ?*c.WApplication) void {
 
 fn stillUrgent(application: *c.WApplication) void {
     if (!isUrgent(application)) return timers.stop(&application.urgent_bounce_timer);
-    if (c.wPreferences.bounce_appicons_when_urgent != 0) wAppBounce(application);
+    if (preferences.bounce_appicons_when_urgent != 0) wAppBounce(application);
 }
 
 fn isUrgent(application: *c.WApplication) bool {

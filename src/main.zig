@@ -11,6 +11,7 @@ const keyboard = @import("x11/keyboard.zig");
 const loop = @import("loop.zig");
 const monitor = @import("monitor.zig");
 const names = @import("names.zig");
+const preferences = @import("preferences.zig");
 const shutdown = @import("shutdown.zig");
 const paths = base.paths;
 const startup = @import("startup.zig");
@@ -22,7 +23,6 @@ const eql = std.mem.eql;
 const span = std.mem.span;
 
 export var w_global: c.struct_wmaker_global_variables = std.mem.zeroes(c.struct_wmaker_global_variables);
-export var wPreferences: c.struct_WPreferences = std.mem.zeroes(c.struct_WPreferences);
 /// C compilers rely on this alignment for arrays: the ABI promises it.
 export var wKeyBindings: [c.WKBD_LAST]c.WShortKey align(16) = std.mem.zeroes([c.WKBD_LAST]c.WShortKey);
 /// Without the directory.
@@ -172,7 +172,7 @@ fn lookForMonitor(argv: []const [*:0]const u8) bool {
 }
 
 fn readOptions(argv: []const [*:0]const u8) void {
-    const flags = &c.wPreferences.flags;
+    const flags = &preferences.flags;
     var options: Options = .{ .argv = argv };
     while (options.next()) |name| {
         const option = option_names.get(span(name)) orelse {
@@ -289,7 +289,7 @@ fn manageWindows(argv: []const [*:0]const u8) noreturn {
     program_name = if (std.mem.findScalarLast(u8, path, '/')) |slash| path[slash + 1 ..] else path;
 
     readOptions(argv);
-    if (!c.wPreferences.flags.noupdates) createConfiguration();
+    if (!preferences.flags.noupdates) createConfiguration();
     chooseLocale();
 
     if (display_zig.wOpenDisplay(display_name) == 0) {

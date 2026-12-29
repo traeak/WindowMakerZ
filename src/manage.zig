@@ -30,11 +30,11 @@ const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
 const applications = @import("application.zig");
 const framewin = @import("framewin.zig");
+const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const unmanage = @import("unmanage.zig");
 const wdefaults = @import("wdefaults.zig");
 const windowplace = @import("windowplace.zig");
-const settings = &c.wPreferences;
 
 const Window = c.WWindow;
 
@@ -126,7 +126,7 @@ pub fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
 
     framewin.wFrameWindowChangeState(window.frame, c.WS_UNFOCUSED);
     if (!flags.miniaturized and workspace == screen.current_workspace and !flags.hidden) {
-        const wants = settings.auto_focus != 0 or (owner != null and owner.?.flags.focused);
+        const wants = preferences.auto_focus != 0 or (owner != null and owner.?.flags.focused);
         // Not if the pointer is on another screen
         if (wants and !hasAttribute(window, "no_focusable") and input.wQueryPointer(screen, null, null, null, null) != 0) {
             focus.wSetFocusTo(screen, window);
@@ -288,7 +288,7 @@ fn startWorkspace(screen: *c.WScreen, window: *const Window, owner: ?*const Wind
     if (known >= 0) return @rem(known, count);
     const wanted = wdefaults.wDefaultGetStartWorkspace(screen, window.wm_instance, window.wm_class);
     if (wanted >= 0 and wanted < count and !isOmnipresent(window)) return wanted;
-    if (settings.open_transients_with_parent != 0) if (owner) |parent| return parent.frame.*.workspace;
+    if (preferences.open_transients_with_parent != 0) if (owner) |parent| return parent.frame.*.workspace;
     return screen.current_workspace;
 }
 
@@ -306,7 +306,7 @@ const Place = struct {
     /// False if it stays where the program wants it.
     fn choose(place: *Place, screen: *c.WScreen, window: *Window, owner: ?*const Window, old_size: ?*const c.WSavedState) bool {
         const flags = &window.flags;
-        const by_hand = settings.window_placement == c.WPM_MANUAL;
+        const by_hand = preferences.window_placement == preferences.placement.manual;
         const wishes = window.normal_hints.*.flags;
         var where: c_int = undefined;
         if (old_size) |state| {
@@ -392,7 +392,7 @@ const Place = struct {
     /// where it is.
     fn addFrame(place: *Place, screen: *const c.WScreen, window: *Window) void {
         // After a crash, it is where it was in its old frame. See startup.zig
-        if (screen.flags.startup and settings.flags.restarting == 2) return;
+        if (screen.flags.startup and preferences.flags.restarting == 2) return;
         var x: c_int = undefined;
         var y: c_int = undefined;
         client_zig.wClientGetGravityOffsets(window, &x, &y);
@@ -454,8 +454,8 @@ fn show(screen: *const c.WScreen, window: *Window) void {
 
     const is_dialog = window.transient_for != c.None and window.transient_for != screen.root_win;
     // If the focus follows the pointer, the window would get it too late, after the animation
-    const can_wait = settings.focus_mode == c.WKF_CLICK or settings.auto_focus != 0;
-    if (settings.superfluous != 0 and settings.no_animations == 0 and !screen.flags.startup and !is_dialog and can_wait) {
+    const can_wait = preferences.focus_mode == preferences.focus.click or preferences.auto_focus != 0;
+    if (preferences.superfluous != 0 and preferences.no_animations == 0 and !screen.flags.startup and !is_dialog and can_wait) {
         superfluous.DoWindowBirth(window);
     }
     windowplace.wWindowMap(window);

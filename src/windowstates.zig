@@ -7,6 +7,7 @@ const ewmh = @import("ewmh.zig");
 const fullscreen = @import("fullscreen.zig");
 const maximize_zig = @import("maximize.zig");
 const miniaturize = @import("miniaturize.zig");
+const preferences = @import("preferences.zig");
 const properties = @import("x11/properties.zig");
 const shade = @import("shade.zig");
 const stacking = @import("stacking.zig");
@@ -31,7 +32,7 @@ fn setWorkspace(window: *c.WWindow, number: c_long) void {
 pub fn tell(window: *c.WWindow, moved: bool) void {
     const flags = &window.flags;
     const is_everywhere = isOmnipresent(window);
-    const has_sticky_icon = c.wPreferences.sticky_icons != 0;
+    const has_sticky_icon = preferences.sticky_icons != 0;
     if (moved or (has_sticky_icon and !is_everywhere)) tellWorkspace(window);
 
     var states: ewmh.List(15) = .{};

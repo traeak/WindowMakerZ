@@ -22,6 +22,7 @@ const winmenu = @import("winmenu.zig");
 const x11_client = @import("x11/client.zig");
 const applications = @import("application.zig");
 const framewin = @import("framewin.zig");
+const preferences = @import("preferences.zig");
 const window_zig = @import("window.zig");
 
 const Window = c.WWindow;
@@ -61,7 +62,7 @@ pub fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) void
     const current: ?*c.WApplication = if (first) |known| objects.wApplicationOf(known.main_window) else null;
     if (old) |application| if (application != current) {
         appmenu.wAppMenuUnmap(application.menu);
-        if (c.wPreferences.highlight_active_app != 0) applications.wApplicationDeactivate(application);
+        if (preferences.highlight_active_app != 0) applications.wApplicationDeactivate(application);
     };
 
     windowhints.wNETCleanupFrameExtents(window);
@@ -88,13 +89,13 @@ fn removeFromList(screen: *c.WScreen, window: *Window) void {
 }
 
 fn nextFocus(screen: *c.WScreen, window: *const Window) ?*Window {
-    switch (c.wPreferences.focus_mode) {
-        c.WKF_CLICK => {
+    switch (preferences.focus_mode) {
+        preferences.focus.click => {
             const owner: ?*Window = window_zig.wWindowFor(window.transient_for);
             if (owner) |known| if (known.flags.mapped and !hasAttribute(known, "no_focusable")) return known;
             return findFocusable(screen, true) orelse findFocusable(screen, false);
         },
-        c.WKF_SLOPPY => {
+        preferences.focus.sloppy => {
             // Without any window, the root window needs the focus for the shortcuts
             var below: c.Window = undefined;
             if (input.wQueryPointer(screen, &below, null, null, null) == 0) return null;
@@ -138,7 +139,7 @@ pub fn wWindowDestroy(window: *Window) void {
     if (window.icon != null) {
         stacking.RemoveFromStackList(window.icon.*.core);
         icons.wIconDestroy(window.icon);
-        if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
+        if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
     }
     if (window.net_icon_image != null) c.RReleaseImage(window.net_icon_image);
     common.release(window);

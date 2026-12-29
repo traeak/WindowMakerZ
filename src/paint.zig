@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const colors = @import("x11/colors.zig");
+const preferences = @import("preferences.zig");
 const c = common.c;
 const render = @import("render");
 const Canvas = render.Canvas;
@@ -41,7 +42,7 @@ pub fn drawFrame(canvas: Canvas, r: render.Rect) void {
 pub fn drawBevel(canvas: Canvas, texture: *const c.WTexSolid) void {
     const w = canvas.image.width;
     const h = canvas.image.height;
-    const next = c.wPreferences.new_style == c.TS_NEXT;
+    const next = preferences.new_style == preferences.titlebars.next;
     const light = colorOf(texture.light);
     const dark = colorOf(texture.dark);
 

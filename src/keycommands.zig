@@ -32,6 +32,7 @@ const commands = @import("commands.zig");
 const docks = @import("dock.zig");
 const events = @import("x11/events.zig");
 const objects = @import("x11/objects.zig");
+const preferences = @import("preferences.zig");
 const screenshot = @import("screenshot.zig");
 const startup = @import("startup.zig");
 const window_zig = @import("window.zig");
@@ -62,7 +63,7 @@ pub fn run(command: c_int, screen: *c.WScreen, window: ?*c.WWindow, event: *c.WE
             if (input.wQueryPointer(screen, &under, null, null, null) == 0) return;
             if (window_zig.wWindowFor(under)) |found| stacking.wRaiseLowerFrame(found.frame.*.core);
         },
-        c.WKBD_WORKSPACEMAP => if (c.wPreferences.enable_workspace_pager != 0) workspacemap.StartWorkspaceMap(screen),
+        c.WKBD_WORKSPACEMAP => if (preferences.enable_workspace_pager != 0) workspacemap.StartWorkspaceMap(screen),
         c.WKBD_FOCUSNEXT => cycling.StartWindozeCycle(window, event, c.True, c.False),
         c.WKBD_FOCUSPREV => cycling.StartWindozeCycle(window, event, c.False, c.False),
         c.WKBD_GROUPNEXT => cycling.StartWindozeCycle(window, event, c.True, c.True),
@@ -91,10 +92,10 @@ pub fn run(command: c_int, screen: *c.WScreen, window: ?*c.WWindow, event: *c.WE
         c.WKBD_PRINTS => screenshot.ScreenCapture(screen, c.PRINT_SCREEN),
         c.WKBD_PRINTW => screenshot.ScreenCapture(screen, c.PRINT_WINDOW),
         c.WKBD_PRINTP => screenshot.ScreenCapture(screen, c.PRINT_PARTIAL),
-        c.WKBD_CLIPRAISELOWER => if (!c.wPreferences.flags.noclip) {
+        c.WKBD_CLIPRAISELOWER => if (!preferences.flags.noclip) {
             docks.wDockRaiseLower(screen.workspaces[@intCast(screen.current_workspace)].*.clip);
         },
-        c.WKBD_DOCKRAISELOWER => if (!c.wPreferences.flags.nodock) docks.wDockRaiseLower(screen.dock),
+        c.WKBD_DOCKRAISELOWER => if (!preferences.flags.nodock) docks.wDockRaiseLower(screen.dock),
         c.WKBD_MARK_BRING => marks.wait(screen, c.MARK_CAPTURE_BRING),
         c.WKBD_MARK_JUMP => marks.wait(screen, c.MARK_CAPTURE_JUMP),
         else => if (@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) {
@@ -239,7 +240,7 @@ fn hasNextLayer(screen: *const c.WScreen) bool {
 }
 
 fn mayGoTo(screen: *const c.WScreen, number: c_int) bool {
-    return c.wPreferences.ws_advance != 0 or number < screen.workspace_count;
+    return preferences.ws_advance != 0 or number < screen.workspace_count;
 }
 
 /// The first time it gives the shortcut to the windows, and after that it brings them back.
@@ -329,7 +330,7 @@ fn pointToNextMonitor(screen: *c.WScreen) void {
 
 /// Goes back to the language that the window had before.
 fn toggleLanguage(screen: *c.WScreen) void {
-    if (c.wPreferences.modelock == 0) return;
+    if (preferences.modelock == 0) return;
     const window: *c.WWindow = screen.focused_window orelse return;
     const flags = &window.flags;
     const frame = window.frame;

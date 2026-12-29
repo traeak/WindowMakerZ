@@ -6,6 +6,7 @@ const events = @import("x11/events.zig");
 const input = @import("x11/input.zig");
 const notifications = @import("notifications.zig");
 const objects = @import("x11/objects.zig");
+const preferences = @import("preferences.zig");
 const rootmenu = @import("rootmenu.zig");
 const switchmenu = @import("switchmenu.zig");
 const c = common.c;
@@ -140,9 +141,9 @@ pub fn wWindowResetMouseGrabs(window: *const Window) void {
     const client = window.client_win;
     input.wUngrabButtons(client);
     if (!hasAttribute(window, "no_bind_mouse")) {
-        const modifier = c.wPreferences.modifier_mask;
+        const modifier = preferences.modifier_mask;
         grab(client, c.AnyButton, modifier);
-        if (c.wPreferences.resize_increment > 0) {
+        if (preferences.resize_increment > 0) {
             // Only the wheel: many programs use Control with the other buttons
             for ([_]c_uint{ c.ControlMask, modifier | c.ControlMask }) |modifiers| {
                 grab(client, c.Button4, modifiers);

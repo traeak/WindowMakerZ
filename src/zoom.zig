@@ -5,6 +5,7 @@ const common = @import("common.zig");
 const events = @import("x11/events.zig");
 const input = @import("x11/input.zig");
 const outline = @import("x11/outline.zig");
+const preferences = @import("preferences.zig");
 const c = common.c;
 const cast = common.cast;
 
@@ -40,17 +41,17 @@ pub const Rect = struct { x: c_int, y: c_int, width: c_int, height: c_int };
 
 /// In the style that the user likes.
 pub fn animate(screen: *c.WScreen, from: Rect, to: Rect) void {
-    const chosen: c_int = c.wPreferences.iconification_style;
-    const style = if (chosen == c.WIS_RANDOM) @mod(rand(), 3) else chosen;
+    const chosen: c_int = preferences.iconification_style;
+    const style = if (chosen == preferences.iconification.random) @mod(rand(), 3) else chosen;
     switch (style) {
-        c.WIS_NONE => {},
-        c.WIS_TWIST => turn(screen, centered(from), centered(to), .{
+        preferences.iconification.none => {},
+        preferences.iconification.twist => turn(screen, centered(from), centered(to), .{
             .steps = c.MINIATURIZE_ANIMATION_STEPS_T,
             .frames = c.MINIATURIZE_ANIMATION_FRAMES_T,
             .turns = c.MINIATURIZE_ANIMATION_TWIST_T,
             .delay = c.MINIATURIZE_ANIMATION_DELAY_T,
         }, twisted),
-        c.WIS_FLIP => turn(screen, from, to, .{
+        preferences.iconification.flip => turn(screen, from, to, .{
             .steps = c.MINIATURIZE_ANIMATION_STEPS_F,
             .frames = c.MINIATURIZE_ANIMATION_FRAMES_F,
             .turns = c.MINIATURIZE_ANIMATION_TWIST_F,

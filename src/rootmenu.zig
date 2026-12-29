@@ -61,6 +61,7 @@ const commands = @import("commands.zig");
 const input = @import("x11/input.zig");
 const keytree = @import("keytree.zig");
 const menus = @import("menu.zig");
+const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const windows = @import("window.zig");
 const workspaces = @import("workspace.zig");
@@ -223,7 +224,7 @@ fn shutdown(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
     defer static.inside = false;
 
     if (!isQuick(entry)) {
-        const save_session = c.wPreferences.save_session_on_exit;
+        const save_session = preferences.save_session_on_exit;
         const answer = dialogs.wExitDialog(
             screenOf(menu),
             tr("Kill X session"),
@@ -233,7 +234,7 @@ fn shutdown(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
             null,
         );
         // The dialog can change it
-        if (answer == dialogs.Answer.alternate) c.wPreferences.save_session_on_exit = save_session;
+        if (answer == dialogs.Answer.alternate) preferences.save_session_on_exit = save_session;
         if (answer != dialogs.Answer.default) return;
     }
     shutdown_zig.Shutdown(.kill);
@@ -263,7 +264,7 @@ fn hideOthers(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
 
 fn saveSession(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
     const screen = screenOf(menu);
-    if (c.wPreferences.save_session_on_exit == 0) session.wSessionSaveState(screen);
+    if (preferences.save_session_on_exit == 0) session.wSessionSaveState(screen);
     screens.wScreenSaveState(screen);
 }
 

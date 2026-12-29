@@ -6,6 +6,7 @@ const common = @import("common.zig");
 const c = common.c;
 const gpa = common.gpa;
 const paint = @import("paint.zig");
+const preferences = @import("preferences.zig");
 const paths = @import("base").paths;
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
@@ -38,7 +39,7 @@ pub const History = struct {
     }
 
     fn add(history: *History, line: []const u8) error{OutOfMemory}!void {
-        if (line.len == 0 or history.lines.items.len >= @max(0, c.wPreferences.history_lines)) return;
+        if (line.len == 0 or history.lines.items.len >= @max(0, preferences.history_lines)) return;
         for (history.lines.items) |other| if (std.mem.eql(u8, line, other)) return;
         const allocator = history.arena.allocator();
         try history.lines.append(allocator, try allocator.dupe(u8, line));

@@ -16,6 +16,7 @@ const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
 const iconpaint = @import("iconpaint.zig");
 const objects = @import("x11/objects.zig");
+const preferences = @import("preferences.zig");
 const window_zig = @import("window.zig");
 const windowplace = @import("windowplace.zig");
 const xinerama = @import("xinerama.zig");
@@ -35,7 +36,7 @@ fn rectOf(core: *const c.WCoreWindow, x: c_int, y: c_int) zoom.Rect {
 }
 
 fn isAnimated(window: *const Window) bool {
-    return @hasDecl(c, "USE_ANIMATIONS") and !window.screen_ptr.*.flags.startup and c.wPreferences.no_animations == 0;
+    return @hasDecl(c, "USE_ANIMATIONS") and !window.screen_ptr.*.flags.startup and preferences.no_animations == 0;
 }
 
 fn isThere(screen: *const c.WScreen, window: *const Window) bool {
@@ -128,9 +129,9 @@ pub fn wHideApplication(maybe: ?*Application) void {
     }
     application.flags.skip_next_animation = false;
 
-    if (had_focus) focus.wSetFocusTo(screen, if (c.wPreferences.focus_mode == c.WKF_CLICK) firstVisible(screen) else null);
+    if (had_focus) focus.wSetFocusTo(screen, if (preferences.focus_mode == preferences.focus.click) firstVisible(screen) else null);
     application.flags.hidden = true;
-    if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
+    if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
     paintIcon(application);
 }
 
@@ -215,13 +216,13 @@ pub fn wUnhideApplication(maybe: ?*Application, all: c.Bool, bring_here: c.Bool)
         focus.wSetFocusTo(screen, last);
     } else if (focused != null) focus.wSetFocusTo(screen, focused);
     application.last_focused = null;
-    if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
+    if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
     paintIcon(application);
 }
 
 /// That of a miniaturized window, if one can see it on this workspace.
 fn showIcon(screen: *c.WScreen, window: *Window, is_here: bool) void {
-    if (!is_here and c.wPreferences.sticky_icons == 0 and window.frame.*.workspace != screen.current_workspace) return;
+    if (!is_here and preferences.sticky_icons == 0 and window.frame.*.workspace != screen.current_workspace) return;
     const icon: *c.WIcon = window.icon orelse return;
     if (!icon.mapped) {
         var x: c_int = undefined;

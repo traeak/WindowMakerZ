@@ -9,6 +9,7 @@ const DialogWindow = dialogwindow.DialogWindow;
 const Scale = dialogwindow.Scale;
 const fonts = @import("fonts.zig");
 const paint = @import("paint.zig");
+const preferences = @import("preferences.zig");
 const render = @import("render");
 const ui = @import("ui");
 
@@ -119,7 +120,7 @@ pub fn wExitDialog(screen: *c.WScreen, title: [*c]const u8, message: [*c]const u
             .kind = .@"switch",
             .text = paint.textOf(tr("Save workspace state")),
             .font = fonts.system(.normal, 0),
-            .selected = c.wPreferences.save_session_on_exit != 0,
+            .selected = preferences.save_session_on_exit != 0,
         },
         .init(&alert, toggleSaveSession),
     ) catch common.oom();
@@ -127,7 +128,7 @@ pub fn wExitDialog(screen: *c.WScreen, title: [*c]const u8, message: [*c]const u
 }
 
 fn toggleSaveSession(_: *Alert, widget: *ui.Widget) void {
-    c.wPreferences.save_session_on_exit = @intFromBool(widget.isSelected());
+    preferences.save_session_on_exit = @intFromBool(widget.isSelected());
 }
 
 /// A question with a line of text for the answer.

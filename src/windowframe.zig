@@ -7,6 +7,7 @@ const iconpaint = @import("iconpaint.zig");
 const icons = @import("icon.zig");
 const notifications = @import("notifications.zig");
 const pixmaps = @import("pixmap.zig");
+const preferences = @import("preferences.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 const has_language = @import("framepaint.zig").has_language;
@@ -20,7 +21,7 @@ const Frame = c.WFrameWindow;
 /// `like` is what is known about the window of the program, or null for our own ones.
 pub fn create(window: *Window, level: c_int, place: common.c.WMRect, parts: c_int, like: ?*const c.WWindowInfo) *Frame {
     const screen: *c.WScreen = window.screen_ptr;
-    const settings = &c.wPreferences;
+    const settings = preferences;
     var flags = parts;
     if (has_language and settings.modelock != 0) flags |= c.WFF_LANGUAGE_BUTTON;
     const frame: *Frame = framewin.wFrameWindowCreate(
@@ -50,7 +51,7 @@ pub fn create(window: *Window, level: c_int, place: common.c.WMRect, parts: c_in
 pub fn listen(window: *Window) void {
     const frame: *Frame = window.frame;
     frame.child = window;
-    if (has_language and c.wPreferences.modelock != 0) frame.on_click_language = windowclicks.languageClicked;
+    if (has_language and preferences.modelock != 0) frame.on_click_language = windowclicks.languageClicked;
     frame.on_click_right = windowclicks.closeClicked;
     frame.on_mousedown_titlebar = windowclicks.titlePressed;
     frame.on_dblclick_titlebar = windowclicks.titleDoubleClicked;
@@ -170,7 +171,7 @@ fn setImage(button: *[*c]c.WPixmap, image: ?*c.WPixmap) void {
 pub fn wWindowConfigureBorders(window: *Window) void {
     const frame: *Frame = window.frame orelse return;
     var parts: c_int = c.WFF_LEFT_BUTTON | c.WFF_RIGHT_BUTTON;
-    if (has_language and c.wPreferences.modelock != 0) parts |= c.WFF_LANGUAGE_BUTTON;
+    if (has_language and preferences.modelock != 0) parts |= c.WFF_LANGUAGE_BUTTON;
     if (common.hasTitlebar(window)) parts |= c.WFF_TITLEBAR;
     if (common.hasResizebar(window) and common.isResizable(window)) parts |= c.WFF_RESIZEBAR;
     if (common.hasBorder(window)) parts |= c.WFF_BORDER;

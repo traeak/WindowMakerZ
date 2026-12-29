@@ -11,6 +11,7 @@ const framewin = @import("framewin.zig");
 const Picture = @import("x11/present.zig").Picture;
 const render = @import("render");
 const paint = @import("paint.zig");
+const preferences = @import("preferences.zig");
 const textures = @import("texture.zig");
 const colorOf = paint.colorOf;
 
@@ -55,11 +56,11 @@ fn realize(menu: *c.WMenu) void {
     if (menu.flags.titled) {
         title_height = frame.*.top_width;
         title_width = fonts.get(screen.menu_title_font).width(textOf(frame.*.title)) + title_height +
-            @as(i32, if (c.wPreferences.new_style == c.TS_NEW) 16 else 8);
+            @as(i32, if (preferences.new_style == preferences.titlebars.new) 16 else 8);
     }
 
     const font = fonts.get(screen.menu_entry_font);
-    const entry_height = font.height + 6 + c.wPreferences.menu_text_clearance * 2;
+    const entry_height = font.height + 6 + preferences.menu_text_clearance * 2;
     var left: i32 = 0;
     var right: i32 = 0;
     for (entriesOf(menu)) |entry| {
@@ -138,7 +139,7 @@ fn renderBackground(menu: *c.WMenu, width: i32, height: i32) ?*Image {
     if (texture.*.any.type == c.WTEX_SOLID) return image;
 
     // Each entry has its own bevel, or there is one around all of them
-    const each = c.wPreferences.menu_style == c.MS_NORMAL;
+    const each = preferences.menu_style == preferences.menus.normal;
     const part: *Image = @ptrCast(textures.wTextureRenderImage(texture, width, if (each) menu.entry_height else height + 1, c.WREL_MENUENTRY) orelse return image);
     defer part.release();
     // The alpha channel means nothing here: a bevel changes it
@@ -147,7 +148,7 @@ fn renderBackground(menu: *c.WMenu, width: i32, height: i32) ?*Image {
         return image;
     }
     canvas.copy(part, 0, 0);
-    if (c.wPreferences.menu_style == c.MS_SINGLE_TEXTURE) {
+    if (preferences.menu_style == preferences.menus.single_texture) {
         for (1..@max(1, entriesOf(menu).len)) |i| {
             const y = entryArea(menu, i).y;
             image.line(.subtract, 0, y - 2, width - 1, y - 2, .{ .red = 40, .green = 40, .blue = 40, .alpha = 0 });
@@ -178,7 +179,7 @@ fn drawEntry(menu: *c.WMenu, image: *Image, index: usize, selected: bool) void {
     else
         screen.mtext_color);
     const font = fonts.get(screen.menu_entry_font);
-    const text_y = y + 3 + c.wPreferences.menu_text_clearance;
+    const text_y = y + 3 + preferences.menu_text_clearance;
     var x: i32 = 5;
     if (entry.flags.indicator) x += c.MENU_INDICATOR_SPACE + 2;
     if (iconOf(entry)) |icon| {
@@ -207,7 +208,7 @@ fn drawEntry(menu: *c.WMenu, image: *Image, index: usize, selected: bool) void {
 const Edges = struct { top: bool, bottom: bool };
 
 fn edgesOf(menu: *const c.WMenu, index: usize) Edges {
-    if (c.wPreferences.menu_style != c.MS_FLAT or menu.entry_no <= 1) return .{ .top = true, .bottom = true };
+    if (preferences.menu_style != preferences.menus.flat or menu.entry_no <= 1) return .{ .top = true, .bottom = true };
     return .{ .top = index == 0, .bottom = index == entriesOf(menu).len - 1 };
 }
 
@@ -223,7 +224,7 @@ fn drawFrame(canvas: Canvas, relief: *const c.WTexSolid, area: render.Rect, edge
 }
 
 fn iconOf(entry: *const c.WMenuEntry) ?*Image {
-    if (c.wPreferences.window_list_app_icons == 0 or entry.icon == null) return null;
+    if (preferences.window_list_app_icons == 0 or entry.icon == null) return null;
     return @ptrCast(@alignCast(entry.icon.*.picture));
 }
 

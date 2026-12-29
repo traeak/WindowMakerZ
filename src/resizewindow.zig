@@ -8,11 +8,11 @@ const events = @import("x11/events.zig");
 const ewmh = @import("ewmh.zig");
 const geometryview = @import("geometryview.zig");
 const input = @import("x11/input.zig");
+const preferences = @import("preferences.zig");
 const Rect = @import("freespace.zig").Rect;
 const selectwindows = @import("selectwindows.zig");
 const windowplace = @import("windowplace.zig");
 const x11_client = @import("x11/client.zig");
-const settings = &c.wPreferences;
 
 /// The edges that move.
 const Sides = struct {
@@ -127,7 +127,7 @@ const Resize = struct {
             .window = window,
             .screen = window.screen_ptr,
             .press = press,
-            .is_opaque = settings.opaque_resize != 0,
+            .is_opaque = preferences.opaque_resize != 0,
             .sides = if (window.moveresize.active != 0) .wanted(window.moveresize.resize_edge) else .{},
             .bars = @as(i64, frame.top_width) + frame.bottom_width,
             .before = rect,
@@ -169,10 +169,10 @@ const Resize = struct {
 
         const rect = resize.rect;
         if (!resize.is_opaque) drag.toggleOutline(resize.window, old);
-        if (settings.size_display == c.WDIS_FRAME_CENTER) resize.centerDisplay();
+        if (preferences.size_display == preferences.geometry.floating) resize.centerDisplay();
         resize.toggle();
         if (rect.w != old.w or rect.h != old.h) {
-            if (settings.size_display == c.WDIS_NEW) drag.showSize(resize.window, old, resize.sides.left);
+            if (preferences.size_display == preferences.geometry.line) drag.showSize(resize.window, old, resize.sides.left);
             resize.showSize();
         }
         if (resize.is_opaque) {
