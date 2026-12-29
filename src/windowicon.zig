@@ -1,6 +1,7 @@
 //! The icon that a program offers for a window, and where a panel shows it.
 
 const common = @import("common.zig");
+const cores = @import("x11/window.zig");
 const ewmh = @import("ewmh.zig");
 const iconchoice = @import("iconchoice.zig");
 const miniaturize = @import("miniaturize.zig");
@@ -83,7 +84,7 @@ pub fn updatePlace(window: *c.WWindow) void {
 fn removeIcon(window: *c.WWindow) void {
     const icon: *c.WIcon = window.icon orelse return;
     if (!icon.mapped) return;
-    c.wCoreUnmap(icon.core);
+    cores.wCoreUnmap(icon.core);
     stacking.RemoveFromStackList(icon.core);
     c.wIconDestroy(icon);
     window.icon = null;

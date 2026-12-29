@@ -225,7 +225,7 @@ pub fn wWindowExists(window: c.Window) c.Bool {
 }
 
 /// The window can also be a pixmap.
-export fn wGetPlace(window: c.Window, x: *c_int, y: *c_int, width: *c_uint, height: *c_uint) c.Bool {
+pub fn wGetPlace(window: c.Window, x: *c_int, y: *c_int, width: *c_uint, height: *c_uint) c.Bool {
     const place = geometryOf(window) orelse return c.False;
     x.* = place.x;
     y.* = place.y;
@@ -234,11 +234,13 @@ export fn wGetPlace(window: c.Window, x: *c_int, y: *c_int, width: *c_uint, heig
     return c.True;
 }
 
-export fn wRootOf(window: c.Window) c.Window {
+/// None if the window is gone.
+pub fn wRootOf(window: c.Window) c.Window {
     return if (geometryOf(window)) |place| place.root else c.None;
 }
 
-export fn wGetWindowInfo(window: c.Window, info: *c.WWindowInfo) c.Bool {
+/// For any window; nobody has to manage it. False if it is gone.
+pub fn wGetWindowInfo(window: c.Window, info: *c.WWindowInfo) c.Bool {
     var attributes: c.XWindowAttributes = undefined;
     if (c.XGetWindowAttributes(c.dpy, window, &attributes) == 0) return c.False;
     info.* = .{
@@ -256,8 +258,9 @@ export fn wGetWindowInfo(window: c.Window, info: *c.WWindowInfo) c.Bool {
     return c.True;
 }
 
-/// NULL if the window is gone. Not all of them have to be ours.
-export fn wChildrenOf(window: c.Window, count: *c_uint) ?[*]c.Window {
+/// The lowest one is the first. Not all of them have to be ours. NULL if the window is
+/// gone; otherwise free them with free().
+pub fn wChildrenOf(window: c.Window, count: *c_uint) ?[*]c.Window {
     var root: c.Window = undefined;
     var parent: c.Window = undefined;
     var children: [*c]c.Window = null;

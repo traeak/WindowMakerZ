@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const cores = @import("x11/window.zig");
 const dock_file = @import("dock.zig");
 const slots = @import("dockslots.zig");
 const places = @import("slots.zig");
@@ -138,8 +139,8 @@ pub fn destroy(drawer: *Dock) void {
         defer common.release(icon);
         const row = @divTrunc(drawer.y_pos -% screen.dock.*.y_pos, iconSize());
         if (dock_file.wDockMoveIconBetweenDocks(drawer, screen.dock, icon, 0, row) != 0) {
-            c.wCoreMove(coreOf(icon), drawer.x_pos, drawer.y_pos);
-            c.wCoreMap(coreOf(icon));
+            cores.wCoreMove(coreOf(icon), drawer.x_pos, drawer.y_pos);
+            cores.wCoreMap(coreOf(icon));
         } else if (!icon.destroyed) dock_file.takeAllOut(drawer, icons.items);
     } else if (icons.items.len > 0) dock_file.takeAllOut(drawer, icons.items);
 
@@ -163,7 +164,7 @@ pub fn swap(screen: *Screen, x: c_int) void {
             icon.x_pos = position(x, icon.xindex);
             // With the new tile
             if (icon == mainIcon(drawer)) c.wIconUpdate(icon.icon);
-            c.wCoreMove(coreOf(icon), icon.x_pos, icon.y_pos);
+            cores.wCoreMove(coreOf(icon), icon.x_pos, icon.y_pos);
         };
     }
 }
@@ -261,7 +262,7 @@ pub fn number(drawer: *Dock) void {
         icon.yindex = 0;
         icon.x_pos = position(drawer.x_pos, icon.xindex);
         icon.y_pos = drawer.y_pos;
-        c.wCoreMove(coreOf(icon), icon.x_pos, icon.y_pos);
+        cores.wCoreMove(coreOf(icon), icon.x_pos, icon.y_pos);
     }
 }
 

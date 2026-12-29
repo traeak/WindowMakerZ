@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const events = @import("x11/events.zig");
 const timers = @import("timers.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -46,7 +47,7 @@ export fn wWorkspaceNameShow(screen: *c.WScreen, workspace: c_int) void {
     if (screen.workspace_name_timer != 0) {
         timers.stop(&screen.workspace_name_timer);
         present.wHidePopup(window);
-        c.wSendRequests();
+        events.wSendRequests();
     }
     Fading.end(screen);
 
@@ -71,7 +72,7 @@ export fn wWorkspaceNameShow(screen: *c.WScreen, workspace: c_int) void {
     present.setBackground(screen.rcontext.?, window, text);
     const back = grab(screen, x, y, text);
     present.raise(window);
-    c.wSendRequests();
+    events.wSendRequests();
 
     if (back) |image| {
         const fading = gpa.create(Fading) catch common.oom();
@@ -136,6 +137,6 @@ fn fade(screen: *c.WScreen) void {
     defer image.release();
     c.RCombineImagesWithOpaqueness(@ptrCast(image), @ptrCast(current.text), @divTrunc(current.steps_left * 255, fade_steps));
     present.setBackground(screen.rcontext.?, screen.workspace_name, image);
-    c.wSendRequests();
+    events.wSendRequests();
     current.steps_left -= 1;
 }

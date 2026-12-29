@@ -65,26 +65,4 @@ typedef struct WKeyNode {
 /* Global trie root */
 extern WKeyNode *wKeyTreeRoot;
 
-/*
- * Insert a key sequence into *root.
- *   mods[0]/keys[0] - root (leader) key
- *   mods[1..n-1]/keys[1..n-1] - follower keys
- * Shared prefixes are merged automatically.
- * Returns the leaf node (caller must set its type/payload).
- * Returns NULL if nkeys <= 0.
- */
-WKeyNode *wKeyTreeInsert(WKeyNode **root, unsigned int *mods, KeyCode *keys, int nkeys);
-
-/*
- * Recursively free the entire subtree rooted at 'node'.
- */
-void wKeyTreeDestroy(WKeyNode *node);
-
-/*
- * Allocate a new WKeyAction of the given type, append it to leaf->actions,
- * and return it for the caller to set the payload (wkbd_idx or menu.*).
- * Multiple calls with the same leaf accumulate actions in insertion order.
- */
-WKeyAction *wKeyNodeAddAction(WKeyNode *leaf, WKeyActionType type);
-
 #endif /* WMKEYTREE_H */

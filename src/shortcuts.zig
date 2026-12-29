@@ -76,7 +76,7 @@ fn showOne(modifiers: c_uint, key: c.KeyCode) ?[*:0]u8 {
     return show(canonical(modifiers, keyboard.wKeysymOf(key), &buffer) orelse return null);
 }
 
-export fn wShortKeyFree(maybe: ?*c.WShortKey) void {
+pub fn wShortKeyFree(maybe: ?*c.WShortKey) void {
     const key = maybe orelse return;
     common.free(key.chain_modifiers);
     common.free(key.chain_keycodes);

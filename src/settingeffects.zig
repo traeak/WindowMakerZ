@@ -10,6 +10,7 @@ const winmenu = @import("winmenu.zig");
 const arrange = @import("arrange.zig");
 const backgrounds = @import("backgrounds.zig");
 const imagefile = @import("imagefile.zig");
+const texture_zig = @import("texture.zig");
 const cast = common.cast;
 const tr = common.tr;
 const c = common.c;
@@ -134,7 +135,7 @@ pub fn TextureAt(comptime field: []const u8, comptime index: usize, comptime ref
     return struct {
         pub fn use(screen: *Screen, texture: *c.WTexture) Refresh {
             const place = &@field(screen, field)[index];
-            if (place.* != null) c.wTextureDestroy(place.*);
+            if (place.* != null) texture_zig.wTextureDestroy(place.*);
             place.* = texture;
             return refresh;
         }
@@ -162,7 +163,7 @@ fn showDisabledText(screen: *Screen) void {
 }
 
 pub fn setIconTitleBack(screen: *Screen, color: c.RColor) Refresh {
-    replaceSolid(&screen.icon_title_texture, c.wTextureMakeSolid(screen, color));
+    replaceSolid(&screen.icon_title_texture, texture_zig.wTextureMakeSolid(screen, color));
     return .{ .icon_title_back = true };
 }
 
@@ -172,7 +173,7 @@ pub fn setWidgetColor(screen: *Screen, texture: *c.WTexSolid) Refresh {
 }
 
 fn replaceSolid(place: *[*c]c.WTexSolid, texture: *c.WTexSolid) void {
-    if (place.* != null) c.wTextureDestroy(@ptrCast(@alignCast(place.*)));
+    if (place.* != null) texture_zig.wTextureDestroy(@ptrCast(@alignCast(place.*)));
     place.* = texture;
 }
 
@@ -185,26 +186,26 @@ pub const border: Refresh = .{ .menu_font = true, .window_font = true };
 
 pub fn setMenuTextBack(screen: *Screen, texture: *c.WTexture) Refresh {
     if (screen.menu_item_texture != null) {
-        c.wTextureDestroy(screen.menu_item_texture);
-        c.wTextureDestroy(@ptrCast(@alignCast(screen.menu_item_auxtexture)));
+        texture_zig.wTextureDestroy(screen.menu_item_texture);
+        texture_zig.wTextureDestroy(@ptrCast(@alignCast(screen.menu_item_auxtexture)));
     }
     screen.menu_item_texture = texture;
-    screen.menu_item_auxtexture = c.wTextureMakeSolid(screen, texture.any.color);
+    screen.menu_item_auxtexture = texture_zig.wTextureMakeSolid(screen, texture.any.color);
     return .{ .menu_texture = true };
 }
 
 pub fn setWorkspaceMapBack(_: *Screen, texture: *c.WTexture) Refresh {
-    if (prefs.wsmbackTexture != null) c.wTextureDestroy(prefs.wsmbackTexture);
+    if (prefs.wsmbackTexture != null) texture_zig.wTextureDestroy(prefs.wsmbackTexture);
     prefs.wsmbackTexture = texture;
     return .{ .window_textures = true };
 }
 
 /// The texture is only needed for the pictures that are made of it.
 pub fn setIconBack(screen: *Screen, texture: *c.WTexture) Refresh {
-    defer c.wTextureDestroy(texture);
+    defer texture_zig.wTextureDestroy(texture);
     const size = prefs.icon_size;
     const relief: c_int = if (texture.any.type & c.WREL_BORDER_MASK != 0) c.WREL_ICON else c.WREL_FLAT;
-    const tile = c.wTextureRenderImage(texture, size, size, relief) orelse {
+    const tile = texture_zig.wTextureRenderImage(texture, size, size, relief) orelse {
         common.warning(@src(), tr("could not render texture for icon background"), .{});
         return .{};
     };
@@ -215,7 +216,7 @@ pub fn setIconBack(screen: *Screen, texture: *c.WTexture) Refresh {
     if (!prefs.flags.noclip or prefs.flags.clip_merged_in_dock) replaceImage(&screen.clip_tile, c.wClipMakeTile(tile));
     if (!prefs.flags.nodrawer) replaceImage(&screen.drawer_tile, c.wDrawerMakeTile(screen, tile));
     replaceImage(&screen.def_icon_rimage, null);
-    replaceSolid(&screen.icon_back_texture, c.wTextureMakeSolid(screen, texture.any.color));
+    replaceSolid(&screen.icon_back_texture, texture_zig.wTextureMakeSolid(screen, texture.any.color));
     return .{ .icon_tile = !is_first };
 }
 

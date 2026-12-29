@@ -10,6 +10,8 @@ const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
 const stack = @import("stack.zig");
+const x11_client = @import("x11/client.zig");
+const x11_window_zig = @import("x11/window.zig");
 const Core = c.WCoreWindow;
 
 fn levelOf(core: *const Core) c_int {
@@ -47,7 +49,7 @@ fn tellMoved(core: *const Core) void {
 /// Asks the server for the order, and corrects it where the levels are mixed up.
 pub fn RemakeStackList(screen: *c.WScreen) void {
     var count: c_uint = undefined;
-    const windows: [*]c.Window = c.wChildrenOf(screen.root_win, &count) orelse {
+    const windows: [*]c.Window = x11_client.wChildrenOf(screen.root_win, &count) orelse {
         common.warning(@src(), common.tr("could not get window list!!"), .{});
         return;
     };
@@ -68,18 +70,18 @@ pub fn CommitStacking(screen: *c.WScreen) void {
     defer cores.deinit(gpa);
     var all = Levels.of(screen).fromTop();
     while (all.next()) |core| cores.append(gpa, core) catch common.oom();
-    c.wCoreRestack(cores.items.ptr, cast(c_int, cores.items.len));
+    x11_window_zig.wCoreRestack(cores.items.ptr, cast(c_int, cores.items.len));
     tellOrderChanged(screen);
 }
 
 /// Gives the server the place of one window.
 pub fn CommitStackingForWindow(core: *Core) void {
     if (stack.above(core)) |above| {
-        c.wCorePlaceUnder(core, above);
+        x11_window_zig.wCorePlaceUnder(core, above);
     } else if (Levels.of(core.screen_ptr).topAbove(levelOf(core))) |top| {
-        c.wCorePlaceUnder(core, stack.lowest(top));
+        x11_window_zig.wCorePlaceUnder(core, stack.lowest(top));
     } else {
-        c.wCoreRaise(core);
+        x11_window_zig.wCoreRaise(core);
     }
 }
 
@@ -138,7 +140,7 @@ pub fn MoveInStackListUnder(other: ?*Core, core: *Core) void {
     ChangeStackingLevel(core, levelOf(above));
     takeOut(core);
     stack.insertUnder(core, above);
-    c.wCorePlaceUnder(core, above);
+    x11_window_zig.wCorePlaceUnder(core, above);
     tellOrderChanged(core.screen_ptr);
 }
 

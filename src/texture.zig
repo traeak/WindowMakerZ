@@ -12,7 +12,7 @@ const render = @import("render");
 const Color = render.Color;
 const Image = render.Image;
 
-export fn wTextureMakeSolid(screen: *c.WScreen, color: c.RColor) *c.WTexSolid {
+pub fn wTextureMakeSolid(screen: *c.WScreen, color: c.RColor) *c.WTexSolid {
     const shown = colors_zig.wShownColor(screen, color);
     var light = shown;
     var dim = shown;
@@ -37,7 +37,7 @@ export fn wTextureMakeSolid(screen: *c.WScreen, color: c.RColor) *c.WTexSolid {
     });
 }
 
-export fn wTextureMakeGradient(screen: *c.WScreen, style: c_int, from: *const c.RColor, to: *const c.RColor) *c.WTexGradient {
+pub fn wTextureMakeGradient(screen: *c.WScreen, style: c_int, from: *const c.RColor, to: *const c.RColor) *c.WTexGradient {
     return create("gradient", .{
         .type = @as(c_short, @intCast(style)),
         .normal = between(screen, from, to),
@@ -46,7 +46,7 @@ export fn wTextureMakeGradient(screen: *c.WScreen, style: c_int, from: *const c.
     });
 }
 
-export fn wTextureMakeIGradient(screen: *c.WScreen, thickness1: c_int, colors1: *const [2]c.RColor, thickness2: c_int, colors2: *const [2]c.RColor) *c.WTexIGradient {
+pub fn wTextureMakeIGradient(screen: *c.WScreen, thickness1: c_int, colors1: *const [2]c.RColor, thickness2: c_int, colors2: *const [2]c.RColor) *c.WTexIGradient {
     const main = if (thickness1 >= thickness2) colors1 else colors2;
     return create("igradient", .{
         .type = c.WTEX_IGRADIENT,
@@ -60,7 +60,7 @@ export fn wTextureMakeIGradient(screen: *c.WScreen, thickness1: c_int, colors1: 
 
 /// The first color is for where there is no gradient. The list ends with null; it
 /// belongs to the texture then.
-export fn wTextureMakeMGradient(screen: *c.WScreen, style: c_int, colors: [*c][*c]c.RColor) *c.WTexMGradient {
+pub fn wTextureMakeMGradient(screen: *c.WScreen, style: c_int, colors: [*c][*c]c.RColor) *c.WTexMGradient {
     return create("mgradient", .{
         .type = @as(c_short, @intCast(style)),
         .normal = colors_zig.wShownColor(screen, colors[0].*),
@@ -69,7 +69,7 @@ export fn wTextureMakeMGradient(screen: *c.WScreen, style: c_int, colors: [*c][*
 }
 
 /// Returns null if there is no such picture.
-export fn wTextureMakePixmap(screen: *c.WScreen, style: c_int, name: [*:0]const u8, color: c.RColor) ?*c.WTexPixmap {
+pub fn wTextureMakePixmap(screen: *c.WScreen, style: c_int, name: [*:0]const u8, color: c.RColor) ?*c.WTexPixmap {
     const picture = load(screen, name) orelse return null;
     return create("pixmap", .{
         .type = c.WTEX_PIXMAP,
@@ -80,7 +80,7 @@ export fn wTextureMakePixmap(screen: *c.WScreen, style: c_int, name: [*:0]const 
 }
 
 /// A gradient on a picture. Returns null if there is no such picture.
-export fn wTextureMakeTGradient(screen: *c.WScreen, style: c_int, from: *const c.RColor, to: *const c.RColor, name: [*:0]const u8, opacity: c_int) ?*c.WTexTGradient {
+pub fn wTextureMakeTGradient(screen: *c.WScreen, style: c_int, from: *const c.RColor, to: *const c.RColor, name: [*:0]const u8, opacity: c_int) ?*c.WTexTGradient {
     const picture = load(screen, name) orelse return null;
     return create("tgradient", .{
         .type = @as(c_short, @intCast(style)),
@@ -125,7 +125,7 @@ fn load(screen: *c.WScreen, name: [*:0]const u8) ?*c.RImage {
     };
 }
 
-export fn wTextureDestroy(texture: *c.WTexture) void {
+pub fn wTextureDestroy(texture: *c.WTexture) void {
     switch (texture.any.type) {
         c.WTEX_PIXMAP => c.RReleaseImage(texture.pixmap.pixmap),
         c.WTEX_THGRADIENT, c.WTEX_TVGRADIENT, c.WTEX_TDGRADIENT => c.RReleaseImage(texture.tgradient.pixmap),
@@ -141,7 +141,7 @@ export fn wTextureDestroy(texture: *c.WTexture) void {
 }
 
 /// Returns null if there is no memory for an image of that size.
-export fn wTextureRenderImage(texture: *c.WTexture, width: c_int, height: c_int, relief: c_int) ?*c.RImage {
+pub fn wTextureRenderImage(texture: *c.WTexture, width: c_int, height: c_int, relief: c_int) ?*c.RImage {
     const w: c_uint = @bitCast(width);
     const h: c_uint = @bitCast(height);
     const image = fill(texture, w, h) orelse gray: {

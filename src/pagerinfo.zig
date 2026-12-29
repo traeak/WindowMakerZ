@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const events = @import("x11/events.zig");
 const notifications = @import("notifications.zig");
 const Levels = @import("levels.zig").Levels;
 const ewmh = @import("ewmh.zig");
@@ -94,7 +95,7 @@ fn tellWindows(screen: *c.WScreen) void {
     var next: ?*c.WWindow = screen.focused_window;
     while (next) |window| : (next = window.prev) windows.append(gpa, window.client_win) catch common.oom();
     properties.wSetNumbers(screen.root_win, atom(.client_list), c.XA_WINDOW, windows.items.ptr, cast(c_int, windows.items.len));
-    c.wSendRequests();
+    events.wSendRequests();
 }
 
 /// From bottom to top. One that is about to go away can be left out.
@@ -108,7 +109,7 @@ fn tellStacking(screen: *c.WScreen, leave_out: ?*const c.WWindow) void {
     }
     std.mem.reverse(c.Window, windows.items);
     properties.wSetNumbers(screen.root_win, atom(.client_list_stacking), c.XA_WINDOW, windows.items.ptr, cast(c_int, windows.items.len));
-    c.wSendRequests();
+    events.wSendRequests();
 }
 
 fn tellFocus(screen: *c.WScreen) void {

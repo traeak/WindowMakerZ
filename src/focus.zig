@@ -8,6 +8,8 @@ const miniaturize = @import("miniaturize.zig");
 const colormap = @import("x11/colormap.zig");
 const usermenu = @import("usermenu.zig");
 const appmenu = @import("appmenu.zig");
+const cores = @import("x11/window.zig");
+const events = @import("x11/events.zig");
 const input = @import("x11/input.zig");
 const shade = @import("shade.zig");
 const stacking = @import("stacking.zig");
@@ -74,7 +76,7 @@ pub fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
         }
         if (c.wPreferences.highlight_active_app != 0) c.wApplicationActivate(known);
     }
-    c.wSendRequests();
+    events.wSendRequests();
     last_screen = screen;
 }
 
@@ -86,9 +88,9 @@ fn give(screen: *c.WScreen, window: *c.WWindow, time: c.Time) void {
         // It takes the focus itself
         else => {},
     }
-    c.wSendRequests();
+    events.wSendRequests();
     if (window.protocols.TAKE_FOCUS) x11_client.wClientSendProtocol(window, c.w_global.atom.wm.take_focus, time);
-    c.wWaitForServer();
+    events.wWaitForServer();
 }
 
 fn moveToHead(screen: *c.WScreen, window: *c.WWindow, head: ?*c.WWindow) void {
@@ -186,7 +188,7 @@ pub fn movePointerTo(window: *c.WWindow) void {
         window.frame_x + cast(c_int, window.client.width / 2),
         window.frame_y + cast(c_int, window.client.height / 2),
     );
-    c.wSendRequests();
+    events.wSendRequests();
 }
 
 /// Several windows can be selected, to move them together.
@@ -196,7 +198,7 @@ pub fn wSelectWindow(window: *c.WWindow, flag: c.Bool) void {
     window.flags.selected = is_selected;
     c.wFrameWindowShowBorder(window.frame, @intFromBool(is_selected));
     if (!common.hasBorder(window)) {
-        c.wCoreSetBorderWidth(window.frame.*.core, if (is_selected) @bitCast(screen.frame_border_width) else 0);
+        cores.wCoreSetBorderWidth(window.frame.*.core, if (is_selected) @bitCast(screen.frame_border_width) else 0);
     }
     if (is_selected) {
         windowlist.add(&screen.selected_windows, window);

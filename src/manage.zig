@@ -10,6 +10,7 @@ const isOmnipresent = common.isOmnipresent;
 const attributes = @import("attributes.zig");
 const client_zig = @import("client.zig");
 const colormap = @import("x11/colormap.zig");
+const cores = @import("x11/window.zig");
 const directions_zig = @import("directions.zig");
 const focus = @import("focus.zig");
 const hide = @import("hide.zig");
@@ -36,7 +37,7 @@ export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
     input.wGrabServer();
     properties.wAskForProperties(id);
     var info: c.WWindowInfo = undefined;
-    if (c.wGetWindowInfo(id, &info) == 0 or info.unmanaged != 0) {
+    if (x11_client.wGetWindowInfo(id, &info) == 0 or info.unmanaged != 0) {
         input.wUngrabServer();
         return null;
     }
@@ -495,7 +496,7 @@ export fn wManageInternalWindow(
     c.wWindowConfigure(window, x, y, width, height);
     windowframe.listenToCore(window);
     x11_client.wClientLower(window);
-    c.wCoreMapChildren(frame.core);
+    cores.wCoreMapChildren(frame.core);
 
     const parent: ?*const Window = if (owner != screen.root_win) c.wWindowFor(owner) else null;
     frame.core.*.stacking.*.child_of = if (parent) |known| known.frame.*.core else null;

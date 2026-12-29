@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const events = @import("x11/events.zig");
 const input = @import("x11/input.zig");
 const outline = @import("x11/outline.zig");
 const c = common.c;
@@ -86,14 +87,14 @@ fn turn(
         const points = corners(box, angle);
         input.wGrabServer();
         outline.wTogglePolygon(screen, &points);
-        c.wSendRequests();
+        events.wSendRequests();
         common.sleep(how.delay);
         outline.wTogglePolygon(screen, &points);
         input.wUngrabServer();
         box = box.plus(step);
         if (angle >= last) break;
     }
-    c.wSendRequests();
+    events.wSendRequests();
 }
 
 /// Then x and y are those of the middle.
@@ -144,7 +145,7 @@ fn zoom(screen: *c.WScreen, from: Rect, to: Rect) void {
     defer input.wUngrabServer();
     for (0..steps + 1) |_| {
         for (boxes) |box| toggle(screen, box);
-        c.wSendRequests();
+        events.wSendRequests();
         common.sleep(c.MINIATURIZE_ANIMATION_DELAY_Z);
         for (boxes) |box| toggle(screen, box);
         @memmove(boxes[0 .. boxes.len - 1], boxes[1..]);

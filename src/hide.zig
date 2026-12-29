@@ -13,6 +13,7 @@ const client = @import("client.zig");
 const shade = @import("shade.zig");
 const x11_client = @import("x11/client.zig");
 const arrange = @import("arrange.zig");
+const cores = @import("x11/window.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
@@ -47,7 +48,7 @@ fn lastOf(screen: *const c.WScreen) ?*Window {
 fn hideWindow(window: *Window, app_icon: *const c.WAppIcon, animate: bool) void {
     if (window.flags.miniaturized) {
         if (window.icon != null) {
-            c.wCoreUnmap(window.icon.*.core);
+            cores.wCoreUnmap(window.icon.*.core);
             window.icon.*.mapped = false;
         }
         window.flags.hidden = true;
@@ -93,7 +94,7 @@ fn showFrom(window: *Window, maybe: ?*const c.WAppIcon) void {
     window.flags.skip_next_animation = false;
     if (screen.current_workspace == window.frame.*.workspace) {
         x11_client.wClientMap(window);
-        c.wCoreMap(core);
+        cores.wCoreMap(core);
         client.wClientSetState(window, c.NormalState, c.None);
         window.flags.mapped = true;
         stacking.wRaiseFrame(core);
@@ -183,7 +184,7 @@ pub fn wUnhideApplication(maybe: ?*Application, all: c.Bool, bring_here: c.Bool)
                 window.flags.hidden = false;
                 stacking.wRaiseFrame(window.frame.*.core);
                 if (window.frame.*.workspace == screen.current_workspace) {
-                    c.wCoreMap(window.frame.*.core);
+                    cores.wCoreMap(window.frame.*.core);
                     if (all != 0) shade.wUnshadeWindow(window);
                 }
                 changed(window);
@@ -222,10 +223,10 @@ fn showIcon(screen: *c.WScreen, window: *Window, is_here: bool) void {
         var x: c_int = undefined;
         var y: c_int = undefined;
         placement.PlaceIcon(screen, &x, &y, xinerama.wGetHeadForWindow(window));
-        if (window.icon_x != x or window.icon_y != y) c.wCoreMove(icon.core, x, y);
+        if (window.icon_x != x or window.icon_y != y) cores.wCoreMove(icon.core, x, y);
         window.icon_x = x;
         window.icon_y = y;
-        c.wCoreMap(icon.core);
+        cores.wCoreMap(icon.core);
         icon.mapped = true;
     }
     stacking.wRaiseFrame(icon.core);

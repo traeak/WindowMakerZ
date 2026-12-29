@@ -17,7 +17,6 @@
  *  with this program; if not, see <https://www.gnu.org/licenses/>.
  */
 
-
 #ifndef WMCORE_H_
 #define WMCORE_H_
 
@@ -60,48 +59,5 @@ typedef struct _WCoreWindow {
 	WObjDescriptor descriptor;
 	WStacking *stacking;		/* window stacking information */
 } WCoreWindow;
-
-WCoreWindow *wCoreCreateTopLevel(WScreen *screen, int x, int y, int width,
-				 int height, int bwidth, const WWindowInfo *like);
-
-WCoreWindow *wCoreCreate(WCoreWindow *parent, int x, int y,
-			 int width, int height);
-
-WCoreWindow *wCoreCreateShadow(WScreen *screen, int size);
-
-void wCoreDestroy(WCoreWindow *core);
-void wCoreConfigure(WCoreWindow *core, int req_x, int req_y,
-		    int req_w, int req_h);
-
-void wCoreMap(const WCoreWindow *core);
-void wCoreMapRaised(const WCoreWindow *core);
-void wCoreMapChildren(const WCoreWindow *core);
-void wCoreUnmap(const WCoreWindow *core);
-
-void wCoreMove(const WCoreWindow *core, int x, int y);
-void wCoreResize(const WCoreWindow *core, unsigned width, unsigned height);
-void wCoreMoveResize(const WCoreWindow *core, int x, int y, unsigned width, unsigned height);
-
-void wCoreSetBorder(const WCoreWindow *core, RColor color);
-void wCoreSetBorderWidth(const WCoreWindow *core, unsigned width);
-
-void wCoreSetBackground(const WCoreWindow *core, RColor color);
-
-void wCoreRaise(const WCoreWindow *core);
-void wCoreLower(const WCoreWindow *core);
-void wCorePlaceUnder(const WCoreWindow *core, const WCoreWindow *above);
-void wCorePlaceUnderWindow(const WCoreWindow *core, Window above);
-void wCoreStack(const WCoreWindow *core, unsigned mask, Window sibling, int mode);
-void wCoreSaveUnder(const WCoreWindow *core, Bool save);
-void wCoreFromScreen(const WCoreWindow *core, int x, int y, int *x_ret, int *y_ret);
-void wCoreRestack(WCoreWindow *const *cores, int count);
-
-/* For any window; False if it is gone. See x11/client.zig */
-Bool wGetWindowInfo(Window window, WWindowInfo *info);
-Bool wGetPlace(Window window, int *x, int *y, unsigned *width, unsigned *height);
-/* The lowest one is the first. Free them with free(). */
-Window *wChildrenOf(Window window, unsigned *count);
-/* None if it is gone */
-Window wRootOf(Window window);
 
 #endif

@@ -5,6 +5,7 @@ const common = @import("common.zig");
 const windowlist = @import("windowlist.zig");
 const c = common.c;
 const drag = @import("dragdisplay.zig");
+const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const geometryview = @import("geometryview.zig");
 const input = @import("x11/input.zig");
@@ -24,7 +25,7 @@ pub fn run(window: *c.WWindow) void {
     const monitor = drag.monitorOf(window);
     var change: Change = .init(window);
 
-    c.wWaitForServer();
+    events.wWaitForServer();
     common.sleep(10000);
     input.wGrabKeyboard(screen.root_win, c.False);
     if (!window.flags.selected) selectwindows.unselectAll(screen);
@@ -125,20 +126,20 @@ const Change = struct {
         const screen = change.screen;
         var event: c.WEvent = undefined;
         while (true) {
-            c.wWaitForEvent(c.KeyPressMask | c.ButtonReleaseMask | c.ButtonPressMask | c.ExposureMask, &event);
+            events.wWaitForEvent(c.KeyPressMask | c.ButtonReleaseMask | c.ButtonPressMask | c.ExposureMask, &event);
             if (event.type != c.Expose) break;
-            c.wHandleEvent(&event);
+            events.wHandleEvent(&event);
         }
         change.toggle();
         if (change.resizes) change.showSize();
         input.wUngrabServer();
-        c.wWaitForServer();
+        events.wWaitForServer();
 
         var state: State = .goes_on;
         switch (event.type) {
             c.KeyPress => state = change.keyPressed(&event),
             c.ButtonPress, c.ButtonRelease => state = .cancelled,
-            else => c.wHandleEvent(&event),
+            else => events.wHandleEvent(&event),
         }
         if (state == .gone) {
             geometryview.WUnmapGeometryView(geometryview.of(screen));

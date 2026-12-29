@@ -7,12 +7,13 @@ const docksettings = @import("docksettings.zig");
 const timers = @import("timers.zig");
 const drawers = @import("drawers.zig");
 const launching = @import("docklaunch.zig");
-const menus = @import("dockmenu.zig");
+const dockmenu = @import("dockmenu.zig");
 const mouse = @import("dockmouse.zig");
 const placement = @import("placement.zig");
 const slots = @import("dockslots.zig");
 const stacking_zig = @import("stacking.zig");
 const arrange = @import("arrange.zig");
+const cores = @import("x11/window.zig");
 const names = @import("names.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
@@ -98,8 +99,8 @@ pub export fn wDockCreate(screen: *Screen, kind: c_int, name: ?[*:0]const u8) *D
     });
     icon.dock = dock;
     stacking_zig.wRaiseFrame(coreOf(icon));
-    c.wCoreMove(coreOf(icon), icon.x_pos, icon.y_pos);
-    dock.menu = menus.create(screen, kind);
+    cores.wCoreMove(coreOf(icon), icon.x_pos, icon.y_pos);
+    dock.menu = dockmenu.create(screen, kind);
 
     if (kind == c.WM_DRAWER) {
         drawers.append(screen, dock);
@@ -122,7 +123,7 @@ pub fn createMainIcon(screen: *Screen, kind: c_int, name: ?[*:0]const u8) *AppIc
     icon.xindex = 0;
     icon.yindex = 0;
     mouse.listen(icon);
-    c.wCoreMap(coreOf(icon));
+    cores.wCoreMap(coreOf(icon));
     icon.x_pos = if (kind == c.WM_DOCK) xOnSide(screen, true) else 0;
     icon.y_pos = 0;
     icon.docked = true;
@@ -163,8 +164,8 @@ pub fn takeOut(dock: *Dock, icon: *AppIcon) void {
     wDockDetach(dock, icon);
     if (!stays) return;
     placement.PlaceIcon(dock.screen_ptr, &icon.x_pos, &icon.y_pos, xinerama.wGetHeadForWindow(icon.icon.*.owner));
-    c.wCoreMove(coreOf(icon), icon.x_pos, icon.y_pos);
-    if (is_hidden) c.wCoreMap(coreOf(icon));
+    cores.wCoreMove(coreOf(icon), icon.x_pos, icon.y_pos);
+    if (is_hidden) cores.wCoreMap(coreOf(icon));
 }
 
 pub fn takeAllOut(dock: *Dock, icons: []const *AppIcon) void {
@@ -182,7 +183,7 @@ pub fn askForCommand(icon: *AppIcon, title: [*:0]const u8) Answer {
     defer icon.editing = false;
 
     var text: [*c]u8 = null;
-    const answered = menus.askForText(screenOf(icon), title, tr("Type the command used to launch the application"), &text);
+    const answered = dockmenu.askForText(screenOf(icon), title, tr("Type the command used to launch the application"), &text);
     if (answered and !icon.destroyed and text != null and !isNoCommand(text)) {
         icon.command = text;
         return .told;
@@ -398,7 +399,7 @@ export fn wClipUpdateForWorkspaceChange(screen: *Screen, number: c_int) void {
     while (next) |link| : (next = link.next) {
         const icon: *AppIcon = link.aicon;
         _ = wDockMoveIconBetweenDocks(icon.dock, clip, icon, icon.xindex, icon.yindex);
-        if (clip.collapsed) c.wCoreUnmap(coreOf(icon));
+        if (clip.collapsed) cores.wCoreUnmap(coreOf(icon));
     }
 
     wDockHideIcons(old);
@@ -418,7 +419,7 @@ export fn wClipUpdateForWorkspaceChange(screen: *Screen, number: c_int) void {
 /// All but the main one.
 pub export fn wDockHideIcons(maybe: ?*Dock) void {
     const dock = maybe orelse return;
-    for (programsOf(dock)) |program| if (program) |icon| c.wCoreUnmap(coreOf(icon));
+    for (programsOf(dock)) |program| if (program) |icon| cores.wCoreUnmap(coreOf(icon));
     dock.mapped = false;
     launching.paint(mainIcon(dock));
 }
@@ -427,7 +428,7 @@ pub export fn wDockShowIcons(maybe: ?*Dock) void {
     const dock = maybe orelse return;
     const main = mainIcon(dock);
     move(dock, main.x_pos, main.y_pos);
-    if (!dock.collapsed) for (programsOf(dock)) |program| if (program) |icon| c.wCoreMap(coreOf(icon));
+    if (!dock.collapsed) for (programsOf(dock)) |program| if (program) |icon| cores.wCoreMap(coreOf(icon));
     dock.mapped = true;
     launching.paint(main);
 }
@@ -483,7 +484,7 @@ pub fn move(dock: *Dock, x: c_int, y: c_int) void {
     for (iconsOf(dock)) |maybe| if (maybe) |icon| {
         icon.x_pos = position(x, icon.xindex);
         icon.y_pos = position(y, icon.yindex);
-        c.wCoreMove(coreOf(icon), icon.x_pos, icon.y_pos);
+        cores.wCoreMove(coreOf(icon), icon.x_pos, icon.y_pos);
     };
 }
 
@@ -495,7 +496,7 @@ pub export fn wDockSwap(dock: *Dock) void {
     dock.x_pos = x;
     for (iconsOf(dock)) |maybe| if (maybe) |icon| {
         icon.x_pos = x;
-        c.wCoreMove(coreOf(icon), x, icon.y_pos);
+        cores.wCoreMove(coreOf(icon), x, icon.y_pos);
     };
     c.wScreenUpdateUsableArea(screen);
 }

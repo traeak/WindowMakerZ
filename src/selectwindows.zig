@@ -1,6 +1,7 @@
 //! Selecting several windows, to do something with all of them.
 
 const common = @import("common.zig");
+const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const input = @import("x11/input.zig");
 const outline = @import("x11/outline.zig");
@@ -30,7 +31,7 @@ pub fn drawFrame(screen: *c.WScreen, press: *const c.WEvent) void {
     frame.toggle(screen);
     var event: c.WEvent = undefined;
     while (true) {
-        c.wWaitForEvent(c.ButtonReleaseMask | c.PointerMotionMask | c.ButtonPressMask, &event);
+        events.wWaitForEvent(c.ButtonReleaseMask | c.PointerMotionMask | c.ButtonPressMask, &event);
         switch (event.type) {
             c.MotionNotify => {
                 frame.toggle(screen);
@@ -44,7 +45,7 @@ pub fn drawFrame(screen: *c.WScreen, press: *const c.WEvent) void {
             },
             c.ButtonPress => {},
             c.ButtonRelease => if (event.button == press.button) break,
-            else => c.wHandleEvent(&event),
+            else => events.wHandleEvent(&event),
         }
     }
     frame.toggle(screen);

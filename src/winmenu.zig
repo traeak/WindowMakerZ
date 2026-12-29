@@ -5,6 +5,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const dialogs = @import("dialogs.zig");
 const directions_zig = @import("directions.zig");
+const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const hide = @import("hide.zig");
 const inspector = @import("inspector.zig");
@@ -285,10 +286,10 @@ fn shortcutChosen(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
 
     // It flashes
     focus.wSelectWindow(window, @intFromBool(!window.flags.selected));
-    c.wSendRequests();
+    events.wSendRequests();
     common.sleep(3000);
     focus.wSelectWindow(window, @intFromBool(!window.flags.selected));
-    c.wSendRequests();
+    events.wSendRequests();
 }
 
 // Making the menus

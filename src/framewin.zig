@@ -11,6 +11,9 @@ const framepaint = @import("framepaint.zig");
 const keyboard = @import("x11/keyboard.zig");
 const stacking_zig = @import("stacking.zig");
 const clicks = @import("clicks.zig");
+const cores = @import("x11/window.zig");
+const events = @import("x11/events.zig");
+const pixmaps = @import("pixmap.zig");
 const has_language = framepaint.has_language;
 const Shown = framepaint.Shown;
 
@@ -108,7 +111,7 @@ export fn wFrameWindowCreate(
     }
 
     const border = if (flags & c.WFF_BORDER != 0) screen.frame_border_width else 0;
-    frame.core = c.wCoreCreateTopLevel(screen, x, y, width, height, border, like);
+    frame.core = cores.wCoreCreateTopLevel(screen, x, y, width, height, border, like);
 
     // Programs can ask for any level
     const stacking = gpa.create(c.WStacking) catch common.oom();
@@ -141,16 +144,16 @@ export fn wFrameWindowUpdateBorders(frame: *Frame, flags: c_int) void {
     if (flags & c.WFF_RESIZEBAR != 0) {
         frame.bottom_width = c.RESIZEBAR_HEIGHT;
         if (frame.resizebar == null) {
-            frame.resizebar = c.wCoreCreate(frame.core, 0, height + frame.top_width, width, c.RESIZEBAR_HEIGHT);
+            frame.resizebar = cores.wCoreCreate(frame.core, 0, height + frame.top_width, width, c.RESIZEBAR_HEIGHT);
             frame.resizebar_corner_width = if (width < c.RESIZEBAR_CORNER_WIDTH * 2 + c.RESIZEBAR_MIN_WIDTH)
                 @intCast(@max(0, @divTrunc(width - c.RESIZEBAR_MIN_WIDTH, 2)))
             else
                 c.RESIZEBAR_CORNER_WIDTH;
-            c.wCoreMap(frame.resizebar);
-            c.wCoreLower(frame.resizebar);
+            cores.wCoreMap(frame.resizebar);
+            cores.wCoreLower(frame.resizebar);
             frame.flags.need_texture_remake = true;
         } else if (height + frame.top_width + frame.bottom_width != frame.core.*.height) {
-            c.wCoreConfigure(frame.resizebar, 0, height + frame.top_width, width, c.RESIZEBAR_HEIGHT);
+            cores.wCoreConfigure(frame.resizebar, 0, height + frame.top_width, width, c.RESIZEBAR_HEIGHT);
         }
     } else {
         frame.bottom_width = 0;
@@ -160,7 +163,7 @@ export fn wFrameWindowUpdateBorders(frame: *Frame, flags: c_int) void {
     const whole = height + frame.top_width + frame.bottom_width;
     if (whole != frame.core.*.height and flags & c.WFF_IS_SHADED == 0) wFrameWindowResize(frame, width, whole);
 
-    c.wCoreSetBorderWidth(frame.core, if (flags & c.WFF_BORDER != 0) @bitCast(screen.frame_border_width) else 0);
+    cores.wCoreSetBorderWidth(frame.core, if (flags & c.WFF_BORDER != 0) @bitCast(screen.frame_border_width) else 0);
 
     receiveClicks(frame, frame.titlebar, titlebarPressed);
     receiveClicks(frame, frame.resizebar, resizebarPressed);
@@ -176,19 +179,19 @@ fn addTitlebar(frame: *Frame, flags: c_int) void {
     const height: c_int = frame.top_width;
     const size = buttonSize(height);
 
-    frame.titlebar = c.wCoreCreate(frame.core, 0, 0, width + 1, height);
+    frame.titlebar = cores.wCoreCreate(frame.core, 0, 0, width + 1, height);
     const parent = if (isNewStyle()) frame.core else frame.titlebar;
     inline for (Button.all) |button| {
         if (flags & button.flag() != 0) {
-            const window = c.wCoreCreate(parent, button.place(size, width), @divTrunc(height - size, 2), size, size);
+            const window = cores.wCoreCreate(parent, button.place(size, width), @divTrunc(height - size, 2), size, size);
             button.window(frame).* = window;
             button.dontFit(frame).* = !button.fits(width, height);
             // It can be hidden since there was a title bar before
-            if (!button.dontFit(frame).* and !button.hidden(frame).*) c.wCoreMapRaised(window);
+            if (!button.dontFit(frame).* and !button.hidden(frame).*) cores.wCoreMapRaised(window);
         }
     }
     if (isNewStyle()) updateTitlebar(frame);
-    c.wCoreMapRaised(frame.titlebar);
+    cores.wCoreMapRaised(frame.titlebar);
 }
 
 fn resizeTitlebar(frame: *Frame) void {
@@ -201,7 +204,7 @@ fn resizeTitlebar(frame: *Frame) void {
                 0
             else
                 button.place(size, frame.core.*.width);
-            c.wCoreConfigure(window, x, y, size, size);
+            cores.wCoreConfigure(window, x, y, size, size);
         }
     }
     updateTitlebar(frame);
@@ -209,7 +212,7 @@ fn resizeTitlebar(frame: *Frame) void {
 
 fn destroy(window: *[*c]Core) void {
     if (window.* == null) return;
-    c.wCoreDestroy(window.*);
+    cores.wCoreDestroy(window.*);
     window.* = null;
 }
 
@@ -227,7 +230,7 @@ fn receiveClicks(frame: *Frame, window: [*c]Core, comptime handler: Handler) voi
 /// In the color that says whether it is selected or has the focus.
 export fn wFrameWindowShowBorder(frame: *Frame, selected: c.Bool) void {
     const screen: *c.WScreen = frame.screen_ptr;
-    c.wCoreSetBorder(frame.core, if (selected != 0)
+    cores.wCoreSetBorder(frame.core, if (selected != 0)
         screen.frame_selected_border_color
     else if (frame.flags.state == c.WS_FOCUSED)
         screen.frame_focused_border_color
@@ -240,12 +243,12 @@ export fn wFrameWindowDestroy(frame: *Frame) void {
     destroy(&frame.resizebar);
     destroy(&frame.titlebar);
     stacking_zig.RemoveFromStackList(frame.core);
-    c.wCoreDestroy(frame.core);
+    cores.wCoreDestroy(frame.core);
     if (frame.title != null) common.free(frame.title);
 
     // Those of the client
     for ([_][*c]c.WPixmap{ frame.lbutton_image, frame.rbutton_image }) |image| {
-        if (image != null and !image.*.shared) c.wPixmapDestroy(image);
+        if (image != null and !image.*.shared) pixmaps.wPixmapDestroy(image);
     }
     gpa.destroy(frame);
 }
@@ -300,7 +303,7 @@ fn updateTitlebar(frame: *Frame) void {
         const size = frame.language_button.*.width;
         const x = if (new_style) left else if (shown.left) left + 6 else 3;
         const y = if (new_style) 0 else @divTrunc(height - buttonSize(height), 2);
-        c.wCoreConfigure(frame.language_button, x, y, size, size);
+        cores.wCoreConfigure(frame.language_button, x, y, size, size);
     }
 
     var x: c_int = 0;
@@ -312,14 +315,14 @@ fn updateTitlebar(frame: *Frame) void {
         if (shown.right) width -= frame.right_button.*.width;
     }
     if (new_style or frame.titlebar.*.width != width) frame.flags.need_texture_remake = true;
-    c.wCoreConfigure(frame.titlebar, x, 0, width, height);
+    cores.wCoreConfigure(frame.titlebar, x, 0, width, height);
 }
 
 export fn wFrameWindowHideButton(frame: *Frame, flags: c_int) void {
     inline for (Button.all) |button| {
         const window = button.window(frame).*;
         if (flags & button.flag() != 0 and window != null) {
-            c.wCoreUnmap(window);
+            cores.wCoreUnmap(window);
             button.hidden(frame).* = true;
         }
     }
@@ -330,7 +333,7 @@ export fn wFrameWindowShowButton(frame: *Frame, flags: c_int) void {
     inline for (Button.all) |button| {
         const window = button.window(frame).*;
         if (flags & button.flag() != 0 and window != null and button.hidden(frame).*) {
-            if (!button.dontFit(frame).*) c.wCoreMap(window);
+            if (!button.dontFit(frame).*) cores.wCoreMap(window);
             button.hidden(frame).* = false;
         }
     }
@@ -345,12 +348,12 @@ fn buttonsChanged(frame: *Frame) void {
 }
 
 export fn wFrameWindowConfigure(frame: *Frame, x: c_int, y: c_int, width: c_int, height: c_int) void {
-    c.wCoreMoveResize(frame.core, x, y, @bitCast(width), @bitCast(height));
+    cores.wCoreMoveResize(frame.core, x, y, @bitCast(width), @bitCast(height));
     resized(frame, width, height);
 }
 
 export fn wFrameWindowResize(frame: *Frame, width: c_int, height: c_int) void {
-    c.wCoreResize(frame.core, @bitCast(width), @bitCast(height));
+    cores.wCoreResize(frame.core, @bitCast(width), @bitCast(height));
     resized(frame, width, height);
 }
 
@@ -365,14 +368,14 @@ fn resized(frame: *Frame, width: c_int, height: c_int) void {
             const window = button.window(frame).*;
             const fits = button.fits(width, frame.top_width);
             if (window != null and fits == button.dontFit(frame).*) {
-                if (!button.hidden(frame).*) if (fits) c.wCoreMap(window) else c.wCoreUnmap(window);
+                if (!button.hidden(frame).*) if (fits) cores.wCoreMap(window) else cores.wCoreUnmap(window);
                 button.dontFit(frame).* = !fits;
             }
         }
         if (frame.right_button != null) {
             const button: *Core = frame.right_button;
             const y = if (isNewStyle()) 0 else @divTrunc(frame.titlebar.*.height - button.height, 2);
-            c.wCoreMove(button, Button.right.place(button.width, width), y);
+            cores.wCoreMove(button, Button.right.place(button.width, width), y);
         }
         updateTitlebar(frame);
         checkTitleSize(frame);
@@ -380,7 +383,7 @@ fn resized(frame: *Frame, width: c_int, height: c_int) void {
 
     if (frame.resizebar != null) {
         const bar: *Core = frame.resizebar;
-        c.wCoreConfigure(bar, 0, height - bar.height, width, bar.height);
+        cores.wCoreConfigure(bar, 0, height - bar.height, width, bar.height);
         frame.resizebar_corner_width = if (width < c.RESIZEBAR_CORNER_WIDTH * 2 + c.RESIZEBAR_MIN_WIDTH)
             @intCast(@divTrunc(width, 2))
         else
@@ -461,7 +464,7 @@ fn buttonPressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv
     c.wFrameWindowPaintButton(frame, window, c.True);
     var next: c.WEvent = undefined;
     while (true) {
-        c.wWaitForEvent(c.LeaveWindowMask | c.EnterWindowMask | c.ButtonReleaseMask | c.ButtonPressMask | c.ExposureMask, &next);
+        events.wWaitForEvent(c.LeaveWindowMask | c.EnterWindowMask | c.ButtonReleaseMask | c.ButtonPressMask | c.ExposureMask, &next);
         switch (next.type) {
             c.EnterNotify, c.LeaveNotify => {
                 inside = next.type == c.EnterNotify;
@@ -469,7 +472,7 @@ fn buttonPressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv
             },
             c.ButtonPress => {},
             c.ButtonRelease => if (next.button == pressed) break,
-            else => c.wHandleEvent(&next),
+            else => events.wHandleEvent(&next),
         }
     }
     c.wFrameWindowPaintButton(frame, window, c.False);

@@ -17,13 +17,10 @@ comptime {
     _ = @import("keytree.zig");
     _ = @import("menu.zig");
     _ = @import("menupaint.zig");
-    _ = @import("pixmap.zig");
     _ = @import("screen.zig");
     _ = @import("screenshot.zig");
-    _ = @import("shortcuts.zig");
     _ = @import("startup.zig");
     _ = @import("superfluous.zig");
-    _ = @import("texture.zig");
     _ = @import("wdefaults.zig");
     _ = @import("attributes.zig");
     _ = @import("manage.zig");
@@ -38,7 +35,5 @@ comptime {
     _ = @import("x11/client.zig");
     _ = @import("x11/dispatch.zig");
     _ = @import("x11/display.zig");
-    _ = @import("x11/events.zig");
     _ = @import("x11/objects.zig");
-    _ = @import("x11/window.zig");
 }

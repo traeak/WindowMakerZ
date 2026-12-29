@@ -29,6 +29,8 @@ const properties = @import("x11/properties.zig");
 const randr = @import("randr.zig");
 const selection = @import("x11/selection.zig");
 const arrange = @import("arrange.zig");
+const cores = @import("x11/window.zig");
+const pixmaps = @import("pixmap.zig");
 const xinerama = @import("xinerama.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
@@ -59,7 +61,7 @@ pub fn init(number: c_int) ?*c.WScreen {
     defaults.readSettings(screen, plist.of(c.w_global.domain.wmaker.*.dictionary));
 
     input.wInitFocus(screen);
-    screen.dock_shadow = c.wCoreCreateShadow(screen, c.wPreferences.icon_size);
+    screen.dock_shadow = cores.wCoreCreateShadow(screen, c.wPreferences.icon_size);
     screen.workspace_name = present.wCreatePopup(screen, 0, screen.icon_back_texture.*.normal);
     ewmh.start(screen);
     _ = c.wWorkspaceNew(screen);
@@ -148,7 +150,7 @@ fn createPixmaps(screen: *c.WScreen) void {
         const name, const data, const width = indicator;
         const height = c.MENU_SNAP_INDICATOR_H_XBM_SIZE;
         comptime std.debug.assert(data.len == (width + 7) / 8 * height);
-        @field(screen, name) = shared(c.wPixmapCreateFromXBMData(data, width, height));
+        @field(screen, name) = shared(pixmaps.wPixmapCreateFromXBMData(data, width, height));
     }
     create_logo_image(screen);
 
@@ -159,7 +161,7 @@ fn createPixmaps(screen: *c.WScreen) void {
         .{ c.WBUT_ICONIFY, if (next) &c.NEXT_ICONIFY_XPM else &c.PRED_ICONIFY_XPM },
         .{ c.WBUT_KILL, if (next) &c.NEXT_KILL_XPM else &c.PRED_KILL_XPM },
     };
-    for (buttons) |button| screen.b_pixmaps[button[0]] = shared(c.wPixmapCreateFromXPMData(screen, button[1]));
+    for (buttons) |button| screen.b_pixmaps[button[0]] = shared(pixmaps.wPixmapCreateFromXPMData(screen, button[1]));
 }
 
 fn shared(pixmap: ?*c.WPixmap) ?*c.WPixmap {

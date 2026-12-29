@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const events = @import("x11/events.zig");
 const c = common.c;
 const fonts = @import("fonts.zig");
 const paint = @import("paint.zig");
@@ -10,6 +11,7 @@ const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const present = @import("x11/present.zig");
 const slide_zig = @import("slide.zig");
+const textures = @import("texture.zig");
 const render = @import("render");
 const Canvas = render.Canvas;
 const Image = render.Image;
@@ -126,7 +128,7 @@ fn choose(map: *Map) void {
     defer c.w_global.process_workspacemap_event = c.False;
     while (true) {
         var event: c.WEvent = undefined;
-        c.wWaitForEvent(c.KeyPressMask | c.KeyReleaseMask | c.ExposureMask | c.PointerMotionMask |
+        events.wWaitForEvent(c.KeyPressMask | c.KeyReleaseMask | c.ExposureMask | c.PointerMotionMask |
             c.ButtonPressMask | c.ButtonReleaseMask | c.EnterWindowMask | c.FocusChangeMask, &event);
         if (event.type == c.KeyPress) {
             if (closes(&event)) return;
@@ -145,7 +147,7 @@ fn choose(map: *Map) void {
             if (map.workspaceAt(event.x, event.y) != pressed) continue;
             return c.wWorkspaceChange(map.screen, pressed);
         } else {
-            c.wHandleEvent(&event);
+            events.wHandleEvent(&event);
         }
     }
 }
@@ -200,8 +202,7 @@ fn draw(map: *const Map) void {
 }
 
 fn drawTexture(image: *Image, texture: ?*c.WTexture, place: Rect) void {
-    if (texture == null) return;
-    const rendered = c.wTextureRenderImage(texture, place.w, place.h, c.WREL_FLAT) orelse return;
+    const rendered = textures.wTextureRenderImage(texture orelse return, place.w, place.h, c.WREL_FLAT) orelse return;
     defer c.RReleaseImage(rendered);
     c.RCopyArea(@ptrCast(image), rendered, 0, 0, @intCast(place.w), @intCast(place.h), place.x, place.y);
 }

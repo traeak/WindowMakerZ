@@ -3,6 +3,7 @@
 const common = @import("common.zig");
 const c = common.c;
 const drag = @import("dragdisplay.zig");
+const events = @import("x11/events.zig");
 const framewin = @import("framewin.zig");
 const freespace = @import("freespace.zig");
 const geometryview = @import("geometryview.zig");
@@ -32,7 +33,7 @@ pub fn ask(window: *c.WWindow, client: freespace.Size) Point {
 
     var event: c.WEvent = undefined;
     while (true) {
-        c.wWaitForEvent(c.PointerMotionMask | c.ButtonPressMask | c.ExposureMask | c.KeyPressMask, &event);
+        events.wWaitForEvent(c.PointerMotionMask | c.ButtonPressMask | c.ExposureMask | c.KeyPressMask, &event);
         if (drag.isTooSoon(&event)) continue;
         switch (event.type) {
             c.KeyPress => if (drag.isShift(&event)) {
@@ -51,11 +52,11 @@ pub fn ask(window: *c.WWindow, client: freespace.Size) Point {
                 drag.toggleOutline(window, rect);
             },
             c.ButtonPress => break,
-            else => c.wHandleEvent(&event),
+            else => events.wHandleEvent(&event),
         }
     }
     drag.toggleOutline(window, rect);
-    c.wWaitForServer();
+    events.wWaitForServer();
     input.wUngrabPointer();
     input.wUngrabKeyboard();
     geometryview.WUnmapGeometryView(geometryview.of(screen));

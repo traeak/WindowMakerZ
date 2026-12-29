@@ -24,6 +24,8 @@ const ui = @import("ui");
 const windowhints = @import("windowhints.zig");
 const windowstates = @import("windowstates.zig");
 const client = @import("client.zig");
+const cores = @import("x11/window.zig");
+const events = @import("x11/events.zig");
 const imagefile = @import("imagefile.zig");
 const input = @import("x11/input.zig");
 const shade = @import("shade.zig");
@@ -547,7 +549,7 @@ const Inspector = struct {
         inspector.explanation.setLabel(paint.textOf(tr("Click in the window you wish to inspect.")));
         inspector.dialog.update();
         var event: c.WEvent = undefined;
-        c.wWaitForEvent(c.ButtonPressMask, &event);
+        events.wWaitForEvent(c.ButtonPressMask, &event);
         input.wUngrabPointer();
         // It can have gone away in the meantime
         if (inspector.closed) return;
@@ -906,7 +908,7 @@ pub fn wUnhideInspectorForWindow(window: *c.WWindow) void {
     managed.flags.hidden = false;
     managed.flags.mapped = true;
     x11_client.wClientMap(managed);
-    c.wCoreMap(managed.frame.*.core);
+    cores.wCoreMap(managed.frame.*.core);
     client.wClientSetState(managed, c.NormalState, c.None);
 }
 

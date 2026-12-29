@@ -15,6 +15,8 @@ const shortcuts = @import("shortcuts.zig");
 const workspacemap = @import("workspacemap.zig");
 const arrange = @import("arrange.zig");
 const backgrounds = @import("backgrounds.zig");
+const cores = @import("x11/window.zig");
+const events = @import("x11/events.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -92,7 +94,7 @@ export fn wWorkspaceNew(screen: *c.WScreen) c_int {
     wWorkspaceMenuUpdate(screen, screen.clip_ws_menu);
     pagerinfo.tellSize(screen);
     notifications.workspace_created.tell(screen);
-    c.wSendRequests();
+    events.wSendRequests();
     return number;
 }
 
@@ -235,7 +237,7 @@ export fn wWorkspaceForceChange(screen: *c.WScreen, number: c_int) void {
         const wanted = showWindows(screen, number);
         // Windows that come and go cause events that would change the focus. That flickers
         screen.flags.ignore_focus_events = true;
-        c.wHandlePendingEvents();
+        events.wHandlePendingEvents();
         screen.flags.ignore_focus_events = false;
         focusOne(screen, wanted);
     }
@@ -246,8 +248,8 @@ export fn wWorkspaceForceChange(screen: *c.WScreen, number: c_int) void {
     const clip = screen.workspaces[@intCast(number)].*.clip;
     if (hasClips() and (clip.*.auto_collapse or clip.*.auto_raise_lower)) {
         // Then it notices if the pointer is on it
-        c.wCoreUnmap(screen.clip_icon.*.icon.*.core);
-        c.wCoreMap(screen.clip_icon.*.icon.*.core);
+        cores.wCoreUnmap(screen.clip_icon.*.icon.*.core);
+        cores.wCoreMap(screen.clip_icon.*.icon.*.core);
     } else if (screen.clip_icon) |icon| {
         c.wIconPaint(icon.*.icon);
     }
@@ -290,7 +292,7 @@ fn showWindows(screen: *c.WScreen, number: c_int) ?*c.WWindow {
             }
             if (ownMiniwindow(window)) |icon| {
                 icon.mapped = true;
-                c.wCoreMap(icon.core);
+                cores.wCoreMap(icon.core);
             }
         } else if (isOmnipresent(window)) {
             window.frame.*.workspace = @intCast(number);
@@ -299,7 +301,7 @@ fn showWindows(screen: *c.WScreen, number: c_int) ?*c.WWindow {
         } else {
             if (isShown(window) and !window.flags.changing_workspace) hidden.append(gpa, window) catch common.oom();
             if (ownMiniwindow(window)) |icon| {
-                c.wCoreUnmap(icon.core);
+                cores.wCoreUnmap(icon.core);
                 icon.mapped = false;
             }
         }

@@ -8,6 +8,8 @@ const fullscreen = @import("fullscreen.zig");
 const hide = @import("hide.zig");
 const requests = @import("requests.zig");
 const client = @import("client.zig");
+const cores = @import("x11/window.zig");
+const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const input = @import("x11/input.zig");
 const maximize = @import("maximize.zig");
@@ -100,7 +102,7 @@ fn forgetLeader(screen: *c.WScreen, window: c.Window) void {
             if (group.retainCount == 0 and group.leader != c.None) {
                 x11_client.wDestroyFakeLeader(group.leader);
                 group.leader = c.None;
-                c.wSendRequests();
+                events.wSendRequests();
             }
         }
         group.origLeader = c.None;
@@ -132,7 +134,7 @@ pub fn unmapped(parent: c.Window, window: c.Window, sent: bool) void {
 
     input.wGrabServer();
     defer input.wUngrabServer();
-    c.wCoreUnmap(managed.frame.*.core);
+    cores.wCoreUnmap(managed.frame.*.core);
     flags.mapped = false;
     switch (dispatch.wFateOf(managed.client_win)) {
         // It must not go back to the root window

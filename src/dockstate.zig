@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const cores = @import("x11/window.zig");
 const names = @import("names.zig");
 const plist = @import("plist.zig");
 const dock_file = @import("dock.zig");
@@ -196,8 +197,8 @@ fn show(dock: *Dock, icon: *AppIcon) void {
     icon.x_pos = position(dock.x_pos, icon.xindex);
     icon.y_pos = position(dock.y_pos, icon.yindex);
     dock_file.useLevel(dock, icon);
-    c.wCoreConfigure(coreOf(icon), icon.x_pos, icon.y_pos, 0, 0);
-    if (!dock.collapsed) c.wCoreMap(coreOf(icon));
+    cores.wCoreConfigure(coreOf(icon), icon.x_pos, icon.y_pos, 0, 0);
+    if (!dock.collapsed) cores.wCoreMap(coreOf(icon));
     stacking.wRaiseFrame(coreOf(icon));
     dock.icon_count += 1;
 }
@@ -280,7 +281,7 @@ fn restorePrograms(dock: *Dock, state: *const PropList) void {
         default.y_pos = dock.y_pos;
         dock_file.useLevel(dock, default);
         dock.icon_array[0] = default;
-        c.wCoreMove(coreOf(default), dock.x_pos, dock.y_pos);
+        cores.wCoreMove(coreOf(default), dock.x_pos, dock.y_pos);
     } else if (mainIcon(dock) != default) {
         // The clip can be a part of the dock
         if (dock_file.isMainClipIcon(default)) screen.clip_icon = mainIcon(dock);

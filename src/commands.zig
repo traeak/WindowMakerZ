@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const dialogs = @import("dialogs.zig");
+const events = @import("x11/events.zig");
 const input = @import("x11/input.zig");
 const main = @import("main.zig");
 const selection_zig = @import("x11/selection.zig");
@@ -150,10 +151,10 @@ pub fn ExecuteInputCommand(screen: *c.WScreen, line: [*:0]const u8) void {
     const command = ExpandOptions(screen, line) orelse return;
     defer common.free(command);
     _ = input.wGrabPointer(screen.root_win, c.True, 0, c.WCUR_WAIT);
-    c.wWaitForServer();
+    events.wWaitForServer();
     main.ExecuteShellCommand(screen, command);
     input.wUngrabPointer();
-    c.wWaitForServer();
+    events.wWaitForServer();
 }
 
 /// For ExecuteExitCommand().

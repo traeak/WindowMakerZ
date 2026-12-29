@@ -59,6 +59,7 @@ const aboutpanels = @import("aboutpanels.zig");
 const arrange = @import("arrange.zig");
 const commands = @import("commands.zig");
 const input = @import("x11/input.zig");
+const keytree = @import("keytree.zig");
 const modified = @import("defaults.zig").modified;
 const c = common.c;
 const gpa = common.gpa;
@@ -151,8 +152,8 @@ pub fn wRootMenuInsertIntoTree() void {
     while (next) |node| : (next = node.next) {
         const shortcut: *const Shortcut = .from(node);
         const count: c_int = @intCast(shortcut.codes.items.len);
-        const leaf = c.wKeyTreeInsert(&c.wKeyTreeRoot, shortcut.modifiers.items.ptr, shortcut.codes.items.ptr, count) orelse continue;
-        const action: *c.WKeyAction = c.wKeyNodeAddAction(leaf, c.WKN_MENU);
+        const leaf = keytree.wKeyTreeInsert(&c.wKeyTreeRoot, shortcut.modifiers.items.ptr, shortcut.codes.items.ptr, count) orelse continue;
+        const action: *c.WKeyAction = keytree.wKeyNodeAddAction(leaf, c.WKN_MENU);
         action.u.menu.menu = shortcut.menu;
         action.u.menu.entry = shortcut.entry;
     }

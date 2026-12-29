@@ -9,6 +9,8 @@ const hasAttribute = common.hasAttribute;
 const leaders = @import("leaders.zig");
 const appmenu = @import("appmenu.zig");
 const arrange = @import("arrange.zig");
+const cores = @import("x11/window.zig");
+const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const input = @import("x11/input.zig");
 const inspector = @import("inspector.zig");
@@ -31,10 +33,10 @@ export fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) v
 
     // Of a leader we still want to know when it is destroyed
     if (destroyed == 0) x11_client.wClientLetGo(window, @intFromBool(c.wApplicationOf(window.client_win) != null));
-    c.wCoreUnmap(frame.core);
+    cores.wCoreUnmap(frame.core);
     x11_client.wClientUnmap(window);
     focus.wSelectWindow(window, c.False);
-    c.wSendRequests();
+    events.wSendRequests();
     if (restore != 0) x11_client.wClientRestore(window);
 
     const half_focused = ownerWithHalfFocus(window);
@@ -60,7 +62,7 @@ export fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) v
 
     windowhints.wNETCleanupFrameExtents(window);
     c.wWindowDestroy(window);
-    c.wSendRequests();
+    events.wSendRequests();
 }
 
 /// It has to lose that too.

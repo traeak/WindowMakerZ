@@ -10,6 +10,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const colors_zig = @import("x11/colors.zig");
+const textures = @import("texture.zig");
 const tr = common.tr;
 const c = common.c;
 const gpa = common.gpa;
@@ -50,7 +51,7 @@ pub fn make(screen: *c.WScreen, list: *Plist) ?*c.WTexture {
     return switch (kind) {
         .solid => {
             if (count(list) != 2) return null;
-            return @ptrCast(@alignCast(c.wTextureMakeSolid(screen, colorAt(list, 1) orelse return null)));
+            return @ptrCast(@alignCast(textures.wTextureMakeSolid(screen, colorAt(list, 1) orelse return null)));
         },
         .hgradient => gradient(screen, list, c.WTEX_HGRADIENT),
         .vgradient => gradient(screen, list, c.WTEX_VGRADIENT),
@@ -96,7 +97,7 @@ fn gradient(screen: *c.WScreen, list: *Plist, style: c_int) ?*c.WTexture {
         return null;
     }
     const colors = pairAt(list, 1) orelse return null;
-    return @ptrCast(@alignCast(c.wTextureMakeGradient(screen, style, &colors[0], &colors[1])));
+    return @ptrCast(@alignCast(textures.wTextureMakeGradient(screen, style, &colors[0], &colors[1])));
 }
 
 fn interwoven(screen: *c.WScreen, list: *Plist) ?*c.WTexture {
@@ -108,7 +109,7 @@ fn interwoven(screen: *c.WScreen, list: *Plist) ?*c.WTexture {
     const first_thickness = c.atoi(list.textAt(3) orelse return null);
     const second = pairAt(list, 4) orelse return null;
     const second_thickness = c.atoi(list.textAt(6) orelse return null);
-    return @ptrCast(@alignCast(c.wTextureMakeIGradient(screen, first_thickness, &first, second_thickness, &second)));
+    return @ptrCast(@alignCast(textures.wTextureMakeIGradient(screen, first_thickness, &first, second_thickness, &second)));
 }
 
 fn manyColors(screen: *c.WScreen, list: *Plist, style: c_int) ?*c.WTexture {
@@ -129,13 +130,13 @@ fn manyColors(screen: *c.WScreen, list: *Plist, style: c_int) ?*c.WTexture {
         own.* = value;
         color.* = own;
     }
-    return @ptrCast(@alignCast(c.wTextureMakeMGradient(screen, style, colors.ptr)));
+    return @ptrCast(@alignCast(textures.wTextureMakeMGradient(screen, style, colors.ptr)));
 }
 
 fn picture(screen: *c.WScreen, list: *Plist, style: c_int) ?*c.WTexture {
     if (count(list) != 3) return null;
     const color = colorAt(list, 2) orelse return null;
-    return @ptrCast(@alignCast(c.wTextureMakePixmap(screen, style, list.textAt(1) orelse return null, color)));
+    return @ptrCast(@alignCast(textures.wTextureMakePixmap(screen, style, list.textAt(1) orelse return null, color)));
 }
 
 fn textured(screen: *c.WScreen, list: *Plist, style: c_int) ?*c.WTexture {
@@ -146,7 +147,7 @@ fn textured(screen: *c.WScreen, list: *Plist, style: c_int) ?*c.WTexture {
     const colors = pairAt(list, 3) orelse return null;
     const opacity = opacityAt(list, 2);
     const file = list.textAt(1) orelse return null;
-    return @ptrCast(@alignCast(c.wTextureMakeTGradient(screen, style, &colors[0], &colors[1], file, opacity)));
+    return @ptrCast(@alignCast(textures.wTextureMakeTGradient(screen, style, &colors[0], &colors[1], file, opacity)));
 }
 
 fn opacityAt(list: *Plist, index: usize) c_int {

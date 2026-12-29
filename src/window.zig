@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const events = @import("x11/events.zig");
 const input = @import("x11/input.zig");
 const notifications = @import("notifications.zig");
 const objects = @import("x11/objects.zig");
@@ -153,7 +154,7 @@ pub export fn wWindowResetMouseGrabs(window: *const Window) void {
     if (!window.flags.focused and !hasAttribute(window, "no_focusable") and !window.flags.is_gnustep) {
         grab(client, c.AnyButton, c.AnyModifier);
     }
-    c.wSendRequests();
+    events.wSendRequests();
 }
 
 fn grab(window: c.Window, button: c_uint, modifiers: c_uint) void {

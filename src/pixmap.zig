@@ -9,12 +9,12 @@ const gpa = common.gpa;
 
 const Pixmap = c.WPixmap;
 
-export fn wPixmapCreateFromXPMData(screen: *c.WScreen, data: [*c][*c]u8) ?*Pixmap {
+pub fn wPixmapCreateFromXPMData(screen: *c.WScreen, data: [*c][*c]u8) ?*Pixmap {
     return create(c.RGetImageFromXPMData(screen.rcontext, data) orelse return null);
 }
 
 /// The bits become the alpha channel of a black picture.
-export fn wPixmapCreateFromXBMData(data: [*]const u8, width: c_int, height: c_int) ?*Pixmap {
+pub fn wPixmapCreateFromXBMData(data: [*]const u8, width: c_int, height: c_int) ?*Pixmap {
     const image: *c.RImage = c.RCreateImage(cast(c_uint, width), cast(c_uint, height), c.True) orelse return null;
     const w = cast(usize, width);
     const stride = (w + 7) / 8;
@@ -27,7 +27,7 @@ export fn wPixmapCreateFromXBMData(data: [*]const u8, width: c_int, height: c_in
 }
 
 /// A picture of what a client provides.
-export fn wPixmapCreateFromClient(screen: *c.WScreen, image: c.Pixmap, mask: c.Pixmap) ?*Pixmap {
+pub fn wPixmapCreateFromClient(screen: *c.WScreen, image: c.Pixmap, mask: c.Pixmap) ?*Pixmap {
     if (image == c.None) return null;
     // A bitmap only says where there is something
     const shape = if (mask == c.None and present.wIsBitmap(image) != 0) image else mask;
@@ -44,7 +44,7 @@ fn create(picture: *c.RImage) *Pixmap {
 }
 
 /// A shared picture stays.
-export fn wPixmapDestroy(pixmap: *Pixmap) void {
+pub fn wPixmapDestroy(pixmap: *Pixmap) void {
     if (!pixmap.shared) c.RReleaseImage(pixmap.picture);
     gpa.destroy(pixmap);
 }

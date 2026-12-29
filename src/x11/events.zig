@@ -12,23 +12,23 @@ const handlers = @import("base").handlers;
 
 /// What we have asked for goes to the server now, and not only when we wait for
 /// something.
-export fn wSendRequests() void {
+pub fn wSendRequests() void {
     _ = c.XFlush(c.dpy);
 }
 
 /// Returns when the server has done everything that we have asked for. All the events
 /// that come from it have arrived then.
-export fn wWaitForServer() void {
+pub fn wWaitForServer() void {
     _ = c.XSync(c.dpy, c.False);
 }
 
 /// How many there are. Does not wait.
-pub export fn wPendingEvents() c_int {
+pub fn wPendingEvents() c_int {
     return c.XPending(c.dpy);
 }
 
 /// The oldest one, or the next to come.
-pub export fn wNextEvent(event: *c.WEvent) void {
+pub fn wNextEvent(event: *c.WEvent) void {
     handlers.checkTimers();
     while (c.XPending(c.dpy) == 0) {
         while (!arrives(null, false) and handlers.checkIdle()) handlers.checkTimers();
@@ -40,7 +40,7 @@ pub export fn wNextEvent(event: *c.WEvent) void {
 }
 
 /// The oldest one that the mask selects, or the next to come.
-export fn wWaitForEvent(mask: c_long, event: *c.WEvent) void {
+pub fn wWaitForEvent(mask: c_long, event: *c.WEvent) void {
     handlers.checkTimers();
     while (wTakeEventOf(mask, c.None, event) == 0) {
         while (!arrives(mask, false) and handlers.checkIdle()) handlers.checkTimers();
@@ -76,7 +76,7 @@ pub fn waitForInput(wait: bool) bool {
 
 /// The oldest one of this type for this window, or for any if it is None. Does
 /// not wait. The event stays as it is if there is none.
-pub export fn wTakeEvent(kind: c_int, window: c.Window, event: *c.WEvent) c.Bool {
+pub fn wTakeEvent(kind: c_int, window: c.Window, event: *c.WEvent) c.Bool {
     var found: c.XEvent = undefined;
     if (!take(kind, window, &found)) return c.False;
     event.x11 = found;
@@ -85,7 +85,7 @@ pub export fn wTakeEvent(kind: c_int, window: c.Window, event: *c.WEvent) c.Bool
 }
 
 /// The same with a mask.
-pub export fn wTakeEventOf(mask: c_long, window: c.Window, event: *c.WEvent) c.Bool {
+pub fn wTakeEventOf(mask: c_long, window: c.Window, event: *c.WEvent) c.Bool {
     var found: c.XEvent = undefined;
     const taken = if (window == c.None) c.XCheckMaskEvent(c.dpy, mask, &found) else c.XCheckWindowEvent(c.dpy, window, mask, &found);
     if (taken == 0) return c.False;
@@ -160,7 +160,7 @@ fn place(event: *c.WEvent, x11: anytype) void {
 
 /// The same as wTakeEvent, but waits for so many milliseconds. Nothing else
 /// happens meanwhile.
-export fn wTakeEventWithin(milliseconds: c_int, kind: c_int, window: c.Window, event: *c.WEvent) c.Bool {
+pub fn wTakeEventWithin(milliseconds: c_int, kind: c_int, window: c.Window, event: *c.WEvent) c.Bool {
     const end = now() + milliseconds;
     while (wTakeEvent(kind, window, event) == 0) {
         const left = end - now();
@@ -178,7 +178,7 @@ fn now() i64 {
 }
 
 /// It is the next one then. The count of an expose event may be another one.
-export fn wPutBackEvent(event: *const c.WEvent) void {
+pub fn wPutBackEvent(event: *const c.WEvent) void {
     var x11 = event.x11;
     if (x11.type == c.Expose) x11.xexpose.count = event.count;
     putBack(&x11);
@@ -190,7 +190,7 @@ pub fn putBack(event: *c.XEvent) void {
 
 /// Lets everybody know whom it is for. May be called while another one is handled,
 /// and may change it.
-pub export fn wHandleEvent(event: *c.WEvent) void {
+pub fn wHandleEvent(event: *c.WEvent) void {
     if (event.type == c.MappingNotify) {
         _ = c.XRefreshKeyboardMapping(&event.x11.xmapping);
         return;
@@ -201,7 +201,7 @@ pub export fn wHandleEvent(event: *c.WEvent) void {
 }
 
 /// Those that have arrived until now, but not what comes meanwhile.
-export fn wHandlePendingEvents() void {
+pub fn wHandlePendingEvents() void {
     _ = c.XSync(c.dpy, c.False);
     var count = wPendingEvents();
     while (count > 0 and wPendingEvents() != 0) : (count -= 1) {
@@ -239,7 +239,7 @@ pub fn announce(root: c.Window, kind: c.Atom, data: [5]c_long) void {
 }
 
 /// For a message that has come to a window of ours, but is for this one.
-export fn wPassMessageOn(event: *const c.WEvent, window: c.Window) void {
+pub fn wPassMessageOn(event: *const c.WEvent, window: c.Window) void {
     var x11 = event.x11;
     x11.xclient.window = window;
     _ = c.XSendEvent(c.dpy, window, c.False, c.NoEventMask, &x11);

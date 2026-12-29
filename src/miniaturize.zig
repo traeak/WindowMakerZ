@@ -13,6 +13,8 @@ const input = @import("x11/input.zig");
 const shade = @import("shade.zig");
 const x11_client = @import("x11/client.zig");
 const arrange = @import("arrange.zig");
+const cores = @import("x11/window.zig");
+const events = @import("x11/events.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
@@ -58,8 +60,8 @@ fn hasMiniwindow(window: *const Window) bool {
 /// So that nothing is empty during an animation.
 pub fn repaint() void {
     var event: c.WEvent = undefined;
-    while (c.wTakeEvent(c.Expose, c.None, &event) != 0) c.wHandleEvent(&event);
-    c.wWaitForServer();
+    while (events.wTakeEvent(c.Expose, c.None, &event) != 0) events.wHandleEvent(&event);
+    events.wWaitForServer();
 }
 
 // Dialogs go with their window
@@ -77,7 +79,7 @@ fn hideDialogsOf(owner: *Window, first: *const Window) void {
         if (!window.flags.mapped and !screen.flags.startup and !window.flags.shaded) continue;
         hideDialogsOf(window, first);
         window.flags.miniaturized = true;
-        if (window.flags.shaded) c.wCoreUnmap(window.frame.*.core) else c.wWindowUnmap(window);
+        if (window.flags.shaded) cores.wCoreUnmap(window.frame.*.core) else c.wWindowUnmap(window);
         client.wClientSetState(window, c.IconicState, c.None);
         changed(window);
     }
@@ -90,7 +92,7 @@ fn showDialogsOf(owner: *Window) void {
         if (!window.flags.miniaturized or window.icon != null) continue;
         showDialogsOf(window);
         window.flags.miniaturized = false;
-        if (window.flags.shaded) c.wCoreMap(window.frame.*.core) else c.wWindowMap(window);
+        if (window.flags.shaded) cores.wCoreMap(window.frame.*.core) else c.wWindowMap(window);
         window.flags.semi_focused = false;
         client.wClientSetState(window, c.NormalState, c.None);
         changed(window);
@@ -119,7 +121,7 @@ pub fn wIconifyWindow(window: *Window) void {
     const screen: *c.WScreen = window.screen_ptr;
     var place: Place = undefined;
     // The program may have closed it already
-    if (c.wGetPlace(window.client_win, &place.x, &place.y, &place.width, &place.height) == 0) return;
+    if (x11_client.wGetPlace(window.client_win, &place.x, &place.y, &place.width, &place.height) == 0) return;
     if (window.flags.miniaturized) return;
     if (isDialog(window)) if (@as(?*Window, c.wWindowFor(window.transient_for))) |owner| if (owner.flags.miniaturized) return;
 
@@ -137,7 +139,7 @@ pub fn wIconifyWindow(window: *Window) void {
         input.wUngrabPointer();
         c.wWindowUnmap(window);
         // So that the server knows what has to be painted before the animation
-        c.wWaitForServer();
+        events.wWaitForServer();
         client.wClientSetState(window, c.IconicState, if (hasMiniwindow(window)) window.icon.*.icon_win else c.None);
         repaint();
         if (target(window)) |to| zoom.animate(screen, rectOf(window), to);
@@ -147,7 +149,7 @@ pub fn wIconifyWindow(window: *Window) void {
     if (hasMiniwindow(window)) {
         const core = window.icon.*.core;
         if (screen.current_workspace == window.frame.*.workspace or common.isOmnipresent(window) or
-            c.wPreferences.sticky_icons != 0) c.wCoreMap(core);
+            c.wPreferences.sticky_icons != 0) cores.wCoreMap(core);
         stacking.AddToStackList(core);
         stacking.wLowerFrame(core);
     }
@@ -155,7 +157,7 @@ pub fn wIconifyWindow(window: *Window) void {
         giveFocusAway(window);
         // Those that came during the animation
         if (@hasDecl(c, "USE_ANIMATIONS") and !screen.flags.startup) {
-            c.wHandlePendingEvents();
+            events.wHandlePendingEvents();
             if (c.wWindowIsThere(screen, window) == 0) return;
         }
     }
@@ -179,7 +181,7 @@ fn createIcon(window: *Window, place: Place) void {
     // Always, as the setting for it can change while there is an icon
     if (window.client_win == c.None or !window.flags.mapped) return;
 
-    c.wCoreRaise(window.frame.*.core);
+    cores.wCoreRaise(window.frame.*.core);
     var x: c_int = undefined;
     var y: c_int = undefined;
     x11_client.wClientOrigin(window, &x, &y);
@@ -240,7 +242,7 @@ pub fn wDeiconifyWindow(window: *Window) void {
     if (!stays_there and !window.flags.shaded) window.flags.mapped = true;
     if ((!stays_there or c.wPreferences.sticky_icons != 0) and hasMiniwindow(window) and window.icon != null) {
         if (window.icon.*.selected) c.wIconSelect(window.icon);
-        c.wCoreUnmap(window.icon.*.core);
+        cores.wCoreUnmap(window.icon.*.core);
     }
     // Its monitor may be gone
     c.wWindowSnapToHead(window);
@@ -251,7 +253,7 @@ pub fn wDeiconifyWindow(window: *Window) void {
         input.wGrabServer();
         const core = window.frame.*.core;
         if (!window.flags.shaded) x11_client.wClientMap(window);
-        c.wCoreMap(core);
+        cores.wCoreMap(core);
         stacking.wRaiseFrame(core);
         if (!window.flags.shaded) client.wClientSetState(window, c.NormalState, c.None);
         showDialogsOf(window);
@@ -267,7 +269,7 @@ pub fn wDeiconifyWindow(window: *Window) void {
         focus.wSetFocusTo(screen, window);
         // Those that came during the animation
         if (@hasDecl(c, "USE_ANIMATIONS") and !screen.flags.startup) {
-            c.wHandlePendingEvents();
+            events.wHandlePendingEvents();
             if (c.wWindowIsThere(screen, window) == 0) return;
         }
     }

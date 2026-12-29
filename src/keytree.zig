@@ -19,7 +19,7 @@ pub fn find(first: ?*c.WKeyNode, modifier: c_uint, key: c.KeyCode) ?*c.WKeyNode 
 }
 
 /// Adds what is missing of the sequence. Returns the last key, or NULL if there is none.
-export fn wKeyTreeInsert(root: *?*c.WKeyNode, modifiers: [*]const c_uint, keys: [*]const c.KeyCode, count: c_int) ?*c.WKeyNode {
+pub fn wKeyTreeInsert(root: *?*c.WKeyNode, modifiers: [*]const c_uint, keys: [*]const c.KeyCode, count: c_int) ?*c.WKeyNode {
     if (count <= 0) return null;
     const length: usize = @intCast(count);
     var parent: ?*c.WKeyNode = null;
@@ -41,7 +41,7 @@ export fn wKeyTreeInsert(root: *?*c.WKeyNode, modifiers: [*]const c_uint, keys: 
 }
 
 /// Frees the key, those next to it that come later, and all below them.
-export fn wKeyTreeDestroy(first: ?*c.WKeyNode) void {
+pub fn wKeyTreeDestroy(first: ?*c.WKeyNode) void {
     var next_node = first;
     while (next_node) |node| {
         next_node = node.next_sibling;
@@ -56,7 +56,7 @@ export fn wKeyTreeDestroy(first: ?*c.WKeyNode) void {
 }
 
 /// One more thing that the key does, after the others. The caller has to fill it in.
-export fn wKeyNodeAddAction(node: *c.WKeyNode, kind: c.WKeyActionType) *c.WKeyAction {
+pub fn wKeyNodeAddAction(node: *c.WKeyNode, kind: c.WKeyActionType) *c.WKeyAction {
     const action = gpa.create(c.WKeyAction) catch common.oom();
     action.* = std.mem.zeroInit(c.WKeyAction, .{ .type = kind });
     if (@as(?*c.WKeyAction, node.actions)) |first| {

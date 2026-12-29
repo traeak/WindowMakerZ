@@ -113,7 +113,7 @@ fn askOwner(screen: *const c.WScreen) ?[*:0]u8 {
 
     // The owner may never answer
     var event: c.WEvent = undefined;
-    if (c.wTakeEventWithin(1000, c.SelectionNotify, window, &event) == 0) {
+    if (events.wTakeEventWithin(1000, c.SelectionNotify, window, &event) == 0) {
         common.warning(@src(), "selection retrieval timed out", .{});
         return null;
     }

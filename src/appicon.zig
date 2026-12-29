@@ -20,6 +20,8 @@ const x11_client = @import("x11/client.zig");
 const clicks = @import("clicks.zig");
 const hide = @import("hide.zig");
 const arrange = @import("arrange.zig");
+const cores = @import("x11/window.zig");
+const events = @import("x11/events.zig");
 const xinerama = @import("xinerama.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
@@ -138,7 +140,7 @@ export fn wAppIconFor(window: c.Window) ?*AppIcon {
 }
 
 export fn wAppIconMove(icon: *AppIcon, x: c_int, y: c_int) void {
-    c.wCoreMove(icon.icon.*.core, x, y);
+    cores.wCoreMove(icon.icon.*.core, x, y);
     icon.x_pos = x;
     icon.y_pos = y;
 }
@@ -224,7 +226,7 @@ export fn paint_app_icon(maybe: ?*Application) void {
     }
     if (is_new and !hasAttribute(leader, "no_appicon")) addToList(screen, icon);
 
-    if (attracting == null or !icon.attracted or !attracting.?.collapsed) c.wCoreMap(icon.icon.*.core);
+    if (attracting == null or !icon.attracted or !attracting.?.collapsed) cores.wCoreMap(icon.icon.*.core);
     if (c.wPreferences.auto_arrange_icons != 0 and !icon.attracted) arrange.wArrangeIcons(screen, c.True);
 }
 
@@ -239,7 +241,7 @@ export fn unpaint_app_icon(maybe: ?*Application) void {
     if (icon.docked) return;
     const screen: *Screen = application.main_window_desc.*.screen_ptr;
     const clip = currentClip(screen);
-    if (clip == null or !icon.attracted or !clip.?.collapsed) c.wCoreUnmap(icon.icon.*.core);
+    if (clip == null or !icon.attracted or !clip.?.collapsed) cores.wCoreUnmap(icon.icon.*.core);
 
     // Or there would be a hole when the icons are arranged
     removeFromList(screen, icon);
@@ -515,10 +517,10 @@ export fn wHandleAppIconMove(icon: *AppIcon, press: *c.WEvent) c.Bool {
     while (true) {
         var event: c.WEvent = undefined;
         // If the pointer is fast, it enters other windows. That means nothing
-        c.wWaitForEvent(c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask |
+        events.wWaitForEvent(c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask |
             c.ButtonMotionMask | c.ExposureMask | c.EnterWindowMask, &event);
         switch (event.type) {
-            c.Expose => c.wHandleEvent(&event),
+            c.Expose => events.wHandleEvent(&event),
             c.MotionNotify => {
                 moved = true;
                 if (!dragged) {
@@ -611,10 +613,10 @@ const Move = struct {
     fn showShadow(move: *Move) void {
         const shadow = move.screen.dock_shadow;
         const size: c_uint = @bitCast(c.wPreferences.icon_size);
-        c.wCorePlaceUnder(shadow, move.icon.icon.*.core);
-        c.wCoreMoveResize(shadow, move.icon.x_pos, move.icon.y_pos, size, size);
+        cores.wCorePlaceUnder(shadow, move.icon.icon.*.core);
+        cores.wCoreMoveResize(shadow, move.icon.x_pos, move.icon.y_pos, size, size);
         if (move.superfluous) superfluous.wShowGhostIcon(move.icon.icon, shadow.*.window);
-        if (move.home != null) c.wCoreMap(shadow);
+        if (move.home != null) cores.wCoreMap(shadow);
     }
 
     /// With the modifier it can leave its dock.
@@ -635,9 +637,9 @@ const Move = struct {
             if (move.dock != next) move.enter(dock);
             move.shadow_x = dock.x_pos +% move.column *% c.wPreferences.icon_size;
             move.shadow_y = dock.y_pos +% move.row *% c.wPreferences.icon_size;
-            c.wCoreMove(shadow, move.shadow_x, move.shadow_y);
-            if (!was_shown) c.wCoreMap(shadow);
-        } else if (move.dock != null) c.wCoreUnmap(shadow);
+            cores.wCoreMove(shadow, move.shadow_x, move.shadow_y);
+            if (!was_shown) cores.wCoreMap(shadow);
+        } else if (move.dock != null) cores.wCoreUnmap(shadow);
         move.dock = next;
     }
 
@@ -688,7 +690,7 @@ const Move = struct {
             if (move.home) |home| move.takeOut(home);
             break :none false;
         };
-        if (move.superfluous) c.wCoreSetBackground(move.screen.dock_shadow, .{ .red = 255, .green = 255, .blue = 255, .alpha = 255 });
+        if (move.superfluous) cores.wCoreSetBackground(move.screen.dock_shadow, .{ .red = 255, .green = 255, .blue = 255, .alpha = 255 });
         if (move.shows_all_clips) move.forOtherClips(c.wDockHideIcons);
         if (c.wPreferences.auto_arrange_icons != 0 and !stays_docked) arrange.wArrangeIcons(move.screen, c.True);
     }
@@ -697,7 +699,7 @@ const Move = struct {
     fn drop(move: *Move, dock: *Dock) bool {
         const icon = move.icon;
         slide.slide_window(icon.icon.*.core.*.window, move.x, move.y, move.shadow_x, move.shadow_y);
-        c.wCoreUnmap(move.screen.dock_shadow);
+        cores.wCoreUnmap(move.screen.dock_shadow);
         if (move.home == dock) {
             c.wDockReattachIcon(dock, icon, move.column, move.row);
             return true;

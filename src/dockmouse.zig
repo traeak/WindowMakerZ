@@ -6,13 +6,15 @@ const timers = @import("timers.zig");
 const dock_file = @import("dock.zig");
 const drawers = @import("drawers.zig");
 const launching = @import("docklaunch.zig");
-const menus = @import("dockmenu.zig");
+const dockmenu = @import("dockmenu.zig");
 const objects = @import("x11/objects.zig");
 const slots = @import("dockslots.zig");
 const superfluous_zig = @import("superfluous.zig");
 const aboutpanels = @import("aboutpanels.zig");
 const arrange = @import("arrange.zig");
 const clicks = @import("clicks.zig");
+const cores = @import("x11/window.zig");
+const events = @import("x11/events.zig");
 const hide = @import("hide.zig");
 const input = @import("x11/input.zig");
 const slide = @import("slide.zig");
@@ -86,7 +88,7 @@ fn pressed(descriptor: [*c]c.WObjDescriptor, press: [*c]c.WEvent) callconv(.c) v
         c.Button3 => {
             if (event.send_event != 0 and input.wGrabPointer(coreOf(icon).window, c.True, input.drag_events, c.WCUR_NORMAL) == 0)
                 return common.warning(@src(), "pointer grab failed for dockicon menu", .{});
-            menus.open(dock, icon, event);
+            dockmenu.open(dock, icon, event);
         },
         c.Button4 => if (is_clip) c.wWorkspaceRelativeChange(screen, 1),
         c.Button5 => if (is_clip) c.wWorkspaceRelativeChange(screen, -1),
@@ -98,7 +100,7 @@ fn openWorkspaceMenu(screen: *Screen, event: *c.WEvent) void {
     if (screen.clip_ws_menu == null) screen.clip_ws_menu = c.wWorkspaceMenuMake(screen, c.False);
     const menu: *c.WMenu = screen.clip_ws_menu orelse return;
     c.wWorkspaceMenuUpdate(screen, menu);
-    menus.show(menu, menus.centered(screen, menu, event), event);
+    dockmenu.show(menu, dockmenu.centered(screen, menu, event), event);
 }
 
 /// A double click, or a single one if the user prefers that.
@@ -168,9 +170,9 @@ fn hold(screen: *Screen, press: *const c.WEvent) void {
     button.show(screen, clip);
     while (true) {
         var event: c.WEvent = undefined;
-        c.wWaitForEvent(c.ExposureMask | c.ButtonMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, &event);
+        events.wWaitForEvent(c.ExposureMask | c.ButtonMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, &event);
         switch (event.type) {
-            c.Expose => c.wHandleEvent(&event),
+            c.Expose => events.wHandleEvent(&event),
             c.MotionNotify => {
                 const now: Button = .at(event.x, event.y);
                 if (now == button) continue;
@@ -224,10 +226,10 @@ fn moveDock(dock: *Dock, main: *AppIcon, press: *const c.WEvent) void {
 
     while (true) {
         var event: c.WEvent = undefined;
-        c.wWaitForEvent(c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask | c.ButtonMotionMask |
+        events.wWaitForEvent(c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask | c.ButtonMotionMask |
             c.ExposureMask | c.EnterWindowMask, &event);
         switch (event.type) {
-            c.Expose => c.wHandleEvent(&event),
+            c.Expose => events.wHandleEvent(&event),
             c.MotionNotify => move.to(&event),
             c.ButtonRelease => if (event.button == press.button) break,
             // The pointer can be faster than the dock and enter something else
@@ -236,7 +238,7 @@ fn moveDock(dock: *Dock, main: *AppIcon, press: *const c.WEvent) void {
     }
     input.wUngrabPointer();
     if (dock.type == c.WM_DRAWER) move.dropDrawer();
-    if (superfluous) c.wCoreSetBackground(move.screen.dock_shadow, .{ .red = 255, .green = 255, .blue = 255, .alpha = 255 });
+    if (superfluous) cores.wCoreSetBackground(move.screen.dock_shadow, .{ .red = 255, .green = 255, .blue = 255, .alpha = 255 });
 }
 
 const Move = struct {
@@ -257,10 +259,10 @@ const Move = struct {
     fn showShadow(move: *Move, superfluous: bool) void {
         const shadow = move.screen.dock_shadow;
         const size = cast(c_uint, iconSize());
-        c.wCorePlaceUnder(shadow, coreOf(move.main));
-        c.wCoreMoveResize(shadow, move.x, move.y, size, size);
+        cores.wCorePlaceUnder(shadow, coreOf(move.main));
+        cores.wCoreMoveResize(shadow, move.x, move.y, size, size);
         if (superfluous) superfluous_zig.wShowGhostIcon(move.main.icon, shadow.*.window);
-        c.wCoreMap(shadow);
+        cores.wCoreMap(shadow);
     }
 
     fn to(move: *Move, event: *const c.WEvent) void {
@@ -298,7 +300,7 @@ const Move = struct {
                 if (slots.wDockSnapIcon(real_dock, move.main, move.x, move.y, &column, &row, c.True) != 0) {
                     move.shadow_x = position(real_dock.x_pos, column);
                     move.shadow_y = position(real_dock.y_pos, row);
-                    c.wCoreMove(move.screen.dock_shadow, move.shadow_x, move.shadow_y);
+                    cores.wCoreMove(move.screen.dock_shadow, move.shadow_x, move.shadow_y);
                 }
                 dock_file.move(dock, move.x, move.y);
             },
@@ -345,9 +347,9 @@ const Move = struct {
         const from = position(move.x, -offset);
         const target = position(move.shadow_x, -offset);
         slide.slide_windows(windows.ptr, drawer.icon_count, from, move.y, target, move.shadow_y);
-        c.wCoreUnmap(shadow);
+        cores.wCoreUnmap(shadow);
         dock_file.move(drawer, move.shadow_x, move.shadow_y);
-        c.wCoreResize(shadow, @intCast(iconSize()), @intCast(iconSize()));
+        cores.wCoreResize(shadow, @intCast(iconSize()), @intCast(iconSize()));
     }
 };
 
@@ -392,8 +394,8 @@ fn leftIcon(descriptor: [*c]c.WObjDescriptor, _: [*c]c.WEvent) callconv(.c) void
 pub fn left(dock: *Dock) void {
     var event: c.WEvent = undefined;
     // It is above a window that is gone, so it is still in the clip
-    if (c.wTakeEvent(c.EnterNotify, c.None, &event) == 0) return;
-    c.wPutBackEvent(&event);
+    if (events.wTakeEvent(c.EnterNotify, c.None, &event) == 0) return;
+    events.wPutBackEvent(&event);
     if (@as(?*c.WObjDescriptor, objects.wObjectOf(event.window))) |descriptor| {
         if (descriptor.parent_type == c.WCLASS_DOCK_ICON and iconOf(descriptor).dock == @as([*c]Dock, dock)) return;
     }

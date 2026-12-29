@@ -11,6 +11,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const cores = @import("x11/window.zig");
 const properties = @import("x11/properties.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
@@ -169,15 +170,15 @@ pub fn wAppMenuMap(shown: ?*c.WMenu, beside: ?*c.WWindow) void {
         const edge = if (window.frame_x > min) window.frame_x else min;
         c.wMenuMove(menu, edge - menu.frame.*.core.*.width, window.frame_y, c.True);
     };
-    forAllOpen(menu, c.wCoreMap);
+    forAllOpen(menu, cores.wCoreMap);
 }
 
 /// It stays as it is, with the submenus that are open, for the next wAppMenuMap().
 pub fn wAppMenuUnmap(menu: ?*c.WMenu) void {
-    if (menu) |shown| forAllOpen(shown, c.wCoreUnmap);
+    if (menu) |shown| forAllOpen(shown, cores.wCoreUnmap);
 }
 
-fn forAllOpen(menu: *c.WMenu, do: *const fn ([*c]c.WCoreWindow) callconv(.c) void) void {
+fn forAllOpen(menu: *c.WMenu, do: *const fn (*const c.WCoreWindow) void) void {
     if (menu.flags.mapped) do(menu.frame.*.core);
     if (menu.brother.*.flags.mapped) do(menu.brother.*.frame.*.core);
     for (0..@intCast(menu.cascade_no)) |i| {

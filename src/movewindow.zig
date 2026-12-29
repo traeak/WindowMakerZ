@@ -2,10 +2,12 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const cores = @import("x11/window.zig");
 const directions_zig = @import("directions.zig");
 const c = common.c;
 const gpa = common.gpa;
 const drag = @import("dragdisplay.zig");
+const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const freespace = @import("freespace.zig");
 const geometryview = @import("geometryview.zig");
@@ -27,14 +29,14 @@ pub fn wMouseMoveWindow(window: *c.WWindow, press: *const c.WEvent) c.Bool {
     if (!common.isMovable(window)) return c.False;
     const screen: *c.WScreen = window.screen_ptr;
     const monitor = drag.monitorOf(window);
-    if (needsSaveUnder()) c.wCoreSaveUnder(window.frame.*.core, c.True);
+    if (needsSaveUnder()) cores.wCoreSaveUnder(window.frame.*.core, c.True);
     if (!window.flags.selected) selectwindows.unselectAll(screen);
 
     var move: Move = .init(window, press);
     defer move.others.deinit(gpa);
     if (move.run() == .gone) return c.True;
 
-    if (needsSaveUnder()) c.wCoreSaveUnder(window.frame.*.core, c.False);
+    if (needsSaveUnder()) cores.wCoreSaveUnder(window.frame.*.core, c.False);
     if (!move.started) return c.False;
     drag.arrangeIfMoved(window, monitor);
     maximize.update_saved_geometry(window);
@@ -94,10 +96,10 @@ const Move = struct {
                 // That causes no event, so the last one has to do
                 _ = input.wQueryPointer(move.screen, null, &event.x_root, &event.y_root, null);
             } else {
-                c.wWaitForEvent(c.KeyPressMask | c.ButtonMotionMask | c.PointerMotionHintMask |
+                events.wWaitForEvent(c.KeyPressMask | c.ButtonMotionMask | c.PointerMotionHintMask |
                     c.ButtonReleaseMask | c.ButtonPressMask | c.ExposureMask, &event);
                 if (event.type == c.MotionNotify) {
-                    while (c.wTakeEventOf(c.ButtonMotionMask, c.None, &event) != 0) {}
+                    while (events.wTakeEventOf(c.ButtonMotionMask, c.None, &event) != 0) {}
                     if (drag.isTooSoon(&event)) continue;
                 }
             }
@@ -126,12 +128,12 @@ const Move = struct {
                 else => if (move.started and !move.is_opaque) {
                     move.toggle();
                     input.wUngrabServer();
-                    c.wHandleEvent(&event);
-                    c.wWaitForServer();
+                    events.wHandleEvent(&event);
+                    events.wWaitForServer();
                     input.wGrabServer();
                     move.toggle();
                 } else {
-                    c.wHandleEvent(&event);
+                    events.wHandleEvent(&event);
                 },
             }
         }
@@ -219,7 +221,7 @@ const Move = struct {
         }
         move.toggle();
         if (move.hasNoDisplay()) {
-            c.wWaitForServer();
+            events.wWaitForServer();
             input.wGrabServer();
         }
         return true;
@@ -292,7 +294,7 @@ const Move = struct {
             move.snap = .none;
         } else if (!move.is_opaque) {
             move.toggle();
-            c.wWaitForServer();
+            events.wWaitForServer();
             drag.moveWindows(window, move.rect.x - window.frame_x, move.rect.y - window.frame_y);
         }
         if (!@hasDecl(c, "CONFIGURE_WINDOW_WHILE_MOVING")) c.wWindowSynthConfigureNotify(window);
@@ -360,9 +362,9 @@ const Move = struct {
 
         const distance = screen.scr_width - 20;
         input.wWarpPointerBy(if (to == .left) distance else -distance, 0);
-        c.wWaitForServer();
+        events.wWaitForServer();
         var event: c.WEvent = undefined;
-        while (c.wTakeEventOf(c.ButtonMotionMask, c.None, &event) != 0) {}
+        while (events.wTakeEventOf(c.ButtonMotionMask, c.None, &event) != 0) {}
         if (!move.is_opaque) {
             _ = input.wGrabPointer(screen.root_win, c.True, c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, c.WCUR_MOVE);
         }
@@ -418,8 +420,8 @@ fn edgesOf(window: *const c.WWindow) Other {
 
 fn discardUntil(time: c.Time, kind: c_int) void {
     var event: c.WEvent = undefined;
-    while (c.wTakeEvent(kind, c.None, &event) != 0) {
-        if (event.time > time) return c.wPutBackEvent(&event);
+    while (events.wTakeEvent(kind, c.None, &event) != 0) {
+        if (event.time > time) return events.wPutBackEvent(&event);
     }
 }
 

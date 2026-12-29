@@ -6,6 +6,7 @@ const common = @import("common.zig");
 const timers = @import("timers.zig");
 const colormap = @import("x11/colormap.zig");
 const balloon = @import("balloon.zig");
+const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const main = @import("main.zig");
 const objects = @import("x11/objects.zig");
@@ -58,7 +59,7 @@ fn raise(screen: *c.WScreen) void {
     if (window.flags.destroyed or !window.flags.focused) return;
     stacking.wRaiseFrame(window.frame.*.core);
     // Another window may be under the pointer now
-    c.wWaitForServer();
+    events.wWaitForServer();
 }
 
 pub fn moved(event: *const c.WEvent) void {

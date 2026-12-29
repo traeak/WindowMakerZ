@@ -2,6 +2,7 @@
 
 const common = @import("common.zig");
 const notifications = @import("notifications.zig");
+const pixmaps = @import("pixmap.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 const has_language = @import("framepaint.zig").has_language;
@@ -151,12 +152,12 @@ fn ownImage(
     if (attributes.flags & @as(c_uint, @intCast(image_flag)) == 0) return null;
     const mask = if (attributes.flags & @as(c_uint, @intCast(mask_flag)) != 0) wanted_mask else c.None;
     if (old) |known| if (image != c.None and known.client_image == image and known.client_mask == mask) return known;
-    return c.wPixmapCreateFromClient(screen, image, mask);
+    return pixmaps.wPixmapCreateFromClient(screen, image, mask);
 }
 
 fn setImage(button: *[*c]c.WPixmap, image: ?*c.WPixmap) void {
     if (button.* == image) return;
-    if (button.* != null and !button.*.*.shared) c.wPixmapDestroy(button.*);
+    if (button.* != null and !button.*.*.shared) pixmaps.wPixmapDestroy(button.*);
     button.* = image;
 }
 

@@ -7,6 +7,7 @@ const Levels = @import("levels.zig").Levels;
 const ewmh = @import("ewmh.zig");
 const managed = @import("screen.zig");
 const colormap = @import("x11/colormap.zig");
+const events = @import("x11/events.zig");
 const input = @import("x11/input.zig");
 const inspector = @import("inspector.zig");
 const loop = @import("loop.zig");
@@ -51,7 +52,7 @@ pub fn RestoreDesktop(screen: *c.WScreen) void {
     colormap.wColormapInstallForWindow(screen, null);
     properties.PropCleanUp(screen.root_win);
     ewmh.cleanUp(screen);
-    c.wWaitForServer();
+    events.wWaitForServer();
 }
 
 /// In an order that keeps the stacking: the highest level first, and each from the bottom.
@@ -86,5 +87,5 @@ fn closeWindows(screen: *c.WScreen) void {
         else
             x11_client.wClientKill(window);
     }
-    c.wWaitForServer();
+    events.wWaitForServer();
 }

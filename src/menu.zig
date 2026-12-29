@@ -7,11 +7,14 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const cores = @import("x11/window.zig");
 const dialogs = @import("dialogs.zig");
+const events = @import("x11/events.zig");
 const input = @import("x11/input.zig");
 const keyboard_zig = @import("x11/keyboard.zig");
 const notifications = @import("notifications.zig");
 const objects = @import("x11/objects.zig");
+const pixmaps = @import("pixmap.zig");
 const timers = @import("timers.zig");
 const c = common.c;
 const cast = common.cast;
@@ -171,10 +174,10 @@ fn createOne(screen: *c.WScreen, title: ?[*:0]const u8, is_main: bool) *c.WMenu 
     frame.on_click_right = closeClicked;
     frame.child = menu;
 
-    menu.menu = c.wCoreCreate(frame.core, 0, frame.top_width, frame.core.*.width, 10);
+    menu.menu = cores.wCoreCreate(frame.core, 0, frame.top_width, frame.core.*.width, 10);
     receiveClicks(menu.menu, menu);
-    c.wCoreMap(menu.menu);
-    c.wSendRequests();
+    cores.wCoreMap(menu.menu);
+    events.wSendRequests();
     return menu;
 }
 
@@ -311,7 +314,7 @@ export fn wMenuRemoveItem(either: *c.WMenu, index: c_int) void {
 fn freeEntry(entry: *c.WMenuEntry) void {
     common.free(entry.text);
     common.free(entry.rtext);
-    if (entry.icon) |icon| c.wPixmapDestroy(icon);
+    if (entry.icon) |icon| pixmaps.wPixmapDestroy(icon);
     if (@hasField(c.WMenuEntry, "instances")) if (@field(entry, "instances")) |instances| plist.of(instances).?.release();
     if (entry.clientdata) |data| if (entry.free_cdata) |release_data| release_data(data);
     gpa.destroy(entry);
@@ -382,7 +385,7 @@ fn free(menu: *c.WMenu, recurse: bool) void {
     }
     c.wMenuReleaseSurface(menu);
     common.free(menu.cascades);
-    c.wCoreDestroy(menu.menu);
+    cores.wCoreDestroy(menu.menu);
     c.wFrameWindowDestroy(menu.frame);
     if (!menu.flags.brother) free(menu.brother, false);
     gpa.destroy(menu);
@@ -404,7 +407,7 @@ export fn wMenuMapAt(menu: *c.WMenu, x: c_int, y: c_int, keyboard: c_int) void {
             left = @min(@max(left, area.left), area.right - widthOf(menu));
             top = @min(@max(top, area.top), area.bottom - heightOf(menu));
         }
-        c.wCoreMove(menu.frame.*.core, left, top);
+        cores.wCoreMove(menu.frame.*.core, left, top);
         menu.frame_x = left;
         menu.frame_y = top;
         show(menu);
@@ -418,7 +421,7 @@ export fn wMenuMap(menu: *c.WMenu) void {
     if (menu.flags.app_menu and menu.parent == null) {
         menu.frame_x = screenOf(menu).app_menu_x;
         menu.frame_y = screenOf(menu).app_menu_y;
-        c.wCoreMove(menu.frame.*.core, menu.frame_x, menu.frame_y);
+        cores.wCoreMove(menu.frame.*.core, menu.frame_x, menu.frame_y);
     }
     show(menu);
 }
@@ -426,13 +429,13 @@ export fn wMenuMap(menu: *c.WMenu) void {
 fn show(menu: *c.WMenu) void {
     menu.flags.mapped = true;
     c.wMenuPaint(menu);
-    c.wCoreMap(menu.frame.*.core);
+    cores.wCoreMap(menu.frame.*.core);
     stacking.wRaiseFrame(menu.frame.*.core);
 }
 
 /// Closes its submenus too, but not those that were torn off.
 export fn wMenuUnmap(menu: *c.WMenu) void {
-    c.wCoreUnmap(menu.frame.*.core);
+    cores.wCoreUnmap(menu.frame.*.core);
     if (menu.flags.titled and menu.flags.buttoned) c.wFrameWindowHideButton(menu.frame, c.WFF_RIGHT_BUTTON);
     menu.flags.buttoned = false;
     menu.flags.mapped = false;
@@ -450,7 +453,7 @@ export fn wMenuUnmap(menu: *c.WMenu) void {
 export fn wMenuMove(menu: *c.WMenu, x: c_int, y: c_int, submenus: c_int) void {
     menu.frame_x = x;
     menu.frame_y = y;
-    c.wCoreMove(menu.frame.*.core, x, y);
+    cores.wCoreMove(menu.frame.*.core, x, y);
     if (submenus == 0) return;
     const submenu = openSubmenuOf(menu) orelse return;
     const below = if (c.wPreferences.align_menus != 0) 0 else @as(c_int, submenu.entry_height) * menu.selected_entry;
@@ -587,7 +590,7 @@ fn blink(menu: *c.WMenu) void {
     for (0..c.MENU_BLINK_COUNT) |_| {
         for ([_]c_int{ c.False, c.True }) |selected| {
             c.wMenuPaintEntry(menu, index, selected);
-            c.wWaitForServer();
+            events.wWaitForServer();
             common.sleep(c.MENU_BLINK_DELAY);
         }
     }
@@ -598,7 +601,7 @@ fn blink(menu: *c.WMenu) void {
 fn close(menu: *c.WMenu) void {
     if (!menu.flags.brother and (menu.flags.buttoned or isProgramRoot(menu))) return;
     select(menu, -1);
-    c.wWaitForServer();
+    events.wWaitForServer();
     common.sleep(c.MENU_BLINK_DELAY / 2);
     wMenuUnmap(menu);
     var next: ?*c.WMenu = menu.parent;
@@ -644,11 +647,11 @@ fn useKeyboard(menu: *c.WMenu) bool {
     const chosen = while (menu.flags.mapped) {
         input.wReleaseKeyboard();
         var event: c.WEvent = undefined;
-        c.wWaitForEvent(c.ExposureMask | c.ButtonMotionMask | c.ButtonPressMask | c.ButtonReleaseMask |
+        events.wWaitForEvent(c.ExposureMask | c.ButtonMotionMask | c.ButtonPressMask | c.ButtonReleaseMask |
             c.KeyPressMask | c.KeyReleaseMask | c.SubstructureNotifyMask, &event);
         const kind = event.type;
         if (kind != c.KeyPress) {
-            c.wHandleEvent(&event);
+            events.wHandleEvent(&event);
             if (kind == c.ButtonPress) break null;
             continue;
         }
@@ -757,7 +760,7 @@ fn underPointer(screen: *c.WScreen) ?Hit {
     var y: c_int = undefined;
     _ = input.wQueryPointer(screen, &window, &x, &y, null);
     const menu = menuWith(window) orelse return null;
-    c.wCoreFromScreen(menu.menu, x, y, &x, &y);
+    cores.wCoreFromScreen(menu.menu, x, y, &x, &y);
     return .{ .menu = menu, .y = y };
 }
 
@@ -902,7 +905,7 @@ fn follow(current: *?*c.WMenu, start: *const c.WEvent, late: *LateSelection) ?bo
     while (true) {
         var event: c.WEvent = undefined;
         input.wReleasePointerForOneClick();
-        c.wWaitForEvent(c.ExposureMask | c.ButtonMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, &event);
+        events.wWaitForEvent(c.ExposureMask | c.ButtonMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, &event);
         switch (event.type) {
             c.MotionNotify => {
                 is_inside = moved(current, late, event.x_root - old_x, event.y_root - old_y);
@@ -910,7 +913,7 @@ fn follow(current: *?*c.WMenu, start: *const c.WEvent, late: *LateSelection) ?bo
                 old_y = event.y_root;
             },
             c.ButtonRelease => if (event.button == start.button) return is_inside,
-            c.Expose => c.wHandleEvent(&event),
+            c.Expose => events.wHandleEvent(&event),
             else => {},
         }
     }
@@ -978,7 +981,7 @@ fn release(menu: *c.WMenu) void {
         entry.callback.?(menu, entry);
         // A double click does not run it twice
         var event: c.WEvent = undefined;
-        while (c.wTakeEvent(c.ButtonPress, menu.menu.*.window, &event) != 0) {}
+        while (events.wTakeEvent(c.ButtonPress, menu.menu.*.window, &event) != 0) {}
     } else if (entry.cascade < 0) {
         if (entry.callback != null) select(menu, -1);
     } else if (submenuOf(menu, entry)) |submenu| {
@@ -1115,10 +1118,10 @@ fn scrollUntilLeft(current: **c.WMenu, all: *c.WMenu, jumps_back: bool) bool {
     const screen = screenOf(all);
     while (true) {
         var event: c.WEvent = undefined;
-        c.wNextEvent(&event);
+        events.wNextEvent(&event);
         switch (event.type) {
             c.EnterNotify, c.MotionNotify => {
-                if (event.type == c.EnterNotify) c.wHandleEvent(&event);
+                if (event.type == c.EnterNotify) events.wHandleEvent(&event);
                 const x = event.x_root;
                 const y = event.y_root;
                 const is_near = isNearEdge(current.*, x, y);
@@ -1137,14 +1140,14 @@ fn scrollUntilLeft(current: **c.WMenu, all: *c.WMenu, jumps_back: bool) bool {
             c.ButtonPress => {
                 const on_title = event.x_root >= all.frame_x and event.x_root <= all.frame_x + widthOf(all) and
                     event.y_root >= all.frame_y and event.y_root <= all.frame_y + all.frame.*.top_width;
-                c.wHandleEvent(&event);
+                events.wHandleEvent(&event);
                 const menu = wMenuUnderPointer(screen) orelse return jumps_back;
                 if (menu == all) {
                     if (on_title) return false;
                 } else if (menu.flags.buttoned) return jumps_back;
             },
             else => |kind| {
-                c.wHandleEvent(&event);
+                events.wHandleEvent(&event);
                 if (kind == c.KeyPress) return jumps_back;
             },
         }
@@ -1206,7 +1209,7 @@ fn drag(menu: *c.WMenu, start: *const c.WEvent) void {
     var top = menu.frame_y;
     while (true) {
         var event: c.WEvent = undefined;
-        c.wWaitForEvent(c.ButtonMotionMask | c.ButtonReleaseMask | c.ButtonPressMask | c.ExposureMask, &event);
+        events.wWaitForEvent(c.ButtonMotionMask | c.ButtonReleaseMask | c.ButtonPressMask | c.ExposureMask, &event);
         switch (event.type) {
             c.MotionNotify => if (is_moving) {
                 left += event.x_root - x;
@@ -1223,7 +1226,7 @@ fn drag(menu: *c.WMenu, start: *const c.WEvent) void {
                 input.wUngrabPointer();
                 return;
             },
-            else => c.wHandleEvent(&event),
+            else => events.wHandleEvent(&event),
         }
     }
 }

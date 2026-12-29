@@ -4,6 +4,7 @@
 const std = @import("std");
 const Arguments = @import("base").words.Arguments;
 const common = @import("common.zig");
+const cores = @import("x11/window.zig");
 const dialogs = @import("dialogs.zig");
 const leaders = @import("leaders.zig");
 const dock_file = @import("dock.zig");
@@ -210,7 +211,7 @@ fn attractIcons(_: *Menu, entry: *Entry) void {
         icon.attracted = true;
         icon.icon.*.shadowed = true;
         _ = c.wDockAttachIcon(dock, icon, column, row);
-        if (dock.collapsed or !dock.mapped) c.wCoreUnmap(coreOf(icon));
+        if (dock.collapsed or !dock.mapped) cores.wCoreUnmap(coreOf(icon));
     }
 }
 
@@ -228,7 +229,7 @@ fn moveToWorkspace(_: *Menu, entry: *Entry) void {
         var row: c_int = undefined;
         if (slots.wDockFindFreeSlot(to, &column, &row) == 0) continue;
         _ = dock_file.wDockMoveIconBetweenDocks(from, to, icon, column, row);
-        c.wCoreUnmap(coreOf(icon));
+        cores.wCoreUnmap(coreOf(icon));
     }
 }
 

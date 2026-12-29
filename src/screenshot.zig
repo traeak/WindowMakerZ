@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const events = @import("x11/events.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const outline = @import("x11/outline.zig");
@@ -132,7 +133,7 @@ fn mark(screen: *const c.WScreen) ?Area {
     defer if (shown) |area| area.toggle(screen);
     while (true) {
         var event: c.WEvent = undefined;
-        c.wWaitForEvent(c.ButtonReleaseMask | c.PointerMotionMask | c.ButtonPressMask | c.KeyPressMask, &event);
+        events.wWaitForEvent(c.ButtonReleaseMask | c.PointerMotionMask | c.ButtonPressMask | c.KeyPressMask, &event);
         switch (event.type) {
             c.ButtonPress => if (event.button == c.Button1) {
                 start = .{ .x = event.x_root, .y = event.y_root };
@@ -146,7 +147,7 @@ fn mark(screen: *const c.WScreen) ?Area {
                 shown.?.toggle(screen);
             },
             c.KeyPress => if (keyboard.wKeysymOf(@intCast(event.keycode)) == c.XK_Escape) return null,
-            else => c.wHandleEvent(&event),
+            else => events.wHandleEvent(&event),
         }
     }
 }
@@ -166,7 +167,7 @@ fn showPreview(screen: *c.WScreen, image: *c.RImage) void {
     const place = previewPlace(screen);
     present.wShowImage(screen, screen.mini_screenshot, image);
     present.wShowPopup(screen.mini_screenshot, place.x, place.y, place.w, place.h);
-    c.wSendRequests();
+    events.wSendRequests();
 
     if (is_new) wait(screen);
     screen.mini_screenshot_timeout = c.time(null) + 2;

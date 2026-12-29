@@ -29,6 +29,7 @@ const workspacemap = @import("workspacemap.zig");
 const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
 const commands = @import("commands.zig");
+const events = @import("x11/events.zig");
 
 /// The window is the one that had the focus when the key was pressed. Most commands are only
 /// for a window that has it and is visible.
@@ -249,7 +250,7 @@ fn windowShortcut(screen: *c.WScreen, maybe: ?*c.WWindow, number: usize) void {
         for (0..2) |i| {
             if (i > 0) common.sleep(3000);
             toggleSelected(window);
-            c.wSendRequests();
+            events.wSendRequests();
         }
     } else if (has_selection and windowlist.windows(screen.selected_windows).len != 0) {
         windowlist.set(windows, windowlist.windows(screen.selected_windows));
@@ -312,7 +313,7 @@ fn pointToNextMonitor(screen: *c.WScreen) void {
         if (next < count) {
             const middle = middleOf(xinerama.wGetRectForHead(other, next));
             input.wWarpPointer(other, middle.x, middle.y);
-            c.wSendRequests();
+            events.wSendRequests();
             return;
         }
         next -= count;

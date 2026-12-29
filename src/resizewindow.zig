@@ -1,8 +1,10 @@
 //! Resizing windows with the mouse.
 
 const common = @import("common.zig");
+const cores = @import("x11/window.zig");
 const c = common.c;
 const drag = @import("dragdisplay.zig");
+const events = @import("x11/events.zig");
 const ewmh = @import("ewmh.zig");
 const geometryview = @import("geometryview.zig");
 const input = @import("x11/input.zig");
@@ -77,7 +79,7 @@ pub fn wMouseResizeWindow(window: *c.WWindow, press: *const c.WEvent) void {
     var resize: Resize = .init(window, press);
     var event: c.WEvent = undefined;
     while (true) {
-        c.wWaitForEvent(c.KeyPressMask | c.ButtonMotionMask | c.ButtonReleaseMask |
+        events.wWaitForEvent(c.KeyPressMask | c.ButtonMotionMask | c.ButtonReleaseMask |
             c.PointerMotionHintMask | c.ButtonPressMask | c.ExposureMask, &event);
         if (drag.isTooSoon(&event)) continue;
         switch (event.type) {
@@ -93,7 +95,7 @@ pub fn wMouseResizeWindow(window: *c.WWindow, press: *const c.WEvent) void {
                 }
                 return;
             },
-            else => c.wHandleEvent(&event),
+            else => events.wHandleEvent(&event),
         }
     }
 }
@@ -157,7 +159,7 @@ const Resize = struct {
     fn follow(resize: *Resize, event: *c.WEvent) void {
         const old = resize.rect;
         if (resize.started) {
-            while (c.wTakeEventOf(c.ButtonMotionMask, c.None, event) != 0) {}
+            while (events.wTakeEventOf(c.ButtonMotionMask, c.None, event) != 0) {}
             resize.update(event);
         } else if (@abs(resize.x_root - event.x_root) >= c.MOVE_THRESHOLD or @abs(resize.y_root - event.y_root) >= c.MOVE_THRESHOLD) {
             resize.start(event);
@@ -196,7 +198,7 @@ const Resize = struct {
         if (window.moveresize.active == 0) {
             var x: c_int = undefined;
             var y: c_int = undefined;
-            c.wCoreFromScreen(window.frame.*.core, resize.press.x_root, resize.press.y_root, &x, &y);
+            cores.wCoreFromScreen(window.frame.*.core, resize.press.x_root, resize.press.y_root, &x, &y);
             const resizebar: ?*const c.WCoreWindow = window.frame.*.resizebar;
             if (resizebar != null and resize.press.window == resizebar.?.window) {
                 const only_width = resize.press.state & c.ShiftMask != 0 or @abs(resize.y_root - event.y_root) < c.HRESIZE_THRESHOLD;

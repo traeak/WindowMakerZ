@@ -8,6 +8,7 @@ const windowhints = @import("windowhints.zig");
 const colormap = @import("x11/colormap.zig");
 const appmenu = @import("appmenu.zig");
 const arrange = @import("arrange.zig");
+const cores = @import("x11/window.zig");
 const directions = @import("directions.zig");
 const focus = @import("focus.zig");
 const names = @import("names.zig");
@@ -63,7 +64,7 @@ fn restack(window: *Window, request: *const x11_client.ConfigureRequest) void {
             above = sibling.frame.*.core.*.window;
         };
     }
-    c.wCoreStack(window.frame.*.core, @intCast(request.value_mask & (c.CWSibling | c.CWStackMode)), above, request.detail);
+    cores.wCoreStack(window.frame.*.core, @intCast(request.value_mask & (c.CWSibling | c.CWStackMode)), above, request.detail);
     // Levels and transients matter more than what the program wants
     stacking.RemakeStackList(window.screen_ptr);
 }
@@ -139,7 +140,7 @@ pub fn wClientCheckProperty(window: *Window, property: c.Atom) void {
         c.XA_WM_HINTS => hintsChanged(window),
         c.XA_WM_NORMAL_HINTS => {
             var info: c.WWindowInfo = undefined;
-            if (c.wGetWindowInfo(window.client_win, &info) != 0) readNormalHints(window, null);
+            if (x11_client.wGetWindowInfo(window.client_win, &info) != 0) readNormalHints(window, null);
         },
         c.XA_WM_TRANSIENT_FOR => ownerChanged(window),
         else => if (property == atoms.wm.protocols) {

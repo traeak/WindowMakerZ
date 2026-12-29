@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const cores = @import("x11/window.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -9,6 +10,7 @@ const fonts = @import("fonts.zig");
 const Picture = @import("x11/present.zig").Picture;
 const render = @import("render");
 const paint = @import("paint.zig");
+const textures = @import("texture.zig");
 const colorOf = paint.colorOf;
 
 const textOf = paint.textOf;
@@ -73,7 +75,7 @@ fn realize(menu: *c.WMenu) void {
     const height = menu.entry_no * entry_height - 1;
 
     menu.entry_height = cast(c_short, entry_height);
-    c.wCoreConfigure(menu.menu, 0, title_height, width, height);
+    cores.wCoreConfigure(menu.menu, 0, title_height, width, height);
     c.wFrameWindowResize(frame, width, height + frame.*.top_width + frame.*.bottom_width);
     menu.flags.realized = true;
     wMenuPaint(menu);
@@ -136,7 +138,7 @@ fn renderBackground(menu: *c.WMenu, width: i32, height: i32) ?*Image {
 
     // Each entry has its own bevel, or there is one around all of them
     const each = c.wPreferences.menu_style == c.MS_NORMAL;
-    const part: *Image = @ptrCast(c.wTextureRenderImage(texture, width, if (each) menu.entry_height else height + 1, c.WREL_MENUENTRY) orelse return image);
+    const part: *Image = @ptrCast(textures.wTextureRenderImage(texture, width, if (each) menu.entry_height else height + 1, c.WREL_MENUENTRY) orelse return image);
     defer part.release();
     // The alpha channel means nothing here: a bevel changes it
     if (each) {

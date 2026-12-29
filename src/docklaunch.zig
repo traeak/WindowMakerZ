@@ -10,13 +10,14 @@ const dock_file = @import("dock.zig");
 const drawers = @import("drawers.zig");
 const loop = @import("loop.zig");
 const main = @import("main.zig");
-const menus = @import("dockmenu.zig");
+const dockmenu = @import("dockmenu.zig");
 const mouse = @import("dockmouse.zig");
 const placement = @import("placement.zig");
 const properties = @import("x11/properties.zig");
 const slide = @import("slide.zig");
 const stacking = @import("stacking.zig");
 const commands = @import("commands.zig");
+const cores = @import("x11/window.zig");
 const names = @import("names.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
@@ -93,7 +94,7 @@ fn execute(icon: *AppIcon, command: [*:0]const u8, saved: ?*c.WSavedState) c.pid
     const line: [*c]u8 = line: {
         const copy = common.copyText(command);
         defer common.free(copy);
-        const question: menus.Question = .begin();
+        const question: dockmenu.Question = .begin();
         defer question.end();
         break :line commands.ExpandOptions(screen, copy);
     };
@@ -300,9 +301,9 @@ fn slideIn(dock: *const Dock, icon: *const AppIcon, program: Program) void {
     placement.PlaceIcon(screen, &x, &y, xinerama.wGetHeadForWindow(copy.icon.*.owner));
     c.wAppIconMove(copy, x, y);
     if (dock.lowered) stacking.wLowerFrame(coreOf(copy));
-    c.wCoreMap(coreOf(copy));
+    cores.wCoreMap(coreOf(copy));
     copy.launching = true;
     c.wIconPaint(copy.icon);
     slide.slide_window(coreOf(copy).window, x, y, icon.x_pos, icon.y_pos);
-    c.wCoreUnmap(coreOf(copy));
+    cores.wCoreUnmap(coreOf(copy));
 }

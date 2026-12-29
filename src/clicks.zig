@@ -7,6 +7,7 @@ const shortcuts = @import("settingshortcuts.zig");
 const selectwindows = @import("selectwindows.zig");
 const switchmenu = @import("switchmenu.zig");
 const balloon = @import("balloon.zig");
+const events = @import("x11/events.zig");
 const input = @import("x11/input.zig");
 const objects = @import("x11/objects.zig");
 const c = common.c;
@@ -31,19 +32,19 @@ pub fn pressed(event: *c.WEvent) void {
     switch (object.parent_type) {
         // The click stopped the pointer
         c.WCLASS_WINDOW => {
-            c.wWaitForServer();
+            events.wWaitForServer();
             if (event.state & (c.wPreferences.modifier_mask | c.ControlMask) != 0) {
                 input.wReleasePointer();
             } else {
                 if (c.wPreferences.ignore_focus_click != 0) input.wReleasePointer();
                 input.wPassClickOn();
             }
-            c.wWaitForServer();
+            events.wWaitForServer();
         },
         c.WCLASS_APPICON, c.WCLASS_MINIWINDOW, c.WCLASS_DOCK_ICON => if (event.state & c.wPreferences.modifier_mask != 0) {
-            c.wWaitForServer();
+            events.wWaitForServer();
             input.wReleasePointer();
-            c.wWaitForServer();
+            events.wWaitForServer();
         },
         else => {},
     }

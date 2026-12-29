@@ -5,8 +5,10 @@ const common = @import("common.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const keys = @import("keys.zig");
+const keytree = @import("keytree.zig");
 const rootmenu = @import("rootmenu.zig");
 const setting = @import("setting.zig");
+const shortcuts = @import("shortcuts.zig");
 const tr = common.tr;
 const c = common.c;
 const gpa = common.gpa;
@@ -76,7 +78,7 @@ fn parse(context: Context, name: []const u8) ?struct { c_uint, c.KeyCode } {
 /// The chain belongs to wKeyBindings from now on.
 pub fn use(screen: *c.WScreen, number: usize, shortcut: c.WShortKey) Refresh {
     const place = &c.wKeyBindings[number];
-    c.wShortKeyFree(place);
+    shortcuts.wShortKeyFree(place);
     place.* = shortcut;
 
     var next: ?*c.WWindow = screen.focused_window;
@@ -107,7 +109,7 @@ pub fn isBound(number: usize, shortcut: c.WShortKey) bool {
 pub fn rebuildTree() void {
     // It points into the tree
     keys.wCancelKeyChain();
-    c.wKeyTreeDestroy(c.wKeyTreeRoot);
+    keytree.wKeyTreeDestroy(c.wKeyTreeRoot);
     c.wKeyTreeRoot = null;
     c.w_global.shortcut.tree_version +%= 1;
 
@@ -123,8 +125,8 @@ pub fn rebuildTree() void {
             @memcpy(modifiers[1..count], shortcut.chain_modifiers[0 .. count - 1]);
             @memcpy(codes[1..count], shortcut.chain_keycodes[0 .. count - 1]);
         }
-        const leaf = c.wKeyTreeInsert(&c.wKeyTreeRoot, &modifiers, &codes, @intCast(count));
-        c.wKeyNodeAddAction(leaf, c.WKN_WKBD).*.u.wkbd_idx = @intCast(number);
+        const leaf = keytree.wKeyTreeInsert(&c.wKeyTreeRoot, &modifiers, &codes, @intCast(count)).?;
+        keytree.wKeyNodeAddAction(leaf, c.WKN_WKBD).u.wkbd_idx = @intCast(number);
     }
     rootmenu.wRootMenuInsertIntoTree();
 }

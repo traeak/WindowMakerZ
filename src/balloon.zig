@@ -5,6 +5,7 @@ const common = @import("common.zig");
 const timers = @import("timers.zig");
 const balloonpaint = @import("balloonpaint.zig");
 const present = @import("x11/present.zig");
+const x11_client = @import("x11/client.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -175,7 +176,7 @@ fn show(screen: *c.WScreen) void {
     var y: c_int = undefined;
     var width: c_uint = undefined;
     var height: c_uint = undefined;
-    if (c.wGetPlace(balloon.object, &x, &y, &width, &height) == 0) {
+    if (x11_client.wGetPlace(balloon.object, &x, &y, &width, &height) == 0) {
         balloon.previous = c.WCLASS_UNKNOWN;
         return;
     }

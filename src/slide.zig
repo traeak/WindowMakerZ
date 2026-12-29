@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const events = @import("x11/events.zig");
 const present = @import("x11/present.zig");
 const cast = common.cast;
 const c = common.c;
@@ -64,13 +65,13 @@ pub fn slide_windows(windows: [*]const c.Window, count: c_int, from_x: c_int, fr
         step = atLeast(speed.least, step * (1 - 1 / speed.slowdown));
 
         moveRow(row, whole(x), whole(y));
-        c.wSendRequests();
+        events.wSendRequests();
         common.sleep(@max(1, speed.delay) * 1000);
         if (c.time(null) - start > c.MAX_ANIMATION_TIME) break;
     }
     moveRow(row, to_x, to_y);
 
-    c.wWaitForServer();
+    events.wWaitForServer();
     joinExposures();
 }
 
@@ -103,11 +104,11 @@ fn whole(position: f32) c_int {
 /// One exposure for each window that was covered is enough.
 fn joinExposures() void {
     var event: c.WEvent = undefined;
-    if (c.wTakeEventOf(c.ExposureMask, c.None, &event) == 0) return;
+    if (events.wTakeEventOf(c.ExposureMask, c.None, &event) == 0) return;
     var other: c.WEvent = undefined;
-    while (c.wTakeEventOf(c.ExposureMask, event.window, &other) != 0) {}
+    while (events.wTakeEventOf(c.ExposureMask, event.window, &other) != 0) {}
     joinExposures();
 
     event.count = 0;
-    c.wPutBackEvent(&event);
+    events.wPutBackEvent(&event);
 }

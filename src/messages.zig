@@ -6,6 +6,7 @@ const defaults = @import("defaults.zig");
 const requests = @import("requests.zig");
 const colormap = @import("x11/colormap.zig");
 const dragdrop = @import("x11/dragdrop.zig");
+const events = @import("x11/events.zig");
 const hide_zig = @import("hide.zig");
 const miniaturize = @import("miniaturize.zig");
 const objects = @import("x11/objects.zig");
@@ -85,5 +86,5 @@ fn passOn(event: *const c.WEvent) void {
         else => return,
     };
     const owner: *c.WWindow = icon.owner orelse return;
-    if (owner.client_win != event.window) c.wPassMessageOn(event, owner.client_win);
+    if (owner.client_win != event.window) events.wPassMessageOn(event, owner.client_win);
 }

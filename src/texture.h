@@ -17,7 +17,6 @@
  *  with this program; if not, see <https://www.gnu.org/licenses/>.
  */
 
-
 #ifndef WMTEXTURE_H_
 #define WMTEXTURE_H_
 
@@ -53,13 +52,11 @@
 #define WTP_SCALE	4
 #define WTP_CENTER	6
 
-
 typedef struct {
     short type;			       /* type of texture */
     char subtype;		       /* subtype of the texture */
     RColor color;		       /* default background color */
 } WTexAny;
-
 
 typedef struct WTexSolid {
     short type;
@@ -71,7 +68,6 @@ typedef struct WTexSolid {
     RColor dark;
 } WTexSolid;
 
-
 typedef struct WTexGradient {
     short type;
     char subtype;
@@ -81,7 +77,6 @@ typedef struct WTexGradient {
     RColor color2;
 } WTexGradient;
 
-
 typedef struct WTexMGradient {
     short type;
     char subtype;
@@ -89,7 +84,6 @@ typedef struct WTexMGradient {
 
     RColor **colors;
 } WTexMGradient;
-
 
 typedef struct WTexIGradient {
     short type;
@@ -101,7 +95,6 @@ typedef struct WTexIGradient {
     int thickness1;
     int thickness2;
 } WTexIGradient;
-
 
 typedef struct WTexPixmap {
     short type;
@@ -143,16 +136,5 @@ typedef union WTexture {
     WTexTGradient tgradient;
     WTexFunction function;
 } WTexture;
-
-
-WTexSolid *wTextureMakeSolid(WScreen*, RColor);
-WTexGradient *wTextureMakeGradient(WScreen*, int, const RColor*, const RColor*);
-WTexMGradient *wTextureMakeMGradient(WScreen*, int, RColor**);
-WTexTGradient *wTextureMakeTGradient(WScreen*, int, const RColor*, const RColor*, const char *, int);
-WTexIGradient *wTextureMakeIGradient(WScreen*, int, const RColor[2], int, const RColor[2]);
-WTexPixmap *wTextureMakePixmap(WScreen *scr, int style, const char *pixmap_file,
-                               RColor color);
-void wTextureDestroy(WTexture*);
-struct RImage *wTextureRenderImage(WTexture*, int, int, int);
 
 #endif

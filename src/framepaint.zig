@@ -8,6 +8,7 @@ const cast = common.cast;
 const fonts = @import("fonts.zig");
 const paint = @import("paint.zig");
 const present = @import("x11/present.zig");
+const textures = @import("texture.zig");
 const render = @import("render");
 const Canvas = render.Canvas;
 const Color = render.Color;
@@ -67,7 +68,7 @@ const Back = struct {
             .image = if (texture.any.type == c.WTEX_SOLID)
                 null
             else
-                @ptrCast(c.wTextureRenderImage(texture, frame.core.*.width + 1, frame.titlebar.*.height, c.WREL_FLAT)),
+                @ptrCast(textures.wTextureRenderImage(texture, frame.core.*.width + 1, frame.titlebar.*.height, c.WREL_FLAT)),
         };
     }
 
@@ -272,7 +273,7 @@ fn renderResizebar(frame: *const c.WFrameWindow) ?*Image {
         return image;
     }
 
-    const image: *Image = @ptrCast(c.wTextureRenderImage(texture, w, h, c.WREL_FLAT) orelse return null);
+    const image: *Image = @ptrCast(textures.wTextureRenderImage(texture, w, h, c.WREL_FLAT) orelse return null);
     const light: Color = .{ .red = 80, .green = 80, .blue = 80, .alpha = 0 };
     const dark: Color = .{ .red = 40, .green = 40, .blue = 40, .alpha = 0 };
     image.line(.subtract, 0, 0, w - 1, 0, dark);

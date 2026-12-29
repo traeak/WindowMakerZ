@@ -1,6 +1,8 @@
 //! Windows that are rolled up, so that only the title bar is left.
 
 const common = @import("common.zig");
+const cores = @import("x11/window.zig");
+const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const notifications = @import("notifications.zig");
 const x11_client = @import("x11/client.zig");
@@ -42,7 +44,7 @@ pub fn wShadeWindow(window: *c.WWindow) void {
     changed(window);
 
     // Those that came during the animation
-    if (@hasDecl(c, "USE_ANIMATIONS") and !screen.flags.startup) c.wHandlePendingEvents();
+    if (@hasDecl(c, "USE_ANIMATIONS") and !screen.flags.startup) events.wHandlePendingEvents();
 }
 
 pub fn wUnshadeWindow(window: *c.WWindow) void {
@@ -86,8 +88,8 @@ fn rollUp(window: *c.WWindow) void {
     var y = top;
     while (height > top + 1) {
         x11_client.wClientMove(window, 0, y);
-        c.wCoreResize(core, width, @intCast(height));
-        c.wSendRequests();
+        cores.wCoreResize(core, width, @intCast(height));
+        events.wSendRequests();
         if (c.time(null) - start > c.MAX_ANIMATION_TIME) break;
         common.sleep(if (speed.delay > 0) speed.delay * 1000 else 10);
         height -= step;
@@ -108,9 +110,9 @@ fn unroll(window: *c.WWindow) void {
     const step = @max(1, @divTrunc(cast(c_int, @abs(y)), speed.steps));
     x11_client.wClientMove(window, 0, y);
     while (height < end) {
-        c.wCoreResize(core, width, @intCast(height));
+        cores.wCoreResize(core, width, @intCast(height));
         x11_client.wClientMove(window, 0, y);
-        c.wSendRequests();
+        events.wSendRequests();
         common.sleep(if (speed.delay > 0) speed.delay * 2000 / 3 else 10);
         height += step;
         y += step;

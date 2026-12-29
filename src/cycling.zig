@@ -2,6 +2,8 @@
 //! is down, the switch panel shows the windows.
 
 const common = @import("common.zig");
+const cores = @import("x11/window.zig");
+const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
@@ -42,9 +44,9 @@ const Cycle = struct {
         const panel_window = switchpanel.wSwitchPanelGetWindow(cycle.panel.?);
         if (!window.flags.mapped and !window.flags.shaded) return;
         if (panel_window != c.None) {
-            c.wCorePlaceUnderWindow(window.frame.*.core, panel_window);
+            cores.wCorePlaceUnderWindow(window.frame.*.core, panel_window);
         } else {
-            c.wCoreRaise(window.frame.*.core);
+            cores.wCoreRaise(window.frame.*.core);
         }
     }
 
@@ -70,7 +72,7 @@ const Cycle = struct {
                 cycle.choose(window, true);
                 if (event.type == c.ButtonRelease) return .done;
             },
-            else => c.wHandleEvent(event),
+            else => events.wHandleEvent(event),
         }
         return .go_on;
     }
@@ -162,7 +164,7 @@ pub fn StartWindozeCycle(window: ?*Window, start: *const c.WEvent, next: c.Bool,
     var event: c.WEvent = undefined;
     var outcome: Outcome = .go_on;
     while (has_modifier and outcome == .go_on) {
-        c.wWaitForEvent(c.KeyPressMask | c.KeyReleaseMask | c.ExposureMask |
+        events.wWaitForEvent(c.KeyPressMask | c.KeyReleaseMask | c.ExposureMask |
             c.PointerMotionMask | c.ButtonPressMask | c.ButtonReleaseMask | c.EnterWindowMask, &event);
         outcome = if (cycle.panel == null) .done else cycle.handle(&event);
     }
@@ -176,5 +178,5 @@ pub fn StartWindozeCycle(window: ?*Window, start: *const c.WEvent, next: c.Bool,
         if (chosen.flags.mapped or focus.wMakeWindowVisible(chosen) != 0) focus.wSetFocusTo(screen, chosen);
     };
     screen.flags.doing_alt_tab = false;
-    if (outcome == .not_ours) c.wHandleEvent(&event);
+    if (outcome == .not_ours) events.wHandleEvent(&event);
 }

@@ -19,11 +19,13 @@ const switchmenu = @import("switchmenu.zig");
 const windowclicks = @import("windowclicks.zig");
 const client_zig = @import("client.zig");
 const errors = @import("x11/errors.zig");
+const events = @import("x11/events.zig");
 const hide = @import("hide.zig");
 const input = @import("x11/input.zig");
 const loop = @import("loop.zig");
 const miniaturize = @import("miniaturize.zig");
 const shade = @import("shade.zig");
+const x11_client = @import("x11/client.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -43,12 +45,12 @@ export fn wScreenWithNumber(number: c_int) ?*c.WScreen {
 /// The window may also be another one. Returns null if its screen is not ours.
 export fn wScreenForRootWindow(window: c.Window) ?*c.WScreen {
     if (known().len == 1) return known()[0];
-    return withRoot(window) orelse withRoot(c.wRootOf(window));
+    return withRoot(window) orelse withRoot(x11_client.wRootOf(window));
 }
 
 export fn wScreenForWindow(window: c.Window) ?*c.WScreen {
     if (known().len == 1) return known()[0];
-    const root = c.wRootOf(window);
+    const root = x11_client.wRootOf(window);
     return if (root != c.None) wScreenForRootWindow(root) else null;
 }
 
@@ -237,9 +239,9 @@ fn launch(screen: *c.WScreen, dock: *c.WDock, workspace: c_int) void {
 fn manageAll(screen: *c.WScreen, after_crash: bool) void {
     input.wGrabServer();
     var count: c_uint = 0;
-    const children = c.wChildrenOf(screen.root_win, &count);
+    const children = x11_client.wChildrenOf(screen.root_win, &count);
     defer common.free(children);
-    const windows: []c.Window = if (count > 0) children[0..count] else &.{};
+    const windows: []c.Window = if (count > 0) children.?[0..count] else &.{};
     screen.flags.startup = true;
 
     forgetIcons(windows);
@@ -255,10 +257,10 @@ fn manageAll(screen: *c.WScreen, after_crash: bool) void {
     screen.flags.startup = false;
 
     screen.flags.startup2 = true;
-    while (c.wPendingEvents() != 0) {
+    while (events.wPendingEvents() != 0) {
         var event: c.WEvent = undefined;
-        c.wNextEvent(&event);
-        c.wHandleEvent(&event);
+        events.wNextEvent(&event);
+        events.wHandleEvent(&event);
     }
     screen.last_workspace = 0;
     c.wWorkspaceForceChange(screen, 0);

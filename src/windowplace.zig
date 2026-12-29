@@ -2,6 +2,8 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const cores = @import("x11/window.zig");
+const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const notifications = @import("notifications.zig");
 const windowhints = @import("windowhints.zig");
@@ -16,7 +18,7 @@ const settings = &c.wPreferences;
 const Window = c.WWindow;
 
 pub export fn wWindowMap(window: *Window) void {
-    c.wCoreMap(window.frame.*.core);
+    cores.wCoreMap(window.frame.*.core);
     if (window.flags.shaded) return;
     x11_client.wClientMapQuietly(window);
     window.flags.mapped = true;
@@ -26,7 +28,7 @@ pub export fn wWindowUnmap(window: *Window) void {
     window.flags.mapped = false;
     // Without an event, which would mean that the program does not want it anymore
     x11_client.wClientUnmapQuietly(window);
-    c.wCoreUnmap(window.frame.*.core);
+    cores.wCoreUnmap(window.frame.*.core);
 }
 
 // Its size
@@ -102,14 +104,14 @@ pub export fn wWindowConfigure(window: *Window, wanted_x: c_int, wanted_y: c_int
         window.client.width = @bitCast(width);
         window.client.height = @bitCast(height);
     } else if (x != window.frame_x or y != window.frame_y) {
-        c.wCoreMove(core, x, y);
+        cores.wCoreMove(core, x, y);
     }
     setPlace(window, x, y);
 
     if (resizes and window.flags.shaped and c.w_global.xext.shape.supported != 0) c.wWindowSetShape(window);
     if (!resizes) c.wWindowSynthConfigureNotify(window);
     windowhints.wNETFrameExtents(window);
-    c.wSendRequests();
+    events.wSendRequests();
 }
 
 fn setPlace(window: *Window, x: c_int, y: c_int) void {
@@ -127,7 +129,7 @@ pub export fn wWindowMove(window: *Window, wanted_x: c_int, wanted_y: c_int) voi
     var x = wanted_x;
     var y = wanted_y;
     if (hasAttribute(window, "dont_move_off")) _ = c.wScreenBringInside(window.screen_ptr, &x, &y, core.width, core.height);
-    c.wCoreMove(core, x, y);
+    cores.wCoreMove(core, x, y);
     setPlace(window, x, y);
 }
 
@@ -177,7 +179,7 @@ pub export fn wWindowChangeWorkspace(window: *Window, workspace: c_int) void {
 
 fn showIcon(window: *const Window, there: bool) void {
     const icon: *c.WIcon = window.icon orelse return;
-    if (there) c.wCoreMap(icon.core) else c.wCoreUnmap(icon.core);
+    if (there) cores.wCoreMap(icon.core) else cores.wCoreUnmap(icon.core);
     icon.mapped = there;
 }
 

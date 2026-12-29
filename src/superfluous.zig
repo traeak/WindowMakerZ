@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const cores = @import("x11/window.zig");
 const present = @import("x11/present.zig");
 const stacking = @import("stacking.zig");
 const timers = @import("timers.zig");
@@ -92,16 +93,16 @@ fn move(bounce: *Bounce) void {
 
     // If we are the last one that needs it, the program has ended
     if (application.refcount > 1) {
-        if (c.wPreferences.raise_appicons_when_bouncing != 0) c.wCoreRaise(core);
+        if (c.wPreferences.raise_appicons_when_bouncing != 0) cores.wCoreRaise(core);
         if (bounce.next()) |offset| return switch (bounce.direction) {
-            .right => c.wCoreMove(core, x + offset, y),
-            .left => c.wCoreMove(core, x - offset, y),
-            .down => c.wCoreMove(core, x, y + offset),
-            .up => c.wCoreMove(core, x, y - offset),
+            .right => cores.wCoreMove(core, x + offset, y),
+            .left => cores.wCoreMove(core, x - offset, y),
+            .down => cores.wCoreMove(core, x, y + offset),
+            .up => cores.wCoreMove(core, x, y - offset),
         };
     }
 
-    c.wCoreMove(core, x, y);
+    cores.wCoreMove(core, x, y);
     stacking.CommitStackingForWindow(core);
     application.flags.bouncing = false;
     timers.stop(&bounce.timer);

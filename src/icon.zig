@@ -19,6 +19,8 @@ const clicks = @import("clicks.zig");
 const focus = @import("focus.zig");
 const miniaturize = @import("miniaturize.zig");
 const arrange = @import("arrange.zig");
+const cores = @import("x11/window.zig");
+const events = @import("x11/events.zig");
 const imagefile = @import("imagefile.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -62,7 +64,7 @@ export fn icon_create_for_dock(
 
 fn create(screen: *c.WScreen, x: c_int, y: c_int) *Icon {
     const size = c.wPreferences.icon_size;
-    const core: *c.WCoreWindow = c.wCoreCreateTopLevel(screen, x, y, size, size, 0, null);
+    const core: *c.WCoreWindow = cores.wCoreCreateTopLevel(screen, x, y, size, size, 0, null);
     const icon = gpa.create(Icon) catch common.oom();
     icon.* = std.mem.zeroInit(Icon, .{ .core = core });
 
@@ -97,7 +99,7 @@ export fn wIconDestroy(icon: *Icon) void {
     if (icon.icon_name != null) common.free(icon.icon_name);
     if (icon.mini_preview != null) c.RReleaseImage(icon.mini_preview);
     forgetImage(icon);
-    c.wCoreDestroy(icon.core);
+    cores.wCoreDestroy(icon.core);
     gpa.destroy(icon);
 }
 
@@ -375,10 +377,10 @@ fn drag(core: *c.WCoreWindow, window: *Window, press: *const c.WEvent) bool {
     _ = input.wGrabPointer(core.window, c.False, input.drag_events, c.WCUR_NORMAL);
     while (true) {
         var event: c.WEvent = undefined;
-        c.wWaitForEvent(c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask |
+        events.wWaitForEvent(c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask |
             c.ButtonMotionMask | c.ExposureMask, &event);
         switch (event.type) {
-            c.Expose => c.wHandleEvent(&event),
+            c.Expose => events.wHandleEvent(&event),
             c.MotionNotify => {
                 moved = true;
                 if (!dragged) {
@@ -388,14 +390,14 @@ fn drag(core: *c.WCoreWindow, window: *Window, press: *const c.WEvent) bool {
                 }
                 x = event.x_root - press.x;
                 y = event.y_root - press.y;
-                c.wCoreMove(core, x, y);
+                cores.wCoreMove(core, x, y);
             },
             c.ButtonRelease => if (event.button == press.button) break,
             else => {},
         }
     }
     if (window.icon_x != x or window.icon_y != y) window.flags.icon_moved = true;
-    c.wCoreMove(core, x, y);
+    cores.wCoreMove(core, x, y);
     window.icon_x = x;
     window.icon_y = y;
     input.wUngrabPointer();

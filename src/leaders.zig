@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const events = @import("x11/events.zig");
 const names = @import("names.zig");
 const processes = @import("processes.zig");
 const properties = @import("x11/properties.zig");
@@ -154,5 +155,5 @@ pub fn leave(window: *c.WWindow) void {
     x11_client.wDestroyFakeLeader(group.leader);
     group.leader = c.None;
     group.origLeader = c.None;
-    c.wSendRequests();
+    events.wSendRequests();
 }
