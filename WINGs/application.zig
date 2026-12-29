@@ -5,7 +5,6 @@ const cast = @import("cast").cast;
 const base = @import("base");
 const common = @import("common.zig");
 const dupe = common.dupe;
-const w_save_defaults_changes = @import("userdefaults.zig").w_save_defaults_changes;
 const gpa = common.gpa;
 const oom = common.oom;
 const span = std.mem.span;
@@ -34,9 +33,7 @@ export fn WMInitializeApplication(name: [*:0]const u8, argc: *const c_int, argv:
     WMApplication.argv = copy.ptr;
 }
 
-/// Also saves the settings.
 export fn WMReleaseApplication() void {
-    w_save_defaults_changes();
     if (WMApplication.name) |name| gpa.free(span(name));
     WMApplication.name = null;
     if (WMApplication.argv) |argv| {

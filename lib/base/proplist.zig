@@ -15,7 +15,7 @@ const tr = common.tr;
 
 const Dictionary = std.array_hash_map.Custom(*PropList, *PropList, KeyContext, true);
 
-/// WMPropList. Containers hold a reference to each of their items.
+/// Containers hold a reference to each of their items.
 pub const PropList = struct {
     refs: usize = 1,
     value: Value,
@@ -979,6 +979,42 @@ test "change by name" {
     try testing.expectEqual(null, plist.get("Beta").?.textAt(3));
     try testing.expectEqual(null, plist.get("Zoom"));
     try testing.expectEqual(null, value.get("Zoom"));
+}
+
+test "a changed entry keeps its place" {
+    const plist = try parse("{Zoom = No; Alpha = 1; Menu = (b, a);}");
+    defer plist.release();
+    const value: *PropList = .createString("2");
+    plist.set("Alpha", value);
+    plist.set("Alpha", value); // the same object again
+    value.release();
+    try expectText("{Zoom = No;Alpha = 2;Menu = (b, a);}", plist, false);
+}
+
+test "merge and subtract" {
+    const dest = try parse("{a = 1; b = {c = 2; d = 3;}; e = 4;}");
+    defer dest.release();
+    const source = try parse("{b = {c = 5;}; e = {f = 6;}; g = 7;}");
+    defer source.release();
+    dest.merge(source, true);
+    try expectText("{a = 1;b = {c = 5;d = 3;};e = {f = 6;};g = 7;}", dest, false);
+    dest.subtract(source, true);
+    try expectText("{a = 1;b = {d = 3;};}", dest, false);
+    dest.subtract(dest, true);
+    try expectText("{}", dest, false);
+}
+
+test "items outlive their container, and copies are independent" {
+    const plist = try parse("{list = (a, b);}");
+    const copy = plist.copy();
+    defer copy.release();
+    const list = plist.get("list").?.retain();
+    defer list.release();
+    plist.release();
+    list.add(.createString("c"));
+    try expectText("(a, b, c)", list, false);
+    try expectText("{list = (a, b);}", copy, false);
+    try testing.expect(!list.eql(copy));
 }
 
 test "read from a command" {

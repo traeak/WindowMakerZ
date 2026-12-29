@@ -96,7 +96,6 @@ extern "C" {
 
 typedef struct W_Data WMData;
 typedef struct W_HashTable WMHashTable;
-typedef struct W_UserDefaults WMUserDefaults;
 typedef struct W_PropList WMPropList;
 
 
@@ -187,11 +186,9 @@ void __wmessage(const char *func, const char *file, int line, int type, const ch
 
 /* ---[ WINGs/files.zig ]------------------------------------------------- */
 
-/* For the 3 functions below, you have to free the returned string when you no longer need it */
+/* For the 2 functions below, you have to free the returned string when you no longer need it */
 
 char* wfindfile(const char *paths, const char *file);
-
-char* wfindfileinarray(WMPropList* array, const char *file);
 
 char* wexpandpath(const char *path);
 
@@ -321,121 +318,6 @@ unsigned WMGetDataLength(WMData *aData);
 void WMSetDataFormat(WMData *aData, unsigned format);
 
 unsigned WMGetDataFormat(WMData *aData);
-
-/* ---[ WINGs/proplist.zig ]---------------------------------------------- */
-
-/* Property Lists handling */
-
-void WMPLSetCaseSensitive(Bool caseSensitive);
-
-WMPropList* WMCreatePLString(const char *str);
-
-WMPropList* WMCreatePLArray(WMPropList *elem, ...);
-
-WMPropList* WMCreatePLDictionary(WMPropList *key, WMPropList *value, ...);
-
-WMPropList* WMRetainPropList(WMPropList *plist);
-
-void WMReleasePropList(WMPropList *plist);
-
-/* Objects inserted in arrays and dictionaries will be retained,
- * so you can safely release them after insertion.
- * For dictionaries both the key and value are retained.
- * Objects removed from arrays or dictionaries are released */
-void WMInsertInPLArray(WMPropList *plist, int index, WMPropList *item);
-
-void WMAddToPLArray(WMPropList *plist, WMPropList *item);
-
-void WMDeleteFromPLArray(WMPropList *plist, int index);
-
-void WMPutInPLDictionary(WMPropList *plist, WMPropList *key, WMPropList *value);
-
-void WMRemoveFromPLDictionary(WMPropList *plist, WMPropList *key);
-
-/* It will insert all key/value pairs from source into dest, overwriting
- * the values with the same keys from dest, keeping all values with keys
- * only present in dest unchanged */
-WMPropList* WMMergePLDictionaries(WMPropList *dest, WMPropList *source,
-                                  Bool recursive);
-
-/* It will remove all key/value pairs from dest for which there is an
- * identical key/value present in source. Entires only present in dest, or
- * which have different values in dest than in source will be preserved. */
-WMPropList* WMSubtractPLDictionaries(WMPropList *dest, WMPropList *source,
-                                     Bool recursive);
-
-int WMGetPropListItemCount(WMPropList *plist);
-
-Bool WMIsPLString(WMPropList *plist);
-
-Bool WMIsPLArray(WMPropList *plist);
-
-Bool WMIsPLDictionary(WMPropList *plist);
-
-Bool WMIsPropListEqualTo(WMPropList *plist, WMPropList *other);
-
-/* Returns a reference. Do not free it! */
-char* WMGetFromPLString(WMPropList *plist);
-
-/* Returns a reference. */
-WMPropList* WMGetFromPLArray(WMPropList *plist, int index);
-
-/* Returns a reference. */
-WMPropList* WMGetFromPLDictionary(WMPropList *plist, WMPropList *key);
-
-/* Returns a PropList array with all the dictionary keys. Release it when
- * you're done. Keys in array are retained from the original dictionary
- * not copied and need NOT to be released individually. */
-WMPropList* WMGetPLDictionaryKeys(WMPropList *plist);
-
-/* Makes a completely separate replica of the original proplist */
-WMPropList* WMDeepCopyPropList(WMPropList *plist);
-
-WMPropList* WMCreatePropListFromDescription(const char *desc);
-
-/* Free the returned string when you no longer need it */
-char* WMGetPropListDescription(WMPropList *plist, Bool indented);
-
-/* The same as JSON. Free this one, too. The functions that take the text of a
- * property list accept both. Files are JSON if their name ends in .json */
-char* WMGetPropListJSON(WMPropList *plist);
-
-WMPropList* WMReadPropListFromFile(const char *file);
-
-/* Only writes in the directories of Window Maker */
-Bool WMWritePropListToFile(WMPropList *plist, const char *path);
-
-/* Writes to any file. For those that the user has named */
-Bool WMWritePropListToNamedFile(WMPropList *plist, const char *path);
-
-/* ---[ WINGs/userdefaults.zig ]------------------------------------------ */
-
-WMUserDefaults* WMGetStandardUserDefaults(void);
-
-WMUserDefaults* WMGetDefaultsFromPath(const char *path);
-
-void WMSynchronizeUserDefaults(WMUserDefaults *database);
-
-void WMSaveUserDefaults(WMUserDefaults *database);
-
-WMPropList* WMGetUDObjectForKey(WMUserDefaults *database, const char *defaultName);
-
-void WMSetUDObjectForKey(WMUserDefaults *database, WMPropList *object,
-                         const char *defaultName);
-
-/* Returns a reference. Do not free it! */
-char* WMGetUDStringForKey(WMUserDefaults *database, const char *defaultName);
-
-int WMGetUDIntegerForKey(WMUserDefaults *database, const char *defaultName);
-
-Bool WMGetUDBoolForKey(WMUserDefaults *database, const char *defaultName);
-
-void WMSetUDStringForKey(WMUserDefaults *database, const char *value,
-                         const char *defaultName);
-
-void WMSetUDBoolForKey(WMUserDefaults *database, Bool value,
-                       const char *defaultName);
-
 
 /* ---[ WINGs/application.zig ]------------------------------------------- */
 

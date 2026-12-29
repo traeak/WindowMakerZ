@@ -48,9 +48,9 @@ screens have to be TrueColor.
 `render` draws into images in memory and `ui` has the widgets of the dialogs;
 both know nothing about X. `src/x11/present.zig` puts the images on a window.
 
-`WINGs` has what is left of the old widget library: WUtil, with property lists,
-settings and timers for programs that use the C headers. The code behind it is in
-`lib/base`. `wmaker` and the tools in `util` have both built in, WPrefs
+`WINGs` has what is left of the old widget library: WUtil, with timers,
+paths, texts and messages for programs that use the C headers. Most of the code behind it
+is in `lib/base`, which also has the property lists. `wmaker` and the tools in `util` have both built in, WPrefs
 uses only `lib/base`.
 
 ## Tests

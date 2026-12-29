@@ -2,7 +2,6 @@
 
 const std = @import("std");
 const files = @import("base").files;
-const PropList = @import("base").proplist.PropList;
 const span = std.mem.span;
 
 /// Do not free it.
@@ -21,11 +20,6 @@ export fn wexpandpath(path: [*:0]const u8) ?[*:0]u8 {
 export fn wfindfile(dirs: ?[*:0]const u8, file: ?[*:0]const u8) ?[*:0]u8 {
     const list = if (dirs) |list| span(list) else "";
     return (files.find(list, span(file orelse return null)) orelse return null).ptr;
-}
-
-/// The same with an array of strings.
-export fn wfindfileinarray(array: ?*const PropList, file: ?[*:0]const u8) ?[*:0]u8 {
-    return (files.findInArray(array, span(file orelse return null)) orelse return null).ptr;
 }
 
 /// Copies a regular file and its permissions. The name of the directory ends
