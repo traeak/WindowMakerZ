@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const display_zig = @import("display.zig");
 const main = @import("../main.zig");
 const c = common.c;
 const tr = common.tr;
@@ -12,7 +13,7 @@ pub fn wHandleLostServer() void {
 }
 
 fn serverIsGone(_: ?*c.Display) callconv(.c) c_int {
-    c.dpy = null;
+    display_zig.dpy = null;
     main.Exit(0);
     return 0;
 }
@@ -61,7 +62,7 @@ pub fn wExpectErrors() void {
 }
 
 pub fn wHaveErrors() c.Bool {
-    _ = c.XSync(c.dpy, c.False);
+    _ = c.XSync(display_zig.dpy, c.False);
     _ = c.XSetErrorHandler(usual);
     return @intFromBool(something_failed);
 }

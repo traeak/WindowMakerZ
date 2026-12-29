@@ -6,6 +6,7 @@ const std = @import("std");
 const common = @import("../common.zig");
 const c = common.c;
 const colors = @import("colors.zig");
+const display = @import("display.zig");
 const cast = common.cast;
 
 const Outline = struct {
@@ -22,7 +23,7 @@ const Outline = struct {
 pub fn wInitOutline(screen: *c.WScreen) void {
     var color: c.RColor = undefined;
     const pixel = if (colors.wParseColor(c.DEF_FRAME_COLOR, &color) != 0) colors.Look.of(screen).pixel(color) else 0;
-    const visual: *const c.Visual = c.XDefaultVisual(c.dpy, screen.screen);
+    const visual: *const c.Visual = c.XDefaultVisual(display.dpy, screen.screen);
     const outline = common.gpa.create(Outline) catch common.oom();
 
     var values = std.mem.zeroes(c.XGCValues);
@@ -39,27 +40,27 @@ pub fn wInitOutline(screen: *c.WScreen) void {
         (@as(c_ulong, 1) << @intCast(screen.depth - 1)) | 1
     else
         std.math.maxInt(c_ulong);
-    outline.frame = c.XCreateGC(c.dpy, screen.root_win, mask | c.GCPlaneMask, &values);
+    outline.frame = c.XCreateGC(display.dpy, screen.root_win, mask | c.GCPlaneMask, &values);
 
     // Nothing is inverted with a zero, so it is somewhat arbitrarily 17 then
     values.foreground = if (pixel == 0) 17 else pixel;
     values.line_width = 1;
     values.cap_style = c.CapRound;
-    outline.line = c.XCreateGC(c.dpy, screen.root_win, mask | c.GCCapStyle, &values);
+    outline.line = c.XCreateGC(display.dpy, screen.root_win, mask | c.GCCapStyle, &values);
 
     // Only the server can write in this way, so it has to be one of its fonts
-    outline.font = c.XLoadQueryFont(c.dpy, "-adobe-helvetica-bold-r-*-*-12-*-*-*-*-*-*-*") orelse
-        c.XLoadQueryFont(c.dpy, "fixed");
-    if (outline.font) |font| _ = c.XSetFont(c.dpy, outline.line, font.fid);
+    outline.font = c.XLoadQueryFont(display.dpy, "-adobe-helvetica-bold-r-*-*-12-*-*-*-*-*-*-*") orelse
+        c.XLoadQueryFont(display.dpy, "fixed");
+    if (outline.font) |font| _ = c.XSetFont(display.dpy, outline.line, font.fid);
     screen.outline = @ptrCast(outline);
 }
 
 pub fn wToggleRectangle(screen: *const c.WScreen, x: c_int, y: c_int, width: c_int, height: c_int) void {
-    _ = c.XDrawRectangle(c.dpy, screen.root_win, Outline.of(screen).frame, x, y, @bitCast(width), @bitCast(height));
+    _ = c.XDrawRectangle(display.dpy, screen.root_win, Outline.of(screen).frame, x, y, @bitCast(width), @bitCast(height));
 }
 
 pub fn wToggleLine(screen: *const c.WScreen, x1: c_int, y1: c_int, x2: c_int, y2: c_int) void {
-    _ = c.XDrawLine(c.dpy, screen.root_win, Outline.of(screen).frame, x1, y1, x2, y2);
+    _ = c.XDrawLine(display.dpy, screen.root_win, Outline.of(screen).frame, x1, y1, x2, y2);
 }
 
 /// From the first corner to the others and back.
@@ -67,7 +68,7 @@ pub fn wTogglePolygon(screen: *const c.WScreen, corners: *const [4]c.WMPoint) vo
     var points: [5]c.XPoint = undefined;
     for (points[0..4], corners) |*point, corner| point.* = .{ .x = @truncate(corner.x), .y = @truncate(corner.y) };
     points[4] = points[0];
-    _ = c.XDrawLines(c.dpy, screen.root_win, Outline.of(screen).frame, &points, points.len, c.CoordModeOrigin);
+    _ = c.XDrawLines(display.dpy, screen.root_win, Outline.of(screen).frame, &points, points.len, c.CoordModeOrigin);
 }
 
 /// Arrows and numbers next to a window, like on a technical drawing, for the height
@@ -133,7 +134,7 @@ fn segment(x1: c_int, y1: c_int, x2: c_int, y2: c_int) c.XSegment {
 }
 
 fn draw(screen: *const c.WScreen, segments: []const c.XSegment) void {
-    _ = c.XDrawSegments(c.dpy, screen.root_win, Outline.of(screen).line, @constCast(segments.ptr), cast(c_int, segments.len));
+    _ = c.XDrawSegments(display.dpy, screen.root_win, Outline.of(screen).line, @constCast(segments.ptr), cast(c_int, segments.len));
 }
 
 const Number = struct {
@@ -150,6 +151,6 @@ const Number = struct {
     }
 
     fn draw(number: *const Number, screen: *const c.WScreen, x: c_int, y: c_int) void {
-        _ = c.XDrawString(c.dpy, screen.root_win, Outline.of(screen).line, x, y, &number.digits, number.len);
+        _ = c.XDrawString(display.dpy, screen.root_win, Outline.of(screen).line, x, y, &number.digits, number.len);
     }
 };

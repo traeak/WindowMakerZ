@@ -7,6 +7,7 @@ const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const global = @import("global.zig");
 const input = @import("x11/input.zig");
+const keybindings = @import("keybindings.zig");
 const keyboard = @import("x11/keyboard.zig");
 const preferences = @import("preferences.zig");
 const stacking = @import("stacking.zig");
@@ -85,11 +86,11 @@ const Cycle = struct {
         const code = event.keycode;
         const right = code == keyboard.wKeycodeOf(c.XK_Right);
         const left = code == keyboard.wKeycodeOf(c.XK_Left);
-        const next_in_group = isKey(c.WKBD_GROUPNEXT, event);
-        const previous_in_group = isKey(c.WKBD_GROUPPREV, event);
-        if (isKey(c.WKBD_FOCUSNEXT, event) or next_in_group or right) {
+        const next_in_group = isKey(keybindings.group_next, event);
+        const previous_in_group = isKey(keybindings.group_previous, event);
+        if (isKey(keybindings.focus_next, event) or next_in_group or right) {
             cycle.step(false, right, next_in_group);
-        } else if (isKey(c.WKBD_FOCUSPREV, event) or previous_in_group or left) {
+        } else if (isKey(keybindings.focus_previous, event) or previous_in_group or left) {
             cycle.step(true, left, previous_in_group);
         } else if (code == keyboard.wKeycodeOf(c.XK_Home)) {
             cycle.choose(switchpanel.wSwitchPanelSelectFirst(cycle.panel.?, c.False), true);
@@ -127,7 +128,7 @@ const Outcome = enum {
 fn isKey(command: usize, event: *const c.WEvent) bool {
     // Without Caps Lock and the like
     const modifiers = event.state & global.shortcut.modifiers_mask;
-    const binding = &c.wKeyBindings[command];
+    const binding = &keybindings.bindings[command];
     return binding.keycode == event.keycode and binding.modifier == modifiers;
 }
 
@@ -141,10 +142,10 @@ pub fn StartWindozeCycle(window: ?*Window, start: *const c.WEvent, next: c.Bool,
     const screen: *c.WScreen = startup.wScreenForRootWindow(start.root) orelse first.screen_ptr;
     const forward = next != 0;
     const command: usize = if (class_only != 0)
-        (if (forward) c.WKBD_GROUPNEXT else c.WKBD_GROUPPREV)
+        (if (forward) keybindings.group_next else keybindings.group_previous)
     else
-        (if (forward) c.WKBD_FOCUSNEXT else c.WKBD_FOCUSPREV);
-    const binding = c.wKeyBindings[command];
+        (if (forward) keybindings.focus_next else keybindings.focus_previous);
+    const binding = keybindings.bindings[command];
 
     const has_modifier = binding.modifier != 0;
     if (has_modifier) input.wGrabKeyboard(screen.root_win, c.False);

@@ -6,8 +6,8 @@ const global = @import("../global.zig");
 const c = common.c;
 const tr = common.tr;
 
-/// Everybody in x11/ uses it as c.dpy. Null while there is no connection.
-export var dpy: ?*c.Display = null;
+/// Everybody in x11/ uses it as dpy. Null while there is no connection.
+pub var dpy: ?*c.Display = null;
 
 /// Without a name it is the one of the environment.
 pub fn wDisplayName(name: ?[*:0]const u8) [*:0]const u8 {

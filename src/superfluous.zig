@@ -74,8 +74,7 @@ const Bounce = struct {
 };
 
 pub fn wAppBounce(application: *c.WApplication) void {
-    const wanted = preferences;
-    if (wanted.no_animations != 0 or wanted.do_not_make_appicons_bounce != 0) return;
+    if (preferences.no_animations != 0 or preferences.do_not_make_appicons_bounce != 0) return;
     if (application.flags.bouncing) return;
     const app_icon: *c.WAppIcon = application.app_icon orelse return;
 

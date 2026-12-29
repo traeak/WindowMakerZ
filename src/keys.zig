@@ -7,6 +7,7 @@ const dialogwindow = @import("dialogwindow.zig");
 const framepaint = @import("framepaint.zig");
 const global = @import("global.zig");
 const input = @import("x11/input.zig");
+const keybindings = @import("keybindings.zig");
 const keyboard = @import("x11/keyboard.zig");
 const timers = @import("timers.zig");
 const plist = @import("plist.zig");
@@ -30,7 +31,7 @@ pub fn pressed(event: *c.WEvent) void {
 
     const code: c.KeyCode = @truncate(event.keycode);
     if (@as(?*c.WKeyNode, shortcut.curpos)) |position| {
-        const cancel = c.wKeyBindings[c.WKBD_KEYCHAIN_CANCEL];
+        const cancel = keybindings.bindings[keybindings.keychain_cancel];
         if (event.keycode == cancel.keycode and modifiers == cancel.modifier) return leaveChain();
         const key = keytree.find(position.first_child, modifiers, code) orelse return leaveChain();
         if (key.first_child != null) {
@@ -47,7 +48,7 @@ pub fn pressed(event: *c.WEvent) void {
         } else leaveChain();
         run(key, screen, event, if (stays) parent else null);
     } else {
-        const key = keytree.find(c.wKeyTreeRoot, modifiers, code) orelse return giveToDialog(screen, event);
+        const key = keytree.find(keytree.tree, modifiers, code) orelse return giveToDialog(screen, event);
         if (key.first_child != null) {
             shortcut.curpos = key;
             grabForChain(screen);

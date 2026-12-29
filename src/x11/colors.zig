@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const display = @import("display.zig");
 const main = @import("../main.zig");
 const preferences = @import("../preferences.zig");
 const c = common.c;
@@ -21,7 +22,7 @@ pub fn wInitColors(screen: *c.WScreen) c.Bool {
         wanted.flags |= c.RC_DefaultVisual;
     }
 
-    screen.rcontext = c.RCreateContext(c.dpy, screen.screen, &wanted);
+    screen.rcontext = c.RCreateContext(display.dpy, screen.screen, &wanted);
     const context = screen.rcontext orelse {
         common.fatal(@src(), common.tr("can't create Context on screen %d, %s"), .{ screen.screen, c.RMessageForError(c.RErrorCode) });
         return c.False;
@@ -34,14 +35,14 @@ pub fn wInitColors(screen: *c.WScreen) c.Bool {
 
 /// What programs get that don't ask for something else.
 pub fn wDefaultVisual(id: *c_int, class: *c_int) void {
-    const visual: *const c.Visual = c.XDefaultVisual(c.dpy, c.XDefaultScreen(c.dpy));
+    const visual: *const c.Visual = c.XDefaultVisual(display.dpy, c.XDefaultScreen(display.dpy));
     id.* = @intCast(visual.visualid);
     class.* = visual.class;
 }
 
 /// For the default screen, when nobody manages it.
 pub fn defaultContext() ?*c.RContext {
-    return c.RCreateContext(c.dpy, c.XDefaultScreen(c.dpy), null);
+    return c.RCreateContext(display.dpy, c.XDefaultScreen(display.dpy), null);
 }
 
 /// For people who want to know what our windows have.
@@ -53,8 +54,8 @@ pub fn describe(screen: *const c.WScreen) struct { visual: c_uint, class: [*:0]c
 /// The names of the X server, "#rgb" and "rgb:r/g/b" and so on.
 pub fn wParseColor(name: [*:0]const u8, color: *c.RColor) c.Bool {
     var found: c.XColor = undefined;
-    const map = c.XDefaultColormap(c.dpy, c.XDefaultScreen(c.dpy));
-    if (c.XParseColor(c.dpy, map, name, &found) == 0) return c.False;
+    const map = c.XDefaultColormap(display.dpy, c.XDefaultScreen(display.dpy));
+    if (c.XParseColor(display.dpy, map, name, &found) == 0) return c.False;
     color.* = .{
         .red = @truncate(found.red >> 8),
         .green = @truncate(found.green >> 8),
@@ -114,7 +115,7 @@ fn find(look: Look, color: c.RColor) c.XColor {
     } else {
         // The server knows the nearest one that it has, and gives us the same again
         // for the same color
-        _ = c.XAllocColor(c.dpy, look.colormap, &result);
+        _ = c.XAllocColor(display.dpy, look.colormap, &result);
     }
     return result;
 }

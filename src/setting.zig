@@ -20,7 +20,7 @@ pub const Setting = struct {
     default: [:0]const u8,
     /// Returns nothing if neither the value nor the default can be used.
     apply: *const fn (Context, *Plist) ?Refresh,
-    /// Its number in wKeyBindings, if it is a shortcut.
+    /// Its number in keybindings.zig, if it is a shortcut.
     shortcut: ?usize = null,
 };
 

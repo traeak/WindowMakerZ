@@ -9,6 +9,7 @@ const fonts = @import("fonts.zig");
 const global = @import("global.zig");
 const paint = @import("paint.zig");
 const input = @import("x11/input.zig");
+const keybindings = @import("keybindings.zig");
 const keyboard = @import("x11/keyboard.zig");
 const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
@@ -157,7 +158,7 @@ fn choose(map: *Map) void {
 
 fn closes(key: *c.WEvent) bool {
     if (key.keycode == keyboard.wKeycodeOf(c.XK_Escape)) return true;
-    const binding = c.wKeyBindings[c.WKBD_WORKSPACEMAP];
+    const binding = keybindings.bindings[keybindings.workspace_map];
     return binding.keycode != 0 and binding.keycode == key.keycode and binding.modifier == key.state & global.shortcut.modifiers_mask;
 }
 

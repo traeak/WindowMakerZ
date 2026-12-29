@@ -23,8 +23,6 @@ const tr = common.tr;
 const eql = std.mem.eql;
 const span = std.mem.span;
 
-/// C compilers rely on this alignment for arrays: the ABI promises it.
-export var wKeyBindings: [c.WKBD_LAST]c.WShortKey align(16) = std.mem.zeroes([c.WKBD_LAST]c.WShortKey);
 /// Without the directory.
 var program_name: [*:0]const u8 = "";
 

@@ -68,11 +68,10 @@ pub fn wBalloonEnteredObject(screen: *c.WScreen, maybe: ?*c.WObjDescriptor) void
         balloon.at_once = false;
         return;
     };
-    const prefs = preferences;
     const wanted = switch (object.parent_type) {
-        c.WCLASS_FRAME => prefs.window_balloon != 0,
-        c.WCLASS_DOCK_ICON, c.WCLASS_APPICON => prefs.appicon_balloon != 0,
-        c.WCLASS_MINIWINDOW => prefs.miniwin_title_balloon != 0 or prefs.miniwin_preview_balloon != 0,
+        c.WCLASS_FRAME => preferences.window_balloon != 0,
+        c.WCLASS_DOCK_ICON, c.WCLASS_APPICON => preferences.appicon_balloon != 0,
+        c.WCLASS_MINIWINDOW => preferences.miniwin_title_balloon != 0 or preferences.miniwin_preview_balloon != 0,
         else => false,
     };
     if (wanted) switch (object.parent_type) {

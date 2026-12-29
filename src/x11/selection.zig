@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const display = @import("display.zig");
 const c = common.c;
 const gpa = common.gpa;
 const events = @import("events.zig");
@@ -18,7 +19,7 @@ pub const Buffer = [2 * longest]u8;
 
 /// What is selected in the window can be pasted elsewhere.
 pub fn own(window: c.Window) void {
-    _ = c.XSetSelectionOwner(c.dpy, c.XA_PRIMARY, window, global.timestamp.last_event);
+    _ = c.XSetSelectionOwner(display.dpy, c.XA_PRIMARY, window, global.timestamp.last_event);
 }
 
 /// The answer comes as an event, see receive().
@@ -27,7 +28,7 @@ pub fn request(window: c.Window) void {
 }
 
 fn requestAs(window: c.Window, target: c.Atom) void {
-    _ = c.XConvertSelection(c.dpy, c.XA_PRIMARY, target, wAtom("WM_DIALOG_SELECTION"), window, global.timestamp.last_event);
+    _ = c.XConvertSelection(display.dpy, c.XA_PRIMARY, target, wAtom("WM_DIALOG_SELECTION"), window, global.timestamp.last_event);
 }
 
 /// The text for a SelectionNotify event, if there is any.
@@ -43,7 +44,7 @@ pub fn receive(event: *const c.WEvent, buffer: *Buffer) ?[]const u8 {
     var length: c_ulong = 0;
     var left: c_ulong = 0;
     var data: [*c]u8 = null;
-    if (c.XGetWindowProperty(c.dpy, event.window, answer.property, 0, longest / 4, c.True, c.AnyPropertyType, &kind, &format, &length, &left, &data) != c.Success) return null;
+    if (c.XGetWindowProperty(display.dpy, event.window, answer.property, 0, longest / 4, c.True, c.AnyPropertyType, &kind, &format, &length, &left, &data) != c.Success) return null;
     if (data == null) return null;
     defer _ = c.XFree(data);
     if (format != 8) return null;
@@ -62,14 +63,14 @@ pub fn send(event: *const c.WEvent, text: []const u8) void {
     var known = true;
     if (wanted.target == targets) {
         const types = [_]c.Atom{ targets, utf8, c.XA_STRING };
-        _ = c.XChangeProperty(c.dpy, wanted.requestor, property, c.XA_ATOM, 32, c.PropModeReplace, @ptrCast(&types), types.len);
+        _ = c.XChangeProperty(display.dpy, wanted.requestor, property, c.XA_ATOM, 32, c.PropModeReplace, @ptrCast(&types), types.len);
     } else if (wanted.target == utf8) {
-        _ = c.XChangeProperty(c.dpy, wanted.requestor, property, utf8, 8, c.PropModeReplace, text.ptr, @intCast(text.len));
+        _ = c.XChangeProperty(display.dpy, wanted.requestor, property, utf8, 8, c.PropModeReplace, text.ptr, @intCast(text.len));
     } else if (wanted.target == c.XA_STRING) {
         const buffer = gpa.alloc(u8, text.len) catch common.oom();
         defer gpa.free(buffer);
         const latin = inputmethod.toLatin1(text, buffer);
-        _ = c.XChangeProperty(c.dpy, wanted.requestor, property, c.XA_STRING, 8, c.PropModeReplace, latin.ptr, @intCast(latin.len));
+        _ = c.XChangeProperty(display.dpy, wanted.requestor, property, c.XA_STRING, 8, c.PropModeReplace, latin.ptr, @intCast(latin.len));
     } else {
         known = false;
     }
@@ -83,7 +84,7 @@ pub fn send(event: *const c.WEvent, text: []const u8) void {
 pub fn wSelectedText(screen: *const c.WScreen) ?[*:0]u8 {
     if (askOwner(screen)) |text| return text;
     var size: c_int = 0;
-    const data: [*:0]u8 = c.XFetchBuffer(c.dpy, &size, 0) orelse return null;
+    const data: [*:0]u8 = c.XFetchBuffer(display.dpy, &size, 0) orelse return null;
     defer _ = c.XFree(data);
     return common.copyText(data);
 }
@@ -91,9 +92,9 @@ pub fn wSelectedText(screen: *const c.WScreen) ?[*:0]u8 {
 /// Old programs exchange text with these. They can turn them only if there are all.
 pub fn wCreateCutBuffers() void {
     // XStoreBuffer() uses this one too
-    const root = c.XRootWindow(c.dpy, 0);
+    const root = c.XRootWindow(display.dpy, 0);
     var count: c_int = 0;
-    const properties: ?[*]c.Atom = c.XListProperties(c.dpy, root, &count);
+    const properties: ?[*]c.Atom = c.XListProperties(display.dpy, root, &count);
     defer if (properties) |list| {
         _ = c.XFree(list);
     };
@@ -102,15 +103,15 @@ pub fn wCreateCutBuffers() void {
         c.XA_CUT_BUFFER0, c.XA_CUT_BUFFER1, c.XA_CUT_BUFFER2, c.XA_CUT_BUFFER3,
         c.XA_CUT_BUFFER4, c.XA_CUT_BUFFER5, c.XA_CUT_BUFFER6, c.XA_CUT_BUFFER7,
     }, 0..) |buffer, i| {
-        if (std.mem.findScalar(c.Atom, known, buffer) == null) _ = c.XStoreBuffer(c.dpy, "", 0, @intCast(i));
+        if (std.mem.findScalar(c.Atom, known, buffer) == null) _ = c.XStoreBuffer(display.dpy, "", 0, @intCast(i));
     }
 }
 
 fn askOwner(screen: *const c.WScreen) ?[*:0]u8 {
     const window = screen.info_window;
     const property = wAtom("CLIPBOARD");
-    _ = c.XDeleteProperty(c.dpy, window, property);
-    _ = c.XConvertSelection(c.dpy, c.XA_PRIMARY, c.XA_STRING, property, window, c.CurrentTime);
+    _ = c.XDeleteProperty(display.dpy, window, property);
+    _ = c.XConvertSelection(display.dpy, c.XA_PRIMARY, c.XA_STRING, property, window, c.CurrentTime);
 
     // The owner may never answer
     var event: c.WEvent = undefined;
@@ -126,7 +127,7 @@ fn askOwner(screen: *const c.WScreen) ?[*:0]u8 {
     var length: c_ulong = 0;
     var left: c_ulong = 0;
     var data: ?[*:0]u8 = null;
-    if (c.XGetWindowProperty(c.dpy, window, property, 0, 1024, c.False, c.XA_STRING, &kind, &format, &length, &left, @ptrCast(&data)) != c.Success) return null;
+    if (c.XGetWindowProperty(display.dpy, window, property, 0, 1024, c.False, c.XA_STRING, &kind, &format, &length, &left, @ptrCast(&data)) != c.Success) return null;
     defer if (data) |text| {
         _ = c.XFree(text);
     };

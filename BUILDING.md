@@ -39,7 +39,8 @@ takes the pointer and the keyboard, reads and writes properties, and tells the r
 what happened: `events.zig` has the queue, `dispatch.zig` calls those who
 want to know, such as `windows.zig` and `clicks.zig`. Outside of it an event is a `WEvent`,
 see `eventqueue.h`. The connection itself is in `display.zig`: code outside of `src/x11`
-must not use it, although `wm.h` declares it for all of it. Types and numbers of X, such as `Window` and `ButtonPress`, are used everywhere.
+must not use it, apart from `fonts.zig`, which reads the settings for fonts. Types and
+numbers of X, such as `Window` and `ButtonPress`, are used everywhere.
 
 The headers in `src` are what is left of the C code. `wm.h` has all of them, and the Zig
 files see them as `c`. They only have structures, such as `WScreen` and `WWindow`,

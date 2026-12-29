@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const display = @import("display.zig");
 const c = common.c;
 const tr = common.tr;
 const events = @import("events.zig");
@@ -25,21 +26,21 @@ pub fn wBecomeManager(screen: *c.WScreen) c.Bool {
     }
     var buffer: [16]u8 = undefined;
     const name = std.fmt.bufPrintSentinel(&buffer, "WM_S{d}", .{screen.screen}, 0) catch unreachable;
-    const selection = c.XInternAtom(c.dpy, name, c.False);
+    const selection = c.XInternAtom(display.dpy, name, c.False);
     screen.sn_atom = selection;
     if (selection == c.None) return c.False;
 
-    const other = c.XGetSelectionOwner(c.dpy, selection);
+    const other = c.XGetSelectionOwner(display.dpy, selection);
     if (other != c.None) {
         if (!preferences.flags.replace) {
             common.message(@src(), tr("another window manager is running"), .{});
             common.warning(@src(), tr("use the --replace flag to replace it"), .{});
             return c.False;
         }
-        _ = c.XSelectInput(c.dpy, other, c.StructureNotifyMask);
+        _ = c.XSelectInput(display.dpy, other, c.StructureNotifyMask);
     }
     createInfoWindow(screen);
-    _ = c.XSetSelectionOwner(c.dpy, selection, screen.info_window, c.CurrentTime);
+    _ = c.XSetSelectionOwner(display.dpy, selection, screen.info_window, c.CurrentTime);
     if (other != c.None) {
         if (!waitUntilGone(other)) {
             common.warning(@src(), tr("other window manager hasn't exited!"), .{});
@@ -47,7 +48,7 @@ pub fn wBecomeManager(screen: *c.WScreen) c.Bool {
         }
         common.message(@src(), tr("replacing the other window manager"), .{});
     }
-    if (c.XGetSelectionOwner(c.dpy, selection) != screen.info_window) return c.False;
+    if (c.XGetSelectionOwner(display.dpy, selection) != screen.info_window) return c.False;
 
     events.announce(screen.root_win, selection, .{ c.CurrentTime, @bitCast(selection), @bitCast(screen.info_window), 0, 0 });
     return c.True;
@@ -55,15 +56,15 @@ pub fn wBecomeManager(screen: *c.WScreen) c.Bool {
 
 /// Somebody else can manage the screen after this. Our window takes the selection with it.
 pub fn wStopManaging(screen: *const c.WScreen) void {
-    _ = c.XSelectInput(c.dpy, screen.root_win, c.NoEventMask);
+    _ = c.XSelectInput(display.dpy, screen.root_win, c.NoEventMask);
     if (@hasDecl(c, "USE_RANDR")) {
-        if (global.xext.randr.supported != 0) c.XRRSelectInput(c.dpy, screen.root_win, 0);
+        if (global.xext.randr.supported != 0) c.XRRSelectInput(display.dpy, screen.root_win, 0);
     }
-    if (screen.info_window != c.None) _ = c.XDestroyWindow(c.dpy, screen.info_window);
+    if (screen.info_window != c.None) _ = c.XDestroyWindow(display.dpy, screen.info_window);
 }
 
 fn createInfoWindow(screen: *c.WScreen) void {
-    screen.info_window = c.XCreateSimpleWindow(c.dpy, screen.root_win, 0, 0, 10, 10, 0, 0, 0);
+    screen.info_window = c.XCreateSimpleWindow(display.dpy, screen.root_win, 0, 0, 10, 10, 0, 0, 0);
 }
 
 fn waitUntilGone(window: c.Window) bool {
@@ -85,14 +86,14 @@ pub fn answer(request: *const c.XSelectionRequestEvent) void {
     if (!can_replace) return;
     // Without a property, it is an old program
     const property = if (request.property != c.None) request.property else request.target;
-    const known = isOurs(request) and request.target == c.XInternAtom(c.dpy, "VERSION", c.False);
+    const known = isOurs(request) and request.target == c.XInternAtom(display.dpy, "VERSION", c.False);
     if (known) {
         // Of the ICCCM
         const icccm = [_]c_long{ 2, 0 };
         properties.wSetNumbers(request.requestor, property, c.XA_INTEGER, &icccm, icccm.len);
     } else {
-        const selection: ?[*:0]u8 = c.XGetAtomName(c.dpy, request.selection);
-        const target: ?[*:0]u8 = c.XGetAtomName(c.dpy, request.target);
+        const selection: ?[*:0]u8 = c.XGetAtomName(display.dpy, request.selection);
+        const target: ?[*:0]u8 = c.XGetAtomName(display.dpy, request.target);
         common.warning(@src(), "received SelectionRequest(%s) for target=\"%s\" from requestor 0x%lX but we have no answer", .{ selection, target, request.requestor });
         if (selection) |name| _ = c.XFree(name);
         if (target) |name| _ = c.XFree(name);

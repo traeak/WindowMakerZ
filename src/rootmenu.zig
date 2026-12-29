@@ -60,6 +60,7 @@ const arrange = @import("arrange.zig");
 const commands = @import("commands.zig");
 const global = @import("global.zig");
 const input = @import("x11/input.zig");
+const keybindings = @import("keybindings.zig");
 const keytree = @import("keytree.zig");
 const menus = @import("menu.zig");
 const preferences = @import("preferences.zig");
@@ -99,7 +100,7 @@ const Shortcut = struct {
     fn create(source: [*:0]const u8, text: [*:0]const u8, menu: *c.WMenu, entry: *c.WMenuEntry) ?*Shortcut {
         const shortcut = gpa.create(Shortcut) catch common.oom();
         shortcut.* = .{ .menu = menu, .entry = entry };
-        var buffer: [c.MAX_SHORTCUT_LENGTH]u8 = undefined;
+        var buffer: [keybindings.text_size]u8 = undefined;
         var words = std.mem.tokenizeScalar(u8, common.cut(&buffer, span(text)), ' ');
         while (words.next()) |word| {
             if (shortcut.addKey(source, text, word)) continue;
@@ -110,7 +111,7 @@ const Shortcut = struct {
     }
 
     fn addKey(shortcut: *Shortcut, source: [*:0]const u8, text: [*:0]const u8, word: []const u8) bool {
-        var buffer: [c.MAX_SHORTCUT_LENGTH]u8 = @splat(0);
+        var buffer: [keybindings.text_size]u8 = @splat(0);
         @memcpy(buffer[0..word.len], word);
         var name: [*:0]u8 = @ptrCast(&buffer);
         var modifiers: c_uint = 0;
@@ -158,7 +159,7 @@ pub fn wRootMenuInsertIntoTree() void {
     while (next) |node| : (next = node.next) {
         const shortcut: *const Shortcut = .from(node);
         const count: c_int = @intCast(shortcut.codes.items.len);
-        const leaf = keytree.wKeyTreeInsert(&c.wKeyTreeRoot, shortcut.modifiers.items.ptr, shortcut.codes.items.ptr, count) orelse continue;
+        const leaf = keytree.wKeyTreeInsert(&keytree.tree, shortcut.modifiers.items.ptr, shortcut.codes.items.ptr, count) orelse continue;
         const action: *c.WKeyAction = keytree.wKeyNodeAddAction(leaf, c.WKN_MENU);
         action.u.menu.menu = shortcut.menu;
         action.u.menu.entry = shortcut.entry;

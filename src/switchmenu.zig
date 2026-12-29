@@ -5,6 +5,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const fonts = @import("fonts.zig");
 const icons = @import("icon.zig");
+const keybindings = @import("keybindings.zig");
 const menupaint = @import("menupaint.zig");
 const menus = @import("menu.zig");
 const notifications = @import("notifications.zig");
@@ -19,7 +20,7 @@ const gpa = common.gpa;
 const isOmnipresent = common.isOmnipresent;
 
 /// With the shortcut of the mark and the name of the workspace.
-const longest_right_text = c.MAX_WORKSPACENAME_WIDTH + c.MAX_SHORTCUT_LENGTH + 16;
+const longest_right_text = c.MAX_WORKSPACENAME_WIDTH + keybindings.text_size + 16;
 
 /// For wMenuInsertCallback().
 const at_end = -1;

@@ -11,6 +11,7 @@ const global = @import("global.zig");
 const hide = @import("hide.zig");
 const icons = @import("icon.zig");
 const inspector = @import("inspector.zig");
+const keybindings = @import("keybindings.zig");
 const windowlist = @import("windowlist.zig");
 const keyboardmove = @import("keyboardmove.zig");
 const main = @import("main.zig");
@@ -93,9 +94,9 @@ const Option = enum(c_int) {
 
     fn key(option: Option) c_int {
         return switch (option) {
-            .keep_on_top => c.WKBD_KEEP_ON_TOP,
-            .keep_at_bottom => c.WKBD_KEEP_AT_BOTTOM,
-            .omnipresent => c.WKBD_OMNIPRESENT,
+            .keep_on_top => keybindings.keep_on_top,
+            .keep_at_bottom => keybindings.keep_at_bottom,
+            .omnipresent => keybindings.omnipresent,
         };
     }
 };
@@ -137,18 +138,18 @@ const Maximization = enum(c_int) {
 
     fn properties(way: Maximization) Properties {
         return switch (way) {
-            .vertical => .{ .indicator = c.MI_SNAP_V, .key = c.WKBD_VMAXIMIZE, .directions = directions_zig.vertical },
-            .horizontal => .{ .indicator = c.MI_SNAP_H, .key = c.WKBD_HMAXIMIZE, .directions = directions_zig.horizontal },
-            .central => .{ .indicator = c.MI_CENTRAL, .key = c.WKBD_CENTRAL, .directions = directions_zig.central },
-            .left_half => .{ .indicator = c.MI_SNAP_LH, .key = c.WKBD_LHMAXIMIZE, .directions = directions_zig.vertical | directions_zig.left },
-            .right_half => .{ .indicator = c.MI_SNAP_RH, .key = c.WKBD_RHMAXIMIZE, .directions = directions_zig.vertical | directions_zig.right },
-            .top_half => .{ .indicator = c.MI_SNAP_TH, .key = c.WKBD_THMAXIMIZE, .directions = directions_zig.horizontal | directions_zig.top },
-            .bottom_half => .{ .indicator = c.MI_SNAP_BH, .key = c.WKBD_BHMAXIMIZE, .directions = directions_zig.horizontal | directions_zig.bottom },
-            .top_left => .{ .indicator = c.MI_SNAP_TL, .key = c.WKBD_LTCMAXIMIZE, .directions = directions_zig.left | directions_zig.top },
-            .top_right => .{ .indicator = c.MI_SNAP_TR, .key = c.WKBD_RTCMAXIMIZE, .directions = directions_zig.right | directions_zig.top },
-            .bottom_left => .{ .indicator = c.MI_SNAP_BL, .key = c.WKBD_LBCMAXIMIZE, .directions = directions_zig.left | directions_zig.bottom },
-            .bottom_right => .{ .indicator = c.MI_SNAP_BR, .key = c.WKBD_RBCMAXIMIZE, .directions = directions_zig.right | directions_zig.bottom },
-            .tiled => .{ .indicator = c.MI_SNAP_TILED, .key = c.WKBD_MAXIMUS, .directions = directions_zig.maximus },
+            .vertical => .{ .indicator = c.MI_SNAP_V, .key = keybindings.maximize_vertically, .directions = directions_zig.vertical },
+            .horizontal => .{ .indicator = c.MI_SNAP_H, .key = keybindings.maximize_horizontally, .directions = directions_zig.horizontal },
+            .central => .{ .indicator = c.MI_CENTRAL, .key = keybindings.central, .directions = directions_zig.central },
+            .left_half => .{ .indicator = c.MI_SNAP_LH, .key = keybindings.maximize_left, .directions = directions_zig.vertical | directions_zig.left },
+            .right_half => .{ .indicator = c.MI_SNAP_RH, .key = keybindings.maximize_right, .directions = directions_zig.vertical | directions_zig.right },
+            .top_half => .{ .indicator = c.MI_SNAP_TH, .key = keybindings.maximize_top, .directions = directions_zig.horizontal | directions_zig.top },
+            .bottom_half => .{ .indicator = c.MI_SNAP_BH, .key = keybindings.maximize_bottom, .directions = directions_zig.horizontal | directions_zig.bottom },
+            .top_left => .{ .indicator = c.MI_SNAP_TL, .key = keybindings.maximize_top_left, .directions = directions_zig.left | directions_zig.top },
+            .top_right => .{ .indicator = c.MI_SNAP_TR, .key = keybindings.maximize_top_right, .directions = directions_zig.right | directions_zig.top },
+            .bottom_left => .{ .indicator = c.MI_SNAP_BL, .key = keybindings.maximize_bottom_left, .directions = directions_zig.left | directions_zig.bottom },
+            .bottom_right => .{ .indicator = c.MI_SNAP_BR, .key = keybindings.maximize_bottom_right, .directions = directions_zig.right | directions_zig.bottom },
+            .tiled => .{ .indicator = c.MI_SNAP_TILED, .key = keybindings.maximus, .directions = directions_zig.maximus },
         };
     }
 
@@ -158,7 +159,7 @@ const Maximization = enum(c_int) {
         for (std.enums.values(Maximization)) |way| {
             if (way.properties().directions == directions) return way.properties().key;
         }
-        return c.WKBD_MAXIMIZE;
+        return keybindings.maximize;
     }
 };
 
@@ -190,7 +191,7 @@ fn setText(entry: *c.WMenuEntry, text: [*:0]const u8) void {
 }
 
 fn shortcutOf(key: usize) ?[*:0]u8 {
-    return shortcuts.showKey(c.wKeyBindings[key]);
+    return shortcuts.showKey(keybindings.bindings[key]);
 }
 
 fn showKey(entry: *c.WMenuEntry, key: c_int) void {
@@ -358,7 +359,7 @@ fn updateWorkspaces(menu: *c.WMenu) void {
         }
         // The keys are for the ten workspaces around the current one
         const near = i / 10 == @divTrunc(screen.current_workspace, 10);
-        setShortcut(menu.entries[i], if (near) shortcutOf(c.WKBD_MOVE_WORKSPACE1 + i % 10) else null);
+        setShortcut(menu.entries[i], if (near) shortcutOf(keybindings.move_workspace1 + i % 10) else null);
     }
     if (!menu.flags.realized) menupaint.wMenuRealize(menu);
 }
@@ -408,8 +409,8 @@ fn updateShortcuts(menu: *c.WMenu, window: *c.WWindow) void {
             menu.flags.realized = false;
         }
 
-        const key = c.WKBD_WINDOW1 + i;
-        const has_key = c.wKeyBindings[key].keycode != 0;
+        const key = keybindings.window1 + i;
+        const has_key = keybindings.bindings[key].keycode != 0;
         const shortcut = if (has_key) shortcutOf(key) else null;
         if (sameText(entry.*.rtext, shortcut)) {
             if (shortcut) |text| common.free(text);
@@ -451,13 +452,13 @@ fn update(menu: *c.WMenu, window: *c.WWindow) void {
     enable(menu, .attributes, !flags.inspector_open);
 
     showKey(entryOf(menu, .maximize), Maximization.keyFor(flags.maximized));
-    showKey(entryOf(menu, .miniaturize), c.WKBD_MINIATURIZE);
-    showKey(entryOf(menu, .shade), c.WKBD_SHADE);
-    showKey(entryOf(menu, .hide), c.WKBD_HIDE);
-    showKey(entryOf(menu, .move_resize), c.WKBD_MOVERESIZE);
-    showKey(entryOf(menu, .select), c.WKBD_SELECT);
-    showKey(entryOf(menu, .launch), c.WKBD_RELAUNCH);
-    showKey(entryOf(menu, .close), c.WKBD_CLOSE);
+    showKey(entryOf(menu, .miniaturize), keybindings.miniaturize);
+    showKey(entryOf(menu, .shade), keybindings.shade);
+    showKey(entryOf(menu, .hide), keybindings.hide);
+    showKey(entryOf(menu, .move_resize), keybindings.move_resize);
+    showKey(entryOf(menu, .select), keybindings.select);
+    showKey(entryOf(menu, .launch), keybindings.relaunch);
+    showKey(entryOf(menu, .close), keybindings.close);
 
     for (entriesOf(menu)) |entry| entry.*.clientdata = window;
     const screen: *c.WScreen = window.screen_ptr;

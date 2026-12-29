@@ -6,6 +6,7 @@ const common = @import("../common.zig");
 const c = common.c;
 const colors = @import("colors.zig");
 const cursors = @import("cursors.zig");
+const display = @import("display.zig");
 const objects = @import("objects.zig");
 const preferences = @import("../preferences.zig");
 const gpa = common.gpa;
@@ -41,7 +42,7 @@ pub fn wCoreCreateTopLevel(
         attributes.save_under = c.True;
     }
     const window = c.XCreateWindow(
-        c.dpy,
+        display.dpy,
         screen.root_win,
         x,
         y,
@@ -54,7 +55,7 @@ pub fn wCoreCreateTopLevel(
         mask,
         &attributes,
     );
-    _ = c.XClearWindow(c.dpy, window);
+    _ = c.XClearWindow(display.dpy, window);
     return create(screen, window, look, width, height);
 }
 
@@ -67,7 +68,7 @@ pub fn wCoreCreate(parent: *Core, x: c_int, y: c_int, width: c_int, height: c_in
     attributes.event_mask = c.KeyPressMask | c.KeyReleaseMask | pointer_events;
     attributes.colormap = screen.w_colormap;
     const window = c.XCreateWindow(
-        c.dpy,
+        display.dpy,
         parent.window,
         x,
         y,
@@ -95,7 +96,7 @@ pub fn wCoreCreateShadow(screen: *c.WScreen, size: c_int) *Core {
     attributes.cursor = cursors.wCursorOf(c.WCUR_NORMAL);
     attributes.colormap = screen.w_colormap;
     const window = c.XCreateWindow(
-        c.dpy,
+        display.dpy,
         screen.root_win,
         0,
         0,
@@ -132,7 +133,7 @@ fn lookOf(core: *const Core) colors.Look {
 pub fn wCoreDestroy(core: *Core) void {
     if (core.stacking != null) common.free(core.stacking);
     objects.wObjectRemove(core.window);
-    _ = c.XDestroyWindow(c.dpy, core.window);
+    _ = c.XDestroyWindow(display.dpy, core.window);
     common.free(core);
 }
 
@@ -151,66 +152,66 @@ pub fn wCoreConfigure(core: *Core, x: c_int, y: c_int, width: c_int, height: c_i
         core.width = w;
         core.height = h;
     }
-    _ = c.XConfigureWindow(c.dpy, core.window, mask, &changes);
+    _ = c.XConfigureWindow(display.dpy, core.window, mask, &changes);
 }
 
 pub fn wCoreMap(core: *const Core) void {
-    _ = c.XMapWindow(c.dpy, core.window);
+    _ = c.XMapWindow(display.dpy, core.window);
 }
 
 pub fn wCoreMapRaised(core: *const Core) void {
-    _ = c.XMapRaised(c.dpy, core.window);
+    _ = c.XMapRaised(display.dpy, core.window);
 }
 
 pub fn wCoreMapChildren(core: *const Core) void {
-    _ = c.XMapSubwindows(c.dpy, core.window);
+    _ = c.XMapSubwindows(display.dpy, core.window);
 }
 
 pub fn wCoreUnmap(core: *const Core) void {
-    _ = c.XUnmapWindow(c.dpy, core.window);
+    _ = c.XUnmapWindow(display.dpy, core.window);
 }
 
 pub fn wCoreMove(core: *const Core, x: c_int, y: c_int) void {
-    _ = c.XMoveWindow(c.dpy, core.window, x, y);
+    _ = c.XMoveWindow(display.dpy, core.window, x, y);
 }
 
 /// Only changes the window, not the size that we remember. The same goes for
 /// wCoreMoveResize().
 pub fn wCoreResize(core: *const Core, width: c_uint, height: c_uint) void {
-    _ = c.XResizeWindow(c.dpy, core.window, width, height);
+    _ = c.XResizeWindow(display.dpy, core.window, width, height);
 }
 
 pub fn wCoreMoveResize(core: *const Core, x: c_int, y: c_int, width: c_uint, height: c_uint) void {
-    _ = c.XMoveResizeWindow(c.dpy, core.window, x, y, width, height);
+    _ = c.XMoveResizeWindow(display.dpy, core.window, x, y, width, height);
 }
 
 pub fn wCoreSetBorder(core: *const Core, color: c.RColor) void {
-    _ = c.XSetWindowBorder(c.dpy, core.window, lookOf(core).pixel(color));
+    _ = c.XSetWindowBorder(display.dpy, core.window, lookOf(core).pixel(color));
 }
 
 pub fn wCoreSetBorderWidth(core: *const Core, width: c_uint) void {
-    _ = c.XSetWindowBorderWidth(c.dpy, core.window, width);
+    _ = c.XSetWindowBorderWidth(display.dpy, core.window, width);
 }
 
 /// Above everything else. The list of stacking.c does not notice; the same goes
 /// for the next ones.
 pub fn wCoreRaise(core: *const Core) void {
-    _ = c.XRaiseWindow(c.dpy, core.window);
+    _ = c.XRaiseWindow(display.dpy, core.window);
 }
 
 pub fn wCoreLower(core: *const Core) void {
-    _ = c.XLowerWindow(c.dpy, core.window);
+    _ = c.XLowerWindow(display.dpy, core.window);
 }
 
 pub fn wCorePlaceUnder(core: *const Core, above: *const Core) void {
     var windows = [_]c.Window{ above.window, core.window };
-    _ = c.XRestackWindows(c.dpy, &windows, windows.len);
+    _ = c.XRestackWindows(display.dpy, &windows, windows.len);
 }
 
 /// Under a window that is not a WCoreWindow.
 pub fn wCorePlaceUnderWindow(core: *const Core, above: c.Window) void {
     var windows = [_]c.Window{ above, core.window };
-    _ = c.XRestackWindows(c.dpy, &windows, windows.len);
+    _ = c.XRestackWindows(display.dpy, &windows, windows.len);
 }
 
 /// Like a program asks for it. `mask` is CWStackMode, and CWSibling if there is one.
@@ -218,26 +219,26 @@ pub fn wCoreStack(core: *const Core, mask: c_uint, sibling: c.Window, mode: c_in
     var changes: c.XWindowChanges = undefined;
     changes.sibling = sibling;
     changes.stack_mode = mode;
-    _ = c.XConfigureWindow(c.dpy, core.window, mask, &changes);
+    _ = c.XConfigureWindow(display.dpy, core.window, mask, &changes);
 }
 
 /// Instead of an image.
 pub fn wCoreSetBackground(core: *const Core, color: c.RColor) void {
-    _ = c.XSetWindowBackground(c.dpy, core.window, lookOf(core).pixel(color));
+    _ = c.XSetWindowBackground(display.dpy, core.window, lookOf(core).pixel(color));
 }
 
 /// Whether the server should keep what the window covers.
 pub fn wCoreSaveUnder(core: *const Core, save: c.Bool) void {
     var attributes: c.XSetWindowAttributes = undefined;
     attributes.save_under = save;
-    _ = c.XChangeWindowAttributes(c.dpy, core.window, c.CWSaveUnder, &attributes);
+    _ = c.XChangeWindowAttributes(display.dpy, core.window, c.CWSaveUnder, &attributes);
 }
 
 /// Where a point of the screen is in the window.
 pub fn wCoreFromScreen(core: *const Core, x: c_int, y: c_int, x_ret: *c_int, y_ret: *c_int) void {
     const screen: *const c.WScreen = core.screen_ptr;
     var child: c.Window = undefined;
-    _ = c.XTranslateCoordinates(c.dpy, screen.root_win, core.window, x, y, x_ret, y_ret, &child);
+    _ = c.XTranslateCoordinates(display.dpy, screen.root_win, core.window, x, y, x_ret, y_ret, &child);
 }
 
 /// The first one is the uppermost.
@@ -245,5 +246,5 @@ pub fn wCoreRestack(cores: [*]const *const Core, count: c_int) void {
     const windows = gpa.alloc(c.Window, @intCast(count)) catch common.oom();
     defer gpa.free(windows);
     for (windows, cores) |*window, core| window.* = core.window;
-    _ = c.XRestackWindows(c.dpy, windows.ptr, count);
+    _ = c.XRestackWindows(display.dpy, windows.ptr, count);
 }

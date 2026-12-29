@@ -2,6 +2,7 @@
 //! ones in the color map that is installed. All others have the same one always.
 
 const common = @import("../common.zig");
+const display = @import("display.zig");
 const c = common.c;
 const events = @import("events.zig");
 const windows = @import("../window.zig");
@@ -22,7 +23,7 @@ pub fn wColormapInstallForWindow(screen: *c.WScreen, focused: ?*c.WWindow) void 
         }
     };
     if (!done) use(screen, colormapOf(if (focused) |window| window.client_win else screen.root_win));
-    _ = c.XSync(c.dpy, c.False);
+    _ = c.XSync(display.dpy, c.False);
 }
 
 /// ICCCM 2.0: a program may ask to install them itself for a while. Afterwards there
@@ -31,7 +32,7 @@ pub fn wColormapAllowClientInstallation(screen: *c.WScreen, starting: c.Bool) vo
     screen.flags.colormap_stuff_blocked = starting != 0;
     if (starting == 0) {
         install(screen);
-        _ = c.XSync(c.dpy, c.False);
+        _ = c.XSync(display.dpy, c.False);
     }
 }
 
@@ -60,17 +61,17 @@ pub fn changed(event: *c.XEvent) void {
 
 fn colormapOf(window: c.Window) ?c.Colormap {
     var attributes: c.XWindowAttributes = undefined;
-    if (window == c.None or c.XGetWindowAttributes(c.dpy, window, &attributes) == 0) return null;
+    if (window == c.None or c.XGetWindowAttributes(display.dpy, window, &attributes) == 0) return null;
     return if (attributes.colormap == c.None) null else attributes.colormap;
 }
 
 fn use(screen: *c.WScreen, colormap: ?c.Colormap) void {
-    const wanted = colormap orelse c.XDefaultColormap(c.dpy, screen.screen);
+    const wanted = colormap orelse c.XDefaultColormap(display.dpy, screen.screen);
     if (screen.current_colormap == wanted) return;
     screen.current_colormap = wanted;
     if (!screen.flags.colormap_stuff_blocked) install(screen);
 }
 
 fn install(screen: *const c.WScreen) void {
-    _ = c.XInstallColormap(c.dpy, screen.current_colormap);
+    _ = c.XInstallColormap(display.dpy, screen.current_colormap);
 }

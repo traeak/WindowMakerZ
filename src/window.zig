@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const events = @import("x11/events.zig");
 const input = @import("x11/input.zig");
+const keybindings = @import("keybindings.zig");
 const notifications = @import("notifications.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
@@ -128,9 +129,9 @@ pub fn wWindowUnsetMark(window: *Window) void {
 
 pub fn wWindowSetKeyGrabs(window: *const Window) void {
     const frame = window.frame.*.core.*.window;
-    for (&c.wKeyBindings, 0..) |key, i| {
+    for (&keybindings.bindings, 0..) |key, i| {
         // The last one is only for the middle of a sequence
-        if (key.keycode == 0 or i == c.WKBD_KEYCHAIN_CANCEL) continue;
+        if (key.keycode == 0 or i == keybindings.keychain_cancel) continue;
         input.wGrabKey(frame, key.keycode, key.modifier);
     }
     rootmenu.wRootMenuBindShortcuts(frame);

@@ -5,6 +5,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const focus = @import("focus.zig");
 const input = @import("x11/input.zig");
+const keybindings = @import("keybindings.zig");
 const keyboard = @import("x11/keyboard.zig");
 const c = common.c;
 const keys = @import("keys.zig");
@@ -27,7 +28,7 @@ pub fn keyPressed(screen: *c.WScreen, event: *c.WEvent, modifiers: c_uint) void 
     screen.flags.mark_capture_mode = c.MARK_CAPTURE_IDLE;
     input.wUngrabKeyboard();
 
-    var buffer: [c.MAX_SHORTCUT_LENGTH]u8 = undefined;
+    var buffer: [keybindings.text_size]u8 = undefined;
     const label = shortcuts.canonical(modifiers, symbol, &buffer) orelse "?";
     if (mode == c.MARK_CAPTURE_SET) return set(screen, event, modifiers, label);
 
@@ -57,7 +58,7 @@ fn withMark(first: ?*c.WWindow, label: [:0]const u8) ?*c.WWindow {
 }
 
 fn set(screen: *c.WScreen, event: *const c.WEvent, modifiers: c_uint, label: [:0]const u8) void {
-    for (&c.wKeyBindings) |binding| {
+    for (&keybindings.bindings) |binding| {
         if (binding.keycode != event.keycode or binding.modifier != modifiers) continue;
         return common.warning(@src(), "window mark: '%s' is already a wmaker binding, mark not assigned", .{label.ptr});
     }

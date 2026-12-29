@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const display = @import("display.zig");
 const global = @import("../global.zig");
 const preferences = @import("../preferences.zig");
 const c = common.c;
@@ -21,8 +22,8 @@ pub const max_monitors = 32;
 pub fn wGetHeads(count: *c_int) ?[*]c.WMRect {
     count.* = 0;
     if (!@hasDecl(c, "USE_XINERAMA")) return null;
-    if (c.XineramaIsActive(c.dpy) == 0) return null;
-    const heads: [*c]c.XineramaScreenInfo = c.XineramaQueryScreens(c.dpy, count);
+    if (c.XineramaIsActive(display.dpy) == 0) return null;
+    const heads: [*c]c.XineramaScreenInfo = c.XineramaQueryScreens(display.dpy, count);
     defer if (heads != null) {
         _ = c.XFree(heads);
     };
@@ -79,7 +80,7 @@ const Outputs = struct {
         for (outputs.all()) |*output| output.stale = true;
         for (0..@intCast(resources.noutput)) |i| {
             const id = resources.outputs[i];
-            const info: *c.XRROutputInfo = c.XRRGetOutputInfo(c.dpy, resources, id) orelse continue;
+            const info: *c.XRROutputInfo = c.XRRGetOutputInfo(display.dpy, resources, id) orelse continue;
             defer c.XRRFreeOutputInfo(info);
             const output = outputs.find(id) orelse add: {
                 if (outputs.count == outputs.storage.len) continue;
@@ -97,7 +98,7 @@ const Outputs = struct {
             output.w = 0;
             output.h = 0;
             if (info.crtc == c.None) continue;
-            const crtc: *c.XRRCrtcInfo = c.XRRGetCrtcInfo(c.dpy, resources, info.crtc) orelse continue;
+            const crtc: *c.XRRCrtcInfo = c.XRRGetCrtcInfo(display.dpy, resources, info.crtc) orelse continue;
             defer c.XRRFreeCrtcInfo(crtc);
             output.x = crtc.x;
             output.y = crtc.y;
@@ -122,7 +123,7 @@ const Outputs = struct {
         var changed = false;
         for (outputs.all()) |*output| {
             if (output.connected or output.crtc == c.None) continue;
-            const result = c.XRRSetCrtcConfig(c.dpy, resources, output.crtc, resources.timestamp, 0, 0, c.None, c.RR_Rotate_0, null, 0);
+            const result = c.XRRSetCrtcConfig(display.dpy, resources, output.crtc, resources.timestamp, 0, 0, c.None, c.RR_Rotate_0, null, 0);
             if (result != c.RRSetConfigSuccess) {
                 common.warning(@src(), "RandR: failed to release CRTC for output %s", .{&output.name});
                 continue;
@@ -156,9 +157,9 @@ const Outputs = struct {
                     if (other.crtc == output.crtc) break true;
                 } else false;
                 if (moved_before) continue;
-                const crtc: *c.XRRCrtcInfo = c.XRRGetCrtcInfo(c.dpy, resources, output.crtc) orelse continue;
+                const crtc: *c.XRRCrtcInfo = c.XRRGetCrtcInfo(display.dpy, resources, output.crtc) orelse continue;
                 defer c.XRRFreeCrtcInfo(crtc);
-                _ = c.XRRSetCrtcConfig(c.dpy, resources, output.crtc, resources.timestamp, output.x - left, output.y, crtc.mode, crtc.rotation, crtc.outputs, crtc.noutput);
+                _ = c.XRRSetCrtcConfig(display.dpy, resources, output.crtc, resources.timestamp, output.x - left, output.y, crtc.mode, crtc.rotation, crtc.outputs, crtc.noutput);
                 const moved = output.crtc;
                 for (outputs.all()) |*other| {
                     if (other.crtc == moved) other.x -= left;
@@ -188,7 +189,7 @@ const Outputs = struct {
             if (w > screen.scr_width or h > screen.scr_height) resize(screen, w, h);
 
             var ids = [_]c.RROutput{output.id};
-            const result = c.XRRSetCrtcConfig(c.dpy, resources, wanted.crtc, resources.timestamp, x, 0, wanted.mode, wanted.rotation, &ids, ids.len);
+            const result = c.XRRSetCrtcConfig(display.dpy, resources, wanted.crtc, resources.timestamp, x, 0, wanted.mode, wanted.rotation, &ids, ids.len);
             if (result == c.RRSetConfigSuccess) {
                 common.warning(@src(), "RandR: auto-activated output %s at +%d+0", .{ &output.name, x });
                 // The next one goes to the right of it
@@ -209,7 +210,7 @@ const Outputs = struct {
 const Choice = struct { crtc: c.RRCrtc, rotation: c.Rotation, mode: c.RRMode, w: c_int, h: c_int };
 
 fn choose(output: *const Output, resources: *c.XRRScreenResources) ?Choice {
-    const info: *c.XRROutputInfo = c.XRRGetOutputInfo(c.dpy, resources, output.id) orelse return null;
+    const info: *c.XRROutputInfo = c.XRRGetOutputInfo(display.dpy, resources, output.id) orelse return null;
     defer c.XRRFreeOutputInfo(info);
     if (info.ncrtc == 0 or info.nmode == 0) return null;
 
@@ -234,7 +235,7 @@ fn choose(output: *const Output, resources: *c.XRRScreenResources) ?Choice {
 /// The first rotation that the CRTC can do, if nobody uses it and it is one for this
 /// output.
 fn rotationIfFree(id: c.RRCrtc, output: c.RROutput, resources: *c.XRRScreenResources) ?c.Rotation {
-    const crtc: *c.XRRCrtcInfo = c.XRRGetCrtcInfo(c.dpy, resources, id) orelse return null;
+    const crtc: *c.XRRCrtcInfo = c.XRRGetCrtcInfo(display.dpy, resources, id) orelse return null;
     defer c.XRRFreeCrtcInfo(crtc);
     if (crtc.noutput != 0) return null;
     if (std.mem.findScalar(c.RROutput, crtc.possible[0..@intCast(crtc.npossible)], output) == null) return null;
@@ -246,9 +247,9 @@ fn rotationIfFree(id: c.RRCrtc, output: c.RROutput, resources: *c.XRRScreenResou
 
 /// The size of the whole screen. Pixels keep their size in millimetres.
 fn resize(screen: *const c.WScreen, w: c_int, h: c_int) void {
-    const mm_w = @divTrunc(@as(c_long, c.XDisplayWidthMM(c.dpy, screen.screen)) * w, screen.scr_width);
-    const mm_h = @divTrunc(@as(c_long, c.XDisplayHeightMM(c.dpy, screen.screen)) * h, screen.scr_height);
-    c.XRRSetScreenSize(c.dpy, screen.root_win, w, h, @intCast(mm_w), @intCast(mm_h));
+    const mm_w = @divTrunc(@as(c_long, c.XDisplayWidthMM(display.dpy, screen.screen)) * w, screen.scr_width);
+    const mm_h = @divTrunc(@as(c_long, c.XDisplayHeightMM(display.dpy, screen.screen)) * h, screen.scr_height);
+    c.XRRSetScreenSize(display.dpy, screen.root_win, w, h, @intCast(mm_w), @intCast(mm_h));
 }
 
 /// From now on wMonitorsChanged() is called when something changes. Returns False if
@@ -258,7 +259,7 @@ pub fn watch(screen: *c.WScreen) c.Bool {
     const outputs = gpa.create(Outputs) catch common.oom();
     outputs.* = .{};
     screen.randr_state = outputs;
-    const resources: *c.XRRScreenResources = c.XRRGetScreenResourcesCurrent(c.dpy, screen.root_win) orelse return c.True;
+    const resources: *c.XRRScreenResources = c.XRRGetScreenResourcesCurrent(display.dpy, screen.root_win) orelse return c.True;
     defer c.XRRFreeScreenResources(resources);
     outputs.read(resources);
     return c.True;
@@ -273,7 +274,7 @@ pub fn forget(screen: *c.WScreen) void {
 /// Asks the server again. Returns False if nothing should be done about it yet.
 pub fn update(screen: *c.WScreen) c.Bool {
     const outputs = Outputs.of(screen);
-    const resources: *c.XRRScreenResources = c.XRRGetScreenResourcesCurrent(c.dpy, screen.root_win) orelse {
+    const resources: *c.XRRScreenResources = c.XRRGetScreenResourcesCurrent(display.dpy, screen.root_win) orelse {
         common.warning(@src(), "wRandR_Update: XRRGetScreenResourcesCurrent failed", .{});
         return c.False;
     };
@@ -303,7 +304,7 @@ pub fn list(screen: *const c.WScreen, places: [*]c.WMRect, primary: *c_int) c_in
         ids[count] = output.id;
         count += 1;
     }
-    const preferred = c.XRRGetOutputPrimary(c.dpy, screen.root_win);
+    const preferred = c.XRRGetOutputPrimary(display.dpy, screen.root_win);
     primary.* = 0;
     if (preferred != c.None) {
         if (std.mem.findScalar(c.RROutput, ids[0..count], preferred)) |index| primary.* = @intCast(index);

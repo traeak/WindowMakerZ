@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const global = @import("global.zig");
 const input = @import("x11/input.zig");
+const keybindings = @import("keybindings.zig");
 const keyboard = @import("x11/keyboard.zig");
 const keys = @import("keys.zig");
 const keytree = @import("keytree.zig");
@@ -18,7 +19,7 @@ const Context = setting.Context;
 const Refresh = setting.Refresh;
 const Plist = @import("base").proplist.PropList;
 
-const longest = c.MAX_SHORTCUT_LENGTH - 1;
+const longest = keybindings.text_size - 1;
 
 /// Several keys, one after the other, have spaces between them. What is longer than `longest` is cut.
 pub fn read(context: Context, value: *Plist) ?c.WShortKey {
@@ -77,9 +78,9 @@ fn parse(context: Context, name: []const u8) ?struct { c_uint, c.KeyCode } {
     return .{ modifiers, code };
 }
 
-/// The chain belongs to wKeyBindings from now on.
+/// The chain belongs to the bindings from now on.
 pub fn use(screen: *c.WScreen, number: usize, shortcut: c.WShortKey) Refresh {
-    const place = &c.wKeyBindings[number];
+    const place = &keybindings.bindings[number];
     shortcuts.wShortKeyFree(place);
     place.* = shortcut;
 
@@ -91,14 +92,14 @@ pub fn use(screen: *c.WScreen, number: usize, shortcut: c.WShortKey) Refresh {
 
     // The menus of the workspaces show these
     return .{ .workspace_menu = switch (number) {
-        c.WKBD_WORKSPACE1...c.WKBD_WORKSPACE10, c.WKBD_LASTWORKSPACE => true,
-        c.WKBD_MOVE_WORKSPACE1...c.WKBD_MOVE_WORKSPACE10 => true,
+        keybindings.workspace1...keybindings.workspace10, keybindings.last_workspace => true,
+        keybindings.move_workspace1...keybindings.move_workspace10 => true,
         else => false,
     } };
 }
 
 pub fn isBound(number: usize, shortcut: c.WShortKey) bool {
-    const old = c.wKeyBindings[number];
+    const old = keybindings.bindings[number];
     if (old.modifier != shortcut.modifier or old.keycode != shortcut.keycode) return false;
     if (old.chain_length != shortcut.chain_length) return false;
     if (shortcut.chain_length <= 1) return true;
@@ -111,13 +112,13 @@ pub fn isBound(number: usize, shortcut: c.WShortKey) bool {
 pub fn rebuildTree() void {
     // It points into the tree
     keys.wCancelKeyChain();
-    keytree.wKeyTreeDestroy(c.wKeyTreeRoot);
-    c.wKeyTreeRoot = null;
+    keytree.wKeyTreeDestroy(keytree.tree);
+    keytree.tree = null;
     global.shortcut.tree_version +%= 1;
 
-    for (&c.wKeyBindings, 0..) |shortcut, number| {
+    for (&keybindings.bindings, 0..) |shortcut, number| {
         // It only has a meaning after the first key of a chain
-        if (number == c.WKBD_KEYCHAIN_CANCEL or shortcut.keycode == 0) continue;
+        if (number == keybindings.keychain_cancel or shortcut.keycode == 0) continue;
         var modifiers: [longest]c_uint = undefined;
         var codes: [longest]c.KeyCode = undefined;
         const count: usize = @intCast(@max(1, shortcut.chain_length));
@@ -127,7 +128,7 @@ pub fn rebuildTree() void {
             @memcpy(modifiers[1..count], shortcut.chain_modifiers[0 .. count - 1]);
             @memcpy(codes[1..count], shortcut.chain_keycodes[0 .. count - 1]);
         }
-        const leaf = keytree.wKeyTreeInsert(&c.wKeyTreeRoot, &modifiers, &codes, @intCast(count)).?;
+        const leaf = keytree.wKeyTreeInsert(&keytree.tree, &modifiers, &codes, @intCast(count)).?;
         keytree.wKeyNodeAddAction(leaf, c.WKN_WKBD).u.wkbd_idx = @intCast(number);
     }
     rootmenu.wRootMenuInsertIntoTree();

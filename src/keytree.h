@@ -30,7 +30,7 @@
  */
 
 typedef enum {
-	WKN_WKBD,   /* action: wKeyBindings command (WKBD_* index) */
+	WKN_WKBD,   /* action: a command of keybindings.zig */
 	WKN_MENU    /* action: root-menu entry callback */
 } WKeyActionType;
 
@@ -61,8 +61,5 @@ typedef struct WKeyNode {
 	struct WKeyNode *first_child;   /* first key of next step in chain */
 	struct WKeyNode *next_sibling;  /* alternative binding at same depth */
 } WKeyNode;
-
-/* Global trie root */
-extern WKeyNode *wKeyTreeRoot;
 
 #endif /* WMKEYTREE_H */

@@ -11,6 +11,7 @@ const pointer = @import("../pointer.zig");
 const windows = @import("../windows.zig");
 const colormap = @import("colormap.zig");
 const dialogwindow = @import("../dialogwindow.zig");
+const display = @import("display.zig");
 const dragdrop = @import("dragdrop.zig");
 const events = @import("events.zig");
 const global = @import("../global.zig");
@@ -125,7 +126,7 @@ pub const Fate = enum { withdrawn, destroyed, taken };
 /// What became of a window that is not shown anymore, if there is more to come.
 /// When it is gone, everybody knows about it afterwards.
 pub fn wFateOf(window: c.Window) Fate {
-    _ = c.XSync(c.dpy, c.False);
+    _ = c.XSync(display.dpy, c.False);
     var event: c.WEvent = undefined;
     if (events.wTakeEvent(c.DestroyNotify, window, &event) != 0) {
         dispatch(&event);

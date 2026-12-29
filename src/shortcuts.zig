@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const keybindings = @import("keybindings.zig");
 const keyboard = @import("x11/keyboard.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -72,7 +73,7 @@ pub fn showKey(key: c.WShortKey) ?[*:0]u8 {
 }
 
 fn showOne(modifiers: c_uint, key: c.KeyCode) ?[*:0]u8 {
-    var buffer: [c.MAX_SHORTCUT_LENGTH]u8 = undefined;
+    var buffer: [keybindings.text_size]u8 = undefined;
     return show(canonical(modifiers, keyboard.wKeysymOf(key), &buffer) orelse return null);
 }
 

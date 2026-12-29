@@ -1,6 +1,7 @@
 //! What happens to an icon that is thrown away: it falls down the screen in pieces.
 
 const common = @import("../common.zig");
+const display = @import("display.zig");
 const c = common.c;
 const events = @import("events.zig");
 const preferences = @import("../preferences.zig");
@@ -43,42 +44,42 @@ pub fn wExplode(core: *const c.WCoreWindow, x: c_int, y: c_int) void {
     const root = screen.root_win;
     // Pixels can only be copied to the root window if it has the same ones
     if (!enabled or screen.w_depth != screen.depth) {
-        _ = c.XUnmapWindow(c.dpy, core.window);
+        _ = c.XUnmapWindow(display.dpy, core.window);
         return;
     }
 
     const size: c_uint = @intCast(preferences.icon_size);
     const gc = screen.rcontext.*.copy_gc;
-    _ = c.XSetClipMask(c.dpy, gc, c.None);
-    const picture = c.XCreatePixmap(c.dpy, root, size, size, cast(c_uint, screen.depth));
-    defer _ = c.XFreePixmap(c.dpy, picture);
-    _ = c.XCopyArea(c.dpy, core.window, picture, gc, 0, 0, size, size, 0, 0);
+    _ = c.XSetClipMask(display.dpy, gc, c.None);
+    const picture = c.XCreatePixmap(display.dpy, root, size, size, cast(c_uint, screen.depth));
+    defer _ = c.XFreePixmap(display.dpy, picture);
+    _ = c.XCopyArea(display.dpy, core.window, picture, gc, 0, 0, size, size, 0, 0);
 
     var storage: [most_pieces]Piece = undefined;
     const pieces = breakUp(&storage, x, y);
-    _ = c.XUnmapWindow(c.dpy, core.window);
+    _ = c.XUnmapWindow(display.dpy, core.window);
 
     var left = pieces.len;
     while (left > 0) {
         var event: c.XEvent = undefined;
         if (events.take(c.ButtonPress, c.None, &event)) {
             events.putBack(&event);
-            _ = c.XClearWindow(c.dpy, root);
+            _ = c.XClearWindow(display.dpy, root);
             break;
         }
         for (pieces) |*piece| {
             if (piece.gone) continue;
-            _ = c.XClearArea(c.dpy, root, piece.left(), piece.y, piece_size, piece_size, c.False);
+            _ = c.XClearArea(display.dpy, root, piece.left(), piece.y, piece_size, piece_size, c.False);
             if (piece.move(screen)) {
                 const from_x = piece.column * piece_size;
                 const from_y = piece.row * piece_size;
-                _ = c.XCopyArea(c.dpy, picture, root, gc, from_x, from_y, piece_size, piece_size, piece.left(), piece.y);
+                _ = c.XCopyArea(display.dpy, picture, root, gc, from_x, from_y, piece_size, piece_size, piece.left(), piece.y);
             } else {
                 piece.gone = true;
                 left -= 1;
             }
         }
-        _ = c.XFlush(c.dpy);
+        _ = c.XFlush(display.dpy);
         common.sleep(c.MINIATURIZE_ANIMATION_DELAY_Z * 2);
     }
 }

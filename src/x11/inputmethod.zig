@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const display = @import("display.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -82,7 +83,7 @@ pub const Context = struct {
 
 fn open() void {
     if (method != null) return;
-    method = c.XOpenIM(c.dpy, null, null, null);
+    method = c.XOpenIM(display.dpy, null, null, null);
     if (method == null) return;
     methods_seen += 1;
     var destroyed: c.XIMCallback = .{ .client_data = null, .callback = forget };

@@ -32,6 +32,7 @@ const commands = @import("commands.zig");
 const docks = @import("dock.zig");
 const events = @import("x11/events.zig");
 const global = @import("global.zig");
+const keybindings = @import("keybindings.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
 const screenshot = @import("screenshot.zig");
@@ -46,61 +47,61 @@ pub fn run(command: c_int, screen: *c.WScreen, window: ?*c.WWindow, event: *c.WE
     if (window) |focused| if (isShown(focused) and focused.flags.focused and forFocused(command, screen, focused, event)) return;
     if (window) |any| if (forWindow(command, screen, any)) return;
     switch (command) {
-        c.WKBD_ROOTMENU => if (!isFullscreen(screen)) {
+        keybindings.root_menu => if (!isFullscreen(screen)) {
             const middle = middleOfMonitor(screen);
             rootmenu.OpenRootMenu(screen, middle.x, middle.y, c.True);
         },
-        c.WKBD_WINDOWLIST => if (!isFullscreen(screen)) {
+        keybindings.window_list => if (!isFullscreen(screen)) {
             const middle = middleOfMonitor(screen);
             switchmenu.OpenSwitchMenu(screen, middle.x, middle.y, c.True);
         },
-        c.WKBD_MINIMIZEALL => {
+        keybindings.minimize_all => {
             winmenu.CloseWindowMenu(screen);
             hide.miniaturizeAll(screen);
         },
-        c.WKBD_RAISELOWER => {
+        keybindings.raise_or_lower => {
             // Not the one that has the focus
             var under: c.Window = undefined;
             if (input.wQueryPointer(screen, &under, null, null, null) == 0) return;
             if (window_zig.wWindowFor(under)) |found| stacking.wRaiseLowerFrame(found.frame.*.core);
         },
-        c.WKBD_WORKSPACEMAP => if (preferences.enable_workspace_pager != 0) workspacemap.StartWorkspaceMap(screen),
-        c.WKBD_FOCUSNEXT => cycling.StartWindozeCycle(window, event, c.True, c.False),
-        c.WKBD_FOCUSPREV => cycling.StartWindozeCycle(window, event, c.False, c.False),
-        c.WKBD_GROUPNEXT => cycling.StartWindozeCycle(window, event, c.True, c.True),
-        c.WKBD_GROUPPREV => cycling.StartWindozeCycle(window, event, c.False, c.True),
-        c.WKBD_FOCUSLEFT => focus.toDirection(screen, .left),
-        c.WKBD_FOCUSRIGHT => focus.toDirection(screen, .right),
-        c.WKBD_FOCUSUP => focus.toDirection(screen, .up),
-        c.WKBD_FOCUSDOWN => focus.toDirection(screen, .down),
-        c.WKBD_WORKSPACE1...c.WKBD_WORKSPACE10 => {
-            const number = inThisLayer(screen, command - c.WKBD_WORKSPACE1);
+        keybindings.workspace_map => if (preferences.enable_workspace_pager != 0) workspacemap.StartWorkspaceMap(screen),
+        keybindings.focus_next => cycling.StartWindozeCycle(window, event, c.True, c.False),
+        keybindings.focus_previous => cycling.StartWindozeCycle(window, event, c.False, c.False),
+        keybindings.group_next => cycling.StartWindozeCycle(window, event, c.True, c.True),
+        keybindings.group_previous => cycling.StartWindozeCycle(window, event, c.False, c.True),
+        keybindings.focus_left => focus.toDirection(screen, .left),
+        keybindings.focus_right => focus.toDirection(screen, .right),
+        keybindings.focus_up => focus.toDirection(screen, .up),
+        keybindings.focus_down => focus.toDirection(screen, .down),
+        keybindings.workspace1...keybindings.workspace10 => {
+            const number = inThisLayer(screen, command - keybindings.workspace1);
             if (mayGoTo(screen, number)) workspaces.wWorkspaceChange(screen, number);
         },
-        c.WKBD_NEXTWORKSPACE => workspaces.wWorkspaceRelativeChange(screen, 1),
-        c.WKBD_PREVWORKSPACE => workspaces.wWorkspaceRelativeChange(screen, -1),
-        c.WKBD_LASTWORKSPACE => workspaces.wWorkspaceChange(screen, screen.last_workspace),
-        c.WKBD_NEXTWSLAYER => {
+        keybindings.next_workspace => workspaces.wWorkspaceRelativeChange(screen, 1),
+        keybindings.previous_workspace => workspaces.wWorkspaceRelativeChange(screen, -1),
+        keybindings.last_workspace => workspaces.wWorkspaceChange(screen, screen.last_workspace),
+        keybindings.next_layer => {
             const number = screen.current_workspace + layer;
             if (hasNextLayer(screen) and mayGoTo(screen, number)) workspaces.wWorkspaceChange(screen, number);
         },
-        c.WKBD_PREVWSLAYER => if (screen.current_workspace >= layer) workspaces.wWorkspaceChange(screen, screen.current_workspace - layer),
-        c.WKBD_WINDOW1...c.WKBD_WINDOW10 => windowShortcut(screen, window, @intCast(command - c.WKBD_WINDOW1)),
-        c.WKBD_SWITCH_SCREEN => pointToNextMonitor(screen),
-        c.WKBD_RUN => commands.ExecuteInputCommand(screen, common.tr("exec %A(Run, Type command:)")),
+        keybindings.previous_layer => if (screen.current_workspace >= layer) workspaces.wWorkspaceChange(screen, screen.current_workspace - layer),
+        keybindings.window1...keybindings.window10 => windowShortcut(screen, window, @intCast(command - keybindings.window1)),
+        keybindings.switch_screen => pointToNextMonitor(screen),
+        keybindings.run => commands.ExecuteInputCommand(screen, common.tr("exec %A(Run, Type command:)")),
         // Never without a question
-        c.WKBD_EXIT => commands.ExecuteExitCommand(screen, 0),
-        c.WKBD_PRINTS => screenshot.ScreenCapture(screen, c.PRINT_SCREEN),
-        c.WKBD_PRINTW => screenshot.ScreenCapture(screen, c.PRINT_WINDOW),
-        c.WKBD_PRINTP => screenshot.ScreenCapture(screen, c.PRINT_PARTIAL),
-        c.WKBD_CLIPRAISELOWER => if (!preferences.flags.noclip) {
+        keybindings.exit => commands.ExecuteExitCommand(screen, 0),
+        keybindings.print_screen => screenshot.ScreenCapture(screen, c.PRINT_SCREEN),
+        keybindings.print_window => screenshot.ScreenCapture(screen, c.PRINT_WINDOW),
+        keybindings.print_part => screenshot.ScreenCapture(screen, c.PRINT_PARTIAL),
+        keybindings.raise_or_lower_clip => if (!preferences.flags.noclip) {
             docks.wDockRaiseLower(screen.workspaces[@intCast(screen.current_workspace)].*.clip);
         },
-        c.WKBD_DOCKRAISELOWER => if (!preferences.flags.nodock) docks.wDockRaiseLower(screen.dock),
-        c.WKBD_MARK_BRING => marks.wait(screen, c.MARK_CAPTURE_BRING),
-        c.WKBD_MARK_JUMP => marks.wait(screen, c.MARK_CAPTURE_JUMP),
+        keybindings.raise_or_lower_dock => if (!preferences.flags.nodock) docks.wDockRaiseLower(screen.dock),
+        keybindings.mark_bring => marks.wait(screen, c.MARK_CAPTURE_BRING),
+        keybindings.mark_jump => marks.wait(screen, c.MARK_CAPTURE_JUMP),
         else => if (@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) {
-            if (command == c.WKBD_TOGGLE) toggleLanguage(screen);
+            if (command == keybindings.toggle_language) toggleLanguage(screen);
         },
     }
 }
@@ -125,52 +126,52 @@ fn forFocused(command: c_int, screen: *c.WScreen, window: *c.WWindow, event: *co
     }
     const core = window.frame.*.core;
     switch (command) {
-        c.WKBD_WINDOWMENU => winmenu.OpenWindowMenu(window, window.frame_x, window.frame_y + window.frame.*.top_width, c.True),
-        c.WKBD_MINIATURIZE => if (!hasAttribute(window, "no_miniaturizable")) {
+        keybindings.window_menu => winmenu.OpenWindowMenu(window, window.frame_x, window.frame_y + window.frame.*.top_width, c.True),
+        keybindings.miniaturize => if (!hasAttribute(window, "no_miniaturizable")) {
             winmenu.CloseWindowMenu(screen);
             if (window.protocols.MINIATURIZE_WINDOW) {
                 x11_client.wClientSendProtocol(window, global.atom.gnustep.wm_miniaturize_window, event.time);
             } else miniaturize.wIconifyWindow(window);
         },
-        c.WKBD_HIDE => {
+        keybindings.hide => {
             const application: ?*c.WApplication = objects.wApplicationOf(window.main_window);
             winmenu.CloseWindowMenu(screen);
             if (application) |known| if (!hasAttribute(known.main_window_desc, "no_appicon")) hide.wHideApplication(known);
         },
-        c.WKBD_HIDE_OTHERS => {
+        keybindings.hide_others => {
             winmenu.CloseWindowMenu(screen);
             hide.wHideOtherApplications(window);
         },
-        c.WKBD_KEEP_ON_TOP => toggleLevel(screen, core, c.WMFloatingLevel),
-        c.WKBD_KEEP_AT_BOTTOM => toggleLevel(screen, core, c.WMSunkenLevel),
-        c.WKBD_OMNIPRESENT => {
+        keybindings.keep_on_top => toggleLevel(screen, core, c.WMFloatingLevel),
+        keybindings.keep_at_bottom => toggleLevel(screen, core, c.WMSunkenLevel),
+        keybindings.omnipresent => {
             winmenu.CloseWindowMenu(screen);
             window_zig.wWindowSetOmnipresent(window, @intFromBool(!window.flags.omnipresent));
         },
-        c.WKBD_RAISE => {
+        keybindings.raise => {
             winmenu.CloseWindowMenu(screen);
             stacking.wRaiseFrame(core);
         },
-        c.WKBD_LOWER => {
+        keybindings.lower => {
             winmenu.CloseWindowMenu(screen);
             stacking.wLowerFrame(core);
         },
-        c.WKBD_SHADE => if (!hasAttribute(window, "no_shadeable")) {
+        keybindings.shade => if (!hasAttribute(window, "no_shadeable")) {
             if (window.flags.shaded) shade.wUnshadeWindow(window) else shade.wShadeWindow(window);
         },
-        c.WKBD_MOVERESIZE => if (isResizable(window) or isMovable(window)) {
+        keybindings.move_resize => if (isResizable(window) or isMovable(window)) {
             winmenu.CloseWindowMenu(screen);
             keyboardmove.run(window);
         },
-        c.WKBD_CLOSE => if (!hasAttribute(window, "no_closable")) {
+        keybindings.close => if (!hasAttribute(window, "no_closable")) {
             winmenu.CloseWindowMenu(screen);
             if (window.protocols.DELETE_WINDOW) x11_client.wClientSendProtocol(window, global.atom.wm.delete_window, event.time);
         },
-        c.WKBD_SELECT => toggleSelected(window),
-        c.WKBD_RELAUNCH => _ = main.RelaunchWindow(window),
-        c.WKBD_MARK_SET => marks.wait(screen, c.MARK_CAPTURE_SET),
-        c.WKBD_MARK_UNSET => if (window.mark_key_label != null) window_zig.wWindowUnsetMark(window),
-        c.WKBD_MARK_SWAP => marks.wait(screen, c.MARK_CAPTURE_SWAP),
+        keybindings.select => toggleSelected(window),
+        keybindings.relaunch => _ = main.RelaunchWindow(window),
+        keybindings.mark_set => marks.wait(screen, c.MARK_CAPTURE_SET),
+        keybindings.mark_unset => if (window.mark_key_label != null) window_zig.wWindowUnsetMark(window),
+        keybindings.mark_swap => marks.wait(screen, c.MARK_CAPTURE_SWAP),
         else => return false,
     }
     return true;
@@ -180,19 +181,19 @@ const Maximizing = struct { directions: c_int, moves_pointer: bool = true };
 
 fn maximizing(command: c_int) ?Maximizing {
     return switch (command) {
-        c.WKBD_MAXIMIZE => .{ .directions = directions.vertical | directions.horizontal, .moves_pointer = false },
-        c.WKBD_VMAXIMIZE => .{ .directions = directions.vertical, .moves_pointer = false },
-        c.WKBD_HMAXIMIZE => .{ .directions = directions.horizontal },
-        c.WKBD_CENTRAL => .{ .directions = directions.central },
-        c.WKBD_LHMAXIMIZE => .{ .directions = directions.vertical | directions.left },
-        c.WKBD_RHMAXIMIZE => .{ .directions = directions.vertical | directions.right },
-        c.WKBD_THMAXIMIZE => .{ .directions = directions.horizontal | directions.top },
-        c.WKBD_BHMAXIMIZE => .{ .directions = directions.horizontal | directions.bottom },
-        c.WKBD_LTCMAXIMIZE => .{ .directions = directions.left | directions.top },
-        c.WKBD_RTCMAXIMIZE => .{ .directions = directions.right | directions.top },
-        c.WKBD_LBCMAXIMIZE => .{ .directions = directions.left | directions.bottom },
-        c.WKBD_RBCMAXIMIZE => .{ .directions = directions.right | directions.bottom },
-        c.WKBD_MAXIMUS => .{ .directions = directions.maximus, .moves_pointer = false },
+        keybindings.maximize => .{ .directions = directions.vertical | directions.horizontal, .moves_pointer = false },
+        keybindings.maximize_vertically => .{ .directions = directions.vertical, .moves_pointer = false },
+        keybindings.maximize_horizontally => .{ .directions = directions.horizontal },
+        keybindings.central => .{ .directions = directions.central },
+        keybindings.maximize_left => .{ .directions = directions.vertical | directions.left },
+        keybindings.maximize_right => .{ .directions = directions.vertical | directions.right },
+        keybindings.maximize_top => .{ .directions = directions.horizontal | directions.top },
+        keybindings.maximize_bottom => .{ .directions = directions.horizontal | directions.bottom },
+        keybindings.maximize_top_left => .{ .directions = directions.left | directions.top },
+        keybindings.maximize_top_right => .{ .directions = directions.right | directions.top },
+        keybindings.maximize_bottom_left => .{ .directions = directions.left | directions.bottom },
+        keybindings.maximize_bottom_right => .{ .directions = directions.right | directions.bottom },
+        keybindings.maximus => .{ .directions = directions.maximus, .moves_pointer = false },
         else => null,
     };
 }
@@ -210,19 +211,19 @@ fn toggleSelected(window: *c.WWindow) void {
 /// visible now.
 fn forWindow(command: c_int, screen: *c.WScreen, window: *c.WWindow) bool {
     switch (command) {
-        c.WKBD_MOVE_WORKSPACE1...c.WKBD_MOVE_WORKSPACE10 => {
-            const number = inThisLayer(screen, command - c.WKBD_MOVE_WORKSPACE1);
+        keybindings.move_workspace1...keybindings.move_workspace10 => {
+            const number = inThisLayer(screen, command - keybindings.move_workspace1);
             if (!mayGoTo(screen, number)) return true;
             workspaces.wWorkspaceMake(screen, number - screen.workspace_count + 1);
             windowplace.wWindowChangeWorkspace(window, number);
         },
-        c.WKBD_MOVE_NEXTWORKSPACE => windowplace.wWindowChangeWorkspaceRelative(window, 1),
-        c.WKBD_MOVE_PREVWORKSPACE => windowplace.wWindowChangeWorkspaceRelative(window, -1),
-        c.WKBD_MOVE_LASTWORKSPACE => windowplace.wWindowChangeWorkspace(window, screen.last_workspace),
-        c.WKBD_MOVE_NEXTWSLAYER => if (hasNextLayer(screen)) windowplace.wWindowChangeWorkspace(window, screen.current_workspace + layer),
-        c.WKBD_MOVE_PREVWSLAYER => if (screen.current_workspace >= layer) windowplace.wWindowChangeWorkspace(window, screen.current_workspace - layer),
-        c.WKBD_MOVE_12_TO_6_HEAD => maximize.moveToNextMonitor(window, .clockwise),
-        c.WKBD_MOVE_6_TO_12_HEAD => maximize.moveToNextMonitor(window, .counterclockwise),
+        keybindings.move_next_workspace => windowplace.wWindowChangeWorkspaceRelative(window, 1),
+        keybindings.move_previous_workspace => windowplace.wWindowChangeWorkspaceRelative(window, -1),
+        keybindings.move_last_workspace => windowplace.wWindowChangeWorkspace(window, screen.last_workspace),
+        keybindings.move_next_layer => if (hasNextLayer(screen)) windowplace.wWindowChangeWorkspace(window, screen.current_workspace + layer),
+        keybindings.move_previous_layer => if (screen.current_workspace >= layer) windowplace.wWindowChangeWorkspace(window, screen.current_workspace - layer),
+        keybindings.move_12_to_6_head => maximize.moveToNextMonitor(window, .clockwise),
+        keybindings.move_6_to_12_head => maximize.moveToNextMonitor(window, .counterclockwise),
         else => return false,
     }
     return true;

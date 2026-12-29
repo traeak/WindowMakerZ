@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const display = @import("display.zig");
 const preferences = @import("../preferences.zig");
 const c = common.c;
 const tr = common.tr;
@@ -22,7 +23,7 @@ pub fn wKeysymName(symbol: c.KeySym) ?[*:0]const u8 {
 
 /// 0 if the keyboard has no such key.
 pub fn wKeycodeOf(symbol: c.KeySym) c.KeyCode {
-    return c.XKeysymToKeycode(c.dpy, symbol);
+    return c.XKeysymToKeycode(display.dpy, symbol);
 }
 
 /// What the key means without modifiers.
@@ -58,17 +59,17 @@ const Map = struct {
     fn read(first: c.KeyCode, last: c.KeyCode) ?Map {
         var lowest: c_int = 0;
         var highest: c_int = 0;
-        _ = c.XDisplayKeycodes(c.dpy, &lowest, &highest);
+        _ = c.XDisplayKeycodes(display.dpy, &lowest, &highest);
         if (first < lowest or last > highest) return null;
         var each: c_int = 0;
-        const symbols = c.XGetKeyboardMapping(c.dpy, first, last - first + 1, &each) orelse return null;
+        const symbols = c.XGetKeyboardMapping(display.dpy, first, last - first + 1, &each) orelse return null;
         return .{ .first = first, .last = last, .each = @intCast(each), .symbols = symbols };
     }
 
     fn readAll() ?Map {
         var lowest: c_int = 0;
         var highest: c_int = 0;
-        _ = c.XDisplayKeycodes(c.dpy, &lowest, &highest);
+        _ = c.XDisplayKeycodes(display.dpy, &lowest, &highest);
         return read(@intCast(lowest), @intCast(highest));
     }
 
@@ -99,7 +100,7 @@ const modifier_names = [8][*:0]const u8{ "ModShift", "ModLock", "ModControl", "M
 
 /// Finds out what the modifiers of the keyboard mean.
 pub fn wReadModifiers() void {
-    const keys: *c.XModifierKeymap = c.XGetModifierMapping(c.dpy) orelse return;
+    const keys: *c.XModifierKeymap = c.XGetModifierMapping(display.dpy) orelse return;
     defer _ = c.XFreeModifiermap(keys);
     const map = Map.readAll() orelse return;
     defer map.deinit();
@@ -231,17 +232,17 @@ pub fn wModifierLabel(mask: c_int) ?[*:0]const u8 {
 
 pub fn wLanguage() c_int {
     var state: c.XkbStateRec = undefined;
-    _ = c.XkbGetState(c.dpy, c.XkbUseCoreKbd, &state);
+    _ = c.XkbGetState(display.dpy, c.XkbUseCoreKbd, &state);
     return state.group;
 }
 
 pub fn wUseLanguage(group: c_int) void {
-    _ = c.XkbLockGroup(c.dpy, c.XkbUseCoreKbd, @intCast(group));
+    _ = c.XkbLockGroup(display.dpy, c.XkbUseCoreKbd, @intCast(group));
 }
 
 /// The one after this that the keyboard has. -1 if it does not say.
 pub fn wNextLanguage(group: c_int) c_int {
-    const keyboard: *c.XkbDescRec = c.XkbGetKeyboard(c.dpy, c.XkbAllComponentsMask, c.XkbUseCoreKbd) orelse return -1;
+    const keyboard: *c.XkbDescRec = c.XkbGetKeyboard(display.dpy, c.XkbAllComponentsMask, c.XkbUseCoreKbd) orelse return -1;
     defer c.XkbFreeKeyboard(keyboard, c.XkbAllComponentsMask, c.True);
     const names: *c.XkbNamesRec = keyboard.names orelse return -1;
     var i: c_int = 1;
@@ -249,7 +250,7 @@ pub fn wNextLanguage(group: c_int) c_int {
         const next = @mod(group + i, c.XkbNumKbdGroups);
         const atom = names.groups[@intCast(next)];
         if (atom == c.None) continue;
-        const name: [*:0]u8 = c.XGetAtomName(c.dpy, atom) orelse continue;
+        const name: [*:0]u8 = c.XGetAtomName(display.dpy, atom) orelse continue;
         defer _ = c.XFree(name);
         if (name[0] != 0) return next;
     }
@@ -264,8 +265,8 @@ pub fn wLanguageLabel(group: c_int, label: *[3]u8) void {
     var count: c_ulong = 0;
     var left: c_ulong = 0;
     var data: ?[*]u8 = null;
-    const rules = c.XInternAtom(c.dpy, "_XKB_RULES_NAMES", c.False);
-    if (c.XGetWindowProperty(c.dpy, c.XDefaultRootWindow(c.dpy), rules, 0, 1024, c.False, c.XA_STRING, &kind, &format, &count, &left, @ptrCast(&data)) != c.Success) return;
+    const rules = c.XInternAtom(display.dpy, "_XKB_RULES_NAMES", c.False);
+    if (c.XGetWindowProperty(display.dpy, c.XDefaultRootWindow(display.dpy), rules, 0, 1024, c.False, c.XA_STRING, &kind, &format, &count, &left, @ptrCast(&data)) != c.Success) return;
     const bytes = data orelse return;
     defer _ = c.XFree(bytes);
 

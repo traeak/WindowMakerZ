@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const display = @import("display.zig");
 const global = @import("../global.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -71,7 +72,7 @@ const Batch = struct {
         if (self.answers[index] == .waiting) {
             // Without the error, if there is one, it would be handed to Xlib
             var failure: ?*c.xcb_generic_error_t = null;
-            const reply: ?*c.xcb_get_property_reply_t = c.xcb_get_property_reply(c.XGetXCBConnection(c.dpy), self.questions[index], @ptrCast(&failure));
+            const reply: ?*c.xcb_get_property_reply_t = c.xcb_get_property_reply(c.XGetXCBConnection(display.dpy), self.questions[index], @ptrCast(&failure));
             if (failure) |f| std.c.free(f);
             self.answers[index] = if (reply) |found| .{ .found = found } else .missing;
         }
@@ -99,7 +100,7 @@ pub fn wAskForProperties(window: c.Window) void {
     wForgetProperties();
     batch = .{ .window = window, .names = atomsOfNewWindows(), .questions = undefined };
     const new = &batch.?;
-    const connection = c.XGetXCBConnection(c.dpy);
+    const connection = c.XGetXCBConnection(display.dpy);
     for (new.names, &new.questions) |name, *question| {
         question.* = c.xcb_get_property(connection, 0, @intCast(window), @intCast(name), c.XCB_ATOM_ANY, 0, everything);
     }
@@ -109,7 +110,7 @@ pub fn wForgetProperties() void {
     const old = if (batch) |*b| b else return;
     for (0..old.answers.len) |i| {
         switch (old.answers[i]) {
-            .waiting => c.xcb_discard_reply(c.XGetXCBConnection(c.dpy), old.questions[i].sequence),
+            .waiting => c.xcb_discard_reply(c.XGetXCBConnection(display.dpy), old.questions[i].sequence),
             .found => |reply| std.c.free(reply),
             .outdated, .missing => {},
         }
@@ -169,7 +170,7 @@ fn readNow(window: c.Window, name: c.Atom, wanted: c.Atom, take: bool) ?Property
     var rest: c_ulong = undefined;
     var data: ?[*]u8 = null;
     if (c.XGetWindowProperty(
-        c.dpy,
+        display.dpy,
         window,
         name,
         0,
@@ -254,7 +255,7 @@ pub fn wHasProperty(window: c.Window, name: c.Atom) c.Bool {
 /// They are `long`, Atom or Window.
 pub fn wSetNumbers(window: c.Window, name: c.Atom, kind: c.Atom, numbers: ?*const anyopaque, count: c_int) void {
     changed(window, name);
-    _ = c.XChangeProperty(c.dpy, window, name, kind, 32, c.PropModeReplace, @ptrCast(numbers), count);
+    _ = c.XChangeProperty(display.dpy, window, name, kind, 32, c.PropModeReplace, @ptrCast(numbers), count);
 }
 
 pub fn wSetNumber(window: c.Window, name: c.Atom, kind: c.Atom, number: c_long) void {
@@ -263,20 +264,20 @@ pub fn wSetNumber(window: c.Window, name: c.Atom, kind: c.Atom, number: c_long) 
 
 pub fn wSetText(window: c.Window, name: c.Atom, kind: c.Atom, text: ?*const anyopaque, length: c_int) void {
     changed(window, name);
-    _ = c.XChangeProperty(c.dpy, window, name, kind, 8, c.PropModeReplace, @ptrCast(text), length);
+    _ = c.XChangeProperty(display.dpy, window, name, kind, 8, c.PropModeReplace, @ptrCast(text), length);
 }
 
 pub fn wDeleteProperty(window: c.Window, name: c.Atom) void {
     changed(window, name);
-    _ = c.XDeleteProperty(c.dpy, window, name);
+    _ = c.XDeleteProperty(display.dpy, window, name);
 }
 
 pub fn wAtom(name: [*:0]const u8) c.Atom {
-    return c.XInternAtom(c.dpy, name, c.False);
+    return c.XInternAtom(display.dpy, name, c.False);
 }
 
 pub fn wAtoms(names: [*]const [*:0]const u8, count: c_int, atoms: [*]c.Atom) void {
-    _ = c.XInternAtoms(c.dpy, @ptrCast(@constCast(names)), count, c.False, atoms);
+    _ = c.XInternAtoms(display.dpy, @ptrCast(@constCast(names)), count, c.False, atoms);
 }
 
 /// A list of strings, each with a null byte at the end. Free it with XFreeStringList().
@@ -305,7 +306,7 @@ pub fn wGetCommand(window: c.Window, list: *[*c][*c]u8, count: *c_int) c.Bool {
 
 pub fn wSetCommand(window: c.Window, list: [*c][*c]u8, count: c_int) void {
     changed(window, c.XA_WM_COMMAND);
-    _ = c.XSetCommand(c.dpy, window, list, count);
+    _ = c.XSetCommand(display.dpy, window, list, count);
 }
 
 /// The title of a window as it was before _NET_WM_NAME, or NULL.
@@ -338,7 +339,7 @@ fn readName(window: c.Window, name: c.Atom) ?[*:0]u8 {
     var value: c.XTextProperty = .{ .value = text.ptr, .encoding = property.kind, .format = 8, .nitems = std.mem.len(text.ptr) };
     var list: [*c][*c]u8 = null;
     var count: c_int = 0;
-    if (c.XmbTextPropertyToTextList(c.dpy, &value, &list, &count) < c.Success or list == null) return text.ptr;
+    if (c.XmbTextPropertyToTextList(display.dpy, &value, &list, &count) < c.Success or list == null) return text.ptr;
     defer c.XFreeStringList(list);
     if (count < 1 or list[0] == null) return text.ptr;
     defer gpa.free(text);
@@ -373,7 +374,7 @@ pub fn PropGetWMClass(window: c.Window, class: *[*c]u8, instance: *[*c]u8) c.Boo
 pub fn wSetClass(window: c.Window, instance: [*c]u8, class: [*c]u8) void {
     changed(window, c.XA_WM_CLASS);
     var hint: c.XClassHint = .{ .res_name = instance, .res_class = class };
-    _ = c.XSetClassHint(c.dpy, window, &hint);
+    _ = c.XSetClassHint(display.dpy, window, &hint);
 }
 
 /// WM_HINTS, or NULL.
@@ -398,7 +399,7 @@ pub fn wGetHints(window: c.Window) ?*c.XWMHints {
 
 pub fn wSetHints(window: c.Window, hints: *c.XWMHints) void {
     changed(window, c.XA_WM_HINTS);
-    _ = c.XSetWMHints(c.dpy, window, hints);
+    _ = c.XSetWMHints(display.dpy, window, hints);
 }
 
 /// WM_NORMAL_HINTS. `old` tells if they are from before the ICCCM, with other rules
@@ -435,7 +436,7 @@ pub fn PropGetNormalHints(window: c.Window, hints: *c.XSizeHints, old: *c_int) c
 
 pub fn setTransientFor(window: c.Window, owner: c.Window) void {
     changed(window, c.XA_WM_TRANSIENT_FOR);
-    _ = c.XSetTransientForHint(c.dpy, window, owner);
+    _ = c.XSetTransientForHint(display.dpy, window, owner);
 }
 
 /// Those that programs should use for their icons.
@@ -448,7 +449,7 @@ pub fn wSetIconSizes(root: c.Window, smallest: c_int, largest: c_int) void {
         .width_inc = 1,
         .height_inc = 1,
     };
-    _ = c.XSetIconSizes(c.dpy, root, &sizes, 1);
+    _ = c.XSetIconSizes(display.dpy, root, &sizes, 1);
 }
 
 /// False if there is none.

@@ -22,9 +22,8 @@ const Frame = c.WFrameWindow;
 /// `like` is what is known about the window of the program, or null for our own ones.
 pub fn create(window: *Window, level: c_int, place: common.c.WMRect, parts: c_int, like: ?*const c.WWindowInfo) *Frame {
     const screen: *c.WScreen = window.screen_ptr;
-    const settings = preferences;
     var flags = parts;
-    if (has_language and settings.modelock != 0) flags |= c.WFF_LANGUAGE_BUTTON;
+    if (has_language and preferences.modelock != 0) flags |= c.WFF_LANGUAGE_BUTTON;
     const frame: *Frame = framewin.wFrameWindowCreate(
         screen,
         level,
@@ -32,9 +31,9 @@ pub fn create(window: *Window, level: c_int, place: common.c.WMRect, parts: c_in
         place.pos.y,
         @bitCast(place.size.width),
         @bitCast(place.size.height),
-        &settings.window_title_clearance,
-        &settings.window_title_min_height,
-        &settings.window_title_max_height,
+        &preferences.window_title_clearance,
+        &preferences.window_title_min_height,
+        &preferences.window_title_max_height,
         flags,
         &screen.window_title_texture,
         &screen.resizebar_texture,
@@ -44,7 +43,7 @@ pub fn create(window: *Window, level: c_int, place: common.c.WMRect, parts: c_in
     );
     window.frame = frame;
     frame.flags.is_client_window_frame = true;
-    frame.flags.justification = @truncate(@as(c_uint, @bitCast(@as(c_int, settings.title_justification))));
+    frame.flags.justification = @truncate(@as(c_uint, @bitCast(@as(c_int, preferences.title_justification))));
     return frame;
 }
 
@@ -83,7 +82,7 @@ pub fn listenToCore(window: *Window) void {
     object.parent_type = c.WCLASS_WINDOW;
 }
 
-/// After a change of the settings.
+/// After a change of the preferences.
 pub fn settingsChanged(window: *Window, changes: notifications.Appearance) void {
     const frame: *Frame = window.frame orelse return;
     if (frame.titlebar == null and frame.resizebar == null) return;

@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const display = @import("display.zig");
 const docklaunch = @import("../docklaunch.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -38,13 +39,13 @@ var chosen: c.Atom = c.None;
 
 /// At the start.
 pub fn wPrepareDrops() void {
-    for (std.enums.values(Name)) |name| atoms.set(name, c.XInternAtom(c.dpy, @tagName(name), c.False));
+    for (std.enums.values(Name)) |name| atoms.set(name, c.XInternAtom(display.dpy, @tagName(name), c.False));
 }
 
 /// Lets programs drop something on the window.
 pub fn wAllowDrops(window: c.Window) void {
     const number: c_long = version;
-    _ = c.XChangeProperty(c.dpy, window, atoms.get(.XdndAware), c.XA_ATOM, 32, c.PropModeAppend, @ptrCast(&number), 1);
+    _ = c.XChangeProperty(display.dpy, window, atoms.get(.XdndAware), c.XA_ATOM, 32, c.PropModeAppend, @ptrCast(&number), 1);
 }
 
 /// Whether the message was about something that is dragged.
@@ -59,8 +60,8 @@ pub fn wHandleDragMessage(message: *const c.WEvent) c.Bool {
         if (chosen == c.None) {
             // It waits until it hears that we are done
             events.sendMessage(source, atoms.get(.XdndFinished), .{ @bitCast(message.window), 0, 0, 0, 0 });
-        } else if (source == c.XGetSelectionOwner(c.dpy, atoms.get(.XdndSelection)))
-            _ = c.XConvertSelection(c.dpy, atoms.get(.XdndSelection), chosen, atoms.get(._WINDOWMAKER_XDNDEXCHANGE), message.window, c.CurrentTime);
+        } else if (source == c.XGetSelectionOwner(display.dpy, atoms.get(.XdndSelection)))
+            _ = c.XConvertSelection(display.dpy, atoms.get(.XdndSelection), chosen, atoms.get(._WINDOWMAKER_XDNDEXCHANGE), message.window, c.CurrentTime);
     } else if (kind == atoms.get(.XdndPosition)) {
         // We want to hear about each position, so there is no rectangle where the
         // answer stays the same
@@ -101,7 +102,7 @@ fn accepts(window: c.Window) bool {
 pub fn receive(event: *const c.XSelectionEvent) void {
     if (event.selection != atoms.get(.XdndSelection)) return;
     const window = event.requestor;
-    const source = c.XGetSelectionOwner(c.dpy, atoms.get(.XdndSelection));
+    const source = c.XGetSelectionOwner(display.dpy, atoms.get(.XdndSelection));
     const text = properties.readText(window, atoms.get(._WINDOWMAKER_XDNDEXCHANGE), chosen, true);
     defer if (text) |bytes| gpa.free(bytes);
     events.sendMessage(source, atoms.get(.XdndFinished), .{ @bitCast(window), 0, 0, 0, 0 });

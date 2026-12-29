@@ -25,6 +25,7 @@ const events = @import("x11/events.zig");
 const global = @import("global.zig");
 const hide = @import("hide.zig");
 const input = @import("x11/input.zig");
+const keybindings = @import("keybindings.zig");
 const loop = @import("loop.zig");
 const manage = @import("manage.zig");
 const menus = @import("menu.zig");
@@ -119,7 +120,7 @@ pub fn manageScreens(default_screen_only: bool) void {
     shortcut.modifiers_mask = 0xff & ~@as(c_uint, c.LockMask) & ~input.wFindLockModifiers();
     shortcut.curpos = null;
     shortcut.chain_timer = 0;
-    @memset(std.mem.asBytes(&c.wKeyBindings), 0);
+    @memset(std.mem.asBytes(&keybindings.bindings), 0);
 
     findAtoms();
     if (@hasDecl(c, "USE_DOCK_XDND")) dragdrop.wPrepareDrops();

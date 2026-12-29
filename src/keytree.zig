@@ -7,7 +7,7 @@ const c = common.c;
 const gpa = common.gpa;
 
 /// The first keys.
-export var wKeyTreeRoot: ?*c.WKeyNode = null;
+pub var tree: ?*c.WKeyNode = null;
 
 /// The key among those that are possible next to `first`, or NULL.
 pub fn find(first: ?*c.WKeyNode, modifier: c_uint, key: c.KeyCode) ?*c.WKeyNode {

@@ -20,6 +20,7 @@ const docks = @import("dock.zig");
 const events = @import("x11/events.zig");
 const global = @import("global.zig");
 const iconpaint = @import("iconpaint.zig");
+const keybindings = @import("keybindings.zig");
 const menupaint = @import("menupaint.zig");
 const menus = @import("menu.zig");
 const objects = @import("x11/objects.zig");
@@ -388,7 +389,7 @@ pub fn wWorkspaceMenuMake(screen: *c.WScreen, titled: c.Bool) *c.WMenu {
     _ = menus.wMenuInsertCallback(menu, -1, tr("New"), newChosen, null);
     _ = menus.wMenuInsertCallback(menu, -1, tr("Destroy Last"), destroyLastChosen, null);
     const last_used = menus.wMenuInsertCallback(menu, -1, tr("Last Used"), lastUsedChosen, null);
-    last_used.*.rtext = shortcuts.showKey(c.wKeyBindings[c.WKBD_LASTWORKSPACE]);
+    last_used.*.rtext = shortcuts.showKey(keybindings.bindings[keybindings.last_workspace]);
     return menu;
 }
 
@@ -409,7 +410,7 @@ pub fn wWorkspaceMenuUpdate(screen: *c.WScreen, maybe: ?*c.WMenu) void {
         const entry = entryFor(menu, i);
         if (entry.rtext) |old| common.free(old);
         // The keys are for the ten workspaces around the current one
-        entry.rtext = if (i / 10 == @divTrunc(current, 10)) shortcuts.showKey(c.wKeyBindings[c.WKBD_WORKSPACE1 + i % 10]) else null;
+        entry.rtext = if (i / 10 == @divTrunc(current, 10)) shortcuts.showKey(keybindings.bindings[keybindings.workspace1 + i % 10]) else null;
         entry.flags.indicator_on = i == current;
     }
     menupaint.wMenuRealize(menu);

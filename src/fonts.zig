@@ -70,7 +70,7 @@ fn settings() fontnames.Settings {
 /// Reads what the user has set. Only once, for the next start.
 fn prepare() void {
     if (known_settings != null) return;
-    render.setFontSettings(fontsettings.read(c.dpy.?, display.wDefaultScreen()));
+    render.setFontSettings(fontsettings.read(display.dpy.?, display.wDefaultScreen()));
     const size = programsettings.number("DefaultFontSize");
     known_settings = .{
         .names = .init(.{

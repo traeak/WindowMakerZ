@@ -65,18 +65,23 @@ pub fn pressed(event: *c.WEvent) void {
     }
 }
 
+// X has no names for them
+const button6 = 6;
+const button7 = 7;
+const button8 = 8;
+const button9 = 9;
+
 fn onRootWindow(screen: *c.WScreen, event: *c.WEvent) void {
-    const chosen = preferences;
     switch (event.button) {
-        c.Button1 => act(screen, event, chosen.mouse_button1),
-        c.Button2 => act(screen, event, chosen.mouse_button2),
-        c.Button3 => act(screen, event, chosen.mouse_button3),
-        c.Button8 => act(screen, event, chosen.mouse_button8),
-        c.Button9 => act(screen, event, chosen.mouse_button9),
-        c.Button4 => turn(screen, chosen.mouse_wheel_scroll, true),
-        c.Button5 => turn(screen, chosen.mouse_wheel_scroll, false),
-        c.Button6 => turn(screen, chosen.mouse_wheel_tilt, false),
-        c.Button7 => turn(screen, chosen.mouse_wheel_tilt, true),
+        c.Button1 => act(screen, event, preferences.mouse_button1),
+        c.Button2 => act(screen, event, preferences.mouse_button2),
+        c.Button3 => act(screen, event, preferences.mouse_button3),
+        button8 => act(screen, event, preferences.mouse_button8),
+        button9 => act(screen, event, preferences.mouse_button9),
+        c.Button4 => turn(screen, preferences.mouse_wheel_scroll, true),
+        c.Button5 => turn(screen, preferences.mouse_wheel_scroll, false),
+        button6 => turn(screen, preferences.mouse_wheel_tilt, false),
+        button7 => turn(screen, preferences.mouse_wheel_tilt, true),
         else => {},
     }
 }

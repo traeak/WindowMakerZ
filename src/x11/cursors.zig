@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const display = @import("display.zig");
 const c = common.c;
 
 /// None shows the one of the window behind.
@@ -51,23 +52,23 @@ pub fn wInitCursors() void {
         .{ c.WCUR_SELECT, c.XC_cross },
         .{ c.WCUR_CAPTURE, c.XC_crosshair },
     };
-    inline for (first) |entry| cursors[entry[0]] = c.XCreateFontCursor(c.dpy, entry[1]);
+    inline for (first) |entry| cursors[entry[0]] = c.XCreateFontCursor(display.dpy, entry[1]);
     cursors[c.WCUR_EMPTY] = createEmpty();
 }
 
 fn createEmpty() c.Cursor {
     const nothing: [1]u8 = .{0};
-    const bitmap = c.XCreateBitmapFromData(c.dpy, c.XDefaultRootWindow(c.dpy), &nothing, 1, 1);
-    defer _ = c.XFreePixmap(c.dpy, bitmap);
+    const bitmap = c.XCreateBitmapFromData(display.dpy, c.XDefaultRootWindow(display.dpy), &nothing, 1, 1);
+    defer _ = c.XFreePixmap(display.dpy, bitmap);
     var black = std.mem.zeroes(c.XColor);
-    return c.XCreatePixmapCursor(c.dpy, bitmap, bitmap, &black, &black, 0, 0);
+    return c.XCreatePixmapCursor(display.dpy, bitmap, bitmap, &black, &black, 0, 0);
 }
 
 /// Returns False if there is none with this name.
 pub fn wFindCursor(name: [*:0]const u8, cursor: *c.Cursor) c.Bool {
     for (glyphs) |entry| {
         if (std.ascii.eqlIgnoreCase(entry.name, std.mem.span(name))) {
-            cursor.* = c.XCreateFontCursor(c.dpy, entry.glyph);
+            cursor.* = c.XCreateFontCursor(display.dpy, entry.glyph);
             return c.True;
         }
     }
@@ -93,7 +94,7 @@ pub fn wReadCursor(image_file: [*:0]const u8, mask_file: [*:0]const u8, cursor: 
     white.green = 0xffff;
     white.blue = 0xffff;
     cursor.* = c.XCreatePixmapCursor(
-        c.dpy,
+        display.dpy,
         image.?.pixmap,
         mask.?.pixmap,
         &black,
@@ -113,14 +114,14 @@ const Bitmap = struct {
     hot_y: c_int,
 
     fn free(bitmap: Bitmap) void {
-        _ = c.XFreePixmap(c.dpy, bitmap.pixmap);
+        _ = c.XFreePixmap(display.dpy, bitmap.pixmap);
     }
 };
 
 fn readBitmap(name: [*:0]const u8) ?Bitmap {
     var bitmap: Bitmap = undefined;
-    const root = c.XDefaultRootWindow(c.dpy);
-    switch (c.XReadBitmapFile(c.dpy, root, name, &bitmap.width, &bitmap.height, &bitmap.pixmap, &bitmap.hot_x, &bitmap.hot_y)) {
+    const root = c.XDefaultRootWindow(display.dpy);
+    switch (c.XReadBitmapFile(display.dpy, root, name, &bitmap.width, &bitmap.height, &bitmap.pixmap, &bitmap.hot_x, &bitmap.hot_y)) {
         c.BitmapSuccess => return bitmap,
         c.BitmapFileInvalid => common.warning(@src(), common.tr("\"%s\" is not a valid bitmap file"), .{name}),
         c.BitmapNoMemory => common.warning(@src(), common.tr("out of memory reading bitmap file \"%s\""), .{name}),
@@ -131,14 +132,14 @@ fn readBitmap(name: [*:0]const u8) ?Bitmap {
 
 /// From now on, instead of the one that there was.
 pub fn wUseCursor(screen: *const c.WScreen, which: c.w_cursor, cursor: c.Cursor) void {
-    if (cursors[which] != c.None) _ = c.XFreeCursor(c.dpy, cursors[which]);
+    if (cursors[which] != c.None) _ = c.XFreeCursor(display.dpy, cursors[which]);
     cursors[which] = cursor;
     if (which == c.WCUR_ROOT and cursor != c.None) wShowCursor(screen.root_win, which);
 }
 
 /// While the pointer is in this window.
 pub fn wShowCursor(window: c.Window, which: c.w_cursor) void {
-    _ = c.XDefineCursor(c.dpy, window, cursors[which]);
+    _ = c.XDefineCursor(display.dpy, window, cursors[which]);
 }
 
 /// For calls of X.

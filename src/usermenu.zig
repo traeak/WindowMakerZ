@@ -19,6 +19,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const input = @import("x11/input.zig");
+const keybindings = @import("keybindings.zig");
 const keyboard = @import("x11/keyboard.zig");
 const menupaint = @import("menupaint.zig");
 const menus = @import("menu.zig");
@@ -37,7 +38,7 @@ const Key = struct {
     modifiers: c_uint = 0,
 
     fn parse(text: [*:0]const u8) ?Key {
-        var buffer: [c.MAX_SHORTCUT_LENGTH]u8 = undefined;
+        var buffer: [keybindings.text_size]u8 = undefined;
         var modifiers: c_uint = 0;
         var name: [*:0]u8 = common.cut(&buffer, std.mem.span(text));
         while (std.mem.findScalar(u8, std.mem.span(name), '+')) |plus| {

@@ -47,6 +47,3 @@
 #include "keybind.h"
 #include "keytree.h"
 #include "eventqueue.h"
-
-/* Only for x11/. See x11/display.zig */
-extern Display *dpy;
