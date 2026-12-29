@@ -86,7 +86,7 @@ pub fn isMainIcon(icon: *const AppIcon) bool {
     return dock.type == c.WM_DRAWER and mainIcon(dock) == icon;
 }
 
-export fn wIsADrawer(icon: ?*const AppIcon) c_int {
+pub fn wIsADrawer(icon: ?*const AppIcon) c_int {
     return @intFromBool(isMainIcon(icon orelse return 0));
 }
 
@@ -215,7 +215,7 @@ pub fn slide(icons: []const *AppIcon, to_left: bool) void {
     slide_zig.slide_windows(windows.ptr, cast(c_int, icons.len), from, leftmost.y_pos, leftmost.x_pos, leftmost.y_pos);
 }
 
-export fn wSlideAppicons(icons: [*]const *AppIcon, count: c_int, to_left: c_int) void {
+pub fn wSlideAppicons(icons: [*]const *AppIcon, count: c_int, to_left: c_int) void {
     if (count > 0) slide(icons[0..@intCast(count)], to_left != 0);
 }
 
@@ -230,7 +230,7 @@ fn slideBehind(drawer: *Dock, column: c_int) void {
 }
 
 /// The icon that is moved is not above the drawer any more.
-export fn wDrawerFillTheGap(drawer: *Dock, moving: *AppIcon, was_there: c.Bool) void {
+pub fn wDrawerFillTheGap(drawer: *Dock, moving: *AppIcon, was_there: c.Bool) void {
     const hole = columnOfHole(drawer, moving, was_there != 0);
     var behind: std.ArrayList(*AppIcon) = .empty;
     defer behind.deinit(gpa);

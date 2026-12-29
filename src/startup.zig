@@ -18,6 +18,8 @@ const session = @import("session.zig");
 const switchmenu = @import("switchmenu.zig");
 const windowclicks = @import("windowclicks.zig");
 const client_zig = @import("client.zig");
+const docklaunch = @import("docklaunch.zig");
+const docks = @import("dock.zig");
 const errors = @import("x11/errors.zig");
 const events = @import("x11/events.zig");
 const hide = @import("hide.zig");
@@ -39,17 +41,17 @@ fn known() []const *c.WScreen {
     return screens[0..cast(usize, c.w_global.screen_count)];
 }
 
-export fn wScreenWithNumber(number: c_int) ?*c.WScreen {
+pub fn wScreenWithNumber(number: c_int) ?*c.WScreen {
     return screens[cast(usize, number)];
 }
 
 /// The window may also be another one. Returns null if its screen is not ours.
-export fn wScreenForRootWindow(window: c.Window) ?*c.WScreen {
+pub fn wScreenForRootWindow(window: c.Window) ?*c.WScreen {
     if (known().len == 1) return known()[0];
     return withRoot(window) orelse withRoot(x11_client.wRootOf(window));
 }
 
-export fn wScreenForWindow(window: c.Window) ?*c.WScreen {
+pub fn wScreenForWindow(window: c.Window) ?*c.WScreen {
     if (known().len == 1) return known()[0];
     const root = x11_client.wRootOf(window);
     return if (root != c.None) wScreenForRootWindow(root) else null;
@@ -233,7 +235,7 @@ fn launchDocked(screen: *c.WScreen) void {
 
 fn launch(screen: *c.WScreen, dock: *c.WDock, workspace: c_int) void {
     screen.last_dock = dock;
-    c.wDockDoAutoLaunch(dock, workspace);
+    docklaunch.wDockDoAutoLaunch(dock, workspace);
 }
 
 /// Manages the windows that are there already. No events can be handled meanwhile.
@@ -265,7 +267,7 @@ fn manageAll(screen: *c.WScreen, after_crash: bool) void {
     }
     screen.last_workspace = 0;
     c.wWorkspaceForceChange(screen, 0);
-    if (!c.wPreferences.flags.noclip) c.wDockShowIcons(screen.workspaces[cast(usize, screen.current_workspace)].*.clip);
+    if (!c.wPreferences.flags.noclip) docks.wDockShowIcons(screen.workspaces[cast(usize, screen.current_workspace)].*.clip);
     screen.flags.startup2 = false;
 }
 

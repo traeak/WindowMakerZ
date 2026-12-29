@@ -20,6 +20,7 @@ const stacking = @import("stacking.zig");
 const superfluous = @import("superfluous.zig");
 const x11_client = @import("x11/client.zig");
 const applications = @import("application.zig");
+const framewin = @import("framewin.zig");
 const c = common.c;
 const gpa = common.gpa;
 const hasAttribute = common.hasAttribute;
@@ -258,7 +259,7 @@ fn ownerChanged(window: *Window) void {
 
 /// GNUstep draws its title bars itself.
 fn showFocus(window: *const Window, state: c_int) void {
-    if (window.frame != null and !window.flags.is_gnustep) c.wFrameWindowChangeState(window.frame, state);
+    if (window.frame != null and !window.flags.is_gnustep) framewin.wFrameWindowChangeState(window.frame, state);
 }
 
 /// The menu that the program supplies.

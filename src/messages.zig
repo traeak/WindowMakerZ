@@ -7,10 +7,12 @@ const requests = @import("requests.zig");
 const colormap = @import("x11/colormap.zig");
 const dragdrop = @import("x11/dragdrop.zig");
 const events = @import("x11/events.zig");
+const framewin = @import("framewin.zig");
 const hide_zig = @import("hide.zig");
 const miniaturize = @import("miniaturize.zig");
 const objects = @import("x11/objects.zig");
 const stacking = @import("stacking.zig");
+const startup = @import("startup.zig");
 const c = common.c;
 const tr = common.tr;
 
@@ -24,7 +26,7 @@ pub fn received(event: *c.WEvent) void {
         const window = maybe orelse return;
         if (!window.flags.miniaturized) miniaturize.wIconifyWindow(window);
     } else if (kind == atoms.wm.colormap_notify and event.format == 32) {
-        const screen = c.wScreenForRootWindow(event.window) orelse return;
+        const screen = startup.wScreenForRootWindow(event.window) orelse return;
         colormap.wColormapAllowClientInstallation(screen, @intFromBool(event.data.l[1] == 1));
     } else if (kind == atoms.wmaker.command) {
         obey(&event.data.b);
@@ -38,14 +40,14 @@ pub fn received(event: *c.WEvent) void {
         if (core.*.stacking.*.window_level != level) stacking.ChangeStackingLevel(core, level);
     } else if (kind == atoms.gnustep.titlebar_state) {
         const window = maybe orelse return;
-        c.wFrameWindowChangeState(window.frame, switch (first) {
+        framewin.wFrameWindowChangeState(window.frame, switch (first) {
             c.WMTitleBarNormal => c.WS_UNFOCUSED,
             c.WMTitleBarMain => c.WS_PFOCUSED,
             c.WMTitleBarKey => c.WS_FOCUSED,
             else => return,
         });
     } else if (kind == atoms.wm.ignore_focus_events) {
-        const screen: *c.WScreen = c.wScreenForRootWindow(event.window) orelse return;
+        const screen: *c.WScreen = startup.wScreenForRootWindow(event.window) orelse return;
         screen.flags.ignore_focus_events = first != 0;
     } else if (!requests.received(event)) {
         if (@hasDecl(c, "USE_DOCK_XDND")) if (dragdrop.wHandleDragMessage(event) != 0) return;

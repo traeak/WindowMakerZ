@@ -178,14 +178,14 @@ fn launchedIn(maybe_dock: ?*Dock, pid: c.pid_t) ?*AppIcon {
 }
 
 /// The program is there, or it has ended.
-pub export fn wDockFinishLaunch(icon: *AppIcon) void {
+pub fn wDockFinishLaunch(icon: *AppIcon) void {
     icon.launching = false;
     icon.relaunching = false;
     paint(icon);
 }
 
 /// With what we know about its windows. It belongs to the function then.
-export fn wDockLaunchWithState(maybe: ?*AppIcon, state: *c.WSavedState) void {
+pub fn wDockLaunchWithState(maybe: ?*AppIcon, state: *c.WSavedState) void {
     const icon = maybe orelse return common.free(state);
     if (icon.command == null or icon.running or icon.launching) return common.free(state);
     icon.drop_launch = false;
@@ -198,7 +198,7 @@ export fn wDockLaunchWithState(maybe: ?*AppIcon, state: *c.WSavedState) void {
     paint(icon);
 }
 
-export fn wDockDoAutoLaunch(dock: *Dock, workspace: c_int) void {
+pub fn wDockDoAutoLaunch(dock: *Dock, workspace: c_int) void {
     for (iconsOf(dock)) |maybe| if (maybe) |icon| if (icon.auto_launch) {
         const state = gpa.create(c.WSavedState) catch common.oom();
         state.* = std.mem.zeroInit(c.WSavedState, .{ .workspace = workspace });
@@ -209,7 +209,7 @@ export fn wDockDoAutoLaunch(dock: *Dock, workspace: c_int) void {
 // Files that are dropped on icons
 
 /// In the dock, in the clip of this workspace or in a drawer.
-fn iconWith(screen: *Screen, window: c.Window) callconv(.c) ?*AppIcon {
+pub fn iconWith(screen: *Screen, window: c.Window) ?*AppIcon {
     if (withWindow(screen.dock, window)) |icon| return icon;
     if (withWindow(dock_file.currentClip(screen), window)) |icon| return icon;
     var others: drawers.Iterator = .all(screen);
@@ -222,22 +222,15 @@ fn withWindow(dock: ?*Dock, window: c.Window) ?*AppIcon {
     return null;
 }
 
-fn receiveDrop(screen: *Screen, window: c.Window) callconv(.c) void {
+pub fn receiveDrop(screen: *Screen, window: c.Window) void {
     const icon = iconWith(screen, window) orelse return;
     // Else the program in the icon should get it
     if (icon.icon.*.icon_win == c.None) launch(icon, .drop);
 }
 
-comptime {
-    if (has_drops) {
-        @export(&iconWith, .{ .name = "wDockIconWith" });
-        @export(&receiveDrop, .{ .name = "wDockReceiveDNDDrop" });
-    }
-}
-
 // Windows of programs that may have an icon
 
-export fn wDockFindIconForWindow(dock: *Dock, window: c.Window) ?*AppIcon {
+pub fn wDockFindIconForWindow(dock: *Dock, window: c.Window) ?*AppIcon {
     for (iconsOf(dock)) |maybe| if (maybe) |icon| if (icon.main_window == window) return icon;
     return null;
 }
@@ -262,7 +255,7 @@ const Program = struct {
 };
 
 /// Looks for an icon with the same command first, then for any with the name.
-export fn wDockTrackWindowLaunch(dock: *Dock, window: c.Window) void {
+pub fn wDockTrackWindowLaunch(dock: *Dock, window: c.Window) void {
     var program: Program = .{};
     defer for ([_][*c]u8{ program.instance, program.class, program.command }) |text| common.free(text);
     if (properties.PropGetWMClass(window, &program.class, &program.instance) == 0) return;

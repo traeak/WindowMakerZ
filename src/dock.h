@@ -59,54 +59,8 @@ typedef struct WDock {
     struct WMenu *menu;
 } WDock;
 
-WDock *wDockCreate(WScreen *scr, int type, const char *name);
-
-void wDockDestroy(WDock *dock);
-void wDockHideIcons(WDock *dock);
-void wDockShowIcons(WDock *dock);
-void wDockLower(WDock *dock);
-void wDockRaise(WDock *dock);
-void wDockRaiseLower(WDock *dock);
-
-Bool wDockAttachIcon(WDock *dock, WAppIcon *icon, int x, int y);
-Bool wDockSnapIcon(WDock *dock, WAppIcon *icon, int req_x, int req_y,
-                   int *ret_x, int *ret_y, int redocking);
-Bool wDockFindFreeSlot(WDock *dock, int *req_x, int *req_y);
-void wDockDetach(WDock *dock, WAppIcon *icon);
-Bool wDockMoveIconBetweenDocks(WDock *src, WDock *dest, WAppIcon *icon, int x, int y);
-void wDockReattachIcon(WDock *dock, WAppIcon *icon, int x, int y);
-
-void wSlideAppicons(WAppIcon **appicons, int n, int to_the_left);
-void wDrawerFillTheGap(WDock *drawer, WAppIcon *aicon, Bool redocking);
-
-void wDockFinishLaunch(WAppIcon *icon);
-void wDockTrackWindowLaunch(WDock *dock, Window window);
-WAppIcon *wDockFindIconForWindow(WDock *dock, Window window);
-void wDockDoAutoLaunch(WDock *dock, int workspace);
-void wDockLaunchWithState(WAppIcon *btn, WSavedState *state);
-void wDockSwap(WDock *dock);
-void wClipSnapToHead(WDock *clip);
-
-#ifdef USE_DOCK_XDND
-WAppIcon *wDockIconWith(WScreen *scr, Window window);
-void wDockReceiveDNDDrop(WScreen *scr, Window window);
-#endif
-
-void wClipSaveState(WScreen *scr);
-
-void wDrawersSaveState(WScreen *scr);
-void wDrawersRestoreState(WScreen *scr);
-int wIsADrawer(WAppIcon *aicon);
-
-void wClipUpdateForWorkspaceChange(WScreen *scr, int workspace);
-
-RImage *wClipMakeTile(RImage *normalTile);
-RImage* wDrawerMakeTile(WScreen *scr, RImage *normalTile);
-
 #define WO_FAILED          0
 #define WO_NOT_APPLICABLE  1
 #define WO_SUCCESS         2
-
-int wClipMakeIconOmnipresent(WAppIcon *aicon, int omnipresent);
 
 #endif

@@ -16,9 +16,11 @@ const workspacemap = @import("workspacemap.zig");
 const arrange = @import("arrange.zig");
 const backgrounds = @import("backgrounds.zig");
 const cores = @import("x11/window.zig");
+const docks = @import("dock.zig");
 const events = @import("x11/events.zig");
 const iconpaint = @import("iconpaint.zig");
 const objects = @import("x11/objects.zig");
+const screens = @import("screen.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -103,7 +105,7 @@ export fn wWorkspaceNew(screen: *c.WScreen) c_int {
 /// All clips share an icon. It stays with the one that is shown.
 fn newClip(screen: *c.WScreen) *c.WDock {
     const shown = if (screen.clip_icon) |icon| icon.*.dock else null;
-    const clip = c.wDockCreate(screen, c.WM_CLIP, null);
+    const clip = docks.wDockCreate(screen, c.WM_CLIP, null);
     if (shown) |dock| screen.clip_icon.*.dock = dock;
     return clip;
 }
@@ -133,7 +135,7 @@ export fn wWorkspaceDelete(screen: *c.WScreen, number: c_int) c.Bool {
         if (number >= screen.workspace_count) return c.True;
     }
 
-    if (hasClips()) c.wDockDestroy(workspace.clip);
+    if (hasClips()) docks.wDockDestroy(workspace.clip);
     common.free(workspace.name);
     if (workspace.map) |map| c.RReleaseImage(map);
     gpa.destroy(workspace);
@@ -229,7 +231,7 @@ export fn wWorkspaceForceChange(screen: *c.WScreen, number: c_int) void {
     if (c.wPreferences.enable_workspace_pager != 0 and c.w_global.process_workspacemap_event == 0) workspacemap.wWorkspaceMapUpdate(screen);
     backgrounds.SendHelperMessage(screen, 'C', number + 1, null);
     wWorkspaceMake(screen, number - screen.workspace_count + 1);
-    c.wClipUpdateForWorkspaceChange(screen, number);
+    docks.wClipUpdateForWorkspaceChange(screen, number);
     screen.last_workspace = screen.current_workspace;
     screen.current_workspace = number;
     wWorkspaceMenuUpdate(screen, screen.workspace_menu);
@@ -255,7 +257,7 @@ export fn wWorkspaceForceChange(screen: *c.WScreen, number: c_int) void {
     } else if (screen.clip_icon) |icon| {
         iconpaint.wIconPaint(icon.*.icon);
     }
-    c.wScreenUpdateUsableArea(screen);
+    screens.wScreenUpdateUsableArea(screen);
     pagerinfo.tellSize(screen);
     c.wWorkspaceNameShow(screen, number);
     notifications.workspace_changed.tell(screen);
@@ -459,10 +461,10 @@ export fn wWorkspaceRestoreState(screen: *c.WScreen) void {
 
 fn restoreClip(screen: *c.WScreen, number: usize, state: ?*const PropList) void {
     const workspace: *c.WWorkspace = screen.workspaces[number];
-    if (workspace.clip) |old| c.wDockDestroy(old);
+    if (workspace.clip) |old| docks.wDockDestroy(old);
     const clip: *c.WDock = dockstate.restoreDock(screen, state, c.WM_CLIP);
     workspace.clip = clip;
-    if (number > 0) c.wDockHideIcons(clip);
+    if (number > 0) docks.wDockHideIcons(clip);
 
     // restoreDock() only marks the icons that are on all workspaces, because the clip
     // was not in its place yet. The first workspace has them until another one is shown
@@ -472,7 +474,7 @@ fn restoreClip(screen: *c.WScreen, number: usize, state: ?*const PropList) void 
         const icon: *c.WAppIcon = place.* orelse continue;
         if (!icon.omnipresent) continue;
         icon.omnipresent = false;
-        if (c.wClipMakeIconOmnipresent(icon, c.True) != c.WO_SUCCESS or number == 0) continue;
+        if (docks.wClipMakeIconOmnipresent(icon, c.True) != c.WO_SUCCESS or number == 0) continue;
         place.* = null;
         clip.icon_count -= 1;
         moved += 1;

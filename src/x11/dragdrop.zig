@@ -6,10 +6,12 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const docklaunch = @import("../docklaunch.zig");
 const c = common.c;
 const gpa = common.gpa;
 const events = @import("events.zig");
 const properties = @import("properties.zig");
+const startup = @import("../startup.zig");
 
 const version = 3;
 
@@ -84,8 +86,8 @@ fn choose(types: []const c_long) void {
 }
 
 fn accepts(window: c.Window) bool {
-    const screen: *c.WScreen = c.wScreenForWindow(window) orelse return false;
-    const app: *const c.WAppIcon = c.wDockIconWith(screen, window) orelse return false;
+    const screen: *c.WScreen = startup.wScreenForWindow(window) orelse return false;
+    const app: *const c.WAppIcon = docklaunch.iconWith(screen, window) orelse return false;
     // The program in the icon may do it itself
     const icon: *const c.WIcon = app.icon;
     if (icon.icon_win != c.None) if (properties.readNumbers(icon.icon_win, atoms.get(.XdndAware), c.XA_ATOM, 1, false)) |versions| {
@@ -104,13 +106,13 @@ pub fn receive(event: *const c.XSelectionEvent) void {
     defer if (text) |bytes| gpa.free(bytes);
     events.sendMessage(source, atoms.get(.XdndFinished), .{ @bitCast(window), 0, 0, 0, 0 });
 
-    const screen: *c.WScreen = c.wScreenForWindow(window) orelse return;
+    const screen: *c.WScreen = startup.wScreenForWindow(window) orelse return;
     const files = quoteFiles(text orelse return) catch common.oom();
     defer gpa.free(files);
     if (files.len == 0) return;
     // For %d in the command
     screen.xdestring = files.ptr;
-    c.wDockReceiveDNDDrop(screen, window);
+    docklaunch.receiveDrop(screen, window);
     screen.xdestring = null;
 }
 

@@ -2,8 +2,11 @@
 
 const common = @import("common.zig");
 const focus = @import("focus.zig");
+const framepaint = @import("framepaint.zig");
+const framewin = @import("framewin.zig");
 const keyboard = @import("x11/keyboard.zig");
 const notifications = @import("notifications.zig");
+const screens = @import("screen.zig");
 const c = common.c;
 const windows = @import("window.zig");
 const winmenu = @import("winmenu.zig");
@@ -17,7 +20,7 @@ pub export fn wWindowSingleFocus(maybe: ?*Window) void {
     const core = window.frame.*.core;
     var x = window.frame_x;
     var y = window.frame_y;
-    if (c.wScreenBringInside(window.screen_ptr, &x, &y, core.*.width, core.*.height) != 0) {
+    if (screens.wScreenBringInside(window.screen_ptr, &x, &y, core.*.width, core.*.height) != 0) {
         c.wWindowConfigure(window, x, y, @bitCast(window.client.width), @bitCast(window.client.height));
     }
 }
@@ -86,7 +89,7 @@ pub export fn wWindowUnfocus(window: *Window) void {
             known.flags.semi_focused = false;
             if (known.flags.mapped or known.flags.shaded) {
                 wWindowUnfocus(known);
-                c.wFrameWindowPaint(known.frame);
+                framepaint.wFrameWindowPaint(known.frame);
             }
         };
     }
@@ -97,5 +100,5 @@ pub export fn wWindowUnfocus(window: *Window) void {
 
 /// Programs with GNUstep paint their title bars themselves.
 fn show(window: *Window, state: c_int) void {
-    if (!window.flags.is_gnustep) c.wFrameWindowChangeState(window.frame, state);
+    if (!window.flags.is_gnustep) framewin.wFrameWindowChangeState(window.frame, state);
 }

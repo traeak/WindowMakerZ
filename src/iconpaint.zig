@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const drawers = @import("drawers.zig");
 const c = common.c;
 const fonts = @import("fonts.zig");
 const objects = @import("x11/objects.zig");
@@ -24,7 +25,7 @@ pub fn wIconPaint(icon: ?*c.WIcon) void {
     if (appIconOf(core)) |aicon| {
         if (aicon == @as(?*c.WAppIcon, core.screen_ptr.*.clip_icon))
             drawClip(aicon, canvas)
-        else if (c.wIsADrawer(aicon) != 0)
+        else if (drawers.wIsADrawer(aicon) != 0)
             drawDrawer(aicon, canvas)
         else
             drawAppIcon(aicon, canvas);

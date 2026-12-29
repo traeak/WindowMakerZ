@@ -38,7 +38,7 @@ fn placeOf(offset: c_int) c_int {
 
 /// Where an icon would go that is moved to this position. The place has to be free, or one that
 /// is there already can move away. Leaves the place alone if there is none.
-pub export fn wDockSnapIcon(dock: *Dock, icon: *AppIcon, x: c_int, y: c_int, column: *c_int, row: *c_int, redocking: c_int) c.Bool {
+pub fn wDockSnapIcon(dock: *Dock, icon: *AppIcon, x: c_int, y: c_int, column: *c_int, row: *c_int, redocking: c_int) c.Bool {
     if (c.wPreferences.flags.noupdates) return c.False;
     const stays = redocking != 0;
     if (!stays and dock.icon_count >= dock.max_icons) return c.False;
@@ -136,7 +136,7 @@ fn inDrawer(drawer: *Dock, icon: *AppIcon, wanted: Place, stays: bool) ?Place {
 }
 
 /// For one that has no place yet. Leaves the place alone if all are taken.
-pub export fn wDockFindFreeSlot(dock: *Dock, column: *c_int, row: *c_int) c.Bool {
+pub fn wDockFindFreeSlot(dock: *Dock, column: *c_int, row: *c_int) c.Bool {
     const found = freePlace(dock) orelse return c.False;
     column.* = found.x;
     row.* = found.y;

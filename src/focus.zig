@@ -15,6 +15,7 @@ const shade = @import("shade.zig");
 const stacking = @import("stacking.zig");
 const x11_client = @import("x11/client.zig");
 const applications = @import("application.zig");
+const framewin = @import("framewin.zig");
 const objects = @import("x11/objects.zig");
 const c = common.c;
 const cast = common.cast;
@@ -198,7 +199,7 @@ pub fn wSelectWindow(window: *c.WWindow, flag: c.Bool) void {
     const screen: *c.WScreen = window.screen_ptr;
     const is_selected = flag != 0;
     window.flags.selected = is_selected;
-    c.wFrameWindowShowBorder(window.frame, @intFromBool(is_selected));
+    framewin.wFrameWindowShowBorder(window.frame, @intFromBool(is_selected));
     if (!common.hasBorder(window)) {
         cores.wCoreSetBorderWidth(window.frame.*.core, if (is_selected) @bitCast(screen.frame_border_width) else 0);
     }

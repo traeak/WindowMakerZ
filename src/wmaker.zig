@@ -3,19 +3,9 @@
 pub const main = @import("main.zig").main;
 
 comptime {
-    _ = @import("dock.zig");
-    _ = @import("docklaunch.zig");
-    _ = @import("dockslots.zig");
-    _ = @import("dockstate.zig");
-    _ = @import("drawers.zig");
-    _ = @import("framepaint.zig");
-    _ = @import("framewin.zig");
     _ = @import("keytree.zig");
     _ = @import("menu.zig");
     _ = @import("menupaint.zig");
-    _ = @import("screen.zig");
-    _ = @import("screenshot.zig");
-    _ = @import("startup.zig");
     _ = @import("attributes.zig");
     _ = @import("manage.zig");
     _ = @import("savedstates.zig");

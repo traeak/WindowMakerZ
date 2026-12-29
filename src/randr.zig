@@ -7,6 +7,8 @@ const monitors = @import("x11/monitors.zig");
 const timers = @import("timers.zig");
 const reserved = @import("reserved.zig");
 const arrange = @import("arrange.zig");
+const docks = @import("dock.zig");
+const screens = @import("screen.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -40,14 +42,14 @@ fn settled(screen: *c.WScreen) void {
     if (screen.dock) |dock| {
         const primary_changed = screen.xine_info.primary_head != old_primary;
         if ((primary_changed and c.wPreferences.keep_dock_on_primary_head != 0) or
-            dock.*.x_pos < 0 or dock.*.x_pos >= screen.scr_width) c.wDockSwap(dock);
+            dock.*.x_pos < 0 or dock.*.x_pos >= screen.scr_width) docks.wDockSwap(dock);
     }
     if (!c.wPreferences.flags.noclip) {
         for (screen.workspaces[0..@intCast(screen.workspace_count)]) |workspace| {
-            if (workspace.*.clip) |clip| c.wClipSnapToHead(clip);
+            if (workspace.*.clip) |clip| docks.wClipSnapToHead(clip);
         }
     }
-    c.wScreenUpdateUsableArea(screen);
+    screens.wScreenUpdateUsableArea(screen);
     reserved.tellWorkarea(screen);
     bringWindowsInside(screen);
     arrange.wArrangeIcons(screen, c.True);

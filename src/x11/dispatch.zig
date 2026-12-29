@@ -16,6 +16,7 @@ const events = @import("events.zig");
 const manager = @import("manager.zig");
 const objects = @import("objects.zig");
 const randr = @import("../randr.zig");
+const startup = @import("../startup.zig");
 const x11_client = @import("client.zig");
 
 /// The handlers may change the event, and may handle others meanwhile.
@@ -154,7 +155,7 @@ fn extension(event: *c.WEvent) void {
         if (known.randr.supported == 0) return;
         const resized = kind == known.randr.event_base + c.RRScreenChangeNotify;
         if (!resized and kind != known.randr.event_base + c.RRNotify) return;
-        const screen: *c.WScreen = c.wScreenForRootWindow(event.window) orelse return;
+        const screen: *c.WScreen = startup.wScreenForRootWindow(event.window) orelse return;
         if (screen.randr_state == null) return;
         // Xlib keeps the size of the screen
         if (resized) _ = c.XRRUpdateConfiguration(&event.x11);

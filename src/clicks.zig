@@ -10,6 +10,7 @@ const balloon = @import("balloon.zig");
 const events = @import("x11/events.zig");
 const input = @import("x11/input.zig");
 const objects = @import("x11/objects.zig");
+const startup = @import("startup.zig");
 const c = common.c;
 
 /// Whether it belongs to the click before. The next one starts from the beginning then.
@@ -23,7 +24,7 @@ pub fn IsDoubleClick(screen: *c.WScreen, event: *const c.WEvent) c.Bool {
 }
 
 pub fn pressed(event: *c.WEvent) void {
-    const screen: *c.WScreen = c.wScreenForRootWindow(event.root) orelse return;
+    const screen: *c.WScreen = startup.wScreenForRootWindow(event.root) orelse return;
     if (@hasDecl(c, "BALLOON_TEXT")) balloon.wBalloonHide(screen);
     if (c.wPreferences.disable_root_mouse == 0 and event.window == screen.root_win) onRootWindow(screen, event);
 

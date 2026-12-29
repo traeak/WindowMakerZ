@@ -20,6 +20,7 @@ const names = @import("names.zig");
 const xinerama = @import("xinerama.zig");
 const appicons = @import("appicon.zig");
 const objects = @import("x11/objects.zig");
+const screens = @import("screen.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -78,7 +79,7 @@ pub fn currentClip(screen: *const Screen) ?*Dock {
 // Their life
 
 /// The name is for a drawer that we know already.
-pub export fn wDockCreate(screen: *Screen, kind: c_int, name: ?[*:0]const u8) *Dock {
+pub fn wDockCreate(screen: *Screen, kind: c_int, name: ?[*:0]const u8) *Dock {
     const max_icons = switch (kind) {
         c.WM_CLIP => c.DOCK_MAX_ICONS,
         c.WM_DRAWER => @divTrunc(screen.scr_width, iconSize()),
@@ -143,7 +144,7 @@ pub fn xOnSide(screen: *Screen, right: bool) c_int {
 }
 
 /// Only for clips. The main icon and the menu are also those of the others.
-export fn wDockDestroy(clip: *Dock) void {
+pub fn wDockDestroy(clip: *Dock) void {
     for (programsOf(clip)) |maybe| if (maybe) |icon| takeOut(clip, icon);
     const screen: *Screen = clip.screen_ptr;
     if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
@@ -223,7 +224,7 @@ fn putUnderPrevious(dock: *const Dock, index: usize) void {
 }
 
 /// For one that is in no dock. Returns whether it is now.
-export fn wDockAttachIcon(dock: *Dock, icon: *AppIcon, column: c_int, row: c_int) c.Bool {
+pub fn wDockAttachIcon(dock: *Dock, icon: *AppIcon, column: c_int, row: c_int) c.Bool {
     icon.editing = false;
     // "Keep Icon" asks for the command of an attracted one
     if (!findCommand(icon) and (dock.type == c.WM_DOCK or !icon.attracted)) switch (askForCommand(icon, tr("Dock Icon"))) {
@@ -265,12 +266,12 @@ fn proposeCommand(target: *[*c]u8, command: ?[*:0]const u8, argument: []const u8
 }
 
 /// It has another place in the same dock.
-pub export fn wDockReattachIcon(dock: *Dock, icon: *AppIcon, column: c_int, row: c_int) void {
+pub fn wDockReattachIcon(dock: *Dock, icon: *AppIcon, column: c_int, row: c_int) void {
     place(dock, icon, column, row);
 }
 
 /// Returns whether it is there now.
-pub export fn wDockMoveIconBetweenDocks(from: *Dock, maybe: ?*Dock, icon: *AppIcon, column: c_int, row: c_int) c.Bool {
+pub fn wDockMoveIconBetweenDocks(from: *Dock, maybe: ?*Dock, icon: *AppIcon, column: c_int, row: c_int) c.Bool {
     const to = maybe orelse return c.False;
     if (from == to) return c.True;
 
@@ -302,7 +303,7 @@ pub export fn wDockMoveIconBetweenDocks(from: *Dock, maybe: ?*Dock, icon: *AppIc
 }
 
 /// Destroys the icon if its program does not run.
-export fn wDockDetach(dock: *Dock, icon: *AppIcon) void {
+pub fn wDockDetach(dock: *Dock, icon: *AppIcon) void {
     if (icon.panel) |panel| docksettings.DestroyDockAppSettingsPanel(panel);
     // It has to know its dock for this
     _ = wClipMakeIconOmnipresent(icon, c.False);
@@ -365,7 +366,7 @@ fn canBeOmnipresent(icon: *const AppIcon) bool {
     return true;
 }
 
-pub export fn wClipMakeIconOmnipresent(icon: *AppIcon, omnipresent: c_int) c_int {
+pub fn wClipMakeIconOmnipresent(icon: *AppIcon, omnipresent: c_int) c_int {
     const screen = screenOf(icon);
     if ((screen.dock != null and icon.dock == screen.dock) or isMainClipIcon(icon)) return c.WO_NOT_APPLICABLE;
     if (icon.omnipresent == (omnipresent != 0)) return c.WO_SUCCESS;
@@ -392,7 +393,7 @@ pub export fn wClipMakeIconOmnipresent(icon: *AppIcon, omnipresent: c_int) c_int
     return c.WO_SUCCESS;
 }
 
-export fn wClipUpdateForWorkspaceChange(screen: *Screen, number: c_int) void {
+pub fn wClipUpdateForWorkspaceChange(screen: *Screen, number: c_int) void {
     if (c.wPreferences.flags.noclip) return;
     const clip: *Dock = screen.workspaces[@intCast(number)].*.clip;
     screen.clip_icon.*.dock = clip;
@@ -421,14 +422,14 @@ export fn wClipUpdateForWorkspaceChange(screen: *Screen, number: c_int) void {
 // All of them together
 
 /// All but the main one.
-pub export fn wDockHideIcons(maybe: ?*Dock) void {
+pub fn wDockHideIcons(maybe: ?*Dock) void {
     const dock = maybe orelse return;
     for (programsOf(dock)) |program| if (program) |icon| cores.wCoreUnmap(coreOf(icon));
     dock.mapped = false;
     launching.paint(mainIcon(dock));
 }
 
-pub export fn wDockShowIcons(maybe: ?*Dock) void {
+pub fn wDockShowIcons(maybe: ?*Dock) void {
     const dock = maybe orelse return;
     const main = mainIcon(dock);
     move(dock, main.x_pos, main.y_pos);
@@ -438,20 +439,20 @@ pub export fn wDockShowIcons(maybe: ?*Dock) void {
 }
 
 /// With those of the drawers, if it is the dock.
-pub export fn wDockLower(dock: *Dock) void {
+pub fn wDockLower(dock: *Dock) void {
     var others: drawers.Iterator = .of(dock);
     while (others.next()) |drawer| wDockLower(drawer);
     for (iconsOf(dock)) |maybe| if (maybe) |icon| stacking_zig.wLowerFrame(coreOf(icon));
 }
 
-pub export fn wDockRaise(dock: *Dock) void {
+pub fn wDockRaise(dock: *Dock) void {
     const icons = iconsOf(dock);
     for (0..icons.len) |i| if (icons[icons.len - 1 - i]) |icon| stacking_zig.wRaiseFrame(coreOf(icon));
     var others: drawers.Iterator = .of(dock);
     while (others.next()) |drawer| wDockRaise(drawer);
 }
 
-export fn wDockRaiseLower(dock: *Dock) void {
+pub fn wDockRaiseLower(dock: *Dock) void {
     const stacking: *c.WStacking = coreOf(mainIcon(dock)).stacking;
     const is_on_top = stacking.above == null or stacking.above.*.stacking.*.window_level != stacking.window_level;
     if (is_on_top) wDockLower(dock) else wDockRaise(dock);
@@ -467,7 +468,7 @@ pub fn toggleLowered(dock: *Dock) void {
     if (dock.type != c.WM_DOCK) return;
     var others: drawers.Iterator = .of(dock);
     while (others.next()) |drawer| toggleLowered(drawer);
-    c.wScreenUpdateUsableArea(dock.screen_ptr);
+    screens.wScreenUpdateUsableArea(dock.screen_ptr);
 }
 
 pub fn useLevel(dock: *const Dock, icon: *const AppIcon) void {
@@ -493,7 +494,7 @@ pub fn move(dock: *Dock, x: c_int, y: c_int) void {
 }
 
 /// Goes to the side where the dock is now said to be.
-pub export fn wDockSwap(dock: *Dock) void {
+pub fn wDockSwap(dock: *Dock) void {
     const screen: *Screen = dock.screen_ptr;
     const x = xOnSide(screen, dock.on_right_side);
     drawers.swap(screen, x);
@@ -502,16 +503,16 @@ pub export fn wDockSwap(dock: *Dock) void {
         icon.x_pos = x;
         cores.wCoreMove(coreOf(icon), x, icon.y_pos);
     };
-    c.wScreenUpdateUsableArea(screen);
+    screens.wScreenUpdateUsableArea(screen);
 }
 
 /// After a monitor is gone, a clip goes to about the same place on another one.
-export fn wClipSnapToHead(clip: *Dock) void {
+pub fn wClipSnapToHead(clip: *Dock) void {
     const screen: *Screen = clip.screen_ptr;
     const size = iconSize();
     var x = clip.x_pos;
     var y = clip.y_pos;
-    if (c.wScreenKeepInside(screen, &x, &y, size, size) == 0) return;
+    if (screens.wScreenKeepInside(screen, &x, &y, size, size) == 0) return;
 
     const head = xinerama.wGetRectForHead(screen, xinerama.wGetHeadForRect(screen, slots.rectAt(clip.x_pos, clip.y_pos)));
     move(
@@ -552,7 +553,7 @@ const Line = struct {
 };
 
 /// The buttons that change the workspace are in two corners.
-export fn wClipMakeTile(normal: *c.RImage) *c.RImage {
+pub fn wClipMakeTile(normal: *c.RImage) *c.RImage {
     const tile: *c.RImage = c.RCloneImage(normal);
     const size = iconSize();
     const button = @divTrunc(c.CLIP_BUTTON_SIZE * size, 64);
@@ -582,7 +583,7 @@ export fn wClipMakeTile(normal: *c.RImage) *c.RImage {
 }
 
 /// An arrow shows to which side it opens.
-pub export fn wDrawerMakeTile(screen: *const Screen, normal: *c.RImage) *c.RImage {
+pub fn wDrawerMakeTile(screen: *const Screen, normal: *c.RImage) *c.RImage {
     const tile: *c.RImage = c.RCloneImage(normal);
     const last = iconSize() - 1;
     const middle = @divTrunc(iconSize(), 2);

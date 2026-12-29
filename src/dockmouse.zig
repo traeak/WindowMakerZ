@@ -20,6 +20,7 @@ const hide = @import("hide.zig");
 const iconpaint = @import("iconpaint.zig");
 const icons = @import("icon.zig");
 const input = @import("x11/input.zig");
+const screens = @import("screen.zig");
 const slide = @import("slide.zig");
 const c = common.c;
 const cast = common.cast;
@@ -282,7 +283,7 @@ const Move = struct {
         move.y = event.y_root - press.y;
         switch (dock.type) {
             c.WM_CLIP => {
-                _ = c.wScreenKeepInside(move.screen, &move.x, &move.y, size, size);
+                _ = screens.wScreenKeepInside(move.screen, &move.x, &move.y, size, size);
                 dock_file.move(dock, move.x, move.y);
             },
             c.WM_DOCK => {
@@ -292,7 +293,7 @@ const Move = struct {
                     dock_file.wDockSwap(dock);
                     arrange.wArrangeIcons(move.screen, c.False);
                 }
-                _ = c.wScreenKeepInside(move.screen, &move.x, &move.y, size, size);
+                _ = screens.wScreenKeepInside(move.screen, &move.x, &move.y, size, size);
                 dock_file.move(dock, dock.x_pos, move.y);
                 if (c.wPreferences.flags.wrap_appicons_in_dock) move.wrap();
             },

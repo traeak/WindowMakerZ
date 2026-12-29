@@ -371,7 +371,7 @@ pub fn Exit(status: c_int) noreturn {
 pub fn wAbort(dump_core: c.Bool) callconv(.c) noreturn {
     var number: c_int = 0;
     while (number < c.w_global.screen_count) : (number += 1) {
-        if (c.wScreenWithNumber(number)) |screen| shutdown.RestoreDesktop(screen);
+        if (startup.wScreenWithNumber(number)) |screen| shutdown.RestoreDesktop(screen);
     }
     _ = c.printf(tr("%s aborted.\n"), program_name);
     if (dump_core != 0) c.abort();

@@ -5,8 +5,10 @@ const common = @import("common.zig");
 const cores = @import("x11/window.zig");
 const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
+const framewin = @import("framewin.zig");
 const notifications = @import("notifications.zig");
 const objects = @import("x11/objects.zig");
+const screens = @import("screen.zig");
 const windowhints = @import("windowhints.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
@@ -84,7 +86,7 @@ pub export fn wWindowConfigure(window: *Window, wanted_x: c_int, wanted_y: c_int
     var x = wanted_x;
     var y = wanted_y;
     const resizes = wanted_width != @as(c_int, @bitCast(window.client.width)) or wanted_height != @as(c_int, @bitCast(window.client.height));
-    if (hasAttribute(window, "dont_move_off")) _ = c.wScreenBringInside(window.screen_ptr, &x, &y, wanted_width, wanted_height);
+    if (hasAttribute(window, "dont_move_off")) _ = screens.wScreenBringInside(window.screen_ptr, &x, &y, wanted_width, wanted_height);
 
     if (resizes) {
         const width: c_int = @max(wanted_width, c.MIN_WINDOW_SIZE);
@@ -92,10 +94,10 @@ pub export fn wWindowConfigure(window: *Window, wanted_x: c_int, wanted_y: c_int
         // The larger one first, or the frame could be seen behind the program
         if (height > core.height or width > core.width) x11_client.wClientResize(window, width, height);
         if (window.flags.shaded) {
-            c.wFrameWindowConfigure(frame, x, y, width, core.height);
+            framewin.wFrameWindowConfigure(frame, x, y, width, core.height);
             window.old_geometry.height = @bitCast(height);
         } else {
-            c.wFrameWindowConfigure(frame, x, y, width, height +% frame.top_width +% frame.bottom_width);
+            framewin.wFrameWindowConfigure(frame, x, y, width, height +% frame.top_width +% frame.bottom_width);
         }
         // With another gravity, X has moved it inside of the frame
         if (window.normal_hints != null and window.normal_hints.*.win_gravity != c.NorthWestGravity) {
@@ -129,7 +131,7 @@ pub export fn wWindowMove(window: *Window, wanted_x: c_int, wanted_y: c_int) voi
     const core: *c.WCoreWindow = window.frame.*.core;
     var x = wanted_x;
     var y = wanted_y;
-    if (hasAttribute(window, "dont_move_off")) _ = c.wScreenBringInside(window.screen_ptr, &x, &y, core.width, core.height);
+    if (hasAttribute(window, "dont_move_off")) _ = screens.wScreenBringInside(window.screen_ptr, &x, &y, core.width, core.height);
     cores.wCoreMove(core, x, y);
     setPlace(window, x, y);
 }
@@ -140,7 +142,7 @@ export fn wWindowSnapToHead(window: *Window) void {
     const border = if (common.hasBorder(window)) window.screen_ptr.*.frame_border_width else 0;
     var x = window.frame_x -% border;
     var y = window.frame_y -% border;
-    if (c.wScreenBringInside(window.screen_ptr, &x, &y, core.width +% 2 * border, core.height +% 2 * border) != 0) {
+    if (screens.wScreenBringInside(window.screen_ptr, &x, &y, core.width +% 2 * border, core.height +% 2 * border) != 0) {
         c.wWindowMove(window, x +% border, y +% border);
     }
 }

@@ -30,6 +30,7 @@ const randr = @import("randr.zig");
 const selection = @import("x11/selection.zig");
 const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
+const docks = @import("dock.zig");
 const pixmaps = @import("pixmap.zig");
 const wdefaults = @import("wdefaults.zig");
 const xinerama = @import("xinerama.zig");
@@ -171,7 +172,7 @@ fn shared(pixmap: ?*c.WPixmap) ?*c.WPixmap {
 }
 
 /// The icon that the dialogs show.
-export fn create_logo_image(screen: *c.WScreen) void {
+pub fn create_logo_image(screen: *c.WScreen) void {
     const image = wdefaults.get_icon_image(screen, "Logo", "WMPanel", 128) orelse {
         common.warning(@src(), tr("could not load logo image for panels: %s"), .{c.RMessageForError(c.RErrorCode)});
         return;
@@ -197,7 +198,7 @@ fn areaOf(rect: c.WMRect) c.WArea {
 /// totalUsableArea is for windows, and usableArea for icons.
 ///
 /// The numbers of programs and settings can be anything, so this must not overflow.
-export fn wScreenUpdateUsableArea(screen: *c.WScreen) void {
+pub fn wScreenUpdateUsableArea(screen: *c.WScreen) void {
     for (0..headCount(screen)) |i| {
         const head = cast(c_int, i);
         const all = areaOf(xinerama.wGetRectForHead(screen, head));
@@ -258,7 +259,7 @@ fn addBorder(area: *c.WArea) void {
 
 /// Makes sure that some of a window can be seen, on the monitor that has most of it.
 /// Returns whether it has to move.
-export fn wScreenBringInside(screen: *c.WScreen, x: *c_int, y: *c_int, width: c_int, height: c_int) c_int {
+pub fn wScreenBringInside(screen: *c.WScreen, x: *c_int, y: *c_int, width: c_int, height: c_int) c_int {
     var flags: c_int = undefined;
     const head = xinerama.wGetRectPlacementInfo(screen, rectOf(x.*, y.*, width, height), &flags);
     const area = areaOf(xinerama.wGetRectForHead(screen, head));
@@ -271,7 +272,7 @@ export fn wScreenBringInside(screen: *c.WScreen, x: *c_int, y: *c_int, width: c_
 
 /// Moves all of something onto the monitor that has most of it. Returns whether it has
 /// to move.
-export fn wScreenKeepInside(screen: *c.WScreen, x: *c_int, y: *c_int, width: c_int, height: c_int) c_int {
+pub fn wScreenKeepInside(screen: *c.WScreen, x: *c_int, y: *c_int, width: c_int, height: c_int) c_int {
     const head = xinerama.wGetHeadForRect(screen, rectOf(x.*, y.*, width, height));
     const area = areaOf(xinerama.wGetRectForHead(screen, head));
     const new_x = freespace.inside(x.*, width, area.x1, area.x2);
@@ -299,9 +300,9 @@ pub fn restoreState(screen: *c.WScreen) void {
         if (!screen.dock.*.on_right_side) {
             // Without a dock, when the settings were read, it was made for the right side
             c.RReleaseImage(screen.drawer_tile);
-            screen.drawer_tile = c.wDrawerMakeTile(screen, screen.icon_tile);
+            screen.drawer_tile = docks.wDrawerMakeTile(screen, screen.icon_tile);
         }
-        c.wDrawersRestoreState(screen);
+        dockstate.wDrawersRestoreState(screen);
     }
     c.wWorkspaceRestoreState(screen);
     wScreenUpdateUsableArea(screen);
@@ -329,7 +330,7 @@ fn statePath(screen: *const c.WScreen) [:0]u8 {
     return paths.ofDomain(domain);
 }
 
-export fn wScreenSaveState(screen: *c.WScreen) void {
+pub fn wScreenSaveState(screen: *c.WScreen) void {
     // A dialog about the menu can be open before the state is read. The file is still right
     const old = plist.sessionOf(screen) orelse return;
 
@@ -348,9 +349,9 @@ export fn wScreenSaveState(screen: *c.WScreen) void {
 
         // What is turned off now comes back when it is turned on
         if (flags.nodock) keep(new, old, "Dock") else dockstate.saveDock(screen, old.get("Dock"));
-        if (flags.noclip) keep(new, old, "Clip") else c.wClipSaveState(screen);
+        if (flags.noclip) keep(new, old, "Clip") else dockstate.wClipSaveState(screen);
         saveWorkspaces(screen, old);
-        if (flags.nodrawer) keep(new, old, "Drawers") else c.wDrawersSaveState(screen);
+        if (flags.nodrawer) keep(new, old, "Drawers") else dockstate.wDrawersSaveState(screen);
         if (c.wPreferences.save_session_on_exit != 0) {
             session.wSessionSaveState(screen);
         } else {

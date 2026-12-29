@@ -214,7 +214,7 @@ fn attractIcons(_: *Menu, entry: *Entry) void {
         if (icon.x_pos != x or icon.y_pos != y) slide.move_window(coreOf(icon).window, icon.x_pos, icon.y_pos, x, y);
         icon.attracted = true;
         icon.icon.*.shadowed = true;
-        _ = c.wDockAttachIcon(dock, icon, column, row);
+        _ = dock_file.wDockAttachIcon(dock, icon, column, row);
         if (dock.collapsed or !dock.mapped) cores.wCoreUnmap(coreOf(icon));
     }
 }

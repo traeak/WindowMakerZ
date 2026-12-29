@@ -11,6 +11,7 @@ const focus = @import("focus.zig");
 const main = @import("main.zig");
 const objects = @import("x11/objects.zig");
 const stacking = @import("stacking.zig");
+const startup = @import("startup.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
@@ -19,7 +20,7 @@ const Monitor = @import("corners.zig").Monitor;
 
 /// The pointer is in another window now.
 pub fn entered(event: *c.WEvent) void {
-    const screen: *c.WScreen = c.wScreenForRootWindow(event.root) orelse return;
+    const screen: *c.WScreen = startup.wScreenForRootWindow(event.root) orelse return;
 
     const object: ?*c.WObjDescriptor = objects.wObjectOf(event.window);
     if (object) |known| if (known.handle_enternotify) |handle| handle(known, event);
@@ -64,7 +65,7 @@ fn raise(screen: *c.WScreen) void {
 
 pub fn moved(event: *const c.WEvent) void {
     if (c.wPreferences.scrollable_menus == 0 and c.wPreferences.hot_corners == 0) return;
-    const screen: *c.WScreen = c.wScreenForRootWindow(event.root) orelse return;
+    const screen: *c.WScreen = startup.wScreenForRootWindow(event.root) orelse return;
     const x, const y = .{ event.x_root, event.y_root };
     const rect = xinerama.wGetRectForHead(screen, xinerama.wGetHeadForPoint(screen, .{ .x = x, .y = y }));
     const monitor: Monitor = .{

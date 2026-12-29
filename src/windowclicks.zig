@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const directions_zig = @import("directions.zig");
 const focus = @import("focus.zig");
+const framepaint = @import("framepaint.zig");
 const hide = @import("hide.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
@@ -280,6 +281,6 @@ pub fn languageClicked(_: [*c]Core, data: ?*anyopaque, event: [*c]c.WEvent) call
     keyboard.wLanguageLabel(frame.languagemode, &frame.language_label);
 
     focus.wSetFocusTo(frame.screen_ptr, window);
-    c.wFrameWindowPaint(frame);
+    framepaint.wFrameWindowPaint(frame);
     if (button == c.Button1) stacking.wRaiseFrame(frame.core);
 }

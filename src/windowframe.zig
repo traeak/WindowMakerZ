@@ -1,6 +1,8 @@
 //! The frame around the window of a program: which parts it has, and what they show.
 
 const common = @import("common.zig");
+const framepaint = @import("framepaint.zig");
+const framewin = @import("framewin.zig");
 const iconpaint = @import("iconpaint.zig");
 const icons = @import("icon.zig");
 const notifications = @import("notifications.zig");
@@ -20,7 +22,7 @@ pub fn create(window: *Window, level: c_int, place: common.c.WMRect, parts: c_in
     const settings = &c.wPreferences;
     var flags = parts;
     if (has_language and settings.modelock != 0) flags |= c.WFF_LANGUAGE_BUTTON;
-    const frame: *Frame = c.wFrameWindowCreate(
+    const frame: *Frame = framewin.wFrameWindowCreate(
         screen,
         level,
         place.pos.x,
@@ -67,7 +69,7 @@ pub fn hideButtons(window: *Window) void {
     if (hasAttribute(window, "no_close_button")) buttons |= c.WFF_RIGHT_BUTTON;
     if (hasAttribute(window, "no_miniaturize_button")) buttons |= c.WFF_LEFT_BUTTON;
     if (has_language and (hasAttribute(window, "no_language_button") or hasAttribute(window, "no_focusable"))) buttons |= c.WFF_LANGUAGE_BUTTON;
-    if (buttons != 0) c.wFrameWindowHideButton(window.frame, buttons);
+    if (buttons != 0) framewin.wFrameWindowHideButton(window.frame, buttons);
 }
 
 /// Clicks beside the parts of the frame.
@@ -86,19 +88,19 @@ pub fn settingsChanged(window: *Window, changes: notifications.Appearance) void 
     if (changes.font) {
         c.wWindowConfigureBorders(window);
         if (window.flags.shaded) {
-            c.wFrameWindowResize(frame, frame.core.*.width, frame.top_width - 1);
+            framewin.wFrameWindowResize(frame, frame.core.*.width, frame.top_width - 1);
             window.client.y = window.frame_y -% @as(c_int, @bitCast(window.client.height)) +% frame.top_width;
             c.wWindowSynthConfigureNotify(window);
         }
     }
     if (changes.textures) frame.flags.need_texture_remake = true;
-    if (changes.textures or changes.colors) c.wFrameWindowPaint(frame);
+    if (changes.textures or changes.colors) framepaint.wFrameWindowPaint(frame);
 }
 
 export fn wWindowUpdateName(window: *Window, title: ?[*:0]const u8) void {
     if (window.frame == null) return;
     // The program may have removed it
-    if (c.wFrameWindowChangeTitle(window.frame, title orelse c.DEF_WINDOW_TITLE) != 0) {
+    if (framewin.wFrameWindowChangeTitle(window.frame, title orelse c.DEF_WINDOW_TITLE) != 0) {
         notifications.changed_name.tell(window);
     }
     // A miniwindow shows it if there is no other name for the icon
@@ -137,7 +139,7 @@ export fn wWindowUpdateButtonImages(window: *Window) void {
                 c.WBUT_CLOSE
         ]);
     }
-    c.wFrameWindowPaint(frame);
+    framepaint.wFrameWindowPaint(frame);
 }
 
 /// From the program. Null if it has none for this button. If it is still the same, nothing
@@ -175,7 +177,7 @@ pub export fn wWindowConfigureBorders(window: *Window) void {
     if (window.flags.selected) parts |= c.WFF_SELECTED;
 
     const old_height = frame.top_width;
-    c.wFrameWindowUpdateBorders(frame, parts);
+    framewin.wFrameWindowUpdateBorders(frame, parts);
     if (frame.top_width != old_height) {
         // The program stays where it is
         const y = window.frame_y +% old_height -% frame.top_width;
@@ -186,10 +188,10 @@ pub export fn wWindowConfigureBorders(window: *Window) void {
     const appear = buttonsWhere(window, true);
     if (appear != 0) {
         c.wWindowUpdateButtonImages(window);
-        c.wFrameWindowShowButton(frame, appear);
+        framewin.wFrameWindowShowButton(frame, appear);
     }
     const disappear = buttonsWhere(window, false);
-    if (disappear != 0) c.wFrameWindowHideButton(frame, disappear);
+    if (disappear != 0) framewin.wFrameWindowHideButton(frame, disappear);
 
     if (window.flags.shaped and c.w_global.xext.shape.supported != 0) c.wWindowSetShape(window);
 }

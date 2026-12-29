@@ -21,6 +21,7 @@ const windowhints = @import("windowhints.zig");
 const winmenu = @import("winmenu.zig");
 const x11_client = @import("x11/client.zig");
 const applications = @import("application.zig");
+const framewin = @import("framewin.zig");
 
 const Window = c.WWindow;
 
@@ -49,7 +50,7 @@ export fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) v
     if (!window.flags.internal_window) notifications.unmanaged.tell(window);
     if (had_focus) {
         if (half_focused) |owner| if (owner != next and !window.flags.is_gnustep) {
-            c.wFrameWindowChangeState(owner.frame, c.WS_UNFOCUSED);
+            framewin.wFrameWindowChangeState(owner.frame, c.WS_UNFOCUSED);
         };
         focus.wSetFocusTo(screen, next);
     }
@@ -132,7 +133,7 @@ pub export fn wWindowDestroy(window: *Window) void {
     common.free(window.wm_gnustep_attr);
     common.free(window.cmap_windows);
     objects.wObjectRemove(window.client_win);
-    if (window.frame != null) c.wFrameWindowDestroy(window.frame);
+    if (window.frame != null) framewin.wFrameWindowDestroy(window.frame);
     if (window.icon != null) {
         stacking.RemoveFromStackList(window.icon.*.core);
         icons.wIconDestroy(window.icon);

@@ -4,6 +4,7 @@ const common = @import("common.zig");
 const cores = @import("x11/window.zig");
 const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
+const framewin = @import("framewin.zig");
 const notifications = @import("notifications.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
@@ -38,7 +39,7 @@ pub fn wShadeWindow(window: *c.WWindow) void {
     // The program did not do that, so the window is not withdrawn
     x11_client.wClientUnmapQuietly(window);
 
-    c.wFrameWindowResize(frame, frame.*.core.*.width, frame.*.top_width - 1);
+    framewin.wFrameWindowResize(frame, frame.*.core.*.width, frame.*.top_width - 1);
     window.client.y = @truncate(@as(i64, window.frame_y) - window.client.height + frame.*.top_width);
     c.wWindowSynthConfigureNotify(window);
     changed(window);
@@ -56,7 +57,7 @@ pub fn wUnshadeWindow(window: *c.WWindow) void {
 
     if (isAnimated(window)) unroll(window);
     window.flags.skip_next_animation = false;
-    c.wFrameWindowResize(frame, frame.*.core.*.width, @intCast(fullHeight(window)));
+    framewin.wFrameWindowResize(frame, frame.*.core.*.width, @intCast(fullHeight(window)));
     window.client.y = window.frame_y + frame.*.top_width;
     c.wWindowSynthConfigureNotify(window);
 

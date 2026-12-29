@@ -15,7 +15,7 @@ const Color = render.Color;
 const Image = render.Image;
 
 /// Paints everything that can have changed.
-export fn wFrameWindowPaint(frame: *c.WFrameWindow) void {
+pub fn wFrameWindowPaint(frame: *c.WFrameWindow) void {
     const all = frame.flags.need_texture_remake;
     frame.flags.need_texture_remake = false;
     frame.flags.painted = true;
@@ -34,7 +34,7 @@ export fn wFrameWindowPaint(frame: *c.WFrameWindow) void {
 }
 
 /// Paints one of the buttons in the title bar.
-export fn wFrameWindowPaintButton(frame: *c.WFrameWindow, button: *c.WCoreWindow, pushed: c_int) void {
+pub fn wFrameWindowPaintButton(frame: *c.WFrameWindow, button: *c.WCoreWindow, pushed: c_int) void {
     const back: Back = if (c.wPreferences.new_style == c.TS_NEW) .of(frame) else .{ .texture = frame.title_texture[frame.flags.state], .image = null };
     defer back.release();
     show(button, renderButton(frame, button, back, pushed != 0));

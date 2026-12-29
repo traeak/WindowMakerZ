@@ -29,6 +29,8 @@ const windowtypes = @import("windowtypes.zig");
 const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
 const applications = @import("application.zig");
+const framewin = @import("framewin.zig");
+const screens = @import("screen.zig");
 const wdefaults = @import("wdefaults.zig");
 const settings = &c.wPreferences;
 
@@ -120,7 +122,7 @@ export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
     if (title != null) common.free(title);
     input.wUngrabServer();
 
-    c.wFrameWindowChangeState(window.frame, c.WS_UNFOCUSED);
+    framewin.wFrameWindowChangeState(window.frame, c.WS_UNFOCUSED);
     if (!flags.miniaturized and workspace == screen.current_workspace and !flags.hidden) {
         const wants = settings.auto_focus != 0 or (owner != null and owner.?.flags.focused);
         // Not if the pointer is on another screen
@@ -381,7 +383,7 @@ const Place = struct {
     }
 
     fn bringInside(place: *Place, screen: *c.WScreen) void {
-        _ = c.wScreenBringInside(screen, &place.x, &place.y, @bitCast(place.width), @bitCast(place.height));
+        _ = screens.wScreenBringInside(screen, &place.x, &place.y, @bitCast(place.width), @bitCast(place.height));
     }
 
     /// The program does not know of the frame. With some gravities, its window should stay
@@ -487,9 +489,9 @@ export fn wManageInternalWindow(
     const place: Place = .{ .x = x, .y = y, .width = @bitCast(width), .height = @bitCast(height) };
     const frame = windowframe.create(window, c.WMFloatingLevel, place.rect(), c.WFF_RIGHT_BUTTON | c.WFF_BORDER | c.WFF_TITLEBAR, null);
     objects.wObjectAdd(id, &window.client_descriptor);
-    _ = c.wFrameWindowChangeTitle(frame, title);
+    _ = framewin.wFrameWindowChangeTitle(frame, title);
     c.wWindowUpdateButtonImages(window);
-    c.wFrameWindowHideButton(frame, c.WFF_RIGHT_BUTTON);
+    framewin.wFrameWindowHideButton(frame, c.WFF_RIGHT_BUTTON);
     windowframe.listen(window);
     frame.workspace = @truncate(screen.current_workspace);
     window.client.y +%= frame.top_width;
@@ -504,7 +506,7 @@ export fn wManageInternalWindow(
     frame.core.*.stacking.*.child_of = if (parent) |known| known.frame.*.core else null;
     windows.addToList(screen, window);
 
-    c.wFrameWindowChangeState(frame, c.WS_UNFOCUSED);
+    framewin.wFrameWindowChangeState(frame, c.WS_UNFOCUSED);
     focus.wSetFocusTo(screen, window);
     c.wWindowResetMouseGrabs(window);
     c.wWindowSetKeyGrabs(window);

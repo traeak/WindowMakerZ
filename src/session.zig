@@ -4,6 +4,7 @@
 const std = @import("std");
 const Arguments = @import("base").words.Arguments;
 const common = @import("common.zig");
+const docklaunch = @import("docklaunch.zig");
 const main = @import("main.zig");
 const names = @import("names.zig");
 const objects = @import("x11/objects.zig");
@@ -243,7 +244,7 @@ fn restore(screen: *c.WScreen, saved: *const PropList) void {
                 const icon: *c.WAppIcon = maybe orelse continue;
                 if (!same(name.instance, icon.wm_instance) or !same(name.class, icon.wm_class) or
                     !same(command, icon.command) or icon.launching) continue;
-                return c.wDockLaunchWithState(icon, state);
+                return docklaunch.wDockLaunchWithState(icon, state);
             }
         }
     }

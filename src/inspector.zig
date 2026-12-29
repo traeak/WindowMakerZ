@@ -33,6 +33,8 @@ const input = @import("x11/input.zig");
 const shade = @import("shade.zig");
 const x11_client = @import("x11/client.zig");
 const appicons = @import("appicon.zig");
+const framepaint = @import("framepaint.zig");
+const framewin = @import("framewin.zig");
 const objects = @import("x11/objects.zig");
 const wdefaults = @import("wdefaults.zig");
 
@@ -536,7 +538,7 @@ const Inspector = struct {
             @as([*c]const u8, if (window.wm_instance != null) window.wm_instance else "?"),
             @as([*c]const u8, if (window.wm_class != null) window.wm_class else "?"),
         );
-        _ = c.wFrameWindowChangeTitle(inspector.dialog.managed.?.frame, &title);
+        _ = framewin.wFrameWindowChangeTitle(inspector.dialog.managed.?.frame, @ptrCast(&title));
     }
 
     fn isChosen(name: ?*ui.Widget) bool {
@@ -702,7 +704,7 @@ const Inspector = struct {
         if (common.hasAttribute(window, "no_bind_mouse") != had_no_mouse) c.wWindowResetMouseGrabs(window);
 
         c.wWindowConfigureBorders(window);
-        c.wFrameWindowPaint(frame);
+        framepaint.wFrameWindowPaint(frame);
         windowstates.tellActions(window);
         // Not emulate_appicon, that would probably cause problems
         const still_open = try inspector.applyToApplication();

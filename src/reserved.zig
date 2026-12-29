@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const ewmh = @import("ewmh.zig");
 const properties = @import("x11/properties.zig");
+const screens = @import("screen.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
@@ -18,12 +19,12 @@ pub fn update(window: *c.WWindow) void {
     const data = ewmh.dataOf(window.screen_ptr).?;
     remove(data, window.client_win);
     add(data, window.client_win);
-    c.wScreenUpdateUsableArea(window.screen_ptr);
+    screens.wScreenUpdateUsableArea(window.screen_ptr);
 }
 
 pub fn forget(window: *c.WWindow) void {
     remove(ewmh.dataOf(window.screen_ptr).?, window.client_win);
-    c.wScreenUpdateUsableArea(window.screen_ptr);
+    screens.wScreenUpdateUsableArea(window.screen_ptr);
 }
 
 fn add(data: *ewmh.Data, window: c.Window) void {

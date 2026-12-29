@@ -21,6 +21,10 @@ const clicks = @import("clicks.zig");
 const hide = @import("hide.zig");
 const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
+const dock_zig = @import("dock.zig");
+const docklaunch = @import("docklaunch.zig");
+const dockslots = @import("dockslots.zig");
+const drawers = @import("drawers.zig");
 const events = @import("x11/events.zig");
 const iconpaint = @import("iconpaint.zig");
 const icons = @import("icon.zig");
@@ -191,9 +195,9 @@ fn findInDocks(screen: *Screen, main_window: c.Window) ?*AppIcon {
 
 fn findInDock(maybe: ?*Dock, main_window: c.Window) ?*AppIcon {
     const dock = maybe orelse return null;
-    if (@as(?*AppIcon, c.wDockFindIconForWindow(dock, main_window))) |icon| return icon;
-    c.wDockTrackWindowLaunch(dock, main_window);
-    return c.wDockFindIconForWindow(dock, main_window);
+    if (@as(?*AppIcon, docklaunch.wDockFindIconForWindow(dock, main_window))) |icon| return icon;
+    docklaunch.wDockTrackWindowLaunch(dock, main_window);
+    return docklaunch.wDockFindIconForWindow(dock, main_window);
 }
 
 /// Shows it, if it is not in the dock.
@@ -209,10 +213,10 @@ pub fn paint_app_icon(maybe: ?*Application) void {
     const attracting: ?*Dock = if (screen.attracting_drawer != null) screen.attracting_drawer else currentClip(screen);
     var x: c_int = 0;
     var y: c_int = 0;
-    if (attracting != null and attracting.?.attract_icons and c.wDockFindFreeSlot(attracting, &x, &y) != 0) {
+    if (attracting != null and attracting.?.attract_icons and dockslots.wDockFindFreeSlot(attracting.?, &x, &y) != 0) {
         icon.attracted = true;
         icon.icon.*.shadowed = true;
-        _ = c.wDockAttachIcon(attracting, icon, x, y);
+        _ = dock_zig.wDockAttachIcon(attracting.?, icon, x, y);
     } else if (is_new) {
         placement.PlaceIcon(screen, &x, &y, xinerama.wGetHeadForWindow(leader));
         wAppIconMove(icon, x, y);
@@ -258,8 +262,8 @@ pub fn removeAppIconFor(application: *Application) void {
         icons.wIconUpdate(image);
     } else if (icon.docked) {
         icon.running = false;
-        if (icon.dock.*.type == c.WM_DRAWER) c.wDrawerFillTheGap(icon.dock, icon, c.True);
-        c.wDockDetach(icon.dock, icon);
+        if (icon.dock.*.type == c.WM_DRAWER) drawers.wDrawerFillTheGap(icon.dock, icon, c.True);
+        dock_zig.wDockDetach(icon.dock, icon);
     } else wAppIconDestroy(icon);
     application.app_icon = null;
     if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(application.main_window_desc.*.screen_ptr, c.True);
@@ -616,7 +620,7 @@ const Move = struct {
     /// With the modifier it can leave its dock.
     fn to(move: *Move, x: c_int, y: c_int, with_modifier: bool) void {
         if (move.omnipresent and !move.shows_all_clips) {
-            move.forOtherClips(c.wDockShowIcons);
+            move.forOtherClips(dock_zig.wDockShowIcons);
             move.shows_all_clips = true;
         }
         move.x = x;
@@ -641,26 +645,26 @@ const Move = struct {
         const icon = move.icon;
         if (with_modifier and !icon.launching and !icon.lock and move.home != null) return null;
         for (move.docks.items) |dock| {
-            if (c.wDockSnapIcon(dock, icon, move.x, move.y, &move.column, &move.row, @intFromBool(dock == move.home)) != 0) return dock;
+            if (dockslots.wDockSnapIcon(dock, icon, move.x, move.y, &move.column, &move.row, @intFromBool(dock == move.home)) != 0) return dock;
         }
         // These do not leave the last one if no other wants them
         return if (move.home != null and (icon.launching or icon.lock or icon.running)) move.dock else null;
     }
 
     fn leave(move: *Move, dock: *Dock) void {
-        if (dock.type == c.WM_DRAWER) c.wDrawerFillTheGap(dock, move.icon, @intFromBool(dock == move.home));
+        if (dock.type == c.WM_DRAWER) drawers.wDrawerFillTheGap(dock, move.icon, @intFromBool(dock == move.home));
         if (move.was_collapsed) collapse(dock);
-        if (dock.auto_raise_lower) c.wDockLower(dock);
+        if (dock.auto_raise_lower) dock_zig.wDockLower(dock);
     }
 
     fn enter(move: *Move, dock: *Dock) void {
         move.was_collapsed = dock.collapsed;
         if (dock.collapsed) {
             dock.collapsed = false;
-            c.wDockShowIcons(dock);
+            dock_zig.wDockShowIcons(dock);
         }
         if (dock.auto_raise_lower) {
-            c.wDockRaise(dock);
+            dock_zig.wDockRaise(dock);
             // The icon stays above it
             stacking.wRaiseFrame(move.icon.icon.*.core);
         }
@@ -668,10 +672,10 @@ const Move = struct {
 
     fn collapse(dock: *Dock) void {
         dock.collapsed = true;
-        c.wDockHideIcons(dock);
+        dock_zig.wDockHideIcons(dock);
     }
 
-    fn forOtherClips(move: *Move, comptime change: fn ([*c]Dock) callconv(.c) void) void {
+    fn forOtherClips(move: *Move, comptime change: fn (?*Dock) void) void {
         const screen = move.screen;
         var i: c_int = 0;
         while (i < screen.workspace_count) : (i += 1) {
@@ -685,7 +689,7 @@ const Move = struct {
             break :none false;
         };
         if (move.superfluous) cores.wCoreSetBackground(move.screen.dock_shadow, .{ .red = 255, .green = 255, .blue = 255, .alpha = 255 });
-        if (move.shows_all_clips) move.forOtherClips(c.wDockHideIcons);
+        if (move.shows_all_clips) move.forOtherClips(dock_zig.wDockHideIcons);
         if (c.wPreferences.auto_arrange_icons != 0 and !stays_docked) arrange.wArrangeIcons(move.screen, c.True);
     }
 
@@ -695,7 +699,7 @@ const Move = struct {
         slide.slide_window(icon.icon.*.core.*.window, move.x, move.y, move.shadow_x, move.shadow_y);
         cores.wCoreUnmap(move.screen.dock_shadow);
         if (move.home == dock) {
-            c.wDockReattachIcon(dock, icon, move.column, move.row);
+            dock_zig.wDockReattachIcon(dock, icon, move.column, move.row);
             return true;
         }
 
@@ -703,19 +707,19 @@ const Move = struct {
         common.retain(icon);
         defer common.release(icon);
         const home = move.home orelse {
-            if (c.wDockAttachIcon(dock, icon, move.column, move.row) == 0 and !icon.destroyed) {
-                if (dock.type == c.WM_DRAWER) c.wDrawerFillTheGap(dock, icon, c.False);
+            if (dock_zig.wDockAttachIcon(dock, icon, move.column, move.row) == 0 and !icon.destroyed) {
+                if (dock.type == c.WM_DRAWER) drawers.wDrawerFillTheGap(dock, icon, c.False);
                 move.slideBack();
                 wAppIconMove(icon, move.old_x, move.old_y);
             }
             return false;
         };
-        const has_moved = c.wDockMoveIconBetweenDocks(home, dock, icon, move.column, move.row) != 0;
+        const has_moved = dock_zig.wDockMoveIconBetweenDocks(home, dock, icon, move.column, move.row) != 0;
         if (!has_moved and !icon.destroyed) {
-            if (dock.type == c.WM_DRAWER) c.wDrawerFillTheGap(dock, icon, c.False);
+            if (dock.type == c.WM_DRAWER) drawers.wDrawerFillTheGap(dock, icon, c.False);
             if (home.type == c.WM_DRAWER) makeRoom(home, icon);
             move.slideBack();
-            c.wDockReattachIcon(home, icon, icon.xindex, icon.yindex);
+            dock_zig.wDockReattachIcon(home, icon, icon.xindex, icon.yindex);
         } else tidyUp(home);
         return has_moved;
     }
@@ -726,7 +730,7 @@ const Move = struct {
 
     /// The icon goes back to its drawer.
     fn makeRoom(drawer: *Dock, icon: *AppIcon) void {
-        var behind: std.ArrayList([*c]AppIcon) = .empty;
+        var behind: std.ArrayList(*AppIcon) = .empty;
         defer behind.deinit(gpa);
         for (drawer.icon_array[0..@intCast(drawer.max_icons)]) |other| {
             if (other == null or other == @as([*c]AppIcon, icon)) continue;
@@ -740,7 +744,7 @@ const Move = struct {
             "Shifting j=%d appicons (instead of %d!) to reinsert aicon at index %d.",
             .{ count, expected, index },
         );
-        c.wSlideAppicons(behind.items.ptr, count, @intFromBool(drawer.on_right_side));
+        drawers.wSlideAppicons(behind.items.ptr, count, @intFromBool(drawer.on_right_side));
     }
 
     fn takeOut(move: *Move, home: *Dock) void {
@@ -750,13 +754,13 @@ const Move = struct {
             if (icon.icon.*.selected) icons.wIconSelect(icon.icon);
             explosion.wExplode(icon.icon.*.core, move.x, move.y);
         }
-        c.wDockDetach(home, icon);
+        dock_zig.wDockDetach(home, icon);
         tidyUp(home);
     }
 
     /// The pointer is not in the dock any more.
     fn tidyUp(dock: *Dock) void {
         if (dock.auto_collapse and !dock.collapsed) collapse(dock);
-        if (dock.auto_raise_lower) c.wDockLower(dock);
+        if (dock.auto_raise_lower) dock_zig.wDockLower(dock);
     }
 };

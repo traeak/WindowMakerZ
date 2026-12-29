@@ -17,6 +17,7 @@ const selection = @import("x11/selection.zig");
 const balloonpaint = @import("balloonpaint.zig");
 const cursors = @import("x11/cursors.zig");
 const focus = @import("focus.zig");
+const framewin = @import("framewin.zig");
 const keyboard = @import("x11/keyboard.zig");
 const stacking = @import("stacking.zig");
 const xinerama = @import("xinerama.zig");
@@ -174,9 +175,9 @@ pub const DialogWindow = struct {
         managed.defined_user_flags.no_closable = true;
         managed.user_flags.no_close_button = false;
         managed.defined_user_flags.no_close_button = true;
-        if (@hasDecl(c, "XKB_BUTTON_HINT")) c.wFrameWindowHideButton(managed.frame, c.WFF_LANGUAGE_BUTTON);
+        if (@hasDecl(c, "XKB_BUTTON_HINT")) framewin.wFrameWindowHideButton(managed.frame, c.WFF_LANGUAGE_BUTTON);
         c.wWindowUpdateButtonImages(managed);
-        c.wFrameWindowShowButton(managed.frame, c.WFF_RIGHT_BUTTON);
+        framewin.wFrameWindowShowButton(managed.frame, c.WFF_RIGHT_BUTTON);
         managed.frame.*.on_click_right = clickClose;
     }
 

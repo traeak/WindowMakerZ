@@ -9,7 +9,9 @@ const setting = @import("setting.zig");
 const winmenu = @import("winmenu.zig");
 const arrange = @import("arrange.zig");
 const backgrounds = @import("backgrounds.zig");
+const docks = @import("dock.zig");
 const imagefile = @import("imagefile.zig");
+const screens = @import("screen.zig");
 const texture_zig = @import("texture.zig");
 const cast = common.cast;
 const tr = common.tr;
@@ -77,12 +79,12 @@ pub fn refreshMenus(_: *Screen) Refresh {
 }
 
 pub fn updateArea(screen: *Screen) Refresh {
-    c.wScreenUpdateUsableArea(screen);
+    screens.wScreenUpdateUsableArea(screen);
     return .{};
 }
 
 pub fn arrangeIcons(screen: *Screen) Refresh {
-    c.wScreenUpdateUsableArea(screen);
+    screens.wScreenUpdateUsableArea(screen);
     arrange.wArrangeIcons(screen, c.True);
     return .{};
 }
@@ -96,7 +98,7 @@ pub fn showStickyIcons(screen: *Screen) Refresh {
 }
 
 pub fn moveDock(screen: *Screen) Refresh {
-    if (screen.dock != null) c.wDockSwap(screen.dock);
+    if (screen.dock != null) docks.wDockSwap(screen.dock);
     return .{};
 }
 
@@ -213,8 +215,8 @@ pub fn setIconBack(screen: *Screen, texture: *c.WTexture) Refresh {
     const is_first = screen.icon_tile == null;
     replaceImage(&screen.icon_tile, tile);
     properties.PropSetIconTileHint(screen, tile);
-    if (!prefs.flags.noclip or prefs.flags.clip_merged_in_dock) replaceImage(&screen.clip_tile, c.wClipMakeTile(tile));
-    if (!prefs.flags.nodrawer) replaceImage(&screen.drawer_tile, c.wDrawerMakeTile(screen, tile));
+    if (!prefs.flags.noclip or prefs.flags.clip_merged_in_dock) replaceImage(&screen.clip_tile, docks.wClipMakeTile(tile));
+    if (!prefs.flags.nodrawer) replaceImage(&screen.drawer_tile, docks.wDrawerMakeTile(screen, tile));
     replaceImage(&screen.def_icon_rimage, null);
     replaceSolid(&screen.icon_back_texture, texture_zig.wTextureMakeSolid(screen, texture.any.color));
     return .{ .icon_tile = !is_first };

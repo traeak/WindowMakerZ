@@ -38,7 +38,6 @@
 #endif
 #define WFF_SELECTED	(1<<7)
 
-
 #define WFF_IS_SHADED	(1<<16)
 
 typedef struct WFrameWindow {
@@ -122,38 +121,5 @@ typedef struct WFrameWindow {
         bool incomplete_title;
     } flags;
 } WFrameWindow;
-
-
-/* The windows of a client can be like others that are not like ours, or NULL */
-WFrameWindow*
-wFrameWindowCreate(WScreen *scr, int wlevel, int x, int y,
-                   int width, int height, int *clearance,
-                   int *title_min, int *title_max, int flags,
-                   union WTexture **title_texture,
-                   union WTexture **resize_texture,
-                   RColor *color, WFont **font,
-                   const WWindowInfo *like);
-
-void wFrameWindowUpdateBorders(WFrameWindow *fwin, int flags);
-
-void wFrameWindowShowBorder(WFrameWindow *fwin, Bool selected);
-
-void wFrameWindowDestroy(WFrameWindow *fwin);
-
-void wFrameWindowChangeState(WFrameWindow *fwin, int state);
-
-void wFrameWindowPaint(WFrameWindow *fwin);
-
-void wFrameWindowConfigure(WFrameWindow *fwin, int x, int y, int width, int height);
-
-void wFrameWindowResize(WFrameWindow *fwin, int width, int height);
-
-void wFrameWindowShowButton(WFrameWindow *fwin, int flags);
-
-void wFrameWindowHideButton(WFrameWindow *fwin, int flags);
-
-int wFrameWindowChangeTitle(WFrameWindow *fwin, const char *new_title);
-
-void wFrameWindowPaintButton(WFrameWindow *fwin, WCoreWindow *button, int pushed);
 
 #endif

@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const ewmh = @import("ewmh.zig");
+const framepaint = @import("framepaint.zig");
 const properties = @import("x11/properties.zig");
 const stacking = @import("stacking.zig");
 const windowstates = @import("windowstates.zig");
@@ -133,7 +134,7 @@ pub fn update(window: *c.WWindow) void {
     if (window.frame == null) return;
     if (level) |known| stacking.ChangeStackingLevel(window.frame.*.core, known);
     c.wWindowConfigureBorders(window);
-    c.wFrameWindowPaint(window.frame);
+    framepaint.wFrameWindowPaint(window.frame);
     windowstates.tellActions(window);
 }
 

@@ -8,6 +8,7 @@ const focus = @import("focus.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const stacking = @import("stacking.zig");
+const startup = @import("startup.zig");
 const switchpanel = @import("switchpanel.zig");
 const c = common.c;
 
@@ -134,7 +135,7 @@ fn isShift(code: c_uint) bool {
 /// `window` is the one that has the focus. Returns when the user has chosen another one.
 pub fn StartWindozeCycle(window: ?*Window, start: *const c.WEvent, next: c.Bool, class_only: c.Bool) void {
     const first = window orelse return;
-    const screen: *c.WScreen = c.wScreenForRootWindow(start.root) orelse first.screen_ptr;
+    const screen: *c.WScreen = startup.wScreenForRootWindow(start.root) orelse first.screen_ptr;
     const forward = next != 0;
     const command: usize = if (class_only != 0)
         (if (forward) c.WKBD_GROUPNEXT else c.WKBD_GROUPPREV)

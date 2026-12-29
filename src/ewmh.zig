@@ -7,6 +7,7 @@ const pagerinfo = @import("pagerinfo.zig");
 const properties = @import("x11/properties.zig");
 const showdesktop = @import("showdesktop.zig");
 const reserved = @import("reserved.zig");
+const screens = @import("screen.zig");
 const c = common.c;
 const cast = common.cast;
 
@@ -252,7 +253,7 @@ pub fn start(screen: *c.WScreen) void {
     describeUs(screen);
     pagerinfo.start(data);
     showdesktop.tell(screen, false);
-    c.wScreenUpdateUsableArea(screen);
+    screens.wScreenUpdateUsableArea(screen);
 }
 
 /// The next window manager starts with a clean root window.

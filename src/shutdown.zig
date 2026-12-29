@@ -13,6 +13,7 @@ const inspector = @import("inspector.zig");
 const loop = @import("loop.zig");
 const main = @import("main.zig");
 const properties = @import("x11/properties.zig");
+const startup = @import("startup.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -24,9 +25,9 @@ pub const Mode = enum { exit, kill, restart };
 pub fn Shutdown(mode: Mode) void {
     var number: c_int = 0;
     while (number < c.w_global.screen_count) : (number += 1) {
-        const screen: *c.WScreen = c.wScreenWithNumber(number) orelse continue;
+        const screen: *c.WScreen = startup.wScreenWithNumber(number) orelse continue;
         if (screen.helper_pid != 0) _ = std.c.kill(screen.helper_pid, .KILL);
-        c.wScreenSaveState(screen);
+        managed.wScreenSaveState(screen);
         if (mode == .kill) closeWindows(screen) else RestoreDesktop(screen);
         managed.deinit(screen);
     }

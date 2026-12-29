@@ -19,7 +19,7 @@ const tr = common.tr;
 const most_with_same_name = 600;
 
 /// The mode is PRINT_...
-export fn ScreenCapture(screen: *c.WScreen, mode: c_int) void {
+pub fn ScreenCapture(screen: *c.WScreen, mode: c_int) void {
     const path = choosePath() orelse return;
     defer gpa.free(path);
     const image = switch (mode) {

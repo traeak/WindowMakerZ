@@ -11,6 +11,7 @@ const mouse = @import("dockmouse.zig");
 const slots = @import("dockslots.zig");
 const stacking = @import("stacking.zig");
 const appicons = @import("appicon.zig");
+const screens = @import("screen.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -108,7 +109,7 @@ pub fn saveDock(screen: *Screen, maybe_old: ?*const PropList) void {
 }
 
 /// The main icon.
-export fn wClipSaveState(screen: *Screen) void {
+pub fn wClipSaveState(screen: *Screen) void {
     plist.put(plist.sessionOf(screen).?, "Clip", describeIcon(screen.clip_icon));
 }
 
@@ -116,7 +117,7 @@ pub fn describeClip(workspace: *const c.WWorkspace) *PropList {
     return describe(workspace.clip);
 }
 
-export fn wDrawersSaveState(screen: *Screen) void {
+pub fn wDrawersSaveState(screen: *Screen) void {
     const list = plist.newArray();
     var all: drawers.Iterator = .all(screen);
     while (all.next()) |drawer| {
@@ -219,7 +220,7 @@ pub fn restoreClipIcon(screen: *Screen, maybe: ?*const PropList) *AppIcon {
 }
 
 fn keepOnScreen(screen: *Screen, x: *c_int, y: *c_int) void {
-    if (!slots.isOnScreen(screen, x.*, y.*)) _ = c.wScreenKeepInside(screen, x, y, iconSize(), iconSize());
+    if (!slots.isOnScreen(screen, x.*, y.*)) _ = screens.wScreenKeepInside(screen, x, y, iconSize(), iconSize());
 }
 
 /// For the dock and for a clip.
@@ -290,7 +291,7 @@ fn restorePrograms(dock: *Dock, state: *const PropList) void {
     }
 }
 
-export fn wDrawersRestoreState(screen: *Screen) void {
+pub fn wDrawersRestoreState(screen: *Screen) void {
     const session = plist.sessionOf(screen) orelse return;
     const list = session.get("Drawers") orelse return;
     for (list.items() orelse return) |state| if (state.value == .dictionary) restoreDrawer(screen, state);

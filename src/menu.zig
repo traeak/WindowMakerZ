@@ -10,6 +10,8 @@ const common = @import("common.zig");
 const cores = @import("x11/window.zig");
 const dialogs = @import("dialogs.zig");
 const events = @import("x11/events.zig");
+const framepaint = @import("framepaint.zig");
+const framewin = @import("framewin.zig");
 const input = @import("x11/input.zig");
 const keyboard_zig = @import("x11/keyboard.zig");
 const notifications = @import("notifications.zig");
@@ -137,7 +139,7 @@ fn createOne(screen: *c.WScreen, title: ?[*:0]const u8, is_main: bool) *c.WMenu 
     const level: c_int = if (is_main and !@hasDecl(c, "SINGLE_MENULEVEL")) c.WMMainMenuLevel else c.WMSubmenuLevel;
     var flags: c_int = c.WFF_BORDER;
     if (title != null) flags |= c.WFF_TITLEBAR | c.WFF_RIGHT_BUTTON;
-    const frame: *c.WFrameWindow = c.wFrameWindowCreate(
+    const frame: *c.WFrameWindow = framewin.wFrameWindowCreate(
         screen,
         level,
         8,
@@ -163,7 +165,7 @@ fn createOne(screen: *c.WScreen, title: ?[*:0]const u8, is_main: bool) *c.WMenu 
     });
     menu.flags.titled = title != null;
     receiveClicks(frame.core, menu);
-    c.wFrameWindowHideButton(frame, c.WFF_RIGHT_BUTTON);
+    framewin.wFrameWindowHideButton(frame, c.WFF_RIGHT_BUTTON);
     if (title) |text| {
         frame.title = common.copyText(text);
         frame.on_mousedown_titlebar = titlePressed;
@@ -207,7 +209,7 @@ fn titleLooksDifferent(menu: *c.WMenu, changes: notifications.Appearance) void {
     if (!menu.flags.realized or !menu.flags.titled) return;
     if (changes.font) realizeAgain(menu);
     if (changes.textures) menu.frame.*.flags.need_texture_remake = true;
-    if (changes.textures or changes.colors) c.wFrameWindowPaint(menu.frame);
+    if (changes.textures or changes.colors) framepaint.wFrameWindowPaint(menu.frame);
 }
 
 fn realizeAgain(menu: *c.WMenu) void {
@@ -386,7 +388,7 @@ fn free(menu: *c.WMenu, recurse: bool) void {
     c.wMenuReleaseSurface(menu);
     common.free(menu.cascades);
     cores.wCoreDestroy(menu.menu);
-    c.wFrameWindowDestroy(menu.frame);
+    framewin.wFrameWindowDestroy(menu.frame);
     if (!menu.flags.brother) free(menu.brother, false);
     gpa.destroy(menu);
 }
@@ -436,7 +438,7 @@ fn show(menu: *c.WMenu) void {
 /// Closes its submenus too, but not those that were torn off.
 export fn wMenuUnmap(menu: *c.WMenu) void {
     cores.wCoreUnmap(menu.frame.*.core);
-    if (menu.flags.titled and menu.flags.buttoned) c.wFrameWindowHideButton(menu.frame, c.WFF_RIGHT_BUTTON);
+    if (menu.flags.titled and menu.flags.buttoned) framewin.wFrameWindowHideButton(menu.frame, c.WFF_RIGHT_BUTTON);
     menu.flags.buttoned = false;
     menu.flags.mapped = false;
     menu.flags.open_to_left = false;
@@ -513,12 +515,12 @@ fn setLowered(menu: *c.WMenu, lowered: bool) void {
 }
 
 fn shade(menu: *c.WMenu) void {
-    c.wFrameWindowResize(menu.frame, menu.frame.*.core.*.width, menu.frame.*.top_width - 1);
+    framewin.wFrameWindowResize(menu.frame, menu.frame.*.core.*.width, menu.frame.*.top_width - 1);
     menu.flags.shaded = true;
 }
 
 fn unshade(menu: *c.WMenu) void {
-    c.wFrameWindowResize(menu.frame, menu.frame.*.core.*.width, menu.frame.*.top_width + entryTop(menu, menu.entry_no) + menu.frame.*.bottom_width - 1);
+    framewin.wFrameWindowResize(menu.frame, menu.frame.*.core.*.width, menu.frame.*.top_width + entryTop(menu, menu.entry_no) + menu.frame.*.bottom_width - 1);
     menu.flags.shaded = false;
 }
 
@@ -1233,7 +1235,7 @@ fn drag(menu: *c.WMenu, start: *const c.WEvent) void {
 
 fn markTornOff(menu: *c.WMenu) void {
     menu.flags.buttoned = true;
-    c.wFrameWindowShowButton(menu.frame, c.WFF_RIGHT_BUTTON);
+    framewin.wFrameWindowShowButton(menu.frame, c.WFF_RIGHT_BUTTON);
 }
 
 fn replaceSubmenu(parent: *c.WMenu, old: *c.WMenu, new: *c.WMenu) void {

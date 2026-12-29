@@ -10,6 +10,7 @@ const movewindow = @import("movewindow.zig");
 const pagerinfo = @import("pagerinfo.zig");
 const resizewindow = @import("resizewindow.zig");
 const showdesktop = @import("showdesktop.zig");
+const startup = @import("startup.zig");
 const windowicon = @import("windowicon.zig");
 const windowstates = @import("windowstates.zig");
 const x11_client = @import("x11/client.zig");
@@ -19,7 +20,7 @@ const hasAttribute = common.hasAttribute;
 
 /// Returns whether the message was one of these.
 pub fn received(event: *const c.WEvent) bool {
-    if (@as(?*c.WScreen, c.wScreenForWindow(event.window))) |screen| if (forScreen(screen, event)) return true;
+    if (@as(?*c.WScreen, startup.wScreenForWindow(event.window))) |screen| if (forScreen(screen, event)) return true;
     const window: *c.WWindow = c.wWindowFor(event.window) orelse return false;
     return forWindow(window, event);
 }

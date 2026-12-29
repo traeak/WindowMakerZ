@@ -11,6 +11,7 @@ const objects = @import("x11/objects.zig");
 const properties = @import("x11/properties.zig");
 const x11_client = @import("x11/client.zig");
 const appicons = @import("appicon.zig");
+const docklaunch = @import("docklaunch.zig");
 const wdefaults = @import("wdefaults.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -39,7 +40,7 @@ pub fn wApplicationCreate(window: *c.WWindow) ?*c.WApplication {
     if (@as(?*c.WApplication, objects.wApplicationOf(main_window))) |known| {
         known.refcount += 1;
         if (known.app_icon) |icon| {
-            if (icon.*.docked and icon.*.relaunching and known.main_window_desc.*.fake_group != null) c.wDockFinishLaunch(icon);
+            if (icon.*.docked and icon.*.relaunching and known.main_window_desc.*.fake_group != null) docklaunch.wDockFinishLaunch(icon);
         }
         return known;
     }

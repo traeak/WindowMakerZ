@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const dialogwindow = @import("dialogwindow.zig");
+const framepaint = @import("framepaint.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const timers = @import("timers.zig");
@@ -13,12 +14,13 @@ const c = common.c;
 const keycommands = @import("keycommands.zig");
 const keytree = @import("keytree.zig");
 const marks = @import("marks.zig");
+const startup = @import("startup.zig");
 
 const shortcut = &c.w_global.shortcut;
 
 pub fn pressed(event: *c.WEvent) void {
     // The pointer may be on a screen that is not ours, but the key is for us
-    const screen: *c.WScreen = c.wScreenForRootWindow(event.root) orelse c.wScreenForWindow(event.window) orelse return;
+    const screen: *c.WScreen = startup.wScreenForRootWindow(event.root) orelse startup.wScreenForWindow(event.window) orelse return;
     // Without CapsLock and the like
     const modifiers = event.state & shortcut.modifiers_mask;
     if (screen.flags.mark_capture_mode != c.MARK_CAPTURE_IDLE) return marks.keyPressed(screen, event, modifiers);
@@ -134,14 +136,14 @@ fn timedOut(_: @TypeOf(shortcut)) void {
 /// The keys may have other codes now.
 pub fn keyboardChanged() void {
     for (0..@intCast(c.w_global.screen_count)) |i| {
-        settings.readShortcuts(c.wScreenWithNumber(@intCast(i)), plist.of(c.w_global.domain.wmaker.*.dictionary));
+        settings.readShortcuts(startup.wScreenWithNumber(@intCast(i)).?, plist.of(c.w_global.domain.wmaker.*.dictionary));
     }
 }
 
 /// The user has chosen another language, which belongs to the window from now on.
 pub fn languageChanged() void {
     for (0..@intCast(c.w_global.screen_count)) |i| {
-        const screen: *c.WScreen = c.wScreenWithNumber(@intCast(i));
+        const screen: *c.WScreen = startup.wScreenWithNumber(@intCast(i)).?;
         const window: *c.WWindow = screen.focused_window orelse continue;
         if (!window.flags.focused) continue;
         const frame = window.frame;
@@ -151,6 +153,6 @@ pub fn languageChanged() void {
             frame.*.languagemode = language;
             keyboard.wLanguageLabel(language, &frame.*.language_label);
         }
-        if (@hasDecl(c, "XKB_BUTTON_HINT")) if (frame.*.language_button != null) c.wFrameWindowPaint(frame);
+        if (@hasDecl(c, "XKB_BUTTON_HINT")) if (frame.*.language_button != null) framepaint.wFrameWindowPaint(frame);
     }
 }

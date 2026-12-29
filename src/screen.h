@@ -45,13 +45,10 @@ typedef struct {
     int primary_head;	       /* main working screen */
 } WXineramaInfo;
 
-
-
 typedef struct WAppIconChain {
     struct WAppIcon *aicon;
     struct WAppIconChain *next;
 } WAppIconChain;
-
 
 /* Drawers, which are docks, really */
 typedef struct WDrawerChain {
@@ -120,13 +117,11 @@ typedef struct _WScreen {
     int current_workspace;	       /* current workspace number */
     int last_workspace;		       /* last used workspace number */
 
-
     WArea *usableArea;		       /* area of the workspace where
                                         * we can put windows on, as defined
                                         * by other clients (not us) */
     WArea *totalUsableArea;	       /* same as above, but including
                                         * the dock and other stuff */
-
 
     WFont *title_font;		       /* default font for the titlebars */
     WFont *menu_title_font;	       /* font for menu titlebars */
@@ -166,9 +161,7 @@ typedef struct _WScreen {
 
     struct WTexSolid *icon_back_texture; /* icon back color for shadowing */
 
-
     RColor icon_title_color;	       /* icon title color */
-
 
     struct WOutline *outline;	       /* what outlines are drawn with */
 
@@ -297,20 +290,4 @@ typedef struct _WScreen {
     } flags;
 } WScreen;
 
-
-
-void wScreenSaveState(WScreen *scr);
-
-int wScreenBringInside(WScreen *scr, int *x, int *y, int width, int height);
-int wScreenKeepInside(WScreen *scr, int *x, int *y, int width, int height);
-void ScreenCapture(WScreen *scr, int mode);
-
-/* in startup.zig */
-WScreen *wScreenWithNumber(int i);
-WScreen *wScreenForRootWindow(Window window);   /* window must be valid */
-WScreen *wScreenForWindow(Window window);   /* slower than above functions */
-
-void wScreenUpdateUsableArea(WScreen *scr);
-
-void create_logo_image(WScreen *scr);
 #endif

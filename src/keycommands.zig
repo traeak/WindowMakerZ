@@ -29,8 +29,11 @@ const workspacemap = @import("workspacemap.zig");
 const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
 const commands = @import("commands.zig");
+const docks = @import("dock.zig");
 const events = @import("x11/events.zig");
 const objects = @import("x11/objects.zig");
+const screenshot = @import("screenshot.zig");
+const startup = @import("startup.zig");
 
 /// The window is the one that had the focus when the key was pressed. Most commands are only
 /// for a window that has it and is visible.
@@ -82,13 +85,13 @@ pub fn run(command: c_int, screen: *c.WScreen, window: ?*c.WWindow, event: *c.WE
         c.WKBD_RUN => commands.ExecuteInputCommand(screen, common.tr("exec %A(Run, Type command:)")),
         // Never without a question
         c.WKBD_EXIT => commands.ExecuteExitCommand(screen, 0),
-        c.WKBD_PRINTS => c.ScreenCapture(screen, c.PRINT_SCREEN),
-        c.WKBD_PRINTW => c.ScreenCapture(screen, c.PRINT_WINDOW),
-        c.WKBD_PRINTP => c.ScreenCapture(screen, c.PRINT_PARTIAL),
+        c.WKBD_PRINTS => screenshot.ScreenCapture(screen, c.PRINT_SCREEN),
+        c.WKBD_PRINTW => screenshot.ScreenCapture(screen, c.PRINT_WINDOW),
+        c.WKBD_PRINTP => screenshot.ScreenCapture(screen, c.PRINT_PARTIAL),
         c.WKBD_CLIPRAISELOWER => if (!c.wPreferences.flags.noclip) {
-            c.wDockRaiseLower(screen.workspaces[@intCast(screen.current_workspace)].*.clip);
+            docks.wDockRaiseLower(screen.workspaces[@intCast(screen.current_workspace)].*.clip);
         },
-        c.WKBD_DOCKRAISELOWER => if (!c.wPreferences.flags.nodock) c.wDockRaiseLower(screen.dock),
+        c.WKBD_DOCKRAISELOWER => if (!c.wPreferences.flags.nodock) docks.wDockRaiseLower(screen.dock),
         c.WKBD_MARK_BRING => marks.wait(screen, c.MARK_CAPTURE_BRING),
         c.WKBD_MARK_JUMP => marks.wait(screen, c.MARK_CAPTURE_JUMP),
         else => if (@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) {
@@ -297,7 +300,7 @@ fn pointToNextMonitor(screen: *c.WScreen) void {
     var total: c_int = 0;
     var current: c_int = 0;
     for (0..@intCast(c.w_global.screen_count)) |i| {
-        const other: *c.WScreen = c.wScreenWithNumber(@intCast(i));
+        const other: *c.WScreen = startup.wScreenWithNumber(@intCast(i)).?;
         const count = xinerama.wXineramaHeads(other);
         if (other == screen) {
             const head = xinerama.wGetHeadForPointerLocation(screen);
@@ -309,7 +312,7 @@ fn pointToNextMonitor(screen: *c.WScreen) void {
 
     var next = @rem(current + 1, total);
     for (0..@intCast(c.w_global.screen_count)) |i| {
-        const other: *c.WScreen = c.wScreenWithNumber(@intCast(i));
+        const other: *c.WScreen = startup.wScreenWithNumber(@intCast(i)).?;
         const count = xinerama.wXineramaHeads(other);
         if (next < count) {
             const middle = middleOf(xinerama.wGetRectForHead(other, next));

@@ -7,8 +7,10 @@ const icons = @import("icon.zig");
 const paths = @import("base").paths;
 const plist = @import("plist.zig");
 const rootmenu = @import("rootmenu.zig");
+const screens = @import("screen.zig");
 const proplist = @import("base").proplist;
 const settings = @import("settings.zig");
+const startup = @import("startup.zig");
 const tr = common.tr;
 const c = common.c;
 const gpa = common.gpa;
@@ -173,7 +175,7 @@ fn checkAttributes() void {
     for (0..screenCount()) |i| if (screenAt(i)) |screen| {
         updateIcons(screen);
         // Does nothing if it is the same picture
-        c.create_logo_image(screen);
+        screens.create_logo_image(screen);
     };
 }
 
@@ -217,5 +219,5 @@ fn screenCount() usize {
 }
 
 fn screenAt(index: usize) ?*c.WScreen {
-    return c.wScreenWithNumber(@intCast(index));
+    return startup.wScreenWithNumber(@intCast(index));
 }

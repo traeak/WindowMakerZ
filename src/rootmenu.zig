@@ -60,6 +60,7 @@ const arrange = @import("arrange.zig");
 const commands = @import("commands.zig");
 const input = @import("x11/input.zig");
 const keytree = @import("keytree.zig");
+const screens = @import("screen.zig");
 const modified = @import("defaults.zig").modified;
 const c = common.c;
 const gpa = common.gpa;
@@ -260,12 +261,12 @@ fn hideOthers(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
 fn saveSession(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
     const screen = screenOf(menu);
     if (c.wPreferences.save_session_on_exit == 0) session.wSessionSaveState(screen);
-    c.wScreenSaveState(screen);
+    screens.wScreenSaveState(screen);
 }
 
 fn clearSession(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
     session.wSessionClearState(screenOf(menu));
-    c.wScreenSaveState(screenOf(menu));
+    screens.wScreenSaveState(screenOf(menu));
 }
 
 fn showInfoPanel(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {

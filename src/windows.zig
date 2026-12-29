@@ -18,7 +18,9 @@ const shade = @import("shade.zig");
 const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
 const applications = @import("application.zig");
+const docklaunch = @import("docklaunch.zig");
 const objects = @import("x11/objects.zig");
+const startup = @import("startup.zig");
 const c = common.c;
 
 fn known(window: c.Window) ?*c.WWindow {
@@ -29,12 +31,12 @@ fn known(window: c.Window) ?*c.WWindow {
 pub fn mapRequested(parent: c.Window, window: c.Window) void {
     if (known(window)) |managed| return showAgain(managed);
 
-    const screen: *c.WScreen = c.wScreenForRootWindow(parent);
+    const screen: *c.WScreen = startup.wScreenForRootWindow(parent).?;
     const maybe: ?*c.WWindow = c.wManageWindow(screen, window);
     // The dock may have started the program. That matters for programs that were docked by force
     if (screen.last_dock) |dock| {
         const leader = if (maybe) |managed| managed.main_window else c.None;
-        c.wDockTrackWindowLaunch(dock, if (leader != c.None) leader else window);
+        docklaunch.wDockTrackWindowLaunch(dock, if (leader != c.None) leader else window);
     }
 
     const managed = maybe orelse return;
@@ -80,7 +82,7 @@ fn showAgain(window: *c.WWindow) void {
 }
 
 pub fn destroyed(parent: c.Window, window: c.Window) void {
-    const maybe_screen: ?*c.WScreen = c.wScreenForRootWindow(parent);
+    const maybe_screen: ?*c.WScreen = startup.wScreenForRootWindow(parent);
     if (known(window)) |managed| c.wUnmanageWindow(managed, c.False, c.True);
     if (maybe_screen) |screen| forgetLeader(screen, window);
 
@@ -151,7 +153,7 @@ pub fn unmapped(parent: c.Window, window: c.Window, sent: bool) void {
 
 pub fn propertyChanged(window: c.Window, property: c.Atom) void {
     for (0..@intCast(c.w_global.screen_count)) |i| {
-        const screen: *c.WScreen = c.wScreenWithNumber(@intCast(i));
+        const screen: *c.WScreen = startup.wScreenWithNumber(@intCast(i)).?;
         if (screen.root_win == window) return requests.rootPropertyChanged(screen, property);
     }
     if (known(window)) |managed| {
@@ -167,5 +169,5 @@ pub fn propertyChanged(window: c.Window, property: c.Atom) void {
 pub fn focused(window: c.Window) void {
     if (known(window)) |managed| {
         if (!managed.flags.focused) focus.wSetFocusTo(managed.screen_ptr, if (managed.flags.mapped) managed else null);
-    } else if (@as(?*c.WScreen, c.wScreenForWindow(window))) |screen| focus.wSetFocusTo(screen, null);
+    } else if (@as(?*c.WScreen, startup.wScreenForWindow(window))) |screen| focus.wSetFocusTo(screen, null);
 }

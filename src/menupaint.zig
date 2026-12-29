@@ -7,6 +7,7 @@ const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
 const fonts = @import("fonts.zig");
+const framewin = @import("framewin.zig");
 const Picture = @import("x11/present.zig").Picture;
 const render = @import("render");
 const paint = @import("paint.zig");
@@ -47,7 +48,7 @@ fn realize(menu: *c.WMenu) void {
 
     var flags: c_int = c.WFF_BORDER;
     if (menu.flags.titled) flags |= c.WFF_TITLEBAR | c.WFF_RIGHT_BUTTON;
-    c.wFrameWindowUpdateBorders(frame, flags);
+    framewin.wFrameWindowUpdateBorders(frame, flags);
 
     var title_width: i32 = 0;
     var title_height: i32 = 0;
@@ -76,7 +77,7 @@ fn realize(menu: *c.WMenu) void {
 
     menu.entry_height = cast(c_short, entry_height);
     cores.wCoreConfigure(menu.menu, 0, title_height, width, height);
-    c.wFrameWindowResize(frame, width, height + frame.*.top_width + frame.*.bottom_width);
+    framewin.wFrameWindowResize(frame, width, height + frame.*.top_width + frame.*.bottom_width);
     menu.flags.realized = true;
     wMenuPaint(menu);
 }
