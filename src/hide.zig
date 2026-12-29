@@ -9,6 +9,8 @@ const notifications = @import("notifications.zig");
 const placement = @import("placement.zig");
 const stacking = @import("stacking.zig");
 const zoom = @import("zoom.zig");
+const client = @import("client.zig");
+const x11_client = @import("x11/client.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -52,7 +54,7 @@ fn hideWindow(window: *Window, app_icon: *const c.WAppIcon, animate: bool) void 
     if (window.flags.inspector_open) inspector.wHideInspectorForWindow(window);
     window.flags.hidden = true;
     c.wWindowUnmap(window);
-    c.wClientSetState(window, c.IconicState, app_icon.icon.*.icon_win);
+    client.wClientSetState(window, c.IconicState, app_icon.icon.*.icon_win);
     miniaturize.repaint();
     if (animate and isAnimated(window) and !window.flags.skip_next_animation) {
         zoom.animate(
@@ -87,9 +89,9 @@ fn showFrom(window: *Window, maybe: ?*const c.WAppIcon) void {
     };
     window.flags.skip_next_animation = false;
     if (screen.current_workspace == window.frame.*.workspace) {
-        c.wClientMap(window);
+        x11_client.wClientMap(window);
         c.wCoreMap(core);
-        c.wClientSetState(window, c.NormalState, c.None);
+        client.wClientSetState(window, c.NormalState, c.None);
         window.flags.mapped = true;
         stacking.wRaiseFrame(core);
     }

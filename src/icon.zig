@@ -7,12 +7,14 @@ const common = @import("common.zig");
 const input = @import("x11/input.zig");
 const notifications = @import("notifications.zig");
 const present = @import("x11/present.zig");
+const properties = @import("x11/properties.zig");
 const stacking_zig = @import("stacking.zig");
 const paths = @import("base").paths;
 const timers = @import("timers.zig");
 const windowhints = @import("windowhints.zig");
 const windowicon = @import("windowicon.zig");
 const winmenu = @import("winmenu.zig");
+const x11_client = @import("x11/client.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -85,7 +87,7 @@ export fn wIconDestroy(icon: *Icon) void {
     timers.stop(&icon.blink_timer);
     if (icon.icon_win != c.None) {
         const owner: ?*const Window = icon.owner;
-        c.wIconReturnWindow(icon, if (owner) |window| window.icon_x else 0, if (owner) |window| window.icon_y else 0);
+        x11_client.wIconReturnWindow(icon, if (owner) |window| window.icon_x else 0, if (owner) |window| window.icon_y else 0);
     }
     if (icon.icon_name != null) common.free(icon.icon_name);
     if (icon.mini_preview != null) c.RReleaseImage(icon.mini_preview);
@@ -105,9 +107,9 @@ export fn wIconChangeTitle(changed: ?*Icon, owner: ?*Window) void {
         common.free(icon.icon_name);
         icon.icon_name = null;
     }
-    if (icon.icon_name == null) icon.icon_name = c.wGetIconName(window);
+    if (icon.icon_name == null) icon.icon_name = properties.wGetIconName(window);
     if (icon.icon_name == null) icon.icon_name = c.wNETWMGetWindowName(window);
-    if (icon.icon_name == null) icon.icon_name = c.wGetName(window);
+    if (icon.icon_name == null) icon.icon_name = properties.wGetName(window);
 }
 
 /// Makes it smaller if it does not fit. Takes the image and returns the one to use.
@@ -295,10 +297,10 @@ fn useOwnImage(icon: *Icon) void {
 }
 
 fn takeWindow(icon: *Icon) void {
-    if (c.wIconTakeWindow(icon) == 0)
+    if (x11_client.wIconTakeWindow(icon) == 0)
         return common.warning(@src(), "Drawable invalid, skip reparenting dock app to icon.", .{});
     // The program would get the clicks that move the icon
-    if (c.wIconWindowWantsClicks(icon) != 0)
+    if (x11_client.wIconWindowWantsClicks(icon) != 0)
         c.wGrabButton(icon.core.*.window, c.Button1, @bitCast(c.wPreferences.modifier_mask), c.ButtonPressMask, c.WCUR_ARROW);
 }
 
@@ -307,7 +309,7 @@ export fn get_rimage_icon_from_wm_hints(hinted: ?*Icon) ?*Image {
     const icon = hinted orelse return null;
     const window: *Window = icon.owner orelse return null;
     const hints: *c.XWMHints = window.wm_hints orelse return null;
-    if (hints.icon_pixmap == c.None or c.wWindowExists(hints.icon_pixmap) == 0) {
+    if (hints.icon_pixmap == c.None or x11_client.wWindowExists(hints.icon_pixmap) == 0) {
         hints.flags &= ~@as(c_long, c.IconPixmapHint);
         return null;
     }

@@ -24,7 +24,7 @@ pub const ConfigureRequest = struct {
 
 /// What we want to know about a program that left its window in our hands. Buttons
 /// that it does not use should not reach the frame either.
-export fn wClientTakeOver(window: *Window) void {
+pub fn wClientTakeOver(window: *Window) void {
     window.event_mask = c.CLIENT_EVENTS;
     var attributes: c.XSetWindowAttributes = undefined;
     attributes.event_mask = c.CLIENT_EVENTS;
@@ -35,13 +35,13 @@ export fn wClientTakeOver(window: *Window) void {
 }
 
 /// The window survives us, even in a frame of ours.
-export fn wClientKeepAlive(window: *const Window) void {
+pub fn wClientKeepAlive(window: *const Window) void {
     _ = c.XAddToSaveSet(c.dpy, window.client_win);
 }
 
 /// The opposite of the last two. If the window leads others, we still want to know
 /// when it goes away or changes.
-export fn wClientLetGo(window: *const Window, leads: c.Bool) void {
+pub fn wClientLetGo(window: *const Window, leads: c.Bool) void {
     if (!window.flags.internal_window) _ = c.XRemoveFromSaveSet(c.dpy, window.client_win);
     const wanted: c_long = if (leads != 0) c.StructureNotifyMask | c.PropertyChangeMask else c.NoEventMask;
     _ = c.XSelectInput(c.dpy, window.client_win, wanted);
@@ -49,7 +49,7 @@ export fn wClientLetGo(window: *const Window, leads: c.Bool) void {
     _ = c.XUngrabKey(c.dpy, c.AnyKey, c.AnyModifier, window.client_win);
 }
 
-export fn wClientListen(window: *const Window) void {
+pub fn wClientListen(window: *const Window) void {
     _ = c.XSelectInput(c.dpy, window.client_win, window.event_mask);
 }
 
@@ -59,34 +59,34 @@ fn listenLess(window: *const Window) void {
     _ = c.XSelectInput(c.dpy, window.client_win, window.event_mask & ~@as(c_long, c.StructureNotifyMask));
 }
 
-export fn wClientMap(window: *const Window) void {
+pub fn wClientMap(window: *const Window) void {
     _ = c.XMapWindow(c.dpy, window.client_win);
 }
 
-export fn wClientUnmap(window: *const Window) void {
+pub fn wClientUnmap(window: *const Window) void {
     _ = c.XUnmapWindow(c.dpy, window.client_win);
 }
 
 /// Without an event for us. The same goes for the next ones.
-export fn wClientMapQuietly(window: *const Window) void {
+pub fn wClientMapQuietly(window: *const Window) void {
     listenLess(window);
     wClientMap(window);
     wClientListen(window);
 }
 
-export fn wClientUnmapQuietly(window: *const Window) void {
+pub fn wClientUnmapQuietly(window: *const Window) void {
     listenLess(window);
     wClientUnmap(window);
     wClientListen(window);
 }
 
-export fn wClientEnterFrameQuietly(window: *const Window) void {
+pub fn wClientEnterFrameQuietly(window: *const Window) void {
     listenLess(window);
     wClientEnterFrame(window);
     wClientListen(window);
 }
 
-export fn wClientEnterFrame(window: *const Window) void {
+pub fn wClientEnterFrame(window: *const Window) void {
     const frame: *const c.WFrameWindow = window.frame;
     _ = c.XReparentWindow(c.dpy, window.client_win, frame.core.*.window, 0, frame.top_width);
 }
@@ -94,7 +94,7 @@ export fn wClientEnterFrame(window: *const Window) void {
 /// Back to the root window. Where wManageWindow() finds the same place for the frame
 /// again: gravity to the south means that the lower edges are in the same place, and
 /// static gravity that the window itself is.
-export fn wClientRestore(window: *const Window) void {
+pub fn wClientRestore(window: *const Window) void {
     const screen: *const c.WScreen = window.screen_ptr;
     const frame: *const c.WFrameWindow = window.frame;
     const y = switch (window.normal_hints.*.win_gravity) {
@@ -107,21 +107,21 @@ export fn wClientRestore(window: *const Window) void {
 }
 
 /// For a window that is no longer managed.
-export fn wMapWindowAgain(window: c.Window) void {
+pub fn wMapWindowAgain(window: c.Window) void {
     _ = c.XMapWindow(c.dpy, window);
 }
 
 /// Inside of the frame.
-export fn wClientMove(window: *const Window, x: c_int, y: c_int) void {
+pub fn wClientMove(window: *const Window, x: c_int, y: c_int) void {
     _ = c.XMoveWindow(c.dpy, window.client_win, x, y);
 }
 
-export fn wClientResize(window: *const Window, width: c_int, height: c_int) void {
+pub fn wClientResize(window: *const Window, width: c_int, height: c_int) void {
     _ = c.XResizeWindow(c.dpy, window.client_win, @bitCast(width), @bitCast(height));
 }
 
 /// Below the parts of the frame.
-export fn wClientLower(window: *const Window) void {
+pub fn wClientLower(window: *const Window) void {
     _ = c.XLowerWindow(c.dpy, window.client_win);
 }
 
@@ -151,13 +151,13 @@ pub fn wClientPid(client: c.Window) c.pid_t {
 }
 
 /// Where the window is on the screen.
-export fn wClientOrigin(window: *const Window, x: *c_int, y: *c_int) void {
+pub fn wClientOrigin(window: *const Window, x: *c_int, y: *c_int) void {
     const screen: *const c.WScreen = window.screen_ptr;
     var child: c.Window = undefined;
     _ = c.XTranslateCoordinates(c.dpy, window.client_win, screen.root_win, 0, 0, x, y, &child);
 }
 
-export fn wClientKill(window: *const Window) void {
+pub fn wClientKill(window: *const Window) void {
     _ = c.XKillClient(c.dpy, window.client_win);
     _ = c.XFlush(c.dpy);
 }
@@ -184,13 +184,13 @@ export fn wWindowSynthConfigureNotify(window: *const Window) void {
 }
 
 /// A message of WM_PROTOCOLS.
-export fn wClientSendProtocol(window: *const Window, protocol: c.Atom, time: c.Time) void {
+pub fn wClientSendProtocol(window: *const Window, protocol: c.Atom, time: c.Time) void {
     events.sendMessage(window.client_win, c.w_global.atom.wm.protocols, .{ @bitCast(protocol), @bitCast(time), 0, 0, 0 });
     _ = c.XSync(c.dpy, c.False);
 }
 
 /// A message of the menu of a program.
-export fn wSendMenuMessage(window: c.Window, what: c_int, tag: c_int) void {
+pub fn wSendMenuMessage(window: c.Window, what: c_int, tag: c_int) void {
     events.sendMessage(window, c.w_global.atom.wmaker.menu, .{ @bitCast(c.w_global.timestamp.last_event), what, tag, 0, 0 });
     _ = c.XFlush(c.dpy);
 }
@@ -220,7 +220,7 @@ fn geometryOf(window: c.Window) ?Geometry {
 }
 
 /// Whether anybody still has the window.
-export fn wWindowExists(window: c.Window) c.Bool {
+pub fn wWindowExists(window: c.Window) c.Bool {
     return @intFromBool(geometryOf(window) != null);
 }
 
@@ -271,7 +271,7 @@ export fn wChildrenOf(window: c.Window, count: *c_uint) ?[*]c.Window {
 
 /// Tell us when the window that leads others goes away or changes, too. Returns
 /// False if it is gone.
-export fn wListenToLeader(window: c.Window) c.Bool {
+pub fn wListenToLeader(window: c.Window) c.Bool {
     var attributes: c.XWindowAttributes = undefined;
     if (c.XGetWindowAttributes(c.dpy, window, &attributes) == 0) return c.False;
     _ = c.XSelectInput(c.dpy, window, attributes.your_event_mask | c.PropertyChangeMask | c.StructureNotifyMask);
@@ -280,17 +280,17 @@ export fn wListenToLeader(window: c.Window) c.Bool {
 
 /// The window that stands for a group of windows without a leader. See
 /// createFakeWindowGroupLeader().
-export fn wCreateFakeLeader(screen: *const c.WScreen) c.Window {
+pub fn wCreateFakeLeader(screen: *const c.WScreen) c.Window {
     return c.XCreateSimpleWindow(c.dpy, screen.root_win, 10, 10, 10, 10, 0, 0, 0);
 }
 
-export fn wDestroyFakeLeader(leader: c.Window) void {
+pub fn wDestroyFakeLeader(leader: c.Window) void {
     _ = c.XDestroyWindow(c.dpy, leader);
 }
 
 /// Put the window that a program supplies as its icon in the middle of ours.
 /// Returns False if it is gone.
-export fn wIconTakeWindow(icon: *const c.WIcon) c.Bool {
+pub fn wIconTakeWindow(icon: *const c.WIcon) c.Bool {
     const window = icon.icon_win;
     var root: c.Window = undefined;
     var x: c_int = undefined;
@@ -314,21 +314,21 @@ export fn wIconTakeWindow(icon: *const c.WIcon) c.Bool {
     return c.True;
 }
 
-export fn wIconReturnWindow(icon: *const c.WIcon, x: c_int, y: c_int) void {
+pub fn wIconReturnWindow(icon: *const c.WIcon, x: c_int, y: c_int) void {
     const screen: *const c.WScreen = icon.core.*.screen_ptr;
     _ = c.XUnmapWindow(c.dpy, icon.icon_win);
     _ = c.XReparentWindow(c.dpy, icon.icon_win, screen.root_win, x, y);
 }
 
 /// Whether the program handles clicks in the window of the icon itself.
-export fn wIconWindowWantsClicks(icon: *const c.WIcon) c.Bool {
+pub fn wIconWindowWantsClicks(icon: *const c.WIcon) c.Bool {
     var attributes: c.XWindowAttributes = undefined;
     if (c.XGetWindowAttributes(c.dpy, icon.icon_win, &attributes) == 0) return c.False;
     return @intFromBool(attributes.all_event_masks & c.ButtonPressMask != 0);
 }
 
 /// Also asks for an event when that changes.
-export fn wClientIsShaped(client: c.Window) c.Bool {
+pub fn wClientIsShaped(client: c.Window) c.Bool {
     if (!has_shape or c.w_global.xext.shape.supported == 0) return c.False;
     c.XShapeSelectInput(c.dpy, client, c.ShapeNotifyMask);
     var shaped: c.Bool = c.False;

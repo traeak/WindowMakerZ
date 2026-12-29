@@ -10,6 +10,7 @@ const hasAttribute = common.hasAttribute;
 const programsettings = @import("programsettings.zig");
 const stacking = @import("stacking.zig");
 const winmenu = @import("winmenu.zig");
+const x11_client = @import("x11/client.zig");
 const settings = &c.wPreferences;
 
 const Window = c.WWindow;
@@ -218,7 +219,7 @@ fn isMouseButton(event: *const c.WEvent) bool {
 }
 
 fn askToClose(window: *const Window) void {
-    c.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, c.w_global.timestamp.last_event);
+    x11_client.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, c.w_global.timestamp.last_event);
 }
 
 pub fn closeClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callconv(.c) void {
@@ -227,7 +228,7 @@ pub fn closeClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callco
     begin(window, event);
     if (!isMouseButton(event)) return;
     if (event.state & c.ControlMask != 0) {
-        c.wClientKill(window);
+        x11_client.wClientKill(window);
     } else if (window.protocols.DELETE_WINDOW and event.state == 0) {
         askToClose(window);
     }
@@ -237,7 +238,7 @@ pub fn closeDoubleClicked(_: [*c]Core, data: ?*anyopaque, event: [*c]c.WEvent) c
     const window = windowOf(data);
     winmenu.CloseWindowMenu(window.screen_ptr);
     if (!isMouseButton(event)) return;
-    if (window.protocols.DELETE_WINDOW) askToClose(window) else c.wClientKill(window);
+    if (window.protocols.DELETE_WINDOW) askToClose(window) else x11_client.wClientKill(window);
 }
 
 pub fn miniaturizeClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callconv(.c) void {
@@ -246,7 +247,7 @@ pub fn miniaturizeClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) 
     begin(window, event);
     if (!isMouseButton(event)) return;
     if (window.protocols.MINIATURIZE_WINDOW and event.state == 0) {
-        c.wClientSendProtocol(window, c.w_global.atom.gnustep.wm_miniaturize_window, c.w_global.timestamp.last_event);
+        x11_client.wClientSendProtocol(window, c.w_global.atom.gnustep.wm_miniaturize_window, c.w_global.timestamp.last_event);
     } else if (event.state & c.ControlMask != 0 or event.button == c.Button3) {
         const application = c.wApplicationOf(window.main_window);
         if (application != null and !hasAttribute(window, "no_appicon")) c.wHideApplication(application);

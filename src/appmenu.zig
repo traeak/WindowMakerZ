@@ -11,6 +11,8 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const properties = @import("x11/properties.zig");
+const x11_client = @import("x11/client.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -28,7 +30,7 @@ const Item = struct { window: c.Window, tag: c_short };
 
 fn itemChosen(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
     const item: *const Item = @ptrCast(@alignCast(entry.*.clientdata));
-    c.wSendMenuMessage(item.window, selected, item.tag);
+    x11_client.wSendMenuMessage(item.window, selected, item.tag);
 }
 
 const Parser = struct {
@@ -140,8 +142,8 @@ fn shortened(text: [*:0]const u8, buffer: *Text) [*:0]const u8 {
 pub fn wAppMenuGet(screen: *c.WScreen, window: c.Window) ?*c.WMenu {
     var list: [*c][*c]u8 = undefined;
     var count: c_int = undefined;
-    if (c.wGetStrings(window, c.w_global.atom.wmaker.menu, &list, &count) == 0) return null;
-    defer c.wFreeStrings(list);
+    if (properties.wGetStrings(window, c.w_global.atom.wmaker.menu, &list, &count) == 0) return null;
+    defer properties.wFreeStrings(list);
     if (count < 1) return null;
     if (!std.mem.eql(u8, std.mem.span(list[0]), "WMMenu 0")) {
         common.warning(@src(), tr("appmenu: unknown version of WMMenu in window %lx: %s"), .{ window, list[0] });

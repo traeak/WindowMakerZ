@@ -13,6 +13,7 @@ const main = @import("main.zig");
 const menus = @import("dockmenu.zig");
 const mouse = @import("dockmouse.zig");
 const placement = @import("placement.zig");
+const properties = @import("x11/properties.zig");
 const slide = @import("slide.zig");
 const stacking = @import("stacking.zig");
 const c = common.c;
@@ -256,7 +257,7 @@ const Program = struct {
 export fn wDockTrackWindowLaunch(dock: *Dock, window: c.Window) void {
     var program: Program = .{};
     defer for ([_][*c]u8{ program.instance, program.class, program.command }) |text| common.free(text);
-    if (c.PropGetWMClass(window, &program.class, &program.instance) == 0) return;
+    if (properties.PropGetWMClass(window, &program.class, &program.instance) == 0) return;
     program.command = c.GetCommandForWindow(window);
 
     for ([_]bool{ false, true }) |any_command| for (iconsOf(dock), 0..) |maybe, i| {

@@ -22,6 +22,7 @@ const display = @import("x11/display.zig");
 const geometryview = @import("geometryview.zig");
 const outline = @import("x11/outline.zig");
 const present = @import("x11/present.zig");
+const properties = @import("x11/properties.zig");
 const randr = @import("randr.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
@@ -58,12 +59,12 @@ pub fn init(number: c_int) ?*c.WScreen {
     _ = c.wWorkspaceNew(screen);
     createPixmaps(screen);
 
-    c.wSetIconSizes(screen.root_win, 8, c.wPreferences.icon_size - 4);
-    c.PropSetWMakerProtocols(screen.root_win);
+    properties.wSetIconSizes(screen.root_win, 8, c.wPreferences.icon_size - 4);
+    properties.PropSetWMakerProtocols(screen.root_win);
     // Programs recognize us by it
     const noticeboard = c.w_global.atom.wmaker.noticeboard;
     for ([_]c.Window{ screen.info_window, screen.root_win }) |window|
-        c.wSetNumber(window, noticeboard, c.XA_WINDOW, @bitCast(screen.info_window));
+        properties.wSetNumber(window, noticeboard, c.XA_WINDOW, @bitCast(screen.info_window));
 
     if (@hasDecl(c, "BALLOON_TEXT")) balloon.wBalloonInitialize(screen);
     screen.info_text_font = fonts.forHeaders(fonts.system(.bold, 12));

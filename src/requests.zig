@@ -8,6 +8,7 @@ const pagerinfo = @import("pagerinfo.zig");
 const showdesktop = @import("showdesktop.zig");
 const windowicon = @import("windowicon.zig");
 const windowstates = @import("windowstates.zig");
+const x11_client = @import("x11/client.zig");
 const c = common.c;
 const atom = ewmh.atom;
 const hasAttribute = common.hasAttribute;
@@ -55,7 +56,7 @@ fn forWindow(window: *c.WWindow, event: *const c.WEvent) bool {
         activate(window, data[0]);
     } else if (kind == atom(.close_window)) {
         if (!hasAttribute(window, "no_closable") and window.protocols.DELETE_WINDOW) {
-            c.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, c.w_global.timestamp.last_event);
+            x11_client.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, c.w_global.timestamp.last_event);
         }
     } else if (kind == atom(.wm_state)) {
         windowstates.request(window, @truncate(data[0]), @bitCast(data[1]), @bitCast(data[2]));

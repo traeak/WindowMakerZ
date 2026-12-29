@@ -7,19 +7,21 @@ const timers = @import("timers.zig");
 const usermenu = @import("usermenu.zig");
 const appmenu = @import("appmenu.zig");
 const objects = @import("x11/objects.zig");
+const properties = @import("x11/properties.zig");
+const x11_client = @import("x11/client.zig");
 const c = common.c;
 const gpa = common.gpa;
 
 /// A description of the main window, also if we do not manage that window. It has the
 /// attributes of the whole program.
 fn describeMainWindow(screen: *c.WScreen, window: c.Window) ?*c.WWindow {
-    if (c.wListenToLeader(window) == 0) return null;
+    if (x11_client.wListenToLeader(window) == 0) return null;
     const main: *c.WWindow = c.wWindowCreate();
     main.screen_ptr = screen;
     main.client_win = window;
     main.main_window = window;
-    main.wm_hints = c.wGetHints(window);
-    _ = c.PropGetWMClass(window, &main.wm_class, &main.wm_instance);
+    main.wm_hints = properties.wGetHints(window);
+    _ = properties.PropGetWMClass(window, &main.wm_class, &main.wm_instance);
     c.wDefaultFillAttributes(main.wm_instance, main.wm_class, &main.user_flags, &main.defined_user_flags, c.True);
     return main;
 }
@@ -29,7 +31,7 @@ export fn wApplicationCreate(window: *c.WWindow) ?*c.WApplication {
     const screen: *c.WScreen = window.screen_ptr;
     const main_window = window.main_window;
     if (main_window == c.None or main_window == screen.root_win) return null;
-    if (c.wWindowExists(main_window) == 0) return null;
+    if (x11_client.wWindowExists(main_window) == 0) return null;
 
     if (@as(?*c.WApplication, c.wApplicationOf(main_window))) |known| {
         known.refcount += 1;

@@ -4,6 +4,7 @@ const std = @import("std");
 const base = @import("base");
 const common = @import("common.zig");
 const classname = @import("classname.zig");
+const properties = @import("x11/properties.zig");
 const PropList = base.proplist.PropList;
 const c = common.c;
 const gpa = common.gpa;
@@ -61,8 +62,8 @@ export fn WMStrEqual(a: ?[*:0]const u8, b: ?[*:0]const u8) c_int {
 export fn GetCommandForWindow(window: c.Window) ?[*:0]u8 {
     var words: [*c][*c]u8 = null;
     var count: c_int = 0;
-    if (c.wGetCommand(window, &words, &count) == 0 or words == null) return null;
-    defer c.wFreeStrings(words);
+    if (properties.wGetCommand(window, &words, &count) == 0 or words == null) return null;
+    defer properties.wFreeStrings(words);
     if (count <= 0) return null;
     const list = gpa.alloc([]const u8, @intCast(count)) catch common.oom();
     defer gpa.free(list);

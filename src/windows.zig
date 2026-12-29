@@ -7,6 +7,8 @@ const leaders = @import("leaders.zig");
 const fullscreen = @import("fullscreen.zig");
 const hide = @import("hide.zig");
 const requests = @import("requests.zig");
+const client = @import("client.zig");
+const x11_client = @import("x11/client.zig");
 const c = common.c;
 
 fn known(window: c.Window) ?*c.WWindow {
@@ -26,7 +28,7 @@ pub fn mapRequested(parent: c.Window, window: c.Window) void {
     }
 
     const managed = maybe orelse return;
-    c.wClientSetState(managed, c.NormalState, c.None);
+    client.wClientSetState(managed, c.NormalState, c.None);
     const flags = &managed.flags;
     // These have an effect only if the window is not in that state yet
     if (flags.maximized != 0) c.wMaximizeWindow(managed, flags.maximized, c.wGetHeadForWindow(managed));
@@ -90,7 +92,7 @@ fn forgetLeader(screen: *c.WScreen, window: c.Window) void {
         if (group.retainCount > 0) {
             group.retainCount -= 1;
             if (group.retainCount == 0 and group.leader != c.None) {
-                c.wDestroyFakeLeader(group.leader);
+                x11_client.wDestroyFakeLeader(group.leader);
                 group.leader = c.None;
                 c.wSendRequests();
             }
@@ -106,7 +108,7 @@ pub fn mapped(window: c.Window) void {
     c.wGrabServer();
     defer c.wUngrabServer();
     c.wWindowMap(managed);
-    c.wClientSetState(managed, c.NormalState, c.None);
+    client.wClientSetState(managed, c.NormalState, c.None);
 }
 
 /// Programs send this event themselves when they do not want us to manage the window
@@ -130,7 +132,7 @@ pub fn unmapped(parent: c.Window, window: c.Window, sent: bool) void {
         // It must not go back to the root window
         .taken => c.wUnmanageWindow(managed, c.False, c.False),
         .withdrawn => {
-            c.wClientSetState(managed, c.WithdrawnState, c.None);
+            client.wClientSetState(managed, c.WithdrawnState, c.None);
             c.wUnmanageWindow(managed, c.True, c.False);
         },
         else => {},
@@ -143,11 +145,11 @@ pub fn propertyChanged(window: c.Window, property: c.Atom) void {
         if (screen.root_win == window) return requests.rootPropertyChanged(screen, property);
     }
     if (known(window)) |managed| {
-        if (c.wWindowExists(managed.client_win) == 0) return;
-        c.wClientCheckProperty(managed, property);
+        if (x11_client.wWindowExists(managed.client_win) == 0) return;
+        client.wClientCheckProperty(managed, property);
     }
     if (@as(?*c.WApplication, c.wApplicationOf(window))) |application| {
-        c.wClientCheckProperty(application.main_window_desc, property);
+        client.wClientCheckProperty(application.main_window_desc, property);
     }
 }
 

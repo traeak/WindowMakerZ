@@ -11,6 +11,7 @@ const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
 const plist = @import("plist.zig");
+const properties = @import("x11/properties.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
 const getText = plist.getText;
@@ -56,7 +57,7 @@ fn describe(window: *c.WWindow, application: ?*c.WApplication) ?*PropList {
 
     var class: [*c]u8 = null;
     var instance: [*c]u8 = null;
-    const has_name = c.PropGetWMClass(source, &class, &instance) != 0;
+    const has_name = properties.PropGetWMClass(source, &class, &instance) != 0;
     defer common.free(class);
     defer common.free(instance);
     if (!has_name) return null;

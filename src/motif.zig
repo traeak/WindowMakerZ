@@ -1,6 +1,7 @@
 //! The hints of Motif: which functions and decorations a program wants for a window.
 
 const common = @import("common.zig");
+const properties = @import("x11/properties.zig");
 const c = common.c;
 
 /// What the first number says about the others.
@@ -34,10 +35,9 @@ const Decoration = struct {
 };
 
 pub fn wMWMCheckClientHints(window: *c.WWindow) void {
-    const name = c.wAtom("_MOTIF_WM_HINTS");
+    const name = properties.wAtom("_MOTIF_WM_HINTS");
     var count: c_int = 0;
-    const numbers = c.wGetNumbers(window.client_win, name, name, 0, &count);
-    if (numbers == null) return;
+    const numbers = properties.wGetNumbers(window.client_win, name, name, 0, &count) orelse return;
     defer common.free(numbers);
     // The fourth is the input mode
     if (count < 4) return;

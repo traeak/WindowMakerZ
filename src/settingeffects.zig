@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const cursors = @import("x11/cursors.zig");
 const main = @import("main.zig");
+const properties = @import("x11/properties.zig");
 const setting = @import("setting.zig");
 const winmenu = @import("winmenu.zig");
 const cast = common.cast;
@@ -207,7 +208,7 @@ pub fn setIconBack(screen: *Screen, texture: *c.WTexture) Refresh {
 
     const is_first = screen.icon_tile == null;
     replaceImage(&screen.icon_tile, tile);
-    c.PropSetIconTileHint(screen, tile);
+    properties.PropSetIconTileHint(screen, tile);
     if (!prefs.flags.noclip or prefs.flags.clip_merged_in_dock) replaceImage(&screen.clip_tile, c.wClipMakeTile(tile));
     if (!prefs.flags.nodrawer) replaceImage(&screen.drawer_tile, c.wDrawerMakeTile(screen, tile));
     replaceImage(&screen.def_icon_rimage, null);

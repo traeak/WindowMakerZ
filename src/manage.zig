@@ -8,16 +8,19 @@ const c = common.c;
 const hasAttribute = common.hasAttribute;
 const isOmnipresent = common.isOmnipresent;
 const attributes = @import("attributes.zig");
+const client_zig = @import("client.zig");
 const colormap = @import("x11/colormap.zig");
 const directions_zig = @import("directions.zig");
 const leaders = @import("leaders.zig");
 const objects = @import("x11/objects.zig");
 const placement = @import("placement.zig");
+const properties = @import("x11/properties.zig");
 const savedstates = @import("savedstates.zig");
 const stacking = @import("stacking.zig");
 const superfluous = @import("superfluous.zig");
 const windowframe = @import("windowframe.zig");
 const windows = @import("window.zig");
+const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
 const settings = &c.wPreferences;
 
@@ -26,13 +29,13 @@ const Window = c.WWindow;
 /// A window of a program. Null if nobody should manage it, or if it is gone already.
 export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
     c.wGrabServer();
-    c.wAskForProperties(id);
+    properties.wAskForProperties(id);
     var info: c.WWindowInfo = undefined;
     if (c.wGetWindowInfo(id, &info) == 0 or info.unmanaged != 0) {
         c.wUngrabServer();
         return null;
     }
-    const old_state = c.PropGetWindowState(id);
+    const old_state = properties.PropGetWindowState(id);
     // At the start, only those that somebody can see or that were managed before
     if (screen.flags.startup and old_state < 0 and info.mapped == 0) {
         c.wUngrabServer();
@@ -41,15 +44,15 @@ export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
 
     const window: *Window = c.wWindowCreate();
     var title: ?[*:0]u8 = c.wNETWMGetWindowName(id);
-    if (title != null) window.flags.net_has_title = true else title = c.wGetName(id);
+    if (title != null) window.flags.net_has_title = true else title = properties.wGetName(id);
 
     // Those of the dock only pass through here
     var withdraw = readProperties(screen, window, id, &info);
     const owner = readOwner(screen, window);
     window.focus_mode = attributes.focusMode(window);
     var place: Place = undefined;
-    c.wClientGetNormalHints(window, &info, c.True, &place.x, &place.y, &place.width, &place.height);
-    c.GetColormapWindows(window);
+    client_zig.wClientGetNormalHints(window, &info, c.True, &place.x, &place.y, &place.width, &place.height);
+    client_zig.GetColormapWindows(window);
 
     var level: c_int = undefined;
     var workspace: c_int = -1;
@@ -92,8 +95,8 @@ export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
 
     const raise = window.main_window != c.None and joinApplication(window, workspace);
     windowframe.listenToCore(window);
-    c.wClientKeepAlive(window);
-    c.wClientLower(window);
+    x11_client.wClientKeepAlive(window);
+    x11_client.wClientLower(window);
 
     const flags = &window.flags;
     if (!flags.miniaturized and (workspace == screen.current_workspace or isOmnipresent(window)) and !flags.hidden and !withdraw) {
@@ -126,7 +129,7 @@ export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
 
     if (withdraw) {
         flags.mapped = false;
-        c.wClientSetState(window, c.WithdrawnState, c.None);
+        client_zig.wClientSetState(window, c.WithdrawnState, c.None);
         c.wUnmanageWindow(window, c.True, c.False);
         return null;
     }
@@ -137,12 +140,12 @@ export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
 fn readProperties(screen: *c.WScreen, window: *Window, id: c.Window, info: *const c.WWindowInfo) bool {
     const flags = &window.flags;
     objects.wObjectAdd(id, &window.client_descriptor);
-    flags.shaped = c.wClientIsShaped(id) != 0;
-    _ = c.PropGetWMClass(id, &window.wm_class, &window.wm_instance);
+    flags.shaped = x11_client.wClientIsShaped(id) != 0;
+    _ = properties.PropGetWMClass(id, &window.wm_class, &window.wm_instance);
     window.client_win = id;
     window.screen_ptr = screen;
     window.old_border_width = @truncate(info.border_width);
-    c.wClientTakeOver(window);
+    x11_client.wClientTakeOver(window);
 
     if (window.wm_class != null) {
         const class = std.mem.span(@as([*:0]const u8, window.wm_class));
@@ -150,12 +153,12 @@ fn readProperties(screen: *c.WScreen, window: *Window, id: c.Window, info: *cons
         flags.is_gnustep = std.mem.eql(u8, class, "GNUstep");
         if (!flags.is_dockapp) flags.fullscreen_monitors[0] = -1;
     }
-    if (c.PropGetGNUstepWMAttr(id, &window.wm_gnustep_attr) == 0) window.wm_gnustep_attr = null;
+    if (properties.PropGetGNUstepWMAttr(id, &window.wm_gnustep_attr) == 0) window.wm_gnustep_attr = null;
 
-    window.client_leader = c.PropGetClientLeader(id);
+    window.client_leader = properties.PropGetClientLeader(id);
     if (window.client_leader != c.None) window.main_window = window.client_leader;
     window.group_id = c.None;
-    window.wm_hints = c.wGetHints(id);
+    window.wm_hints = properties.wGetHints(id);
     if (@as(?*const c.XWMHints, window.wm_hints)) |hints| {
         if (hints.flags & c.StateHint != 0) {
             if (hints.initial_state == c.IconicState) {
@@ -174,13 +177,13 @@ fn readProperties(screen: *c.WScreen, window: *Window, id: c.Window, info: *cons
             c.wAppBounceWhileUrgent(c.wApplicationOf(window.main_window));
         }
     }
-    c.PropGetProtocols(id, &window.protocols);
+    properties.PropGetProtocols(id, &window.protocols);
     return flags.is_dockapp;
 }
 
 /// For a dialog, the window that it belongs to if we manage that.
 fn readOwner(screen: *const c.WScreen, window: *Window) ?*Window {
-    if (c.wGetTransientFor(window.client_win, &window.transient_for) == 0) {
+    if (properties.wGetTransientFor(window.client_win, &window.transient_for) == 0) {
         window.transient_for = c.None;
         return null;
     }
@@ -203,7 +206,7 @@ fn findLeader(window: *Window, withdraw: bool) void {
     const client = &window.client_flags;
     if (window.flags.is_gnustep or window.flags.is_dockapp) client.shared_appicon = false;
     if (main == c.None) return;
-    if (c.wHasProperty(main, c.w_global.atom.wmaker.menu) != 0) client.shared_appicon = false;
+    if (properties.wHasProperty(main, c.w_global.atom.wmaker.menu) != 0) client.shared_appicon = false;
     const application: ?*const c.WApplication = c.wApplicationOf(main);
     if (application) |known| if (known.app_icon != null) {
         client.shared_appicon = false;
@@ -380,7 +383,7 @@ const Place = struct {
         if (screen.flags.startup and settings.flags.restarting == 2) return;
         var x: c_int = undefined;
         var y: c_int = undefined;
-        c.wClientGetGravityOffsets(window, &x, &y);
+        client_zig.wClientGetGravityOffsets(window, &x, &y);
         const frame: *const c.WFrameWindow = window.frame;
         if (y > 0) {
             place.y -%= @as(c_int, frame.top_width) + frame.bottom_width;
@@ -402,7 +405,7 @@ fn addFrame(window: *Window, level: c_int, workspace: c_int, place: Place, info:
     windowframe.listen(window);
     windowframe.listenToButtons(window);
     frame.workspace = @truncate(workspace);
-    c.wClientEnterFrameQuietly(window);
+    x11_client.wClientEnterFrameQuietly(window);
 }
 
 /// Whether other windows of it have appeared.
@@ -435,7 +438,7 @@ fn show(screen: *const c.WScreen, window: *Window) void {
     // Some programs crash if this comes later
     const hints: ?*const c.XWMHints = window.wm_hints;
     const has_wish = hints != null and hints.?.flags & c.StateHint != 0;
-    c.wClientSetState(window, if (has_wish) hints.?.initial_state else c.NormalState, c.None);
+    client_zig.wClientSetState(window, if (has_wish) hints.?.initial_state else c.NormalState, c.None);
 
     const is_dialog = window.transient_for != c.None and window.transient_for != screen.root_win;
     // If the focus follows the pointer, the window would get it too late, after the animation
@@ -483,10 +486,10 @@ export fn wManageInternalWindow(
     frame.workspace = @truncate(screen.current_workspace);
     window.client.y +%= frame.top_width;
 
-    c.wClientEnterFrame(window);
+    x11_client.wClientEnterFrame(window);
     c.wWindowConfigure(window, x, y, width, height);
     windowframe.listenToCore(window);
-    c.wClientLower(window);
+    x11_client.wClientLower(window);
     c.wCoreMapChildren(frame.core);
 
     const parent: ?*const Window = if (owner != screen.root_win) c.wWindowFor(owner) else null;

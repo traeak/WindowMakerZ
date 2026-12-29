@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const pagerinfo = @import("pagerinfo.zig");
+const properties = @import("x11/properties.zig");
 const showdesktop = @import("showdesktop.zig");
 const reserved = @import("reserved.zig");
 const c = common.c;
@@ -217,12 +218,12 @@ fn describeUs(screen: *c.WScreen) void {
 
     // This window shows that there is a window manager, and which one
     const window = screen.info_window;
-    c.wSetNumber(screen.root_win, atom(.supporting_wm_check), c.XA_WINDOW, @bitCast(window));
-    c.wSetNumber(window, atom(.supporting_wm_check), c.XA_WINDOW, @bitCast(window));
+    properties.wSetNumber(screen.root_win, atom(.supporting_wm_check), c.XA_WINDOW, @bitCast(window));
+    properties.wSetNumber(window, atom(.supporting_wm_check), c.XA_WINDOW, @bitCast(window));
     const name = "WindowMaker " ++ c.VERSION;
-    c.wSetText(window, atom(.wm_name), atom(.utf8_string), name, name.len);
-    c.wSetNumber(window, atom(.wm_pid), c.XA_CARDINAL, std.c.getpid());
-    c.wSetClass(window, @constCast("wmaker"), @constCast("WindowMaker"));
+    properties.wSetText(window, atom(.wm_name), atom(.utf8_string), name, name.len);
+    properties.wSetNumber(window, atom(.wm_pid), c.XA_CARDINAL, std.c.getpid());
+    properties.wSetClass(window, @constCast("wmaker"), @constCast("WindowMaker"));
 }
 
 /// Names for a property.
@@ -237,13 +238,13 @@ pub fn List(comptime most: usize) type {
         }
 
         pub fn set(list: *const @This(), window: c.Window, property: Name) void {
-            c.wSetNumbers(window, atom(property), c.XA_ATOM, &list.items, cast(c_int, list.len));
+            properties.wSetNumbers(window, atom(property), c.XA_ATOM, &list.items, cast(c_int, list.len));
         }
     };
 }
 
 pub fn start(screen: *c.WScreen) void {
-    c.wAtoms(@ptrCast(&names), names.len, &atoms);
+    properties.wAtoms(@ptrCast(&names), names.len, &atoms);
     const data = common.gpa.create(Data) catch common.oom();
     data.* = .{ .screen = screen };
     screen.netdata = @ptrCast(data);
@@ -256,5 +257,5 @@ pub fn start(screen: *c.WScreen) void {
 
 /// The next window manager starts with a clean root window.
 pub fn cleanUp(screen: *c.WScreen) void {
-    for (atoms) |name| c.wDeleteProperty(screen.root_win, name);
+    for (atoms) |name| properties.wDeleteProperty(screen.root_win, name);
 }

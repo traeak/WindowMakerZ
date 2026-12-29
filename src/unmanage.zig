@@ -12,6 +12,7 @@ const inspector = @import("inspector.zig");
 const objects = @import("x11/objects.zig");
 const stacking = @import("stacking.zig");
 const winmenu = @import("winmenu.zig");
+const x11_client = @import("x11/client.zig");
 
 const Window = c.WWindow;
 
@@ -25,12 +26,12 @@ export fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) v
     if (screen.bfs_focused_window == window) screen.bfs_focused_window = null;
 
     // Of a leader we still want to know when it is destroyed
-    if (destroyed == 0) c.wClientLetGo(window, @intFromBool(c.wApplicationOf(window.client_win) != null));
+    if (destroyed == 0) x11_client.wClientLetGo(window, @intFromBool(c.wApplicationOf(window.client_win) != null));
     c.wCoreUnmap(frame.core);
-    c.wClientUnmap(window);
+    x11_client.wClientUnmap(window);
     c.wSelectWindow(window, c.False);
     c.wSendRequests();
-    if (restore != 0) c.wClientRestore(window);
+    if (restore != 0) x11_client.wClientRestore(window);
 
     const half_focused = ownerWithHalfFocus(window);
     const had_focus = window.flags.focused;

@@ -5,6 +5,7 @@ const common = @import("common.zig");
 const notifications = @import("notifications.zig");
 const Levels = @import("levels.zig").Levels;
 const ewmh = @import("ewmh.zig");
+const properties = @import("x11/properties.zig");
 const reserved = @import("reserved.zig");
 const windowstates = @import("windowstates.zig");
 const c = common.c;
@@ -80,7 +81,7 @@ fn workspacesChanged(_: *ewmh.Data, screen: *c.WScreen) void {
 }
 
 fn workspaceChanged(_: *ewmh.Data, screen: *c.WScreen) void {
-    c.wSetNumber(screen.root_win, atom(.current_desktop), c.XA_CARDINAL, screen.current_workspace);
+    properties.wSetNumber(screen.root_win, atom(.current_desktop), c.XA_CARDINAL, screen.current_workspace);
 }
 
 fn workspaceRenamed(_: *ewmh.Data, name: notifications.WorkspaceName) void {
@@ -92,7 +93,7 @@ fn tellWindows(screen: *c.WScreen) void {
     defer windows.deinit(gpa);
     var next: ?*c.WWindow = screen.focused_window;
     while (next) |window| : (next = window.prev) windows.append(gpa, window.client_win) catch common.oom();
-    c.wSetNumbers(screen.root_win, atom(.client_list), c.XA_WINDOW, windows.items.ptr, cast(c_int, windows.items.len));
+    properties.wSetNumbers(screen.root_win, atom(.client_list), c.XA_WINDOW, windows.items.ptr, cast(c_int, windows.items.len));
     c.wSendRequests();
 }
 
@@ -106,19 +107,19 @@ fn tellStacking(screen: *c.WScreen, leave_out: ?*const c.WWindow) void {
         if (window != leave_out) windows.append(gpa, window.client_win) catch common.oom();
     }
     std.mem.reverse(c.Window, windows.items);
-    c.wSetNumbers(screen.root_win, atom(.client_list_stacking), c.XA_WINDOW, windows.items.ptr, cast(c_int, windows.items.len));
+    properties.wSetNumbers(screen.root_win, atom(.client_list_stacking), c.XA_WINDOW, windows.items.ptr, cast(c_int, windows.items.len));
     c.wSendRequests();
 }
 
 fn tellFocus(screen: *c.WScreen) void {
     const first: ?*c.WWindow = screen.focused_window;
     const window: c.Window = if (first != null and first.?.flags.focused) first.?.client_win else c.None;
-    c.wSetNumber(screen.root_win, atom(.active_window), c.XA_WINDOW, @bitCast(window));
+    properties.wSetNumber(screen.root_win, atom(.active_window), c.XA_WINDOW, @bitCast(window));
 }
 
 /// Also if a wish for another number of workspaces failed.
 pub fn tellCount(screen: *c.WScreen) void {
-    c.wSetNumber(screen.root_win, atom(.number_of_desktops), c.XA_CARDINAL, screen.workspace_count);
+    properties.wSetNumber(screen.root_win, atom(.number_of_desktops), c.XA_CARDINAL, screen.workspace_count);
 }
 
 fn workspacesOf(screen: *const c.WScreen) []const [*c]c.WWorkspace {
@@ -133,13 +134,13 @@ fn tellNames(screen: *c.WScreen) void {
         names.appendSlice(gpa, std.mem.span(workspace.*.name)) catch common.oom();
         names.append(gpa, 0) catch common.oom();
     }
-    c.wSetText(screen.root_win, atom(.desktop_names), atom(.utf8_string), names.items.ptr, cast(c_int, names.items.len));
+    properties.wSetText(screen.root_win, atom(.desktop_names), atom(.utf8_string), names.items.ptr, cast(c_int, names.items.len));
 }
 
 /// A pager has changed the names, or we have.
 pub fn takeNames(screen: *c.WScreen) void {
     var size: c_int = undefined;
-    const names = c.wGetText(screen.root_win, atom(.desktop_names), atom(.utf8_string), &size) orelse return;
+    const names = properties.wGetText(screen.root_win, atom(.desktop_names), atom(.utf8_string), &size) orelse return;
     defer common.free(names);
 
     // The last one may lack its null byte, but wGetText() adds one.
@@ -160,13 +161,13 @@ pub fn tellSize(screen: *c.WScreen) void {
     defer gpa.free(views);
     @memset(views, 0);
     const size = [2]c_long{ screen.scr_width, screen.scr_height };
-    c.wSetNumbers(screen.root_win, atom(.desktop_geometry), c.XA_CARDINAL, &size, size.len);
-    c.wSetNumbers(screen.root_win, atom(.desktop_viewport), c.XA_CARDINAL, views.ptr, cast(c_int, views.len));
+    properties.wSetNumbers(screen.root_win, atom(.desktop_geometry), c.XA_CARDINAL, &size, size.len);
+    properties.wSetNumbers(screen.root_win, atom(.desktop_viewport), c.XA_CARDINAL, views.ptr, cast(c_int, views.len));
 }
 
 /// From before a restart, or -1.
 pub fn lastWorkspace(screen: *const c.WScreen) c_int {
-    const numbers = c.wGetNumbers(screen.root_win, atom(.current_desktop), c.XA_CARDINAL, 1, null) orelse return -1;
+    const numbers = properties.wGetNumbers(screen.root_win, atom(.current_desktop), c.XA_CARDINAL, 1, null) orelse return -1;
     defer common.free(numbers);
     return @truncate(numbers[0]);
 }

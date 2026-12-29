@@ -13,9 +13,11 @@ const settings = @import("settings.zig");
 const shortcuts = @import("settingshortcuts.zig");
 const pagerinfo = @import("pagerinfo.zig");
 const managed = @import("screen.zig");
+const properties = @import("x11/properties.zig");
 const session = @import("session.zig");
 const switchmenu = @import("switchmenu.zig");
 const windowclicks = @import("windowclicks.zig");
+const client_zig = @import("client.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -89,7 +91,7 @@ fn findAtoms() void {
     var names: [atoms.len][*:0]const u8 = undefined;
     var found: [atoms.len]c.Atom = undefined;
     for (atoms, &names) |atom, *name| name.* = atom[0];
-    c.wAtoms(@ptrCast(&names), names.len, &found);
+    properties.wAtoms(@ptrCast(&names), names.len, &found);
     for (atoms, found) |atom, value| atom[1].* = value;
 }
 
@@ -262,7 +264,7 @@ fn manageAll(screen: *c.WScreen, after_crash: bool) void {
 fn forgetIcons(windows: []c.Window) void {
     for (windows, 0..) |window, i| {
         if (window == c.None) continue;
-        const hints: *c.XWMHints = c.wGetHints(window) orelse continue;
+        const hints: *c.XWMHints = properties.wGetHints(window) orelse continue;
         defer common.free(hints);
         if (hints.flags & c.IconWindowHint == 0) continue;
         // A window that says that it is its own icon stays
@@ -287,7 +289,7 @@ fn applyState(window: *c.WWindow, windows: []const c.Window) void {
         window.flags.miniaturized = false;
         c.wIconifyWindow(window);
     } else {
-        c.wClientSetState(window, c.NormalState, c.None);
+        client_zig.wClientSetState(window, c.NormalState, c.None);
     }
 }
 

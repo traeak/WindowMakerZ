@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const ewmh = @import("ewmh.zig");
+const properties = @import("x11/properties.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
@@ -28,8 +29,8 @@ pub fn forget(window: *c.WWindow) void {
 fn add(data: *ewmh.Data, window: c.Window) void {
     // The second one also says which part of the edge it means. We take all of it, which is good
     // enough to place and maximize windows
-    const numbers = c.wGetNumbers(window, atom(.wm_strut), c.XA_CARDINAL, 4, null) orelse
-        c.wGetNumbers(window, atom(.wm_strut_partial), c.XA_CARDINAL, 4, null) orelse return;
+    const numbers = properties.wGetNumbers(window, atom(.wm_strut), c.XA_CARDINAL, 4, null) orelse
+        properties.wGetNumbers(window, atom(.wm_strut_partial), c.XA_CARDINAL, 4, null) orelse return;
     defer common.free(numbers);
     data.areas.append(gpa, .{
         .window = window,
@@ -91,5 +92,5 @@ pub fn tellWorkarea(screen: *c.WScreen) void {
     const areas = gpa.alloc([4]c_long, count) catch common.oom();
     defer gpa.free(areas);
     @memset(areas, .{ all.x1, all.y1, all.x2 -% all.x1, all.y2 -% all.y1 });
-    c.wSetNumbers(screen.root_win, atom(.workarea), c.XA_CARDINAL, areas.ptr, cast(c_int, 4 * count));
+    properties.wSetNumbers(screen.root_win, atom(.workarea), c.XA_CARDINAL, areas.ptr, cast(c_int, 4 * count));
 }

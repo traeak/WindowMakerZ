@@ -12,6 +12,7 @@ const drawers = @import("drawers.zig");
 const launching = @import("docklaunch.zig");
 const shortName = @import("appicon.zig").shortName;
 const slots = @import("dockslots.zig");
+const x11_client = @import("x11/client.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -286,9 +287,9 @@ fn kill(menu: *Menu, entry: *Entry) void {
         var next: ?*c.WWindow = screen.focused_window;
         while (next) |window| {
             next = window.prev;
-            if (window.fake_group == known) c.wClientKill(window);
+            if (window.fake_group == known) x11_client.wClientKill(window);
         }
-    } else if (!icon.destroyed and icon.icon.*.owner != null) c.wClientKill(icon.icon.*.owner);
+    } else if (!icon.destroyed and icon.icon.*.owner != null) x11_client.wClientKill(icon.icon.*.owner);
 }
 
 /// The windows of a program without a leader.

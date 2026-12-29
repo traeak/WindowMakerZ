@@ -16,6 +16,7 @@ const plist = @import("plist.zig");
 const slide = @import("slide.zig");
 const stacking = @import("stacking.zig");
 const superfluous = @import("superfluous.zig");
+const x11_client = @import("x11/client.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
 const c = common.c;
@@ -417,9 +418,9 @@ fn kill(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
         var next: ?*Window = leader.screen_ptr.*.focused_window;
         while (next) |window| {
             next = window.prev;
-            if (window.fake_group == group) c.wClientKill(window);
+            if (window.fake_group == group) x11_client.wClientKill(window);
         }
-    } else if (!leader.flags.destroyed) c.wClientKill(leader);
+    } else if (!leader.flags.destroyed) x11_client.wClientKill(leader);
 }
 
 /// Some programs have a path as their instance.

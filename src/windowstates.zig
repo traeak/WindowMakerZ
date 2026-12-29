@@ -5,6 +5,7 @@ const common = @import("common.zig");
 const directions = @import("directions.zig");
 const ewmh = @import("ewmh.zig");
 const fullscreen = @import("fullscreen.zig");
+const properties = @import("x11/properties.zig");
 const stacking = @import("stacking.zig");
 const switchmenu = @import("switchmenu.zig");
 const windowtypes = @import("windowtypes.zig");
@@ -18,7 +19,7 @@ pub fn tellWorkspace(window: *c.WWindow) void {
 }
 
 fn setWorkspace(window: *c.WWindow, number: c_long) void {
-    c.wSetNumber(window.client_win, atom(.wm_desktop), c.XA_CARDINAL, number);
+    properties.wSetNumber(window.client_win, atom(.wm_desktop), c.XA_CARDINAL, number);
 }
 
 /// The workspace too if that may have changed.
@@ -50,16 +51,16 @@ pub fn tell(window: *c.WWindow, moved: bool) void {
     states.set(window.client_win, .wm_state);
 
     if (@hasDecl(c, "USE_XINERAMA") and flags.fullscreen and flags.fullscreen_monitors[0] != -1) {
-        c.wSetNumbers(window.client_win, atom(.wm_fullscreen_monitors), c.XA_CARDINAL, &flags.fullscreen_monitors, 4);
+        properties.wSetNumbers(window.client_win, atom(.wm_fullscreen_monitors), c.XA_CARDINAL, &flags.fullscreen_monitors, 4);
     }
 }
 
 /// The window does not belong to us anymore.
 pub fn forget(window: *c.WWindow) void {
-    c.wDeleteProperty(window.client_win, atom(.wm_desktop));
-    c.wDeleteProperty(window.client_win, atom(.wm_state));
-    if (@hasDecl(c, "USE_XINERAMA")) c.wDeleteProperty(window.client_win, atom(.wm_fullscreen_monitors));
-    c.wDeleteProperty(window.client_win, atom(.wm_allowed_actions));
+    properties.wDeleteProperty(window.client_win, atom(.wm_desktop));
+    properties.wDeleteProperty(window.client_win, atom(.wm_state));
+    if (@hasDecl(c, "USE_XINERAMA")) properties.wDeleteProperty(window.client_win, atom(.wm_fullscreen_monitors));
+    properties.wDeleteProperty(window.client_win, atom(.wm_allowed_actions));
 }
 
 pub fn tellActions(window: *c.WWindow) void {

@@ -6,6 +6,7 @@ const c = common.c;
 const hasAttribute = common.hasAttribute;
 const has_language = @import("framepaint.zig").has_language;
 const windowclicks = @import("windowclicks.zig");
+const x11_client = @import("x11/client.zig");
 
 const Window = c.WWindow;
 const Frame = c.WFrameWindow;
@@ -175,7 +176,7 @@ pub export fn wWindowConfigureBorders(window: *Window) void {
     if (frame.top_width != old_height) {
         // The program stays where it is
         const y = window.frame_y +% old_height -% frame.top_width;
-        c.wClientMove(window, 0, frame.top_width);
+        x11_client.wClientMove(window, 0, frame.top_width);
         c.wWindowConfigure(window, window.frame_x, y, @bitCast(window.client.width), @bitCast(window.client.height));
     }
 

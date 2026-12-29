@@ -5,6 +5,7 @@ const std = @import("std");
 const common = @import("../common.zig");
 const c = common.c;
 const cursors = @import("cursors.zig");
+const properties = @import("properties.zig");
 
 /// What a loop wants to know while something is dragged.
 pub const drag_events: c_uint = c.ButtonMotionMask | c.ButtonReleaseMask | c.ButtonPressMask;
@@ -90,7 +91,7 @@ export fn wGrabServer() void {
 }
 
 export fn wUngrabServer() void {
-    c.wForgetProperties();
+    properties.wForgetProperties();
     _ = c.XUngrabServer(c.dpy);
 }
 

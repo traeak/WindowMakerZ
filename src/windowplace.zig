@@ -7,6 +7,7 @@ const c = common.c;
 const hasAttribute = common.hasAttribute;
 const isOmnipresent = common.isOmnipresent;
 const windowsize = @import("windowsize.zig");
+const x11_client = @import("x11/client.zig");
 const Size = windowsize.Size;
 const settings = &c.wPreferences;
 
@@ -15,14 +16,14 @@ const Window = c.WWindow;
 pub export fn wWindowMap(window: *Window) void {
     c.wCoreMap(window.frame.*.core);
     if (window.flags.shaded) return;
-    c.wClientMapQuietly(window);
+    x11_client.wClientMapQuietly(window);
     window.flags.mapped = true;
 }
 
 pub export fn wWindowUnmap(window: *Window) void {
     window.flags.mapped = false;
     // Without an event, which would mean that the program does not want it anymore
-    c.wClientUnmapQuietly(window);
+    x11_client.wClientUnmapQuietly(window);
     c.wCoreUnmap(window.frame.*.core);
 }
 
@@ -84,7 +85,7 @@ pub export fn wWindowConfigure(window: *Window, wanted_x: c_int, wanted_y: c_int
         const width: c_int = @max(wanted_width, c.MIN_WINDOW_SIZE);
         const height: c_int = @max(wanted_height, c.MIN_WINDOW_SIZE);
         // The larger one first, or the frame could be seen behind the program
-        if (height > core.height or width > core.width) c.wClientResize(window, width, height);
+        if (height > core.height or width > core.width) x11_client.wClientResize(window, width, height);
         if (window.flags.shaded) {
             c.wFrameWindowConfigure(frame, x, y, width, core.height);
             window.old_geometry.height = @bitCast(height);
@@ -93,9 +94,9 @@ pub export fn wWindowConfigure(window: *Window, wanted_x: c_int, wanted_y: c_int
         }
         // With another gravity, X has moved it inside of the frame
         if (window.normal_hints != null and window.normal_hints.*.win_gravity != c.NorthWestGravity) {
-            c.wClientMove(window, 0, frame.top_width);
+            x11_client.wClientMove(window, 0, frame.top_width);
         }
-        if (height <= core.height and width <= core.width) c.wClientResize(window, width, height);
+        if (height <= core.height and width <= core.width) x11_client.wClientResize(window, width, height);
         window.client.width = @bitCast(width);
         window.client.height = @bitCast(height);
     } else if (x != window.frame_x or y != window.frame_y) {

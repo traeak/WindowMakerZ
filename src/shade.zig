@@ -2,6 +2,7 @@
 
 const common = @import("common.zig");
 const notifications = @import("notifications.zig");
+const x11_client = @import("x11/client.zig");
 const c = common.c;
 const cast = common.cast;
 
@@ -26,13 +27,13 @@ export fn wShadeWindow(window: *c.WWindow) void {
     const screen: *c.WScreen = window.screen_ptr;
     const frame = window.frame;
 
-    c.wClientLower(window);
+    x11_client.wClientLower(window);
     if (isAnimated(window) and !screen.flags.startup) rollUp(window);
     window.flags.skip_next_animation = false;
     window.flags.shaded = true;
     window.flags.mapped = false;
     // The program did not do that, so the window is not withdrawn
-    c.wClientUnmapQuietly(window);
+    x11_client.wClientUnmapQuietly(window);
 
     c.wFrameWindowResize(frame, frame.*.core.*.width, frame.*.top_width - 1);
     window.client.y = @truncate(@as(i64, window.frame_y) - window.client.height + frame.*.top_width);
@@ -48,7 +49,7 @@ export fn wUnshadeWindow(window: *c.WWindow) void {
     const frame = window.frame;
     window.flags.shaded = false;
     window.flags.mapped = true;
-    c.wClientMap(window);
+    x11_client.wClientMap(window);
 
     if (isAnimated(window)) unroll(window);
     window.flags.skip_next_animation = false;
@@ -83,7 +84,7 @@ fn rollUp(window: *c.WWindow) void {
     const step = @max(1, @divTrunc(height, speed.steps));
     var y = top;
     while (height > top + 1) {
-        c.wClientMove(window, 0, y);
+        x11_client.wClientMove(window, 0, y);
         c.wCoreResize(core, width, @intCast(height));
         c.wSendRequests();
         if (c.time(null) - start > c.MAX_ANIMATION_TIME) break;
@@ -91,7 +92,7 @@ fn rollUp(window: *c.WWindow) void {
         height -= step;
         y -= step;
     }
-    c.wClientMove(window, 0, top);
+    x11_client.wClientMove(window, 0, top);
 }
 
 fn unroll(window: *c.WWindow) void {
@@ -104,15 +105,15 @@ fn unroll(window: *c.WWindow) void {
     var height: c_int = top + window.frame.*.bottom_width;
     var y: c_int = @truncate(@as(i64, top) - window.client.height);
     const step = @max(1, @divTrunc(cast(c_int, @abs(y)), speed.steps));
-    c.wClientMove(window, 0, y);
+    x11_client.wClientMove(window, 0, y);
     while (height < end) {
         c.wCoreResize(core, width, @intCast(height));
-        c.wClientMove(window, 0, y);
+        x11_client.wClientMove(window, 0, y);
         c.wSendRequests();
         common.sleep(if (speed.delay > 0) speed.delay * 2000 / 3 else 10);
         height += step;
         y += step;
         if (c.time(null) - start > c.MAX_ANIMATION_TIME) break;
     }
-    c.wClientMove(window, 0, top);
+    x11_client.wClientMove(window, 0, top);
 }

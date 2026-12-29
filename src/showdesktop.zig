@@ -4,13 +4,14 @@ const std = @import("std");
 const common = @import("common.zig");
 const Levels = @import("levels.zig").Levels;
 const ewmh = @import("ewmh.zig");
+const properties = @import("x11/properties.zig");
 const stacking = @import("stacking.zig");
 const c = common.c;
 const gpa = common.gpa;
 const Window = c.WWindow;
 
 pub fn tell(screen: *c.WScreen, shown: bool) void {
-    c.wSetNumber(screen.root_win, ewmh.atom(.showing_desktop), c.XA_CARDINAL, @intFromBool(shown));
+    properties.wSetNumber(screen.root_win, ewmh.atom(.showing_desktop), c.XA_CARDINAL, @intFromBool(shown));
 }
 
 /// Miniaturizing handles other events, and one of them can be the same message.

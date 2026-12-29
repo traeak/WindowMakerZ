@@ -8,6 +8,8 @@ const placement = @import("placement.zig");
 const present = @import("x11/present.zig");
 const stacking = @import("stacking.zig");
 const zoom = @import("zoom.zig");
+const client = @import("client.zig");
+const x11_client = @import("x11/client.zig");
 const c = common.c;
 const cast = common.cast;
 const tr = common.tr;
@@ -72,7 +74,7 @@ fn hideDialogsOf(owner: *Window, first: *const Window) void {
         hideDialogsOf(window, first);
         window.flags.miniaturized = true;
         if (window.flags.shaded) c.wCoreUnmap(window.frame.*.core) else c.wWindowUnmap(window);
-        c.wClientSetState(window, c.IconicState, c.None);
+        client.wClientSetState(window, c.IconicState, c.None);
         changed(window);
     }
 }
@@ -86,7 +88,7 @@ fn showDialogsOf(owner: *Window) void {
         window.flags.miniaturized = false;
         if (window.flags.shaded) c.wCoreMap(window.frame.*.core) else c.wWindowMap(window);
         window.flags.semi_focused = false;
-        c.wClientSetState(window, c.NormalState, c.None);
+        client.wClientSetState(window, c.NormalState, c.None);
         changed(window);
     }
 }
@@ -132,7 +134,7 @@ pub export fn wIconifyWindow(window: *Window) void {
         c.wWindowUnmap(window);
         // So that the server knows what has to be painted before the animation
         c.wWaitForServer();
-        c.wClientSetState(window, c.IconicState, if (hasMiniwindow(window)) window.icon.*.icon_win else c.None);
+        client.wClientSetState(window, c.IconicState, if (hasMiniwindow(window)) window.icon.*.icon_win else c.None);
         repaint();
         if (target(window)) |to| zoom.animate(screen, rectOf(window), to);
     }
@@ -176,7 +178,7 @@ fn createIcon(window: *Window, place: Place) void {
     c.wCoreRaise(window.frame.*.core);
     var x: c_int = undefined;
     var y: c_int = undefined;
-    c.wClientOrigin(window, &x, &y);
+    x11_client.wClientOrigin(window, &x, &y);
     const width = onScreen(x -% place.x, place.width, screen.scr_width);
     const height = onScreen(y -% place.y, place.height, screen.scr_height);
     if (@as(?*c.RImage, present.wGrabArea(screen, window.client_win, 0, 0, width, height))) |preview| {
@@ -244,10 +246,10 @@ pub export fn wDeiconifyWindow(window: *Window) void {
         window.flags.skip_next_animation = false;
         c.wGrabServer();
         const core = window.frame.*.core;
-        if (!window.flags.shaded) c.wClientMap(window);
+        if (!window.flags.shaded) x11_client.wClientMap(window);
         c.wCoreMap(core);
         stacking.wRaiseFrame(core);
-        if (!window.flags.shaded) c.wClientSetState(window, c.NormalState, c.None);
+        if (!window.flags.shaded) client.wClientSetState(window, c.NormalState, c.None);
         showDialogsOf(window);
     }
     if (hasMiniwindow(window) and window.icon != null) {

@@ -23,6 +23,7 @@ const stacking = @import("stacking.zig");
 const switchmenu = @import("switchmenu.zig");
 const winmenu = @import("winmenu.zig");
 const workspacemap = @import("workspacemap.zig");
+const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
 
 /// The window is the one that had the focus when the key was pressed. Most commands are only
@@ -114,7 +115,7 @@ fn forFocused(command: c_int, screen: *c.WScreen, window: *c.WWindow, event: *co
         c.WKBD_MINIATURIZE => if (!hasAttribute(window, "no_miniaturizable")) {
             winmenu.CloseWindowMenu(screen);
             if (window.protocols.MINIATURIZE_WINDOW) {
-                c.wClientSendProtocol(window, c.w_global.atom.gnustep.wm_miniaturize_window, event.time);
+                x11_client.wClientSendProtocol(window, c.w_global.atom.gnustep.wm_miniaturize_window, event.time);
             } else c.wIconifyWindow(window);
         },
         c.WKBD_HIDE => {
@@ -149,7 +150,7 @@ fn forFocused(command: c_int, screen: *c.WScreen, window: *c.WWindow, event: *co
         },
         c.WKBD_CLOSE => if (!hasAttribute(window, "no_closable")) {
             winmenu.CloseWindowMenu(screen);
-            if (window.protocols.DELETE_WINDOW) c.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, event.time);
+            if (window.protocols.DELETE_WINDOW) x11_client.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, event.time);
         },
         c.WKBD_SELECT => toggleSelected(window),
         c.WKBD_RELAUNCH => _ = main.RelaunchWindow(window),

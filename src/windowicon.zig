@@ -3,6 +3,7 @@
 const common = @import("common.zig");
 const ewmh = @import("ewmh.zig");
 const iconchoice = @import("iconchoice.zig");
+const properties = @import("x11/properties.zig");
 const stacking = @import("stacking.zig");
 const c = common.c;
 const cast = common.cast;
@@ -43,7 +44,7 @@ fn bestImage(numbers: []const c_long, wanted: c_int) ?*c.RImage {
 /// Null if the window has none.
 pub fn read(window: c.Window) ?*c.RImage {
     var count: c_int = undefined;
-    const numbers = c.wGetNumbers(window, atom(.wm_icon), c.XA_CARDINAL, 2, &count) orelse return null;
+    const numbers = properties.wGetNumbers(window, atom(.wm_icon), c.XA_CARDINAL, 2, &count) orelse return null;
     defer common.free(numbers);
     const image = bestImage(numbers[0..cast(usize, count)], wantedSize()) orelse return null;
     return c.wIconValidateIconSize(image, c.wPreferences.icon_size);
@@ -62,7 +63,7 @@ pub fn updatePlace(window: *c.WWindow) void {
     const flags = &window.flags;
     const was_shown = flags.net_handle_icon;
     // Some panels only have the place, so having one is enough
-    const place = c.wGetNumbers(window.client_win, atom(.wm_icon_geometry), c.XA_CARDINAL, 4, null);
+    const place = properties.wGetNumbers(window.client_win, atom(.wm_icon_geometry), c.XA_CARDINAL, 4, null);
     flags.net_handle_icon = place != null;
     if (place) |numbers| {
         defer common.free(numbers);

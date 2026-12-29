@@ -2,6 +2,7 @@
 
 const common = @import("common.zig");
 const ewmh = @import("ewmh.zig");
+const properties = @import("x11/properties.zig");
 const reserved = @import("reserved.zig");
 const showdesktop = @import("showdesktop.zig");
 const windowicon = @import("windowicon.zig");
@@ -14,14 +15,14 @@ const atom = ewmh.atom;
 /// For a new window. Level and workspace stay as they are if it does not ask for any.
 export fn wNETWMCheckClientHints(window: *c.WWindow, level: *c_int, workspace: *c_int) void {
     const client = window.client_win;
-    if (c.wGetNumbers(client, atom(.wm_desktop), c.XA_CARDINAL, 1, null)) |numbers| {
+    if (properties.wGetNumbers(client, atom(.wm_desktop), c.XA_CARDINAL, 1, null)) |numbers| {
         defer common.free(numbers);
         if (numbers[0] == -1) {
             window.client_flags.omnipresent = true;
         } else workspace.* = @truncate(numbers[0]);
     }
     var count: c_int = undefined;
-    if (c.wGetNumbers(client, atom(.wm_state), c.XA_ATOM, 1, &count)) |states| {
+    if (properties.wGetNumbers(client, atom(.wm_state), c.XA_ATOM, 1, &count)) |states| {
         defer common.free(states);
         for (states[0..cast(usize, count)]) |state| windowstates.startWith(window, @bitCast(state));
     }
@@ -46,10 +47,10 @@ export fn wNETWMCheckInitialFrameState(window: *c.WWindow) void {
 fn copyOpacity(window: *c.WWindow) void {
     if (window.frame == null) return;
     const frame = window.frame.*.core.*.window;
-    if (c.wGetNumbers(window.client_win, atom(.wm_window_opacity), c.XA_CARDINAL, 1, null)) |numbers| {
+    if (properties.wGetNumbers(window.client_win, atom(.wm_window_opacity), c.XA_CARDINAL, 1, null)) |numbers| {
         defer common.free(numbers);
-        c.wSetNumber(frame, atom(.wm_window_opacity), c.XA_CARDINAL, numbers[0]);
-    } else c.wDeleteProperty(frame, atom(.wm_window_opacity));
+        properties.wSetNumber(frame, atom(.wm_window_opacity), c.XA_CARDINAL, numbers[0]);
+    } else properties.wDeleteProperty(frame, atom(.wm_window_opacity));
 }
 
 pub fn changed(window: *c.WWindow, property: c.Atom) void {
@@ -76,24 +77,24 @@ fn updateName(window: *c.WWindow) void {
     const good = wNETWMGetWindowName(window.client_win);
     window.flags.net_has_title = good != null;
     // Without it the old property counts
-    const name = good orelse c.wGetName(window.client_win);
+    const name = good orelse properties.wGetName(window.client_win);
     c.wWindowUpdateName(window, name);
     if (name) |known| common.free(known);
 }
 
 /// The caller frees it.
 export fn wNETWMGetWindowName(window: c.Window) ?[*:0]u8 {
-    return c.wGetText(window, atom(.wm_name), atom(.utf8_string), null);
+    return properties.wGetText(window, atom(.wm_name), atom(.utf8_string), null);
 }
 
 /// The caller frees it.
 pub fn iconName(window: c.Window) ?[*:0]u8 {
-    return c.wGetText(window, atom(.wm_icon_name), atom(.utf8_string), null);
+    return properties.wGetText(window, atom(.wm_icon_name), atom(.utf8_string), null);
 }
 
 /// Of its program, or 0.
 export fn wNETWMGetPidForWindow(window: c.Window) c_int {
-    const numbers = c.wGetNumbers(window, atom(.wm_pid), c.XA_CARDINAL, 1, null) orelse return 0;
+    const numbers = properties.wGetNumbers(window, atom(.wm_pid), c.XA_CARDINAL, 1, null) orelse return 0;
     defer common.free(numbers);
     return @truncate(numbers[0]);
 }
@@ -105,9 +106,9 @@ pub export fn wNETFrameExtents(window: *c.WWindow) void {
     const titlebar: c_long = if (frame.*.titlebar != null) frame.*.titlebar.*.height else 0;
     const resizebar: c_long = if (frame.*.resizebar != null) frame.*.resizebar.*.height else 0;
     const extents = [4]c_long{ border, border, border + titlebar, border + resizebar };
-    c.wSetNumbers(window.client_win, atom(.frame_extents), c.XA_CARDINAL, &extents, extents.len);
+    properties.wSetNumbers(window.client_win, atom(.frame_extents), c.XA_CARDINAL, &extents, extents.len);
 }
 
 export fn wNETCleanupFrameExtents(window: *c.WWindow) void {
-    c.wDeleteProperty(window.client_win, atom(.frame_extents));
+    properties.wDeleteProperty(window.client_win, atom(.frame_extents));
 }

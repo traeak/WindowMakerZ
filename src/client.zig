@@ -9,6 +9,7 @@ const colormap = @import("x11/colormap.zig");
 const appmenu = @import("appmenu.zig");
 const directions = @import("directions.zig");
 const objects = @import("x11/objects.zig");
+const properties = @import("x11/properties.zig");
 const stacking = @import("stacking.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
@@ -17,15 +18,15 @@ const hasAttribute = common.hasAttribute;
 const Window = c.WWindow;
 
 /// WM_STATE: withdrawn, normal or iconic.
-export fn wClientSetState(window: *Window, state: c_int, icon: c.Window) void {
+pub fn wClientSetState(window: *Window, state: c_int, icon: c.Window) void {
     window.state = state;
     const numbers = [2]c_long{ state, @bitCast(icon) };
-    c.wSetNumbers(window.client_win, c.w_global.atom.wm.state, c.w_global.atom.wm.state, &numbers, numbers.len);
+    properties.wSetNumbers(window.client_win, c.w_global.atom.wm.state, c.w_global.atom.wm.state, &numbers, numbers.len);
 }
 
 /// The corner or edge that stays where it is when the frame comes around the window:
 /// -1 for the left or upper one, 1 for the right or lower one, 0 for the middle.
-export fn wClientGetGravityOffsets(window: *const Window, x: *c_int, y: *c_int) void {
+pub fn wClientGetGravityOffsets(window: *const Window, x: *c_int, y: *c_int) void {
     x.*, y.* = switch (window.normal_hints.*.win_gravity) {
         c.ForgetGravity, c.CenterGravity, c.StaticGravity => .{ 0, 0 },
         c.NorthGravity => .{ 0, -1 },
@@ -43,7 +44,7 @@ export fn wClientGetGravityOffsets(window: *const Window, x: *c_int, y: *c_int) 
 /// The program wants another size, place or position in the stack.
 pub fn wClientConfigure(maybe: ?*Window, request: *const x11_client.ConfigureRequest) void {
     const window = maybe orelse return x11_client.wConfigureUnmanaged(request);
-    window.flags.shaped = c.wClientIsShaped(window.client_win) != 0;
+    window.flags.shaped = x11_client.wClientIsShaped(window.client_win) != 0;
     if (request.value_mask & c.CWStackMode != 0) restack(window, request);
     if (request.value_mask & c.CWBorderWidth != 0) window.old_border_width = @truncate(request.border_width);
     // The height would be wrong
@@ -123,7 +124,7 @@ fn heightAbove(window: *const Window) c_int {
 
 /// A property has changed. The window can also be the description of the main window of a
 /// program. That one has no frame.
-export fn wClientCheckProperty(window: *Window, property: c.Atom) void {
+pub fn wClientCheckProperty(window: *Window, property: c.Atom) void {
     const atoms = &c.w_global.atom;
     switch (property) {
         c.XA_WM_NAME => nameChanged(window),
@@ -139,7 +140,7 @@ export fn wClientCheckProperty(window: *Window, property: c.Atom) void {
         },
         c.XA_WM_TRANSIENT_FOR => ownerChanged(window),
         else => if (property == atoms.wm.protocols) {
-            c.PropGetProtocols(window.client_win, &window.protocols);
+            properties.PropGetProtocols(window.client_win, &window.protocols);
             window.client_flags.kill_close = !window.protocols.DELETE_WINDOW;
             if (window.frame != null) c.wWindowUpdateButtonImages(window);
         } else if (property == atoms.wm.colormap_windows) {
@@ -149,7 +150,7 @@ export fn wClientCheckProperty(window: *Window, property: c.Atom) void {
             menuChanged(window);
         } else if (property == atoms.gnustep.wm_attr) {
             var attributes: [*c]c.GNUstepWMAttributes = undefined;
-            if (c.PropGetGNUstepWMAttr(window.client_win, &attributes) != 0) {
+            if (properties.PropGetGNUstepWMAttr(window.client_win, &attributes) != 0) {
                 defer c.free(attributes);
                 c.wWindowUpdateGNUstepAttr(window, attributes);
             }
@@ -160,7 +161,7 @@ export fn wClientCheckProperty(window: *Window, property: c.Atom) void {
 fn nameChanged(window: *Window) void {
     // It has a better one
     if (window.flags.net_has_title) return;
-    const name = c.wGetName(window.client_win);
+    const name = properties.wGetName(window.client_win);
     defer if (name != null) common.free(name);
     c.wWindowUpdateName(window, name);
 }
@@ -178,7 +179,7 @@ fn commandChanged(window: *const Window) void {
 }
 
 fn hintsChanged(window: *Window) void {
-    const hints: ?*c.XWMHints = c.wGetHints(window.client_win);
+    const hints: ?*c.XWMHints = properties.wGetHints(window.client_win);
     const old_group = groupOf(window.wm_hints);
     if (window.wm_hints != null) common.free(window.wm_hints);
     window.wm_hints = hints;
@@ -217,7 +218,7 @@ fn updateIcons(window: *const Window) void {
 /// WM_TRANSIENT_FOR has changed: whether this is a dialog, and of which window.
 fn ownerChanged(window: *Window) void {
     var new: c.Window = undefined;
-    if (c.wGetTransientFor(window.client_win, &new) == 0) {
+    if (properties.wGetTransientFor(window.client_win, &new) == 0) {
         new = c.None;
     } else if (new == c.None or new == window.client_win) {
         // Of all windows of the program
@@ -289,7 +290,7 @@ fn endGroup(screen: *c.WScreen, group: *c.WFakeGroupLeader) void {
             c.None;
         if (window.main_window != c.None) _ = c.wApplicationCreate(window);
     }
-    if (group.leader != c.None) c.wDestroyFakeLeader(group.leader);
+    if (group.leader != c.None) x11_client.wDestroyFakeLeader(group.leader);
     group.retainCount = 0;
     group.leader = c.None;
     group.origLeader = c.None;
@@ -300,7 +301,7 @@ const Place = struct { x: *c_int, y: *c_int, width: *c_uint, height: *c_uint };
 /// Reads which sizes the program allows, and corrects what makes no sense. Also tells the
 /// place and size of the window. If `geometry` is True, old programs may have asked for
 /// others in these hints.
-export fn wClientGetNormalHints(
+pub fn wClientGetNormalHints(
     window: *Window,
     info: *const c.WWindowInfo,
     geometry: c.Bool,
@@ -325,7 +326,7 @@ fn readNormalHints(window: *Window, wanted: ?Place) void {
     const hints: *c.XSizeHints = window.normal_hints;
     const screen: *const c.WScreen = window.screen_ptr;
     var old: c_int = 0;
-    if (c.PropGetNormalHints(window.client_win, hints, &old) == 0) hints.flags = 0;
+    if (properties.PropGetNormalHints(window.client_win, hints, &old) == 0) hints.flags = 0;
     const flags = hints.flags;
 
     if (flags & c.PWinGravity == 0) hints.win_gravity = c.NorthWestGravity;
@@ -363,10 +364,10 @@ fn readNormalHints(window: *Window, wanted: ?Place) void {
 }
 
 /// The windows that have their own colors.
-export fn GetColormapWindows(window: *Window) void {
+pub fn GetColormapWindows(window: *Window) void {
     if (window.cmap_windows != null) common.free(window.cmap_windows);
     window.cmap_window_no = 0;
-    window.cmap_windows = @ptrCast(c.wGetNumbers(
+    window.cmap_windows = @ptrCast(properties.wGetNumbers(
         window.client_win,
         c.w_global.atom.wm.colormap_windows,
         c.XA_WINDOW,

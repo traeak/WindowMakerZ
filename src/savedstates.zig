@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const properties = @import("x11/properties.zig");
 const windowlist = @import("windowlist.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -55,7 +56,7 @@ pub fn find(window: c.Window) ?*Saved {
     defer common.free(command);
     var class: [*c]u8 = null;
     var instance: [*c]u8 = null;
-    const has_class = c.PropGetWMClass(window, &class, &instance) != 0;
+    const has_class = properties.PropGetWMClass(window, &class, &instance) != 0;
     defer common.free(class);
     defer common.free(instance);
     if (!has_class) return null;
@@ -92,7 +93,7 @@ pub fn forgetProcess(process: c.pid_t) void {
 /// Free the mark with free().
 pub fn beforeRestart(window: c.Window) ?c.WSavedState {
     const atoms = &c.w_global.atom.wmaker;
-    const data = c.wTakeNumbers(window, atoms.state, atoms.state, 10, null) orelse return null;
+    const data = properties.wTakeNumbers(window, atoms.state, atoms.state, 10, null) orelse return null;
     defer common.free(data);
     var state: c.WSavedState = .{
         .workspace = @truncate(data[0]),
@@ -105,7 +106,7 @@ pub fn beforeRestart(window: c.Window) ?c.WSavedState {
         .w = @truncate(@as(c_ulong, @bitCast(data[7]))),
         .h = @truncate(@as(c_ulong, @bitCast(data[8]))),
         .window_shortcuts = @truncate(@as(c_ulong, @bitCast(data[9]))),
-        .mark_key = c.wTakeText(window, atoms.mark_key, c.XA_STRING, null),
+        .mark_key = properties.wTakeText(window, atoms.mark_key, c.XA_STRING, null),
     };
     if (state.mark_key != null and state.mark_key[0] == 0) {
         common.free(state.mark_key);
@@ -136,12 +137,12 @@ export fn wWindowSaveState(window: *const c.WWindow) void {
         if (own_size) core.height else old.height,
         shortcuts,
     };
-    c.wSetNumbers(window.client_win, atoms.state, atoms.state, &data, data.len);
+    properties.wSetNumbers(window.client_win, atoms.state, atoms.state, &data, data.len);
 
     const mark: ?[*:0]const u8 = window.mark_key_label;
     if (mark) |label| {
-        c.wSetText(window.client_win, atoms.mark_key, c.XA_STRING, label, @intCast(std.mem.len(label)));
+        properties.wSetText(window.client_win, atoms.mark_key, c.XA_STRING, label, @intCast(std.mem.len(label)));
     } else {
-        c.wDeleteProperty(window.client_win, atoms.mark_key);
+        properties.wDeleteProperty(window.client_win, atoms.mark_key);
     }
 }

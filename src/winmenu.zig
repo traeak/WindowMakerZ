@@ -11,6 +11,7 @@ const keyboardmove = @import("keyboardmove.zig");
 const main = @import("main.zig");
 const shortcuts = @import("shortcuts.zig");
 const stacking = @import("stacking.zig");
+const x11_client = @import("x11/client.zig");
 const c = common.c;
 const cast = common.cast;
 const tr = common.tr;
@@ -208,7 +209,7 @@ fn commandChosen(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
         .miniaturize => if (window.flags.miniaturized) {
             c.wDeiconifyWindow(window);
         } else if (window.protocols.MINIATURIZE_WINDOW) {
-            c.wClientSendProtocol(window, c.w_global.atom.gnustep.wm_miniaturize_window, c.w_global.timestamp.last_event);
+            x11_client.wClientSendProtocol(window, c.w_global.atom.gnustep.wm_miniaturize_window, c.w_global.timestamp.last_event);
         } else {
             c.wIconifyWindow(window);
         },
@@ -222,12 +223,12 @@ fn commandChosen(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
         },
         .attributes => inspector.wShowInspectorForWindow(window),
         .launch => _ = main.RelaunchWindow(window),
-        .close => c.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, c.w_global.timestamp.last_event),
+        .close => x11_client.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, c.w_global.timestamp.last_event),
         .kill => {
             // It may close while we ask
             common.retain(window);
             defer common.release(window);
-            if (mayKill(screen) and !window.flags.destroyed) c.wClientKill(window);
+            if (mayKill(screen) and !window.flags.destroyed) x11_client.wClientKill(window);
         },
         .other_maximization, .move_to, .options => {},
     }

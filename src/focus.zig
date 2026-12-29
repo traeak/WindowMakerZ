@@ -9,6 +9,7 @@ const colormap = @import("x11/colormap.zig");
 const usermenu = @import("usermenu.zig");
 const appmenu = @import("appmenu.zig");
 const stacking = @import("stacking.zig");
+const x11_client = @import("x11/client.zig");
 const c = common.c;
 const cast = common.cast;
 const hasAttribute = common.hasAttribute;
@@ -84,7 +85,7 @@ fn give(screen: *c.WScreen, window: *c.WWindow, time: c.Time) void {
         else => {},
     }
     c.wSendRequests();
-    if (window.protocols.TAKE_FOCUS) c.wClientSendProtocol(window, c.w_global.atom.wm.take_focus, time);
+    if (window.protocols.TAKE_FOCUS) x11_client.wClientSendProtocol(window, c.w_global.atom.wm.take_focus, time);
     c.wWaitForServer();
 }
 
@@ -177,7 +178,7 @@ export fn wMakeWindowVisible(window: *c.WWindow) c.Bool {
 /// If the setting for that is on.
 pub fn movePointerTo(window: *c.WWindow) void {
     if (c.wPreferences.pointer_with_half_max_windows == 0) return;
-    c.wClientListen(window);
+    x11_client.wClientListen(window);
     c.wWarpPointer(
         window.screen_ptr,
         window.frame_x + cast(c_int, window.client.width / 2),

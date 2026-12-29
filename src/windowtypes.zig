@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const ewmh = @import("ewmh.zig");
+const properties = @import("x11/properties.zig");
 const stacking = @import("stacking.zig");
 const windowstates = @import("windowstates.zig");
 const c = common.c;
@@ -101,7 +102,7 @@ fn restrict(window: *c.WWindow, kind: Type) void {
 /// the window has no type.
 pub fn read(window: *c.WWindow) ?c_int {
     var count: c_int = undefined;
-    const types = c.wGetNumbers(window.client_win, atom(.wm_window_type), c.XA_ATOM, 1, &count) orelse return null;
+    const types = properties.wGetNumbers(window.client_win, atom(.wm_window_type), c.XA_ATOM, 1, &count) orelse return null;
     defer common.free(types);
     var level: ?c_int = null;
     for (types[0..cast(usize, count)]) |number| {

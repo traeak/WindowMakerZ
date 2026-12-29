@@ -9,6 +9,8 @@ const managed = @import("screen.zig");
 const colormap = @import("x11/colormap.zig");
 const inspector = @import("inspector.zig");
 const main = @import("main.zig");
+const properties = @import("x11/properties.zig");
+const x11_client = @import("x11/client.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -45,7 +47,7 @@ pub fn RestoreDesktop(screen: *c.WScreen) void {
 
     c.wFocusPointer();
     colormap.wColormapInstallForWindow(screen, null);
-    c.PropCleanUp(screen.root_win);
+    properties.PropCleanUp(screen.root_win);
     ewmh.cleanUp(screen);
     c.wWaitForServer();
 }
@@ -68,7 +70,7 @@ fn releaseWindows(screen: *c.WScreen) void {
             const window: *c.WWindow = @ptrCast(@alignCast(current.descriptor.parent));
             const client = window.client_win;
             c.wUnmanageWindow(window, @intFromBool(!window.flags.internal_window), c.False);
-            c.wMapWindowAgain(client);
+            x11_client.wMapWindowAgain(client);
         }
     }
 }
@@ -78,9 +80,9 @@ fn closeWindows(screen: *c.WScreen) void {
     var next: ?*c.WWindow = screen.focused_window;
     while (next) |window| : (next = window.prev) {
         if (window.protocols.DELETE_WINDOW)
-            c.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, c.w_global.timestamp.last_event)
+            x11_client.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, c.w_global.timestamp.last_event)
         else
-            c.wClientKill(window);
+            x11_client.wClientKill(window);
     }
     c.wWaitForServer();
 }

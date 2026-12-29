@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const processes = @import("processes.zig");
+const properties = @import("x11/properties.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -39,7 +40,7 @@ fn processOf(window: c.Window) c.pid_t {
 /// The session and the icons need some properties that not all programs set.
 pub fn completeProperties(window: *const c.WWindow) void {
     const client = window.client_win;
-    const hints = c.wGetHints(client);
+    const hints = properties.wGetHints(client);
     defer common.free(hints);
 
     const process = processOf(client);
@@ -49,29 +50,29 @@ pub fn completeProperties(window: *const c.WWindow) void {
 
     for ([_]c.Window{ window.client_leader, window.group_id }) |leader| {
         if (leader == c.None) continue;
-        const class = c.wGetText(leader, c.XA_WM_CLASS, c.XA_STRING, null);
-        if (class != null) common.free(class) else c.wSetClass(leader, window.wm_instance, window.wm_class);
+        const class = properties.wGetText(leader, c.XA_WM_CLASS, c.XA_STRING, null);
+        if (class != null) common.free(class) else properties.wSetClass(leader, window.wm_instance, window.wm_class);
 
-        const own_hints = c.wGetHints(leader);
-        if (own_hints != null) common.free(own_hints) else if (hints != null) lead(leader, hints);
+        const own_hints = properties.wGetHints(leader);
+        if (own_hints != null) common.free(own_hints) else if (hints) |known| lead(leader, known);
 
         if (command) |known| give(known, leader);
         // Tells us when it is destroyed
-        _ = c.wListenToLeader(leader);
+        _ = x11_client.wListenToLeader(leader);
     }
 }
 
 /// Unless it has one.
 fn give(command: processes.Command, window: c.Window) void {
     const known = c.GetCommandForWindow(window);
-    if (known != null) common.free(known) else c.wSetCommand(window, @ptrCast(command.words.ptr), common.cast(c_int, command.words.len));
+    if (known != null) common.free(known) else properties.wSetCommand(window, @ptrCast(command.words.ptr), common.cast(c_int, command.words.len));
 }
 
 /// It leads itself.
 fn lead(leader: c.Window, hints: *c.XWMHints) void {
     hints.window_group = leader;
     hints.flags |= c.WindowGroupHint;
-    c.wSetHints(leader, hints);
+    properties.wSetHints(leader, hints);
 }
 
 /// All windows of the same class get the same leader. Without a class, that of the window
@@ -80,7 +81,7 @@ pub fn share(window: *c.WWindow) void {
     const screen: *c.WScreen = window.screen_ptr;
     var class: [*c]u8 = null;
     var instance: [*c]u8 = null;
-    _ = c.PropGetWMClass(window.main_window, &class, &instance);
+    _ = properties.PropGetWMClass(window.main_window, &class, &instance);
     defer common.free(class);
     defer common.free(instance);
     if (class == null or class[0] == 0) {
@@ -126,19 +127,19 @@ fn join(group: *Group, window: *c.WWindow) void {
 
 /// A window that nobody sees, with the properties of the original leader.
 fn create(screen: *const c.WScreen, original: c.Window, instance: [*c]u8, class: [*c]u8) c.Window {
-    const leader = c.wCreateFakeLeader(screen);
-    c.wSetClass(leader, instance, class);
+    const leader = x11_client.wCreateFakeLeader(screen);
+    properties.wSetClass(leader, instance, class);
 
     var none = std.mem.zeroes(c.XWMHints);
-    const hints = c.wGetHints(original);
+    const hints = properties.wGetHints(original);
     defer common.free(hints);
-    lead(leader, if (hints != null) hints else &none);
+    lead(leader, hints orelse &none);
 
     var words: [*c][*c]u8 = null;
     var count: c_int = 0;
-    if (c.wGetCommand(original, &words, &count) != 0 and count > 0) {
-        c.wSetCommand(leader, words, count);
-        c.wFreeStrings(words);
+    if (properties.wGetCommand(original, &words, &count) != 0 and count > 0) {
+        properties.wSetCommand(leader, words, count);
+        properties.wFreeStrings(words);
     }
     return leader;
 }
@@ -148,7 +149,7 @@ pub fn leave(window: *c.WWindow) void {
     if (group.retainCount <= 0) return;
     group.retainCount -= 1;
     if (group.retainCount != 0 or group.leader == c.None) return;
-    c.wDestroyFakeLeader(group.leader);
+    x11_client.wDestroyFakeLeader(group.leader);
     group.leader = c.None;
     group.origLeader = c.None;
     c.wSendRequests();

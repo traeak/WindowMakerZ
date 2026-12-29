@@ -23,6 +23,8 @@ const render = @import("render");
 const ui = @import("ui");
 const windowhints = @import("windowhints.zig");
 const windowstates = @import("windowstates.zig");
+const client = @import("client.zig");
+const x11_client = @import("x11/client.zig");
 
 const Attribute = struct {
     /// In the configuration.
@@ -893,7 +895,7 @@ pub fn wHideInspectorForWindow(window: *c.WWindow) void {
     const managed = inspector.dialog.managed orelse return;
     c.wWindowUnmap(managed);
     managed.flags.hidden = true;
-    c.wClientSetState(managed, c.IconicState, c.None);
+    client.wClientSetState(managed, c.IconicState, c.None);
 }
 
 pub fn wUnhideInspectorForWindow(window: *c.WWindow) void {
@@ -901,9 +903,9 @@ pub fn wUnhideInspectorForWindow(window: *c.WWindow) void {
     const managed = inspector.dialog.managed orelse return;
     managed.flags.hidden = false;
     managed.flags.mapped = true;
-    c.wClientMap(managed);
+    x11_client.wClientMap(managed);
     c.wCoreMap(managed.frame.*.core);
-    c.wClientSetState(managed, c.NormalState, c.None);
+    client.wClientSetState(managed, c.NormalState, c.None);
 }
 
 pub fn wGetWindowOfInspectorForWindow(window: *c.WWindow) ?*c.WWindow {

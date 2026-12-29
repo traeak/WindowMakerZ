@@ -51,10 +51,8 @@
 #include "keybind.h"
 #include "keytree.h"
 #include "eventqueue.h"
-#include "client.h"
 #include "wmspec.h"
 #include "input.h"
-#include "properties.h"
 
 /* Only for x11/. See x11/display.zig */
 extern Display *dpy;
