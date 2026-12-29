@@ -5,5 +5,4 @@
 comptime {
     _ = @import("hashtable.zig");
     _ = @import("menuparser.zig");
-    _ = @import("message.zig");
 }

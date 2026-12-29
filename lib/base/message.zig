@@ -7,8 +7,7 @@ const common = @import("common.zig");
 /// argv[0]
 pub var program: ?[*:0]const u8 = null;
 
-/// The numbers are WMESSAGE_TYPE_* for C.
-pub const Kind = enum(c_int) { message, warning, @"error", fatal, _ };
+pub const Kind = enum(c_int) { message, warning, @"error", fatal };
 
 const LOG_PID = 0x01;
 const LOG_DAEMON = 3 << 3;
@@ -37,7 +36,7 @@ pub fn send(function: [*:0]const u8, file: [*:0]const u8, line: c_int, kind: Kin
         .fatal => .{ common.tr("fatal: "), 2 },
         .@"error" => .{ common.tr("error: "), 3 },
         .warning => .{ common.tr("warning: "), 4 },
-        .message, _ => .{ "", 6 },
+        .message => .{ "", 6 },
     };
 
     const cut = "*** message truncated ***";

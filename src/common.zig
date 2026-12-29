@@ -76,19 +76,19 @@ pub fn wingsText(text: [*:0]const u8) [*:0]const u8 {
 
 /// The format and the arguments are those of printf().
 pub fn message(src: std.builtin.SourceLocation, format: [*:0]const u8, args: anytype) void {
-    send(src, c.WMESSAGE_TYPE_MESSAGE, format, args);
+    send(src, .message, format, args);
 }
 
 pub fn warning(src: std.builtin.SourceLocation, format: [*:0]const u8, args: anytype) void {
-    send(src, c.WMESSAGE_TYPE_WARNING, format, args);
+    send(src, .warning, format, args);
 }
 
 pub fn err(src: std.builtin.SourceLocation, format: [*:0]const u8, args: anytype) void {
-    send(src, c.WMESSAGE_TYPE_ERROR, format, args);
+    send(src, .@"error", format, args);
 }
 
 pub fn fatal(src: std.builtin.SourceLocation, format: [*:0]const u8, args: anytype) void {
-    send(src, c.WMESSAGE_TYPE_FATAL, format, args);
+    send(src, .fatal, format, args);
 }
 
 /// Like WFLAGP(): what the user wants matters more than what the program wants.
@@ -127,6 +127,6 @@ pub fn hasBorder(window: *const c.WWindow) bool {
     return !hasAttribute(window, "no_border") and !window.flags.fullscreen;
 }
 
-fn send(src: std.builtin.SourceLocation, kind: c_int, format: [*:0]const u8, args: anytype) void {
-    @call(.auto, c.__wmessage, .{ src.fn_name.ptr, src.file.ptr, cast(c_int, src.line), kind, format } ++ args);
+fn send(src: std.builtin.SourceLocation, kind: base.message.Kind, format: [*:0]const u8, args: anytype) void {
+    @call(.auto, base.message.send, .{ src.fn_name.ptr, src.file.ptr, cast(c_int, src.line), kind, format } ++ args);
 }
