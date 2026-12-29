@@ -3,10 +3,13 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const dialogs = @import("dialogs.zig");
 const inspector = @import("inspector.zig");
 const windowlist = @import("windowlist.zig");
 const keyboardmove = @import("keyboardmove.zig");
+const main = @import("main.zig");
 const shortcuts = @import("shortcuts.zig");
+const stacking = @import("stacking.zig");
 const c = common.c;
 const cast = common.cast;
 const tr = common.tr;
@@ -217,7 +220,7 @@ fn commandChosen(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
             c.wSelectWindow(window, @intFromBool(!window.flags.selected));
         },
         .attributes => inspector.wShowInspectorForWindow(window),
-        .launch => _ = c.RelaunchWindow(window),
+        .launch => _ = main.RelaunchWindow(window),
         .close => c.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, c.w_global.timestamp.last_event),
         .kill => {
             // It may close while we ask
@@ -232,7 +235,7 @@ fn commandChosen(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
 fn mayKill(screen: *c.WScreen) bool {
     if (c.wPreferences.dont_confirm_kill != 0) return true;
     const question = tr("This will kill the application.\nAny unsaved changes will be lost.\nPlease confirm.");
-    return c.wMessageDialog(screen, tr("Kill Application"), question, tr("Yes"), tr("No"), null) == c.WAPRDefault;
+    return dialogs.wMessageDialog(screen, tr("Kill Application"), question, tr("Yes"), tr("No"), null) == dialogs.Answer.default;
 }
 
 fn optionChosen(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
@@ -249,7 +252,7 @@ fn levelOf(window: *const c.WWindow) c_int {
 }
 
 fn toggleLevel(window: *c.WWindow, level: c_int) void {
-    c.ChangeStackingLevel(window.frame.*.core, if (levelOf(window) != level) level else c.WMNormalLevel);
+    stacking.ChangeStackingLevel(window.frame.*.core, if (levelOf(window) != level) level else c.WMNormalLevel);
 }
 
 fn maximizationChosen(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {

@@ -6,6 +6,7 @@ const common = @import("common.zig");
 const textures = @import("settingtextures.zig");
 const colors = @import("x11/colors.zig");
 const cursors = @import("x11/cursors.zig");
+const keyboard = @import("x11/keyboard.zig");
 const tr = common.tr;
 const c = common.c;
 const gpa = common.gpa;
@@ -364,7 +365,7 @@ pub fn modifier(context: Context, value: *Plist) ?c_int {
 }
 
 pub fn modifierNamed(name: [*:0]const u8) ?c_int {
-    const mask = c.wModifierNamed(name);
+    const mask = keyboard.wModifierNamed(name);
     return if (mask < 0) null else mask;
 }
 

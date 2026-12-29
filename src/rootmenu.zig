@@ -49,7 +49,13 @@ const settingshortcuts = @import("settingshortcuts.zig");
 const shutdown_zig = @import("shutdown.zig");
 const switchmenu = @import("switchmenu.zig");
 const colors = @import("x11/colors.zig");
+const dialogs = @import("dialogs.zig");
+const display = @import("x11/display.zig");
+const keyboard_zig = @import("x11/keyboard.zig");
+const main = @import("main.zig");
 const present = @import("x11/present.zig");
+const stacking = @import("stacking.zig");
+const aboutpanels = @import("aboutpanels.zig");
 const modified = @import("defaults.zig").modified;
 const c = common.c;
 const gpa = common.gpa;
@@ -100,7 +106,7 @@ const Shortcut = struct {
         var modifiers: c_uint = 0;
         while (std.mem.findScalar(u8, span(name), '+')) |plus| {
             name[plus] = 0;
-            const modifier = c.wModifierNamed(name);
+            const modifier = keyboard_zig.wModifierNamed(name);
             if (modifier < 0) {
                 common.warning(@src(), tr("%s: invalid key modifier \"%s\""), .{ source, name });
                 return false;
@@ -108,12 +114,12 @@ const Shortcut = struct {
             modifiers |= @intCast(modifier);
             name += plus + 1;
         }
-        const symbol = c.wKeysymNamed(name);
+        const symbol = keyboard_zig.wKeysymNamed(name);
         if (symbol == c.NoSymbol) {
             common.warning(@src(), tr("%s: invalid kbd shortcut specification \"%s\" for entry %s"), .{ source, text, shortcut.entry.text });
             return false;
         }
-        const code = c.wKeycodeOf(symbol);
+        const code = keyboard_zig.wKeycodeOf(symbol);
         if (code == 0) {
             common.warning(@src(), tr("%s: invalid key in shortcut \"%s\" for entry %s"), .{ source, text, shortcut.entry.text });
             return false;
@@ -210,7 +216,7 @@ fn shutdown(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
 
     if (!isQuick(entry)) {
         const save_session = c.wPreferences.save_session_on_exit;
-        const answer = c.wExitDialog(
+        const answer = dialogs.wExitDialog(
             screenOf(menu),
             tr("Kill X session"),
             tr("Kill Window System session?\n(all applications will be closed)"),
@@ -219,16 +225,16 @@ fn shutdown(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
             null,
         );
         // The dialog can change it
-        if (answer == c.WAPRAlternate) c.wPreferences.save_session_on_exit = save_session;
-        if (answer != c.WAPRDefault) return;
+        if (answer == dialogs.Answer.alternate) c.wPreferences.save_session_on_exit = save_session;
+        if (answer != dialogs.Answer.default) return;
     }
     shutdown_zig.Shutdown(.kill);
 }
 
 fn restart(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
     shutdown_zig.Shutdown(.restart);
-    c.Restart(@ptrCast(entry.*.clientdata), c.False);
-    c.Restart(null, c.True);
+    main.Restart(@ptrCast(entry.*.clientdata), c.False);
+    main.Restart(null, c.True);
 }
 
 fn refresh(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
@@ -259,11 +265,11 @@ fn clearSession(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
 }
 
 fn showInfoPanel(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
-    c.wShowInfoPanel(screenOf(menu));
+    aboutpanels.wShowInfoPanel(screenOf(menu));
 }
 
 fn showLegalPanel(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
-    c.wShowLegalPanel(screenOf(menu));
+    aboutpanels.wShowLegalPanel(screenOf(menu));
 }
 
 /// Those without a parameter.
@@ -742,7 +748,7 @@ fn readItems(menu: *c.WMenu, parser: *Parser) bool {
 fn registerMacros(parser: *Parser) void {
     parser.register("__VERSION__", c.VERSION);
     parser.register("WM_VERSION", "\"" ++ c.VERSION ++ "\"");
-    parser.register("DISPLAY", span(c.wOpenDisplayName()));
+    parser.register("DISPLAY", span(display.wOpenDisplayName()));
 
     var visual: c_int = undefined;
     var class: c_int = undefined;
@@ -752,7 +758,7 @@ fn registerMacros(parser: *Parser) void {
     var width: c_int = undefined;
     var height: c_int = undefined;
     var depth: c_int = undefined;
-    c.wGetScreenSize(c.wDefaultScreen(), &width, &height, &depth);
+    display.wGetScreenSize(display.wDefaultScreen(), &width, &height, &depth);
     registerNumber(parser, "DEPTH", depth);
     registerNumber(parser, "SCR_WIDTH", width);
     registerNumber(parser, "SCR_HEIGHT", height);
@@ -947,7 +953,7 @@ pub fn OpenRootMenu(screen: *c.WScreen, x: c_int, y: c_int, keyboard: c_int) voi
             c.wMenuUnmap(menu);
             return;
         }
-        c.wRaiseFrame(menu.frame.*.core);
+        stacking.wRaiseFrame(menu.frame.*.core);
         if (keyboard != 0) c.wMenuMapAt(menu, 0, 0, c.True) else c.wMenuMapCopyAt(menu, x - halfWidth(menu), y);
         return;
     };
@@ -955,7 +961,7 @@ pub fn OpenRootMenu(screen: *c.WScreen, x: c_int, y: c_int, keyboard: c_int) voi
     if (createRootMenu(screen)) |menu| {
         replaceRootMenu(screen, menu);
     } else if (screen.root_menu == null) {
-        _ = c.wMessageDialog(
+        _ = dialogs.wMessageDialog(
             screen,
             tr("Error"),
             tr("The applications menu could not be loaded. Look at the console output for a detailed description of the errors."),

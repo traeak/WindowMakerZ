@@ -7,7 +7,10 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const dialogs = @import("dialogs.zig");
+const keyboard_zig = @import("x11/keyboard.zig");
 const notifications = @import("notifications.zig");
+const objects = @import("x11/objects.zig");
 const timers = @import("timers.zig");
 const c = common.c;
 const cast = common.cast;
@@ -15,6 +18,7 @@ const gpa = common.gpa;
 const tr = common.tr;
 const plist = @import("plist.zig");
 const rootmenu = @import("rootmenu.zig");
+const stacking = @import("stacking.zig");
 const switchmenu = @import("switchmenu.zig");
 const winmenu = @import("winmenu.zig");
 const PropList = @import("base").proplist.PropList;
@@ -262,7 +266,7 @@ export fn wMenuEntrySetCascade(menu: *c.WMenu, entry: *c.WMenuEntry, submenu: *c
 
     if (menu.flags.lowered) for ([_]*c.WMenu{ submenu, submenu.brother }) |each| {
         each.flags.lowered = true;
-        c.ChangeStackingLevel(each.frame.*.core, c.WMNormalLevel);
+        stacking.ChangeStackingLevel(each.frame.*.core, c.WMNormalLevel);
     };
     if (!menu.flags.realized) c.wMenuRealize(menu);
 }
@@ -421,7 +425,7 @@ fn show(menu: *c.WMenu) void {
     menu.flags.mapped = true;
     c.wMenuPaint(menu);
     c.wCoreMap(menu.frame.*.core);
-    c.wRaiseFrame(menu.frame.*.core);
+    stacking.wRaiseFrame(menu.frame.*.core);
 }
 
 /// Closes its submenus too, but not those that were torn off.
@@ -471,7 +475,7 @@ fn moveWithParents(menu: *c.WMenu, x: c_int, y: c_int) void {
 }
 
 fn raise(menu: *c.WMenu, submenus: bool) void {
-    c.wRaiseFrame(menu.frame.*.core);
+    stacking.wRaiseFrame(menu.frame.*.core);
     if (submenus) if (openSubmenuOf(menu)) |submenu| raise(submenu, true);
 }
 
@@ -490,11 +494,11 @@ fn outermost(menu: *c.WMenu) *c.WMenu {
 fn setLowered(menu: *c.WMenu, lowered: bool) void {
     const core = menu.frame.*.core;
     if (lowered) {
-        c.ChangeStackingLevel(core, c.WMNormalLevel);
-        c.wLowerFrame(core);
+        stacking.ChangeStackingLevel(core, c.WMNormalLevel);
+        stacking.wLowerFrame(core);
     } else {
-        c.ChangeStackingLevel(core, if (menu.parent == null) c.WMMainMenuLevel else c.WMSubmenuLevel);
-        c.wRaiseFrame(core);
+        stacking.ChangeStackingLevel(core, if (menu.parent == null) c.WMMainMenuLevel else c.WMSubmenuLevel);
+        stacking.wRaiseFrame(core);
     }
     menu.flags.lowered = lowered;
     for (submenusOf(menu)) |maybe| {
@@ -691,7 +695,7 @@ fn useKeyboard(menu: *c.WMenu) bool {
 }
 
 fn symbolOf(event: *c.WEvent) c.KeySym {
-    const symbol = c.wKeysymOfEvent(event);
+    const symbol = keyboard_zig.wKeysymOfEvent(event);
     if (c.wPreferences.vi_key_menus == 0) return symbol;
     return switch (symbol) {
         c.XK_h => c.XK_Left,
@@ -705,7 +709,7 @@ fn symbolOf(event: *c.WEvent) c.KeySym {
 /// The next entry that begins with the letter.
 fn entryForKey(menu: *const c.WMenu, event: *c.WEvent) ?c_int {
     var buffer: [32]u8 = undefined;
-    if (c.wTextOfKey(event, &buffer, buffer.len) < 1) return null;
+    if (keyboard_zig.wTextOfKey(event, &buffer, buffer.len) < 1) return null;
     const letter = upper(buffer[0]);
     const entries = entriesOf(menu);
     const start: usize = @intCast(menu.selected_entry + 1);
@@ -763,7 +767,7 @@ export fn wMenuUnderPointer(screen: *c.WScreen) ?*c.WMenu {
 
 fn menuWith(window: c.Window) ?*c.WMenu {
     if (window == c.None) return null;
-    const descriptor: *c.WObjDescriptor = c.wObjectOf(window) orelse return null;
+    const descriptor: *c.WObjDescriptor = objects.wObjectOf(window) orelse return null;
     if (descriptor.parent_type != c.WCLASS_MENU) return null;
     return @ptrCast(@alignCast(descriptor.parent));
 }
@@ -810,7 +814,7 @@ fn pressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) v
         late.is_new = true;
         late.start(c.wPreferences.dblclick_time);
     }
-    c.wRaiseFrame(first.frame.*.core);
+    stacking.wRaiseFrame(first.frame.*.core);
     const closes = event.*.send_event != 0 or first.flags.brother;
 
     const hit = underPointer(screenOf(first));
@@ -875,7 +879,7 @@ fn renameWorkspace(screen: *c.WScreen, number: c_int) void {
     var name: [*c]u8 = common.copyText(screen.workspaces[@intCast(number)].*.name);
     defer common.free(name);
     if (@as(?*c.WMenu, screen.root_menu)) |menu| wMenuUnmap(menu);
-    if (c.wInputDialog(screen, tr("Rename Workspace"), &buffer, &name) != 0) c.wWorkspaceRename(screen, number, name);
+    if (dialogs.wInputDialog(screen, tr("Rename Workspace"), &buffer, &name) != 0) c.wWorkspaceRename(screen, number, name);
 }
 
 /// The same press goes on in the menu of the window.
@@ -1175,7 +1179,7 @@ fn titlePressed(_: [*c]c.WCoreWindow, data: ?*anyopaque, event: [*c]c.WEvent) ca
     loops.enter();
     defer loops.leave();
 
-    const restack = if (hasModifier(event)) &c.wLowerFrame else &c.wRaiseFrame;
+    const restack = if (hasModifier(event)) &stacking.wLowerFrame else &stacking.wRaiseFrame;
     restack(menu.frame.*.core);
     var next = selectedSubmenu(menu);
     while (next) |submenu| : (next = selectedSubmenu(submenu)) {

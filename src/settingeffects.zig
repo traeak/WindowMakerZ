@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const cursors = @import("x11/cursors.zig");
+const main = @import("main.zig");
 const setting = @import("setting.zig");
 const winmenu = @import("winmenu.zig");
 const cast = common.cast;
@@ -281,7 +282,7 @@ pub fn setWorkspaceBack(screen: *Screen, background: setting.Background) Refresh
             text,
         }, 0) catch common.oom();
         defer gpa.free(command);
-        c.ExecuteShellCommand(screen, command);
+        main.ExecuteShellCommand(screen, command);
     } else common.warning(@src(), tr("Invalid arguments for background \"%s\""), .{text.ptr});
     return .{};
 }

@@ -2,6 +2,9 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const crashdialog = @import("crashdialog.zig");
+const display = @import("x11/display.zig");
+const main = @import("main.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -75,18 +78,18 @@ fn isCrash(signal: c_int) bool {
 
 /// Asks the user. Does not return if another window manager could be started.
 fn startAgain(signal: c_int) bool {
-    if (c.wOpenDisplay(null) == 0) {
+    if (display.wOpenDisplay(null) == 0) {
         common.err(@src(), tr("cannot open connection for crashing dialog panel. Aborting."), .{});
         return false;
     }
     // TODO: make sure that window states are saved and restored
     c.wGrabServer();
-    const action = c.wShowCrashingDialogPanel(signal);
-    c.wCloseDisplay();
-    if (action != c.WMStartAlternate) return action != c.WMAbort;
+    const action = crashdialog.wShowCrashingDialogPanel(signal);
+    display.wCloseDisplay();
+    if (action != crashdialog.Action.start_alternate) return action != crashdialog.Action.abort;
 
     common.message(@src(), tr("trying to start alternate window manager..."), .{});
-    for (other_managers.items) |command| c.Restart(command, c.False);
+    for (other_managers.items) |command| main.Restart(command, c.False);
     common.fatal(@src(), tr("failed to start alternate window manager. Aborting."), .{});
     return false;
 }

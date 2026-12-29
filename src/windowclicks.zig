@@ -2,9 +2,11 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const keyboard = @import("x11/keyboard.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 const programsettings = @import("programsettings.zig");
+const stacking = @import("stacking.zig");
 const winmenu = @import("winmenu.zig");
 const settings = &c.wPreferences;
 
@@ -40,7 +42,7 @@ pub fn resizebarPressed(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) ca
     const event: *c.WEvent = event_;
     begin(window, event);
     focusIfClicked(window, event);
-    if (event.button == c.Button1) c.wRaiseFrame(window.frame.*.core);
+    if (event.button == c.Button1) stacking.wRaiseFrame(window.frame.*.core);
     if (!grab(event, window.frame.*.resizebar, c.True)) return;
     if (hasModifier(event)) {
         _ = c.wMouseMoveWindow(window, event);
@@ -60,7 +62,7 @@ pub fn titlePressed(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callco
     switch (event.button) {
         c.Button1, c.Button2 => {
             if (event.button == c.Button1) {
-                if (hasModifier(event)) c.wLowerFrame(frame.core) else c.wRaiseFrame(frame.core);
+                if (hasModifier(event)) stacking.wLowerFrame(frame.core) else stacking.wRaiseFrame(frame.core);
             }
             if (event.state & c.ShiftMask != 0 and event.state & c.ControlMask == 0) return toggleSelection(window);
             if (!grab(event, frame.titlebar, c.False)) return;
@@ -156,7 +158,7 @@ pub fn pressed(object: [*c]c.WObjDescriptor, event_: [*c]c.WEvent) callconv(.c) 
     if ((settings.mouse_wheel_focus != 0 or !is_wheel) and !with_control and !hasAttribute(window, "no_focusable")) {
         c.wSetFocusTo(window.screen_ptr, window);
     }
-    if (button == c.Button1) c.wRaiseFrame(window.frame.*.core);
+    if (button == c.Button1) stacking.wRaiseFrame(window.frame.*.core);
 
     const step: Step = .of(window);
     const direction: c_int = if (button == c.Button4) -1 else 1;
@@ -259,13 +261,13 @@ pub fn languageClicked(_: [*c]Core, data: ?*anyopaque, event: [*c]c.WEvent) call
     if (button != c.Button1 and button != c.Button3) return;
 
     const old = frame.languagemode;
-    const next = c.wNextLanguage(old);
+    const next = keyboard.wNextLanguage(old);
     frame.languagemode = if (next >= 0) next else frame.last_languagemode;
     frame.last_languagemode = old;
-    c.wUseLanguage(frame.languagemode);
-    c.wLanguageLabel(frame.languagemode, &frame.language_label);
+    keyboard.wUseLanguage(frame.languagemode);
+    keyboard.wLanguageLabel(frame.languagemode, &frame.language_label);
 
     c.wSetFocusTo(frame.screen_ptr, window);
     c.wFrameWindowPaint(frame);
-    if (button == c.Button1) c.wRaiseFrame(frame.core);
+    if (button == c.Button1) stacking.wRaiseFrame(frame.core);
 }

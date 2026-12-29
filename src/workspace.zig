@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const dialogs = @import("dialogs.zig");
 const notifications = @import("notifications.zig");
 const pagerinfo = @import("pagerinfo.zig");
 const plist = @import("plist.zig");
@@ -112,7 +113,7 @@ export fn wWorkspaceDelete(screen: *c.WScreen, number: c_int) c.Bool {
         if (isOmnipresent(window) or window.frame.*.workspace != number) continue;
         var text: [256]u8 = undefined;
         _ = c.snprintf(&text, text.len, tr("Workspace \"%s\" in use; cannot delete"), workspace.name);
-        _ = c.wMessageDialog(screen, tr("Error"), &text, tr("OK"), null, null);
+        _ = dialogs.wMessageDialog(screen, tr("Error"), &text, tr("OK"), null, null);
         return c.False;
     }
 

@@ -7,6 +7,7 @@ const shortcuts = @import("settingshortcuts.zig");
 const selectwindows = @import("selectwindows.zig");
 const switchmenu = @import("switchmenu.zig");
 const balloon = @import("balloon.zig");
+const objects = @import("x11/objects.zig");
 const c = common.c;
 
 /// Whether it belongs to the click before. The next one starts from the beginning then.
@@ -25,7 +26,7 @@ pub fn pressed(event: *c.WEvent) void {
     if (c.wPreferences.disable_root_mouse == 0 and event.window == screen.root_win) onRootWindow(screen, event);
 
     // An action may have changed the window
-    const object: *c.WObjDescriptor = c.wObjectOf(event.subwindow) orelse c.wObjectOf(event.window) orelse return;
+    const object: *c.WObjDescriptor = objects.wObjectOf(event.subwindow) orelse objects.wObjectOf(event.window) orelse return;
     switch (object.parent_type) {
         // The click stopped the pointer
         c.WCLASS_WINDOW => {

@@ -4,7 +4,9 @@ const std = @import("std");
 const common = @import("common.zig");
 const cursors = @import("x11/cursors.zig");
 const defaults = @import("defaults.zig");
+const display = @import("x11/display.zig");
 const dragdrop = @import("x11/dragdrop.zig");
+const main = @import("main.zig");
 const plist = @import("plist.zig");
 const proplist = @import("base").proplist;
 const settings = @import("settings.zig");
@@ -118,7 +120,7 @@ pub fn manageScreens(default_screen_only: bool) void {
 
     if (known().len == 0) {
         common.fatal(@src(), tr("could not manage any screen"), .{});
-        c.Exit(1);
+        main.Exit(1);
     }
 }
 
@@ -156,7 +158,7 @@ fn checkDomain(domain: *const c.WDDomain) void {
 }
 
 fn findExtensions() void {
-    c.wFindExtensions();
+    display.wFindExtensions();
     if (c.w_global.xext.xkb.supported != 0) return;
     if (!@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) {
         common.warning(@src(), tr("XKB is not supported."), .{});
@@ -168,15 +170,15 @@ fn findExtensions() void {
 
 fn initScreens(default_only: bool) void {
     windowclicks.readWheelButtons();
-    const count = if (default_only) 1 else cast(usize, c.wScreenCount());
+    const count = if (default_only) 1 else cast(usize, display.wScreenCount());
     screens = gpa.alloc(*c.WScreen, count) catch common.oom();
     c.w_global.screen_count = 0;
     for (0..count) |i| {
-        const number = if (count == 1) c.wDefaultScreen() else cast(c_int, i);
+        const number = if (count == 1) display.wDefaultScreen() else cast(c_int, i);
         const screen: *c.WScreen = managed.init(number) orelse {
             if (count == 1) {
                 common.fatal(@src(), tr("it seems that there is already a window manager running"), .{});
-                c.Exit(1);
+                main.Exit(1);
             }
             common.warning(@src(), tr("could not manage screen %i"), .{number});
             continue;

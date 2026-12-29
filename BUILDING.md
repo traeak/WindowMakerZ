@@ -42,6 +42,11 @@ connection itself is in `display.zig`: the C code cannot use it, and Zig code ou
 `src/x11` must not, although `wm.h` declares it for all of it. Types and numbers
 of X, such as `Window` and `ButtonPress`, are used everywhere.
 
+The headers in `src` are what is left of the C code. `wm.h` has all of them, and the Zig
+files see them as `c`. They have the structures, such as `WScreen` and `WWindow`, and
+functions of other Zig files that are still exported for them. One by one the functions
+move out: then they are imported from their file, and the header goes away.
+
 `wrlib` has the images and their files. Only its `x11.zig` talks to the server;
 screens have to be TrueColor.
 

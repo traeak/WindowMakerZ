@@ -7,8 +7,10 @@ const dock_file = @import("dock.zig");
 const drawers = @import("drawers.zig");
 const launching = @import("docklaunch.zig");
 const menus = @import("dockmenu.zig");
+const objects = @import("x11/objects.zig");
 const slots = @import("dockslots.zig");
 const superfluous_zig = @import("superfluous.zig");
+const aboutpanels = @import("aboutpanels.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -110,13 +112,13 @@ fn open(icon: *AppIcon, event: *const c.WEvent) void {
         } else if (!c.wPreferences.flags.clip_merged_in_dock) {
             dock_file.toggleCollapsed(dock);
         } else if (icon.command == null) {
-            c.wShowInfoPanel(screen);
+            aboutpanels.wShowInfoPanel(screen);
         } else if (can_launch) launching.launch(icon, .click);
     } else if (drawers.isMainIcon(icon)) {
         dock_file.toggleCollapsed(dock);
     } else if (icon.command != null) {
         if (can_launch) launching.launch(icon, .click);
-    } else if (icon.xindex == 0 and icon.yindex == 0 and dock.type == c.WM_DOCK) c.wShowInfoPanel(screen);
+    } else if (icon.xindex == 0 and icon.yindex == 0 and dock.type == c.WM_DOCK) aboutpanels.wShowInfoPanel(screen);
 }
 
 /// To the workspace where the program was used last, or it comes here.
@@ -387,7 +389,7 @@ pub fn left(dock: *Dock) void {
     // It is above a window that is gone, so it is still in the clip
     if (c.wTakeEvent(c.EnterNotify, c.None, &event) == 0) return;
     c.wPutBackEvent(&event);
-    if (@as(?*c.WObjDescriptor, c.wObjectOf(event.window))) |descriptor| {
+    if (@as(?*c.WObjDescriptor, objects.wObjectOf(event.window))) |descriptor| {
         if (descriptor.parent_type == c.WCLASS_DOCK_ICON and iconOf(descriptor).dock == @as([*c]Dock, dock)) return;
     }
 

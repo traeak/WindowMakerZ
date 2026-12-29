@@ -6,6 +6,8 @@ const defaults = @import("defaults.zig");
 const requests = @import("requests.zig");
 const colormap = @import("x11/colormap.zig");
 const dragdrop = @import("x11/dragdrop.zig");
+const objects = @import("x11/objects.zig");
+const stacking = @import("stacking.zig");
 const c = common.c;
 const tr = common.tr;
 
@@ -30,7 +32,7 @@ pub fn received(event: *c.WEvent) void {
         if (first != c.GSWindowLevelAttr) return;
         const level: c_int = @truncate(event.data.l[1]);
         const core = window.frame.*.core;
-        if (core.*.stacking.*.window_level != level) c.ChangeStackingLevel(core, level);
+        if (core.*.stacking.*.window_level != level) stacking.ChangeStackingLevel(core, level);
     } else if (kind == atoms.gnustep.titlebar_state) {
         const window = maybe orelse return;
         c.wFrameWindowChangeState(window.frame, switch (first) {
@@ -74,7 +76,7 @@ fn hide(window: c.Window, maybe: ?*c.WWindow, function: c_long) void {
 /// Not in any standard, but drag and drop of OffiX needs it: the frame of an icon got the
 /// message, but it was meant for the window in the icon.
 fn passOn(event: *const c.WEvent) void {
-    const object: *c.WObjDescriptor = c.wObjectOf(event.window) orelse return;
+    const object: *c.WObjDescriptor = objects.wObjectOf(event.window) orelse return;
     const icon: *c.WIcon = switch (object.parent_type) {
         c.WCLASS_MINIWINDOW => @ptrCast(@alignCast(object.parent orelse return)),
         c.WCLASS_DOCK_ICON, c.WCLASS_APPICON => @as(*c.WAppIcon, @ptrCast(@alignCast(object.parent))).icon orelse return,

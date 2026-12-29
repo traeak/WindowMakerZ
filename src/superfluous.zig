@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const present = @import("x11/present.zig");
+const stacking = @import("stacking.zig");
 const timers = @import("timers.zig");
 const zoom = @import("zoom.zig");
 const c = common.c;
@@ -100,7 +101,7 @@ fn move(bounce: *Bounce) void {
     }
 
     c.wCoreMove(core, x, y);
-    c.CommitStackingForWindow(core);
+    stacking.CommitStackingForWindow(core);
     application.flags.bouncing = false;
     timers.stop(&bounce.timer);
     c.wApplicationDestroy(application);

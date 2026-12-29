@@ -2,6 +2,8 @@
 //! is down, the switch panel shows the windows.
 
 const common = @import("common.zig");
+const keyboard = @import("x11/keyboard.zig");
+const stacking = @import("stacking.zig");
 const switchpanel = @import("switchpanel.zig");
 const c = common.c;
 
@@ -25,11 +27,11 @@ const Cycle = struct {
         cycle.chosen = window;
         const new = window orelse return;
         // The focused window may be above one that has the whole screen
-        if (cycle.focused.flags.fullscreen) c.ChangeStackingLevel(cycle.focused.frame.*.core, c.WMNormalLevel);
+        if (cycle.focused.flags.fullscreen) stacking.ChangeStackingLevel(cycle.focused.frame.*.core, c.WMNormalLevel);
         c.wWindowFocus(new, cycle.focused);
         cycle.focused = new;
         if (c.wPreferences.circ_raise == 0) return;
-        c.CommitStacking(cycle.screen);
+        stacking.CommitStacking(cycle.screen);
         if (raise) cycle.raiseForNow(new);
     }
 
@@ -73,23 +75,23 @@ const Cycle = struct {
 
     fn pressed(cycle: *Cycle, event: *const c.WEvent) Outcome {
         const code = event.keycode;
-        const right = code == c.wKeycodeOf(c.XK_Right);
-        const left = code == c.wKeycodeOf(c.XK_Left);
+        const right = code == keyboard.wKeycodeOf(c.XK_Right);
+        const left = code == keyboard.wKeycodeOf(c.XK_Left);
         const next_in_group = isKey(c.WKBD_GROUPNEXT, event);
         const previous_in_group = isKey(c.WKBD_GROUPPREV, event);
         if (isKey(c.WKBD_FOCUSNEXT, event) or next_in_group or right) {
             cycle.step(false, right, next_in_group);
         } else if (isKey(c.WKBD_FOCUSPREV, event) or previous_in_group or left) {
             cycle.step(true, left, previous_in_group);
-        } else if (code == c.wKeycodeOf(c.XK_Home)) {
+        } else if (code == keyboard.wKeycodeOf(c.XK_Home)) {
             cycle.choose(switchpanel.wSwitchPanelSelectFirst(cycle.panel.?, c.False), true);
-        } else if (code == c.wKeycodeOf(c.XK_End)) {
+        } else if (code == keyboard.wKeycodeOf(c.XK_End)) {
             cycle.choose(switchpanel.wSwitchPanelSelectFirst(cycle.panel.?, c.True), true);
-        } else if (code == c.wKeycodeOf(c.XK_Escape)) {
+        } else if (code == keyboard.wKeycodeOf(c.XK_Escape)) {
             // The first one is where it started
             cycle.choose(switchpanel.wSwitchPanelSelectFirst(cycle.panel.?, c.False), false);
             return .canceled;
-        } else if (code == c.wKeycodeOf(c.XK_Return)) {
+        } else if (code == keyboard.wKeycodeOf(c.XK_Return)) {
             return .done;
         } else if (!isShift(code)) {
             return .not_ours;
@@ -100,7 +102,7 @@ const Cycle = struct {
     fn released(cycle: *const Cycle, code: c_uint) Outcome {
         if (isShift(code) and c.wPreferences.strict_windoze_cycle != 0) return .go_on;
         for ([_]c.KeySym{ c.XK_Left, c.XK_Right, c.XK_Home, c.XK_End }) |key| {
-            if (code == c.wKeycodeOf(key)) return .go_on;
+            if (code == keyboard.wKeycodeOf(key)) return .go_on;
         }
         return if (code == cycle.binding.keycode) .go_on else .done;
     }
@@ -122,7 +124,7 @@ fn isKey(command: usize, event: *const c.WEvent) bool {
 }
 
 fn isShift(code: c_uint) bool {
-    return code == c.wKeycodeOf(c.XK_Shift_L) or code == c.wKeycodeOf(c.XK_Shift_R);
+    return code == keyboard.wKeycodeOf(c.XK_Shift_L) or code == keyboard.wKeycodeOf(c.XK_Shift_R);
 }
 
 /// `window` is the one that has the focus. Returns when the user has chosen another one.
@@ -167,8 +169,8 @@ pub fn StartWindozeCycle(window: ?*Window, start: *const c.WEvent, next: c.Bool,
     if (cycle.panel) |panel| switchpanel.wSwitchPanelDestroy(panel);
 
     if (outcome != .canceled) if (cycle.chosen) |chosen| {
-        c.wRaiseFrame(chosen.frame.*.core);
-        c.CommitStacking(screen);
+        stacking.wRaiseFrame(chosen.frame.*.core);
+        stacking.CommitStacking(screen);
         if (chosen.flags.mapped or c.wMakeWindowVisible(chosen) != 0) c.wSetFocusTo(screen, chosen);
     };
     screen.flags.doing_alt_tab = false;

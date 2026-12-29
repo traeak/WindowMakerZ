@@ -3,11 +3,16 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const dialogs = @import("dialogs.zig");
 const dragdrop = @import("x11/dragdrop.zig");
 const explosion = @import("x11/explosion.zig");
+const iconchooser = @import("iconchooser.zig");
+const main = @import("main.zig");
+const objects = @import("x11/objects.zig");
 const placement = @import("placement.zig");
 const timers = @import("timers.zig");
 const plist = @import("plist.zig");
+const stacking = @import("stacking.zig");
 const superfluous = @import("superfluous.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
@@ -68,7 +73,7 @@ fn attach(icon: *AppIcon, image: *c.WIcon) void {
     core.descriptor.handle_expose = exposed;
     core.descriptor.parent_type = c.WCLASS_APPICON;
     core.descriptor.parent = icon;
-    c.AddToStackList(core);
+    stacking.AddToStackList(core);
 }
 
 /// Who called common.retain() can still read it after that.
@@ -76,7 +81,7 @@ export fn wAppIconDestroy(icon: *AppIcon) void {
     const screen = screenOf(icon);
     // It may still wait to be painted after a launch
     timers.stop(&icon.launch_timer);
-    c.RemoveFromStackList(icon.icon.*.core);
+    stacking.RemoveFromStackList(icon.icon.*.core);
     c.wIconDestroy(icon.icon);
     common.free(icon.command);
     if (has_drops) common.free(icon.dnd_command);
@@ -118,7 +123,7 @@ fn isInList(screen: *const Screen, icon: *AppIcon) bool {
 
 export fn wAppIconFor(window: c.Window) ?*AppIcon {
     if (window == c.None) return null;
-    const descriptor: *c.WObjDescriptor = c.wObjectOf(window) orelse return null;
+    const descriptor: *c.WObjDescriptor = objects.wObjectOf(window) orelse return null;
     return switch (descriptor.parent_type) {
         c.WCLASS_APPICON, c.WCLASS_DOCK_ICON => @ptrCast(@alignCast(descriptor.parent)),
         else => null,
@@ -208,7 +213,7 @@ export fn paint_app_icon(maybe: ?*Application) void {
     } else if (is_new) {
         placement.PlaceIcon(screen, &x, &y, c.wGetHeadForWindow(leader));
         wAppIconMove(icon, x, y);
-        c.wLowerFrame(icon.icon.*.core);
+        stacking.wLowerFrame(icon.icon.*.core);
     }
     if (is_new and !hasAttribute(leader, "no_appicon")) addToList(screen, icon);
 
@@ -359,7 +364,7 @@ fn launchAgain(application: *Application) void {
     while (next) |window| : (next = window.prev) if (window.prev == null) break;
     while (next) |window| {
         next = window.next;
-        if (window.main_window == application.main_window and c.RelaunchWindow(window) != 0) return;
+        if (window.main_window == application.main_window and main.RelaunchWindow(window) != 0) return;
     }
 }
 
@@ -374,11 +379,11 @@ fn chooseImage(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
     defer icon.editing = false;
 
     var file: [*c]u8 = null;
-    if (c.wIconChooserDialog(screen, &file, icon.wm_instance, icon.wm_class) == 0) return;
+    if (iconchooser.wIconChooserDialog(screen, &file, icon.wm_instance, icon.wm_class) == 0) return;
     defer common.free(file);
     if (icon.destroyed) return;
     if (c.wIconChangeImageFile(icon.icon, file) == 0) {
-        _ = c.wMessageDialog(screen, tr("Error"), tr("Could not open specified icon file"), tr("OK"), null, null);
+        _ = dialogs.wMessageDialog(screen, tr("Error"), tr("Could not open specified icon file"), tr("OK"), null, null);
     } else {
         c.wDefaultChangeIcon(icon.wm_instance, icon.wm_class, file);
         c.wIconPaint(icon.icon);
@@ -404,7 +409,7 @@ fn kill(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
     common.retain(leader);
     defer common.release(leader);
     if (c.wPreferences.dont_confirm_kill == 0 and
-        c.wMessageDialog(menu.*.frame.*.screen_ptr, tr("Kill Application"), question, tr("Yes"), tr("No"), null) != c.WAPRDefault) return;
+        dialogs.wMessageDialog(menu.*.frame.*.screen_ptr, tr("Kill Application"), question, tr("Yes"), tr("No"), null) != dialogs.Answer.default) return;
 
     if (group != null) {
         var next: ?*Window = leader.screen_ptr.*.focused_window;
@@ -490,8 +495,8 @@ export fn wHandleAppIconMove(icon: *AppIcon, press: *c.WEvent) c.Bool {
 
     const core: *c.WCoreWindow = icon.icon.*.core;
     if (!has(press, c.wPreferences.modifier_mask)) {
-        c.wRaiseFrame(core);
-    } else if (icon.dock == null) c.wLowerFrame(core); // Else the user wants to take it out of the dock
+        stacking.wRaiseFrame(core);
+    } else if (icon.dock == null) stacking.wLowerFrame(core); // Else the user wants to take it out of the dock
     if (c.wGrabPointer(core.window, c.True, c.DRAG_EVENTS, c.WCUR_NORMAL) == 0)
         common.warning(@src(), "Pointer grab failed in wHandleAppIconMove", .{});
 
@@ -654,7 +659,7 @@ const Move = struct {
         if (dock.auto_raise_lower) {
             c.wDockRaise(dock);
             // The icon stays above it
-            c.wRaiseFrame(move.icon.icon.*.core);
+            stacking.wRaiseFrame(move.icon.icon.*.core);
         }
     }
 

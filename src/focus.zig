@@ -7,6 +7,7 @@ const miniaturize = @import("miniaturize.zig");
 const colormap = @import("x11/colormap.zig");
 const usermenu = @import("usermenu.zig");
 const appmenu = @import("appmenu.zig");
+const stacking = @import("stacking.zig");
 const c = common.c;
 const cast = common.cast;
 const hasAttribute = common.hasAttribute;
@@ -57,7 +58,7 @@ pub export fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
         moveToHead(screen, window, head);
         if (old_application) |old| if (old != application) deactivate(old);
         // It may have been lowered when it lost the focus
-        if (window.flags.fullscreen) c.ChangeStackingLevel(window.frame.*.core, c.WMFullscreenLevel);
+        if (window.flags.fullscreen) stacking.ChangeStackingLevel(window.frame.*.core, c.WMFullscreenLevel);
     }
     c.wWindowFocus(window, head);
 
@@ -141,7 +142,7 @@ pub fn toDirection(screen: *c.WScreen, direction: c_int) void {
         }
     }
     const window = best orelse return;
-    if (c.wPreferences.circ_raise != 0) c.wRaiseFrame(window.frame.*.core);
+    if (c.wPreferences.circ_raise != 0) stacking.wRaiseFrame(window.frame.*.core);
     wSetFocusTo(screen, window);
 }
 
@@ -169,7 +170,7 @@ export fn wMakeWindowVisible(window: *c.WWindow) c.Bool {
         return c.wWindowIsThere(screen, window);
     }
     if (!hasAttribute(window, "no_focusable")) wSetFocusTo(screen, window);
-    c.wRaiseFrame(window.frame.*.core);
+    stacking.wRaiseFrame(window.frame.*.core);
     return c.True;
 }
 

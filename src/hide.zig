@@ -7,6 +7,7 @@ const inspector = @import("inspector.zig");
 const miniaturize = @import("miniaturize.zig");
 const notifications = @import("notifications.zig");
 const placement = @import("placement.zig");
+const stacking = @import("stacking.zig");
 const zoom = @import("zoom.zig");
 const c = common.c;
 const cast = common.cast;
@@ -90,7 +91,7 @@ fn showFrom(window: *Window, maybe: ?*const c.WAppIcon) void {
         c.wCoreMap(core);
         c.wClientSetState(window, c.NormalState, c.None);
         window.flags.mapped = true;
-        c.wRaiseFrame(core);
+        stacking.wRaiseFrame(core);
     }
     if (window.flags.inspector_open) inspector.wUnhideInspectorForWindow(window);
     changed(window);
@@ -175,7 +176,7 @@ pub export fn wUnhideApplication(maybe: ?*Application, all: c.Bool, bring_here: 
             } else if (window.flags.shaded) {
                 if (is_here) c.wWindowChangeWorkspace(window, screen.current_workspace);
                 window.flags.hidden = false;
-                c.wRaiseFrame(window.frame.*.core);
+                stacking.wRaiseFrame(window.frame.*.core);
                 if (window.frame.*.workspace == screen.current_workspace) {
                     c.wCoreMap(window.frame.*.core);
                     if (all != 0) c.wUnshadeWindow(window);
@@ -189,7 +190,7 @@ pub export fn wUnhideApplication(maybe: ?*Application, all: c.Bool, bring_here: 
                 if (is_here and window.frame.*.workspace != screen.current_workspace) {
                     c.wWindowChangeWorkspace(window, screen.current_workspace);
                 }
-                c.wRaiseFrame(window.frame.*.core);
+                stacking.wRaiseFrame(window.frame.*.core);
             }
         }
         next = following orelse break;
@@ -200,7 +201,7 @@ pub export fn wUnhideApplication(maybe: ?*Application, all: c.Bool, bring_here: 
     // It may have been closed since the application was hidden
     const last: ?*Window = application.last_focused;
     if (last != null and isThere(screen, last.?) and last.?.main_window == leader and last.?.flags.mapped) {
-        c.wRaiseFrame(last.?.frame.*.core);
+        stacking.wRaiseFrame(last.?.frame.*.core);
         focus.wSetFocusTo(screen, last);
     } else if (focused != null) focus.wSetFocusTo(screen, focused);
     application.last_focused = null;
@@ -222,7 +223,7 @@ fn showIcon(screen: *c.WScreen, window: *Window, is_here: bool) void {
         c.wCoreMap(icon.core);
         icon.mapped = true;
     }
-    c.wRaiseFrame(icon.core);
+    stacking.wRaiseFrame(icon.core);
 }
 
 fn canBeHidden(screen: *const c.WScreen, window: *const Window) bool {

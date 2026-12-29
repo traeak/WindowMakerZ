@@ -21,7 +21,6 @@
 #include "screen.h"
 #include "window.h"
 
-#include "keyboard.h"
 
 /* See x11/input.zig */
 

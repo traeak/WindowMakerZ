@@ -8,6 +8,8 @@ const keyboardmove = @import("keyboardmove.zig");
 const selectwindows = @import("selectwindows.zig");
 const focus = @import("focus.zig");
 const hide = @import("hide.zig");
+const keyboard = @import("x11/keyboard.zig");
+const main = @import("main.zig");
 const maximize = @import("maximize.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -16,6 +18,7 @@ const isMovable = common.isMovable;
 const isResizable = common.isResizable;
 const marks = @import("marks.zig");
 const rootmenu = @import("rootmenu.zig");
+const stacking = @import("stacking.zig");
 const switchmenu = @import("switchmenu.zig");
 const winmenu = @import("winmenu.zig");
 const workspacemap = @import("workspacemap.zig");
@@ -42,7 +45,7 @@ pub fn run(command: c_int, screen: *c.WScreen, window: ?*c.WWindow, event: *c.WE
             // Not the one that has the focus
             var under: c.Window = undefined;
             if (c.wQueryPointer(screen, &under, null, null, null) == 0) return;
-            if (@as(?*c.WWindow, c.wWindowFor(under))) |found| c.wRaiseLowerFrame(found.frame.*.core);
+            if (@as(?*c.WWindow, c.wWindowFor(under))) |found| stacking.wRaiseLowerFrame(found.frame.*.core);
         },
         c.WKBD_WORKSPACEMAP => if (c.wPreferences.enable_workspace_pager != 0) workspacemap.StartWorkspaceMap(screen),
         c.WKBD_FOCUSNEXT => cycling.StartWindozeCycle(window, event, c.True, c.False),
@@ -129,11 +132,11 @@ fn forFocused(command: c_int, screen: *c.WScreen, window: *c.WWindow, event: *co
         },
         c.WKBD_RAISE => {
             winmenu.CloseWindowMenu(screen);
-            c.wRaiseFrame(core);
+            stacking.wRaiseFrame(core);
         },
         c.WKBD_LOWER => {
             winmenu.CloseWindowMenu(screen);
-            c.wLowerFrame(core);
+            stacking.wLowerFrame(core);
         },
         c.WKBD_SHADE => if (!hasAttribute(window, "no_shadeable")) {
             if (window.flags.shaded) c.wUnshadeWindow(window) else c.wShadeWindow(window);
@@ -147,7 +150,7 @@ fn forFocused(command: c_int, screen: *c.WScreen, window: *c.WWindow, event: *co
             if (window.protocols.DELETE_WINDOW) c.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, event.time);
         },
         c.WKBD_SELECT => toggleSelected(window),
-        c.WKBD_RELAUNCH => _ = c.RelaunchWindow(window),
+        c.WKBD_RELAUNCH => _ = main.RelaunchWindow(window),
         c.WKBD_MARK_SET => marks.wait(screen, c.MARK_CAPTURE_SET),
         c.WKBD_MARK_UNSET => if (window.mark_key_label != null) c.wWindowUnsetMark(window),
         c.WKBD_MARK_SWAP => marks.wait(screen, c.MARK_CAPTURE_SWAP),
@@ -179,7 +182,7 @@ fn maximizing(command: c_int) ?Maximizing {
 
 fn toggleLevel(screen: *c.WScreen, core: *c.WCoreWindow, level: c_int) void {
     winmenu.CloseWindowMenu(screen);
-    c.ChangeStackingLevel(core, if (core.stacking.*.window_level != level) level else c.WMNormalLevel);
+    stacking.ChangeStackingLevel(core, if (core.stacking.*.window_level != level) level else c.WMNormalLevel);
 }
 
 fn toggleSelected(window: *c.WWindow) void {
@@ -316,9 +319,9 @@ fn toggleLanguage(screen: *c.WScreen) void {
     const flags = &window.flags;
     const frame = window.frame;
     if (!flags.mapped or flags.miniaturized or flags.hidden or frame.*.workspace != screen.current_workspace) return;
-    const language = c.wLanguage();
+    const language = keyboard.wLanguage();
     frame.*.languagemode = frame.*.last_languagemode;
     frame.*.last_languagemode = language;
-    c.wUseLanguage(frame.*.languagemode);
-    c.wLanguageLabel(frame.*.languagemode, &frame.*.language_label);
+    keyboard.wUseLanguage(frame.*.languagemode);
+    keyboard.wLanguageLabel(frame.*.languagemode, &frame.*.language_label);
 }

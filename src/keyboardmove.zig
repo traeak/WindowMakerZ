@@ -6,6 +6,7 @@ const windowlist = @import("windowlist.zig");
 const c = common.c;
 const drag = @import("dragdisplay.zig");
 const geometryview = @import("geometryview.zig");
+const keyboard = @import("x11/keyboard.zig");
 const Rect = @import("freespace.zig").Rect;
 const selectwindows = @import("selectwindows.zig");
 const settings = &c.wPreferences;
@@ -184,7 +185,7 @@ const Change = struct {
         }
 
         var state: State = .goes_on;
-        switch (c.wKeysymOfEvent(event)) {
+        switch (keyboard.wKeysymOfEvent(event)) {
             c.XK_Return, c.XK_KP_Enter => state = .accepted,
             c.XK_Escape => state = .cancelled,
             c.XK_Up, c.XK_KP_Up, c.XK_k => change.go(.up),

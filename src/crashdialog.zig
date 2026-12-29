@@ -62,7 +62,7 @@ const CrashDialog = struct {
         };
         crash.action = try panel.addPopUp(
             at(scale, 45, 260, width - 20 - 70, 20),
-            .{ .font = font, .items = &items, .selected = c.WMRestart },
+            .{ .font = font, .items = &items, .selected = Action.restart },
             null,
         );
         panel.on_arrows = crash.action;
@@ -84,10 +84,16 @@ fn loadLogo(context: *c.RContext) ?*render.Image {
     return iconfile.load(context, path, ui.colors.gray, 64, 64);
 }
 
-export fn wShowCrashingDialogPanel(signal: c_int) c_int {
+pub const Action = struct {
+    pub const abort = 0;
+    pub const restart = 1;
+    pub const start_alternate = 2;
+};
+
+pub fn wShowCrashingDialogPanel(signal: c_int) c_int {
     const context = colors.defaultContext() orelse {
         common.err(@src(), tr("cannot open connection for crashing dialog panel. Aborting."), .{});
-        return c.WMAbort;
+        return Action.abort;
     };
     defer c.RDestroyContext(context);
     var crash: CrashDialog = undefined;

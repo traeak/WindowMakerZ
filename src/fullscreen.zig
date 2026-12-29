@@ -2,6 +2,7 @@
 
 const common = @import("common.zig");
 const notifications = @import("notifications.zig");
+const stacking = @import("stacking.zig");
 const c = common.c;
 const cast = common.cast;
 
@@ -12,7 +13,7 @@ fn changed(window: *c.WWindow) void {
 fn begin(window: *c.WWindow) void {
     window.flags.fullscreen = true;
     c.wWindowConfigureBorders(window);
-    c.ChangeStackingLevel(window.frame.*.core, c.WMFullscreenLevel);
+    stacking.ChangeStackingLevel(window.frame.*.core, c.WMFullscreenLevel);
 }
 
 fn saveGeometry(window: *c.WWindow) void {
@@ -73,7 +74,7 @@ pub fn leave(window: *c.WWindow) void {
 
     const core = window.frame.*.core;
     if (core.*.stacking.*.window_level == c.WMFullscreenLevel) {
-        c.ChangeStackingLevel(core, if (common.hasAttribute(window, "sunken"))
+        stacking.ChangeStackingLevel(core, if (common.hasAttribute(window, "sunken"))
             c.WMSunkenLevel
         else if (common.hasAttribute(window, "floating"))
             c.WMFloatingLevel

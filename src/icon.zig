@@ -6,6 +6,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const notifications = @import("notifications.zig");
 const present = @import("x11/present.zig");
+const stacking_zig = @import("stacking.zig");
 const paths = @import("base").paths;
 const timers = @import("timers.zig");
 const windowhints = @import("windowhints.zig");
@@ -338,7 +339,7 @@ fn pressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) v
     if (c.IsDoubleClick(core.*.screen_ptr, event) != 0) return c.wDeiconifyWindow(window);
 
     if (button == c.Button1) {
-        if (event.*.state & @as(c_uint, @bitCast(c.wPreferences.modifier_mask)) != 0) c.wLowerFrame(core) else c.wRaiseFrame(core);
+        if (event.*.state & @as(c_uint, @bitCast(c.wPreferences.modifier_mask)) != 0) stacking_zig.wLowerFrame(core) else stacking_zig.wRaiseFrame(core);
         if (event.*.state & c.ShiftMask != 0) {
             wIconSelect(icon);
             c.wSelectWindow(window, @intFromBool(!window.flags.selected));

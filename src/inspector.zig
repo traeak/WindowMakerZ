@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const dialogs = @import("dialogs.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -14,6 +15,7 @@ const iconfile = @import("iconfile.zig");
 const notifications = @import("notifications.zig");
 const paint = @import("paint.zig");
 const plist = @import("plist.zig");
+const stacking = @import("stacking.zig");
 const switchmenu = @import("switchmenu.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
@@ -626,7 +628,7 @@ const Inspector = struct {
         var buffer: [1024]u8 = undefined;
         _ = @call(.auto, c.snprintf, .{ &buffer, buffer.len, format } ++ args);
         inspector.dialog.update();
-        _ = c.wMessageDialog(inspector.window.screen_ptr, title, &buffer, tr("OK"), null, null);
+        _ = dialogs.wMessageDialog(inspector.window.screen_ptr, title, &buffer, tr("OK"), null, null);
     }
 
     // The settings
@@ -664,7 +666,7 @@ const Inspector = struct {
         set(window, "no_shadeable", no_titlebar);
 
         const frame = window.frame;
-        c.ChangeStackingLevel(frame.*.core, if (common.hasAttribute(window, "floating"))
+        stacking.ChangeStackingLevel(frame.*.core, if (common.hasAttribute(window, "floating"))
             c.WMFloatingLevel
         else if (common.hasAttribute(window, "sunken"))
             c.WMSunkenLevel

@@ -6,6 +6,7 @@ const focus = @import("focus.zig");
 const notifications = @import("notifications.zig");
 const placement = @import("placement.zig");
 const present = @import("x11/present.zig");
+const stacking = @import("stacking.zig");
 const zoom = @import("zoom.zig");
 const c = common.c;
 const cast = common.cast;
@@ -141,8 +142,8 @@ pub export fn wIconifyWindow(window: *Window) void {
         const core = window.icon.*.core;
         if (screen.current_workspace == window.frame.*.workspace or common.isOmnipresent(window) or
             c.wPreferences.sticky_icons != 0) c.wCoreMap(core);
-        c.AddToStackList(core);
-        c.wLowerFrame(core);
+        stacking.AddToStackList(core);
+        stacking.wLowerFrame(core);
     }
     if (is_here) {
         giveFocusAway(window);
@@ -225,7 +226,7 @@ pub export fn wDeiconifyWindow(window: *Window) void {
         wDeiconifyWindow(owner);
         if (c.wWindowIsThere(screen, window) == 0) return;
         focus.wSetFocusTo(screen, window);
-        c.wRaiseFrame(window.frame.*.core);
+        stacking.wRaiseFrame(window.frame.*.core);
         return;
     };
 
@@ -245,12 +246,12 @@ pub export fn wDeiconifyWindow(window: *Window) void {
         const core = window.frame.*.core;
         if (!window.flags.shaded) c.wClientMap(window);
         c.wCoreMap(core);
-        c.wRaiseFrame(core);
+        stacking.wRaiseFrame(core);
         if (!window.flags.shaded) c.wClientSetState(window, c.NormalState, c.None);
         showDialogsOf(window);
     }
     if (hasMiniwindow(window) and window.icon != null) {
-        c.RemoveFromStackList(window.icon.*.core);
+        stacking.RemoveFromStackList(window.icon.*.core);
         focus.wSetFocusTo(screen, window);
         c.wIconDestroy(window.icon);
         window.icon = null;

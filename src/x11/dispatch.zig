@@ -9,15 +9,17 @@ const messages = @import("../messages.zig");
 const pointer = @import("../pointer.zig");
 const windows = @import("../windows.zig");
 const colormap = @import("colormap.zig");
+const dialogwindow = @import("../dialogwindow.zig");
 const dragdrop = @import("dragdrop.zig");
 const events = @import("events.zig");
 const manager = @import("manager.zig");
+const objects = @import("objects.zig");
 const randr = @import("../randr.zig");
 
 /// The handlers may change the event, and may handle others meanwhile.
 pub fn dispatch(event: *c.WEvent) void {
     noteTime(event);
-    if (c.wDialogHandleEvent(event) != 0) return;
+    if (dialogwindow.wDialogHandleEvent(event) != 0) return;
 
     const x11 = &event.x11;
     switch (event.type) {
@@ -77,7 +79,7 @@ fn windowOf(window: c.Window) ?*c.WWindow {
 }
 
 fn objectOf(window: c.Window) ?*c.WObjDescriptor {
-    return c.wObjectOf(window);
+    return objects.wObjectOf(window);
 }
 
 fn entered(event: *c.WEvent) void {
@@ -107,7 +109,7 @@ fn exposed(event: *c.WEvent) void {
 fn focused(event: *c.WEvent) void {
     while (events.wTakeEvent(c.FocusIn, c.None, event) != 0) {}
     noteTime(event);
-    _ = c.wDialogHandleEvent(event);
+    _ = dialogwindow.wDialogHandleEvent(event);
     if (event.mode == c.NotifyGrab or event.mode == c.NotifyUngrab or event.detail > c.NotifyNonlinearVirtual) return;
     windows.focused(event.window);
 }

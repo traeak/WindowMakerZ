@@ -6,6 +6,7 @@ const common = @import("common.zig");
 const timers = @import("timers.zig");
 const usermenu = @import("usermenu.zig");
 const appmenu = @import("appmenu.zig");
+const objects = @import("x11/objects.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -57,7 +58,7 @@ export fn wApplicationCreate(window: *c.WWindow) ?*c.WApplication {
     application.flags.hidden = common.hasAttribute(description, "start_hidden");
     application.flags.emulated = common.hasAttribute(description, "emulate_appicon");
 
-    c.wApplicationAdd(main_window, application);
+    objects.wApplicationAdd(main_window, application);
     c.create_appicon_for_application(application, window);
     return application;
 }
@@ -75,7 +76,7 @@ export fn wApplicationDestroy(maybe: ?*c.WApplication) void {
         return;
     }
 
-    c.wApplicationRemove(application.main_window);
+    objects.wApplicationRemove(application.main_window);
     appmenu.wAppMenuDestroy(application.menu);
     c.removeAppIconFor(application);
 
@@ -83,7 +84,7 @@ export fn wApplicationDestroy(maybe: ?*c.WApplication) void {
     const managed: ?*c.WWindow = c.wWindowFor(description.client_win);
     c.wWindowDestroy(description);
     // That also forgot the window that we manage, because it is the same for X
-    if (managed) |window| c.wObjectAdd(window.client_win, &window.client_descriptor);
+    if (managed) |window| objects.wObjectAdd(window.client_win, &window.client_descriptor);
     gpa.destroy(application);
 }
 

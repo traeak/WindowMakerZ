@@ -6,6 +6,9 @@ const common = @import("common.zig");
 const timers = @import("timers.zig");
 const colormap = @import("x11/colormap.zig");
 const balloon = @import("balloon.zig");
+const main = @import("main.zig");
+const objects = @import("x11/objects.zig");
+const stacking = @import("stacking.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 const Corner = @import("corners.zig").Corner;
@@ -15,7 +18,7 @@ const Monitor = @import("corners.zig").Monitor;
 pub fn entered(event: *c.WEvent) void {
     const screen: *c.WScreen = c.wScreenForRootWindow(event.root) orelse return;
 
-    const object: ?*c.WObjDescriptor = c.wObjectOf(event.window);
+    const object: ?*c.WObjDescriptor = objects.wObjectOf(event.window);
     if (object) |known| if (known.handle_enternotify) |handle| handle(known, event);
 
     if (@as(?*c.WWindow, c.wWindowFor(event.window))) |window| {
@@ -51,7 +54,7 @@ fn raise(screen: *c.WScreen) void {
     screen.autoRaiseTimer = 0;
     const window: *c.WWindow = c.wWindowFor(screen.autoRaiseWindow) orelse return;
     if (window.flags.destroyed or !window.flags.focused) return;
-    c.wRaiseFrame(window.frame.*.core);
+    stacking.wRaiseFrame(window.frame.*.core);
     // Another window may be under the pointer now
     c.wWaitForServer();
 }
@@ -96,5 +99,5 @@ fn runCorner(screen: *c.WScreen) void {
     screen.hot_corner_timer = 0;
     const corner = screen.flags.in_hot_corner;
     if (corner == @backingInt(Corner.none)) return;
-    if (c.wPreferences.hot_corner_actions[corner - 1]) |command| c.ExecuteShellCommand(screen, command);
+    if (c.wPreferences.hot_corner_actions[corner - 1]) |command| main.ExecuteShellCommand(screen, command);
 }

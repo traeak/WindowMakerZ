@@ -11,39 +11,39 @@ const tr = common.tr;
 // Keys
 
 /// NoSymbol if there is none with this name.
-export fn wKeysymNamed(name: [*:0]const u8) c.KeySym {
+pub fn wKeysymNamed(name: [*:0]const u8) c.KeySym {
     return c.XStringToKeysym(name);
 }
 
-export fn wKeysymName(symbol: c.KeySym) ?[*:0]const u8 {
+pub fn wKeysymName(symbol: c.KeySym) ?[*:0]const u8 {
     return c.XKeysymToString(symbol);
 }
 
 /// 0 if the keyboard has no such key.
-export fn wKeycodeOf(symbol: c.KeySym) c.KeyCode {
+pub fn wKeycodeOf(symbol: c.KeySym) c.KeyCode {
     return c.XKeysymToKeycode(c.dpy, symbol);
 }
 
 /// What the key means without modifiers.
-export fn wKeysymOf(key: c.KeyCode) c.KeySym {
+pub fn wKeysymOf(key: c.KeyCode) c.KeySym {
     const map = Map.read(key, key) orelse return c.NoSymbol;
     defer map.deinit();
     return map.at(key, 0);
 }
 
-export fn wKeysymOfEvent(event: *c.WEvent) c.KeySym {
+pub fn wKeysymOfEvent(event: *c.WEvent) c.KeySym {
     return c.XLookupKeysym(&event.x11.xkey, 0);
 }
 
 /// With the modifiers.
-export fn wKeysymTyped(event: *c.WEvent) c.KeySym {
+pub fn wKeysymTyped(event: *c.WEvent) c.KeySym {
     var symbol: c.KeySym = c.NoSymbol;
     _ = c.XLookupString(&event.x11.xkey, null, 0, &symbol, null);
     return symbol;
 }
 
 /// What the key writes, in Latin 1. Returns the length.
-export fn wTextOfKey(event: *c.WEvent, buffer: [*]u8, size: c_int) c_int {
+pub fn wTextOfKey(event: *c.WEvent, buffer: [*]u8, size: c_int) c_int {
     return c.XLookupString(&event.x11.xkey, buffer, size, null, null);
 }
 
@@ -97,7 +97,7 @@ var masks: std.EnumArray(Meaning, c_int) = .initFill(0);
 const modifier_names = [8][*:0]const u8{ "ModShift", "ModLock", "ModControl", "Mod1", "Mod2", "Mod3", "Mod4", "Mod5" };
 
 /// Finds out what the modifiers of the keyboard mean.
-export fn wReadModifiers() void {
+pub fn wReadModifiers() void {
     const keys: *c.XModifierKeymap = c.XGetModifierMapping(c.dpy) orelse return;
     defer _ = c.XFreeModifiermap(keys);
     const map = Map.readAll() orelse return;
@@ -186,7 +186,7 @@ fn note(found: *Meanings, cause: Cause) void {
 
 /// From the configuration. -1 if there is none with this name, or the keyboard
 /// does not have it.
-export fn wModifierNamed(name: [*:0]const u8) c_int {
+pub fn wModifierNamed(name: [*:0]const u8) c_int {
     const all = [_]struct { []const u8, c_int }{
         .{ "SHIFT", c.ShiftMask },       .{ "CONTROL", c.ControlMask },
         .{ "ALT", masks.get(.alt) },     .{ "META", masks.get(.meta) },
@@ -202,7 +202,7 @@ export fn wModifierNamed(name: [*:0]const u8) c_int {
 }
 
 /// For menus. Null if it has none.
-export fn wModifierLabel(mask: c_int) ?[*:0]const u8 {
+pub fn wModifierLabel(mask: c_int) ?[*:0]const u8 {
     if (mask < 0) return null;
     // With the place in the configuration
     const all = [_]struct { c_int, usize, [*:0]const u8 }{
@@ -228,18 +228,18 @@ export fn wModifierLabel(mask: c_int) ?[*:0]const u8 {
 //
 // A keyboard has up to four groups of symbols, one for each language.
 
-export fn wLanguage() c_int {
+pub fn wLanguage() c_int {
     var state: c.XkbStateRec = undefined;
     _ = c.XkbGetState(c.dpy, c.XkbUseCoreKbd, &state);
     return state.group;
 }
 
-export fn wUseLanguage(group: c_int) void {
+pub fn wUseLanguage(group: c_int) void {
     _ = c.XkbLockGroup(c.dpy, c.XkbUseCoreKbd, @intCast(group));
 }
 
 /// The one after this that the keyboard has. -1 if it does not say.
-export fn wNextLanguage(group: c_int) c_int {
+pub fn wNextLanguage(group: c_int) c_int {
     const keyboard: *c.XkbDescRec = c.XkbGetKeyboard(c.dpy, c.XkbAllComponentsMask, c.XkbUseCoreKbd) orelse return -1;
     defer c.XkbFreeKeyboard(keyboard, c.XkbAllComponentsMask, c.True);
     const names: *c.XkbNamesRec = keyboard.names orelse return -1;
@@ -256,7 +256,7 @@ export fn wNextLanguage(group: c_int) c_int {
 }
 
 /// Two letters, such as Us. Empty if it is not known.
-export fn wLanguageLabel(group: c_int, label: *[3]u8) void {
+pub fn wLanguageLabel(group: c_int, label: *[3]u8) void {
     label.* = @splat(0);
     var kind: c.Atom = undefined;
     var format: c_int = 0;

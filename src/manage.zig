@@ -10,8 +10,10 @@ const isOmnipresent = common.isOmnipresent;
 const attributes = @import("attributes.zig");
 const colormap = @import("x11/colormap.zig");
 const leaders = @import("leaders.zig");
+const objects = @import("x11/objects.zig");
 const placement = @import("placement.zig");
 const savedstates = @import("savedstates.zig");
+const stacking = @import("stacking.zig");
 const superfluous = @import("superfluous.zig");
 const windowframe = @import("windowframe.zig");
 const windows = @import("window.zig");
@@ -98,7 +100,7 @@ export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
     window.frame.*.core.*.stacking.*.child_of = if (owner) |known| known.frame.*.core else null;
     windows.addToList(screen, window);
     // Or the old windows of the program would be above it
-    if (raise) c.wRaiseFrame(window.frame.*.core);
+    if (raise) stacking.wRaiseFrame(window.frame.*.core);
 
     // The application has to be there for this
     c.wWindowUpdateName(window, title);
@@ -132,7 +134,7 @@ export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
 /// Whether it does not want to be shown, because it is for the dock.
 fn readProperties(screen: *c.WScreen, window: *Window, id: c.Window, info: *const c.WWindowInfo) bool {
     const flags = &window.flags;
-    c.wObjectAdd(id, &window.client_descriptor);
+    objects.wObjectAdd(id, &window.client_descriptor);
     flags.shaped = c.wClientIsShaped(id) != 0;
     _ = c.PropGetWMClass(id, &window.wm_class, &window.wm_instance);
     window.client_win = id;
@@ -471,7 +473,7 @@ export fn wManageInternalWindow(
 
     const place: Place = .{ .x = x, .y = y, .width = @bitCast(width), .height = @bitCast(height) };
     const frame = windowframe.create(window, c.WMFloatingLevel, place.rect(), c.WFF_RIGHT_BUTTON | c.WFF_BORDER | c.WFF_TITLEBAR, null);
-    c.wObjectAdd(id, &window.client_descriptor);
+    objects.wObjectAdd(id, &window.client_descriptor);
     _ = c.wFrameWindowChangeTitle(frame, title);
     c.wWindowUpdateButtonImages(window);
     c.wFrameWindowHideButton(frame, c.WFF_RIGHT_BUTTON);

@@ -8,6 +8,7 @@ const heads = @import("heads.zig");
 const framewin = @import("framewin.zig");
 const freespace = @import("freespace.zig");
 const geometryview = @import("geometryview.zig");
+const keyboard = @import("x11/keyboard.zig");
 const outline = @import("x11/outline.zig");
 const Point = freespace.Point;
 const Rect = freespace.Rect;
@@ -240,7 +241,7 @@ pub fn isTooSoon(event: *const c.WEvent) bool {
 
 /// Shift changes how the position and the size are shown.
 pub fn isShift(event: *const c.WEvent) bool {
-    return event.keycode == c.wKeycodeOf(c.XK_Shift_L) or event.keycode == c.wKeycodeOf(c.XK_Shift_R);
+    return event.keycode == keyboard.wKeycodeOf(c.XK_Shift_L) or event.keycode == keyboard.wKeycodeOf(c.XK_Shift_R);
 }
 
 /// The monitor where the window is, if icons have to follow it to another one.

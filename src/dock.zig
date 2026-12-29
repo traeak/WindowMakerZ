@@ -11,6 +11,7 @@ const menus = @import("dockmenu.zig");
 const mouse = @import("dockmouse.zig");
 const placement = @import("placement.zig");
 const slots = @import("dockslots.zig");
+const stacking_zig = @import("stacking.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -93,7 +94,7 @@ pub export fn wDockCreate(screen: *Screen, kind: c_int, name: ?[*:0]const u8) *D
         .lowered = true,
     });
     icon.dock = dock;
-    c.wRaiseFrame(coreOf(icon));
+    stacking_zig.wRaiseFrame(coreOf(icon));
     c.wCoreMove(coreOf(icon), icon.x_pos, icon.y_pos);
     dock.menu = menus.create(screen, kind);
 
@@ -210,7 +211,7 @@ fn place(dock: *const Dock, icon: *AppIcon, column: c_int, row: c_int) void {
 
 fn putUnderPrevious(dock: *const Dock, index: usize) void {
     const icons = iconsOf(dock);
-    c.MoveInStackListUnder(coreOf(icons[index - 1].?), coreOf(icons[index].?));
+    stacking_zig.MoveInStackListUnder(coreOf(icons[index - 1].?), coreOf(icons[index].?));
 }
 
 /// For one that is in no dock. Returns whether it is now.
@@ -329,7 +330,7 @@ export fn wDockDetach(dock: *Dock, icon: *AppIcon) void {
         descriptor.handle_leavenotify = null;
         descriptor.parent_type = c.WCLASS_APPICON;
         descriptor.parent = icon;
-        c.ChangeStackingLevel(image.core, c.NORMAL_ICON_LEVEL);
+        stacking_zig.ChangeStackingLevel(image.core, c.NORMAL_ICON_LEVEL);
         c.wIconPaint(image);
         if (c.wPreferences.auto_arrange_icons != 0) c.wArrangeIcons(dock.screen_ptr, c.True);
     }
@@ -432,12 +433,12 @@ pub export fn wDockShowIcons(maybe: ?*Dock) void {
 pub export fn wDockLower(dock: *Dock) void {
     var others: drawers.Iterator = .of(dock);
     while (others.next()) |drawer| wDockLower(drawer);
-    for (iconsOf(dock)) |maybe| if (maybe) |icon| c.wLowerFrame(coreOf(icon));
+    for (iconsOf(dock)) |maybe| if (maybe) |icon| stacking_zig.wLowerFrame(coreOf(icon));
 }
 
 pub export fn wDockRaise(dock: *Dock) void {
     const icons = iconsOf(dock);
-    for (0..icons.len) |i| if (icons[icons.len - 1 - i]) |icon| c.wRaiseFrame(coreOf(icon));
+    for (0..icons.len) |i| if (icons[icons.len - 1 - i]) |icon| stacking_zig.wRaiseFrame(coreOf(icon));
     var others: drawers.Iterator = .of(dock);
     while (others.next()) |drawer| wDockRaise(drawer);
 }
@@ -453,7 +454,7 @@ pub fn toggleLowered(dock: *Dock) void {
     dock.lowered = !dock.lowered;
     for (iconsOf(dock)) |maybe| if (maybe) |icon| {
         useLevel(dock, icon);
-        if (dock.lowered) c.wLowerFrame(coreOf(icon));
+        if (dock.lowered) stacking_zig.wLowerFrame(coreOf(icon));
     };
     if (dock.type != c.WM_DOCK) return;
     var others: drawers.Iterator = .of(dock);
@@ -462,7 +463,7 @@ pub fn toggleLowered(dock: *Dock) void {
 }
 
 pub fn useLevel(dock: *const Dock, icon: *const AppIcon) void {
-    c.ChangeStackingLevel(coreOf(icon), if (dock.lowered) c.WMNormalLevel else c.WMDockLevel);
+    stacking_zig.ChangeStackingLevel(coreOf(icon), if (dock.lowered) c.WMNormalLevel else c.WMDockLevel);
 }
 
 pub fn toggleCollapsed(dock: *Dock) void {

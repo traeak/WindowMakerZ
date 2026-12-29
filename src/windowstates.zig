@@ -4,6 +4,7 @@
 const common = @import("common.zig");
 const ewmh = @import("ewmh.zig");
 const fullscreen = @import("fullscreen.zig");
+const stacking = @import("stacking.zig");
 const switchmenu = @import("switchmenu.zig");
 const windowtypes = @import("windowtypes.zig");
 const c = common.c;
@@ -157,10 +158,10 @@ fn change(window: *c.WWindow, state: c.Atom, action: c_int) void {
         flags.fullscreen_monitors[0] = -1;
     } else if (state == atom(.wm_state_above)) {
         window.client_flags.floating = wants(action, window.client_flags.floating);
-        c.ChangeStackingLevel(window.frame.*.core, windowtypes.levelOf(window));
+        stacking.ChangeStackingLevel(window.frame.*.core, windowtypes.levelOf(window));
     } else if (state == atom(.wm_state_below)) {
         window.client_flags.sunken = wants(action, window.client_flags.sunken);
-        c.ChangeStackingLevel(window.frame.*.core, windowtypes.levelOf(window));
+        stacking.ChangeStackingLevel(window.frame.*.core, windowtypes.levelOf(window));
     }
 }
 

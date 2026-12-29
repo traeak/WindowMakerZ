@@ -47,20 +47,14 @@
 #include "xinerama.h"
 #include "actions.h"
 #include "defaults.h"
-#include "dialog.h"
 #include "event.h"
 #include "keybind.h"
 #include "keytree.h"
-#include "main.h"
-#include "stacking.h"
 #include "eventqueue.h"
-#include "keyboard.h"
 #include "client.h"
 #include "wmspec.h"
-#include "objects.h"
 #include "input.h"
 #include "properties.h"
-#include "display.h"
 
 /* Only for x11/. See x11/display.zig */
 extern Display *dpy;

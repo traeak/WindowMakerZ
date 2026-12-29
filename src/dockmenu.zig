@@ -4,6 +4,7 @@
 const std = @import("std");
 const Arguments = @import("base").words.Arguments;
 const common = @import("common.zig");
+const dialogs = @import("dialogs.zig");
 const leaders = @import("leaders.zig");
 const dock_file = @import("dock.zig");
 const docksettings = @import("docksettings.zig");
@@ -51,13 +52,13 @@ pub const Question = struct {
 pub fn askForText(screen: *Screen, title: [*:0]const u8, message: [*:0]const u8, text: *[*c]u8) bool {
     const question: Question = .begin();
     defer question.end();
-    return c.wInputDialog(screen, title, message, text) != 0;
+    return dialogs.wInputDialog(screen, title, message, text) != 0;
 }
 
 fn confirms(screen: *Screen, title: [*:0]const u8, message: [*:0]const u8) bool {
     const question: Question = .begin();
     defer question.end();
-    return c.wMessageDialog(screen, title, message, tr("OK"), tr("Cancel"), null) == c.WAPRDefault;
+    return dialogs.wMessageDialog(screen, title, message, tr("OK"), tr("Cancel"), null) == dialogs.Answer.default;
 }
 
 // What the entries do
@@ -122,7 +123,7 @@ fn toggleOmnipresent(_: *Menu, entry: *Entry) void {
     else
         tr("Icon cannot be made omnipresent. Please make sure that no other icon is " ++
             "docked in the same position on the other workspaces and the Clip is not full in some workspace.");
-    _ = c.wMessageDialog(screen, tr("Warning"), message, tr("OK"), null, null);
+    _ = dialogs.wMessageDialog(screen, tr("Warning"), message, tr("OK"), null, null);
 }
 
 fn removeIcons(_: *Menu, entry: *Entry) void {
@@ -278,7 +279,7 @@ fn kill(menu: *Menu, entry: *Entry) void {
     if (c.wPreferences.dont_confirm_kill == 0) {
         const question = questionFor(icon);
         defer gpa.free(question);
-        if (c.wMessageDialog(screen, tr("Kill Application"), question, tr("Yes"), tr("No"), null) != c.WAPRDefault) return;
+        if (dialogs.wMessageDialog(screen, tr("Kill Application"), question, tr("Yes"), tr("No"), null) != dialogs.Answer.default) return;
     }
 
     if (group) |known| {

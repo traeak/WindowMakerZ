@@ -6,6 +6,7 @@ const common = @import("common.zig");
 const fonts = @import("fonts.zig");
 const notifications = @import("notifications.zig");
 const shortcuts = @import("shortcuts.zig");
+const stacking = @import("stacking.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -200,7 +201,7 @@ pub fn OpenSwitchMenu(screen: *c.WScreen, x: c_int, y: c_int, keyboard: c_int) v
         } else if (!menu.flags.buttoned) {
             c.wMenuUnmap(menu);
         } else {
-            c.wRaiseFrame(core);
+            stacking.wRaiseFrame(core);
             if (keyboard != 0) c.wMenuMapAt(menu, 0, 0, c.True) else c.wMenuMapAt(menu.brother, left, y, c.False);
         }
         return;

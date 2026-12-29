@@ -7,6 +7,8 @@ const notifications = @import("notifications.zig");
 const windowhints = @import("windowhints.zig");
 const colormap = @import("x11/colormap.zig");
 const appmenu = @import("appmenu.zig");
+const objects = @import("x11/objects.zig");
+const stacking = @import("stacking.zig");
 const c = common.c;
 const gpa = common.gpa;
 const hasAttribute = common.hasAttribute;
@@ -50,14 +52,14 @@ export fn wClientConfigure(maybe: ?*Window, request: *const c.WConfigureRequest)
 fn restack(window: *Window, request: *const c.WConfigureRequest) void {
     var above = request.above;
     if (request.value_mask & c.CWSibling != 0) {
-        if (@as(?*c.WObjDescriptor, c.wObjectOf(above))) |object| if (object.parent_type == c.WCLASS_WINDOW) {
+        if (@as(?*c.WObjDescriptor, objects.wObjectOf(above))) |object| if (object.parent_type == c.WCLASS_WINDOW) {
             const sibling: *Window = @ptrCast(@alignCast(object.parent));
             above = sibling.frame.*.core.*.window;
         };
     }
     c.wCoreStack(window.frame.*.core, @intCast(request.value_mask & (c.CWSibling | c.CWStackMode)), above, request.detail);
     // Levels and transients matter more than what the program wants
-    c.RemakeStackList(window.screen_ptr);
+    stacking.RemakeStackList(window.screen_ptr);
 }
 
 /// The states of a window that end when its width changes, or its height.

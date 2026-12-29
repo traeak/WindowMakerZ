@@ -1,6 +1,7 @@
 //! What changes for the windows when one gets the focus. See focus.zig, which gives it.
 
 const common = @import("common.zig");
+const keyboard = @import("x11/keyboard.zig");
 const notifications = @import("notifications.zig");
 const c = common.c;
 const windows = @import("window.zig");
@@ -44,7 +45,7 @@ export fn wWindowFocusNext(maybe: ?*Window, same_workspace: c.Bool) void {
 /// It has the focus now, and `before` has lost it. The owner of a dialog keeps half of it.
 export fn wWindowFocus(window: *Window, before: ?*Window) void {
     if (@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) {
-        if (c.wPreferences.modelock != 0) c.wUseLanguage(window.frame.*.languagemode);
+        if (c.wPreferences.modelock != 0) keyboard.wUseLanguage(window.frame.*.languagemode);
     }
     window.flags.semi_focused = false;
     show(window, c.WS_FOCUSED);

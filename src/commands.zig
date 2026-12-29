@@ -2,6 +2,8 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const dialogs = @import("dialogs.zig");
+const main = @import("main.zig");
 const shutdown = @import("shutdown.zig");
 const tr = common.tr;
 const c = common.c;
@@ -125,9 +127,9 @@ const Texts = struct {
         const message = translated(texts.message orelse "Enter command arguments:");
         var answer: [*c]u8 = null;
         const accepted = if (has_history)
-            c.wAdvancedInputDialog(screen, title, message, if (texts.name) |name| name.ptr else null, &answer)
+            dialogs.wAdvancedInputDialog(screen, title, message, if (texts.name) |name| name.ptr else null, &answer)
         else
-            c.wInputDialog(screen, title, message, &answer);
+            dialogs.wInputDialog(screen, title, message, &answer);
         return if (accepted != 0) answer else null;
     }
 
@@ -147,7 +149,7 @@ export fn ExecuteInputCommand(screen: *c.WScreen, line: [*:0]const u8) void {
     defer common.free(command);
     _ = c.wGrabPointer(screen.root_win, c.True, 0, c.WCUR_WAIT);
     c.wWaitForServer();
-    c.ExecuteShellCommand(screen, command);
+    main.ExecuteShellCommand(screen, command);
     c.wUngrabPointer();
     c.wWaitForServer();
 }
@@ -164,7 +166,7 @@ export fn ExecuteExitCommand(screen: *c.WScreen, mode: c_long) void {
 
     if (mode != c.M_QUICK) {
         const save_session = c.wPreferences.save_session_on_exit;
-        const answer = c.wExitDialog(
+        const answer = dialogs.wExitDialog(
             screen,
             tr("Exit"),
             tr("Are you sure you want to quit Window Maker?"),
@@ -173,8 +175,8 @@ export fn ExecuteExitCommand(screen: *c.WScreen, mode: c_long) void {
             null,
         );
         // Then this does not change, either
-        if (answer == c.WAPRAlternate) c.wPreferences.save_session_on_exit = save_session;
-        if (answer != c.WAPRDefault) return;
+        if (answer == dialogs.Answer.alternate) c.wPreferences.save_session_on_exit = save_session;
+        if (answer != dialogs.Answer.default) return;
     }
     shutdown.Shutdown(.exit);
 }

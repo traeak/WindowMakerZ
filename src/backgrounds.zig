@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const main = @import("main.zig");
 const cast = common.cast;
 const tr = common.tr;
 const c = common.c;
@@ -35,7 +36,7 @@ export fn start_bg_helper(screen: *c.WScreen) c.Bool {
 }
 
 fn become(screen: *c.WScreen, input: c_int) noreturn {
-    c.SetupEnvironment(screen);
+    main.SetupEnvironment(screen);
     _ = std.c.close(std.c.STDIN_FILENO);
     if (std.c.dup2(input, std.c.STDIN_FILENO) < 0) {
         failed("dup2()");

@@ -18,6 +18,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const keyboard = @import("x11/keyboard.zig");
 const files = @import("base").files;
 const plist = @import("plist.zig");
 const proplist = @import("base").proplist;
@@ -38,14 +39,14 @@ const Key = struct {
         var name: [*:0]u8 = common.cut(&buffer, std.mem.span(text));
         while (std.mem.findScalar(u8, std.mem.span(name), '+')) |plus| {
             name[plus] = 0;
-            const modifier = c.wModifierNamed(name);
+            const modifier = keyboard.wModifierNamed(name);
             if (modifier < 0) break;
             modifiers |= @intCast(modifier);
             name += plus + 1;
         }
-        const symbol = c.wKeysymNamed(name);
+        const symbol = keyboard.wKeysymNamed(name);
         if (symbol == c.NoSymbol) return null;
-        const code = c.wKeycodeOf(symbol);
+        const code = keyboard.wKeycodeOf(symbol);
         return if (code == 0) null else .{ .code = code, .modifiers = modifiers };
     }
 };

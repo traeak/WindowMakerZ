@@ -12,11 +12,18 @@ const paint = @import("paint.zig");
 const render = @import("render");
 const ui = @import("ui");
 
+/// What the dialogs with buttons return.
+pub const Answer = struct {
+    pub const default = 0;
+    pub const alternate = 1;
+    pub const other = -1;
+};
+
 /// A question with up to three buttons.
 const Alert = struct {
     dialog: DialogWindow,
     buttons: [3]?*ui.Widget = @splat(null),
-    result: c_int = c.WAPRDefault,
+    result: c_int = Answer.default,
     done: bool = false,
 
     fn init(alert: *Alert, screen: *c.WScreen, title: [*c]const u8, message: [*c]const u8, names: [3][*c]const u8) error{OutOfMemory}!void {
@@ -77,7 +84,7 @@ const Alert = struct {
     }
 
     fn choose(alert: *Alert, widget: *ui.Widget) void {
-        const results = [3]c_int{ c.WAPRDefault, c.WAPRAlternate, c.WAPROther };
+        const results = [3]c_int{ Answer.default, Answer.alternate, Answer.other };
         for (alert.buttons, results) |button, result| if (button == widget) {
             alert.result = result;
         };
@@ -93,13 +100,13 @@ const Alert = struct {
     }
 };
 
-export fn wMessageDialog(screen: *c.WScreen, title: [*c]const u8, message: [*c]const u8, default: [*c]const u8, alternate: [*c]const u8, other: [*c]const u8) c_int {
+pub fn wMessageDialog(screen: *c.WScreen, title: [*c]const u8, message: [*c]const u8, default: [*c]const u8, alternate: [*c]const u8, other: [*c]const u8) c_int {
     var alert: Alert = undefined;
     alert.init(screen, title, message, .{ default, alternate, other }) catch common.oom();
     return alert.run();
 }
 
-export fn wExitDialog(screen: *c.WScreen, title: [*c]const u8, message: [*c]const u8, default: [*c]const u8, alternate: [*c]const u8, other: [*c]const u8) c_int {
+pub fn wExitDialog(screen: *c.WScreen, title: [*c]const u8, message: [*c]const u8, default: [*c]const u8, alternate: [*c]const u8, other: [*c]const u8) c_int {
     var alert: Alert = undefined;
     alert.init(screen, title, message, .{ default, alternate, other }) catch common.oom();
     const scale: Scale = .current();
@@ -212,14 +219,14 @@ const Input = struct {
     }
 };
 
-export fn wInputDialog(screen: *c.WScreen, title: [*c]const u8, message: [*c]const u8, text: *[*c]u8) c_int {
+pub fn wInputDialog(screen: *c.WScreen, title: [*c]const u8, message: [*c]const u8, text: *[*c]u8) c_int {
     var input: Input = undefined;
     input.init(screen, title, message, text.*) catch common.oom();
     return input.run(text) catch common.oom();
 }
 
 /// Like the other one, but for commands. Each name has a history of its own.
-export fn wAdvancedInputDialog(screen: *c.WScreen, title: [*c]const u8, message: [*c]const u8, name: [*c]const u8, text: *[*c]u8) c_int {
+pub fn wAdvancedInputDialog(screen: *c.WScreen, title: [*c]const u8, message: [*c]const u8, name: [*c]const u8, text: *[*c]u8) c_int {
     var input: Input = undefined;
     input.init(screen, title, message, text.*) catch common.oom();
     input.history = commandline.History.load(paint.textOf(name)) catch common.oom();

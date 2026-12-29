@@ -8,15 +8,17 @@ const tr = common.tr;
 /// Everybody in x11/ uses it as c.dpy. Null while there is no connection.
 export var dpy: ?*c.Display = null;
 
-export fn wDisplayName(name: ?[*:0]const u8) [*:0]const u8 {
+/// Without a name it is the one of the environment.
+pub fn wDisplayName(name: ?[*:0]const u8) [*:0]const u8 {
     return c.XDisplayName(name);
 }
 
-export fn wOpenDisplayName() [*:0]const u8 {
+/// Of the connection that is open.
+pub fn wOpenDisplayName() [*:0]const u8 {
     return c.XDisplayString(dpy);
 }
 
-export fn wOpenDisplay(name: ?[*:0]const u8) c.Bool {
+pub fn wOpenDisplay(name: ?[*:0]const u8) c.Bool {
     dpy = c.XOpenDisplay(name) orelse return c.False;
     // The programs that we start should not have it
     if (std.c.fcntl(c.XConnectionNumber(dpy), std.posix.F.SETFD, @as(c_int, std.posix.FD_CLOEXEC)) < 0) {
@@ -26,21 +28,22 @@ export fn wOpenDisplay(name: ?[*:0]const u8) c.Bool {
     return c.True;
 }
 
-export fn wCloseDisplay() void {
+/// Also if it is not open.
+pub fn wCloseDisplay() void {
     const display = dpy orelse return;
     _ = c.XCloseDisplay(display);
     dpy = null;
 }
 
 /// Has to come before the connection, but after setlocale().
-export fn wUseLocaleForInput() void {
+pub fn wUseLocaleForInput() void {
     if (c.XSupportsLocale() == 0) common.warning(@src(), tr("X server does not support locale"), .{});
     if (c.XSetLocaleModifiers("") == null) common.warning(@src(), tr("cannot set locale modifiers"), .{});
 }
 
 // Extensions
 
-export fn wFindExtensions() void {
+pub fn wFindExtensions() void {
     const known = &c.w_global.xext;
     var first_error: c_int = undefined;
     if (@hasDecl(c, "USE_XSHAPE")) known.shape.supported = c.XShapeQueryExtension(dpy, &known.shape.event_base, &first_error);
@@ -64,20 +67,20 @@ fn findRandR(event_base: *c_int) bool {
 
 // Screens
 
-export fn wScreenCount() c_int {
+pub fn wScreenCount() c_int {
     return c.XScreenCount(dpy);
 }
 
-pub export fn wDefaultScreen() c_int {
+pub fn wDefaultScreen() c_int {
     return c.XDefaultScreen(dpy);
 }
 
-export fn wGetScreenSize(number: c_int, width: *c_int, height: *c_int, depth: ?*c_int) void {
+pub fn wGetScreenSize(number: c_int, width: *c_int, height: *c_int, depth: ?*c_int) void {
     width.* = c.XDisplayWidth(dpy, number);
     height.* = c.XDisplayHeight(dpy, number);
     if (depth) |p| p.* = c.XDefaultDepth(dpy, number);
 }
 
-export fn wGetRootWindow(number: c_int) c.Window {
+pub fn wGetRootWindow(number: c_int) c.Window {
     return c.XRootWindow(dpy, number);
 }

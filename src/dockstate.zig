@@ -8,6 +8,7 @@ const dock_file = @import("dock.zig");
 const drawers = @import("drawers.zig");
 const mouse = @import("dockmouse.zig");
 const slots = @import("dockslots.zig");
+const stacking = @import("stacking.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -197,7 +198,7 @@ fn show(dock: *Dock, icon: *AppIcon) void {
     dock_file.useLevel(dock, icon);
     c.wCoreConfigure(coreOf(icon), icon.x_pos, icon.y_pos, 0, 0);
     if (!dock.collapsed) c.wCoreMap(coreOf(icon));
-    c.wRaiseFrame(coreOf(icon));
+    stacking.wRaiseFrame(coreOf(icon));
     dock.icon_count += 1;
 }
 
@@ -310,7 +311,7 @@ fn restoreDrawer(screen: *Screen, state: *const PropList) void {
     // It follows the dock, no matter what
     drawer.lowered = dock.lowered;
     dock_file.useLevel(drawer, main);
-    c.wRaiseFrame(coreOf(main));
+    stacking.wRaiseFrame(coreOf(main));
 
     const its_dock = state.get("Dock") orelse return;
     drawer.auto_collapse = drawerFlag(its_dock, "AutoCollapse");

@@ -3,16 +3,12 @@
 pub const main = @import("main.zig").main;
 
 comptime {
-    _ = @import("aboutpanels.zig");
     _ = @import("appicon.zig");
     _ = @import("application.zig");
     _ = @import("backgrounds.zig");
     _ = @import("client.zig");
     _ = @import("clicks.zig");
     _ = @import("commands.zig");
-    _ = @import("crashdialog.zig");
-    _ = @import("dialogs.zig");
-    _ = @import("dialogwindow.zig");
     _ = @import("dock.zig");
     _ = @import("docklaunch.zig");
     _ = @import("dockslots.zig");
@@ -27,7 +23,6 @@ comptime {
     _ = @import("framepaint.zig");
     _ = @import("framewin.zig");
     _ = @import("icon.zig");
-    _ = @import("iconchooser.zig");
     _ = @import("imagefile.zig");
     _ = @import("iconpaint.zig");
     _ = @import("keys.zig");
@@ -44,7 +39,6 @@ comptime {
     _ = @import("screenshot.zig");
     _ = @import("shortcuts.zig");
     _ = @import("slide.zig");
-    _ = @import("stacking.zig");
     _ = @import("startup.zig");
     _ = @import("superfluous.zig");
     _ = @import("texture.zig");
@@ -67,7 +61,6 @@ comptime {
     _ = @import("x11/errors.zig");
     _ = @import("x11/events.zig");
     _ = @import("x11/input.zig");
-    _ = @import("x11/keyboard.zig");
     _ = @import("x11/manager.zig");
     _ = @import("x11/monitors.zig");
     _ = @import("x11/objects.zig");

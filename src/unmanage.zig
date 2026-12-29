@@ -9,6 +9,8 @@ const hasAttribute = common.hasAttribute;
 const leaders = @import("leaders.zig");
 const appmenu = @import("appmenu.zig");
 const inspector = @import("inspector.zig");
+const objects = @import("x11/objects.zig");
+const stacking = @import("stacking.zig");
 const winmenu = @import("winmenu.zig");
 
 const Window = c.WWindow;
@@ -120,10 +122,10 @@ pub export fn wWindowDestroy(window: *Window) void {
     common.free(window.wm_class);
     common.free(window.wm_gnustep_attr);
     common.free(window.cmap_windows);
-    c.wObjectRemove(window.client_win);
+    objects.wObjectRemove(window.client_win);
     if (window.frame != null) c.wFrameWindowDestroy(window.frame);
     if (window.icon != null) {
-        c.RemoveFromStackList(window.icon.*.core);
+        stacking.RemoveFromStackList(window.icon.*.core);
         c.wIconDestroy(window.icon);
         if (c.wPreferences.auto_arrange_icons != 0) c.wArrangeIcons(screen, c.True);
     }

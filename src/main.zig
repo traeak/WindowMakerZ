@@ -5,6 +5,9 @@ const std = @import("std");
 const base = @import("base");
 const Arguments = base.words.Arguments;
 const common = @import("common.zig");
+const dialogs = @import("dialogs.zig");
+const display_zig = @import("x11/display.zig");
+const keyboard = @import("x11/keyboard.zig");
 const monitor = @import("monitor.zig");
 const shutdown = @import("shutdown.zig");
 const paths = base.paths;
@@ -46,7 +49,7 @@ pub export fn main(count: c_int, arguments: [*c][*c]u8) c_int {
     if (@hasDecl(c, "I18N")) openTranslations();
 
     const is_monitor = lookForMonitor(argv);
-    display_name = c.wDisplayName(display_name);
+    display_name = display_zig.wDisplayName(display_name);
     _ = c.setenv("DISPLAY", display_name, 1);
     if (is_monitor) return monitor.watch(argv);
     manageWindows(argv);
@@ -247,7 +250,7 @@ fn printHelp() void {
 var visuals: std.ArrayList(c_int) = .empty;
 
 /// Returns -1 if the user has not chosen one.
-export fn getWVisualID(screen: c_int) c_int {
+pub fn getWVisualID(screen: c_int) c_int {
     return if (screen >= 0 and screen < visuals.items.len) visuals.items[@intCast(screen)] else -1;
 }
 
@@ -287,16 +290,16 @@ fn manageWindows(argv: []const [*:0]const u8) noreturn {
     if (!c.wPreferences.flags.noupdates) createConfiguration();
     chooseLocale();
 
-    if (c.wOpenDisplay(display_name) == 0) {
-        common.fatal(@src(), tr("could not open display \"%s\""), .{c.wDisplayName(display_name)});
+    if (display_zig.wOpenDisplay(display_name) == 0) {
+        common.fatal(@src(), tr("could not open display \"%s\""), .{display_zig.wDisplayName(display_name)});
         c.exit(1);
     }
     // Only one screen if the name says which one
     several_screens = !hasScreen(display_name.?);
-    display_name = c.wDisplayName(display_name);
+    display_name = display_zig.wDisplayName(display_name);
     _ = c.setenv("DISPLAY", display_name, 1);
 
-    c.wReadModifiers();
+    keyboard.wReadModifiers();
     startup.manageScreens(!several_screens);
     if (c.w_global.screen_count == 1) several_screens = false;
 
@@ -333,7 +336,7 @@ fn chooseLocale() void {
         }
     }
     _ = std.c.setlocale(.ALL, "");
-    if (@hasDecl(c, "I18N")) c.wUseLocaleForInput();
+    if (@hasDecl(c, "I18N")) display_zig.wUseLocaleForInput();
 
     // For the files of the menu
     if (c.w_global.locale == null) return;
@@ -356,14 +359,14 @@ fn hasScreen(display: [*:0]const u8) bool {
 
 // The end
 
-export fn Exit(status: c_int) noreturn {
-    c.wCloseDisplay();
+pub fn Exit(status: c_int) noreturn {
+    display_zig.wCloseDisplay();
     c.RShutdown();
     c.exit(status);
 }
 
 /// Gives the windows back before the end.
-export fn wAbort(dump_core: c.Bool) noreturn {
+pub fn wAbort(dump_core: c.Bool) callconv(.c) noreturn {
     var number: c_int = 0;
     while (number < c.w_global.screen_count) : (number += 1) {
         if (c.wScreenWithNumber(number)) |screen| shutdown.RestoreDesktop(screen);
@@ -377,10 +380,10 @@ extern "c" fn execvp(file: [*:0]const u8, arguments: [*:null]const ?[*:0]const u
 
 /// Becomes another window manager, or starts Window Maker again if there is no command.
 /// Returns if that fails.
-export fn Restart(manager: ?[*:0]u8, exit_on_failure: c.Bool) void {
+pub fn Restart(manager: ?[*:0]u8, exit_on_failure: c.Bool) void {
     const words = Arguments.of(if (manager) |command| span(command) else "");
     defer words.free();
-    c.wCloseDisplay();
+    display_zig.wCloseDisplay();
     if (words.list.len > 0) {
         const program = words.list[0].?;
         _ = execvp(program, words.list);
@@ -399,9 +402,9 @@ export fn Restart(manager: ?[*:0]u8, exit_on_failure: c.Bool) void {
 var warned_about_display = false;
 
 /// For a process that will become another program: its windows should be on this screen.
-export fn SetupEnvironment(screen: *c.WScreen) void {
+pub fn SetupEnvironment(screen: *c.WScreen) void {
     if (!several_screens) return;
-    const name = span(c.wDisplayName(display_name));
+    const name = span(display_zig.wDisplayName(display_name));
     var display: []const u8 = name;
     // An IPv6 address has colons and may have points
     if (std.mem.findScalarLast(u8, name, ':')) |colon| {
@@ -437,14 +440,14 @@ const Started = struct {
         if (status != cannot_execute) return;
         const text = std.fmt.allocPrintSentinel(gpa, "{s}{s}", .{ tr("Could not execute command: "), started.command }, 0) catch common.oom();
         defer gpa.free(text);
-        _ = c.wMessageDialog(started.screen, tr("Error"), text, tr("OK"), null, null);
+        _ = dialogs.wMessageDialog(started.screen, tr("Error"), text, tr("OK"), null, null);
     }
 };
 
 /// The shell has the same one.
 const cannot_execute = 127;
 
-export fn ExecuteShellCommand(screen: *c.WScreen, command: [*:0]const u8) void {
+pub fn ExecuteShellCommand(screen: *c.WScreen, command: [*:0]const u8) void {
     const arguments = [_:null]?[*:0]const u8{ "/bin/sh", "-c", command };
     const pid = fork() orelse return;
     if (pid == 0) {
@@ -472,7 +475,7 @@ fn become(screen: *c.WScreen, arguments: [:null]const ?[*:0]const u8) void {
 }
 
 /// Starts the program of the window once more. Returns False if that was not possible.
-export fn RelaunchWindow(window_or_null: ?*c.WWindow) c.Bool {
+pub fn RelaunchWindow(window_or_null: ?*c.WWindow) c.Bool {
     const window = window_or_null orelse return noWindow();
     if (window.client_win == c.None) return noWindow();
 

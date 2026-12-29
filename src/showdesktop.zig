@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const Levels = @import("levels.zig").Levels;
 const ewmh = @import("ewmh.zig");
+const stacking = @import("stacking.zig");
 const c = common.c;
 const gpa = common.gpa;
 const Window = c.WWindow;
@@ -88,7 +89,7 @@ pub fn bringBack(screen: *c.WScreen) void {
     while (left > 0) {
         left -= 1;
         const window = sorted.items[left];
-        if (isThere(screen, window) and !window.flags.miniaturized) c.wRaiseFrame(window.frame.*.core);
+        if (isThere(screen, window) and !window.flags.miniaturized) stacking.wRaiseFrame(window.frame.*.core);
     }
 
     if (workspace != screen.current_workspace) c.wWorkspaceChange(screen, workspace);

@@ -18,6 +18,7 @@ const session = @import("session.zig");
 const colors = @import("x11/colors.zig");
 const cursors = @import("x11/cursors.zig");
 const balloon = @import("balloon.zig");
+const display = @import("x11/display.zig");
 const geometryview = @import("geometryview.zig");
 const outline = @import("x11/outline.zig");
 const present = @import("x11/present.zig");
@@ -38,8 +39,8 @@ pub fn init(number: c_int) ?*c.WScreen {
     levels.* = .{};
     screen.levels = @ptrCast(levels);
     screen.screen = number;
-    screen.root_win = c.wGetRootWindow(number);
-    c.wGetScreenSize(number, &screen.scr_width, &screen.scr_height, &screen.depth);
+    screen.root_win = display.wGetRootWindow(number);
+    display.wGetScreenSize(number, &screen.scr_width, &screen.scr_height, &screen.depth);
     initMonitors(screen);
     leaders.init(screen);
 

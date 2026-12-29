@@ -4,12 +4,15 @@
 const std = @import("std");
 const Arguments = @import("base").words.Arguments;
 const common = @import("common.zig");
+const dialogs = @import("dialogs.zig");
 const timers = @import("timers.zig");
 const dock_file = @import("dock.zig");
 const drawers = @import("drawers.zig");
+const main = @import("main.zig");
 const menus = @import("dockmenu.zig");
 const mouse = @import("dockmouse.zig");
 const placement = @import("placement.zig");
+const stacking = @import("stacking.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -124,7 +127,7 @@ fn start(screen: *Screen, line: [*:0]const u8) c.pid_t {
 
     const pid = std.c.fork();
     if (pid != 0) return pid;
-    c.SetupEnvironment(screen);
+    main.SetupEnvironment(screen);
     if (@hasDecl(c, "HAVE_SETSID")) _ = std.c.setsid();
     _ = execvp(arguments[0].?, arguments);
     std.c.exit(failure);
@@ -144,7 +147,7 @@ fn ended(pid: c.pid_t, status: c_uint, data: ?*anyopaque) callconv(.c) void {
     const command = if (has_drops and icon.drop_launch) icon.dnd_command else if (icon.paste_launch) icon.paste_command else icon.command;
     var text: [c.PATH_MAX]u8 = undefined;
     _ = c.snprintf(&text, text.len, tr("Could not execute command \"%s\""), command);
-    _ = c.wMessageDialog(screen, tr("Error"), &text, tr("OK"), null, null);
+    _ = dialogs.wMessageDialog(screen, tr("Error"), &text, tr("OK"), null, null);
 }
 
 /// The icon may be in another dock now, and the one where it was may be gone.
@@ -290,7 +293,7 @@ fn slideIn(dock: *const Dock, icon: *const AppIcon, program: Program) void {
     var y: c_int = 0;
     placement.PlaceIcon(screen, &x, &y, c.wGetHeadForWindow(copy.icon.*.owner));
     c.wAppIconMove(copy, x, y);
-    if (dock.lowered) c.wLowerFrame(coreOf(copy));
+    if (dock.lowered) stacking.wLowerFrame(coreOf(copy));
     c.wCoreMap(coreOf(copy));
     copy.launching = true;
     c.wIconPaint(copy.icon);

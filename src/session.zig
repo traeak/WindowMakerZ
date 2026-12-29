@@ -4,6 +4,7 @@
 const std = @import("std");
 const Arguments = @import("base").words.Arguments;
 const common = @import("common.zig");
+const main = @import("main.zig");
 const names = @import("names.zig");
 const windowlist = @import("windowlist.zig");
 const c = common.c;
@@ -160,7 +161,7 @@ fn start(screen: *c.WScreen, command: [*:0]const u8) c.pid_t {
 
     const pid = std.c.fork();
     if (pid == 0) {
-        c.SetupEnvironment(screen);
+        main.SetupEnvironment(screen);
         _ = execvp(arguments[0].?, arguments);
         c.exit(111);
     }

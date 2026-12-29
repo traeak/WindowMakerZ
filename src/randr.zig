@@ -2,6 +2,7 @@
 //! go. Finding out where the monitors are is in x11/monitors.zig.
 
 const common = @import("common.zig");
+const display = @import("x11/display.zig");
 const monitors = @import("x11/monitors.zig");
 const timers = @import("timers.zig");
 const reserved = @import("reserved.zig");
@@ -70,7 +71,7 @@ fn readMonitors(screen: *c.WScreen) void {
     known.screens = (gpa.dupe(c.WMRect, places[0..count]) catch common.oom()).ptr;
     known.count = @intCast(count);
     known.primary_head = primary;
-    c.wGetScreenSize(screen.screen, &screen.scr_width, &screen.scr_height, null);
+    display.wGetScreenSize(screen.screen, &screen.scr_width, &screen.scr_height, null);
 
     common.free(screen.usableArea);
     common.free(screen.totalUsableArea);

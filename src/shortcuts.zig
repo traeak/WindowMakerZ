@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const keyboard = @import("x11/keyboard.zig");
 const c = common.c;
 const gpa = common.gpa;
 const span = std.mem.span;
@@ -9,7 +10,7 @@ const span = std.mem.span;
 /// The same as in the configuration, such as "Mod1+Shift+Tab". It is null if the key
 /// has no name.
 pub fn canonical(modifiers: c_uint, symbol: c.KeySym, buffer: []u8) ?[:0]const u8 {
-    const key = c.wKeysymName(symbol) orelse return null;
+    const key = keyboard.wKeysymName(symbol) orelse return null;
     buffer[0] = 0;
     for ([_]struct { c_uint, [*:0]const u8 }{
         .{ c.ShiftMask, "Shift+" },
@@ -44,9 +45,9 @@ pub fn show(shortcut: [*:0]const u8) ?[*:0]u8 {
     while (std.mem.findScalar(u8, rest, '+')) |end| {
         rest[end] = 0;
         const name = rest[0..end :0];
-        const modifier = c.wModifierNamed(name);
+        const modifier = keyboard.wModifierNamed(name);
         if (modifier < 0) return common.copyText("bug");
-        const label: ?[*:0]const u8 = c.wModifierLabel(modifier);
+        const label: ?[*:0]const u8 = keyboard.wModifierLabel(modifier);
         text.appendSlice(gpa, span(label orelse name.ptr)) catch common.oom();
         rest = rest[end + 1 ..];
     }
@@ -72,7 +73,7 @@ pub fn showKey(key: c.WShortKey) ?[*:0]u8 {
 
 fn showOne(modifiers: c_uint, key: c.KeyCode) ?[*:0]u8 {
     var buffer: [c.MAX_SHORTCUT_LENGTH]u8 = undefined;
-    return show(canonical(modifiers, c.wKeysymOf(key), &buffer) orelse return null);
+    return show(canonical(modifiers, keyboard.wKeysymOf(key), &buffer) orelse return null);
 }
 
 export fn wShortKeyFree(maybe: ?*c.WShortKey) void {

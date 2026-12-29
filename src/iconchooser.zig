@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const dialogs = @import("dialogs.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -191,7 +192,7 @@ pub const IconChooser = struct {
         const own = try gpa.dupeSentinel(u8, path, 0);
         defer gpa.free(own);
         _ = c.snprintf(&buffer, buffer.len, tr("Could not open directory \"%s\":\n%s"), own.ptr, reason);
-        _ = c.wMessageDialog(chooser.dialog.screen.?, tr("Error"), &buffer, tr("OK"), null, null);
+        _ = dialogs.wMessageDialog(chooser.dialog.screen.?, tr("Error"), &buffer, tr("OK"), null, null);
     }
 
     fn reasonOf(e: anyerror) [*:0]const u8 {
@@ -291,7 +292,7 @@ const Waiter = struct {
     }
 };
 
-export fn wIconChooserDialog(screen: *c.WScreen, file: *[*c]u8, instance: [*c]const u8, class: [*c]const u8) c.Bool {
+pub fn wIconChooserDialog(screen: *c.WScreen, file: *[*c]u8, instance: [*c]const u8, class: [*c]const u8) c.Bool {
     var waiter: Waiter = .{};
     _ = IconChooser.open(
         screen,

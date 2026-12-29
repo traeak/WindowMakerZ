@@ -5,6 +5,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const Levels = @import("levels.zig").Levels;
 const notifications = @import("notifications.zig");
+const objects = @import("x11/objects.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -44,7 +45,7 @@ fn tellMoved(core: *const Core) void {
 }
 
 /// Asks the server for the order, and corrects it where the levels are mixed up.
-export fn RemakeStackList(screen: *c.WScreen) void {
+pub fn RemakeStackList(screen: *c.WScreen) void {
     var count: c_uint = undefined;
     const windows: [*]c.Window = c.wChildrenOf(screen.root_win, &count) orelse {
         common.warning(@src(), common.tr("could not get window list!!"), .{});
@@ -54,7 +55,7 @@ export fn RemakeStackList(screen: *c.WScreen) void {
     Levels.of(screen).entries.clearRetainingCapacity();
     screen.window_count = 0;
     for (windows[0..count]) |window| {
-        const core: *Core = c.wStackedOf(window) orelse continue;
+        const core: *Core = objects.wStackedOf(window) orelse continue;
         putOnTop(core);
         screen.window_count += 1;
     }
@@ -62,7 +63,7 @@ export fn RemakeStackList(screen: *c.WScreen) void {
 }
 
 /// Gives the server the order of all windows.
-export fn CommitStacking(screen: *c.WScreen) void {
+pub fn CommitStacking(screen: *c.WScreen) void {
     var cores: std.ArrayList(*Core) = .empty;
     defer cores.deinit(gpa);
     var all = Levels.of(screen).fromTop();
@@ -72,7 +73,7 @@ export fn CommitStacking(screen: *c.WScreen) void {
 }
 
 /// Gives the server the place of one window.
-export fn CommitStackingForWindow(core: *Core) void {
+pub fn CommitStackingForWindow(core: *Core) void {
     if (stack.above(core)) |above| {
         c.wCorePlaceUnder(core, above);
     } else if (Levels.of(core.screen_ptr).topAbove(levelOf(core))) |top| {
@@ -83,7 +84,7 @@ export fn CommitStackingForWindow(core: *Core) void {
 }
 
 /// To the top of its level, and its transients with it.
-export fn wRaiseFrame(core: *Core) void {
+pub fn wRaiseFrame(core: *Core) void {
     if (stack.above(core) == null) return;
     takeOut(core);
     putOnTop(core);
@@ -94,7 +95,7 @@ export fn wRaiseFrame(core: *Core) void {
 }
 
 /// To the bottom of its level, or directly above its owner.
-export fn wLowerFrame(core: *Core) void {
+pub fn wLowerFrame(core: *Core) void {
     const under = stack.under(core) orelse return;
     const owner = stack.owner(core);
     if (under == owner) return;
@@ -106,7 +107,7 @@ export fn wLowerFrame(core: *Core) void {
 }
 
 /// Raises the window if another one covers it, and lowers it if not.
-export fn wRaiseLowerFrame(core: *Core) void {
+pub fn wRaiseLowerFrame(core: *Core) void {
     const window: *c.WWindow = @ptrCast(@alignCast(core.descriptor.parent));
     var next = stack.above(core);
     while (next) |other| : (next = stack.above(other)) {
@@ -118,10 +119,10 @@ export fn wRaiseLowerFrame(core: *Core) void {
 }
 
 /// To the top of its level, but under its transients.
-export fn AddToStackList(core: *Core) void {
+pub fn AddToStackList(core: *Core) void {
     const screen: *c.WScreen = core.screen_ptr;
     screen.window_count += 1;
-    c.wStackedAdd(core);
+    objects.wStackedAdd(core);
     if (stack.lowestTransient(topOf(screen, levelOf(core)), core)) |transient| {
         stack.insertUnder(core, transient);
     } else {
@@ -131,7 +132,7 @@ export fn AddToStackList(core: *Core) void {
 }
 
 /// Directly under the other one, and to the same level.
-export fn MoveInStackListUnder(other: ?*Core, core: *Core) void {
+pub fn MoveInStackListUnder(other: ?*Core, core: *Core) void {
     const above = other orelse return;
     if (stack.above(core) == above) return;
     ChangeStackingLevel(core, levelOf(above));
@@ -142,7 +143,7 @@ export fn MoveInStackListUnder(other: ?*Core, core: *Core) void {
 }
 
 /// For a window that is about to go away. Its transients do not have an owner anymore.
-export fn RemoveFromStackList(core: *Core) void {
+pub fn RemoveFromStackList(core: *Core) void {
     if (!remove(core)) return;
     tellOrderChanged(core.screen_ptr);
     for (Levels.of(core.screen_ptr).entries.items) |level| stack.disown(level.top, core);
@@ -150,7 +151,7 @@ export fn RemoveFromStackList(core: *Core) void {
 
 /// Does not tell anybody, because it may come back. Returns whether it was there.
 fn remove(core: *Core) bool {
-    if (c.wStackedRemove(core) == 0) {
+    if (objects.wStackedRemove(core) == 0) {
         common.warning(@src(), "the window is not in the stacking list", .{});
         return false;
     }
@@ -161,7 +162,7 @@ fn remove(core: *Core) bool {
 }
 
 /// To the bottom of a higher level, or to the top of a lower one.
-export fn ChangeStackingLevel(core: *Core, level: c_int) void {
+pub fn ChangeStackingLevel(core: *Core, level: c_int) void {
     const old_level = levelOf(core);
     if (old_level == level) return;
     _ = remove(core);

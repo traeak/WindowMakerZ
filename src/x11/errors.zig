@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const main = @import("../main.zig");
 const c = common.c;
 const tr = common.tr;
 
@@ -12,7 +13,7 @@ export fn wHandleLostServer() void {
 
 fn serverIsGone(_: ?*c.Display) callconv(.c) c_int {
     c.dpy = null;
-    c.Exit(0);
+    main.Exit(0);
     return 0;
 }
 

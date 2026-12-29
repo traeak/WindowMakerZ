@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const keyboard = @import("x11/keyboard.zig");
 const outline = @import("x11/outline.zig");
 const present = @import("x11/present.zig");
 const paths = @import("base").paths;
@@ -142,7 +143,7 @@ fn mark(screen: *const c.WScreen) ?Area {
                 shown = .between(from.x, from.y, event.x_root, event.y_root);
                 shown.?.toggle(screen);
             },
-            c.KeyPress => if (c.wKeysymOf(@intCast(event.keycode)) == c.XK_Escape) return null,
+            c.KeyPress => if (keyboard.wKeysymOf(@intCast(event.keycode)) == c.XK_Escape) return null,
             else => c.wHandleEvent(&event),
         }
     }

@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const dialogs = @import("dialogs.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -242,8 +243,8 @@ const DockSettings = struct {
         } else {
             var buffer: [1024]u8 = undefined;
             _ = c.snprintf(&buffer, buffer.len, tr("Could not open specified icon file: %s"), @as([*:0]const u8, file orelse ""));
-            const answer = c.wMessageDialog(settings.dialog.screen.?, tr("Error"), &buffer, tr("OK"), tr("Ignore"), null);
-            if (answer == c.WAPRDefault or settings.closed) return false;
+            const answer = dialogs.wMessageDialog(settings.dialog.screen.?, tr("Error"), &buffer, tr("OK"), tr("Ignore"), null);
+            if (answer == dialogs.Answer.default or settings.closed) return false;
         }
 
         replace(&icon.command, try commandOf(settings.command));

@@ -8,6 +8,7 @@ const ewmh = @import("ewmh.zig");
 const managed = @import("screen.zig");
 const colormap = @import("x11/colormap.zig");
 const inspector = @import("inspector.zig");
+const main = @import("main.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -26,7 +27,7 @@ pub fn Shutdown(mode: Mode) void {
     }
     if (mode == .restart) return;
     c.wRunExitScript();
-    c.Exit(0);
+    main.Exit(0);
 }
 
 /// Gives the windows back to the root window, so that the next window manager finds them

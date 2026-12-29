@@ -16,6 +16,8 @@ const properties = @import("x11/properties.zig");
 const selection = @import("x11/selection.zig");
 const balloonpaint = @import("balloonpaint.zig");
 const cursors = @import("x11/cursors.zig");
+const keyboard = @import("x11/keyboard.zig");
+const stacking = @import("stacking.zig");
 const render = @import("render");
 const ui = @import("ui");
 
@@ -187,7 +189,7 @@ pub const DialogWindow = struct {
     /// Brings one that is visible to the front.
     pub fn raise(dialog: *DialogWindow) void {
         const managed = dialog.managed orelse return;
-        c.wRaiseFrame(managed.frame.*.core);
+        stacking.wRaiseFrame(managed.frame.*.core);
         c.wSetFocusTo(dialog.screen.?, managed);
     }
 
@@ -388,7 +390,7 @@ pub const DialogWindow = struct {
         var buffer: [64]u8 = undefined;
         const text = dialog.input.lookup(event, &symbol, &buffer);
         defer inputmethod.Context.free(text, &buffer);
-        const plain = c.wKeysymOfEvent(event);
+        const plain = keyboard.wKeysymOfEvent(event);
         const key: ui.Key = .{
             .symbol = switch (symbol) {
                 c.XK_Return, c.XK_KP_Enter => .enter,
@@ -484,7 +486,7 @@ pub const DialogWindow = struct {
 
 /// Whether the event was for a dialog and for nobody else. Keys come later, when
 /// it is clear that they are no shortcuts.
-export fn wDialogHandleEvent(event: *const c.WEvent) c.Bool {
+pub fn wDialogHandleEvent(event: *const c.WEvent) c.Bool {
     const dialog = for (windows.items) |dialog| {
         if (dialog.window == event.window or dialog.outer == event.window) break dialog;
     } else return c.False;
@@ -512,7 +514,7 @@ export fn wDialogHandleEvent(event: *const c.WEvent) c.Bool {
 }
 
 /// Whether the window is one of a dialog.
-export fn wDialogHandleKey(window: *const c.WWindow, event: *c.WEvent) c.Bool {
+pub fn wDialogHandleKey(window: *const c.WWindow, event: *c.WEvent) c.Bool {
     for (windows.items) |dialog| if (dialog.managed == window) {
         if (!dialog.waits()) dialog.handleKey(event);
         return c.True;

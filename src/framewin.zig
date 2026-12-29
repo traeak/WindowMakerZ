@@ -8,6 +8,8 @@ const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
 const framepaint = @import("framepaint.zig");
+const keyboard = @import("x11/keyboard.zig");
+const stacking_zig = @import("stacking.zig");
 const has_language = framepaint.has_language;
 const Shown = framepaint.Shown;
 
@@ -101,7 +103,7 @@ export fn wFrameWindowCreate(
     if (@hasField(Frame, "languagemode")) {
         frame.languagemode = c.XkbGroup1Index;
         frame.last_languagemode = c.XkbGroup2Index;
-        c.wLanguageLabel(frame.languagemode, &frame.language_label);
+        keyboard.wLanguageLabel(frame.languagemode, &frame.language_label);
     }
 
     const border = if (flags & c.WFF_BORDER != 0) screen.frame_border_width else 0;
@@ -111,7 +113,7 @@ export fn wFrameWindowCreate(
     const stacking = gpa.create(c.WStacking) catch common.oom();
     stacking.* = std.mem.zeroInit(c.WStacking, .{ .window_level = @as(c_short, @truncate(level)) });
     frame.core.*.stacking = stacking;
-    c.AddToStackList(frame.core);
+    stacking_zig.AddToStackList(frame.core);
 
     wFrameWindowUpdateBorders(frame, flags);
     return frame;
@@ -236,7 +238,7 @@ export fn wFrameWindowDestroy(frame: *Frame) void {
     inline for (Button.all) |button| destroy(button.window(frame));
     destroy(&frame.resizebar);
     destroy(&frame.titlebar);
-    c.RemoveFromStackList(frame.core);
+    stacking_zig.RemoveFromStackList(frame.core);
     c.wCoreDestroy(frame.core);
     if (frame.title != null) common.free(frame.title);
 

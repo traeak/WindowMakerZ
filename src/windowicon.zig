@@ -3,6 +3,7 @@
 const common = @import("common.zig");
 const ewmh = @import("ewmh.zig");
 const iconchoice = @import("iconchoice.zig");
+const stacking = @import("stacking.zig");
 const c = common.c;
 const cast = common.cast;
 const atom = ewmh.atom;
@@ -81,7 +82,7 @@ fn removeIcon(window: *c.WWindow) void {
     const icon: *c.WIcon = window.icon orelse return;
     if (!icon.mapped) return;
     c.wCoreUnmap(icon.core);
-    c.RemoveFromStackList(icon.core);
+    stacking.RemoveFromStackList(icon.core);
     c.wIconDestroy(icon);
     window.icon = null;
 }

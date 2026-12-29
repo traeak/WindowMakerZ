@@ -6,6 +6,7 @@ const common = @import("../common.zig");
 const c = common.c;
 const colors = @import("colors.zig");
 const cursors = @import("cursors.zig");
+const objects = @import("objects.zig");
 const gpa = common.gpa;
 const Core = c.WCoreWindow;
 
@@ -119,7 +120,7 @@ fn create(screen: *c.WScreen, window: c.Window, look: colors.Look, width: c_int,
     core.depth = look.depth;
     core.colormap = look.colormap;
     core.descriptor.self = core;
-    c.wObjectAdd(window, &core.descriptor);
+    objects.wObjectAdd(window, &core.descriptor);
     return core;
 }
 
@@ -129,7 +130,7 @@ fn lookOf(core: *const Core) colors.Look {
 
 export fn wCoreDestroy(core: *Core) void {
     if (core.stacking != null) common.free(core.stacking);
-    c.wObjectRemove(core.window);
+    objects.wObjectRemove(core.window);
     _ = c.XDestroyWindow(c.dpy, core.window);
     common.free(core);
 }

@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const keyboard = @import("x11/keyboard.zig");
 const rootmenu = @import("rootmenu.zig");
 const setting = @import("setting.zig");
 const tr = common.tr;
@@ -57,12 +58,12 @@ fn parse(context: Context, name: []const u8) ?struct { c_uint, c.KeyCode } {
         rest = rest[end + 1 ..];
     }
 
-    const symbol = c.wKeysymNamed(rest.ptr);
+    const symbol = keyboard.wKeysymNamed(rest.ptr);
     if (symbol == c.NoSymbol) {
         common.warning(@src(), tr("%s: invalid kbd shortcut specification \"%s\""), .{ key, &whole });
         return null;
     }
-    const code = c.wKeycodeOf(symbol);
+    const code = keyboard.wKeycodeOf(symbol);
     if (code == 0) {
         common.warning(@src(), tr("%s: invalid key in shortcut \"%s\""), .{ key, &whole });
         return null;

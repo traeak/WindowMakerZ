@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const notifications = @import("notifications.zig");
+const objects = @import("x11/objects.zig");
 const rootmenu = @import("rootmenu.zig");
 const switchmenu = @import("switchmenu.zig");
 const c = common.c;
@@ -15,7 +16,7 @@ const Window = c.WWindow;
 /// The one with this window of a program, or with this frame.
 export fn wWindowFor(id: c.Window) ?*Window {
     if (id == c.None) return null;
-    const object: *const c.WObjDescriptor = c.wObjectOf(id) orelse return null;
+    const object: *const c.WObjDescriptor = objects.wObjectOf(id) orelse return null;
     switch (object.parent_type) {
         c.WCLASS_WINDOW => return @ptrCast(@alignCast(object.parent)),
         c.WCLASS_FRAME => {

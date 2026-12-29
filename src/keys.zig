@@ -3,6 +3,8 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const dialogwindow = @import("dialogwindow.zig");
+const keyboard = @import("x11/keyboard.zig");
 const timers = @import("timers.zig");
 const plist = @import("plist.zig");
 const settings = @import("settings.zig");
@@ -82,7 +84,7 @@ fn giveToDialog(screen: *c.WScreen, event: *c.WEvent) void {
     if (!window.flags.internal_window) return;
     depth += 1;
     defer depth -= 1;
-    _ = c.wDialogHandleKey(window, event);
+    _ = dialogwindow.wDialogHandleKey(window, event);
 }
 
 // Sequences. While we wait for the next key we have the keyboard, so that no program gets it.
@@ -142,11 +144,11 @@ pub fn languageChanged() void {
         const window: *c.WWindow = screen.focused_window orelse continue;
         if (!window.flags.focused) continue;
         const frame = window.frame;
-        const language = c.wLanguage();
+        const language = keyboard.wLanguage();
         if (frame.*.languagemode != language) {
             frame.*.last_languagemode = frame.*.languagemode;
             frame.*.languagemode = language;
-            c.wLanguageLabel(language, &frame.*.language_label);
+            keyboard.wLanguageLabel(language, &frame.*.language_label);
         }
         if (@hasDecl(c, "XKB_BUTTON_HINT")) if (frame.*.language_button != null) c.wFrameWindowPaint(frame);
     }

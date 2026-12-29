@@ -52,11 +52,11 @@ fn show(screen: *c.WScreen, kind: Kind) error{OutOfMemory}!void {
     panels.set(kind, panel);
 }
 
-export fn wShowInfoPanel(screen: *c.WScreen) void {
+pub fn wShowInfoPanel(screen: *c.WScreen) void {
     show(screen, .info) catch common.oom();
 }
 
-export fn wShowLegalPanel(screen: *c.WScreen) void {
+pub fn wShowLegalPanel(screen: *c.WScreen) void {
     show(screen, .legal) catch common.oom();
 }
 
