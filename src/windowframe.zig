@@ -84,7 +84,7 @@ pub fn listenToCore(window: *Window) void {
     object.parent_type = c.WCLASS_WINDOW;
 }
 
-/// After a change of the preferences.
+/// After a change of the settings.
 pub fn settingsChanged(window: *Window, changes: notifications.Appearance) void {
     const frame: *Frame = window.frame orelse return;
     if (frame.titlebar == null and frame.resizebar == null) return;
