@@ -230,7 +230,7 @@ fn commandChosen(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
         .hide => hide.wHideApplication(objects.wApplicationOf(window.main_window)),
         .move_resize => keyboardmove.run(window),
         .select => if (window.flags.miniaturized) {
-            icons.wIconSelect(window.icon);
+            if (window.icon != null) icons.wIconSelect(window.icon);
         } else {
             focus.wSelectWindow(window, @intFromBool(!window.flags.selected));
         },
@@ -443,6 +443,8 @@ fn update(menu: *c.WMenu, window: *c.WWindow) void {
     enable(menu, .maximize, isResizable(window));
     enable(menu, .move_resize, isResizable(window) and !flags.miniaturized);
     enable(menu, .shade, !hasAttribute(window, "no_shadeable") and !flags.miniaturized);
+    // Its icon is selected then, but there may be none, see DisableMiniwindows
+    enable(menu, .select, !flags.miniaturized or window.icon != null);
     enable(menu, .move_to, !common.isOmnipresent(window));
     enable(menu, .attributes, !flags.inspector_open);
 
