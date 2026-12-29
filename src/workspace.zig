@@ -113,7 +113,7 @@ pub fn wWorkspaceNew(screen: *c.WScreen) c_int {
 /// All clips share an icon. It stays with the one that is shown.
 fn newClip(screen: *c.WScreen) *c.WDock {
     const shown = if (screen.clip_icon) |icon| icon.*.dock else null;
-    const clip = docks.wDockCreate(screen, c.WM_CLIP, null);
+    const clip = docks.wDockCreate(screen, docks.kinds.clip, null);
     if (shown) |dock| screen.clip_icon.*.dock = dock;
     return clip;
 }
@@ -470,7 +470,7 @@ pub fn wWorkspaceRestoreState(screen: *c.WScreen) void {
 fn restoreClip(screen: *c.WScreen, number: usize, state: ?*const PropList) void {
     const workspace: *c.WWorkspace = screen.workspaces[number];
     if (workspace.clip) |old| docks.wDockDestroy(old);
-    const clip: *c.WDock = dockstate.restoreDock(screen, state, c.WM_CLIP);
+    const clip: *c.WDock = dockstate.restoreDock(screen, state, docks.kinds.clip);
     workspace.clip = clip;
     if (number > 0) docks.wDockHideIcons(clip);
 
@@ -482,7 +482,7 @@ fn restoreClip(screen: *c.WScreen, number: usize, state: ?*const PropList) void 
         const icon: *c.WAppIcon = place.* orelse continue;
         if (!icon.omnipresent) continue;
         icon.omnipresent = false;
-        if (docks.wClipMakeIconOmnipresent(icon, c.True) != c.WO_SUCCESS or number == 0) continue;
+        if (docks.wClipMakeIconOmnipresent(icon, c.True) != docks.outcome.success or number == 0) continue;
         place.* = null;
         clip.icon_count -= 1;
         moved += 1;

@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const cursors = @import("x11/cursors.zig");
 const events = @import("x11/events.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
@@ -16,16 +17,23 @@ const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
 
+/// What the picture shows.
+pub const subject = struct {
+    pub const screen: c_int = 1;
+    pub const window: c_int = 2;
+    pub const part: c_int = 3;
+};
+
 /// With several screenshots in one second, or a name without the time.
 const most_with_same_name = 600;
 
-/// The mode is PRINT_...
+/// The mode is one of `subject`.
 pub fn ScreenCapture(screen: *c.WScreen, mode: c_int) void {
     const path = choosePath() orelse return;
     defer gpa.free(path);
     const image = switch (mode) {
-        c.PRINT_WINDOW => focusedWindow(screen),
-        c.PRINT_PARTIAL => markedArea(screen),
+        subject.window => focusedWindow(screen),
+        subject.part => markedArea(screen),
         else => present.wGrabAll(screen, screen.root_win, c.None),
     } orelse return;
     defer c.RReleaseImage(image);
@@ -113,7 +121,7 @@ const Area = struct {
 
 /// Null if the user has changed their mind.
 fn markedArea(screen: *c.WScreen) ?*c.RImage {
-    if (input.wGrabPointer(screen.root_win, c.False, input.drag_events, c.WCUR_CAPTURE) == 0) return null;
+    if (input.wGrabPointer(screen.root_win, c.False, input.drag_events, cursors.shapes.capture) == 0) return null;
     input.wGrabKeyboard(screen.root_win, c.False);
     // Nothing may change below the outline
     input.wGrabServer();

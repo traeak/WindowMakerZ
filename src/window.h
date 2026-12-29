@@ -42,10 +42,6 @@
 #define BORDER_RIGHT	8
 #define BORDER_ALL	(1|2|4|8)
 
-#define CLIENT_EVENTS (StructureNotifyMask | PropertyChangeMask\
-    | EnterWindowMask | LeaveWindowMask | ColormapChangeMask \
-    | FocusChangeMask | VisibilityChangeMask)
-
 typedef enum {
     WFM_PASSIVE, WFM_NO_INPUT, WFM_LOCALLY_ACTIVE, WFM_GLOBALLY_ACTIVE
 } FocusMode;

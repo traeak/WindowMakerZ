@@ -189,9 +189,6 @@
 /* calculate window edge resistance from edge resistance */
 #define WIN_RESISTANCE(x)	(((x)*20)/30)
 
-/* Window level where icons reside */
-#define NORMAL_ICON_LEVEL WMNormalLevel
-
 /* do not divide main menu and submenu in different tiers,
  * opposed to OpenStep */
 #define SINGLE_MENULEVEL

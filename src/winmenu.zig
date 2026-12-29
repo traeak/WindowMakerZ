@@ -25,6 +25,7 @@ const shade = @import("shade.zig");
 const shortcuts = @import("shortcuts.zig");
 const stacking = @import("stacking.zig");
 const window_zig = @import("window.zig");
+const windowlevels = @import("windowlevels.zig");
 const windowplace = @import("windowplace.zig");
 const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
@@ -138,18 +139,18 @@ const Maximization = enum(c_int) {
 
     fn properties(way: Maximization) Properties {
         return switch (way) {
-            .vertical => .{ .indicator = c.MI_SNAP_V, .key = keybindings.maximize_vertically, .directions = directions_zig.vertical },
-            .horizontal => .{ .indicator = c.MI_SNAP_H, .key = keybindings.maximize_horizontally, .directions = directions_zig.horizontal },
-            .central => .{ .indicator = c.MI_CENTRAL, .key = keybindings.central, .directions = directions_zig.central },
-            .left_half => .{ .indicator = c.MI_SNAP_LH, .key = keybindings.maximize_left, .directions = directions_zig.vertical | directions_zig.left },
-            .right_half => .{ .indicator = c.MI_SNAP_RH, .key = keybindings.maximize_right, .directions = directions_zig.vertical | directions_zig.right },
-            .top_half => .{ .indicator = c.MI_SNAP_TH, .key = keybindings.maximize_top, .directions = directions_zig.horizontal | directions_zig.top },
-            .bottom_half => .{ .indicator = c.MI_SNAP_BH, .key = keybindings.maximize_bottom, .directions = directions_zig.horizontal | directions_zig.bottom },
-            .top_left => .{ .indicator = c.MI_SNAP_TL, .key = keybindings.maximize_top_left, .directions = directions_zig.left | directions_zig.top },
-            .top_right => .{ .indicator = c.MI_SNAP_TR, .key = keybindings.maximize_top_right, .directions = directions_zig.right | directions_zig.top },
-            .bottom_left => .{ .indicator = c.MI_SNAP_BL, .key = keybindings.maximize_bottom_left, .directions = directions_zig.left | directions_zig.bottom },
-            .bottom_right => .{ .indicator = c.MI_SNAP_BR, .key = keybindings.maximize_bottom_right, .directions = directions_zig.right | directions_zig.bottom },
-            .tiled => .{ .indicator = c.MI_SNAP_TILED, .key = keybindings.maximus, .directions = directions_zig.maximus },
+            .vertical => .{ .indicator = menus.signs.snap_vertically, .key = keybindings.maximize_vertically, .directions = directions_zig.vertical },
+            .horizontal => .{ .indicator = menus.signs.snap_horizontally, .key = keybindings.maximize_horizontally, .directions = directions_zig.horizontal },
+            .central => .{ .indicator = menus.signs.central, .key = keybindings.central, .directions = directions_zig.central },
+            .left_half => .{ .indicator = menus.signs.snap_left, .key = keybindings.maximize_left, .directions = directions_zig.vertical | directions_zig.left },
+            .right_half => .{ .indicator = menus.signs.snap_right, .key = keybindings.maximize_right, .directions = directions_zig.vertical | directions_zig.right },
+            .top_half => .{ .indicator = menus.signs.snap_top, .key = keybindings.maximize_top, .directions = directions_zig.horizontal | directions_zig.top },
+            .bottom_half => .{ .indicator = menus.signs.snap_bottom, .key = keybindings.maximize_bottom, .directions = directions_zig.horizontal | directions_zig.bottom },
+            .top_left => .{ .indicator = menus.signs.snap_top_left, .key = keybindings.maximize_top_left, .directions = directions_zig.left | directions_zig.top },
+            .top_right => .{ .indicator = menus.signs.snap_top_right, .key = keybindings.maximize_top_right, .directions = directions_zig.right | directions_zig.top },
+            .bottom_left => .{ .indicator = menus.signs.snap_bottom_left, .key = keybindings.maximize_bottom_left, .directions = directions_zig.left | directions_zig.bottom },
+            .bottom_right => .{ .indicator = menus.signs.snap_bottom_right, .key = keybindings.maximize_bottom_right, .directions = directions_zig.right | directions_zig.bottom },
+            .tiled => .{ .indicator = menus.signs.tiled, .key = keybindings.maximus, .directions = directions_zig.maximus },
         };
     }
 
@@ -259,8 +260,8 @@ fn mayKill(screen: *c.WScreen) bool {
 fn optionChosen(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
     const window = windowOf(entry);
     switch (@as(Option, @fromBackingInt(entry.*.order))) {
-        .keep_on_top => toggleLevel(window, c.WMFloatingLevel),
-        .keep_at_bottom => toggleLevel(window, c.WMSunkenLevel),
+        .keep_on_top => toggleLevel(window, windowlevels.floating),
+        .keep_at_bottom => toggleLevel(window, windowlevels.sunken),
         .omnipresent => window_zig.wWindowSetOmnipresent(window, @intFromBool(!window.flags.omnipresent)),
     }
 }
@@ -270,7 +271,7 @@ fn levelOf(window: *const c.WWindow) c_int {
 }
 
 fn toggleLevel(window: *c.WWindow, level: c_int) void {
-    stacking.ChangeStackingLevel(window.frame.*.core, if (levelOf(window) != level) level else c.WMNormalLevel);
+    stacking.ChangeStackingLevel(window.frame.*.core, if (levelOf(window) != level) level else windowlevels.normal);
 }
 
 fn maximizationChosen(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
@@ -329,7 +330,7 @@ fn makeOptionsMenu(screen: *c.WScreen) *c.WMenu {
     for (all_options) |option| {
         const entry = append(menu, option.label(), optionChosen);
         entry.flags.indicator = true;
-        entry.flags.indicator_type = c.MI_CHECK;
+        entry.flags.indicator_type = menus.signs.check;
     }
     for (0..screen.shortcutWindows.len) |_| append(menu, "", shortcutChosen).flags.indicator = true;
     return menu;
@@ -370,8 +371,8 @@ fn updateOptions(menu: *c.WMenu, window: *c.WWindow) void {
         const entry: *c.WMenuEntry = menu.entries[@intCast(place)];
         entry.clientdata = window;
         entry.flags.indicator_on = switch (option) {
-            .keep_on_top => levelOf(window) == c.WMFloatingLevel,
-            .keep_at_bottom => levelOf(window) == c.WMSunkenLevel,
+            .keep_on_top => levelOf(window) == windowlevels.floating,
+            .keep_at_bottom => levelOf(window) == windowlevels.sunken,
             .omnipresent => common.isOmnipresent(window),
         };
         if (option != .omnipresent) menus.wMenuSetEnabled(menu, place, @intFromBool(!window.flags.miniaturized));
@@ -397,7 +398,7 @@ fn updateShortcuts(menu: *c.WMenu, window: *c.WWindow) void {
     for (entriesOf(menu)[all_options.len..], 0..) |entry, i| {
         if (screen.shortcutWindows[i]) |windows| {
             entry.*.flags.indicator_on = true;
-            entry.*.flags.indicator_type = if (windowlist.has(windows, window)) c.MI_DIAMOND else c.MI_CHECK;
+            entry.*.flags.indicator_type = if (windowlist.has(windows, window)) menus.signs.diamond else menus.signs.check;
         } else {
             entry.*.flags.indicator_on = false;
         }

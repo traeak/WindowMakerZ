@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const cursors = @import("x11/cursors.zig");
 const dialogs = @import("dialogs.zig");
 const events = @import("x11/events.zig");
 const input = @import("x11/input.zig");
@@ -151,7 +152,7 @@ const Texts = struct {
 pub fn ExecuteInputCommand(screen: *c.WScreen, line: [*:0]const u8) void {
     const command = ExpandOptions(screen, line) orelse return;
     defer common.free(command);
-    _ = input.wGrabPointer(screen.root_win, c.True, 0, c.WCUR_WAIT);
+    _ = input.wGrabPointer(screen.root_win, c.True, 0, cursors.shapes.wait);
     events.wWaitForServer();
     main.ExecuteShellCommand(screen, command);
     input.wUngrabPointer();

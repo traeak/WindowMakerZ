@@ -13,6 +13,37 @@ const render = @import("render");
 const Color = render.Color;
 const Image = render.Image;
 
+pub const reliefs = struct {
+    pub const raised: c_int = 0;
+    pub const flat: c_int = 2;
+    pub const icon: c_int = 4;
+    pub const menu_entry: c_int = 6;
+    pub const border_mask: c_int = 1;
+};
+
+/// Those with the lowest bit can have a relief.
+pub const kinds = struct {
+    pub const solid: c_int = 1 << 1 | reliefs.border_mask;
+    pub const horizontal: c_int = 1 << 2 | reliefs.border_mask;
+    pub const vertical: c_int = 1 << 3 | reliefs.border_mask;
+    pub const diagonal: c_int = 1 << 4 | reliefs.border_mask;
+    pub const multi_horizontal: c_int = 1 << 5 | reliefs.border_mask;
+    pub const multi_vertical: c_int = 1 << 6 | reliefs.border_mask;
+    pub const multi_diagonal: c_int = 1 << 7 | reliefs.border_mask;
+    pub const interwoven: c_int = 1 << 8 | reliefs.border_mask;
+    pub const pixmap: c_int = 1 << 10;
+    pub const textured_horizontal: c_int = 1 << 11 | reliefs.border_mask;
+    pub const textured_vertical: c_int = 1 << 12 | reliefs.border_mask;
+    pub const textured_diagonal: c_int = 1 << 13 | reliefs.border_mask;
+};
+
+/// Of a picture that has another size.
+pub const placement = struct {
+    pub const tile: c_int = 2;
+    pub const scale: c_int = 4;
+    pub const center: c_int = 6;
+};
+
 pub fn wTextureMakeSolid(screen: *c.WScreen, color: c.RColor) *c.WTexSolid {
     const shown = colors_zig.wShownColor(screen, color);
     var light = shown;
@@ -30,7 +61,7 @@ pub fn wTextureMakeSolid(screen: *c.WScreen, color: c.RColor) *c.WTexSolid {
         c.RHSVtoRGB(&hsv, &dim);
     }
     return create("solid", .{
-        .type = c.WTEX_SOLID,
+        .type = kinds.solid,
         .normal = shown,
         .light = colors_zig.wShownColor(screen, light),
         .dim = colors_zig.wShownColor(screen, dim),
@@ -50,7 +81,7 @@ pub fn wTextureMakeGradient(screen: *c.WScreen, style: c_int, from: *const c.RCo
 pub fn wTextureMakeIGradient(screen: *c.WScreen, thickness1: c_int, colors1: *const [2]c.RColor, thickness2: c_int, colors2: *const [2]c.RColor) *c.WTexIGradient {
     const main = if (thickness1 >= thickness2) colors1 else colors2;
     return create("igradient", .{
-        .type = c.WTEX_IGRADIENT,
+        .type = kinds.interwoven,
         .normal = between(screen, &main[0], &main[1]),
         .colors1 = colors1.*,
         .colors2 = colors2.*,
@@ -73,7 +104,7 @@ pub fn wTextureMakeMGradient(screen: *c.WScreen, style: c_int, colors: [*c][*c]c
 pub fn wTextureMakePixmap(screen: *c.WScreen, style: c_int, name: [*:0]const u8, color: c.RColor) ?*c.WTexPixmap {
     const picture = load(screen, name) orelse return null;
     return create("pixmap", .{
-        .type = c.WTEX_PIXMAP,
+        .type = kinds.pixmap,
         .subtype = @as(u8, @intCast(style)),
         .normal = colors_zig.wShownColor(screen, color),
         .pixmap = picture,
@@ -128,9 +159,9 @@ fn load(screen: *c.WScreen, name: [*:0]const u8) ?*c.RImage {
 
 pub fn wTextureDestroy(texture: *c.WTexture) void {
     switch (texture.any.type) {
-        c.WTEX_PIXMAP => c.RReleaseImage(texture.pixmap.pixmap),
-        c.WTEX_THGRADIENT, c.WTEX_TVGRADIENT, c.WTEX_TDGRADIENT => c.RReleaseImage(texture.tgradient.pixmap),
-        c.WTEX_MHGRADIENT, c.WTEX_MVGRADIENT, c.WTEX_MDGRADIENT => {
+        kinds.pixmap => c.RReleaseImage(texture.pixmap.pixmap),
+        kinds.textured_horizontal, kinds.textured_vertical, kinds.textured_diagonal => c.RReleaseImage(texture.tgradient.pixmap),
+        kinds.multi_horizontal, kinds.multi_vertical, kinds.multi_diagonal => {
             const colors = texture.mgradient.colors;
             var i: usize = 0;
             while (colors[i] != null) : (i += 1) common.free(colors[i]);
@@ -153,9 +184,9 @@ pub fn wTextureRenderImage(texture: *c.WTexture, width: c_int, height: c_int, re
         };
     };
     switch (relief) {
-        c.WREL_RAISED => c.RBevelImage(image, c.RBEV_RAISED2),
-        c.WREL_ICON => c.RBevelImage(image, c.RBEV_RAISED3),
-        c.WREL_MENUENTRY => drawEntryEdges(@ptrCast(image)),
+        reliefs.raised => c.RBevelImage(image, c.RBEV_RAISED2),
+        reliefs.icon => c.RBevelImage(image, c.RBEV_RAISED3),
+        reliefs.menu_entry => drawEntryEdges(@ptrCast(image)),
         else => {},
     }
     return image;
@@ -164,26 +195,26 @@ pub fn wTextureRenderImage(texture: *c.WTexture, width: c_int, height: c_int, re
 fn fill(texture: *c.WTexture, w: c_uint, h: c_uint) ?*c.RImage {
     const kind = texture.any.type;
     switch (kind) {
-        c.WTEX_SOLID => return plain(w, h, texture.solid.normal),
-        c.WTEX_PIXMAP => {
+        kinds.solid => return plain(w, h, texture.solid.normal),
+        kinds.pixmap => {
             const picture = texture.pixmap.pixmap;
             return switch (texture.pixmap.subtype) {
-                c.WTP_TILE => c.RMakeTiledImage(picture, w, h),
-                c.WTP_CENTER => c.RMakeCenteredImage(picture, w, h, &texture.pixmap.normal),
+                placement.tile => c.RMakeTiledImage(picture, w, h),
+                placement.center => c.RMakeCenteredImage(picture, w, h, &texture.pixmap.normal),
                 else => c.RScaleImage(picture, w, h),
             };
         },
-        c.WTEX_IGRADIENT => {
+        kinds.interwoven => {
             const woven = &texture.igradient;
             return c.RRenderInterwovenGradient(w, h, &woven.colors1, woven.thickness1, &woven.colors2, woven.thickness2);
         },
-        c.WTEX_HGRADIENT, c.WTEX_VGRADIENT, c.WTEX_DGRADIENT => {
+        kinds.horizontal, kinds.vertical, kinds.diagonal => {
             return c.RRenderGradient(w, h, &texture.gradient.color1, &texture.gradient.color2, direction(kind));
         },
-        c.WTEX_MHGRADIENT, c.WTEX_MVGRADIENT, c.WTEX_MDGRADIENT => {
+        kinds.multi_horizontal, kinds.multi_vertical, kinds.multi_diagonal => {
             return c.RRenderMultiGradient(w, h, texture.mgradient.colors + 1, direction(kind));
         },
-        c.WTEX_THGRADIENT, c.WTEX_TVGRADIENT, c.WTEX_TDGRADIENT => {
+        kinds.textured_horizontal, kinds.textured_vertical, kinds.textured_diagonal => {
             const image = c.RMakeTiledImage(texture.tgradient.pixmap, w, h) orelse return null;
             const gradient = c.RRenderGradient(w, h, &texture.tgradient.color1, &texture.tgradient.color2, direction(kind)) orelse {
                 c.RReleaseImage(image);
@@ -208,8 +239,8 @@ fn plain(w: c_uint, h: c_uint, color: c.RColor) ?*c.RImage {
 
 fn direction(kind: c_short) c.RGradientStyle {
     return switch (kind) {
-        c.WTEX_HGRADIENT, c.WTEX_MHGRADIENT, c.WTEX_THGRADIENT => c.RGRD_HORIZONTAL,
-        c.WTEX_VGRADIENT, c.WTEX_MVGRADIENT, c.WTEX_TVGRADIENT => c.RGRD_VERTICAL,
+        kinds.horizontal, kinds.multi_horizontal, kinds.textured_horizontal => c.RGRD_HORIZONTAL,
+        kinds.vertical, kinds.multi_vertical, kinds.textured_vertical => c.RGRD_VERTICAL,
         else => c.RGRD_DIAGONAL,
     };
 }

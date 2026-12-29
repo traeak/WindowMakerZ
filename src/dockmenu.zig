@@ -125,7 +125,7 @@ fn toggleOmnipresent(_: *Menu, entry: *Entry) void {
     defer icons.deinit(gpa);
     var failed: usize = 0;
     for (icons.items) |icon| {
-        if (dock_file.wClipMakeIconOmnipresent(icon, @intFromBool(!icon.omnipresent)) == c.WO_FAILED) {
+        if (dock_file.wClipMakeIconOmnipresent(icon, @intFromBool(!icon.omnipresent)) == dock_file.outcome.failed) {
             failed += 1;
         } else if (icon.icon.*.selected) icon_zig.wIconSelect(icon.icon);
     }
@@ -146,7 +146,7 @@ fn removeIcons(_: *Menu, entry: *Entry) void {
     defer icons.deinit(gpa);
     if (icons.items.len > 0) {
         for (icons.items) |icon| common.retain(icon);
-        const title = if (dock.type == c.WM_CLIP) tr("Workspace Clip") else tr("Drawer");
+        const title = if (dock.type == dock_file.kinds.clip) tr("Workspace Clip") else tr("Drawer");
         const confirmed = confirms(dock.screen_ptr, title, tr("All selected icons will be removed!"));
         // Some programs may have ended meanwhile
         var count: usize = 0;
@@ -164,7 +164,7 @@ fn removeIcons(_: *Menu, entry: *Entry) void {
         icons.append(gpa, clicked) catch common.oom();
     }
     dock_file.takeAllOut(dock, icons.items);
-    if (dock.type == c.WM_DRAWER) drawers.closeGaps(dock);
+    if (dock.type == dock_file.kinds.drawer) drawers.closeGaps(dock);
 }
 
 /// Those that are only there because they were attracted.
@@ -366,7 +366,7 @@ fn toggleAttracting(menu: *Menu, entry: *Entry) void {
     menupaint.wMenuPaint(menu);
     if (!starts) return;
 
-    const is_drawer = dock.type == c.WM_DRAWER;
+    const is_drawer = dock.type == dock_file.kinds.drawer;
     if (is_drawer and !preferences.flags.noclip) {
         for (screen.workspaces[0..@intCast(screen.workspace_count)]) |workspace| workspace.*.clip.*.attract_icons = false;
     }
@@ -410,8 +410,8 @@ fn keepOnTop(_: *Menu, entry: *Entry) void {
 /// The order is that in which they are adapted.
 pub fn create(screen: *Screen, kind: c_int) *Menu {
     const shared = switch (kind) {
-        c.WM_CLIP => &screen.clip_menu,
-        c.WM_DRAWER => &screen.drawer_menu,
+        dock_file.kinds.clip => &screen.clip_menu,
+        dock_file.kinds.drawer => &screen.drawer_menu,
         else => null,
     };
     if (shared) |known| if (known.* != null) return known.*;
@@ -423,12 +423,12 @@ pub fn create(screen: *Screen, kind: c_int) *Menu {
         menus.wMenuEntrySetCascade(menu, options, screen.dock_pos_menu);
         if (!preferences.flags.nodrawer) _ = add(menu, tr("Add a drawer"), callback(addDrawer));
     } else {
-        const is_clip = kind == c.WM_CLIP;
+        const is_clip = kind == dock_file.kinds.clip;
         const options = add(menu, if (is_clip) tr("Clip Options") else tr("Drawer options"), null);
         if (screen.clip_options == null) screen.clip_options = createOptions(screen);
         menus.wMenuEntrySetCascade(menu, options, screen.clip_options);
         if (is_clip) _ = addVarying(menu, tr("Rename Workspace"), callback(renameWorkspace));
-        _ = addMarked(menu, tr("Selected"), callback(select), c.MI_CHECK, true);
+        _ = addMarked(menu, tr("Selected"), callback(select), menus.signs.check, true);
         _ = addVarying(menu, tr("Select All Icons"), callback(selectAll));
         _ = addVarying(menu, tr("Keep Icon"), callback(keepIcons));
         if (is_clip) {
@@ -479,20 +479,20 @@ fn realize(menu: *Menu) void {
 
 fn createPositions(screen: *Screen) *Menu {
     const menu: *Menu = menus.wMenuCreate(screen, null, c.False);
-    _ = addMarked(menu, tr("Normal"), callback(putAmongWindows), c.MI_DIAMOND, false);
-    _ = addMarked(menu, tr("Auto raise & lower"), callback(raiseAndLower), c.MI_DIAMOND, false);
-    _ = addMarked(menu, tr("Keep on Top"), callback(keepOnTop), c.MI_DIAMOND, false);
+    _ = addMarked(menu, tr("Normal"), callback(putAmongWindows), menus.signs.diamond, false);
+    _ = addMarked(menu, tr("Auto raise & lower"), callback(raiseAndLower), menus.signs.diamond, false);
+    _ = addMarked(menu, tr("Keep on Top"), callback(keepOnTop), menus.signs.diamond, false);
     realize(menu);
     return menu;
 }
 
 fn createOptions(screen: *Screen) *Menu {
     const menu: *Menu = menus.wMenuCreate(screen, null, c.False);
-    _ = addMarked(menu, tr("Keep on Top"), callback(toggleLowered), c.MI_CHECK, true);
-    _ = addMarked(menu, tr("Collapsed"), callback(toggleCollapsed), c.MI_CHECK, true);
-    _ = addMarked(menu, tr("Autocollapse"), callback(toggleAutoCollapse), c.MI_CHECK, true);
-    _ = addMarked(menu, tr("Autoraise"), callback(toggleAutoRaise), c.MI_CHECK, true);
-    _ = addMarked(menu, tr("Autoattract Icons"), callback(toggleAttracting), c.MI_CHECK, true);
+    _ = addMarked(menu, tr("Keep on Top"), callback(toggleLowered), menus.signs.check, true);
+    _ = addMarked(menu, tr("Collapsed"), callback(toggleCollapsed), menus.signs.check, true);
+    _ = addMarked(menu, tr("Autocollapse"), callback(toggleAutoCollapse), menus.signs.check, true);
+    _ = addMarked(menu, tr("Autoraise"), callback(toggleAutoRaise), menus.signs.check, true);
+    _ = addMarked(menu, tr("Autoattract Icons"), callback(toggleAttracting), menus.signs.check, true);
     realize(menu);
     return menu;
 }
@@ -536,7 +536,7 @@ pub fn open(dock: *Dock, icon: *AppIcon, event: *c.WEvent) void {
     const screen: *Screen = dock.screen_ptr;
     const menu: *Menu = dock.menu;
     var walk: Walk = .{ .menu = menu, .index = 0 };
-    if (dock.type == c.WM_DOCK) {
+    if (dock.type == dock_file.kinds.dock) {
         updatePositions(screen.dock_pos_menu, dock);
         if (!preferences.flags.nodrawer) {
             _ = walk.nextFor(icon);
@@ -546,7 +546,7 @@ pub fn open(dock: *Dock, icon: *AppIcon, event: *c.WEvent) void {
     updateProgramPart(&walk, icon);
     realize(menu);
 
-    const x = if (dock.type != c.WM_DOCK)
+    const x = if (dock.type != dock_file.kinds.dock)
         centered(screen, menu, event)
     else if (dock.on_right_side)
         dock.x_pos + iconSize() - menu.frame.*.core.*.width - 3
@@ -578,7 +578,7 @@ fn updatePositions(menu: *Menu, dock: *Dock) void {
 }
 
 fn updateOptions(menu: *Menu, dock: *Dock) void {
-    const is_clip = dock.type == c.WM_CLIP;
+    const is_clip = dock.type == dock_file.kinds.clip;
     var walk: Walk = .{ .menu = menu };
     walk.mark(dock, !dock.lowered);
     walk.enable(is_clip);
@@ -592,7 +592,7 @@ fn updateOptions(menu: *Menu, dock: *Dock) void {
 
 fn updateClipPart(walk: *Walk, dock: *Dock, icon: *AppIcon) void {
     const screen: *Screen = dock.screen_ptr;
-    const is_clip = dock.type == c.WM_CLIP;
+    const is_clip = dock.type == dock_file.kinds.clip;
     const is_main_clip = dock_file.isMainClipIcon(icon);
     updateOptions(screen.clip_options, dock);
     var selected = selectedOf(dock);
@@ -607,7 +607,7 @@ fn updateClipPart(walk: *Walk, dock: *Dock, icon: *AppIcon) void {
         entry.flags.indicator = !is_main_clip and count == 0;
         if (entry.flags.indicator) {
             entry.flags.indicator_on = icon.omnipresent;
-            entry.flags.indicator_type = c.MI_CHECK;
+            entry.flags.indicator_type = menus.signs.check;
         }
         setText(entry, if (is_main_clip) tr("Rename Workspace") else if (count > 0) tr("Toggle Omnipresent") else tr("Omnipresent"));
     }

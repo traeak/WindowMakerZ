@@ -28,18 +28,6 @@
 
 /* See framewin.zig */
 
-#define WFF_TITLEBAR	(1<<0)
-#define WFF_LEFT_BUTTON	(1<<1)
-#define WFF_RIGHT_BUTTON (1<<2)
-#define WFF_RESIZEBAR	(1<<3)
-#define WFF_BORDER	(1<<4)
-#ifdef XKB_BUTTON_HINT
-#define WFF_LANGUAGE_BUTTON	(1<<6)
-#endif
-#define WFF_SELECTED	(1<<7)
-
-#define WFF_IS_SHADED	(1<<16)
-
 typedef struct WFrameWindow {
     WScreen *screen_ptr;	       /* pointer to the screen structure */
 

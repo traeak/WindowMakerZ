@@ -207,7 +207,7 @@ pub fn setWorkspaceMapBack(_: *Screen, texture: *c.WTexture) Refresh {
 pub fn setIconBack(screen: *Screen, texture: *c.WTexture) Refresh {
     defer texture_zig.wTextureDestroy(texture);
     const size = preferences.icon_size;
-    const relief: c_int = if (texture.any.type & c.WREL_BORDER_MASK != 0) c.WREL_ICON else c.WREL_FLAT;
+    const relief: c_int = if (texture.any.type & texture_zig.reliefs.border_mask != 0) texture_zig.reliefs.icon else texture_zig.reliefs.flat;
     const tile = texture_zig.wTextureRenderImage(texture, size, size, relief) orelse {
         common.warning(@src(), tr("could not render texture for icon background"), .{});
         return .{};
@@ -228,7 +228,7 @@ fn replaceImage(place: *[*c]c.RImage, image: [*c]c.RImage) void {
     place.* = image;
 }
 
-pub fn Cursor(comptime which: c.w_cursor) type {
+pub fn Cursor(comptime which: cursors.Shape) type {
     return struct {
         pub fn use(screen: *Screen, cursor: c.Cursor) Refresh {
             cursors.wUseCursor(screen, which, cursor);

@@ -33,7 +33,6 @@
 #include <wraster.h>
 #include "WindowMaker.h"
 #include "screen.h"
-#include "def_pixmaps.h"
 #include "window.h"
 #include "framewin.h"
 #include "icon.h"

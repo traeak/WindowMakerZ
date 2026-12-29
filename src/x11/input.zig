@@ -15,13 +15,13 @@ pub const drag_events: c_uint = c.ButtonMotionMask | c.ButtonReleaseMask | c.But
 /// Until wUngrabPointer(). With `by_window`, windows of ours get their events as
 /// usual. A cursor that is None in the configuration keeps the
 /// one that is shown.
-pub fn wGrabPointer(window: c.Window, by_window: c.Bool, events: c_uint, cursor: c.w_cursor) c.Bool {
+pub fn wGrabPointer(window: c.Window, by_window: c.Bool, events: c_uint, cursor: cursors.Shape) c.Bool {
     const result = c.XGrabPointer(display.dpy, window, by_window, events, c.GrabModeAsync, c.GrabModeAsync, c.None, cursors.wCursorOf(cursor), c.CurrentTime);
     return @intFromBool(result == c.GrabSuccess);
 }
 
 /// While something is dragged with a pointer that we have already.
-pub fn wChangeGrabCursor(cursor: c.w_cursor) void {
+pub fn wChangeGrabCursor(cursor: cursors.Shape) void {
     _ = c.XChangeActivePointerGrab(display.dpy, drag_events, cursors.wCursorOf(cursor), c.CurrentTime);
 }
 
@@ -183,7 +183,7 @@ pub fn wUngrabKeys(window: c.Window) void {
 
 /// We get this button before the window does. The pointer stands still then, until
 /// wReleasePointer() or wPassClickOn().
-pub fn wGrabButton(window: c.Window, button: c_uint, modifiers: c_uint, events: c_uint, cursor: c.w_cursor) void {
+pub fn wGrabButton(window: c.Window, button: c_uint, modifiers: c_uint, events: c_uint, cursor: cursors.Shape) void {
     var all: WithLocks = .{ .modifiers = modifiers };
     while (all.next()) |each| {
         _ = c.XGrabButton(display.dpy, button, each, window, c.True, events, c.GrabModeSync, c.GrabModeAsync, c.None, cursors.wCursorOf(cursor));

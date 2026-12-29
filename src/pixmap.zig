@@ -9,8 +9,8 @@ const gpa = common.gpa;
 
 const Pixmap = c.WPixmap;
 
-pub fn wPixmapCreateFromXPMData(screen: *c.WScreen, data: [*c][*c]u8) ?*Pixmap {
-    return create(c.RGetImageFromXPMData(screen.rcontext, data) orelse return null);
+pub fn wPixmapCreateFromXPMData(screen: *c.WScreen, data: [*:null]const ?[*:0]const u8) ?*Pixmap {
+    return create(c.RGetImageFromXPMData(screen.rcontext, @ptrCast(@constCast(data))) orelse return null);
 }
 
 /// The bits become the alpha channel of a black picture.

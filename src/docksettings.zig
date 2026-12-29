@@ -7,6 +7,7 @@ const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
 const dialogwindow = @import("dialogwindow.zig");
+const docks = @import("dock.zig");
 const DialogWindow = dialogwindow.DialogWindow;
 const Scale = dialogwindow.Scale;
 const fonts = @import("fonts.zig");
@@ -56,7 +57,7 @@ const DockSettings = struct {
         const h: c_int = settings.dialog.panel.image.height;
         const middle = head.pos.x + @divTrunc(@as(c_int, @intCast(head.size.width)), 2);
         const bottom = head.pos.y + @as(c_int, @intCast(head.size.height));
-        const x = if (icon.dock != null and icon.dock.*.type == c.WM_DOCK)
+        const x = if (icon.dock != null and icon.dock.*.type == docks.kinds.dock)
             (if (icon.dock.*.on_right_side) middle else middle - w - scale.x(2))
         else
             head.pos.x + @divTrunc(@as(c_int, @intCast(head.size.width)) - w, 2);

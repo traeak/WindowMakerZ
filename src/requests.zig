@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const cursors = @import("x11/cursors.zig");
 const ewmh = @import("ewmh.zig");
 const focus = @import("focus.zig");
 const fullscreen = @import("fullscreen.zig");
@@ -133,7 +134,7 @@ fn moveOrResize(window: *c.WWindow, data: *const [5]c_long) void {
     } else if (direction > ewmh.moveresize.size_left or !common.isResizable(window) or window.flags.shaded) return;
 
     const events = c.ButtonReleaseMask | c.PointerMotionMask | c.ButtonPressMask;
-    if (input.wGrabPointer(frame, c.False, events, c.WCUR_NORMAL) == 0) return;
+    if (input.wGrabPointer(frame, c.False, events, cursors.shapes.normal) == 0) return;
     window.moveresize.active = 1;
     window.moveresize.resize_edge = direction;
 

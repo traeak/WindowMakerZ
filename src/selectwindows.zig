@@ -1,6 +1,7 @@
 //! Selecting several windows, to do something with all of them.
 
 const common = @import("common.zig");
+const cursors = @import("x11/cursors.zig");
 const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const icons = @import("icon.zig");
@@ -23,7 +24,7 @@ pub fn unselectAll(screen: *c.WScreen) void {
 
 /// The user draws a frame around them, beginning with this click.
 pub fn drawFrame(screen: *c.WScreen, press: *const c.WEvent) void {
-    if (input.wGrabPointer(screen.root_win, c.False, input.drag_events, c.WCUR_NORMAL) == 0) return;
+    if (input.wGrabPointer(screen.root_win, c.False, input.drag_events, cursors.shapes.normal) == 0) return;
     input.wGrabServer();
     unselectAll(screen);
 

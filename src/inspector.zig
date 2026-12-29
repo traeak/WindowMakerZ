@@ -34,6 +34,7 @@ const shade = @import("shade.zig");
 const x11_client = @import("x11/client.zig");
 const appicons = @import("appicon.zig");
 const attributes_zig = @import("attributes.zig");
+const cursors = @import("x11/cursors.zig");
 const framepaint = @import("framepaint.zig");
 const framewin = @import("framewin.zig");
 const global = @import("global.zig");
@@ -42,6 +43,7 @@ const preferences = @import("preferences.zig");
 const wdefaults = @import("wdefaults.zig");
 const window_zig = @import("window.zig");
 const windowframe = @import("windowframe.zig");
+const windowlevels = @import("windowlevels.zig");
 const windowplace = @import("windowplace.zig");
 
 const Attribute = struct {
@@ -555,7 +557,7 @@ const Inspector = struct {
     fn selectWindow(inspector: *Inspector, _: *ui.Widget) void {
         const window = inspector.window;
         const root = window.screen_ptr.*.root_win;
-        if (input.wGrabPointer(root, c.True, c.ButtonPressMask, c.WCUR_SELECT) == 0) {
+        if (input.wGrabPointer(root, c.True, c.ButtonPressMask, cursors.shapes.select) == 0) {
             common.warning(@src(), "could not grab mouse pointer", .{});
             return;
         }
@@ -686,16 +688,16 @@ const Inspector = struct {
 
         const frame = window.frame;
         stacking.ChangeStackingLevel(frame.*.core, if (common.hasAttribute(window, "floating"))
-            c.WMFloatingLevel
+            windowlevels.floating
         else if (common.hasAttribute(window, "sunken"))
-            c.WMSunkenLevel
+            windowlevels.sunken
         else
-            c.WMNormalLevel);
+            windowlevels.normal);
 
         window.flags.omnipresent = false;
         const has_no_list = common.hasAttribute(window, "skip_window_list");
         if (has_no_list != had_no_list) {
-            switchmenu.UpdateSwitchMenu(window.screen_ptr, window, if (has_no_list) c.ACTION_REMOVE else c.ACTION_ADD);
+            switchmenu.UpdateSwitchMenu(window.screen_ptr, window, if (has_no_list) switchmenu.news.removed else switchmenu.news.added);
         } else if (common.hasAttribute(window, "omnipresent") != was_omnipresent) {
             notifications.changed_state.tell(.{ .window = window, .is_omnipresent = true });
         }

@@ -33,6 +33,7 @@ const cores = @import("x11/window.zig");
 const docks = @import("dock.zig");
 const global = @import("global.zig");
 const menus = @import("menu.zig");
+const pictures = @import("pictures.zig");
 const pixmaps = @import("pixmap.zig");
 const preferences = @import("preferences.zig");
 const savedstates = @import("savedstates.zig");
@@ -108,7 +109,7 @@ fn manage(screen: *c.WScreen) bool {
     if (colors.wInitColors(screen) == 0) return false;
     selection.wCreateCutBuffers();
     // Not before: if it is not our screen, the cursor belongs to somebody else
-    cursors.wShowCursor(screen.root_win, c.WCUR_ROOT);
+    cursors.wShowCursor(screen.root_win, cursors.shapes.root);
     return true;
 }
 
@@ -132,41 +133,41 @@ pub fn deinit(screen: *c.WScreen) void {
 }
 
 const indicators = .{
-    .{ "menu_radio_indicator", &c.MENU_RADIO_INDICATOR_XBM_DATA, c.MENU_RADIO_INDICATOR_XBM_SIZE },
-    .{ "menu_check_indicator", &c.MENU_CHECK_INDICATOR_XBM_DATA, c.MENU_CHECK_INDICATOR_XBM_SIZE },
-    .{ "menu_mini_indicator", &c.MENU_MINI_INDICATOR_XBM_DATA, c.MENU_MINI_INDICATOR_XBM_SIZE },
-    .{ "menu_hide_indicator", &c.MENU_HIDE_INDICATOR_XBM_DATA, c.MENU_HIDE_INDICATOR_XBM_SIZE },
-    .{ "menu_shade_indicator", &c.MENU_SHADE_INDICATOR_XBM_DATA, c.MENU_SHADE_INDICATOR_XBM_SIZE },
-    .{ "menu_snap_vertical_indicator", &c.MENU_SNAP_V_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
-    .{ "menu_snap_horizontal_indicator", &c.MENU_SNAP_H_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
-    .{ "menu_central_indicator", &c.MENU_CENTRAL_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
-    .{ "menu_snap_rh_indicator", &c.MENU_SNAP_RH_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
-    .{ "menu_snap_lh_indicator", &c.MENU_SNAP_LH_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
-    .{ "menu_snap_th_indicator", &c.MENU_SNAP_TH_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
-    .{ "menu_snap_bh_indicator", &c.MENU_SNAP_BH_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
-    .{ "menu_snap_tl_indicator", &c.MENU_SNAP_TL_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
-    .{ "menu_snap_tr_indicator", &c.MENU_SNAP_TR_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
-    .{ "menu_snap_bl_indicator", &c.MENU_SNAP_BL_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
-    .{ "menu_snap_br_indicator", &c.MENU_SNAP_BR_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
-    .{ "menu_snap_tiled_indicator", &c.MENU_SNAP_TILED_INDICATOR_XBM_DATA, c.MENU_SNAP_INDICATOR_W_XBM_SIZE },
+    .{ "menu_radio_indicator", &pictures.signs.radio, pictures.signs.width },
+    .{ "menu_check_indicator", &pictures.signs.check, pictures.signs.width },
+    .{ "menu_mini_indicator", &pictures.signs.miniwindow, pictures.signs.width },
+    .{ "menu_hide_indicator", &pictures.signs.hidden, pictures.signs.width },
+    .{ "menu_shade_indicator", &pictures.signs.shaded, pictures.signs.width },
+    .{ "menu_snap_vertical_indicator", &pictures.signs.snap_vertically, pictures.signs.wide_width },
+    .{ "menu_snap_horizontal_indicator", &pictures.signs.snap_horizontally, pictures.signs.wide_width },
+    .{ "menu_central_indicator", &pictures.signs.central, pictures.signs.wide_width },
+    .{ "menu_snap_rh_indicator", &pictures.signs.snap_right, pictures.signs.wide_width },
+    .{ "menu_snap_lh_indicator", &pictures.signs.snap_left, pictures.signs.wide_width },
+    .{ "menu_snap_th_indicator", &pictures.signs.snap_top, pictures.signs.wide_width },
+    .{ "menu_snap_bh_indicator", &pictures.signs.snap_bottom, pictures.signs.wide_width },
+    .{ "menu_snap_tl_indicator", &pictures.signs.snap_top_left, pictures.signs.wide_width },
+    .{ "menu_snap_tr_indicator", &pictures.signs.snap_top_right, pictures.signs.wide_width },
+    .{ "menu_snap_bl_indicator", &pictures.signs.snap_bottom_left, pictures.signs.wide_width },
+    .{ "menu_snap_br_indicator", &pictures.signs.snap_bottom_right, pictures.signs.wide_width },
+    .{ "menu_snap_tiled_indicator", &pictures.signs.tiled, pictures.signs.wide_width },
 };
 
 /// Those that windows and menus share. Nobody frees them.
 fn createPixmaps(screen: *c.WScreen) void {
     inline for (indicators) |indicator| {
         const name, const data, const width = indicator;
-        const height = c.MENU_SNAP_INDICATOR_H_XBM_SIZE;
+        const height = pictures.signs.height;
         comptime std.debug.assert(data.len == (width + 7) / 8 * height);
         @field(screen, name) = shared(pixmaps.wPixmapCreateFromXBMData(data, width, height));
     }
     create_logo_image(screen);
 
     const next = preferences.new_style == preferences.titlebars.next;
-    const buttons = [_]struct { usize, [*c][*c]u8 }{
-        .{ c.WBUT_CLOSE, if (next) &c.NEXT_CLOSE_XPM else &c.PRED_CLOSE_XPM },
-        .{ c.WBUT_BROKENCLOSE, if (next) &c.NEXT_BROKEN_CLOSE_XPM else &c.PRED_BROKEN_CLOSE_XPM },
-        .{ c.WBUT_ICONIFY, if (next) &c.NEXT_ICONIFY_XPM else &c.PRED_ICONIFY_XPM },
-        .{ c.WBUT_KILL, if (next) &c.NEXT_KILL_XPM else &c.PRED_KILL_XPM },
+    const buttons = [_]struct { usize, [*:null]const ?[*:0]const u8 }{
+        .{ pictures.buttons.close, if (next) &pictures.next.close else &pictures.classic.close },
+        .{ pictures.buttons.broken_close, if (next) &pictures.next.broken_close else &pictures.classic.broken_close },
+        .{ pictures.buttons.iconify, if (next) &pictures.next.iconify else &pictures.classic.iconify },
+        .{ pictures.buttons.kill, if (next) &pictures.next.kill else &pictures.classic.kill },
     };
     for (buttons) |button| screen.b_pixmaps[button[0]] = shared(pixmaps.wPixmapCreateFromXPMData(screen, button[1]));
 }
@@ -299,7 +300,7 @@ pub fn restoreState(screen: *c.WScreen) void {
     const state = readState(screen);
     screen.session_state = plist.forC(state);
     const flags = &preferences.flags;
-    if (!flags.nodock) screen.dock = dockstate.restoreDock(screen, state.get("Dock"), c.WM_DOCK);
+    if (!flags.nodock) screen.dock = dockstate.restoreDock(screen, state.get("Dock"), docks.kinds.dock);
     if (!flags.noclip) screen.clip_icon = dockstate.restoreClipIcon(screen, state.get("Clip"));
     if (!flags.nodrawer) {
         if (!screen.dock.*.on_right_side) {

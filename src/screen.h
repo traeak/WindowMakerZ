@@ -29,10 +29,6 @@
 
 #include <wraster.h>
 
-#define PRINT_SCREEN 1
-#define PRINT_WINDOW 2
-#define PRINT_PARTIAL 3
-
 /* One of the renderer, see fonts.zig */
 typedef struct WFont WFont;
 
@@ -55,14 +51,6 @@ typedef struct WDrawerChain {
     struct WDock *adrawer;
     struct WDrawerChain *next;
 } WDrawerChain;
-
-typedef enum {
-    MARK_CAPTURE_IDLE  = 0,
-    MARK_CAPTURE_SET   = 1,
-    MARK_CAPTURE_BRING = 2,
-    MARK_CAPTURE_JUMP  = 3,
-    MARK_CAPTURE_SWAP  = 4
-} WMarkCaptureMode;
 
 /*
  * each WScreen is saved into a context associated with its root window
@@ -285,7 +273,7 @@ typedef struct _WScreen {
         bool jump_back_pending;
         bool ignore_focus_events;
         uint8_t in_hot_corner;
-        uint8_t mark_capture_mode;  /* one of WMarkCaptureMode */
+        uint8_t mark_capture_mode;  /* see marks.zig */
 
     } flags;
 } WScreen;

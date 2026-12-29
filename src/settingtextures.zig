@@ -53,19 +53,19 @@ pub fn make(screen: *c.WScreen, list: *Plist) ?*c.WTexture {
             if (count(list) != 2) return null;
             return @ptrCast(@alignCast(textures.wTextureMakeSolid(screen, colorAt(list, 1) orelse return null)));
         },
-        .hgradient => gradient(screen, list, c.WTEX_HGRADIENT),
-        .vgradient => gradient(screen, list, c.WTEX_VGRADIENT),
-        .dgradient => gradient(screen, list, c.WTEX_DGRADIENT),
+        .hgradient => gradient(screen, list, textures.kinds.horizontal),
+        .vgradient => gradient(screen, list, textures.kinds.vertical),
+        .dgradient => gradient(screen, list, textures.kinds.diagonal),
         .igradient => interwoven(screen, list),
-        .mhgradient => manyColors(screen, list, c.WTEX_MHGRADIENT),
-        .mvgradient => manyColors(screen, list, c.WTEX_MVGRADIENT),
-        .mdgradient => manyColors(screen, list, c.WTEX_MDGRADIENT),
-        .spixmap => picture(screen, list, c.WTP_SCALE),
-        .cpixmap => picture(screen, list, c.WTP_CENTER),
-        .tpixmap => picture(screen, list, c.WTP_TILE),
-        .thgradient => textured(screen, list, c.WTEX_THGRADIENT),
-        .tvgradient => textured(screen, list, c.WTEX_TVGRADIENT),
-        .tdgradient => textured(screen, list, c.WTEX_TDGRADIENT),
+        .mhgradient => manyColors(screen, list, textures.kinds.multi_horizontal),
+        .mvgradient => manyColors(screen, list, textures.kinds.multi_vertical),
+        .mdgradient => manyColors(screen, list, textures.kinds.multi_diagonal),
+        .spixmap => picture(screen, list, textures.placement.scale),
+        .cpixmap => picture(screen, list, textures.placement.center),
+        .tpixmap => picture(screen, list, textures.placement.tile),
+        .thgradient => textured(screen, list, textures.kinds.textured_horizontal),
+        .tvgradient => textured(screen, list, textures.kinds.textured_vertical),
+        .tdgradient => textured(screen, list, textures.kinds.textured_diagonal),
         .function => {
             common.warning(@src(), "function texture support has been removed", .{});
             return null;

@@ -21,6 +21,7 @@ const clicks = @import("clicks.zig");
 const hide = @import("hide.zig");
 const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
+const cursors = @import("x11/cursors.zig");
 const dock_zig = @import("dock.zig");
 const docklaunch = @import("docklaunch.zig");
 const dockslots = @import("dockslots.zig");
@@ -65,7 +66,7 @@ pub fn wAppIconCreateForDock(
     if (command) |text| icon.command = common.copyText(text);
 
     const is_clip = preferences.flags.clip_merged_in_dock and class != null and std.mem.orderZ(u8, class.?, "WMDock") == .eq;
-    attach(icon, icons.icon_create_for_dock(screen, command, instance, class, if (is_clip) c.TILE_CLIP else tile));
+    attach(icon, icons.icon_create_for_dock(screen, command, instance, class, if (is_clip) icons.tiles.clip else tile));
     return icon;
 }
 
@@ -267,7 +268,7 @@ pub fn removeAppIconFor(application: *Application) void {
         icons.wIconUpdate(image);
     } else if (icon.docked) {
         icon.running = false;
-        if (icon.dock.*.type == c.WM_DRAWER) drawers.wDrawerFillTheGap(icon.dock, icon, c.True);
+        if (icon.dock.*.type == dock_zig.kinds.drawer) drawers.wDrawerFillTheGap(icon.dock, icon, c.True);
         dock_zig.wDockDetach(icon.dock, icon);
     } else wAppIconDestroy(icon);
     application.app_icon = null;
@@ -470,7 +471,7 @@ pub fn appIconMouseDown(descriptor: [*c]c.WObjDescriptor, pressed: [*c]c.WEvent)
         c.Button2 => if (objects.wApplicationOf(icon.icon.*.owner.*.main_window)) |application| launchAgain(application),
         c.Button3 => {
             const application: *Application = objects.wApplicationOf(icon.icon.*.owner.*.main_window) orelse return;
-            if (event.send_event != 0 and input.wGrabPointer(icon.icon.*.core.*.window, c.True, input.drag_events, c.WCUR_NORMAL) == 0)
+            if (event.send_event != 0 and input.wGrabPointer(icon.icon.*.core.*.window, c.True, input.drag_events, cursors.shapes.normal) == 0)
                 return common.warning(@src(), "pointer grab failed for appicon menu", .{});
             const menu = openMenu(application, event.x_root, event.y_root);
             // The button can stay pressed to choose an entry
@@ -509,7 +510,7 @@ pub fn wHandleAppIconMove(icon: *AppIcon, press: *c.WEvent) c.Bool {
     if (!has(press, preferences.modifier_mask)) {
         stacking.wRaiseFrame(core);
     } else if (icon.dock == null) stacking.wLowerFrame(core); // Else the user wants to take it out of the dock
-    if (input.wGrabPointer(core.window, c.True, input.drag_events, c.WCUR_NORMAL) == 0)
+    if (input.wGrabPointer(core.window, c.True, input.drag_events, cursors.shapes.normal) == 0)
         common.warning(@src(), "Pointer grab failed in wHandleAppIconMove", .{});
 
     var move: Move = .init(icon);
@@ -528,7 +529,7 @@ pub fn wHandleAppIconMove(icon: *AppIcon, press: *c.WEvent) c.Bool {
                 moved = true;
                 if (!dragged) {
                     if (@abs(press.x - event.x) < c.MOVE_THRESHOLD and @abs(press.y - event.y) < c.MOVE_THRESHOLD) continue;
-                    input.wChangeGrabCursor(c.WCUR_MOVE);
+                    input.wChangeGrabCursor(cursors.shapes.move);
                     dragged = true;
                 }
                 move.to(event.x_root - press.x, event.y_root - press.y, has(&event, preferences.modifier_mask));
@@ -657,7 +658,7 @@ const Move = struct {
     }
 
     fn leave(move: *Move, dock: *Dock) void {
-        if (dock.type == c.WM_DRAWER) drawers.wDrawerFillTheGap(dock, move.icon, @intFromBool(dock == move.home));
+        if (dock.type == dock_zig.kinds.drawer) drawers.wDrawerFillTheGap(dock, move.icon, @intFromBool(dock == move.home));
         if (move.was_collapsed) collapse(dock);
         if (dock.auto_raise_lower) dock_zig.wDockLower(dock);
     }
@@ -713,7 +714,7 @@ const Move = struct {
         defer common.release(icon);
         const home = move.home orelse {
             if (dock_zig.wDockAttachIcon(dock, icon, move.column, move.row) == 0 and !icon.destroyed) {
-                if (dock.type == c.WM_DRAWER) drawers.wDrawerFillTheGap(dock, icon, c.False);
+                if (dock.type == dock_zig.kinds.drawer) drawers.wDrawerFillTheGap(dock, icon, c.False);
                 move.slideBack();
                 wAppIconMove(icon, move.old_x, move.old_y);
             }
@@ -721,8 +722,8 @@ const Move = struct {
         };
         const has_moved = dock_zig.wDockMoveIconBetweenDocks(home, dock, icon, move.column, move.row) != 0;
         if (!has_moved and !icon.destroyed) {
-            if (dock.type == c.WM_DRAWER) drawers.wDrawerFillTheGap(dock, icon, c.False);
-            if (home.type == c.WM_DRAWER) makeRoom(home, icon);
+            if (dock.type == dock_zig.kinds.drawer) drawers.wDrawerFillTheGap(dock, icon, c.False);
+            if (home.type == dock_zig.kinds.drawer) makeRoom(home, icon);
             move.slideBack();
             dock_zig.wDockReattachIcon(home, icon, icon.xindex, icon.yindex);
         } else tidyUp(home);

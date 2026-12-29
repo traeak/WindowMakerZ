@@ -27,7 +27,7 @@ pub fn pressed(event: *c.WEvent) void {
     const screen: *c.WScreen = startup.wScreenForRootWindow(event.root) orelse startup.wScreenForWindow(event.window) orelse return;
     // Without CapsLock and the like
     const modifiers = event.state & shortcut.modifiers_mask;
-    if (screen.flags.mark_capture_mode != c.MARK_CAPTURE_IDLE) return marks.keyPressed(screen, event, modifiers);
+    if (screen.flags.mark_capture_mode != marks.purpose.none) return marks.keyPressed(screen, event, modifiers);
 
     const code: c.KeyCode = @truncate(event.keycode);
     if (@as(?*c.WKeyNode, shortcut.curpos)) |position| {

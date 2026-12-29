@@ -4,9 +4,11 @@ const common = @import("common.zig");
 const framepaint = @import("framepaint.zig");
 const framewin = @import("framewin.zig");
 const global = @import("global.zig");
+const gnustep = @import("gnustep.zig");
 const iconpaint = @import("iconpaint.zig");
 const icons = @import("icon.zig");
 const notifications = @import("notifications.zig");
+const pictures = @import("pictures.zig");
 const pixmaps = @import("pixmap.zig");
 const preferences = @import("preferences.zig");
 const c = common.c;
@@ -23,7 +25,7 @@ const Frame = c.WFrameWindow;
 pub fn create(window: *Window, level: c_int, place: common.c.WMRect, parts: c_int, like: ?*const c.WWindowInfo) *Frame {
     const screen: *c.WScreen = window.screen_ptr;
     var flags = parts;
-    if (has_language and preferences.modelock != 0) flags |= c.WFF_LANGUAGE_BUTTON;
+    if (has_language and preferences.modelock != 0) flags |= framewin.features.language_button;
     const frame: *Frame = framewin.wFrameWindowCreate(
         screen,
         level,
@@ -68,9 +70,9 @@ pub fn listenToButtons(window: *Window) void {
 /// Those that a new window does not have.
 pub fn hideButtons(window: *Window) void {
     var buttons: c_int = 0;
-    if (hasAttribute(window, "no_close_button")) buttons |= c.WFF_RIGHT_BUTTON;
-    if (hasAttribute(window, "no_miniaturize_button")) buttons |= c.WFF_LEFT_BUTTON;
-    if (has_language and (hasAttribute(window, "no_language_button") or hasAttribute(window, "no_focusable"))) buttons |= c.WFF_LANGUAGE_BUTTON;
+    if (hasAttribute(window, "no_close_button")) buttons |= framewin.features.right_button;
+    if (hasAttribute(window, "no_miniaturize_button")) buttons |= framewin.features.left_button;
+    if (has_language and (hasAttribute(window, "no_language_button") or hasAttribute(window, "no_focusable"))) buttons |= framewin.features.language_button;
     if (buttons != 0) framewin.wFrameWindowHideButton(window.frame, buttons);
 }
 
@@ -122,23 +124,23 @@ pub fn wWindowUpdateButtonImages(window: *Window) void {
 
     if (!hasAttribute(window, "no_miniaturize_button")) {
         const image: ?*c.WPixmap = if (own) |known|
-            ownImage(screen, frame.lbutton_image, known, c.GSMiniaturizePixmapAttr, known.miniaturize_pixmap, c.GSMiniaturizeMaskAttr, known.miniaturize_mask)
+            ownImage(screen, frame.lbutton_image, known, gnustep.given.miniaturize_pixmap, known.miniaturize_pixmap, gnustep.given.miniaturize_mask, known.miniaturize_mask)
         else
             null;
-        setImage(&frame.lbutton_image, image orelse screen.b_pixmaps[c.WBUT_ICONIFY]);
+        setImage(&frame.lbutton_image, image orelse screen.b_pixmaps[pictures.buttons.iconify]);
     }
     if (!hasAttribute(window, "no_close_button")) {
         const image: ?*c.WPixmap = if (own) |known|
-            ownImage(screen, frame.rbutton_image, known, c.GSClosePixmapAttr, known.close_pixmap, c.GSCloseMaskAttr, known.close_mask)
+            ownImage(screen, frame.rbutton_image, known, gnustep.given.close_pixmap, known.close_pixmap, gnustep.given.close_mask, known.close_mask)
         else
             null;
         setImage(&frame.rbutton_image, image orelse screen.b_pixmaps[
             if (hasAttribute(window, "kill_close"))
-                c.WBUT_KILL
+                pictures.buttons.kill
             else if (window.client_flags.broken_close)
-                c.WBUT_BROKENCLOSE
+                pictures.buttons.broken_close
             else
-                c.WBUT_CLOSE
+                pictures.buttons.close
         ]);
     }
     framepaint.wFrameWindowPaint(frame);
@@ -170,13 +172,13 @@ fn setImage(button: *[*c]c.WPixmap, image: ?*c.WPixmap) void {
 /// After a change of what the window has.
 pub fn wWindowConfigureBorders(window: *Window) void {
     const frame: *Frame = window.frame orelse return;
-    var parts: c_int = c.WFF_LEFT_BUTTON | c.WFF_RIGHT_BUTTON;
-    if (has_language and preferences.modelock != 0) parts |= c.WFF_LANGUAGE_BUTTON;
-    if (common.hasTitlebar(window)) parts |= c.WFF_TITLEBAR;
-    if (common.hasResizebar(window) and common.isResizable(window)) parts |= c.WFF_RESIZEBAR;
-    if (common.hasBorder(window)) parts |= c.WFF_BORDER;
-    if (window.flags.shaded) parts |= c.WFF_IS_SHADED;
-    if (window.flags.selected) parts |= c.WFF_SELECTED;
+    var parts: c_int = framewin.features.left_button | framewin.features.right_button;
+    if (has_language and preferences.modelock != 0) parts |= framewin.features.language_button;
+    if (common.hasTitlebar(window)) parts |= framewin.features.titlebar;
+    if (common.hasResizebar(window) and common.isResizable(window)) parts |= framewin.features.resizebar;
+    if (common.hasBorder(window)) parts |= framewin.features.border;
+    if (window.flags.shaded) parts |= framewin.features.is_shaded;
+    if (window.flags.selected) parts |= framewin.features.selected;
 
     const old_height = frame.top_width;
     framewin.wFrameWindowUpdateBorders(frame, parts);
@@ -202,10 +204,10 @@ pub fn wWindowConfigureBorders(window: *Window) void {
 fn buttonsWhere(window: *const Window, appear: bool) c_int {
     const flags = &window.frame.*.flags;
     var buttons: c_int = 0;
-    if (hasAttribute(window, "no_miniaturize_button") != appear and flags.hide_left_button == appear) buttons |= c.WFF_LEFT_BUTTON;
+    if (hasAttribute(window, "no_miniaturize_button") != appear and flags.hide_left_button == appear) buttons |= framewin.features.left_button;
     if (has_language) if (hasAttribute(window, "no_language_button") != appear and flags.hide_language_button == appear) {
-        buttons |= c.WFF_LANGUAGE_BUTTON;
+        buttons |= framewin.features.language_button;
     };
-    if (hasAttribute(window, "no_close_button") != appear and flags.hide_right_button == appear) buttons |= c.WFF_RIGHT_BUTTON;
+    if (hasAttribute(window, "no_close_button") != appear and flags.hide_right_button == appear) buttons |= framewin.features.right_button;
     return buttons;
 }

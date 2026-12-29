@@ -38,6 +38,7 @@ const preferences = @import("preferences.zig");
 const screenshot = @import("screenshot.zig");
 const startup = @import("startup.zig");
 const window_zig = @import("window.zig");
+const windowlevels = @import("windowlevels.zig");
 const windowplace = @import("windowplace.zig");
 const workspaces = @import("workspace.zig");
 
@@ -91,15 +92,15 @@ pub fn run(command: c_int, screen: *c.WScreen, window: ?*c.WWindow, event: *c.WE
         keybindings.run => commands.ExecuteInputCommand(screen, common.tr("exec %A(Run, Type command:)")),
         // Never without a question
         keybindings.exit => commands.ExecuteExitCommand(screen, 0),
-        keybindings.print_screen => screenshot.ScreenCapture(screen, c.PRINT_SCREEN),
-        keybindings.print_window => screenshot.ScreenCapture(screen, c.PRINT_WINDOW),
-        keybindings.print_part => screenshot.ScreenCapture(screen, c.PRINT_PARTIAL),
+        keybindings.print_screen => screenshot.ScreenCapture(screen, screenshot.subject.screen),
+        keybindings.print_window => screenshot.ScreenCapture(screen, screenshot.subject.window),
+        keybindings.print_part => screenshot.ScreenCapture(screen, screenshot.subject.part),
         keybindings.raise_or_lower_clip => if (!preferences.flags.noclip) {
             docks.wDockRaiseLower(screen.workspaces[@intCast(screen.current_workspace)].*.clip);
         },
         keybindings.raise_or_lower_dock => if (!preferences.flags.nodock) docks.wDockRaiseLower(screen.dock),
-        keybindings.mark_bring => marks.wait(screen, c.MARK_CAPTURE_BRING),
-        keybindings.mark_jump => marks.wait(screen, c.MARK_CAPTURE_JUMP),
+        keybindings.mark_bring => marks.wait(screen, marks.purpose.bring),
+        keybindings.mark_jump => marks.wait(screen, marks.purpose.jump),
         else => if (@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) {
             if (command == keybindings.toggle_language) toggleLanguage(screen);
         },
@@ -142,8 +143,8 @@ fn forFocused(command: c_int, screen: *c.WScreen, window: *c.WWindow, event: *co
             winmenu.CloseWindowMenu(screen);
             hide.wHideOtherApplications(window);
         },
-        keybindings.keep_on_top => toggleLevel(screen, core, c.WMFloatingLevel),
-        keybindings.keep_at_bottom => toggleLevel(screen, core, c.WMSunkenLevel),
+        keybindings.keep_on_top => toggleLevel(screen, core, windowlevels.floating),
+        keybindings.keep_at_bottom => toggleLevel(screen, core, windowlevels.sunken),
         keybindings.omnipresent => {
             winmenu.CloseWindowMenu(screen);
             window_zig.wWindowSetOmnipresent(window, @intFromBool(!window.flags.omnipresent));
@@ -169,9 +170,9 @@ fn forFocused(command: c_int, screen: *c.WScreen, window: *c.WWindow, event: *co
         },
         keybindings.select => toggleSelected(window),
         keybindings.relaunch => _ = main.RelaunchWindow(window),
-        keybindings.mark_set => marks.wait(screen, c.MARK_CAPTURE_SET),
+        keybindings.mark_set => marks.wait(screen, marks.purpose.set),
         keybindings.mark_unset => if (window.mark_key_label != null) window_zig.wWindowUnsetMark(window),
-        keybindings.mark_swap => marks.wait(screen, c.MARK_CAPTURE_SWAP),
+        keybindings.mark_swap => marks.wait(screen, marks.purpose.swap),
         else => return false,
     }
     return true;
@@ -200,7 +201,7 @@ fn maximizing(command: c_int) ?Maximizing {
 
 fn toggleLevel(screen: *c.WScreen, core: *c.WCoreWindow, level: c_int) void {
     winmenu.CloseWindowMenu(screen);
-    stacking.ChangeStackingLevel(core, if (core.stacking.*.window_level != level) level else c.WMNormalLevel);
+    stacking.ChangeStackingLevel(core, if (core.stacking.*.window_level != level) level else windowlevels.normal);
 }
 
 fn toggleSelected(window: *c.WWindow) void {

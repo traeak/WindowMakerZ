@@ -22,6 +22,7 @@ const iconpaint = @import("iconpaint.zig");
 const names = @import("names.zig");
 const xinerama = @import("xinerama.zig");
 const appicons = @import("appicon.zig");
+const icons = @import("icon.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
 const savedstates = @import("savedstates.zig");
@@ -113,7 +114,7 @@ fn execute(icon: *AppIcon, command: [*:0]const u8, saved: ?*c.WSavedState) c.pid
     }
     const state = saved orelse new: {
         const state = gpa.create(c.WSavedState) catch common.oom();
-        const is_everywhere = icon.dock == screen.dock or icon.dock.*.type == c.WM_DRAWER or icon.omnipresent;
+        const is_everywhere = icon.dock == screen.dock or icon.dock.*.type == dock_file.kinds.drawer or icon.omnipresent;
         state.* = std.mem.zeroInit(c.WSavedState, .{
             .workspace = if (is_everywhere) -1 else screen.current_workspace,
             .hidden = -1,
@@ -293,7 +294,7 @@ fn arrived(dock: *Dock, icon: *AppIcon, window: c.Window, program: Program) void
 /// From where the icon would be if it was not docked.
 fn slideIn(dock: *const Dock, icon: *const AppIcon, program: Program) void {
     const screen: *Screen = dock.screen_ptr;
-    const copy: *AppIcon = appicons.wAppIconCreateForDock(screen, null, program.instance, program.class, c.TILE_NORMAL);
+    const copy: *AppIcon = appicons.wAppIconCreateForDock(screen, null, program.instance, program.class, icons.tiles.normal);
     defer appicons.wAppIconDestroy(copy);
     var x: c_int = 0;
     var y: c_int = 0;

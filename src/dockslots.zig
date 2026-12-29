@@ -47,8 +47,8 @@ pub fn wDockSnapIcon(dock: *Dock, icon: *AppIcon, x: c_int, y: c_int, column: *c
     const wanted: Place = .{ .x = placeOf(x -% dock.x_pos), .y = placeOf(y -% dock.y_pos) };
     if (!isOnScreen(dock.screen_ptr, position(dock.x_pos, wanted.x), position(dock.y_pos, wanted.y))) return c.False;
     const found = switch (dock.type) {
-        c.WM_DOCK => inDock(dock, icon, wanted, stays, y),
-        c.WM_CLIP => inClip(dock, icon, wanted, stays),
+        dock_file.kinds.dock => inDock(dock, icon, wanted, stays, y),
+        dock_file.kinds.clip => inClip(dock, icon, wanted, stays),
         else => inDrawer(dock, icon, wanted, stays),
     } orelse return c.False;
     column.* = found.x;
@@ -146,12 +146,12 @@ pub fn wDockFindFreeSlot(dock: *Dock, column: *c_int, row: *c_int) c.Bool {
 
 fn freePlace(dock: *Dock) ?Place {
     const screen: *Screen = dock.screen_ptr;
-    if (dock.type == c.WM_DRAWER) {
+    if (dock.type == dock_file.kinds.drawer) {
         if (dock.icon_count >= dock.max_icons) return null;
         return .{ .x = if (dock.on_right_side) -dock.icon_count else dock.icon_count, .y = 0 };
     }
     // Those that are on all workspaces are only in the clip of the current one
-    const is_other_clip = dock.type == c.WM_CLIP and dock != dock_file.currentClip(screen);
+    const is_other_clip = dock.type == dock_file.kinds.clip and dock != dock_file.currentClip(screen);
     const others = if (is_other_clip) screen.global_icon_count else 0;
     if (dock.icon_count + others >= dock.max_icons) return null;
 
@@ -162,7 +162,7 @@ fn freePlace(dock: *Dock) ?Place {
     while (next) |link| : (next = link.next) taken.append(gpa, .{ .x = link.aicon.*.xindex, .y = link.aicon.*.yindex }) catch common.oom();
 
     const size = iconSize();
-    if (dock.type == c.WM_CLIP) {
+    if (dock.type == dock_file.kinds.clip) {
         const has_dock_right = !preferences.flags.nodock and screen.dock != null and screen.dock.*.on_right_side;
         const width = @max(if (has_dock_right) screen.scr_width - size else screen.scr_width, dock.x_pos);
         if (slots.Corner.at(dock.x_pos, dock.y_pos, width - size, screen.scr_height - size)) |corner| {

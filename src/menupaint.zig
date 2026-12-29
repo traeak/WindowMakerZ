@@ -8,6 +8,7 @@ const cast = common.cast;
 const gpa = common.gpa;
 const fonts = @import("fonts.zig");
 const framewin = @import("framewin.zig");
+const menus = @import("menu.zig");
 const Picture = @import("x11/present.zig").Picture;
 const render = @import("render");
 const paint = @import("paint.zig");
@@ -47,8 +48,8 @@ fn realize(menu: *c.WMenu) void {
     const screen: *c.WScreen = menu.frame.*.screen_ptr;
     const frame = menu.frame;
 
-    var flags: c_int = c.WFF_BORDER;
-    if (menu.flags.titled) flags |= c.WFF_TITLEBAR | c.WFF_RIGHT_BUTTON;
+    var flags: c_int = framewin.features.border;
+    if (menu.flags.titled) flags |= framewin.features.titlebar | framewin.features.right_button;
     framewin.wFrameWindowUpdateBorders(frame, flags);
 
     var title_width: i32 = 0;
@@ -136,11 +137,11 @@ fn renderBackground(menu: *c.WMenu, width: i32, height: i32) ?*Image {
     };
     const canvas = Canvas.init(image);
     image.fill(colorOf(texture.*.any.color));
-    if (texture.*.any.type == c.WTEX_SOLID) return image;
+    if (texture.*.any.type == textures.kinds.solid) return image;
 
     // Each entry has its own bevel, or there is one around all of them
     const each = preferences.menu_style == preferences.menus.normal;
-    const part: *Image = @ptrCast(textures.wTextureRenderImage(texture, width, if (each) menu.entry_height else height + 1, c.WREL_MENUENTRY) orelse return image);
+    const part: *Image = @ptrCast(textures.wTextureRenderImage(texture, width, if (each) menu.entry_height else height + 1, textures.reliefs.menu_entry) orelse return image);
     defer part.release();
     // The alpha channel means nothing here: a bevel changes it
     if (each) {
@@ -170,7 +171,7 @@ fn drawEntry(menu: *c.WMenu, image: *Image, index: usize, selected: bool) void {
     const h = area.h;
 
     if (selected) canvas.fill(.{ .x = 1, .y = y + 1, .w = w - 2, .h = h - 3 }, colorOf(screen.select_color));
-    if (screen.menu_item_texture.*.any.type == c.WTEX_SOLID) drawFrame(canvas, relief, area, edgesOf(menu, index));
+    if (screen.menu_item_texture.*.any.type == textures.kinds.solid) drawFrame(canvas, relief, area, edgesOf(menu, index));
 
     const color = colorOf(if (!entry.flags.enabled)
         screen.dtext_color
@@ -230,23 +231,23 @@ fn iconOf(entry: *const c.WMenuEntry) ?*Image {
 
 fn indicatorOf(screen: *const c.WScreen, kind: u8) ?*Image {
     const pixmap = switch (kind) {
-        c.MI_DIAMOND => screen.menu_radio_indicator,
-        c.MI_CHECK => screen.menu_check_indicator,
-        c.MI_MINIWINDOW => screen.menu_mini_indicator,
-        c.MI_HIDDEN => screen.menu_hide_indicator,
-        c.MI_SHADED => screen.menu_shade_indicator,
-        c.MI_SNAP_V => screen.menu_snap_vertical_indicator,
-        c.MI_SNAP_H => screen.menu_snap_horizontal_indicator,
-        c.MI_CENTRAL => screen.menu_central_indicator,
-        c.MI_SNAP_RH => screen.menu_snap_rh_indicator,
-        c.MI_SNAP_LH => screen.menu_snap_lh_indicator,
-        c.MI_SNAP_TH => screen.menu_snap_th_indicator,
-        c.MI_SNAP_BH => screen.menu_snap_bh_indicator,
-        c.MI_SNAP_TL => screen.menu_snap_tl_indicator,
-        c.MI_SNAP_TR => screen.menu_snap_tr_indicator,
-        c.MI_SNAP_BL => screen.menu_snap_bl_indicator,
-        c.MI_SNAP_BR => screen.menu_snap_br_indicator,
-        c.MI_SNAP_TILED => screen.menu_snap_tiled_indicator,
+        menus.signs.diamond => screen.menu_radio_indicator,
+        menus.signs.check => screen.menu_check_indicator,
+        menus.signs.miniwindow => screen.menu_mini_indicator,
+        menus.signs.hidden => screen.menu_hide_indicator,
+        menus.signs.shaded => screen.menu_shade_indicator,
+        menus.signs.snap_vertically => screen.menu_snap_vertical_indicator,
+        menus.signs.snap_horizontally => screen.menu_snap_horizontal_indicator,
+        menus.signs.central => screen.menu_central_indicator,
+        menus.signs.snap_right => screen.menu_snap_rh_indicator,
+        menus.signs.snap_left => screen.menu_snap_lh_indicator,
+        menus.signs.snap_top => screen.menu_snap_th_indicator,
+        menus.signs.snap_bottom => screen.menu_snap_bh_indicator,
+        menus.signs.snap_top_left => screen.menu_snap_tl_indicator,
+        menus.signs.snap_top_right => screen.menu_snap_tr_indicator,
+        menus.signs.snap_bottom_left => screen.menu_snap_bl_indicator,
+        menus.signs.snap_bottom_right => screen.menu_snap_br_indicator,
+        menus.signs.tiled => screen.menu_snap_tiled_indicator,
         else => return null,
     };
     if (pixmap == null) return null;

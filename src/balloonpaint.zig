@@ -4,6 +4,7 @@
 const common = @import("common.zig");
 const c = common.c;
 const fonts = @import("fonts.zig");
+const icons = @import("icon.zig");
 const paint = @import("paint.zig");
 const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
@@ -51,7 +52,7 @@ fn showBox(screen: *c.WScreen, window: c.Window, object: render.Rect, string: []
 
 /// What a miniaturized window contained, and its title above that if there is one.
 pub fn wBalloonShowPreview(screen: *c.WScreen, window: c.Window, object_x: c_int, object_y: c_int, title: [*c]const u8, preview: *const c.RImage) void {
-    const border = c.MINIPREVIEW_BORDER;
+    const border = icons.preview_border;
     const font = fonts.get(screen.info_text_font);
     const w: i32 = preferences.minipreview_size;
     const shortened: [*c]u8 = if (title != null) fonts.shorten(fonts.get(screen.info_text_font), title, w - border * 2) else null;

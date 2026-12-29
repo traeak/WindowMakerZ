@@ -360,7 +360,7 @@ fn addWindows(menu: *c.WMenu, title: ?[*:0]const u8) ?*c.WMenuEntry {
     submenu.on_destroy = forgetWindows;
     screen.switch_menu = submenu;
     var next: ?*c.WWindow = screen.focused_window;
-    while (next) |window| : (next = window.prev) switchmenu.UpdateSwitchMenu(screen, window, c.ACTION_ADD);
+    while (next) |window| : (next = window.prev) switchmenu.UpdateSwitchMenu(screen, window, switchmenu.news.added);
     return addSubmenu(menu, title, submenu);
 }
 

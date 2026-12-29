@@ -18,23 +18,10 @@
  *  with this program; if not, see <https://www.gnu.org/licenses/>.
  */
 
-
 #ifndef WMGNUSTEP_H_
 #define WMGNUSTEP_H_
 
 #include <X11/Xproto.h>
-
-
-#define GNUSTEP_WM_MINIATURIZE_WINDOW "_GNUSTEP_WM_MINIATURIZE_WINDOW"
-
-#define GNUSTEP_WM_ATTR_NAME  "_GNUSTEP_WM_ATTR"
-
-#define	GNUSTEP_TITLEBAR_STATE 	"_GNUSTEP_TITLEBAR_STATE"
-enum {
-    WMTitleBarKey = 0,
-    WMTitleBarNormal = 1,
-    WMTitleBarMain = 2
-};
 
 #ifndef _DEFINED_GNUSTEP_WINDOW_INFO
 #define	_DEFINED_GNUSTEP_WINDOW_INFO
@@ -61,7 +48,6 @@ enum {
     WMScreenSaverWindowLevel = 1000
 };
 
-
 /* window attributes */
 enum {
     WMBorderlessWindowMask = 0,
@@ -77,7 +63,6 @@ enum {
 /* window manager -> appkit notifications */
 #define GNUSTEP_WM_NOTIFICATION		"GNUSTEP_WM_NOTIFICATION"
 
-
 typedef struct {
     CARD32 flags;
     CARD32 window_style;
@@ -90,22 +75,10 @@ typedef struct {
     CARD32 extra_flags;
 } GNUstepWMAttributes;
 
-#define GSWindowStyleAttr 	(1<<0)
-#define GSWindowLevelAttr 	(1<<1)
-#define GSMiniaturizePixmapAttr	(1<<3)
-#define GSClosePixmapAttr	(1<<4)
-#define GSMiniaturizeMaskAttr	(1<<5)
-#define GSCloseMaskAttr		(1<<6)
-#define GSExtraFlagsAttr	(1<<7)
-
 /* extra flags */
 #define GSDocumentEditedFlag	(1<<0)
 
 #define GSNoApplicationIconFlag	(1<<5)
-
-
-#define WMFHideOtherApplications	10
-#define WMFHideApplication		12
 
 #endif
 

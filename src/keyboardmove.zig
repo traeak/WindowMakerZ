@@ -2,6 +2,7 @@
 //! Control they change the size. Return accepts it.
 
 const common = @import("common.zig");
+const cursors = @import("x11/cursors.zig");
 const windowlist = @import("windowlist.zig");
 const c = common.c;
 const drag = @import("dragdisplay.zig");
@@ -34,7 +35,7 @@ pub fn run(window: *c.WWindow) void {
     input.wGrabKeyboard(screen.root_win, c.False);
     if (!window.flags.selected) selectwindows.unselectAll(screen);
     input.wGrabServer();
-    _ = input.wGrabPointer(screen.root_win, c.True, c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, c.WCUR_NORMAL);
+    _ = input.wGrabPointer(screen.root_win, c.True, c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, cursors.shapes.normal);
     change.toggle();
     if (window.flags.shaded and screen.selected_windows == null) drag.startPosition(window, change.rect);
 

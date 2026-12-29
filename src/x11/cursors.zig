@@ -1,4 +1,4 @@
-//! The shapes of the pointer. Everybody else says which one of them (WCUR_...) should
+//! The shapes of the pointer. Everybody else says which one of them (see `shapes`) should
 //! be shown, and the configuration says what it looks like.
 
 const std = @import("std");
@@ -6,8 +6,32 @@ const common = @import("../common.zig");
 const display = @import("display.zig");
 const c = common.c;
 
+/// One of `shapes`.
+pub const Shape = c_uint;
+
+pub const shapes = struct {
+    pub const normal: c_int = 0;
+    pub const move: c_int = 1;
+    pub const resize: c_int = 2;
+    pub const resize_top_left: c_int = 3;
+    pub const resize_top_right: c_int = 4;
+    pub const resize_bottom_left: c_int = 5;
+    pub const resize_bottom_right: c_int = 6;
+    pub const resize_vertically: c_int = 7;
+    pub const resize_horizontally: c_int = 8;
+    pub const wait: c_int = 9;
+    pub const arrow: c_int = 10;
+    pub const question: c_int = 11;
+    pub const text: c_int = 12;
+    pub const select: c_int = 13;
+    pub const capture: c_int = 14;
+    pub const root: c_int = 15;
+    pub const empty: c_int = 16;
+    pub const count: c_int = 17;
+};
+
 /// None shows the one of the window behind.
-var cursors: [c.WCUR_LAST]c.Cursor = @splat(c.None);
+var cursors: [shapes.count]c.Cursor = @splat(c.None);
 
 /// The ones of X that the configuration can name.
 const names = .{
@@ -36,24 +60,24 @@ const glyphs = blk: {
 /// Before the configuration is read.
 pub fn wInitCursors() void {
     const first = .{
-        .{ c.WCUR_ROOT, c.XC_left_ptr },
-        .{ c.WCUR_ARROW, c.XC_top_left_arrow },
-        .{ c.WCUR_MOVE, c.XC_fleur },
-        .{ c.WCUR_RESIZE, c.XC_sizing },
-        .{ c.WCUR_TOPLEFTRESIZE, c.XC_top_left_corner },
-        .{ c.WCUR_TOPRIGHTRESIZE, c.XC_top_right_corner },
-        .{ c.WCUR_BOTTOMLEFTRESIZE, c.XC_bottom_left_corner },
-        .{ c.WCUR_BOTTOMRIGHTRESIZE, c.XC_bottom_right_corner },
-        .{ c.WCUR_VERTICALRESIZE, c.XC_sb_v_double_arrow },
-        .{ c.WCUR_HORIZONRESIZE, c.XC_sb_h_double_arrow },
-        .{ c.WCUR_WAIT, c.XC_watch },
-        .{ c.WCUR_QUESTION, c.XC_question_arrow },
-        .{ c.WCUR_TEXT, c.XC_xterm },
-        .{ c.WCUR_SELECT, c.XC_cross },
-        .{ c.WCUR_CAPTURE, c.XC_crosshair },
+        .{ shapes.root, c.XC_left_ptr },
+        .{ shapes.arrow, c.XC_top_left_arrow },
+        .{ shapes.move, c.XC_fleur },
+        .{ shapes.resize, c.XC_sizing },
+        .{ shapes.resize_top_left, c.XC_top_left_corner },
+        .{ shapes.resize_top_right, c.XC_top_right_corner },
+        .{ shapes.resize_bottom_left, c.XC_bottom_left_corner },
+        .{ shapes.resize_bottom_right, c.XC_bottom_right_corner },
+        .{ shapes.resize_vertically, c.XC_sb_v_double_arrow },
+        .{ shapes.resize_horizontally, c.XC_sb_h_double_arrow },
+        .{ shapes.wait, c.XC_watch },
+        .{ shapes.question, c.XC_question_arrow },
+        .{ shapes.text, c.XC_xterm },
+        .{ shapes.select, c.XC_cross },
+        .{ shapes.capture, c.XC_crosshair },
     };
     inline for (first) |entry| cursors[entry[0]] = c.XCreateFontCursor(display.dpy, entry[1]);
-    cursors[c.WCUR_EMPTY] = createEmpty();
+    cursors[shapes.empty] = createEmpty();
 }
 
 fn createEmpty() c.Cursor {
@@ -131,18 +155,18 @@ fn readBitmap(name: [*:0]const u8) ?Bitmap {
 }
 
 /// From now on, instead of the one that there was.
-pub fn wUseCursor(screen: *const c.WScreen, which: c.w_cursor, cursor: c.Cursor) void {
+pub fn wUseCursor(screen: *const c.WScreen, which: Shape, cursor: c.Cursor) void {
     if (cursors[which] != c.None) _ = c.XFreeCursor(display.dpy, cursors[which]);
     cursors[which] = cursor;
-    if (which == c.WCUR_ROOT and cursor != c.None) wShowCursor(screen.root_win, which);
+    if (which == shapes.root and cursor != c.None) wShowCursor(screen.root_win, which);
 }
 
 /// While the pointer is in this window.
-pub fn wShowCursor(window: c.Window, which: c.w_cursor) void {
+pub fn wShowCursor(window: c.Window, which: Shape) void {
     _ = c.XDefineCursor(display.dpy, window, cursors[which]);
 }
 
 /// For calls of X.
-pub fn wCursorOf(which: c.w_cursor) c.Cursor {
+pub fn wCursorOf(which: Shape) c.Cursor {
     return cursors[which];
 }

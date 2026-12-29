@@ -180,9 +180,9 @@ pub const DialogWindow = struct {
         managed.defined_user_flags.no_closable = true;
         managed.user_flags.no_close_button = false;
         managed.defined_user_flags.no_close_button = true;
-        if (@hasDecl(c, "XKB_BUTTON_HINT")) framewin.wFrameWindowHideButton(managed.frame, c.WFF_LANGUAGE_BUTTON);
+        if (@hasDecl(c, "XKB_BUTTON_HINT")) framewin.wFrameWindowHideButton(managed.frame, framewin.features.language_button);
         windowframe.wWindowUpdateButtonImages(managed);
-        framewin.wFrameWindowShowButton(managed.frame, c.WFF_RIGHT_BUTTON);
+        framewin.wFrameWindowShowButton(managed.frame, framewin.features.right_button);
         managed.frame.*.on_click_right = clickClose;
     }
 
@@ -349,9 +349,9 @@ pub const DialogWindow = struct {
     fn setPointer(dialog: *DialogWindow, pointer: Pointer) void {
         dialog.pointer = pointer;
         cursors.wShowCursor(dialog.window, switch (pointer) {
-            .normal => c.WCUR_NORMAL,
-            .text => c.WCUR_TEXT,
-            .hidden => c.WCUR_EMPTY,
+            .normal => cursors.shapes.normal,
+            .text => cursors.shapes.text,
+            .hidden => cursors.shapes.empty,
         });
     }
 

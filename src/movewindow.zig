@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const cores = @import("x11/window.zig");
+const cursors = @import("x11/cursors.zig");
 const directions_zig = @import("directions.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -176,7 +177,7 @@ const Move = struct {
             },
             else => {},
         };
-        input.wChangeGrabCursor(c.WCUR_MOVE);
+        input.wChangeGrabCursor(cursors.shapes.move);
         move.started = true;
         input.wGrabKeyboard(move.screen.root_win, c.False);
         if (move.isAlone()) drag.startPosition(window, move.rect);
@@ -370,7 +371,7 @@ const Move = struct {
         var event: c.WEvent = undefined;
         while (events.wTakeEventOf(c.ButtonMotionMask, c.None, &event) != 0) {}
         if (!move.is_opaque) {
-            _ = input.wGrabPointer(screen.root_win, c.True, c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, c.WCUR_MOVE);
+            _ = input.wGrabPointer(screen.root_win, c.True, c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, cursors.shapes.move);
         }
         return true;
     }

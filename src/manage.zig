@@ -35,6 +35,7 @@ const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const unmanage = @import("unmanage.zig");
 const wdefaults = @import("wdefaults.zig");
+const windowlevels = @import("windowlevels.zig");
 const windowplace = @import("windowplace.zig");
 
 const Window = c.WWindow;
@@ -125,7 +126,7 @@ pub fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
     if (title != null) common.free(title);
     input.wUngrabServer();
 
-    framewin.wFrameWindowChangeState(window.frame, c.WS_UNFOCUSED);
+    framewin.wFrameWindowChangeState(window.frame, framewin.look.unfocused);
     if (!flags.miniaturized and workspace == screen.current_workspace and !flags.hidden) {
         const wants = preferences.auto_focus != 0 or (owner != null and owner.?.flags.focused);
         // Not if the pointer is on another screen
@@ -407,10 +408,10 @@ const Place = struct {
 };
 
 fn addFrame(window: *Window, level: c_int, workspace: c_int, place: Place, info: *const c.WWindowInfo) void {
-    var parts: c_int = c.WFF_LEFT_BUTTON | c.WFF_RIGHT_BUTTON;
-    if (common.hasTitlebar(window)) parts |= c.WFF_TITLEBAR;
-    if (common.hasResizebar(window)) parts |= c.WFF_RESIZEBAR;
-    if (common.hasBorder(window)) parts |= c.WFF_BORDER;
+    var parts: c_int = framewin.features.left_button | framewin.features.right_button;
+    if (common.hasTitlebar(window)) parts |= framewin.features.titlebar;
+    if (common.hasResizebar(window)) parts |= framewin.features.resizebar;
+    if (common.hasBorder(window)) parts |= framewin.features.border;
     const frame = windowframe.create(window, level, place.rect(), parts, info);
     windowhints.wNETWMCheckInitialFrameState(window);
     windowframe.wWindowUpdateButtonImages(window);
@@ -490,11 +491,11 @@ pub fn wManageInternalWindow(
     window.frame_y = y;
 
     const place: Place = .{ .x = x, .y = y, .width = @bitCast(width), .height = @bitCast(height) };
-    const frame = windowframe.create(window, c.WMFloatingLevel, place.rect(), c.WFF_RIGHT_BUTTON | c.WFF_BORDER | c.WFF_TITLEBAR, null);
+    const frame = windowframe.create(window, windowlevels.floating, place.rect(), framewin.features.right_button | framewin.features.border | framewin.features.titlebar, null);
     objects.wObjectAdd(id, &window.client_descriptor);
     _ = framewin.wFrameWindowChangeTitle(frame, title);
     windowframe.wWindowUpdateButtonImages(window);
-    framewin.wFrameWindowHideButton(frame, c.WFF_RIGHT_BUTTON);
+    framewin.wFrameWindowHideButton(frame, framewin.features.right_button);
     windowframe.listen(window);
     frame.workspace = @truncate(screen.current_workspace);
     window.client.y +%= frame.top_width;
@@ -509,7 +510,7 @@ pub fn wManageInternalWindow(
     frame.core.*.stacking.*.child_of = if (parent) |known| known.frame.*.core else null;
     windows.addToList(screen, window);
 
-    framewin.wFrameWindowChangeState(frame, c.WS_UNFOCUSED);
+    framewin.wFrameWindowChangeState(frame, framewin.look.unfocused);
     focus.wSetFocusTo(screen, window);
     windows.wWindowResetMouseGrabs(window);
     windows.wWindowSetKeyGrabs(window);

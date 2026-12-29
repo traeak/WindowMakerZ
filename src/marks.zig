@@ -14,6 +14,15 @@ const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
 const workspaces = @import("workspace.zig");
 
+/// What the next key is for.
+pub const purpose = struct {
+    pub const none: c_int = 0;
+    pub const set: c_int = 1;
+    pub const bring: c_int = 2;
+    pub const jump: c_int = 3;
+    pub const swap: c_int = 4;
+};
+
 /// The next key is for the mark.
 pub fn wait(screen: *c.WScreen, mode: u8) void {
     keys.wCancelKeyChain();
@@ -25,24 +34,24 @@ pub fn keyPressed(screen: *c.WScreen, event: *c.WEvent, modifiers: c_uint) void 
     const mode = screen.flags.mark_capture_mode;
     const symbol = keyboard.wKeysymOfEvent(event);
     if (symbol == c.NoSymbol or c.IsModifierKey(symbol)) return;
-    screen.flags.mark_capture_mode = c.MARK_CAPTURE_IDLE;
+    screen.flags.mark_capture_mode = purpose.none;
     input.wUngrabKeyboard();
 
     var buffer: [keybindings.text_size]u8 = undefined;
     const label = shortcuts.canonical(modifiers, symbol, &buffer) orelse "?";
-    if (mode == c.MARK_CAPTURE_SET) return set(screen, event, modifiers, label);
+    if (mode == purpose.set) return set(screen, event, modifiers, label);
 
     const marked = withMark(screen.focused_window, label) orelse {
         return common.warning(@src(), "window mark: no window labelled '%s'", .{label.ptr});
     };
     switch (mode) {
-        c.MARK_CAPTURE_BRING => {
+        purpose.bring => {
             if (marked.frame.*.workspace != screen.current_workspace) {
                 windowplace.wWindowChangeWorkspace(marked, screen.current_workspace);
             }
             _ = focus.wMakeWindowVisible(marked);
         },
-        c.MARK_CAPTURE_JUMP => _ = focus.wMakeWindowVisible(marked),
+        purpose.jump => _ = focus.wMakeWindowVisible(marked),
         else => swap(screen, marked),
     }
 }

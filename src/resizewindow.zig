@@ -2,6 +2,7 @@
 
 const common = @import("common.zig");
 const cores = @import("x11/window.zig");
+const cursors = @import("x11/cursors.zig");
 const c = common.c;
 const drag = @import("dragdisplay.zig");
 const events = @import("x11/events.zig");
@@ -62,13 +63,13 @@ const Sides = struct {
         return .{ .left = x < corner, .right = x >= corner, .down = !only_width };
     }
 
-    fn cursor(sides: Sides) ?c.w_cursor {
-        if (sides.up and sides.left) return c.WCUR_TOPLEFTRESIZE;
-        if (sides.up and sides.right) return c.WCUR_TOPRIGHTRESIZE;
-        if (sides.down and sides.left) return c.WCUR_BOTTOMLEFTRESIZE;
-        if (sides.down and sides.right) return c.WCUR_BOTTOMRIGHTRESIZE;
-        if (sides.up or sides.down) return c.WCUR_VERTICALRESIZE;
-        if (sides.left or sides.right) return c.WCUR_HORIZONRESIZE;
+    fn cursor(sides: Sides) ?cursors.Shape {
+        if (sides.up and sides.left) return cursors.shapes.resize_top_left;
+        if (sides.up and sides.right) return cursors.shapes.resize_top_right;
+        if (sides.down and sides.left) return cursors.shapes.resize_bottom_left;
+        if (sides.down and sides.right) return cursors.shapes.resize_bottom_right;
+        if (sides.up or sides.down) return cursors.shapes.resize_vertically;
+        if (sides.left or sides.right) return cursors.shapes.resize_horizontally;
         return null;
     }
 };

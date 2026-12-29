@@ -35,7 +35,7 @@ pub const Iterator = struct {
 
     /// Those that belong to it: none if it is not the dock itself.
     pub fn of(dock: *const Dock) Iterator {
-        return if (dock.type == c.WM_DOCK) .all(dock.screen_ptr) else .{ .link = null };
+        return if (dock.type == dock_file.kinds.dock) .all(dock.screen_ptr) else .{ .link = null };
     }
 
     pub fn next(iterator: *Iterator) ?*Dock {
@@ -83,7 +83,7 @@ pub fn newName(screen: *const Screen) [*:0]const u8 {
 
 pub fn isMainIcon(icon: *const AppIcon) bool {
     const dock: *const Dock = icon.dock orelse return false;
-    return dock.type == c.WM_DRAWER and mainIcon(dock) == icon;
+    return dock.type == dock_file.kinds.drawer and mainIcon(dock) == icon;
 }
 
 pub fn wIsADrawer(icon: ?*const AppIcon) c_int {
@@ -119,7 +119,7 @@ pub fn add(screen: *Screen) void {
     if (dock.icon_count + screen.drawer_count >= dock.max_icons) return;
     const row = freeRow(dock) orelse return;
 
-    const drawer = dock_file.wDockCreate(screen, c.WM_DRAWER, null);
+    const drawer = dock_file.wDockCreate(screen, dock_file.kinds.drawer, null);
     drawer.lowered = dock.lowered;
     drawer.auto_raise_lower = dock.auto_raise_lower;
     dock_file.useLevel(drawer, mainIcon(drawer));

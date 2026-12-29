@@ -14,6 +14,7 @@ const shade = @import("shade.zig");
 const x11_client = @import("x11/client.zig");
 const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
+const cursors = @import("x11/cursors.zig");
 const events = @import("x11/events.zig");
 const global = @import("global.zig");
 const icons = @import("icon.zig");
@@ -133,7 +134,7 @@ pub fn wIconifyWindow(window: *Window) void {
     const is_here = window.frame.*.workspace == screen.current_workspace;
     // Creating the icon may take a while
     if (is_here) {
-        _ = input.wGrabPointer(screen.root_win, c.False, c.ButtonMotionMask | c.ButtonReleaseMask, c.WCUR_NORMAL);
+        _ = input.wGrabPointer(screen.root_win, c.False, c.ButtonMotionMask | c.ButtonReleaseMask, cursors.shapes.normal);
     }
     if (hasMiniwindow(window)) createIcon(window, place);
     window.flags.miniaturized = true;

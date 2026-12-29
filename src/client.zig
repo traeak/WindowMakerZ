@@ -246,11 +246,11 @@ fn ownerChanged(window: *Window) void {
     if (window.flags.focused) {
         if (windows.wWindowFor(window.transient_for)) |owner| if (owner.flags.semi_focused) {
             owner.flags.semi_focused = false;
-            showFocus(owner, c.WS_UNFOCUSED);
+            showFocus(owner, framewin.look.unfocused);
         };
         if (windows.wWindowFor(new)) |owner| if (!owner.flags.semi_focused) {
             owner.flags.semi_focused = true;
-            showFocus(owner, c.WS_PFOCUSED);
+            showFocus(owner, framewin.look.semi_focused);
         };
     }
     window.transient_for = new;

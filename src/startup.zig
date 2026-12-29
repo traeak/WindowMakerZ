@@ -23,6 +23,7 @@ const docks = @import("dock.zig");
 const errors = @import("x11/errors.zig");
 const events = @import("x11/events.zig");
 const global = @import("global.zig");
+const gnustep_zig = @import("gnustep.zig");
 const hide = @import("hide.zig");
 const input = @import("x11/input.zig");
 const keybindings = @import("keybindings.zig");
@@ -94,9 +95,9 @@ const atoms = [_]Atom{
     .{ "_WINDOWMAKER_ICON_SIZE", &wmaker.icon_size },
     .{ "_WINDOWMAKER_ICON_TILE", &wmaker.icon_tile },
 
-    .{ c.GNUSTEP_WM_ATTR_NAME, &gnustep.wm_attr },
-    .{ c.GNUSTEP_WM_MINIATURIZE_WINDOW, &gnustep.wm_miniaturize_window },
-    .{ c.GNUSTEP_TITLEBAR_STATE, &gnustep.titlebar_state },
+    .{ gnustep_zig.atoms.attributes, &gnustep.wm_attr },
+    .{ gnustep_zig.atoms.miniaturize, &gnustep.wm_miniaturize_window },
+    .{ gnustep_zig.atoms.titlebar_state, &gnustep.titlebar_state },
 
     .{ "_GTK_APPLICATION_OBJECT_PATH", &global.atom.desktop.gtk_object_path },
 

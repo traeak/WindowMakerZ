@@ -24,33 +24,11 @@
 #include "wcore.h"
 
 /* texture relief */
-#define WREL_RAISED	0
 #define WREL_SUNKEN	1
-#define WREL_FLAT	2
-#define WREL_ICON	4
-#define WREL_MENUENTRY	6
 
 /* texture types */
-#define WREL_BORDER_MASK	1
 
-#define WTEX_SOLID 	((1<<1)|WREL_BORDER_MASK)
-#define WTEX_HGRADIENT	((1<<2)|WREL_BORDER_MASK)
-#define WTEX_VGRADIENT	((1<<3)|WREL_BORDER_MASK)
-#define WTEX_DGRADIENT	((1<<4)|WREL_BORDER_MASK)
-#define WTEX_MHGRADIENT	((1<<5)|WREL_BORDER_MASK)
-#define WTEX_MVGRADIENT	((1<<6)|WREL_BORDER_MASK)
-#define WTEX_MDGRADIENT	((1<<7)|WREL_BORDER_MASK)
-#define WTEX_IGRADIENT	((1<<8)|WREL_BORDER_MASK)
-#define WTEX_PIXMAP	(1<<10)
-#define WTEX_THGRADIENT	((1<<11)|WREL_BORDER_MASK)
-#define WTEX_TVGRADIENT	((1<<12)|WREL_BORDER_MASK)
-#define WTEX_TDGRADIENT	((1<<13)|WREL_BORDER_MASK)
 #define WTEX_FUNCTION	((1<<14)|WREL_BORDER_MASK)
-
-/* pixmap subtypes */
-#define WTP_TILE	2
-#define WTP_SCALE	4
-#define WTP_CENTER	6
 
 typedef struct {
     short type;			       /* type of texture */

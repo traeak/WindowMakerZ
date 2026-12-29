@@ -20,6 +20,7 @@ const focus = @import("focus.zig");
 const miniaturize = @import("miniaturize.zig");
 const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
+const cursors = @import("x11/cursors.zig");
 const events = @import("x11/events.zig");
 const global = @import("global.zig");
 const iconpaint = @import("iconpaint.zig");
@@ -27,8 +28,18 @@ const imagefile = @import("imagefile.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
 const wdefaults = @import("wdefaults.zig");
+const windowlevels = @import("windowlevels.zig");
 const c = common.c;
 const gpa = common.gpa;
+
+/// What is behind the picture of an icon.
+pub const tiles = struct {
+    pub const normal: c_int = 0;
+    pub const clip: c_int = 1;
+    pub const drawer: c_int = 2;
+};
+
+pub const preview_border: c_int = 1;
 
 const Icon = c.WIcon;
 const Image = c.RImage;
@@ -47,7 +58,7 @@ pub fn icon_create_for_wwindow(window: *Window) *Icon {
     }
     icon.show_title = !@hasDecl(c, "NO_MINIWINDOW_TITLES");
     wIconChangeTitle(icon, window);
-    icon.tile_type = c.TILE_NORMAL;
+    icon.tile_type = tiles.normal;
     set_icon_image_from_database(icon, window.wm_instance, window.wm_class, null);
     finish(icon);
     return icon;
@@ -80,7 +91,7 @@ fn create(screen: *c.WScreen, x: c_int, y: c_int) *Icon {
     core.descriptor.parent = icon;
 
     const stacking = gpa.create(c.WStacking) catch common.oom();
-    stacking.* = std.mem.zeroInit(c.WStacking, .{ .window_level = c.NORMAL_ICON_LEVEL });
+    stacking.* = std.mem.zeroInit(c.WStacking, .{ .window_level = windowlevels.icons });
     core.stacking = stacking;
     return icon;
 }
@@ -270,7 +281,7 @@ pub fn set_icon_image_from_database(icon: *Icon, instance: [*c]const u8, class: 
 
 /// Does not take the image.
 pub fn set_icon_minipreview(icon: *Icon, image: *Image) void {
-    const size: c_uint = @bitCast(preferences.minipreview_size -% 2 * c.MINIPREVIEW_BORDER);
+    const size: c_uint = @bitCast(preferences.minipreview_size -% 2 * preview_border);
     const preview = c.RSmoothScaleImage(image, size, size);
     if (preview == null) return;
     if (icon.mini_preview != null) c.RReleaseImage(icon.mini_preview);
@@ -313,7 +324,7 @@ fn takeWindow(icon: *Icon) void {
         return common.warning(@src(), "Drawable invalid, skip reparenting dock app to icon.", .{});
     // The program would get the clicks that move the icon
     if (x11_client.wIconWindowWantsClicks(icon) != 0)
-        input.wGrabButton(icon.core.*.window, c.Button1, @bitCast(preferences.modifier_mask), c.ButtonPressMask, c.WCUR_ARROW);
+        input.wGrabButton(icon.core.*.window, c.Button1, @bitCast(preferences.modifier_mask), c.ButtonPressMask, cursors.shapes.arrow);
 }
 
 /// The caller has to release it.
@@ -379,7 +390,7 @@ fn drag(core: *c.WCoreWindow, window: *Window, press: *const c.WEvent) bool {
     var y = window.icon_y;
     var moved = false;
     var dragged = false;
-    _ = input.wGrabPointer(core.window, c.False, input.drag_events, c.WCUR_NORMAL);
+    _ = input.wGrabPointer(core.window, c.False, input.drag_events, cursors.shapes.normal);
     while (true) {
         var event: c.WEvent = undefined;
         events.wWaitForEvent(c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask |
@@ -390,7 +401,7 @@ fn drag(core: *c.WCoreWindow, window: *Window, press: *const c.WEvent) bool {
                 moved = true;
                 if (!dragged) {
                     if (@abs(press.x - event.x) < c.MOVE_THRESHOLD and @abs(press.y - event.y) < c.MOVE_THRESHOLD) continue;
-                    input.wChangeGrabCursor(c.WCUR_MOVE);
+                    input.wChangeGrabCursor(cursors.shapes.move);
                     dragged = true;
                 }
                 x = event.x_root - press.x;

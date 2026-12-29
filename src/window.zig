@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const cursors = @import("x11/cursors.zig");
 const events = @import("x11/events.zig");
 const input = @import("x11/input.zig");
 const keybindings = @import("keybindings.zig");
@@ -115,14 +116,14 @@ pub fn wWindowSetOmnipresent(window: *Window, wanted: c.Bool) void {
 pub fn wWindowSetMark(window: *Window, label: [*:0]const u8) void {
     wWindowUnsetMark(window);
     window.mark_key_label = common.copyText(label);
-    switchmenu.UpdateSwitchMenu(window.screen_ptr, window, c.ACTION_CHANGE);
+    switchmenu.UpdateSwitchMenu(window.screen_ptr, window, switchmenu.news.renamed);
 }
 
 pub fn wWindowUnsetMark(window: *Window) void {
     if (window.mark_key_label == null) return;
     common.free(window.mark_key_label);
     window.mark_key_label = null;
-    switchmenu.UpdateSwitchMenu(window.screen_ptr, window, c.ACTION_CHANGE);
+    switchmenu.UpdateSwitchMenu(window.screen_ptr, window, switchmenu.news.renamed);
 }
 
 // Which keys and clicks we get and not the program
@@ -160,5 +161,5 @@ pub fn wWindowResetMouseGrabs(window: *const Window) void {
 }
 
 fn grab(window: c.Window, button: c_uint, modifiers: c_uint) void {
-    input.wGrabButton(window, button, modifiers, c.ButtonPressMask | c.ButtonReleaseMask, c.WCUR_NORMAL);
+    input.wGrabButton(window, button, modifiers, c.ButtonPressMask | c.ButtonReleaseMask, cursors.shapes.normal);
 }

@@ -33,7 +33,7 @@ pub fn wCoreCreateTopLevel(
     var mask: c_ulong = c.CWBorderPixel | c.CWCursor | c.CWEventMask | c.CWOverrideRedirect | c.CWColormap;
     var attributes: c.XSetWindowAttributes = undefined;
     attributes.override_redirect = c.True;
-    attributes.cursor = cursors.wCursorOf(c.WCUR_NORMAL);
+    attributes.cursor = cursors.wCursorOf(cursors.shapes.normal);
     attributes.border_pixel = 0;
     attributes.event_mask = c.SubstructureRedirectMask | pointer_events;
     attributes.colormap = look.colormap;
@@ -64,7 +64,7 @@ pub fn wCoreCreate(parent: *Core, x: c_int, y: c_int, width: c_int, height: c_in
     const screen: *c.WScreen = parent.screen_ptr;
     var attributes: c.XSetWindowAttributes = undefined;
     attributes.border_pixel = 0;
-    attributes.cursor = cursors.wCursorOf(c.WCUR_NORMAL);
+    attributes.cursor = cursors.wCursorOf(cursors.shapes.normal);
     attributes.event_mask = c.KeyPressMask | c.KeyReleaseMask | pointer_events;
     attributes.colormap = screen.w_colormap;
     const window = c.XCreateWindow(
@@ -93,7 +93,7 @@ pub fn wCoreCreateShadow(screen: *c.WScreen, size: c_int) *Core {
     attributes.save_under = c.True;
     attributes.override_redirect = c.True;
     attributes.background_pixel = colors.Look.of(screen).pixel(white);
-    attributes.cursor = cursors.wCursorOf(c.WCUR_NORMAL);
+    attributes.cursor = cursors.wCursorOf(cursors.shapes.normal);
     attributes.colormap = screen.w_colormap;
     const window = c.XCreateWindow(
         display.dpy,

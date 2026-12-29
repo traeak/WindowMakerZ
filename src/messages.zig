@@ -9,6 +9,7 @@ const dragdrop = @import("x11/dragdrop.zig");
 const events = @import("x11/events.zig");
 const framewin = @import("framewin.zig");
 const global = @import("global.zig");
+const gnustep = @import("gnustep.zig");
 const hide_zig = @import("hide.zig");
 const miniaturize = @import("miniaturize.zig");
 const objects = @import("x11/objects.zig");
@@ -36,16 +37,16 @@ pub fn received(event: *c.WEvent) void {
         hide(event.window, maybe, first);
     } else if (kind == atoms.gnustep.wm_attr) {
         const window = maybe orelse return;
-        if (first != c.GSWindowLevelAttr) return;
+        if (first != gnustep.given.window_level) return;
         const level: c_int = @truncate(event.data.l[1]);
         const core = window.frame.*.core;
         if (core.*.stacking.*.window_level != level) stacking.ChangeStackingLevel(core, level);
     } else if (kind == atoms.gnustep.titlebar_state) {
         const window = maybe orelse return;
         framewin.wFrameWindowChangeState(window.frame, switch (first) {
-            c.WMTitleBarNormal => c.WS_UNFOCUSED,
-            c.WMTitleBarMain => c.WS_PFOCUSED,
-            c.WMTitleBarKey => c.WS_FOCUSED,
+            gnustep.titlebar.normal => framewin.look.unfocused,
+            gnustep.titlebar.main => framewin.look.semi_focused,
+            gnustep.titlebar.key => framewin.look.focused,
             else => return,
         });
     } else if (kind == atoms.wm.ignore_focus_events) {
@@ -70,10 +71,10 @@ fn obey(data: *const [20]u8) void {
 fn hide(window: c.Window, maybe: ?*c.WWindow, function: c_long) void {
     const application: ?*c.WApplication = objects.wApplicationOf(window);
     switch (function) {
-        c.WMFHideOtherApplications => if (application) |known| {
+        gnustep.request.hide_other_applications => if (application) |known| {
             hide_zig.wHideOtherApplications(known.main_window_desc);
         } else if (maybe) |managed| hide_zig.wHideOtherApplications(managed),
-        c.WMFHideApplication => if (application) |known| {
+        gnustep.request.hide_application => if (application) |known| {
             hide_zig.wHideApplication(known);
         } else if (maybe) |managed| hide_zig.wHideApplication(objects.wApplicationOf(managed.main_window)),
         else => {},

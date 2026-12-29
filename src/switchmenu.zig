@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const fonts = @import("fonts.zig");
+const gnustep = @import("gnustep.zig");
 const icons = @import("icon.zig");
 const keybindings = @import("keybindings.zig");
 const menupaint = @import("menupaint.zig");
@@ -19,6 +20,15 @@ const cast = common.cast;
 const gpa = common.gpa;
 const isOmnipresent = common.isOmnipresent;
 
+/// What has happened to a window.
+pub const news = struct {
+    pub const added: c_int = 0;
+    pub const removed: c_int = 1;
+    pub const renamed: c_int = 2;
+    pub const moved: c_int = 3;
+    pub const changed: c_int = 4;
+};
+
 /// With the shortcut of the mark and the name of the workspace.
 const longest_right_text = c.MAX_WORKSPACENAME_WIDTH + keybindings.text_size + 16;
 
@@ -27,8 +37,8 @@ const at_end = -1;
 
 fn isGnustepMenu(window: *const c.WWindow) bool {
     const attributes = window.wm_gnustep_attr orelse return false;
-    return attributes.*.flags & c.GSWindowLevelAttr != 0 and
-        (attributes.*.window_level == c.WMMainMenuWindowLevel or attributes.*.window_level == c.WMSubmenuWindowLevel);
+    return attributes.*.flags & gnustep.given.window_level != 0 and
+        (attributes.*.window_level == gnustep.level.main_menu or attributes.*.window_level == gnustep.level.submenu);
 }
 
 fn windowOf(entry: *const c.WMenuEntry) *c.WWindow {
@@ -117,13 +127,13 @@ fn add(menu: *c.WMenu, screen: *c.WScreen, window: *c.WWindow) void {
     writeRightText(entry, screen, window);
     entry.flags.indicator = true;
     if (window.flags.hidden) {
-        setIndicator(entry, c.MI_HIDDEN);
+        setIndicator(entry, menus.signs.hidden);
     } else if (window.flags.miniaturized) {
-        setIndicator(entry, c.MI_MINIWINDOW);
+        setIndicator(entry, menus.signs.miniwindow);
     } else if (window.flags.focused) {
-        setIndicator(entry, c.MI_DIAMOND);
+        setIndicator(entry, menus.signs.diamond);
     } else if (window.flags.shaded) {
-        setIndicator(entry, c.MI_SHADED);
+        setIndicator(entry, menus.signs.shaded);
     }
 }
 
@@ -150,41 +160,41 @@ fn move(menu: *c.WMenu, index: usize, screen: *c.WScreen, window: *c.WWindow) vo
 
 fn showState(entry: *c.WMenuEntry, window: *const c.WWindow) void {
     if (window.flags.hidden) {
-        setIndicator(entry, c.MI_HIDDEN);
+        setIndicator(entry, menus.signs.hidden);
     } else if (window.flags.miniaturized) {
-        setIndicator(entry, c.MI_MINIWINDOW);
+        setIndicator(entry, menus.signs.miniwindow);
     } else if (window.flags.shaded and !window.flags.focused) {
-        setIndicator(entry, c.MI_SHADED);
+        setIndicator(entry, menus.signs.shaded);
     } else {
-        entry.flags.indicator_type = c.MI_DIAMOND;
+        entry.flags.indicator_type = menus.signs.diamond;
         entry.flags.indicator_on = window.flags.focused;
     }
 }
 
-/// Something has happened to the window. ACTION_CHANGE is for the title and the mark.
+/// Something has happened to the window. `renamed` is for the title and the mark.
 pub fn UpdateSwitchMenu(screen: *c.WScreen, window: *c.WWindow, action: c_int) void {
     const menu: *c.WMenu = screen.switch_menu orelse return;
-    if (action == c.ACTION_ADD) {
+    if (action == news.added) {
         if (window.flags.internal_window or common.hasAttribute(window, "skip_window_list") or isGnustepMenu(window)) return;
         add(menu, screen, window);
         sizeChanged(menu);
     } else if (indexOf(menu, window)) |index| switch (action) {
-        c.ACTION_REMOVE => {
+        news.removed => {
             menus.wMenuRemoveItem(menu, @intCast(index));
             sizeChanged(menu);
         },
-        c.ACTION_CHANGE => {
+        news.renamed => {
             const entry: *c.WMenuEntry = menu.entries[index];
             common.free(entry.text);
             entry.text = titleOf(screen, window, c.MAX_MENU_TEXT_LENGTH);
             writeRightText(entry, screen, window);
             sizeChanged(menu);
         },
-        c.ACTION_CHANGE_WORKSPACE => {
+        news.moved => {
             move(menu, index, screen, window);
             sizeChanged(menu);
         },
-        c.ACTION_CHANGE_STATE => showState(menu.entries[index], window),
+        news.changed => showState(menu.entries[index], window),
         else => {},
     };
     menupaint.wMenuPaint(menu);
@@ -217,7 +227,7 @@ pub fn OpenSwitchMenu(screen: *c.WScreen, x: c_int, y: c_int, keyboard: c_int) v
     const menu: *c.WMenu = menus.wMenuCreate(screen, common.tr("Windows"), c.True);
     screen.switch_menu = menu;
     var next: ?*c.WWindow = screen.focused_window;
-    while (next) |window| : (next = window.prev) UpdateSwitchMenu(screen, window, c.ACTION_ADD);
+    while (next) |window| : (next = window.prev) UpdateSwitchMenu(screen, window, news.added);
     if (!menu.flags.realized) menupaint.wMenuRealize(menu);
 
     if (keyboard != 0 and x == 0 and y == 0) return menus.wMenuMapAt(menu, 0, 0, keyboard);
@@ -236,7 +246,7 @@ fn updates(comptime action: c_int) fn (*c.WWindow) void {
 
 fn stateChanged(change: notifications.StateChange) void {
     const window = change.window;
-    UpdateSwitchMenu(window.screen_ptr, window, if (change.is_omnipresent) c.ACTION_CHANGE_WORKSPACE else c.ACTION_CHANGE_STATE);
+    UpdateSwitchMenu(window.screen_ptr, window, if (change.is_omnipresent) news.moved else news.changed);
 }
 
 fn workspaceRenamed(name: notifications.WorkspaceName) void {
@@ -258,11 +268,11 @@ pub fn InitializeSwitchMenu() void {
     if (once.done) return;
     once.done = true;
     const observe = notifications.observeForever;
-    observe(&notifications.managed, updates(c.ACTION_ADD));
-    observe(&notifications.unmanaged, updates(c.ACTION_REMOVE));
-    observe(&notifications.changed_workspace, updates(c.ACTION_CHANGE_WORKSPACE));
-    observe(&notifications.changed_focus, updates(c.ACTION_CHANGE_STATE));
-    observe(&notifications.changed_name, updates(c.ACTION_CHANGE));
+    observe(&notifications.managed, updates(news.added));
+    observe(&notifications.unmanaged, updates(news.removed));
+    observe(&notifications.changed_workspace, updates(news.moved));
+    observe(&notifications.changed_focus, updates(news.changed));
+    observe(&notifications.changed_name, updates(news.renamed));
     observe(&notifications.changed_state, stateChanged);
     observe(&notifications.workspace_renamed, workspaceRenamed);
 }

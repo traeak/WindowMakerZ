@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const global = @import("global.zig");
+const gnustep_zig = @import("gnustep.zig");
 const motif = @import("motif.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
@@ -11,6 +12,7 @@ const properties = @import("x11/properties.zig");
 const wdefaults = @import("wdefaults.zig");
 const windowframe = @import("windowframe.zig");
 const windowhints = @import("windowhints.zig");
+const windowlevels = @import("windowlevels.zig");
 const windows = @import("window.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
@@ -43,8 +45,8 @@ pub fn wWindowSetupInitialAttributes(window: *c.WWindow, level: *c_int, workspac
     const gnustep: ?*const c.GNUstepWMAttributes = window.wm_gnustep_attr;
     if (gnustep) |wanted| {
         useGnustep(client, wanted);
-        level.* = if (wanted.flags & c.GSWindowLevelAttr == 0)
-            c.WMNormalLevel
+        level.* = if (wanted.flags & gnustep_zig.given.window_level == 0)
+            windowlevels.normal
         else
             // The smallest number is not a level
             @max(@as(c_int, @bitCast(@as(u32, @truncate(wanted.window_level)))), none + 1);
@@ -93,11 +95,11 @@ fn useHints(window: *c.WWindow, level: *c_int, workspace: *c_int) void {
     level.* = if (wanted_level != none)
         wanted_level
     else if (hasAttribute(window, "floating"))
-        c.WMFloatingLevel
+        windowlevels.floating
     else if (hasAttribute(window, "sunken"))
-        c.WMSunkenLevel
+        windowlevels.sunken
     else
-        c.WMNormalLevel;
+        windowlevels.normal;
     if (hasOwner(window)) {
         const owner: ?*const c.WWindow = windows.wWindowFor(window.transient_for);
         if (owner) |known| level.* = @max(level.*, known.frame.*.core.*.stacking.*.window_level);
@@ -106,25 +108,25 @@ fn useHints(window: *c.WWindow, level: *c_int, workspace: *c_int) void {
 }
 
 fn useGnustep(client: *Attributes, wanted: *const c.GNUstepWMAttributes) void {
-    if (wanted.flags & c.GSWindowStyleAttr != 0) {
+    if (wanted.flags & gnustep_zig.given.window_style != 0) {
         const style = wanted.window_style;
-        const plain = style == c.WMBorderlessWindowMask;
+        const plain = style == gnustep_zig.style.borderless;
         if (plain) client.no_border = true;
-        client.no_close_button = style & c.WMClosableWindowMask == 0;
+        client.no_close_button = style & gnustep_zig.style.closable == 0;
         client.no_closable = client.no_close_button;
-        client.no_miniaturize_button = style & c.WMMiniaturizableWindowMask == 0;
+        client.no_miniaturize_button = style & gnustep_zig.style.miniaturizable == 0;
         client.no_miniaturizable = client.no_miniaturize_button;
-        client.no_resizebar = style & c.WMResizableWindowMask == 0;
+        client.no_resizebar = style & gnustep_zig.style.resizable == 0;
         client.no_resizable = client.no_resizebar;
         // The others need a title bar
-        const with_title = c.WMTitledWindowMask | c.WMResizableWindowMask | c.WMClosableWindowMask | c.WMMiniaturizableWindowMask;
+        const with_title = gnustep_zig.style.titled | gnustep_zig.style.resizable | gnustep_zig.style.closable | gnustep_zig.style.miniaturizable;
         client.no_titlebar = style & with_title == 0;
     } else {
         inline for (.{ "no_border", "no_titlebar", "no_closable", "no_miniaturizable", "no_resizable", "no_close_button", "no_miniaturize_button", "no_resizebar" }) |name| {
             @field(client, name) = false;
         }
     }
-    if (wanted.extra_flags & c.GSNoApplicationIconFlag != 0) client.no_appicon = true;
+    if (wanted.extra_flags & gnustep_zig.extra.no_application_icon != 0) client.no_appicon = true;
 }
 
 /// Programs with GTK draw their own title bar and want none from us.
@@ -148,8 +150,8 @@ pub fn focusMode(window: *const c.WWindow) c.FocusMode {
 
 /// The program tells whether its document has changes that are not saved.
 pub fn wWindowUpdateGNUstepAttr(window: *c.WWindow, attributes: *const c.GNUstepWMAttributes) void {
-    if (attributes.flags & c.GSExtraFlagsAttr == 0) return;
-    const has_changes = attributes.extra_flags & c.GSDocumentEditedFlag != 0;
+    if (attributes.flags & gnustep_zig.given.extra_flags == 0) return;
+    const has_changes = attributes.extra_flags & gnustep_zig.extra.document_edited != 0;
     if (window.client_flags.broken_close == has_changes) return;
     window.client_flags.broken_close = has_changes;
     // The description of a main window has no frame

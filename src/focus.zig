@@ -20,6 +20,7 @@ const global = @import("global.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
 const windowfocus = @import("windowfocus.zig");
+const windowlevels = @import("windowlevels.zig");
 const windows = @import("window.zig");
 const workspaces = @import("workspace.zig");
 const c = common.c;
@@ -72,7 +73,7 @@ pub fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
         moveToHead(screen, window, head);
         if (old_application) |old| if (old != application) deactivate(old);
         // It may have been lowered when it lost the focus
-        if (window.flags.fullscreen) stacking.ChangeStackingLevel(window.frame.*.core, c.WMFullscreenLevel);
+        if (window.flags.fullscreen) stacking.ChangeStackingLevel(window.frame.*.core, windowlevels.fullscreen);
     }
     windowfocus.wWindowFocus(window, head);
 

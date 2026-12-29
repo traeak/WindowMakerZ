@@ -10,6 +10,7 @@ const framewin = @import("framewin.zig");
 const freespace = @import("freespace.zig");
 const handplacement = @import("handplacement.zig");
 const preferences = @import("preferences.zig");
+const windowlevels = @import("windowlevels.zig");
 const xinerama = @import("xinerama.zig");
 const Area = freespace.Area;
 const Point = freespace.Point;
@@ -143,7 +144,7 @@ const Others = struct {
             const core: *const c.WCoreWindow = frame.core;
             const rect: Rect = .{ .x = window.frame_x, .y = window.frame_y, .w = core.width, .h = core.height };
             try others.all.append(gpa, rect);
-            if (core.stacking.*.window_level >= c.WMNormalLevel) try others.normal.append(gpa, rect);
+            if (core.stacking.*.window_level >= windowlevels.normal) try others.normal.append(gpa, rect);
         }
         return others;
     }

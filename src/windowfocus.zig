@@ -54,7 +54,7 @@ pub fn wWindowFocus(window: *Window, before: ?*Window) void {
         if (preferences.modelock != 0) keyboard.wUseLanguage(window.frame.*.languagemode);
     }
     window.flags.semi_focused = false;
-    show(window, c.WS_FOCUSED);
+    show(window, framewin.look.focused);
     window.flags.focused = true;
     windows.wWindowResetMouseGrabs(window);
     notifications.changed_focus.tell(window);
@@ -83,7 +83,7 @@ pub fn wWindowFocus(window: *Window, before: ?*Window) void {
 
 pub fn wWindowUnfocus(window: *Window) void {
     winmenu.CloseWindowMenu(window.screen_ptr);
-    show(window, if (window.flags.semi_focused) c.WS_PFOCUSED else c.WS_UNFOCUSED);
+    show(window, if (window.flags.semi_focused) framewin.look.semi_focused else framewin.look.unfocused);
 
     if (window.transient_for != c.None and window.transient_for != window.screen_ptr.*.root_win) {
         const owner: ?*Window = windows.wWindowFor(window.transient_for);

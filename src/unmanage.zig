@@ -52,7 +52,7 @@ pub fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) void
     if (!window.flags.internal_window) notifications.unmanaged.tell(window);
     if (had_focus) {
         if (half_focused) |owner| if (owner != next and !window.flags.is_gnustep) {
-            framewin.wFrameWindowChangeState(owner.frame, c.WS_UNFOCUSED);
+            framewin.wFrameWindowChangeState(owner.frame, framewin.look.unfocused);
         };
         focus.wSetFocusTo(screen, next);
     }

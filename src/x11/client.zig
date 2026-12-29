@@ -8,6 +8,10 @@ const c = common.c;
 const events = @import("events.zig");
 const global = @import("../global.zig");
 const preferences = @import("../preferences.zig");
+
+/// What we want to know about the windows of programs.
+const client_events = c.StructureNotifyMask | c.PropertyChangeMask | c.EnterWindowMask | c.LeaveWindowMask |
+    c.ColormapChangeMask | c.FocusChangeMask | c.VisibilityChangeMask;
 const Window = c.WWindow;
 
 const has_shape = @hasDecl(c, "USE_XSHAPE");
@@ -28,9 +32,9 @@ pub const ConfigureRequest = struct {
 /// What we want to know about a program that left its window in our hands. Buttons
 /// that it does not use should not reach the frame either.
 pub fn wClientTakeOver(window: *Window) void {
-    window.event_mask = c.CLIENT_EVENTS;
+    window.event_mask = client_events;
     var attributes: c.XSetWindowAttributes = undefined;
-    attributes.event_mask = c.CLIENT_EVENTS;
+    attributes.event_mask = client_events;
     attributes.do_not_propagate_mask = c.ButtonPressMask | c.ButtonReleaseMask;
     attributes.save_under = c.False;
     _ = c.XChangeWindowAttributes(display.dpy, window.client_win, c.CWEventMask | c.CWDontPropagate | c.CWSaveUnder, &attributes);

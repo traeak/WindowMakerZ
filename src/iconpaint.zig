@@ -6,6 +6,7 @@ const common = @import("common.zig");
 const drawers = @import("drawers.zig");
 const c = common.c;
 const fonts = @import("fonts.zig");
+const icons = @import("icon.zig");
 const objects = @import("x11/objects.zig");
 const paint = @import("paint.zig");
 const preferences = @import("preferences.zig");
@@ -14,6 +15,12 @@ const render = @import("render");
 const Canvas = render.Canvas;
 const Color = render.Color;
 const Image = render.Image;
+
+/// There is a colour of the title for each of them.
+pub const clip_look = struct {
+    pub const normal: c_int = 0;
+    pub const collapsed: c_int = 1;
+};
 
 pub fn wIconPaint(icon: ?*c.WIcon) void {
     const painted = icon orelse return;
@@ -51,8 +58,8 @@ fn appIconOf(core: *const c.WCoreWindow) ?*c.WAppIcon {
 fn renderPicture(icon: *const c.WIcon) ?*Image {
     const screen: *const c.WScreen = icon.core.*.screen_ptr;
     const tile: ?*c.RImage = switch (icon.tile_type) {
-        c.TILE_CLIP => screen.clip_tile,
-        c.TILE_DRAWER => screen.drawer_tile,
+        icons.tiles.clip => screen.clip_tile,
+        icons.tiles.drawer => screen.drawer_tile,
         else => screen.icon_tile,
     };
     const image: *c.RImage = c.RCloneImage(tile orelse screen.icon_tile) orelse return null;
@@ -165,7 +172,7 @@ fn drawStipple(canvas: Canvas) void {
 
 fn drawClip(aicon: *const c.WAppIcon, canvas: Canvas) void {
     const screen: *const c.WScreen = aicon.icon.*.core.*.screen_ptr;
-    const normal = paint.colorOf(screen.clip_title_color[c.CLIP_NORMAL]);
+    const normal = paint.colorOf(screen.clip_title_color[clip_look.normal]);
     const size = canvas.image.width;
     const corner = @divTrunc(c.CLIP_BUTTON_SIZE * size, 64);
 
@@ -173,7 +180,7 @@ fn drawClip(aicon: *const c.WAppIcon, canvas: Canvas) void {
     if (screen.workspace_count > 0) {
         const workspace: *const c.WWorkspace = screen.workspaces[@intCast(screen.current_workspace)];
         const collapsed = !preferences.flags.noclip and workspace.clip != null and workspace.clip.*.collapsed;
-        const color = if (collapsed) paint.colorOf(screen.clip_title_color[c.CLIP_COLLAPSED]) else normal;
+        const color = if (collapsed) paint.colorOf(screen.clip_title_color[clip_look.collapsed]) else normal;
         const font = fonts.get(screen.clip_title_font);
         if (preferences.show_clip_title != 0)
             canvas.text(font, corner, size - font.height - 3, paint.textOf(workspace.name), color);
@@ -201,7 +208,7 @@ fn drawDrawer(aicon: *const c.WAppIcon, canvas: Canvas) void {
     const dock: *const c.WDock = aicon.dock;
     const size = canvas.image.width;
     const middle = @divTrunc(size, 2);
-    const color = paint.colorOf(screen.clip_title_color[if (dock.collapsed) c.CLIP_COLLAPSED else c.CLIP_NORMAL]);
+    const color = paint.colorOf(screen.clip_title_color[if (dock.collapsed) clip_look.collapsed else clip_look.normal]);
     const flat: i32, const tip: i32 = if (dock.on_right_side) .{ 10, 5 } else .{ size - 11, size - 6 };
     drawArrow(canvas, .{ .{ flat, middle - 5 }, .{ flat, middle + 5 }, .{ tip, middle } }, color);
 }

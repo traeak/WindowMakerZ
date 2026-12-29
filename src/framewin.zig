@@ -15,6 +15,26 @@ const cores = @import("x11/window.zig");
 const events = @import("x11/events.zig");
 const pixmaps = @import("pixmap.zig");
 const preferences = @import("preferences.zig");
+
+/// Parts of a frame, as flags.
+pub const features = struct {
+    pub const titlebar: c_int = 1 << 0;
+    pub const left_button: c_int = 1 << 1;
+    pub const right_button: c_int = 1 << 2;
+    pub const resizebar: c_int = 1 << 3;
+    pub const border: c_int = 1 << 4;
+    pub const language_button: c_int = 1 << 6;
+    pub const selected: c_int = 1 << 7;
+    pub const is_shaded: c_int = 1 << 16;
+};
+
+/// There is a texture and a colour of the title bar for each of them.
+pub const look = struct {
+    pub const focused: c_int = 0;
+    pub const unfocused: c_int = 1;
+    pub const semi_focused: c_int = 2;
+};
+
 const has_language = framepaint.has_language;
 const Shown = framepaint.Shown;
 
@@ -31,9 +51,9 @@ const Button = enum {
 
     fn flag(comptime button: Button) c_int {
         return switch (button) {
-            .left => c.WFF_LEFT_BUTTON,
-            .language => c.WFF_LANGUAGE_BUTTON,
-            .right => c.WFF_RIGHT_BUTTON,
+            .left => features.left_button,
+            .language => features.language_button,
+            .right => features.right_button,
         };
     }
 
@@ -112,7 +132,7 @@ pub fn wFrameWindowCreate(
         keyboard.wLanguageLabel(frame.languagemode, &frame.language_label);
     }
 
-    const border = if (flags & c.WFF_BORDER != 0) screen.frame_border_width else 0;
+    const border = if (flags & features.border != 0) screen.frame_border_width else 0;
     frame.core = cores.wCoreCreateTopLevel(screen, x, y, width, height, border, like);
 
     // Programs can ask for any level
@@ -130,9 +150,9 @@ pub fn wFrameWindowUpdateBorders(frame: *Frame, flags: c_int) void {
     const screen: *c.WScreen = frame.screen_ptr;
     const width = frame.core.*.width;
     // Without the bars
-    const height = if (flags & c.WFF_IS_SHADED != 0) -1 else frame.core.*.height - frame.top_width - frame.bottom_width;
+    const height = if (flags & features.is_shaded != 0) -1 else frame.core.*.height - frame.top_width - frame.bottom_width;
 
-    if (flags & c.WFF_TITLEBAR != 0 and titleHeight(frame) > 0) {
+    if (flags & features.titlebar != 0 and titleHeight(frame) > 0) {
         frame.top_width = cast(c_short, titleHeight(frame));
         if (frame.titlebar != null) resizeTitlebar(frame) else addTitlebar(frame, flags);
         frame.flags.need_texture_remake = true;
@@ -143,7 +163,7 @@ pub fn wFrameWindowUpdateBorders(frame: *Frame, flags: c_int) void {
     }
     checkTitleSize(frame);
 
-    if (flags & c.WFF_RESIZEBAR != 0) {
+    if (flags & features.resizebar != 0) {
         frame.bottom_width = c.RESIZEBAR_HEIGHT;
         if (frame.resizebar == null) {
             frame.resizebar = cores.wCoreCreate(frame.core, 0, height + frame.top_width, width, c.RESIZEBAR_HEIGHT);
@@ -163,16 +183,16 @@ pub fn wFrameWindowUpdateBorders(frame: *Frame, flags: c_int) void {
     }
 
     const whole = height + frame.top_width + frame.bottom_width;
-    if (whole != frame.core.*.height and flags & c.WFF_IS_SHADED == 0) wFrameWindowResize(frame, width, whole);
+    if (whole != frame.core.*.height and flags & features.is_shaded == 0) wFrameWindowResize(frame, width, whole);
 
-    cores.wCoreSetBorderWidth(frame.core, if (flags & c.WFF_BORDER != 0) @bitCast(screen.frame_border_width) else 0);
+    cores.wCoreSetBorderWidth(frame.core, if (flags & features.border != 0) @bitCast(screen.frame_border_width) else 0);
 
     receiveClicks(frame, frame.titlebar, titlebarPressed);
     receiveClicks(frame, frame.resizebar, resizebarPressed);
     inline for (Button.all) |button| receiveClicks(frame, button.window(frame).*, buttonPressed);
 
     checkTitleSize(frame);
-    wFrameWindowShowBorder(frame, @intFromBool(flags & c.WFF_SELECTED != 0));
+    wFrameWindowShowBorder(frame, @intFromBool(flags & features.selected != 0));
     repaint(frame);
 }
 
@@ -234,7 +254,7 @@ pub fn wFrameWindowShowBorder(frame: *Frame, selected: c.Bool) void {
     const screen: *c.WScreen = frame.screen_ptr;
     cores.wCoreSetBorder(frame.core, if (selected != 0)
         screen.frame_selected_border_color
-    else if (frame.flags.state == c.WS_FOCUSED)
+    else if (frame.flags.state == look.focused)
         screen.frame_focused_border_color
     else
         screen.frame_border_color);

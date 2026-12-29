@@ -5,6 +5,7 @@ const focus = @import("focus.zig");
 const notifications = @import("notifications.zig");
 const stacking = @import("stacking.zig");
 const windowframe = @import("windowframe.zig");
+const windowlevels = @import("windowlevels.zig");
 const windowplace = @import("windowplace.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
@@ -17,7 +18,7 @@ fn changed(window: *c.WWindow) void {
 fn begin(window: *c.WWindow) void {
     window.flags.fullscreen = true;
     windowframe.wWindowConfigureBorders(window);
-    stacking.ChangeStackingLevel(window.frame.*.core, c.WMFullscreenLevel);
+    stacking.ChangeStackingLevel(window.frame.*.core, windowlevels.fullscreen);
 }
 
 fn saveGeometry(window: *c.WWindow) void {
@@ -77,13 +78,13 @@ pub fn leave(window: *c.WWindow) void {
     window.flags.fullscreen = false;
 
     const core = window.frame.*.core;
-    if (core.*.stacking.*.window_level == c.WMFullscreenLevel) {
+    if (core.*.stacking.*.window_level == windowlevels.fullscreen) {
         stacking.ChangeStackingLevel(core, if (common.hasAttribute(window, "sunken"))
-            c.WMSunkenLevel
+            windowlevels.sunken
         else if (common.hasAttribute(window, "floating"))
-            c.WMFloatingLevel
+            windowlevels.floating
         else
-            c.WMNormalLevel);
+            windowlevels.normal);
     }
     const old = window.bfs_geometry;
     windowplace.wWindowConfigure(window, old.x, old.y, @bitCast(old.width), @bitCast(old.height));

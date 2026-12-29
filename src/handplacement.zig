@@ -1,6 +1,7 @@
 //! The user chooses the place of a new window.
 
 const common = @import("common.zig");
+const cursors = @import("x11/cursors.zig");
 const c = common.c;
 const drag = @import("dragdisplay.zig");
 const events = @import("x11/events.zig");
@@ -16,7 +17,7 @@ const Rect = freespace.Rect;
 /// inside.
 pub fn ask(window: *c.WWindow, client: freespace.Size) Point {
     const screen: *c.WScreen = window.screen_ptr;
-    if (input.wGrabPointer(screen.root_win, c.True, c.PointerMotionMask | c.ButtonPressMask, c.WCUR_NORMAL) == 0) return .{ .x = 0, .y = 0 };
+    if (input.wGrabPointer(screen.root_win, c.True, c.PointerMotionMask | c.ButtonPressMask, cursors.shapes.normal) == 0) return .{ .x = 0, .y = 0 };
 
     // The pointer is in the middle of the title bar
     const title: i64 = if (common.hasTitlebar(window)) framewin.newTitleHeight(screen) else 0;

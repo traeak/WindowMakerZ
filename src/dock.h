@@ -35,9 +35,6 @@ typedef struct WDock {
 
     int icon_count;
 
-#define WM_DOCK        0
-#define WM_CLIP        1
-#define WM_DRAWER      2
     int type;
 
     WTimer auto_expand_magic;
@@ -58,9 +55,5 @@ typedef struct WDock {
 
     struct WMenu *menu;
 } WDock;
-
-#define WO_FAILED          0
-#define WO_NOT_APPLICABLE  1
-#define WO_SUCCESS         2
 
 #endif

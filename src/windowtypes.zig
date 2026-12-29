@@ -8,6 +8,7 @@ const framepaint = @import("framepaint.zig");
 const properties = @import("x11/properties.zig");
 const stacking = @import("stacking.zig");
 const windowframe = @import("windowframe.zig");
+const windowlevels = @import("windowlevels.zig");
 const windows = @import("window.zig");
 const windowstates = @import("windowstates.zig");
 const xinerama = @import("xinerama.zig");
@@ -40,21 +41,21 @@ const Type = enum {
 };
 
 pub fn levelOf(window: *const c.WWindow) c_int {
-    var level: c_int = c.WMNormalLevel;
+    var level: c_int = windowlevels.normal;
     if (Type.from(window.type)) |kind| switch (kind) {
-        .desktop => level = c.WMDesktopLevel,
-        .dock => level = c.WMDockLevel,
-        .toolbar => level = c.WMMainMenuLevel,
-        .menu, .dropdown_menu, .popup_menu, .combo => level = c.WMSubmenuLevel,
-        .notification => level = c.WMPopUpLevel,
+        .desktop => level = windowlevels.desktop,
+        .dock => level = windowlevels.dock,
+        .toolbar => level = windowlevels.main_menu,
+        .menu, .dropdown_menu, .popup_menu, .combo => level = windowlevels.submenu,
+        .notification => level = windowlevels.pop_up,
         .dialog => if (window.transient_for != c.None) {
             const owner: ?*c.WWindow = windows.wWindowFor(window.transient_for);
-            if (owner != null and owner.?.flags.fullscreen) level = c.WMFullscreenLevel;
+            if (owner != null and owner.?.flags.fullscreen) level = windowlevels.fullscreen;
         },
         .utility, .splash, .tooltip, .dnd, .normal => {},
     };
-    if (window.client_flags.sunken) level = @min(level, c.WMSunkenLevel);
-    if (window.client_flags.floating) level = @max(level, c.WMFloatingLevel);
+    if (window.client_flags.sunken) level = @min(level, windowlevels.sunken);
+    if (window.client_flags.floating) level = @max(level, windowlevels.floating);
     return level;
 }
 

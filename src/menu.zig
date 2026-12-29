@@ -8,6 +8,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const cores = @import("x11/window.zig");
+const cursors = @import("x11/cursors.zig");
 const dialogs = @import("dialogs.zig");
 const events = @import("x11/events.zig");
 const framepaint = @import("framepaint.zig");
@@ -17,6 +18,7 @@ const keyboard_zig = @import("x11/keyboard.zig");
 const menupaint = @import("menupaint.zig");
 const notifications = @import("notifications.zig");
 const objects = @import("x11/objects.zig");
+const pictures = @import("pictures.zig");
 const pixmaps = @import("pixmap.zig");
 const timers = @import("timers.zig");
 const c = common.c;
@@ -28,10 +30,32 @@ const preferences = @import("preferences.zig");
 const rootmenu = @import("rootmenu.zig");
 const stacking = @import("stacking.zig");
 const switchmenu = @import("switchmenu.zig");
+const windowlevels = @import("windowlevels.zig");
 const winmenu = @import("winmenu.zig");
 const workspaces = @import("workspace.zig");
 const xinerama = @import("xinerama.zig");
 const PropList = @import("base").proplist.PropList;
+
+/// Pictures at the beginning of an entry.
+pub const signs = struct {
+    pub const diamond: c_int = 1;
+    pub const check: c_int = 2;
+    pub const miniwindow: c_int = 3;
+    pub const hidden: c_int = 4;
+    pub const shaded: c_int = 5;
+    pub const snap_vertically: c_int = 6;
+    pub const snap_horizontally: c_int = 7;
+    pub const snap_right: c_int = 8;
+    pub const snap_left: c_int = 9;
+    pub const snap_top: c_int = 10;
+    pub const snap_bottom: c_int = 11;
+    pub const snap_top_left: c_int = 12;
+    pub const snap_top_right: c_int = 13;
+    pub const snap_bottom_left: c_int = 14;
+    pub const snap_bottom_right: c_int = 15;
+    pub const tiled: c_int = 16;
+    pub const central: c_int = 17;
+};
 
 /// How close to the edge of the screen a menu begins to scroll.
 const scroll_border = 5;
@@ -139,9 +163,9 @@ pub fn wMenuCreateForApp(screen: *c.WScreen, title: ?[*:0]const u8, main_menu: c
 }
 
 fn createOne(screen: *c.WScreen, title: ?[*:0]const u8, is_main: bool) *c.WMenu {
-    const level: c_int = if (is_main and !@hasDecl(c, "SINGLE_MENULEVEL")) c.WMMainMenuLevel else c.WMSubmenuLevel;
-    var flags: c_int = c.WFF_BORDER;
-    if (title != null) flags |= c.WFF_TITLEBAR | c.WFF_RIGHT_BUTTON;
+    const level: c_int = if (is_main and !@hasDecl(c, "SINGLE_MENULEVEL")) windowlevels.main_menu else windowlevels.submenu;
+    var flags: c_int = framewin.features.border;
+    if (title != null) flags |= framewin.features.titlebar | framewin.features.right_button;
     const frame: *c.WFrameWindow = framewin.wFrameWindowCreate(
         screen,
         level,
@@ -168,14 +192,14 @@ fn createOne(screen: *c.WScreen, title: ?[*:0]const u8, is_main: bool) *c.WMenu 
     });
     menu.flags.titled = title != null;
     receiveClicks(frame.core, menu);
-    framewin.wFrameWindowHideButton(frame, c.WFF_RIGHT_BUTTON);
+    framewin.wFrameWindowHideButton(frame, framewin.features.right_button);
     if (title) |text| {
         frame.title = common.copyText(text);
         frame.on_mousedown_titlebar = titlePressed;
         frame.on_dblclick_titlebar = titleDoubleClicked;
     }
     frame.flags.justification = preferences.justification.left;
-    frame.rbutton_image = screen.b_pixmaps[c.WBUT_CLOSE];
+    frame.rbutton_image = screen.b_pixmaps[pictures.buttons.close];
     frame.on_click_right = closeClicked;
     frame.child = menu;
 
@@ -276,7 +300,7 @@ pub fn wMenuEntrySetCascade(menu: *c.WMenu, entry: *c.WMenuEntry, submenu: *c.WM
 
     if (menu.flags.lowered) for ([_]*c.WMenu{ submenu, submenu.brother }) |each| {
         each.flags.lowered = true;
-        stacking.ChangeStackingLevel(each.frame.*.core, c.WMNormalLevel);
+        stacking.ChangeStackingLevel(each.frame.*.core, windowlevels.normal);
     };
     if (!menu.flags.realized) menupaint.wMenuRealize(menu);
 }
@@ -441,7 +465,7 @@ fn show(menu: *c.WMenu) void {
 /// Closes its submenus too, but not those that were torn off.
 pub fn wMenuUnmap(menu: *c.WMenu) void {
     cores.wCoreUnmap(menu.frame.*.core);
-    if (menu.flags.titled and menu.flags.buttoned) framewin.wFrameWindowHideButton(menu.frame, c.WFF_RIGHT_BUTTON);
+    if (menu.flags.titled and menu.flags.buttoned) framewin.wFrameWindowHideButton(menu.frame, framewin.features.right_button);
     menu.flags.buttoned = false;
     menu.flags.mapped = false;
     menu.flags.open_to_left = false;
@@ -504,10 +528,10 @@ fn outermost(menu: *c.WMenu) *c.WMenu {
 fn setLowered(menu: *c.WMenu, lowered: bool) void {
     const core = menu.frame.*.core;
     if (lowered) {
-        stacking.ChangeStackingLevel(core, c.WMNormalLevel);
+        stacking.ChangeStackingLevel(core, windowlevels.normal);
         stacking.wLowerFrame(core);
     } else {
-        stacking.ChangeStackingLevel(core, if (menu.parent == null) c.WMMainMenuLevel else c.WMSubmenuLevel);
+        stacking.ChangeStackingLevel(core, if (menu.parent == null) windowlevels.main_menu else windowlevels.submenu);
         stacking.wRaiseFrame(core);
     }
     menu.flags.lowered = lowered;
@@ -1224,7 +1248,7 @@ fn drag(menu: *c.WMenu, start: *const c.WEvent) void {
                 wMenuMove(menu, left, top, c.True);
             } else if (distance(event.x_root - x) > c.MOVE_THRESHOLD or distance(event.y_root - y) > c.MOVE_THRESHOLD) {
                 is_moving = true;
-                _ = input.wGrabPointer(menu.frame.*.titlebar.*.window, c.False, input.drag_events, c.WCUR_MOVE);
+                _ = input.wGrabPointer(menu.frame.*.titlebar.*.window, c.False, input.drag_events, cursors.shapes.move);
             },
             c.ButtonPress => {},
             c.ButtonRelease => if (event.button == start.button) {
@@ -1238,7 +1262,7 @@ fn drag(menu: *c.WMenu, start: *const c.WEvent) void {
 
 fn markTornOff(menu: *c.WMenu) void {
     menu.flags.buttoned = true;
-    framewin.wFrameWindowShowButton(menu.frame, c.WFF_RIGHT_BUTTON);
+    framewin.wFrameWindowShowButton(menu.frame, framewin.features.right_button);
 }
 
 fn replaceSubmenu(parent: *c.WMenu, old: *c.WMenu, new: *c.WMenu) void {

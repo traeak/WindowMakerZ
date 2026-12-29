@@ -26,13 +26,6 @@
 #include "wcore.h"
 #include "window.h"
 
-#define TILE_NORMAL	0
-#define TILE_CLIP	1
-#define TILE_DRAWER	2
-
-/* This is the border, in pixel, drawn around a Mini-Preview */
-#define MINIPREVIEW_BORDER 1
-
 typedef struct WIcon {
 	WCoreWindow 	*core;
 	WWindow 	*owner;		/* owner window */

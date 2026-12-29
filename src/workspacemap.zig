@@ -6,6 +6,7 @@ const common = @import("common.zig");
 const events = @import("x11/events.zig");
 const c = common.c;
 const fonts = @import("fonts.zig");
+const framewin = @import("framewin.zig");
 const global = @import("global.zig");
 const paint = @import("paint.zig");
 const input = @import("x11/input.zig");
@@ -184,7 +185,7 @@ fn draw(map: *const Map) void {
     present.setShape(map.window, image, 250);
 
     const line: Rect = .{ .x = 0, .y = 0, .w = map.w, .h = line_h };
-    drawTexture(image, screen.window_title_texture[c.WS_FOCUSED], line);
+    drawTexture(image, screen.window_title_texture[framewin.look.focused], line);
     paint.drawFrame(canvas, line);
 
     var i: i32 = 0;
@@ -195,7 +196,7 @@ fn draw(map: *const Map) void {
         const place = map.placeOf(i);
         drawPicture(map, canvas, workspace.map, current, place);
 
-        const state: usize = if (current) c.WS_FOCUSED else c.WS_UNFOCUSED;
+        const state: usize = if (current) framewin.look.focused else framewin.look.unfocused;
         const font = fonts.get(screen.info_text_font);
         const label: Rect = .{ .x = place.x, .y = place.y - font.height, .w = place.w, .h = font.height };
         canvas.fill(label, paint.gray(screen));
@@ -206,7 +207,7 @@ fn draw(map: *const Map) void {
 }
 
 fn drawTexture(image: *Image, texture: ?*c.WTexture, place: Rect) void {
-    const rendered = textures.wTextureRenderImage(texture orelse return, place.w, place.h, c.WREL_FLAT) orelse return;
+    const rendered = textures.wTextureRenderImage(texture orelse return, place.w, place.h, textures.reliefs.flat) orelse return;
     defer c.RReleaseImage(rendered);
     c.RCopyArea(@ptrCast(image), rendered, 0, 0, @intCast(place.w), @intCast(place.h), place.x, place.y);
 }
@@ -216,7 +217,7 @@ fn drawPicture(map: *const Map, canvas: Canvas, picture: ?*c.RImage, current: bo
     const part = canvas.clipped(place);
     const known = picture orelse {
         // Nobody was there yet
-        const texture: ?*const c.WTexture = screen.window_title_texture[c.WS_UNFOCUSED];
+        const texture: ?*const c.WTexture = screen.window_title_texture[framewin.look.unfocused];
         part.fill(place, if (texture) |t| paint.colorOf(t.any.color) else paint.gray(screen));
         const font = fonts.system(.bold, @divTrunc(place.w, 3));
         const x = place.x + @divTrunc(place.w, 2) - @divTrunc(font.width("?"), 2);

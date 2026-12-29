@@ -150,7 +150,7 @@ fn change(window: *c.WWindow, state: c.Atom, action: c_int) void {
         window.client_flags.skip_window_list = wants(action, window.client_flags.skip_window_list);
         // The user may want something else
         if (hasAttribute(window, "skip_window_list") != was_skipped) {
-            switchmenu.UpdateSwitchMenu(window.screen_ptr, window, if (was_skipped) c.ACTION_ADD else c.ACTION_REMOVE);
+            switchmenu.UpdateSwitchMenu(window.screen_ptr, window, if (was_skipped) switchmenu.news.added else switchmenu.news.removed);
         }
     } else if (state == atom(.wm_state_skip_pager)) {
         flags.net_skip_pager = wants(action, flags.net_skip_pager);

@@ -66,10 +66,10 @@ const Back = struct {
         const texture: *c.WTexture = frame.title_texture[frame.flags.state];
         return .{
             .texture = texture,
-            .image = if (texture.any.type == c.WTEX_SOLID)
+            .image = if (texture.any.type == textures.kinds.solid)
                 null
             else
-                @ptrCast(textures.wTextureRenderImage(texture, frame.core.*.width + 1, frame.titlebar.*.height, c.WREL_FLAT)),
+                @ptrCast(textures.wTextureRenderImage(texture, frame.core.*.width + 1, frame.titlebar.*.height, textures.reliefs.flat)),
         };
     }
 
@@ -86,7 +86,7 @@ const Back = struct {
             }
         }
         const image = blank(width, height, paint.colorOf(back.texture.any.color)) orelse return null;
-        if (back.texture.any.type == c.WTEX_SOLID) paint.drawBevel(.init(image), &back.texture.solid);
+        if (back.texture.any.type == textures.kinds.solid) paint.drawBevel(.init(image), &back.texture.solid);
         return image;
     }
 };
@@ -260,7 +260,7 @@ fn renderResizebar(frame: *const c.WFrameWindow) ?*Image {
     const first: i32 = frame.resizebar_corner_width;
     const second = w - first - 2;
 
-    if (texture.any.type == c.WTEX_SOLID) {
+    if (texture.any.type == textures.kinds.solid) {
         const image = blank(w, h, paint.colorOf(texture.any.color)) orelse return null;
         const canvas: Canvas = .init(image);
         const light = paint.colorOf(texture.solid.light);
@@ -274,7 +274,7 @@ fn renderResizebar(frame: *const c.WFrameWindow) ?*Image {
         return image;
     }
 
-    const image: *Image = @ptrCast(textures.wTextureRenderImage(texture, w, h, c.WREL_FLAT) orelse return null);
+    const image: *Image = @ptrCast(textures.wTextureRenderImage(texture, w, h, textures.reliefs.flat) orelse return null);
     const light: Color = .{ .red = 80, .green = 80, .blue = 80, .alpha = 0 };
     const dark: Color = .{ .red = 40, .green = 40, .blue = 40, .alpha = 0 };
     image.line(.subtract, 0, 0, w - 1, 0, dark);
