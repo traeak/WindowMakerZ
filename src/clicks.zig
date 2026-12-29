@@ -7,11 +7,12 @@ const shortcuts = @import("settingshortcuts.zig");
 const selectwindows = @import("selectwindows.zig");
 const switchmenu = @import("switchmenu.zig");
 const balloon = @import("balloon.zig");
+const input = @import("x11/input.zig");
 const objects = @import("x11/objects.zig");
 const c = common.c;
 
 /// Whether it belongs to the click before. The next one starts from the beginning then.
-export fn IsDoubleClick(screen: *c.WScreen, event: *const c.WEvent) c.Bool {
+pub fn IsDoubleClick(screen: *c.WScreen, event: *const c.WEvent) c.Bool {
     const longest: c.Time = @bitCast(@as(c_long, c.wPreferences.dblclick_time));
     if (screen.last_click_time == 0 or event.time -% screen.last_click_time > longest) return c.False;
     if (event.button != @as(c_uint, @bitCast(screen.last_click_button)) or event.window != screen.last_click_window) return c.False;
@@ -32,16 +33,16 @@ pub fn pressed(event: *c.WEvent) void {
         c.WCLASS_WINDOW => {
             c.wWaitForServer();
             if (event.state & (c.wPreferences.modifier_mask | c.ControlMask) != 0) {
-                c.wReleasePointer();
+                input.wReleasePointer();
             } else {
-                if (c.wPreferences.ignore_focus_click != 0) c.wReleasePointer();
-                c.wPassClickOn();
+                if (c.wPreferences.ignore_focus_click != 0) input.wReleasePointer();
+                input.wPassClickOn();
             }
             c.wWaitForServer();
         },
         c.WCLASS_APPICON, c.WCLASS_MINIWINDOW, c.WCLASS_DOCK_ICON => if (event.state & c.wPreferences.modifier_mask != 0) {
             c.wWaitForServer();
-            c.wReleasePointer();
+            input.wReleasePointer();
             c.wWaitForServer();
         },
         else => {},

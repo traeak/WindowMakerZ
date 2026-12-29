@@ -8,6 +8,7 @@ const notifications = @import("notifications.zig");
 const pagerinfo = @import("pagerinfo.zig");
 const plist = @import("plist.zig");
 const dockstate = @import("dockstate.zig");
+const input = @import("x11/input.zig");
 const PropList = @import("base").proplist.PropList;
 const shortcuts = @import("shortcuts.zig");
 const workspacemap = @import("workspacemap.zig");
@@ -326,7 +327,7 @@ fn focusOne(screen: *c.WScreen, maybe: ?*c.WWindow) void {
     if (c.wPreferences.focus_mode == c.WKF_CLICK) return c.wSetFocusTo(screen, wanted);
 
     var below: c.Window = undefined;
-    const under_pointer: ?*c.WWindow = if (c.wQueryPointer(screen, &below, null, null, null) != 0) c.wWindowFor(below) else null;
+    const under_pointer: ?*c.WWindow = if (input.wQueryPointer(screen, &below, null, null, null) != 0) c.wWindowFor(below) else null;
     const use_wanted = under_pointer == null and c.wPreferences.focus_mode == c.WKF_SLOPPY;
     c.wSetFocusTo(screen, if (use_wanted) wanted else under_pointer);
 }

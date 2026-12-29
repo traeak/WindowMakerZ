@@ -9,6 +9,7 @@ const present = @import("x11/present.zig");
 const stacking = @import("stacking.zig");
 const zoom = @import("zoom.zig");
 const client = @import("client.zig");
+const input = @import("x11/input.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
 const cast = common.cast;
@@ -122,7 +123,7 @@ pub export fn wIconifyWindow(window: *Window) void {
     const is_here = window.frame.*.workspace == screen.current_workspace;
     // Creating the icon may take a while
     if (is_here) {
-        _ = c.wGrabPointer(screen.root_win, c.False, c.ButtonMotionMask | c.ButtonReleaseMask, c.WCUR_NORMAL);
+        _ = input.wGrabPointer(screen.root_win, c.False, c.ButtonMotionMask | c.ButtonReleaseMask, c.WCUR_NORMAL);
     }
     if (hasMiniwindow(window)) createIcon(window, place);
     window.flags.miniaturized = true;
@@ -130,7 +131,7 @@ pub export fn wIconifyWindow(window: *Window) void {
     hideDialogsOf(window, window);
 
     if (is_here) {
-        c.wUngrabPointer();
+        input.wUngrabPointer();
         c.wWindowUnmap(window);
         // So that the server knows what has to be painted before the animation
         c.wWaitForServer();
@@ -244,7 +245,7 @@ pub export fn wDeiconifyWindow(window: *Window) void {
     if (!stays_there) {
         if (target(window)) |from| zoom.animate(screen, from, rectOf(window));
         window.flags.skip_next_animation = false;
-        c.wGrabServer();
+        input.wGrabServer();
         const core = window.frame.*.core;
         if (!window.flags.shaded) x11_client.wClientMap(window);
         c.wCoreMap(core);
@@ -259,7 +260,7 @@ pub export fn wDeiconifyWindow(window: *Window) void {
         window.icon = null;
     }
     if (!stays_there) {
-        c.wUngrabServer();
+        input.wUngrabServer();
         focus.wSetFocusTo(screen, window);
         // Those that came during the animation
         if (@hasDecl(c, "USE_ANIMATIONS") and !screen.flags.startup) {

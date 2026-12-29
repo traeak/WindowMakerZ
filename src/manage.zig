@@ -11,6 +11,7 @@ const attributes = @import("attributes.zig");
 const client_zig = @import("client.zig");
 const colormap = @import("x11/colormap.zig");
 const directions_zig = @import("directions.zig");
+const input = @import("x11/input.zig");
 const leaders = @import("leaders.zig");
 const objects = @import("x11/objects.zig");
 const placement = @import("placement.zig");
@@ -28,17 +29,17 @@ const Window = c.WWindow;
 
 /// A window of a program. Null if nobody should manage it, or if it is gone already.
 export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
-    c.wGrabServer();
+    input.wGrabServer();
     properties.wAskForProperties(id);
     var info: c.WWindowInfo = undefined;
     if (c.wGetWindowInfo(id, &info) == 0 or info.unmanaged != 0) {
-        c.wUngrabServer();
+        input.wUngrabServer();
         return null;
     }
     const old_state = properties.PropGetWindowState(id);
     // At the start, only those that somebody can see or that were managed before
     if (screen.flags.startup and old_state < 0 and info.mapped == 0) {
-        c.wUngrabServer();
+        input.wUngrabServer();
         return null;
     }
 
@@ -110,13 +111,13 @@ export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
     // The application has to be there for this
     c.wWindowUpdateName(window, title);
     if (title != null) common.free(title);
-    c.wUngrabServer();
+    input.wUngrabServer();
 
     c.wFrameWindowChangeState(window.frame, c.WS_UNFOCUSED);
     if (!flags.miniaturized and workspace == screen.current_workspace and !flags.hidden) {
         const wants = settings.auto_focus != 0 or (owner != null and owner.?.flags.focused);
         // Not if the pointer is on another screen
-        if (wants and !hasAttribute(window, "no_focusable") and c.wQueryPointer(screen, null, null, null, null) != 0) {
+        if (wants and !hasAttribute(window, "no_focusable") and input.wQueryPointer(screen, null, null, null, null) != 0) {
             c.wSetFocusTo(screen, window);
         }
     }

@@ -2,6 +2,7 @@
 //! is down, the switch panel shows the windows.
 
 const common = @import("common.zig");
+const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const stacking = @import("stacking.zig");
 const switchpanel = @import("switchpanel.zig");
@@ -139,7 +140,7 @@ pub fn StartWindozeCycle(window: ?*Window, start: *const c.WEvent, next: c.Bool,
     const binding = c.wKeyBindings[command];
 
     const has_modifier = binding.modifier != 0;
-    if (has_modifier) c.wGrabKeyboard(screen.root_win, c.False);
+    if (has_modifier) input.wGrabKeyboard(screen.root_win, c.False);
     screen.flags.doing_alt_tab = true;
 
     var cycle: Cycle = .{
@@ -165,7 +166,7 @@ pub fn StartWindozeCycle(window: ?*Window, start: *const c.WEvent, next: c.Bool,
         outcome = if (cycle.panel == null) .done else cycle.handle(&event);
     }
 
-    if (has_modifier) c.wUngrabKeyboard();
+    if (has_modifier) input.wUngrabKeyboard();
     if (cycle.panel) |panel| switchpanel.wSwitchPanelDestroy(panel);
 
     if (outcome != .canceled) if (cycle.chosen) |chosen| {

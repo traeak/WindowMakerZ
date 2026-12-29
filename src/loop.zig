@@ -64,7 +64,7 @@ fn ask(sig: SIG, what: Leave) void {
 fn ignoreSignal(_: SIG) callconv(.c) void {}
 
 /// From here on signals are noted, and served as soon as something waits.
-export fn wLoopHandleSignals() void {
+pub fn wLoopHandleSignals() void {
     wake_fd = std.c.eventfd(0, linux.EFD.CLOEXEC | linux.EFD.NONBLOCK);
     if (wake_fd < 0) {
         common.fatal(@src(), "could not create an eventfd", .{});
@@ -204,11 +204,11 @@ fn runScript(name: [:0]const u8, failed: [*:0]const u8) void {
     }
 }
 
-export fn wRunInitScript() void {
+pub fn wRunInitScript() void {
     runScript(c.DEF_INIT_SCRIPT, tr("%s:could not execute initialization script"));
 }
 
-export fn wRunExitScript() void {
+pub fn wRunExitScript() void {
     leaving = true;
     runScript(c.DEF_EXIT_SCRIPT, tr("%s:could not execute exit script"));
 }
@@ -296,7 +296,7 @@ pub fn nextEvent() c.WEvent {
     return event;
 }
 
-export fn EventLoop() noreturn {
+pub fn EventLoop() noreturn {
     watchConfiguration();
     while (true) {
         leaveIfAsked();

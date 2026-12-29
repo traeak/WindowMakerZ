@@ -24,6 +24,7 @@ const ui = @import("ui");
 const windowhints = @import("windowhints.zig");
 const windowstates = @import("windowstates.zig");
 const client = @import("client.zig");
+const input = @import("x11/input.zig");
 const x11_client = @import("x11/client.zig");
 
 const Attribute = struct {
@@ -537,7 +538,7 @@ const Inspector = struct {
     fn selectWindow(inspector: *Inspector, _: *ui.Widget) void {
         const window = inspector.window;
         const root = window.screen_ptr.*.root_win;
-        if (c.wGrabPointer(root, c.True, c.ButtonPressMask, c.WCUR_SELECT) == 0) {
+        if (input.wGrabPointer(root, c.True, c.ButtonPressMask, c.WCUR_SELECT) == 0) {
             common.warning(@src(), "could not grab mouse pointer", .{});
             return;
         }
@@ -545,7 +546,7 @@ const Inspector = struct {
         inspector.dialog.update();
         var event: c.WEvent = undefined;
         c.wWaitForEvent(c.ButtonPressMask, &event);
-        c.wUngrabPointer();
+        input.wUngrabPointer();
         // It can have gone away in the meantime
         if (inspector.closed) return;
 
@@ -686,7 +687,7 @@ const Inspector = struct {
         const has_no_keys = common.hasAttribute(window, "no_bind_keys");
         if (has_no_keys != had_no_keys) {
             if (has_no_keys)
-                c.wUngrabKeys(frame.*.core.*.window)
+                input.wUngrabKeys(frame.*.core.*.window)
             else
                 c.wWindowSetKeyGrabs(window);
         }

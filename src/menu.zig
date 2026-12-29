@@ -633,7 +633,7 @@ fn useKeyboard(menu: *c.WMenu) bool {
     const old_x = menu.frame_x;
     const old_y = menu.frame_y;
     const area: Area = .current(screenOf(menu));
-    c.wGrabKeyboard(menu.frame.*.core.*.window, c.True);
+    input.wGrabKeyboard(menu.frame.*.core.*.window, c.True);
     moveWithParents(
         menu,
         if (old_x + widthOf(menu) >= area.right) area.right - widthOf(menu) - 1 else old_x,
@@ -641,7 +641,7 @@ fn useKeyboard(menu: *c.WMenu) bool {
     );
 
     const chosen = while (menu.flags.mapped) {
-        c.wReleaseKeyboard();
+        input.wReleaseKeyboard();
         var event: c.WEvent = undefined;
         c.wWaitForEvent(c.ExposureMask | c.ButtonMotionMask | c.ButtonPressMask | c.ButtonReleaseMask |
             c.KeyPressMask | c.KeyReleaseMask | c.SubstructureNotifyMask, &event);
@@ -661,10 +661,10 @@ fn useKeyboard(menu: *c.WMenu) bool {
             c.XK_Right, c.XK_KP_Right => {
                 const submenu = selectedSubmenu(menu) orelse continue;
                 if (submenu.entry_no == 0) continue;
-                c.wUngrabKeyboard();
+                input.wUngrabKeyboard();
                 select(submenu, 0);
                 const is_back = useKeyboard(submenu);
-                c.wGrabKeyboard(menu.frame.*.core.*.window, c.True);
+                input.wGrabKeyboard(menu.frame.*.core.*.window, c.True);
                 if (!is_back) break null;
             },
             c.XK_Left, c.XK_KP_Left => {
@@ -677,7 +677,7 @@ fn useKeyboard(menu: *c.WMenu) bool {
             else => if (entryForKey(menu, &event)) |index| select(menu, index),
         }
     } else null;
-    c.wUngrabKeyboard();
+    input.wUngrabKeyboard();
 
     const runs = if (chosen) |entry| canRun(entry) else false;
     if (runs) {
@@ -754,7 +754,7 @@ fn underPointer(screen: *c.WScreen) ?Hit {
     var window: c.Window = undefined;
     var x: c_int = undefined;
     var y: c_int = undefined;
-    _ = c.wQueryPointer(screen, &window, &x, &y, null);
+    _ = input.wQueryPointer(screen, &window, &x, &y, null);
     const menu = menuWith(window) orelse return null;
     c.wCoreFromScreen(menu.menu, x, y, &x, &y);
     return .{ .menu = menu, .y = y };
@@ -762,7 +762,7 @@ fn underPointer(screen: *c.WScreen) ?Hit {
 
 export fn wMenuUnderPointer(screen: *c.WScreen) ?*c.WMenu {
     var window: c.Window = undefined;
-    _ = c.wQueryPointer(screen, &window, null, null, null);
+    _ = input.wQueryPointer(screen, &window, null, null, null);
     return menuWith(window);
 }
 
@@ -889,7 +889,7 @@ fn openWindowMenu(window: *c.WWindow, event: *c.WEvent) void {
     winmenu.OpenWindowMenu2(window, event.x_root, event.y_root, c.False);
     event.send_event = c.True;
     pressed(&screen.window_menu.*.menu.*.descriptor, event);
-    c.wUngrabPointer();
+    input.wUngrabPointer();
 }
 
 /// Until the button is released. Null if the pointer did not move, else if it was in a menu at
@@ -900,7 +900,7 @@ fn follow(current: *?*c.WMenu, start: *const c.WEvent, late: *LateSelection) ?bo
     var old_y = start.y_root;
     while (true) {
         var event: c.WEvent = undefined;
-        c.wReleasePointerForOneClick();
+        input.wReleasePointerForOneClick();
         c.wWaitForEvent(c.ExposureMask | c.ButtonMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, &event);
         switch (event.type) {
             c.MotionNotify => {
@@ -1012,7 +1012,7 @@ fn scrollStep(menu: *c.WMenu) bool {
     const area: Area = .current(screen);
     var x: c_int = undefined;
     var y: c_int = undefined;
-    _ = c.wQueryPointer(screen, null, &x, &y, null);
+    _ = input.wQueryPointer(screen, null, &x, &y, null);
 
     var dx: c_int = 0;
     var dy: c_int = 0;
@@ -1215,11 +1215,11 @@ fn drag(menu: *c.WMenu, start: *const c.WEvent) void {
                 wMenuMove(menu, left, top, c.True);
             } else if (distance(event.x_root - x) > c.MOVE_THRESHOLD or distance(event.y_root - y) > c.MOVE_THRESHOLD) {
                 is_moving = true;
-                _ = c.wGrabPointer(menu.frame.*.titlebar.*.window, c.False, input.drag_events, c.WCUR_MOVE);
+                _ = input.wGrabPointer(menu.frame.*.titlebar.*.window, c.False, input.drag_events, c.WCUR_MOVE);
             },
             c.ButtonPress => {},
             c.ButtonRelease => if (event.button == start.button) {
-                c.wUngrabPointer();
+                input.wUngrabPointer();
                 return;
             },
             else => c.wHandleEvent(&event),

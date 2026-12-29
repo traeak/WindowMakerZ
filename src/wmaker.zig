@@ -6,7 +6,6 @@ comptime {
     _ = @import("appicon.zig");
     _ = @import("application.zig");
     _ = @import("backgrounds.zig");
-    _ = @import("clicks.zig");
     _ = @import("commands.zig");
     _ = @import("dock.zig");
     _ = @import("docklaunch.zig");
@@ -24,9 +23,7 @@ comptime {
     _ = @import("icon.zig");
     _ = @import("imagefile.zig");
     _ = @import("iconpaint.zig");
-    _ = @import("keys.zig");
     _ = @import("keytree.zig");
-    _ = @import("loop.zig");
     _ = @import("menu.zig");
     _ = @import("menupaint.zig");
     _ = @import("movewindow.zig");
@@ -57,12 +54,8 @@ comptime {
     _ = @import("x11/client.zig");
     _ = @import("x11/dispatch.zig");
     _ = @import("x11/display.zig");
-    _ = @import("x11/errors.zig");
     _ = @import("x11/events.zig");
-    _ = @import("x11/input.zig");
-    _ = @import("x11/manager.zig");
     _ = @import("x11/monitors.zig");
     _ = @import("x11/objects.zig");
-    _ = @import("x11/selection.zig");
     _ = @import("x11/window.zig");
 }

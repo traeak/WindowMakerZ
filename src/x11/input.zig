@@ -13,13 +13,13 @@ pub const drag_events: c_uint = c.ButtonMotionMask | c.ButtonReleaseMask | c.But
 /// Until wUngrabPointer(). With `by_window`, windows of ours get their events as
 /// usual. A cursor that is None in the configuration keeps the
 /// one that is shown.
-export fn wGrabPointer(window: c.Window, by_window: c.Bool, events: c_uint, cursor: c.w_cursor) c.Bool {
+pub fn wGrabPointer(window: c.Window, by_window: c.Bool, events: c_uint, cursor: c.w_cursor) c.Bool {
     const result = c.XGrabPointer(c.dpy, window, by_window, events, c.GrabModeAsync, c.GrabModeAsync, c.None, cursors.wCursorOf(cursor), c.CurrentTime);
     return @intFromBool(result == c.GrabSuccess);
 }
 
 /// While something is dragged with a pointer that we have already.
-export fn wChangeGrabCursor(cursor: c.w_cursor) void {
+pub fn wChangeGrabCursor(cursor: c.w_cursor) void {
     _ = c.XChangeActivePointerGrab(c.dpy, drag_events, cursors.wCursorOf(cursor), c.CurrentTime);
 }
 
@@ -28,29 +28,29 @@ pub fn grabPointerInside(window: c.Window) void {
     _ = c.XGrabPointer(c.dpy, window, c.True, drag_events, c.GrabModeAsync, c.GrabModeAsync, window, c.None, c.CurrentTime);
 }
 
-export fn wUngrabPointer() void {
+pub fn wUngrabPointer() void {
     _ = c.XUngrabPointer(c.dpy, c.CurrentTime);
 }
 
 /// How often the keyboard was grabbed. Shows whether it is still the same grab.
 pub var wKeyboardGrabs: c_uint = 0;
 
-export fn wGrabKeyboard(window: c.Window, by_window: c.Bool) void {
+pub fn wGrabKeyboard(window: c.Window, by_window: c.Bool) void {
     wKeyboardGrabs +%= 1;
     _ = c.XGrabKeyboard(c.dpy, window, by_window, c.GrabModeAsync, c.GrabModeAsync, c.CurrentTime);
 }
 
-export fn wUngrabKeyboard() void {
+pub fn wUngrabKeyboard() void {
     _ = c.XUngrabKeyboard(c.dpy, c.CurrentTime);
 }
 
 /// The keyboard belongs to the program from now on.
-export fn wFocusClient(window: *const c.WWindow) void {
+pub fn wFocusClient(window: *const c.WWindow) void {
     focus(window.client_win);
 }
 
 /// Has the focus when no program can have it.
-export fn wInitFocus(screen: *c.WScreen) void {
+pub fn wInitFocus(screen: *c.WScreen) void {
     var attributes: c.XSetWindowAttributes = undefined;
     attributes.event_mask = c.KeyPressMask | c.KeyReleaseMask;
     attributes.override_redirect = c.True;
@@ -72,12 +72,12 @@ export fn wInitFocus(screen: *c.WScreen) void {
     wFocusNothing(screen);
 }
 
-export fn wFocusNothing(screen: *const c.WScreen) void {
+pub fn wFocusNothing(screen: *const c.WScreen) void {
     focus(screen.no_focus_win);
 }
 
 /// Whatever is under the pointer.
-export fn wFocusPointer() void {
+pub fn wFocusPointer() void {
     focus(c.PointerRoot);
 }
 
@@ -86,11 +86,11 @@ pub fn focus(window: c.Window) void {
 }
 
 /// No other program can do anything until wUngrabServer().
-export fn wGrabServer() void {
+pub fn wGrabServer() void {
     _ = c.XGrabServer(c.dpy);
 }
 
-export fn wUngrabServer() void {
+pub fn wUngrabServer() void {
     properties.wForgetProperties();
     _ = c.XUngrabServer(c.dpy);
 }
@@ -98,7 +98,7 @@ export fn wUngrabServer() void {
 /// The child of the root window under the pointer, or None, the position on the
 /// screen, and the buttons and modifiers. Each may be NULL. Returns False if the
 /// pointer is on another screen.
-export fn wQueryPointer(screen: *const c.WScreen, child: ?*c.Window, x: ?*c_int, y: ?*c_int, state: ?*c_uint) c.Bool {
+pub fn wQueryPointer(screen: *const c.WScreen, child: ?*c.Window, x: ?*c_int, y: ?*c_int, state: ?*c_uint) c.Bool {
     var root: c.Window = undefined;
     var window: c.Window = undefined;
     var root_x: c_int = undefined;
@@ -114,12 +114,12 @@ export fn wQueryPointer(screen: *const c.WScreen, child: ?*c.Window, x: ?*c_int,
     return here;
 }
 
-export fn wWarpPointer(screen: *const c.WScreen, x: c_int, y: c_int) void {
+pub fn wWarpPointer(screen: *const c.WScreen, x: c_int, y: c_int) void {
     _ = c.XWarpPointer(c.dpy, c.None, screen.root_win, 0, 0, 0, 0, x, y);
 }
 
 /// Relative to where it is.
-export fn wWarpPointerBy(x: c_int, y: c_int) void {
+pub fn wWarpPointerBy(x: c_int, y: c_int) void {
     _ = c.XWarpPointer(c.dpy, c.None, c.None, 0, 0, 0, 0, x, y);
 }
 
@@ -130,7 +130,7 @@ var num_lock: c_uint = 0;
 var scroll_lock: c_uint = 0;
 
 /// Finds out which modifiers they are, and returns them.
-export fn wFindLockModifiers() c_uint {
+pub fn wFindLockModifiers() c_uint {
     const num_key = c.XKeysymToKeycode(c.dpy, c.XK_Num_Lock);
     const scroll_key = c.XKeysymToKeycode(c.dpy, c.XK_Scroll_Lock);
     const map: *c.XModifierKeymap = c.XGetModifierMapping(c.dpy) orelse return 0;
@@ -168,52 +168,52 @@ const WithLocks = struct {
 };
 
 /// The window gets this key also if one of its children has the keyboard.
-export fn wGrabKey(window: c.Window, key: c_int, modifiers: c_uint) void {
+pub fn wGrabKey(window: c.Window, key: c_int, modifiers: c_uint) void {
     var all: WithLocks = .{ .modifiers = modifiers };
     while (all.next()) |each| {
         _ = c.XGrabKey(c.dpy, key, each, window, c.True, c.GrabModeAsync, c.GrabModeAsync);
     }
 }
 
-export fn wUngrabKeys(window: c.Window) void {
+pub fn wUngrabKeys(window: c.Window) void {
     _ = c.XUngrabKey(c.dpy, c.AnyKey, c.AnyModifier, window);
 }
 
 /// We get this button before the window does. The pointer stands still then, until
 /// wReleasePointer() or wPassClickOn().
-export fn wGrabButton(window: c.Window, button: c_uint, modifiers: c_uint, events: c_uint, cursor: c.w_cursor) void {
+pub fn wGrabButton(window: c.Window, button: c_uint, modifiers: c_uint, events: c_uint, cursor: c.w_cursor) void {
     var all: WithLocks = .{ .modifiers = modifiers };
     while (all.next()) |each| {
         _ = c.XGrabButton(c.dpy, button, each, window, c.True, events, c.GrabModeSync, c.GrabModeAsync, c.None, cursors.wCursorOf(cursor));
     }
 }
 
-export fn wUngrabButtons(window: c.Window) void {
+pub fn wUngrabButtons(window: c.Window) void {
     _ = c.XUngrabButton(c.dpy, c.AnyButton, c.AnyModifier, window);
 }
 
 /// The click was for us.
-export fn wReleasePointer() void {
+pub fn wReleasePointer() void {
     _ = c.XAllowEvents(c.dpy, c.AsyncPointer, c.CurrentTime);
 }
 
 /// The click was for the program.
-export fn wPassClickOn() void {
+pub fn wPassClickOn() void {
     _ = c.XAllowEvents(c.dpy, c.ReplayPointer, c.CurrentTime);
 }
 
 /// The pointer stands still again with the next click.
-export fn wReleasePointerForOneClick() void {
+pub fn wReleasePointerForOneClick() void {
     _ = c.XAllowEvents(c.dpy, c.SyncPointer, c.CurrentTime);
 }
 
-export fn wReleaseKeyboard() void {
+pub fn wReleaseKeyboard() void {
     _ = c.XAllowEvents(c.dpy, c.AsyncKeyboard, c.CurrentTime);
 }
 
 /// What we hear about: windows that want to appear or to change, and what happens
 /// outside of all windows. Fails if there is another window manager.
-export fn wListenToRoot(screen: *const c.WScreen) void {
+pub fn wListenToRoot(screen: *const c.WScreen) void {
     _ = c.XSelectInput(c.dpy, screen.root_win, c.LeaveWindowMask | c.EnterWindowMask | c.PropertyChangeMask |
         c.SubstructureNotifyMask | c.PointerMotionMask | c.SubstructureRedirectMask |
         c.ButtonPressMask | c.ButtonReleaseMask | c.KeyPressMask | c.KeyReleaseMask);
@@ -230,7 +230,7 @@ export fn wListenToRoot(screen: *const c.WScreen) void {
 }
 
 /// Types the key in the window, as if the user did. Some programs ignore this.
-export fn wSendKey(window: c.Window, keycode: c.KeyCode, modifiers: c_uint) void {
+pub fn wSendKey(window: c.Window, keycode: c.KeyCode, modifiers: c_uint) void {
     var event = std.mem.zeroes(c.XEvent);
     event.xkey = .{
         .type = c.KeyPress,
@@ -248,7 +248,7 @@ export fn wSendKey(window: c.Window, keycode: c.KeyCode, modifiers: c_uint) void
 }
 
 /// Lets a window of ours believe that the button is no longer pressed.
-export fn wSendButtonRelease(window: c.Window, button: c_uint, x_root: c_int, y_root: c_int) void {
+pub fn wSendButtonRelease(window: c.Window, button: c_uint, x_root: c_int, y_root: c_int) void {
     var event = std.mem.zeroes(c.XEvent);
     event.xbutton = .{
         .type = c.ButtonRelease,

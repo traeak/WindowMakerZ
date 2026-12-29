@@ -11,6 +11,7 @@ const objects = @import("x11/objects.zig");
 const slots = @import("dockslots.zig");
 const superfluous_zig = @import("superfluous.zig");
 const aboutpanels = @import("aboutpanels.zig");
+const clicks = @import("clicks.zig");
 const input = @import("x11/input.zig");
 const c = common.c;
 const cast = common.cast;
@@ -63,7 +64,7 @@ fn pressed(descriptor: [*c]c.WObjDescriptor, press: [*c]c.WEvent) callconv(.c) v
     const is_clip = dock.type == c.WM_CLIP;
     const button: Button = .at(event.x, event.y);
     // The buttons of the clip react to each click
-    if (c.IsDoubleClick(screen, event) != 0 and !(is_clip and is_main and button != .none)) return open(icon, event);
+    if (clicks.IsDoubleClick(screen, event) != 0 and !(is_clip and is_main and button != .none)) return open(icon, event);
 
     switch (event.button) {
         c.Button1 => {
@@ -80,7 +81,7 @@ fn pressed(descriptor: [*c]c.WObjDescriptor, press: [*c]c.WEvent) callconv(.c) v
             _ = dock_file.wClipMakeIconOmnipresent(icon, @intFromBool(!icon.omnipresent));
         } else if (!icon.running or has(event, c.ControlMask)) launching.launch(icon, .paste),
         c.Button3 => {
-            if (event.send_event != 0 and c.wGrabPointer(coreOf(icon).window, c.True, input.drag_events, c.WCUR_NORMAL) == 0)
+            if (event.send_event != 0 and input.wGrabPointer(coreOf(icon).window, c.True, input.drag_events, c.WCUR_NORMAL) == 0)
                 return common.warning(@src(), "pointer grab failed for dockicon menu", .{});
             menus.open(dock, icon, event);
         },
@@ -200,7 +201,7 @@ fn hold(screen: *Screen, press: *const c.WEvent) void {
 
 /// Until the button is released.
 fn moveDock(dock: *Dock, main: *AppIcon, press: *const c.WEvent) void {
-    if (c.wGrabPointer(coreOf(main).window, c.True, input.drag_events, c.WCUR_NORMAL) == 0)
+    if (input.wGrabPointer(coreOf(main).window, c.True, input.drag_events, c.WCUR_NORMAL) == 0)
         common.warning(@src(), "pointer grab failed for dock move", .{});
     var move: Move = .{
         .dock = dock,
@@ -230,7 +231,7 @@ fn moveDock(dock: *Dock, main: *AppIcon, press: *const c.WEvent) void {
             else => {},
         }
     }
-    c.wUngrabPointer();
+    input.wUngrabPointer();
     if (dock.type == c.WM_DRAWER) move.dropDrawer();
     if (superfluous) c.wCoreSetBackground(move.screen.dock_shadow, .{ .red = 255, .green = 255, .blue = 255, .alpha = 255 });
 }
@@ -263,7 +264,7 @@ const Move = struct {
         const press = move.press;
         if (!move.has_begun) {
             if (@abs(press.x - event.x) < c.MOVE_THRESHOLD and @abs(press.y - event.y) < c.MOVE_THRESHOLD) return;
-            c.wChangeGrabCursor(c.WCUR_MOVE);
+            input.wChangeGrabCursor(c.WCUR_MOVE);
             move.has_begun = true;
             return;
         }

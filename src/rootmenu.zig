@@ -57,6 +57,7 @@ const present = @import("x11/present.zig");
 const stacking = @import("stacking.zig");
 const aboutpanels = @import("aboutpanels.zig");
 const commands = @import("commands.zig");
+const input = @import("x11/input.zig");
 const modified = @import("defaults.zig").modified;
 const c = common.c;
 const gpa = common.gpa;
@@ -161,14 +162,14 @@ pub fn wRootMenuBindShortcuts(window: c.Window) void {
     var next = shortcuts.first;
     while (next) |node| : (next = node.next) {
         const shortcut: *const Shortcut = .from(node);
-        if (shortcut.codes.items.len > 0) c.wGrabKey(window, shortcut.codes.items[0], shortcut.modifiers.items[0]);
+        if (shortcut.codes.items.len > 0) input.wGrabKey(window, shortcut.codes.items[0], shortcut.modifiers.items[0]);
     }
 }
 
 fn bindAgain(screen: *c.WScreen) void {
     var next: ?*c.WWindow = screen.focused_window;
     while (next) |window| : (next = window.prev) {
-        c.wUngrabKeys(window.frame.*.core.*.window);
+        input.wUngrabKeys(window.frame.*.core.*.window);
         if (!common.hasAttribute(window, "no_bind_keys")) c.wWindowSetKeyGrabs(window);
     }
 }

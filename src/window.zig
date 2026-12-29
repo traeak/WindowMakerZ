@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const input = @import("x11/input.zig");
 const notifications = @import("notifications.zig");
 const objects = @import("x11/objects.zig");
 const rootmenu = @import("rootmenu.zig");
@@ -128,7 +129,7 @@ pub export fn wWindowSetKeyGrabs(window: *const Window) void {
     for (&c.wKeyBindings, 0..) |key, i| {
         // The last one is only for the middle of a sequence
         if (key.keycode == 0 or i == c.WKBD_KEYCHAIN_CANCEL) continue;
-        c.wGrabKey(frame, key.keycode, key.modifier);
+        input.wGrabKey(frame, key.keycode, key.modifier);
     }
     rootmenu.wRootMenuBindShortcuts(frame);
 }
@@ -136,7 +137,7 @@ pub export fn wWindowSetKeyGrabs(window: *const Window) void {
 /// Depends on the focus.
 pub export fn wWindowResetMouseGrabs(window: *const Window) void {
     const client = window.client_win;
-    c.wUngrabButtons(client);
+    input.wUngrabButtons(client);
     if (!hasAttribute(window, "no_bind_mouse")) {
         const modifier = c.wPreferences.modifier_mask;
         grab(client, c.AnyButton, modifier);
@@ -156,5 +157,5 @@ pub export fn wWindowResetMouseGrabs(window: *const Window) void {
 }
 
 fn grab(window: c.Window, button: c_uint, modifiers: c_uint) void {
-    c.wGrabButton(window, button, modifiers, c.ButtonPressMask | c.ButtonReleaseMask, c.WCUR_NORMAL);
+    input.wGrabButton(window, button, modifiers, c.ButtonPressMask | c.ButtonReleaseMask, c.WCUR_NORMAL);
 }

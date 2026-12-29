@@ -7,7 +7,7 @@ const c = common.c;
 const tr = common.tr;
 
 /// From here on the window manager ends when the server does.
-export fn wHandleLostServer() void {
+pub fn wHandleLostServer() void {
     _ = c.XSetIOErrorHandler(serverIsGone);
 }
 
@@ -18,7 +18,7 @@ fn serverIsGone(_: ?*c.Display) callconv(.c) c_int {
 }
 
 /// From here on errors are only shown.
-export fn wReportErrors() void {
+pub fn wReportErrors() void {
     _ = c.XSetErrorHandler(report);
 }
 
@@ -55,12 +55,12 @@ var something_failed = false;
 var usual: c.XErrorHandler = null;
 
 /// Finds out whether something works. Errors are not shown until wHaveErrors().
-export fn wExpectErrors() void {
+pub fn wExpectErrors() void {
     something_failed = false;
     usual = c.XSetErrorHandler(remember);
 }
 
-export fn wHaveErrors() c.Bool {
+pub fn wHaveErrors() c.Bool {
     _ = c.XSync(c.dpy, c.False);
     _ = c.XSetErrorHandler(usual);
     return @intFromBool(something_failed);

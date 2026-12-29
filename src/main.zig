@@ -304,8 +304,8 @@ fn manageWindows(argv: []const [*:0]const u8) noreturn {
     startup.manageScreens(!several_screens);
     if (c.w_global.screen_count == 1) several_screens = false;
 
-    c.wRunInitScript();
-    c.EventLoop();
+    loop.wRunInitScript();
+    loop.EventLoop();
     unreachable;
 }
 

@@ -15,6 +15,7 @@ const windowhints = @import("windowhints.zig");
 const windowicon = @import("windowicon.zig");
 const winmenu = @import("winmenu.zig");
 const x11_client = @import("x11/client.zig");
+const clicks = @import("clicks.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -301,7 +302,7 @@ fn takeWindow(icon: *Icon) void {
         return common.warning(@src(), "Drawable invalid, skip reparenting dock app to icon.", .{});
     // The program would get the clicks that move the icon
     if (x11_client.wIconWindowWantsClicks(icon) != 0)
-        c.wGrabButton(icon.core.*.window, c.Button1, @bitCast(c.wPreferences.modifier_mask), c.ButtonPressMask, c.WCUR_ARROW);
+        input.wGrabButton(icon.core.*.window, c.Button1, @bitCast(c.wPreferences.modifier_mask), c.ButtonPressMask, c.WCUR_ARROW);
 }
 
 /// The caller has to release it.
@@ -339,7 +340,7 @@ fn pressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) v
     if (c.w_global.program.state == c.WSTATE_MODAL) return;
     // The wheel
     if (button > c.Button3) return;
-    if (c.IsDoubleClick(core.*.screen_ptr, event) != 0) return c.wDeiconifyWindow(window);
+    if (clicks.IsDoubleClick(core.*.screen_ptr, event) != 0) return c.wDeiconifyWindow(window);
 
     if (button == c.Button1) {
         if (event.*.state & @as(c_uint, @bitCast(c.wPreferences.modifier_mask)) != 0) stacking_zig.wLowerFrame(core) else stacking_zig.wRaiseFrame(core);
@@ -367,7 +368,7 @@ fn drag(core: *c.WCoreWindow, window: *Window, press: *const c.WEvent) bool {
     var y = window.icon_y;
     var moved = false;
     var dragged = false;
-    _ = c.wGrabPointer(core.window, c.False, input.drag_events, c.WCUR_NORMAL);
+    _ = input.wGrabPointer(core.window, c.False, input.drag_events, c.WCUR_NORMAL);
     while (true) {
         var event: c.WEvent = undefined;
         c.wWaitForEvent(c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask |
@@ -378,7 +379,7 @@ fn drag(core: *c.WCoreWindow, window: *Window, press: *const c.WEvent) bool {
                 moved = true;
                 if (!dragged) {
                     if (@abs(press.x - event.x) < c.MOVE_THRESHOLD and @abs(press.y - event.y) < c.MOVE_THRESHOLD) continue;
-                    c.wChangeGrabCursor(c.WCUR_MOVE);
+                    input.wChangeGrabCursor(c.WCUR_MOVE);
                     dragged = true;
                 }
                 x = event.x_root - press.x;
@@ -393,6 +394,6 @@ fn drag(core: *c.WCoreWindow, window: *Window, press: *const c.WEvent) bool {
     c.wCoreMove(core, x, y);
     window.icon_x = x;
     window.icon_y = y;
-    c.wUngrabPointer();
+    input.wUngrabPointer();
     return moved;
 }

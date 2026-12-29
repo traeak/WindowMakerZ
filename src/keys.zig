@@ -94,24 +94,24 @@ fn giveToDialog(screen: *c.WScreen, event: *c.WEvent) void {
 var chain_grab: c_uint = 0;
 
 fn grabForChain(screen: *c.WScreen) void {
-    c.wGrabKeyboard(screen.root_win, c.False);
+    input.wGrabKeyboard(screen.root_win, c.False);
     chain_grab = input.wKeyboardGrabs;
 }
 
 fn leaveChain() void {
     timers.stop(&shortcut.chain_timer);
-    c.wUngrabKeyboard();
+    input.wUngrabKeyboard();
     shortcut.curpos = null;
 }
 
 /// An action may have grabbed the keyboard for itself, like a menu.
 fn forgetChain() void {
-    if (input.wKeyboardGrabs == chain_grab) c.wUngrabKeyboard();
+    if (input.wKeyboardGrabs == chain_grab) input.wUngrabKeyboard();
     shortcut.curpos = null;
 }
 
 /// The keys that were pressed so far count no more.
-pub export fn wCancelKeyChain() void {
+pub fn wCancelKeyChain() void {
     if (shortcut.curpos == null) return;
     timers.stop(&shortcut.chain_timer);
     forgetChain();

@@ -9,6 +9,7 @@ const drag = @import("dragdisplay.zig");
 const freespace = @import("freespace.zig");
 const geometryview = @import("geometryview.zig");
 const heads = @import("heads.zig");
+const input = @import("x11/input.zig");
 const present = @import("x11/present.zig");
 const Other = @import("resistance.zig").Other;
 const Others = @import("resistance.zig").Others;
@@ -88,7 +89,7 @@ const Move = struct {
         while (true) {
             if (move.warped) {
                 // That causes no event, so the last one has to do
-                _ = c.wQueryPointer(move.screen, null, &event.x_root, &event.y_root, null);
+                _ = input.wQueryPointer(move.screen, null, &event.x_root, &event.y_root, null);
             } else {
                 c.wWaitForEvent(c.KeyPressMask | c.ButtonMotionMask | c.PointerMotionHintMask |
                     c.ButtonReleaseMask | c.ButtonPressMask | c.ExposureMask, &event);
@@ -114,17 +115,17 @@ const Move = struct {
                     if (window.moveresize.active == 0 and event.button != move.press.button) continue;
                     if (move.started) move.finish(&event);
                     if (window.moveresize.active != 0) {
-                        c.wUngrabPointer();
+                        input.wUngrabPointer();
                         window.moveresize.active = 0;
                     }
                     return .done;
                 },
                 else => if (move.started and !move.is_opaque) {
                     move.toggle();
-                    c.wUngrabServer();
+                    input.wUngrabServer();
                     c.wHandleEvent(&event);
                     c.wWaitForServer();
-                    c.wGrabServer();
+                    input.wGrabServer();
                     move.toggle();
                 } else {
                     c.wHandleEvent(&event);
@@ -150,9 +151,9 @@ const Move = struct {
 
     fn cycleDisplay(move: *Move) void {
         move.toggle();
-        if (hasNoDisplay(move)) c.wUngrabServer();
+        if (hasNoDisplay(move)) input.wUngrabServer();
         drag.cyclePosition(move.window, move.rect);
-        if (hasNoDisplay(move)) c.wGrabServer();
+        if (hasNoDisplay(move)) input.wGrabServer();
         move.toggle();
     }
 
@@ -166,12 +167,12 @@ const Move = struct {
             },
             else => {},
         };
-        c.wChangeGrabCursor(c.WCUR_MOVE);
+        input.wChangeGrabCursor(c.WCUR_MOVE);
         move.started = true;
-        c.wGrabKeyboard(move.screen.root_win, c.False);
+        input.wGrabKeyboard(move.screen.root_win, c.False);
         if (move.isAlone()) drag.startPosition(window, move.rect);
         move.toggle();
-        if (!move.is_opaque or move.hasNoDisplay()) c.wGrabServer();
+        if (!move.is_opaque or move.hasNoDisplay()) input.wGrabServer();
     }
 
     /// The pointer stays above the same part of the title bar.
@@ -199,7 +200,7 @@ const Move = struct {
             return true;
         }
 
-        if (move.hasNoDisplay()) c.wUngrabServer();
+        if (move.hasNoDisplay()) input.wUngrabServer();
         move.toggle();
         if (move.changeWorkspace()) {
             if (c.wWindowIsThere(move.screen, move.window) == 0) {
@@ -216,7 +217,7 @@ const Move = struct {
         move.toggle();
         if (move.hasNoDisplay()) {
             c.wWaitForServer();
-            c.wGrabServer();
+            input.wGrabServer();
         }
         return true;
     }
@@ -225,9 +226,9 @@ const Move = struct {
         // Its outline cannot be removed without the window
         if (move.snap != .none) present.wRepaintScreen(move.screen);
         geometryview.WUnmapGeometryView(geometryview.of(move.screen));
-        c.wUngrabKeyboard();
-        c.wUngrabPointer();
-        c.wUngrabServer();
+        input.wUngrabKeyboard();
+        input.wUngrabPointer();
+        input.wUngrabServer();
     }
 
     fn hasResistance(move: *const Move) bool {
@@ -292,8 +293,8 @@ const Move = struct {
             drag.moveWindows(window, move.rect.x - window.frame_x, move.rect.y - window.frame_y);
         }
         if (!@hasDecl(c, "CONFIGURE_WINDOW_WHILE_MOVING")) c.wWindowSynthConfigureNotify(window);
-        c.wUngrabKeyboard();
-        c.wUngrabServer();
+        input.wUngrabKeyboard();
+        input.wUngrabServer();
         if (!move.is_opaque) {
             c.wWindowChangeWorkspace(window, screen.current_workspace);
             c.wSetFocusTo(screen, window);
@@ -355,12 +356,12 @@ const Move = struct {
         window.flags.changing_workspace = false;
 
         const distance = screen.scr_width - 20;
-        c.wWarpPointerBy(if (to == .left) distance else -distance, 0);
+        input.wWarpPointerBy(if (to == .left) distance else -distance, 0);
         c.wWaitForServer();
         var event: c.WEvent = undefined;
         while (c.wTakeEventOf(c.ButtonMotionMask, c.None, &event) != 0) {}
         if (!move.is_opaque) {
-            _ = c.wGrabPointer(screen.root_win, c.True, c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, c.WCUR_MOVE);
+            _ = input.wGrabPointer(screen.root_win, c.True, c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, c.WCUR_MOVE);
         }
         return true;
     }

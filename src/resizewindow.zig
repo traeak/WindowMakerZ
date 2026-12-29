@@ -5,6 +5,7 @@ const c = common.c;
 const drag = @import("dragdisplay.zig");
 const ewmh = @import("ewmh.zig");
 const geometryview = @import("geometryview.zig");
+const input = @import("x11/input.zig");
 const Rect = @import("freespace.zig").Rect;
 const selectwindows = @import("selectwindows.zig");
 const settings = &c.wPreferences;
@@ -87,7 +88,7 @@ export fn wMouseResizeWindow(window: *c.WWindow, press: *const c.WEvent) void {
                 if (window.moveresize.active == 0 and event.button != press.button) continue;
                 if (resize.started) resize.finish();
                 if (window.moveresize.active != 0) {
-                    c.wUngrabPointer();
+                    input.wUngrabPointer();
                     window.moveresize.active = 0;
                 }
                 return;
@@ -172,7 +173,7 @@ const Resize = struct {
         }
         if (resize.is_opaque) {
             resize.showSize();
-            c.wUngrabServer();
+            input.wUngrabServer();
             resize.centerDisplay();
             resize.configure();
             resize.showSize();
@@ -204,9 +205,9 @@ const Resize = struct {
                 resize.sides = .nearest(window, x, y);
             }
         }
-        if (resize.sides.cursor()) |cursor| c.wChangeGrabCursor(cursor);
-        c.wGrabKeyboard(resize.screen.root_win, c.False);
-        c.wGrabServer();
+        if (resize.sides.cursor()) |cursor| input.wChangeGrabCursor(cursor);
+        input.wGrabKeyboard(resize.screen.root_win, c.False);
+        input.wGrabServer();
         drag.startSize(window, resize.rect);
         resize.toggle();
         resize.showSize();
@@ -234,9 +235,9 @@ const Resize = struct {
     fn finish(resize: *Resize) void {
         resize.showSize();
         resize.toggle();
-        c.wUngrabKeyboard();
+        input.wUngrabKeyboard();
         geometryview.WUnmapGeometryView(geometryview.of(resize.screen));
-        c.wUngrabServer();
+        input.wUngrabServer();
         drag.forgetMaximized(resize.window, resize.rect.w != resize.before.w, resize.rect.h != resize.before.h);
         resize.configure();
         c.wWindowSynthConfigureNotify(resize.window);

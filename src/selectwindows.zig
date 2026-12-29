@@ -21,8 +21,8 @@ pub fn unselectAll(screen: *c.WScreen) void {
 
 /// The user draws a frame around them, beginning with this click.
 pub fn drawFrame(screen: *c.WScreen, press: *const c.WEvent) void {
-    if (c.wGrabPointer(screen.root_win, c.False, input.drag_events, c.WCUR_NORMAL) == 0) return;
-    c.wGrabServer();
+    if (input.wGrabPointer(screen.root_win, c.False, input.drag_events, c.WCUR_NORMAL) == 0) return;
+    input.wGrabServer();
     unselectAll(screen);
 
     var frame: Frame = .{ .x1 = press.x_root, .y1 = press.y_root, .x2 = press.x_root, .y2 = press.y_root };
@@ -47,8 +47,8 @@ pub fn drawFrame(screen: *c.WScreen, press: *const c.WEvent) void {
         }
     }
     frame.toggle(screen);
-    c.wUngrabServer();
-    c.wUngrabPointer();
+    input.wUngrabServer();
+    input.wUngrabPointer();
     frame.select(screen);
 }
 

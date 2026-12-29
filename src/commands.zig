@@ -3,7 +3,9 @@
 const std = @import("std");
 const common = @import("common.zig");
 const dialogs = @import("dialogs.zig");
+const input = @import("x11/input.zig");
 const main = @import("main.zig");
+const selection_zig = @import("x11/selection.zig");
 const shutdown = @import("shutdown.zig");
 const tr = common.tr;
 const c = common.c;
@@ -62,7 +64,7 @@ fn expand(screen: *c.WScreen, line: [:0]const u8) error{OutOfMemory}!?[*:0]u8 {
                 else
                     try result.appendSlice(gpa, "%d"),
                 's' => {
-                    if (selection == null) selection = c.wSelectedText(screen);
+                    if (selection == null) selection = selection_zig.wSelectedText(screen);
                     try result.appendSlice(gpa, span(selection orelse {
                         common.warning(@src(), tr("selection not available"), .{});
                         return null;
@@ -147,10 +149,10 @@ const Texts = struct {
 export fn ExecuteInputCommand(screen: *c.WScreen, line: [*:0]const u8) void {
     const command = ExpandOptions(screen, line) orelse return;
     defer common.free(command);
-    _ = c.wGrabPointer(screen.root_win, c.True, 0, c.WCUR_WAIT);
+    _ = input.wGrabPointer(screen.root_win, c.True, 0, c.WCUR_WAIT);
     c.wWaitForServer();
     main.ExecuteShellCommand(screen, command);
-    c.wUngrabPointer();
+    input.wUngrabPointer();
     c.wWaitForServer();
 }
 

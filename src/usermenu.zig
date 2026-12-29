@@ -18,6 +18,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const files = @import("base").files;
 const plist = @import("plist.zig");
@@ -79,7 +80,7 @@ const Command = struct {
     fn chosen(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
         const command: *const Command = @ptrCast(@alignCast(entry.*.clientdata));
         const window = command.screen.focused_window.*.client_win;
-        for (command.keys) |key| c.wSendKey(window, key.code, key.modifiers);
+        for (command.keys) |key| input.wSendKey(window, key.code, key.modifiers);
     }
 };
 

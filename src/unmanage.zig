@@ -8,6 +8,7 @@ const gpa = common.gpa;
 const hasAttribute = common.hasAttribute;
 const leaders = @import("leaders.zig");
 const appmenu = @import("appmenu.zig");
+const input = @import("x11/input.zig");
 const inspector = @import("inspector.zig");
 const objects = @import("x11/objects.zig");
 const stacking = @import("stacking.zig");
@@ -87,7 +88,7 @@ fn nextFocus(screen: *c.WScreen, window: *const Window) ?*Window {
         c.WKF_SLOPPY => {
             // Without any window, the root window needs the focus for the shortcuts
             var below: c.Window = undefined;
-            if (c.wQueryPointer(screen, &below, null, null, null) == 0) return null;
+            if (input.wQueryPointer(screen, &below, null, null, null) == 0) return null;
             const found: ?*Window = c.wWindowFor(below);
             return if (found == window) null else found;
         },

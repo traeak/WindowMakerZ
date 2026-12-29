@@ -37,7 +37,7 @@ fn hasModifier(event: *const c.WEvent) bool {
 
 /// The click may have been on a part that is not the one that gets the events now.
 fn grab(event: *const c.WEvent, core: *const Core, by_owner: c.Bool) bool {
-    return event.window == core.window or c.wGrabPointer(core.window, by_owner, input.drag_events, c.WCUR_NORMAL) != 0;
+    return event.window == core.window or input.wGrabPointer(core.window, by_owner, input.drag_events, c.WCUR_NORMAL) != 0;
 }
 
 pub fn resizebarPressed(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callconv(.c) void {
@@ -52,7 +52,7 @@ pub fn resizebarPressed(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) ca
     } else {
         c.wMouseResizeWindow(window, event);
     }
-    c.wUngrabPointer();
+    input.wUngrabPointer();
 }
 
 pub fn titlePressed(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callconv(.c) void {
@@ -82,7 +82,7 @@ pub fn titlePressed(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callco
         },
         else => return,
     }
-    c.wUngrabPointer();
+    input.wUngrabPointer();
 }
 
 fn toggleSelection(window: *Window) void {
@@ -168,7 +168,7 @@ pub fn pressed(object: [*c]c.WObjDescriptor, event_: [*c]c.WEvent) callconv(.c) 
     if (with_control and is_wheel) resizeBy(window, direction *% step.width, 0);
     if (!hasModifier(event)) return;
 
-    if (c.wGrabPointer(window.client_win, c.False, input.drag_events, c.WCUR_NORMAL) == 0) return;
+    if (input.wGrabPointer(window.client_win, c.False, input.drag_events, c.WCUR_NORMAL) == 0) return;
     if (is_wheel) {
         resizeBy(window, 0, direction *% step.height);
     } else if (button == c.Button3) {
@@ -176,7 +176,7 @@ pub fn pressed(object: [*c]c.WObjDescriptor, event_: [*c]c.WEvent) callconv(.c) 
     } else if (button == c.Button1 or button == c.Button2) {
         _ = c.wMouseMoveWindow(window, event);
     }
-    c.wUngrabPointer();
+    input.wUngrabPointer();
 }
 
 /// How much the mouse wheel changes: at least as much as the user wants, in the steps of

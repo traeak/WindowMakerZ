@@ -9,6 +9,7 @@ const keyboardmove = @import("keyboardmove.zig");
 const selectwindows = @import("selectwindows.zig");
 const focus = @import("focus.zig");
 const hide = @import("hide.zig");
+const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const main = @import("main.zig");
 const maximize = @import("maximize.zig");
@@ -47,7 +48,7 @@ pub fn run(command: c_int, screen: *c.WScreen, window: ?*c.WWindow, event: *c.WE
         c.WKBD_RAISELOWER => {
             // Not the one that has the focus
             var under: c.Window = undefined;
-            if (c.wQueryPointer(screen, &under, null, null, null) == 0) return;
+            if (input.wQueryPointer(screen, &under, null, null, null) == 0) return;
             if (@as(?*c.WWindow, c.wWindowFor(under))) |found| stacking.wRaiseLowerFrame(found.frame.*.core);
         },
         c.WKBD_WORKSPACEMAP => if (c.wPreferences.enable_workspace_pager != 0) workspacemap.StartWorkspaceMap(screen),
@@ -307,7 +308,7 @@ fn pointToNextMonitor(screen: *c.WScreen) void {
         const count = xinerama.wXineramaHeads(other);
         if (next < count) {
             const middle = middleOf(c.wGetRectForHead(other, next));
-            c.wWarpPointer(other, middle.x, middle.y);
+            input.wWarpPointer(other, middle.x, middle.y);
             c.wSendRequests();
             return;
         }

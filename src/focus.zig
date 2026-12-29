@@ -8,6 +8,7 @@ const miniaturize = @import("miniaturize.zig");
 const colormap = @import("x11/colormap.zig");
 const usermenu = @import("usermenu.zig");
 const appmenu = @import("appmenu.zig");
+const input = @import("x11/input.zig");
 const stacking = @import("stacking.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
@@ -40,7 +41,7 @@ pub export fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
     const old_application: ?*c.WApplication = if (before) |old| c.wApplicationOf(old.main_window) else null;
 
     const window = wanted orelse {
-        c.wFocusNothing(screen);
+        input.wFocusNothing(screen);
         if (before) |old| c.wWindowUnfocus(old);
         if (old_application) |old| deactivate(old);
         return;
@@ -53,7 +54,7 @@ pub export fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
     if (application) |known| known.last_workspace = window.frame.*.workspace;
 
     const is_focusable = !hasAttribute(window, "no_focusable");
-    if (window.flags.mapped and is_focusable) give(screen, window, time) else c.wFocusNothing(screen);
+    if (window.flags.mapped and is_focusable) give(screen, window, time) else input.wFocusNothing(screen);
     if (!is_focusable) return;
 
     if (head != window) {
@@ -79,8 +80,8 @@ pub export fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
 fn give(screen: *c.WScreen, window: *c.WWindow, time: c.Time) void {
     if (c.wPreferences.colormap_mode == c.WCM_CLICK) colormap.wColormapInstallForWindow(screen, window);
     switch (window.focus_mode) {
-        c.WFM_NO_INPUT => c.wFocusNothing(screen),
-        c.WFM_PASSIVE, c.WFM_LOCALLY_ACTIVE => c.wFocusClient(window),
+        c.WFM_NO_INPUT => input.wFocusNothing(screen),
+        c.WFM_PASSIVE, c.WFM_LOCALLY_ACTIVE => input.wFocusClient(window),
         // It takes the focus itself
         else => {},
     }
@@ -179,7 +180,7 @@ export fn wMakeWindowVisible(window: *c.WWindow) c.Bool {
 pub fn movePointerTo(window: *c.WWindow) void {
     if (c.wPreferences.pointer_with_half_max_windows == 0) return;
     x11_client.wClientListen(window);
-    c.wWarpPointer(
+    input.wWarpPointer(
         window.screen_ptr,
         window.frame_x + cast(c_int, window.client.width / 2),
         window.frame_y + cast(c_int, window.client.height / 2),

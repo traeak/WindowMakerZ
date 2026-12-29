@@ -18,6 +18,9 @@ const session = @import("session.zig");
 const switchmenu = @import("switchmenu.zig");
 const windowclicks = @import("windowclicks.zig");
 const client_zig = @import("client.zig");
+const errors = @import("x11/errors.zig");
+const input = @import("x11/input.zig");
+const loop = @import("loop.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -99,7 +102,7 @@ fn findAtoms() void {
 pub fn manageScreens(default_screen_only: bool) void {
     const shortcut = &c.w_global.shortcut;
     // CapsLock, NumLock and ScrollLock do not matter for shortcuts
-    shortcut.modifiers_mask = 0xff & ~@as(c_uint, c.LockMask) & ~c.wFindLockModifiers();
+    shortcut.modifiers_mask = 0xff & ~@as(c_uint, c.LockMask) & ~input.wFindLockModifiers();
     shortcut.curpos = null;
     shortcut.chain_timer = 0;
     @memset(std.mem.asBytes(&c.wKeyBindings), 0);
@@ -108,11 +111,11 @@ pub fn manageScreens(default_screen_only: bool) void {
     if (@hasDecl(c, "USE_DOCK_XDND")) dragdrop.wPrepareDrops();
     cursors.wInitCursors();
     // A crash is not handled here: the monitor process sees it and restarts us
-    c.wLoopHandleSignals();
-    c.wHandleLostServer();
+    loop.wLoopHandleSignals();
+    errors.wHandleLostServer();
 
     readSettings();
-    c.wReportErrors();
+    errors.wReportErrors();
     findExtensions();
 
     initScreens(default_screen_only);
@@ -229,7 +232,7 @@ fn launch(screen: *c.WScreen, dock: *c.WDock, workspace: c_int) void {
 
 /// Manages the windows that are there already. No events can be handled meanwhile.
 fn manageAll(screen: *c.WScreen, after_crash: bool) void {
-    c.wGrabServer();
+    input.wGrabServer();
     var count: c_uint = 0;
     const children = c.wChildrenOf(screen.root_win, &count);
     defer common.free(children);
@@ -244,7 +247,7 @@ fn manageAll(screen: *c.WScreen, after_crash: bool) void {
         // It is where it was in the frame, which is gone
         if (after_crash) moveBack(window);
     }
-    c.wUngrabServer();
+    input.wUngrabServer();
     hideAgain(screen);
     screen.flags.startup = false;
 

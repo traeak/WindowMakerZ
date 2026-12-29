@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const c = common.c;
 const keys = @import("keys.zig");
@@ -12,7 +13,7 @@ const shortcuts = @import("shortcuts.zig");
 pub fn wait(screen: *c.WScreen, mode: u8) void {
     keys.wCancelKeyChain();
     screen.flags.mark_capture_mode = mode;
-    c.wGrabKeyboard(screen.root_win, c.False);
+    input.wGrabKeyboard(screen.root_win, c.False);
 }
 
 pub fn keyPressed(screen: *c.WScreen, event: *c.WEvent, modifiers: c_uint) void {
@@ -20,7 +21,7 @@ pub fn keyPressed(screen: *c.WScreen, event: *c.WEvent, modifiers: c_uint) void 
     const symbol = keyboard.wKeysymOfEvent(event);
     if (symbol == c.NoSymbol or c.IsModifierKey(symbol)) return;
     screen.flags.mark_capture_mode = c.MARK_CAPTURE_IDLE;
-    c.wUngrabKeyboard();
+    input.wUngrabKeyboard();
 
     var buffer: [c.MAX_SHORTCUT_LENGTH]u8 = undefined;
     const label = shortcuts.canonical(modifiers, symbol, &buffer) orelse "?";

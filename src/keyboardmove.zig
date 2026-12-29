@@ -6,6 +6,7 @@ const windowlist = @import("windowlist.zig");
 const c = common.c;
 const drag = @import("dragdisplay.zig");
 const geometryview = @import("geometryview.zig");
+const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const Rect = @import("freespace.zig").Rect;
 const selectwindows = @import("selectwindows.zig");
@@ -23,10 +24,10 @@ pub fn run(window: *c.WWindow) void {
 
     c.wWaitForServer();
     common.sleep(10000);
-    c.wGrabKeyboard(screen.root_win, c.False);
+    input.wGrabKeyboard(screen.root_win, c.False);
     if (!window.flags.selected) selectwindows.unselectAll(screen);
-    c.wGrabServer();
-    _ = c.wGrabPointer(screen.root_win, c.True, c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, c.WCUR_NORMAL);
+    input.wGrabServer();
+    _ = input.wGrabPointer(screen.root_win, c.True, c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, c.WCUR_NORMAL);
     change.toggle();
     if (window.flags.shaded and screen.selected_windows == null) drag.startPosition(window, change.rect);
 
@@ -41,9 +42,9 @@ pub fn run(window: *c.WWindow) void {
     change.toggle();
     if (change.resizes) change.showSize();
     geometryview.WUnmapGeometryView(geometryview.of(screen));
-    c.wUngrabKeyboard();
-    c.wUngrabPointer();
-    c.wUngrabServer();
+    input.wUngrabKeyboard();
+    input.wUngrabPointer();
+    input.wUngrabServer();
     if (end == .accepted) change.apply();
     drag.arrangeIfMoved(window, monitor);
     c.update_saved_geometry(window);
@@ -128,7 +129,7 @@ const Change = struct {
         }
         change.toggle();
         if (change.resizes) change.showSize();
-        c.wUngrabServer();
+        input.wUngrabServer();
         c.wWaitForServer();
 
         var state: State = .goes_on;
@@ -139,12 +140,12 @@ const Change = struct {
         }
         if (state == .gone) {
             geometryview.WUnmapGeometryView(geometryview.of(screen));
-            c.wUngrabKeyboard();
-            c.wUngrabPointer();
+            input.wUngrabKeyboard();
+            input.wUngrabPointer();
             return .gone;
         }
 
-        c.wGrabServer();
+        input.wGrabServer();
         const rect = change.rect;
         if (window.flags.shaded and change.isAlone()) {
             drag.centerDisplay(screen, rect.x + @divTrunc(change.w, 2), rect.y + @divTrunc(change.h, 2));
@@ -158,7 +159,7 @@ const Change = struct {
         change.toggle();
         if (change.resizes) change.showSize() else if (change.isAlone()) drag.showPosition(window, rect.x, rect.y);
         if (change.is_opaque) {
-            c.wUngrabServer();
+            input.wUngrabServer();
             change.configure();
         }
         return state;

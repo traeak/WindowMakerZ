@@ -111,14 +111,14 @@ const Area = struct {
 
 /// Null if the user has changed their mind.
 fn markedArea(screen: *c.WScreen) ?*c.RImage {
-    if (c.wGrabPointer(screen.root_win, c.False, input.drag_events, c.WCUR_CAPTURE) == 0) return null;
-    c.wGrabKeyboard(screen.root_win, c.False);
+    if (input.wGrabPointer(screen.root_win, c.False, input.drag_events, c.WCUR_CAPTURE) == 0) return null;
+    input.wGrabKeyboard(screen.root_win, c.False);
     // Nothing may change below the outline
-    c.wGrabServer();
+    input.wGrabServer();
     const marked = mark(screen);
-    c.wUngrabServer();
-    c.wUngrabKeyboard();
-    c.wUngrabPointer();
+    input.wUngrabServer();
+    input.wUngrabKeyboard();
+    input.wUngrabPointer();
 
     const area = marked orelse return null;
     if (area.w == 0 or area.h == 0) return null;

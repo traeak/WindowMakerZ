@@ -17,6 +17,7 @@ const slide = @import("slide.zig");
 const stacking = @import("stacking.zig");
 const superfluous = @import("superfluous.zig");
 const x11_client = @import("x11/client.zig");
+const clicks = @import("clicks.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
 const c = common.c;
@@ -452,7 +453,7 @@ export fn appIconMouseDown(descriptor: [*c]c.WObjDescriptor, pressed: [*c]c.WEve
     const screen = screenOf(icon);
     if (icon.editing or c.w_global.program.state == c.WSTATE_MODAL) return;
 
-    if (c.IsDoubleClick(screen, event) != 0) {
+    if (clicks.IsDoubleClick(screen, event) != 0) {
         // The first click was enough for the other buttons
         if (event.button == c.Button1) unhide(icon, event);
         return;
@@ -461,7 +462,7 @@ export fn appIconMouseDown(descriptor: [*c]c.WObjDescriptor, pressed: [*c]c.WEve
         c.Button2 => if (@as(?*Application, c.wApplicationOf(icon.icon.*.owner.*.main_window))) |application| launchAgain(application),
         c.Button3 => {
             const application: *Application = c.wApplicationOf(icon.icon.*.owner.*.main_window) orelse return;
-            if (event.send_event != 0 and c.wGrabPointer(icon.icon.*.core.*.window, c.True, input.drag_events, c.WCUR_NORMAL) == 0)
+            if (event.send_event != 0 and input.wGrabPointer(icon.icon.*.core.*.window, c.True, input.drag_events, c.WCUR_NORMAL) == 0)
                 return common.warning(@src(), "pointer grab failed for appicon menu", .{});
             const menu = openMenu(application, event.x_root, event.y_root);
             // The button can stay pressed to choose an entry
@@ -500,7 +501,7 @@ export fn wHandleAppIconMove(icon: *AppIcon, press: *c.WEvent) c.Bool {
     if (!has(press, c.wPreferences.modifier_mask)) {
         stacking.wRaiseFrame(core);
     } else if (icon.dock == null) stacking.wLowerFrame(core); // Else the user wants to take it out of the dock
-    if (c.wGrabPointer(core.window, c.True, input.drag_events, c.WCUR_NORMAL) == 0)
+    if (input.wGrabPointer(core.window, c.True, input.drag_events, c.WCUR_NORMAL) == 0)
         common.warning(@src(), "Pointer grab failed in wHandleAppIconMove", .{});
 
     var move: Move = .init(icon);
@@ -519,7 +520,7 @@ export fn wHandleAppIconMove(icon: *AppIcon, press: *c.WEvent) c.Bool {
                 moved = true;
                 if (!dragged) {
                     if (@abs(press.x - event.x) < c.MOVE_THRESHOLD and @abs(press.y - event.y) < c.MOVE_THRESHOLD) continue;
-                    c.wChangeGrabCursor(c.WCUR_MOVE);
+                    input.wChangeGrabCursor(c.WCUR_MOVE);
                     dragged = true;
                 }
                 move.to(event.x_root - press.x, event.y_root - press.y, has(&event, c.wPreferences.modifier_mask));
@@ -528,7 +529,7 @@ export fn wHandleAppIconMove(icon: *AppIcon, press: *c.WEvent) c.Bool {
             else => {},
         }
     }
-    c.wUngrabPointer();
+    input.wUngrabPointer();
     move.finish();
     return @intFromBool(moved);
 }

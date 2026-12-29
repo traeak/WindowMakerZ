@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const crashdialog = @import("crashdialog.zig");
 const display = @import("x11/display.zig");
+const input = @import("x11/input.zig");
 const main = @import("main.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -83,7 +84,7 @@ fn startAgain(signal: c_int) bool {
         return false;
     }
     // TODO: make sure that window states are saved and restored
-    c.wGrabServer();
+    input.wGrabServer();
     const action = crashdialog.wShowCrashingDialogPanel(signal);
     display.wCloseDisplay();
     if (action != crashdialog.Action.start_alternate) return action != crashdialog.Action.abort;

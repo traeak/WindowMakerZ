@@ -2,7 +2,9 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
+const keys = @import("keys.zig");
 const rootmenu = @import("rootmenu.zig");
 const setting = @import("setting.zig");
 const tr = common.tr;
@@ -79,7 +81,7 @@ pub fn use(screen: *c.WScreen, number: usize, shortcut: c.WShortKey) Refresh {
 
     var next: ?*c.WWindow = screen.focused_window;
     while (next) |w| : (next = w.prev) {
-        c.wUngrabKeys(w.frame.*.core.*.window);
+        input.wUngrabKeys(w.frame.*.core.*.window);
         if (!common.hasAttribute(w, "no_bind_keys")) c.wWindowSetKeyGrabs(w);
     }
 
@@ -104,7 +106,7 @@ pub fn isBound(number: usize, shortcut: c.WShortKey) bool {
 /// Builds the tree of all keys again, also with those of the root menu.
 pub fn rebuildTree() void {
     // It points into the tree
-    c.wCancelKeyChain();
+    keys.wCancelKeyChain();
     c.wKeyTreeDestroy(c.wKeyTreeRoot);
     c.wKeyTreeRoot = null;
     c.w_global.shortcut.tree_version +%= 1;

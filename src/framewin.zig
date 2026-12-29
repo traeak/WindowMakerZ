@@ -10,6 +10,7 @@ const gpa = common.gpa;
 const framepaint = @import("framepaint.zig");
 const keyboard = @import("x11/keyboard.zig");
 const stacking_zig = @import("stacking.zig");
+const clicks = @import("clicks.zig");
 const has_language = framepaint.has_language;
 const Shown = framepaint.Shown;
 
@@ -433,7 +434,7 @@ fn windowOf(descriptor: [*c]c.WObjDescriptor) *Core {
 
 fn titlebarPressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) void {
     const frame = frameOf(descriptor);
-    const callback = if (c.IsDoubleClick(frame.core.*.screen_ptr, event) != 0) frame.on_dblclick_titlebar else frame.on_mousedown_titlebar;
+    const callback = if (clicks.IsDoubleClick(frame.core.*.screen_ptr, event) != 0) frame.on_dblclick_titlebar else frame.on_mousedown_titlebar;
     if (callback) |call| call(windowOf(descriptor), frame.child, event);
 }
 
@@ -447,7 +448,7 @@ fn buttonPressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv
     const window = windowOf(descriptor);
     const pressed = event.*.button;
 
-    if (c.IsDoubleClick(frame.core.*.screen_ptr, event) != 0) {
+    if (clicks.IsDoubleClick(frame.core.*.screen_ptr, event) != 0) {
         if (window == @as(?*Core, frame.right_button)) {
             if (frame.on_dblclick_right) |call| call(window, frame.child, event);
         }

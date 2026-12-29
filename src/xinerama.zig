@@ -7,6 +7,7 @@ const c = common.c;
 const cast = common.cast;
 const freespace = @import("freespace.zig");
 const heads = @import("heads.zig");
+const input = @import("x11/input.zig");
 const Rect = freespace.Rect;
 
 fn known(screen: *const c.WScreen) []const c.WMRect {
@@ -96,7 +97,7 @@ export fn wGetHeadForPoint(screen: *c.WScreen, point: c.WMPoint) c_int {
 
 export fn wGetHeadForPointerLocation(screen: *c.WScreen) c_int {
     var point: c.WMPoint = undefined;
-    if (screen.xine_info.count == 0 or c.wQueryPointer(screen, null, &point.x, &point.y, null) == 0) {
+    if (screen.xine_info.count == 0 or input.wQueryPointer(screen, null, &point.x, &point.y, null) == 0) {
         return screen.xine_info.primary_head;
     }
     return wGetHeadForPoint(screen, point);

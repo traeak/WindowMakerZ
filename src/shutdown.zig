@@ -7,7 +7,9 @@ const Levels = @import("levels.zig").Levels;
 const ewmh = @import("ewmh.zig");
 const managed = @import("screen.zig");
 const colormap = @import("x11/colormap.zig");
+const input = @import("x11/input.zig");
 const inspector = @import("inspector.zig");
+const loop = @import("loop.zig");
 const main = @import("main.zig");
 const properties = @import("x11/properties.zig");
 const x11_client = @import("x11/client.zig");
@@ -28,7 +30,7 @@ pub fn Shutdown(mode: Mode) void {
         managed.deinit(screen);
     }
     if (mode == .restart) return;
-    c.wRunExitScript();
+    loop.wRunExitScript();
     main.Exit(0);
 }
 
@@ -40,12 +42,12 @@ pub fn RestoreDesktop(screen: *c.WScreen) void {
         screen.helper_pid = 0;
     }
 
-    c.wGrabServer();
+    input.wGrabServer();
     inspector.wDestroyInspectorPanels();
     releaseWindows(screen);
-    c.wUngrabServer();
+    input.wUngrabServer();
 
-    c.wFocusPointer();
+    input.wFocusPointer();
     colormap.wColormapInstallForWindow(screen, null);
     properties.PropCleanUp(screen.root_win);
     ewmh.cleanUp(screen);

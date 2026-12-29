@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const ewmh = @import("ewmh.zig");
 const fullscreen = @import("fullscreen.zig");
+const input = @import("x11/input.zig");
 const pagerinfo = @import("pagerinfo.zig");
 const showdesktop = @import("showdesktop.zig");
 const windowicon = @import("windowicon.zig");
@@ -102,14 +103,14 @@ fn moveOrResize(window: *c.WWindow, data: *const [5]c_long) void {
     const button: c_int = @truncate(data[3]);
     const frame = window.frame.*.core.*.window;
     if (direction == ewmh.moveresize.cancel) {
-        if (window.moveresize.active != 0) c.wSendButtonRelease(frame, @bitCast(button), x, y);
+        if (window.moveresize.active != 0) input.wSendButtonRelease(frame, @bitCast(button), x, y);
         return;
     }
     if (window.moveresize.active != 0) return;
 
     // The button may be released already
     var pressed: c_uint = undefined;
-    if (c.wQueryPointer(window.screen_ptr, null, null, null, &pressed) == 0) return;
+    if (input.wQueryPointer(window.screen_ptr, null, null, null, &pressed) == 0) return;
     const expected: c_uint = switch (button) {
         1 => c.Button1Mask,
         2 => c.Button2Mask,
@@ -124,7 +125,7 @@ fn moveOrResize(window: *c.WWindow, data: *const [5]c_long) void {
     } else if (direction > ewmh.moveresize.size_left or !common.isResizable(window) or window.flags.shaded) return;
 
     const events = c.ButtonReleaseMask | c.PointerMotionMask | c.ButtonPressMask;
-    if (c.wGrabPointer(frame, c.False, events, c.WCUR_NORMAL) == 0) return;
+    if (input.wGrabPointer(frame, c.False, events, c.WCUR_NORMAL) == 0) return;
     window.moveresize.active = 1;
     window.moveresize.resize_edge = direction;
 

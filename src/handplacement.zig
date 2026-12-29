@@ -6,6 +6,7 @@ const drag = @import("dragdisplay.zig");
 const framewin = @import("framewin.zig");
 const freespace = @import("freespace.zig");
 const geometryview = @import("geometryview.zig");
+const input = @import("x11/input.zig");
 const Point = freespace.Point;
 const Rect = freespace.Rect;
 
@@ -13,17 +14,17 @@ const Rect = freespace.Rect;
 /// inside.
 pub fn ask(window: *c.WWindow, client: freespace.Size) Point {
     const screen: *c.WScreen = window.screen_ptr;
-    if (c.wGrabPointer(screen.root_win, c.True, c.PointerMotionMask | c.ButtonPressMask, c.WCUR_NORMAL) == 0) return .{ .x = 0, .y = 0 };
+    if (input.wGrabPointer(screen.root_win, c.True, c.PointerMotionMask | c.ButtonPressMask, c.WCUR_NORMAL) == 0) return .{ .x = 0, .y = 0 };
 
     // The pointer is in the middle of the title bar
     const title: i64 = if (common.hasTitlebar(window)) framewin.newTitleHeight(screen) else 0;
     var rect: Rect = .{ .x = 0, .y = 0, .w = client.w, .h = client.h + title };
     if (common.hasResizebar(window)) rect.h += c.RESIZEBAR_HEIGHT;
 
-    c.wGrabKeyboard(screen.root_win, c.False);
+    input.wGrabKeyboard(screen.root_win, c.False);
     var x: c_int = undefined;
     var y: c_int = undefined;
-    _ = c.wQueryPointer(screen, null, &x, &y, null);
+    _ = input.wQueryPointer(screen, null, &x, &y, null);
     rect.x = x - @divTrunc(rect.w, 2);
     rect.y = y - @divTrunc(title, 2);
     drag.startPosition(window, rect);
@@ -55,8 +56,8 @@ pub fn ask(window: *c.WWindow, client: freespace.Size) Point {
     }
     drag.toggleOutline(window, rect);
     c.wWaitForServer();
-    c.wUngrabPointer();
-    c.wUngrabKeyboard();
+    input.wUngrabPointer();
+    input.wUngrabKeyboard();
     geometryview.WUnmapGeometryView(geometryview.of(screen));
     return .{ .x = rect.x, .y = rect.y };
 }

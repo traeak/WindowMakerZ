@@ -113,11 +113,11 @@ fn slide(map: *Map, from: i32, to: i32) void {
 
 /// Returns when the user has chosen a workspace or does not want to.
 fn choose(map: *Map) void {
-    c.wGrabKeyboard(map.window, c.False);
+    input.wGrabKeyboard(map.window, c.False);
     input.grabPointerInside(map.window);
     defer {
-        c.wUngrabPointer();
-        c.wUngrabKeyboard();
+        input.wUngrabPointer();
+        input.wUngrabKeyboard();
     }
 
     // Changing to another workspace takes no picture meanwhile

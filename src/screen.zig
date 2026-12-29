@@ -19,11 +19,15 @@ const colors = @import("x11/colors.zig");
 const cursors = @import("x11/cursors.zig");
 const balloon = @import("balloon.zig");
 const display = @import("x11/display.zig");
+const errors = @import("x11/errors.zig");
 const geometryview = @import("geometryview.zig");
+const input = @import("x11/input.zig");
+const manager = @import("x11/manager.zig");
 const outline = @import("x11/outline.zig");
 const present = @import("x11/present.zig");
 const properties = @import("x11/properties.zig");
 const randr = @import("randr.zig");
+const selection = @import("x11/selection.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
 const saveWorkspaces = @import("workspace.zig").saveState;
@@ -52,7 +56,7 @@ pub fn init(number: c_int) ?*c.WScreen {
     outline.wInitOutline(screen);
     defaults.readSettings(screen, plist.of(c.w_global.domain.wmaker.*.dictionary));
 
-    c.wInitFocus(screen);
+    input.wInitFocus(screen);
     screen.dock_shadow = c.wCoreCreateShadow(screen, c.wPreferences.icon_size);
     screen.workspace_name = present.wCreatePopup(screen, 0, screen.icon_back_texture.*.normal);
     ewmh.start(screen);
@@ -84,14 +88,14 @@ fn initMonitors(screen: *c.WScreen) void {
 
 /// Whether we are the window manager now, and can open windows.
 fn manage(screen: *c.WScreen) bool {
-    c.wExpectErrors();
-    const is_free = c.wBecomeManager(screen) != 0;
-    if (is_free) c.wListenToRoot(screen);
+    errors.wExpectErrors();
+    const is_free = manager.wBecomeManager(screen) != 0;
+    if (is_free) input.wListenToRoot(screen);
     // Also if it has failed, or errors would never be shown again
-    if (c.wHaveErrors() != 0 or !is_free) return false;
+    if (errors.wHaveErrors() != 0 or !is_free) return false;
 
     if (colors.wInitColors(screen) == 0) return false;
-    c.wCreateCutBuffers();
+    selection.wCreateCutBuffers();
     // Not before: if it is not our screen, the cursor belongs to somebody else
     cursors.wShowCursor(screen.root_win, c.WCUR_ROOT);
     return true;
@@ -99,7 +103,7 @@ fn manage(screen: *c.WScreen) bool {
 
 /// Another window manager may take the screen.
 fn giveUp(screen: *c.WScreen) void {
-    c.wStopManaging(screen);
+    manager.wStopManaging(screen);
     deinit(screen);
     common.free(screen.xine_info.screens);
     leaders.deinit(screen);

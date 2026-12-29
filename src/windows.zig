@@ -8,6 +8,7 @@ const fullscreen = @import("fullscreen.zig");
 const hide = @import("hide.zig");
 const requests = @import("requests.zig");
 const client = @import("client.zig");
+const input = @import("x11/input.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
 
@@ -105,8 +106,8 @@ pub fn mapped(window: c.Window) void {
     const managed = known(window) orelse return;
     if (managed.client_win != window) return;
     if (managed.flags.miniaturized) return c.wDeiconifyWindow(managed);
-    c.wGrabServer();
-    defer c.wUngrabServer();
+    input.wGrabServer();
+    defer input.wUngrabServer();
     c.wWindowMap(managed);
     client.wClientSetState(managed, c.NormalState, c.None);
 }
@@ -124,8 +125,8 @@ pub fn unmapped(parent: c.Window, window: c.Window, sent: bool) void {
             managed.frame.*.workspace == screen.current_workspace) return;
     }
 
-    c.wGrabServer();
-    defer c.wUngrabServer();
+    input.wGrabServer();
+    defer input.wUngrabServer();
     c.wCoreUnmap(managed.frame.*.core);
     flags.mapped = false;
     switch (dispatch.wFateOf(managed.client_win)) {

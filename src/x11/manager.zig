@@ -15,7 +15,7 @@ const patience = 15; // seconds
 
 /// Returns false if there is another one, which does not go or should not go. The
 /// info window has what we announce about ourselves, and owns the selection.
-export fn wBecomeManager(screen: *c.WScreen) c.Bool {
+pub fn wBecomeManager(screen: *c.WScreen) c.Bool {
     if (!can_replace) {
         createInfoWindow(screen);
         return c.True;
@@ -51,7 +51,7 @@ export fn wBecomeManager(screen: *c.WScreen) c.Bool {
 }
 
 /// Somebody else can manage the screen after this. Our window takes the selection with it.
-export fn wStopManaging(screen: *const c.WScreen) void {
+pub fn wStopManaging(screen: *const c.WScreen) void {
     _ = c.XSelectInput(c.dpy, screen.root_win, c.NoEventMask);
     if (@hasDecl(c, "USE_RANDR")) {
         if (c.w_global.xext.randr.supported != 0) c.XRRSelectInput(c.dpy, screen.root_win, 0);
