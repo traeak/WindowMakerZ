@@ -42,7 +42,7 @@ typedef enum {
 typedef struct WKeyAction {
 	WKeyActionType type;
 	union {
-		int wkbd_idx;   /* WKN_WKBD: WKBD_* enum value */
+		int wkbd_idx;   /* WKN_WKBD: a command of keybindings.zig */
 		struct {
 			void *menu;   /* WKN_MENU: cast to WMenu */
 			void *entry;  /* WKN_MENU: cast to WMenuEntry */

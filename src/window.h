@@ -87,8 +87,8 @@ typedef struct {
     bool omnipresent;
     bool skip_window_list;
     bool skip_switchpanel;
-    bool floating;	       /* put in WMFloatingLevel */
-    bool sunken;	       /* put in WMSunkenLevel */
+    bool floating;	       /* put in windowlevels.floating */
+    bool sunken;	       /* put in windowlevels.sunken */
     bool no_bind_keys;       /* intercept wm kbd binds
                                         * while window is focused */
     bool no_bind_mouse;      /* intercept mouse events
