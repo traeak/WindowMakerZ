@@ -31,90 +31,17 @@
 #endif
 
 
-#ifndef WMAX
-# define WMAX(a,b)	((a)>(b) ? (a) : (b))
-#endif
-#ifndef WMIN
-# define WMIN(a,b)	((a)<(b) ? (a) : (b))
-#endif
-
-
 #ifndef __GNUC__
 #define  __attribute__(x)  /*NOTHING*/
 #endif
-
-#ifdef NDEBUG
-
-#define wassertr(expr)  \
-	if (!(expr)) { return; }
-
-#define wassertrv(expr, val)  \
-	if (!(expr)) { return (val); }
-
-#else /* !NDEBUG */
-
-#define wassertr(expr) \
-    if (!(expr)) { \
-        wwarning("wassertr: assertion %s failed", #expr); \
-        return;\
-    }
-
-#define wassertrv(expr, val) \
-    if (!(expr)) { \
-        wwarning("wassertrv: assertion %s failed", #expr); \
-        return (val);\
-    }
-
-#endif /* !NDEBUG */
-
-
-#ifdef static_assert
-# define _wutil_static_assert(check, message) static_assert(check, message)
-#else
-# ifdef __STDC_VERSION__
-#  if __STDC_VERSION__ >= 201112L
-/*
- * Ideally, we would like to include <assert.h> to have 'static_assert'
- * properly defined, but as we have to be sure about portability and
- * because we're a public header we can't count on 'configure' to tell
- * us about availability, so we use the raw C11 keyword
- */
-#   define _wutil_static_assert(check, message) _Static_assert(check, message)
-#  else
-#   define _wutil_static_assert(check, message) /**/
-#  endif
-# else
-#  define _wutil_static_assert(check, message) /**/
-# endif
-#endif
-
 
 #ifdef __cplusplus
 extern "C" {
 #endif /* __cplusplus */
 
 
-typedef struct W_Data WMData;
 typedef struct W_HashTable WMHashTable;
 typedef struct W_PropList WMPropList;
-
-
-
-/* Some typedefs for the handler stuff */
-typedef void *WMHandlerID;
-
-typedef void WMCallback(void *data);
-
-
-
-typedef void WMFreeDataProc(void *data);
-
-
-
-typedef struct {
-    int position;
-    int count;
-} WMRange;
 
 
 
@@ -133,26 +60,6 @@ typedef struct {
 } WMHashTableCallbacks;
 
 
-
-/* ---[ Macros ]---------------------------------------------------------- */
-
-#define wlengthof(array)  \
-	({   \
-		_wutil_static_assert(sizeof(array) > sizeof(array[0]),   \
-		                     "the macro 'wlengthof' cannot be used on pointers, only on known size arrays");   \
-		sizeof(array) / sizeof(array[0]);   \
-	})
-
-/* These macros can be used to adjust the location and size pixel values in
- * the panel layouts so that they match the configured size of the system
- * font (useful with high DPI screens, where you have to increase this size).
- * The macros require two local variables to be set:
- *    wmScaleWidth:  the width of the alphabet in the current system font
- *    wmScaleHeight: the height of the current system font
- * Use the WMGetScaleBaseFromSystemFont function to set these values.
- */
-#define WMScaleX(value) ((int)((double)value / 177.0 * (double)wmScaleWidth + 0.5))
-#define WMScaleY(value) ((int)((double)value / 15.0 * (double)wmScaleHeight + 0.5))
 
 /* ---[ WINGs/memory.zig ]------------------------------------------------ */
 
@@ -184,61 +91,6 @@ enum {
 void __wmessage(const char *func, const char *file, int line, int type, const char *msg, ...)
 	__attribute__((__format__(printf,5,6)));
 
-/* ---[ WINGs/strings.zig ]---------------------------------------------- */
-
-char *wstrdup(const char *str);
-char* wstrndup(const char *str, size_t len);
-
-/* Concatenate str1 with str2 and return that in a newly malloc'ed string.
- * str1 and str2 can be any strings including static and constant strings.
- * str1 and str2 will not be modified.
- * Free the returned string when you're done with it. */
-char* wstrconcat(const char *str1, const char *str2);
-
-/* This will append src to dst, and return dst. dst MUST be either NULL
- * or a string that was a result of a dynamic allocation (malloc, realloc
- * wmalloc, wrealloc, ...). dst CANNOT be a static or a constant string!
- * Modifies dst (no new string is created except if dst==NULL in which case
- * it is equivalent to calling wstrdup(src) ).
- * The returned address may be different from the original address of dst,
- * so always assign the returned address to avoid dangling pointers. */
-char* wstrappend(char *dst, const char *src);
-
-size_t wstrlcpy(char *, const char *, size_t);
-size_t wstrlcat(char *, const char *, size_t);
-
-
-void wtokensplit(char *command, char ***argv, int *argc);
-
-char* wtokenjoin(char **list, int count);
-
-void wtokenfree(char **tokens, int count);
-
-char* wtrimspace(const char *s);
-
-/* ---[ Ranges ]----------------------------------------------------------- */
-
-#define wmkrange(start, count) ((WMRange) { (start), (count) })
-
-
-void wusleep(unsigned int usec);
-
-/* ---[ WINGs/handlers.zig ]---------------------------------------------- */
-
-/* Event handlers: timer, idle */
-
-WMHandlerID WMAddTimerHandler(int milliseconds, WMCallback *callback,
-                              void *cdata);
-
-WMHandlerID WMAddPersistentTimerHandler(int milliseconds, WMCallback *callback,
-                                        void *cdata);
-
-void WMDeleteTimerHandler(WMHandlerID handlerID);
-
-WMHandlerID WMAddIdleHandler(WMCallback *callback, void *cdata);
-
-void WMDeleteIdleHandler(WMHandlerID handlerID);
-
 /* ---[ WINGs/hashtable.zig ]--------------------------------------------- */
 
 
@@ -267,43 +119,6 @@ extern const WMHashTableCallbacks WMIntHashCallbacks;
 
 extern const WMHashTableCallbacks WMStringPointerHashCallbacks;
 /* keys are strings, but they are not copied */
-
-
-/* ---[ WINGs/data.zig ]-------------------------------------------------- */
-
-WMData* WMCreateDataWithBytes(const void *bytes, unsigned length);
-
-/* destructor is a function called to free the data when releasing the data
- * object, or NULL if no freeing of data is necesary. */
-WMData* WMCreateDataWithBytesNoCopy(void *bytes, unsigned length,
-                                    WMFreeDataProc *destructor);
-
-WMData* WMRetainData(WMData *aData);
-
-void WMReleaseData(WMData *aData);
-
-const void* WMDataBytes(WMData *aData);
-
-unsigned WMGetDataLength(WMData *aData);
-
-void WMSetDataFormat(WMData *aData, unsigned format);
-
-unsigned WMGetDataFormat(WMData *aData);
-
-/* ---[ WINGs/application.zig ]------------------------------------------- */
-
-void WMInitializeApplication(const char *applicationName, int *argc, char **argv);
-
-/* You're supposed to call this funtion before exiting so WINGs can terminate properly */
-void WMReleaseApplication(void);
-
-void WMSetResourcePath(const char *path);
-
-/* don't free the returned string */
-char* WMGetApplicationName(void);
-
-/* Try to locate resource file. ext may be NULL */
-char* WMPathForResourceOfType(const char *resource, const char *ext);
 
 
 /* ---[ WINGs/menuparser.zig ]-------------------------------------------- */

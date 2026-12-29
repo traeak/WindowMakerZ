@@ -3,12 +3,8 @@
 //! library directly.
 
 comptime {
-    _ = @import("application.zig");
-    _ = @import("data.zig");
-    _ = @import("handlers.zig");
     _ = @import("hashtable.zig");
     _ = @import("memory.zig");
     _ = @import("menuparser.zig");
     _ = @import("message.zig");
-    _ = @import("strings.zig");
 }
