@@ -23,13 +23,6 @@
 #include "screen.h"
 #include "wcore.h"
 
-/* texture relief */
-#define WREL_SUNKEN	1
-
-/* texture types */
-
-#define WTEX_FUNCTION	((1<<14)|WREL_BORDER_MASK)
-
 typedef struct {
     short type;			       /* type of texture */
     char subtype;		       /* subtype of the texture */

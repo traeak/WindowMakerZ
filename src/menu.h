@@ -25,8 +25,6 @@
 
 #include "wcore.h"
 
-#define MI_NONE		0
-
 /* See menu.zig */
 
 typedef struct WMenuEntry {

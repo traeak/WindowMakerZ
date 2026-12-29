@@ -43,9 +43,10 @@ must not use it, apart from `fonts.zig`, which reads the settings for fonts. Typ
 numbers of X, such as `Window` and `ButtonPress`, are used everywhere.
 
 The headers in `src` are what is left of the C code. `wm.h` has all of them, and the Zig
-files see them as `c`. They only have structures, such as `WScreen` and `WWindow`,
-numbers, and the few variables that all files share. Functions are imported from the Zig
-file that has them.
+files see them as `c`. They only have structures, such as `WScreen` and `WWindow`, and
+the settings of the build (`wconfig.h`). Everything else is imported from the Zig file that
+has it: `preferences.zig` has what the user has chosen, `global.zig` the state of the
+window manager, and `keybindings.zig` the commands for keys.
 
 `wrlib` has the images and their files. Only its `x11.zig` talks to the server;
 screens have to be TrueColor.

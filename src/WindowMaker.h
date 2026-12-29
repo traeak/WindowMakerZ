@@ -94,10 +94,6 @@ typedef struct WObjDescriptor {
 /* Count of the pictures for title bars, see pictures.zig */
 #define PRED_BPIXMAPS		4
 
-/* Flags for the Window Maker state when restarting/crash situations */
-#define WFLAGS_NONE       (0)
-#define WFLAGS_CRASHED    (1<<0)
-
 typedef struct {
 	int x1, y1;
 	int x2, y2;

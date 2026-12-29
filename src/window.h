@@ -31,17 +31,6 @@
 #include "menu.h"
 #include "application.h"
 
-/* not defined in my X11 headers */
-#ifndef UrgencyHint
-#define UrgencyHint (1L << 8)
-#endif
-
-#define BORDER_TOP	1
-#define BORDER_BOTTOM	2
-#define BORDER_LEFT	4
-#define BORDER_RIGHT	8
-#define BORDER_ALL	(1|2|4|8)
-
 typedef enum {
     WFM_PASSIVE, WFM_NO_INPUT, WFM_LOCALLY_ACTIVE, WFM_GLOBALLY_ACTIVE
 } FocusMode;
