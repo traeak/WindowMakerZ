@@ -1,11 +1,13 @@
 //! Reads menus in the plain text format: a title, a command and its parameters
 //! in each line, and some of what the C preprocessor does.
+//!
+//! Create a Parser, define its macros, and call next() until it returns null.
 
 const std = @import("std");
 const cast = @import("cast").cast;
 const common = @import("common.zig");
-const message = @import("base").message;
-const files = @import("base").files;
+const message = @import("message.zig");
+const files = @import("files.zig");
 const dupe = common.dupe;
 const gpa = common.gpa;
 const oom = common.oom;
@@ -122,13 +124,13 @@ fn isNameChar(c: u8) bool {
     return std.ascii.isAlphanumeric(c) or c == '_';
 }
 
-const Parser = struct {
+pub const Parser = struct {
     /// For the macros and the names of the files.
     arena: std.heap.ArenaAllocator,
     /// Each one is included by the one before.
     files: std.ArrayList(File) = .empty,
     macros: std.StringHashMapUnmanaged(Macro) = .empty,
-    include_paths: [*:0]const u8,
+    include_paths: []const u8,
     /// Belongs to getline().
     buffer: ?[*]u8 = null,
     buffer_size: usize = 0,
@@ -155,8 +157,9 @@ const Parser = struct {
         return true;
     }
 
-    fn warn(p: *Parser, format: [*:0]const u8, args: anytype) void {
-        @call(.auto, WMenuParserError, .{ p, format } ++ args);
+    /// Says where the problem is. The format and the arguments are those of printf().
+    pub fn warn(p: *Parser, format: [*:0]const u8, args: anytype) void {
+        @call(.auto, complain, .{ p, format } ++ args);
     }
 
     /// Goes to the next word. Returns false if there is none in this line.
@@ -354,7 +357,7 @@ const Parser = struct {
             const path = std.mem.concatWithSentinel(p.arena.allocator(), u8, &.{ dir, name }, 0) catch oom();
             if (std.c.access(path, std.c.F_OK) == 0) return path;
         }
-        const found = files.find(span(p.include_paths), name) orelse return null;
+        const found = files.find(p.include_paths, name) orelse return null;
         defer gpa.free(found);
         return p.keep(found);
     }
@@ -621,45 +624,91 @@ const Parser = struct {
             } else if (!p.current().skips()) return true;
         }
     }
+
+    /// The file still belongs to the caller, who may be reading from a program
+    /// that never ends: it is only read as far as needed.
+    pub fn create(name: []const u8, file: *FILE, include_paths: []const u8) *Parser {
+        const p = gpa.create(Parser) catch oom();
+        p.* = .{ .arena = .init(gpa), .include_paths = include_paths };
+        p.files.append(gpa, .{ .name = p.keep(name), .handle = file }) catch oom();
+        for (std.enums.values(Builtin)) |builtin| {
+            p.macros.put(p.arena.allocator(), @tagName(builtin), .{
+                .name = @tagName(builtin),
+                .value = .{ .builtin = builtin },
+            }) catch oom();
+        }
+        return p;
+    }
+
+    pub fn destroy(p: *Parser) void {
+        while (p.files.items.len > 1) p.closeInclude();
+        p.files.items[0].deinit();
+        p.files.deinit(gpa);
+        std.c.free(p.buffer);
+        p.arena.deinit();
+        gpa.destroy(p);
+    }
+
+    /// A macro without arguments.
+    pub fn register(p: *Parser, name: []const u8, value: []const u8) void {
+        const arena = p.arena.allocator();
+        const parts = arena.dupe(Part, &.{.{ .text = p.keep(value) }}) catch oom();
+        const key = p.keep(name);
+        p.macros.put(arena, key, .{ .name = key, .value = .{ .parts = parts } }) catch oom();
+    }
+
+    /// The name of the menu, not of a file that it includes.
+    pub fn filename(p: *const Parser) [:0]const u8 {
+        return p.files.items[0].name;
+    }
+
+    /// Null at the end of the menu.
+    pub fn next(p: *Parser) ?Line {
+        if (!p.nextEntry()) return null;
+        var line: Line = .{ .title = p.word() };
+        while (true) {
+            if (!p.skipSpaces()) return line;
+            const first = p.word();
+            if (!std.mem.eql(u8, first, "SHORTCUT")) {
+                line.command = first;
+                break;
+            }
+            gpa.free(first);
+            if (!p.skipSpaces()) return line;
+            if (line.shortcut) |old| {
+                p.warn(tr("multiple SHORTCUT definition not valid"), .{});
+                gpa.free(old);
+            }
+            line.shortcut = p.word();
+        }
+
+        var words: std.ArrayList(u8) = .empty;
+        var count: usize = 0;
+        while (p.skipSpaces()) : (count += 1) {
+            const part = p.word();
+            defer gpa.free(part);
+            if (count > 0) words.append(gpa, ' ') catch oom();
+            words.appendSlice(gpa, part) catch oom();
+        }
+        if (count > 0) line.parameter = words.toOwnedSliceSentinel(gpa, 0) catch oom();
+        return line;
+    }
 };
 
-/// The file still belongs to the caller, who may be reading from a program
-/// that never ends: it is only read as far as needed.
-export fn WMenuParserCreate(name: [*:0]const u8, file: *FILE, include_paths: [*:0]const u8) *Parser {
-    const p = gpa.create(Parser) catch oom();
-    p.* = .{ .arena = .init(gpa), .include_paths = include_paths };
-    p.files.append(gpa, .{ .name = p.keep(span(name)), .handle = file }) catch oom();
-    for (std.enums.values(Builtin)) |builtin| {
-        p.macros.put(p.arena.allocator(), @tagName(builtin), .{
-            .name = @tagName(builtin),
-            .value = .{ .builtin = builtin },
-        }) catch oom();
+/// What is not in the line is null.
+pub const Line = struct {
+    title: [:0]u8,
+    command: ?[:0]u8 = null,
+    parameter: ?[:0]u8 = null,
+    shortcut: ?[:0]u8 = null,
+
+    pub fn deinit(line: Line) void {
+        gpa.free(line.title);
+        for ([_]?[:0]u8{ line.command, line.parameter, line.shortcut }) |text| if (text) |t| gpa.free(t);
     }
-    return p;
-}
+};
 
-export fn WMenuParserDelete(p: *Parser) void {
-    while (p.files.items.len > 1) p.closeInclude();
-    p.files.items[0].deinit();
-    p.files.deinit(gpa);
-    std.c.free(p.buffer);
-    p.arena.deinit();
-    gpa.destroy(p);
-}
-
-export fn WMenuParserRegisterSimpleMacro(p: *Parser, name: [*:0]const u8, value: [*:0]const u8) void {
-    const arena = p.arena.allocator();
-    const parts = arena.dupe(Part, &.{.{ .text = p.keep(span(value)) }}) catch oom();
-    const key = p.keep(span(name));
-    p.macros.put(arena, key, .{ .name = key, .value = .{ .parts = parts } }) catch oom();
-}
-
-export fn WMenuParserGetFilename(p: *const Parser) [*:0]const u8 {
-    return p.files.items[0].name.ptr;
-}
-
-/// Says where the problem is.
-export fn WMenuParserError(p: *Parser, format: [*:0]const u8, ...) callconv(.c) void {
+fn complain(p: *Parser, format: [*:0]const u8, ...) callconv(.c) void {
     var args = @cVaStart();
     defer @cVaEnd(&args);
     var buffer: [1024]u8 = undefined;
@@ -685,49 +734,6 @@ export fn WMenuParserError(p: *Parser, format: [*:0]const u8, ...) callconv(.c) 
     }
 }
 
-/// Free the strings. Those that are not in the line are null. Returns False at
-/// the end of the menu.
-export fn WMenuParserGetLine(
-    p: *Parser,
-    title: *?[*:0]u8,
-    command: *?[*:0]u8,
-    parameter: *?[*:0]u8,
-    shortcut: *?[*:0]u8,
-) c_int {
-    title.* = null;
-    command.* = null;
-    parameter.* = null;
-    shortcut.* = null;
-    if (!p.nextEntry()) return 0;
-    title.* = p.word();
-    while (command.* == null) {
-        if (!p.skipSpaces()) return 1;
-        const word = p.word();
-        if (!std.mem.eql(u8, word, "SHORTCUT")) {
-            command.* = word;
-            break;
-        }
-        gpa.free(word);
-        if (!p.skipSpaces()) return 1;
-        if (shortcut.*) |old| {
-            p.warn(tr("multiple SHORTCUT definition not valid"), .{});
-            gpa.free(span(old));
-        }
-        shortcut.* = p.word();
-    }
-
-    var words: std.ArrayList(u8) = .empty;
-    var count: usize = 0;
-    while (p.skipSpaces()) : (count += 1) {
-        const word = p.word();
-        defer gpa.free(word);
-        if (count > 0) words.append(gpa, ' ') catch oom();
-        words.appendSlice(gpa, word) catch oom();
-    }
-    if (count > 0) parameter.* = words.toOwnedSliceSentinel(gpa, 0) catch oom();
-    return 1;
-}
-
 const testing = std.testing;
 extern "c" fn fmemopen(buffer: [*]const u8, size: usize, mode: [*:0]const u8) ?*FILE;
 
@@ -735,17 +741,16 @@ extern "c" fn fmemopen(buffer: [*]const u8, size: usize, mode: [*:0]const u8) ?*
 fn expectMenu(text: []const u8, expected: []const u8) !void {
     const file = fmemopen(text.ptr, text.len, "r") orelse return error.OutOfMemory;
     defer _ = std.c.fclose(file);
-    const p = WMenuParserCreate("test", file, "/nowhere");
-    defer WMenuParserDelete(p);
-    WMenuParserRegisterSimpleMacro(p, "DEPTH", "24");
+    const p: *Parser = .create("test", file, "/nowhere");
+    defer p.destroy();
+    p.register("DEPTH", "24");
 
     var out: std.Io.Writer.Allocating = .init(testing.allocator);
     defer out.deinit();
-    var strings: [4]?[*:0]u8 = undefined;
-    while (WMenuParserGetLine(p, &strings[0], &strings[1], &strings[2], &strings[3]) != 0) {
-        for (strings, 0..) |string, i| {
-            defer if (string) |s| gpa.free(span(s));
-            try out.writer.print("{s}{s}", .{ if (i > 0) "|" else "", if (string) |s| span(s) else "-" });
+    while (p.next()) |line| {
+        defer line.deinit();
+        for ([_]?[:0]u8{ line.title, line.command, line.parameter, line.shortcut }, 0..) |string, i| {
+            try out.writer.print("{s}{s}", .{ if (i > 0) "|" else "", string orelse "-" });
         }
         try out.writer.writeByte('\n');
     }
@@ -832,13 +837,12 @@ test "macros that contain themselves" {
     ;
     const file = fmemopen(text, text.len, "r") orelse return error.OutOfMemory;
     defer _ = std.c.fclose(file);
-    const p = WMenuParserCreate("test", file, "");
-    defer WMenuParserDelete(p);
-    var strings: [4]?[*:0]u8 = undefined;
+    const p: *Parser = .create("test", file, "");
+    defer p.destroy();
     for ([_][]const u8{ "-", "-", "end" }) |title| {
-        try testing.expectEqual(1, WMenuParserGetLine(p, &strings[0], &strings[1], &strings[2], &strings[3]));
-        try testing.expectEqualStrings(title, span(strings[0].?));
-        for (strings) |string| if (string) |s| gpa.free(span(s));
+        const line = p.next().?;
+        defer line.deinit();
+        try testing.expectEqualStrings(title, line.title);
     }
-    try testing.expectEqual(0, WMenuParserGetLine(p, &strings[0], &strings[1], &strings[2], &strings[3]));
+    try testing.expectEqual(null, p.next());
 }

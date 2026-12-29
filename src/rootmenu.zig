@@ -49,6 +49,8 @@ const modified = @import("defaults.zig").modified;
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
+const Line = base.menuparser.Line;
+const Parser = base.menuparser.Parser;
 const PropList = proplist.PropList;
 const eql = std.mem.eql;
 const span = std.mem.span;
@@ -672,36 +674,21 @@ fn find(arena: std.mem.Allocator, directory: [:0]const u8, for_command: bool, di
 
 // Menus as text
 
-const Line = struct {
-    title: ?[*:0]u8 = null,
-    command: ?[*:0]u8 = null,
-    parameter: ?[*:0]u8 = null,
-    shortcut: ?[*:0]u8 = null,
-
-    /// Null at the end. The line has a command, else it is null after a warning too.
-    fn read(parser: c.WMenuParser, at_end: [*:0]const u8) ?Line {
-        var line: Line = .{};
-        if (c.WMenuParserGetLine(parser, @ptrCast(&line.title), @ptrCast(&line.command), @ptrCast(&line.parameter), @ptrCast(&line.shortcut)) == 0) {
-            if (at_end[0] != 0) c.WMenuParserError(parser, at_end);
-            return null;
-        }
-        if (line.command) |command| if (command[0] != 0) return line;
-        c.WMenuParserError(parser, tr("missing command in menu config"));
-        line.free();
+/// Null at the end. The line has a command, else it is null after a warning too.
+fn readLine(parser: *Parser, at_end: ?[*:0]const u8) ?Line {
+    const line = parser.next() orelse {
+        if (at_end) |problem| parser.warn(problem, .{});
         return null;
-    }
+    };
+    if (line.command) |command| if (command.len > 0) return line;
+    parser.warn(tr("missing command in menu config"), .{});
+    line.deinit();
+    return null;
+}
 
-    fn free(line: Line) void {
-        common.free(line.title);
-        common.free(line.command);
-        common.free(line.parameter);
-        common.free(line.shortcut);
-    }
-
-    fn has(line: Line, command: []const u8) bool {
-        return std.ascii.eqlIgnoreCase(span(line.command.?), command);
-    }
-};
+fn has(line: Line, command: []const u8) bool {
+    return std.ascii.eqlIgnoreCase(line.command.?, command);
+}
 
 fn readTextFile(screen: *c.WScreen, path: [*:0]const u8) ?*c.WMenu {
     const file = c.fopen(path, "rb") orelse {
@@ -713,14 +700,14 @@ fn readTextFile(screen: *c.WScreen, path: [*:0]const u8) ?*c.WMenu {
 }
 
 fn readText(screen: *c.WScreen, name: [*:0]const u8, file: *c.FILE) ?*c.WMenu {
-    const parser = c.WMenuParserCreate(name, file, c.DEF_CONFIG_PATHS);
-    defer c.WMenuParserDelete(parser);
+    const parser: *Parser = .create(span(name), @ptrCast(file), c.DEF_CONFIG_PATHS);
+    defer parser.destroy();
     registerMacros(parser);
 
-    const line = Line.read(parser, "") orelse return null;
-    defer line.free();
-    if (!line.has("MENU")) {
-        c.WMenuParserError(parser, tr("invalid menu, no menu title given"));
+    const line = readLine(parser, null) orelse return null;
+    defer line.deinit();
+    if (!has(line, "MENU")) {
+        parser.warn(tr("invalid menu, no menu title given"), .{});
         return null;
     }
     const menu = createMenu(screen, line.title, true);
@@ -730,27 +717,27 @@ fn readText(screen: *c.WScreen, name: [*:0]const u8, file: *c.FILE) ?*c.WMenu {
 }
 
 /// Up to the END of this menu. False after a warning if it has none.
-fn readItems(menu: *c.WMenu, parser: c.WMenuParser) bool {
-    while (Line.read(parser, tr("syntax error in menu file: END declaration missing"))) |line| {
-        defer line.free();
-        if (line.has("END")) return true;
-        if (line.has("MENU")) {
+fn readItems(menu: *c.WMenu, parser: *Parser) bool {
+    while (readLine(parser, tr("syntax error in menu file: END declaration missing"))) |line| {
+        defer line.deinit();
+        if (has(line, "END")) return true;
+        if (has(line, "MENU")) {
             const submenu = createMenu(screenOf(menu), line.title, false);
             if (readItems(submenu, parser)) _ = addSubmenu(menu, line.title, submenu) else c.wMenuDestroy(submenu, c.True);
         } else addItem(menu, .{
             .title = line.title,
-            .shortcut = line.shortcut,
+            .shortcut = if (line.shortcut) |shortcut| shortcut.ptr else null,
             .command = line.command.?,
-            .parameter = line.parameter,
-        }, c.WMenuParserGetFilename(parser));
+            .parameter = if (line.parameter) |parameter| parameter.ptr else null,
+        }, parser.filename());
     }
     return false;
 }
 
-fn registerMacros(parser: c.WMenuParser) void {
-    c.WMenuParserRegisterSimpleMacro(parser, "__VERSION__", c.VERSION);
-    c.WMenuParserRegisterSimpleMacro(parser, "WM_VERSION", "\"" ++ c.VERSION ++ "\"");
-    c.WMenuParserRegisterSimpleMacro(parser, "DISPLAY", c.wOpenDisplayName());
+fn registerMacros(parser: *Parser) void {
+    parser.register("__VERSION__", c.VERSION);
+    parser.register("WM_VERSION", "\"" ++ c.VERSION ++ "\"");
+    parser.register("DISPLAY", span(c.wOpenDisplayName()));
 
     var visual: c_int = undefined;
     var class: c_int = undefined;
@@ -766,9 +753,9 @@ fn registerMacros(parser: c.WMenuParser) void {
     registerNumber(parser, "SCR_HEIGHT", height);
 }
 
-fn registerNumber(parser: c.WMenuParser, name: [*:0]const u8, value: c_int) void {
+fn registerNumber(parser: *Parser, name: []const u8, value: c_int) void {
     var buffer: [32]u8 = undefined;
-    c.WMenuParserRegisterSimpleMacro(parser, name, std.fmt.bufPrintSentinel(&buffer, "{d}", .{value}, 0) catch unreachable);
+    parser.register(name, std.fmt.bufPrint(&buffer, "{d}", .{value}) catch unreachable);
 }
 
 // Menus from commands

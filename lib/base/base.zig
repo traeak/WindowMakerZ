@@ -1,9 +1,10 @@
-//! What programs need besides widgets: messages, texts, the files of the user, property lists and timers.
+//! What programs need besides widgets: messages, texts, the files of the user, property lists, text menus and timers.
 
 const common = @import("common.zig");
 
 pub const files = @import("files.zig");
 pub const handlers = @import("handlers.zig");
+pub const menuparser = @import("menuparser.zig");
 pub const message = @import("message.zig");
 pub const paths = @import("paths.zig");
 pub const proplist = @import("proplist.zig");
@@ -28,6 +29,7 @@ test {
     _ = @import("migrate.zig");
     _ = files;
     _ = handlers;
+    _ = menuparser;
     _ = message;
     _ = paths;
     _ = proplist;
