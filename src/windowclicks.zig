@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
+const programsettings = @import("programsettings.zig");
 const settings = &c.wPreferences;
 
 const Window = c.WWindow;
@@ -95,9 +96,9 @@ pub fn readWheelButtons() void {
 }
 
 /// From "Button1" to "Button5".
-fn wheelButton(setting: [*:0]const u8) ?c_uint {
-    const name = c.WMGetUDStringForKey(c.WMGetStandardUserDefaults(), setting) orelse return null;
-    const digits = std.mem.cutPrefix(u8, std.mem.span(@as([*:0]const u8, name)), "Button") orelse return null;
+fn wheelButton(setting: [:0]const u8) ?c_uint {
+    const name = programsettings.string(setting) orelse return null;
+    const digits = std.mem.cutPrefix(u8, name, "Button") orelse return null;
     if (digits.len != 1 or digits[0] < '1' or digits[0] > '5') return null;
     return digits[0] - '0';
 }

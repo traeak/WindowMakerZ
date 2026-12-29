@@ -7,6 +7,7 @@ const display = @import("x11/display.zig");
 const gpa = common.gpa;
 const fontnames = @import("fontnames");
 const fontsettings = @import("fontsettings");
+const programsettings = @import("programsettings.zig");
 const render = @import("render");
 const shortening = @import("shorten.zig");
 
@@ -70,18 +71,18 @@ fn settings() fontnames.Settings {
 fn prepare() void {
     if (known_settings != null) return;
     render.setFontSettings(fontsettings.read(c.dpy.?, display.wDefaultScreen()));
-    const defaults = c.WMGetStandardUserDefaults();
-    const size = c.WMGetUDIntegerForKey(defaults, "DefaultFontSize");
+    const size = programsettings.number("DefaultFontSize");
     known_settings = .{
         .names = .init(.{
-            .normal = nonEmpty(c.WMGetUDStringForKey(defaults, "SystemFont")) orelse "sans serif",
-            .bold = nonEmpty(c.WMGetUDStringForKey(defaults, "BoldSystemFont")) orelse "sans serif:bold",
+            .normal = nonEmpty("SystemFont") orelse "sans serif",
+            .bold = nonEmpty("BoldSystemFont") orelse "sans serif:bold",
         }),
         .size = if (size > 0) size else 12,
-        .antialias = c.WMGetUDObjectForKey(defaults, "AntialiasedText") == null or c.WMGetUDBoolForKey(defaults, "AntialiasedText") != 0,
+        .antialias = !programsettings.isSet("AntialiasedText") or programsettings.boolean("AntialiasedText"),
     };
 }
 
-fn nonEmpty(name: [*c]const u8) ?[:0]const u8 {
-    return if (name == null or name[0] == 0) null else gpa.dupeSentinel(u8, std.mem.span(@as([*:0]const u8, name)), 0) catch common.oom();
+fn nonEmpty(setting: [:0]const u8) ?[:0]const u8 {
+    const name = programsettings.string(setting) orelse return null;
+    return if (name.len == 0) null else gpa.dupeSentinel(u8, name, 0) catch common.oom();
 }
