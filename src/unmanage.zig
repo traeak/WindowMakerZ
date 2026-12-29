@@ -7,6 +7,7 @@ const c = common.c;
 const gpa = common.gpa;
 const hasAttribute = common.hasAttribute;
 const leaders = @import("leaders.zig");
+const appmenu = @import("appmenu.zig");
 
 const Window = c.WWindow;
 
@@ -44,7 +45,7 @@ export fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) v
     const first: ?*const Window = screen.focused_window;
     const current: ?*c.WApplication = if (first) |known| c.wApplicationOf(known.main_window) else null;
     if (old) |application| if (application != current) {
-        c.wAppMenuUnmap(application.menu);
+        appmenu.wAppMenuUnmap(application.menu);
         if (c.wPreferences.highlight_active_app != 0) c.wApplicationDeactivate(application);
     };
 

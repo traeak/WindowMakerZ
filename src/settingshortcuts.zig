@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const rootmenu = @import("rootmenu.zig");
 const setting = @import("setting.zig");
 const tr = common.tr;
 const c = common.c;
@@ -122,5 +123,5 @@ pub fn rebuildTree() void {
         const leaf = c.wKeyTreeInsert(&c.wKeyTreeRoot, &modifiers, &codes, @intCast(count));
         c.wKeyNodeAddAction(leaf, c.WKN_WKBD).*.u.wkbd_idx = @intCast(number);
     }
-    c.wRootMenuInsertIntoTree();
+    rootmenu.wRootMenuInsertIntoTree();
 }

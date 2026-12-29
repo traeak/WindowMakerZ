@@ -9,6 +9,7 @@ const plist = @import("plist.zig");
 const dockstate = @import("dockstate.zig");
 const PropList = @import("base").proplist.PropList;
 const shortcuts = @import("shortcuts.zig");
+const workspacemap = @import("workspacemap.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -216,7 +217,7 @@ export fn wWorkspaceRelativeChange(screen: *c.WScreen, amount: c_int) void {
 /// Also if it is the current one.
 export fn wWorkspaceForceChange(screen: *c.WScreen, number: c_int) void {
     if (number >= c.MAX_WORKSPACES or number < 0) return;
-    if (c.wPreferences.enable_workspace_pager != 0 and c.w_global.process_workspacemap_event == 0) c.wWorkspaceMapUpdate(screen);
+    if (c.wPreferences.enable_workspace_pager != 0 and c.w_global.process_workspacemap_event == 0) workspacemap.wWorkspaceMapUpdate(screen);
     c.SendHelperMessage(screen, 'C', number + 1, null);
     wWorkspaceMake(screen, number - screen.workspace_count + 1);
     c.wClipUpdateForWorkspaceChange(screen, number);

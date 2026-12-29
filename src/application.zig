@@ -4,6 +4,8 @@
 const std = @import("std");
 const common = @import("common.zig");
 const timers = @import("timers.zig");
+const usermenu = @import("usermenu.zig");
+const appmenu = @import("appmenu.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -46,11 +48,11 @@ export fn wApplicationCreate(window: *c.WWindow) ?*c.WApplication {
         .refcount = 1,
         .main_window = main_window,
         .main_window_desc = description,
-        .menu = c.wAppMenuGet(screen, main_window),
+        .menu = appmenu.wAppMenuGet(screen, main_window),
     });
     if (@hasDecl(c, "USER_MENU")) {
-        if (application.menu == null) application.menu = c.wUserMenuGet(screen, description);
-        c.wAppMenuMap(application.menu, window);
+        if (application.menu == null) application.menu = usermenu.wUserMenuGet(screen, description);
+        appmenu.wAppMenuMap(application.menu, window);
     }
     application.flags.hidden = common.hasAttribute(description, "start_hidden");
     application.flags.emulated = common.hasAttribute(description, "emulate_appicon");
@@ -74,7 +76,7 @@ export fn wApplicationDestroy(maybe: ?*c.WApplication) void {
     }
 
     c.wApplicationRemove(application.main_window);
-    c.wAppMenuDestroy(application.menu);
+    appmenu.wAppMenuDestroy(application.menu);
     c.removeAppIconFor(application);
 
     const description: *c.WWindow = application.main_window_desc;

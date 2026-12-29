@@ -8,6 +8,7 @@ const drawers = @import("drawers.zig");
 const launching = @import("docklaunch.zig");
 const menus = @import("dockmenu.zig");
 const slots = @import("dockslots.zig");
+const superfluous_zig = @import("superfluous.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -251,7 +252,7 @@ const Move = struct {
         const size = cast(c_uint, iconSize());
         c.wCorePlaceUnder(shadow, coreOf(move.main));
         c.wCoreMoveResize(shadow, move.x, move.y, size, size);
-        if (superfluous) c.wShowGhostIcon(move.main.icon, shadow.*.window);
+        if (superfluous) superfluous_zig.wShowGhostIcon(move.main.icon, shadow.*.window);
         c.wCoreMap(shadow);
     }
 

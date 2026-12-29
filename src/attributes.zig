@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const motif = @import("motif.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 
@@ -77,7 +78,7 @@ const none = std.math.minInt(c_int);
 fn useHints(window: *c.WWindow, level: *c_int, workspace: *c_int) void {
     var wanted_workspace: c_int = -1;
     var wanted_level: c_int = none;
-    if (@hasDecl(c, "USE_MWM_HINTS")) c.wMWMCheckClientHints(window);
+    if (@hasDecl(c, "USE_MWM_HINTS")) motif.wMWMCheckClientHints(window);
     c.wNETWMCheckClientHints(window, &wanted_level, &wanted_workspace);
     if (c.wPreferences.ignore_gtk_decoration_hints != 0) ignoreGtk(window);
 

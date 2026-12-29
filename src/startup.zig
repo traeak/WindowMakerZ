@@ -3,12 +3,15 @@
 const std = @import("std");
 const common = @import("common.zig");
 const defaults = @import("defaults.zig");
+const dragdrop = @import("x11/dragdrop.zig");
 const plist = @import("plist.zig");
 const proplist = @import("base").proplist;
 const settings = @import("settings.zig");
 const shortcuts = @import("settingshortcuts.zig");
 const pagerinfo = @import("pagerinfo.zig");
 const managed = @import("screen.zig");
+const session = @import("session.zig");
+const switchmenu = @import("switchmenu.zig");
 const windowclicks = @import("windowclicks.zig");
 const c = common.c;
 const cast = common.cast;
@@ -97,7 +100,7 @@ pub fn manageScreens(default_screen_only: bool) void {
     @memset(std.mem.asBytes(&c.wKeyBindings), 0);
 
     findAtoms();
-    if (@hasDecl(c, "USE_DOCK_XDND")) c.wPrepareDrops();
+    if (@hasDecl(c, "USE_DOCK_XDND")) dragdrop.wPrepareDrops();
     c.wInitCursors();
     // A crash is not handled here: the monitor process sees it and restarts us
     c.wLoopHandleSignals();
@@ -108,7 +111,7 @@ pub fn manageScreens(default_screen_only: bool) void {
     findExtensions();
 
     initScreens(default_screen_only);
-    c.InitializeSwitchMenu();
+    switchmenu.InitializeSwitchMenu();
     for (known()) |screen| restore(screen);
     shortcuts.rebuildTree();
 
@@ -191,11 +194,11 @@ fn restore(screen: *c.WScreen) void {
     if (!flags.nodock and screen.dock != null) screen.last_dock = screen.dock;
     manageAll(screen, flags.restarting == 2);
     c.wMenuRestoreState(screen);
-    if (flags.restarting == 0 and !flags.norestore) c.wSessionRestoreState(screen);
+    if (flags.restarting == 0 and !flags.norestore) session.wSessionRestoreState(screen);
     if (!flags.noautolaunch) launchDocked(screen);
 
     // Where we were before a restart
-    if (last_workspace >= 0) c.wWorkspaceForceChange(screen, last_workspace) else c.wSessionRestoreLastWorkspace(screen);
+    if (last_workspace >= 0) c.wWorkspaceForceChange(screen, last_workspace) else session.wSessionRestoreLastWorkspace(screen);
 }
 
 fn launchDocked(screen: *c.WScreen) void {

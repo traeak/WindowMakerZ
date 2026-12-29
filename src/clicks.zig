@@ -2,8 +2,10 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const rootmenu = @import("rootmenu.zig");
 const shortcuts = @import("settingshortcuts.zig");
 const selectwindows = @import("selectwindows.zig");
+const switchmenu = @import("switchmenu.zig");
 const c = common.c;
 
 /// Whether it belongs to the click before. The next one starts from the beginning then.
@@ -90,11 +92,11 @@ fn act(screen: *c.WScreen, event: *c.WEvent, action: c_int) void {
             if (c.wPreferences.close_rootmenu_left_right_click != 0) closeRootMenu(screen);
         },
         c.WA_OPEN_APPMENU => {
-            c.OpenRootMenu(screen, event.x_root, event.y_root, c.False);
+            rootmenu.OpenRootMenu(screen, event.x_root, event.y_root, c.False);
             if (screen.root_menu) |menu| giveTo(menu, event);
         },
         c.WA_OPEN_WINLISTMENU => {
-            c.OpenSwitchMenu(screen, event.x_root, event.y_root, c.False);
+            switchmenu.OpenSwitchMenu(screen, event.x_root, event.y_root, c.False);
             if (screen.switch_menu) |menu| giveTo(menu, event);
         },
         c.WA_MOVE_PREVWORKSPACE => c.wWorkspaceRelativeChange(screen, -1),
@@ -110,7 +112,7 @@ fn closeRootMenu(screen: *c.WScreen) void {
     c.wMenuDestroy(menu, c.True);
     screen.root_menu = null;
     // A new one, with its shortcuts
-    c.wRootMenuReparse(screen);
+    rootmenu.wRootMenuReparse(screen);
     shortcuts.rebuildTree();
 }
 

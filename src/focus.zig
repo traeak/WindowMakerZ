@@ -4,6 +4,9 @@ const common = @import("common.zig");
 const windowlist = @import("windowlist.zig");
 const hide = @import("hide.zig");
 const miniaturize = @import("miniaturize.zig");
+const colormap = @import("x11/colormap.zig");
+const usermenu = @import("usermenu.zig");
+const appmenu = @import("appmenu.zig");
 const c = common.c;
 const cast = common.cast;
 const hasAttribute = common.hasAttribute;
@@ -17,7 +20,7 @@ fn isLater(time: c.Time, other: c.Time) bool {
 }
 
 fn deactivate(application: *c.WApplication) void {
-    c.wAppMenuUnmap(application.menu);
+    appmenu.wAppMenuUnmap(application.menu);
     if (c.wPreferences.highlight_active_app != 0) c.wApplicationDeactivate(application);
 }
 
@@ -60,9 +63,9 @@ pub export fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
 
     if (application) |known| {
         if (!had_focus) {
-            if (@hasDecl(c, "USER_MENU")) c.wUserMenuRefreshInstances(known.menu, window);
+            if (@hasDecl(c, "USER_MENU")) usermenu.wUserMenuRefreshInstances(known.menu, window);
             // Only with the mouse, not with Alt+Tab
-            if (window.flags.mapped) c.wAppMenuMap(known.menu, window);
+            if (window.flags.mapped) appmenu.wAppMenuMap(known.menu, window);
         }
         if (c.wPreferences.highlight_active_app != 0) c.wApplicationActivate(known);
     }
@@ -71,7 +74,7 @@ pub export fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
 }
 
 fn give(screen: *c.WScreen, window: *c.WWindow, time: c.Time) void {
-    if (c.wPreferences.colormap_mode == c.WCM_CLICK) c.wColormapInstallForWindow(screen, window);
+    if (c.wPreferences.colormap_mode == c.WCM_CLICK) colormap.wColormapInstallForWindow(screen, window);
     switch (window.focus_mode) {
         c.WFM_NO_INPUT => c.wFocusNothing(screen),
         c.WFM_PASSIVE, c.WFM_LOCALLY_ACTIVE => c.wFocusClient(window),

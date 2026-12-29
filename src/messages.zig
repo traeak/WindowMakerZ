@@ -4,6 +4,8 @@ const std = @import("std");
 const common = @import("common.zig");
 const defaults = @import("defaults.zig");
 const requests = @import("requests.zig");
+const colormap = @import("x11/colormap.zig");
+const dragdrop = @import("x11/dragdrop.zig");
 const c = common.c;
 const tr = common.tr;
 
@@ -18,7 +20,7 @@ pub fn received(event: *c.WEvent) void {
         if (!window.flags.miniaturized) c.wIconifyWindow(window);
     } else if (kind == atoms.wm.colormap_notify and event.format == 32) {
         const screen = c.wScreenForRootWindow(event.window) orelse return;
-        c.wColormapAllowClientInstallation(screen, @intFromBool(event.data.l[1] == 1));
+        colormap.wColormapAllowClientInstallation(screen, @intFromBool(event.data.l[1] == 1));
     } else if (kind == atoms.wmaker.command) {
         obey(&event.data.b);
     } else if (kind == atoms.wmaker.wm_function) {
@@ -41,7 +43,7 @@ pub fn received(event: *c.WEvent) void {
         const screen: *c.WScreen = c.wScreenForRootWindow(event.window) orelse return;
         screen.flags.ignore_focus_events = first != 0;
     } else if (!requests.received(event)) {
-        if (@hasDecl(c, "USE_DOCK_XDND")) if (c.wHandleDragMessage(event) != 0) return;
+        if (@hasDecl(c, "USE_DOCK_XDND")) if (dragdrop.wHandleDragMessage(event) != 0) return;
         passOn(event);
     }
 }

@@ -14,6 +14,7 @@ const iconfile = @import("iconfile.zig");
 const notifications = @import("notifications.zig");
 const paint = @import("paint.zig");
 const plist = @import("plist.zig");
+const switchmenu = @import("switchmenu.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
 const render = @import("render");
@@ -673,7 +674,7 @@ const Inspector = struct {
         window.flags.omnipresent = false;
         const has_no_list = common.hasAttribute(window, "skip_window_list");
         if (has_no_list != had_no_list) {
-            c.UpdateSwitchMenu(window.screen_ptr, window, if (has_no_list) c.ACTION_REMOVE else c.ACTION_ADD);
+            switchmenu.UpdateSwitchMenu(window.screen_ptr, window, if (has_no_list) c.ACTION_REMOVE else c.ACTION_ADD);
         } else if (common.hasAttribute(window, "omnipresent") != was_omnipresent) {
             notifications.changed_state.tell(.{ .window = window, .is_omnipresent = true });
         }

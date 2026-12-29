@@ -154,7 +154,7 @@ fn showState(entry: *c.WMenuEntry, window: *const c.WWindow) void {
 }
 
 /// Something has happened to the window. ACTION_CHANGE is for the title and the mark.
-export fn UpdateSwitchMenu(screen: *c.WScreen, window: *c.WWindow, action: c_int) void {
+pub fn UpdateSwitchMenu(screen: *c.WScreen, window: *c.WWindow, action: c_int) void {
     const menu: *c.WMenu = screen.switch_menu orelse return;
     if (action == c.ACTION_ADD) {
         if (window.flags.internal_window or common.hasAttribute(window, "skip_window_list") or isGnustepMenu(window)) return;
@@ -190,7 +190,7 @@ fn sizeChanged(menu: *c.WMenu) void {
 /// Opens the menu, or closes it if it is open. The middle of its title is at x and y. If the
 /// user has torn it off, a second one opens. With the keyboard it opens in the middle of the
 /// screen, if that is where x and y are.
-export fn OpenSwitchMenu(screen: *c.WScreen, x: c_int, y: c_int, keyboard: c_int) void {
+pub fn OpenSwitchMenu(screen: *c.WScreen, x: c_int, y: c_int, keyboard: c_int) void {
     const at_center = keyboard != 0 and x == @divTrunc(screen.scr_width, 2) and y == @divTrunc(screen.scr_height, 2);
     if (@as(?*c.WMenu, screen.switch_menu)) |menu| {
         const core = menu.frame.*.core;
@@ -243,7 +243,7 @@ fn workspaceRenamed(name: notifications.WorkspaceName) void {
     if (!menu.flags.realized) c.wMenuRealize(menu);
 }
 
-export fn InitializeSwitchMenu() void {
+pub fn InitializeSwitchMenu() void {
     const once = struct {
         var done = false;
     };

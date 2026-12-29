@@ -5,6 +5,8 @@ const std = @import("std");
 const common = @import("common.zig");
 const notifications = @import("notifications.zig");
 const windowhints = @import("windowhints.zig");
+const colormap = @import("x11/colormap.zig");
+const appmenu = @import("appmenu.zig");
 const c = common.c;
 const gpa = common.gpa;
 const hasAttribute = common.hasAttribute;
@@ -138,7 +140,7 @@ export fn wClientCheckProperty(window: *Window, property: c.Atom) void {
             if (window.frame != null) c.wWindowUpdateButtonImages(window);
         } else if (property == atoms.wm.colormap_windows) {
             GetColormapWindows(window);
-            c.wColormapInstallForWindow(window.screen_ptr, window);
+            colormap.wColormapInstallForWindow(window.screen_ptr, window);
         } else if (property == atoms.wmaker.menu) {
             menuChanged(window);
         } else if (property == atoms.gnustep.wm_attr) {
@@ -251,15 +253,15 @@ fn menuChanged(window: *Window) void {
     const screen: *c.WScreen = window.screen_ptr;
     const application: *c.WApplication = c.wApplicationOf(window.main_window) orelse return;
     if (application.menu) |menu| {
-        c.wAppMenuDestroy(menu);
+        appmenu.wAppMenuDestroy(menu);
         application.menu = null;
     }
     if (window.fake_group) |group| {
         c.wApplicationDestroy(application);
         endGroup(screen, group);
-        if (@as(?*c.WApplication, c.wApplicationOf(window.main_window))) |new| new.menu = c.wAppMenuGet(screen, window.main_window);
+        if (@as(?*c.WApplication, c.wApplicationOf(window.main_window))) |new| new.menu = appmenu.wAppMenuGet(screen, window.main_window);
         if (c.wPreferences.auto_arrange_icons != 0) c.wArrangeIcons(screen, c.True);
-    } else application.menu = c.wAppMenuGet(screen, window.main_window);
+    } else application.menu = appmenu.wAppMenuGet(screen, window.main_window);
 
     // So that the menu appears
     c.wSetFocusTo(screen, null);

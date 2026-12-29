@@ -35,18 +35,18 @@ var atoms: std.EnumArray(Name, c.Atom) = undefined;
 var chosen: c.Atom = c.None;
 
 /// At the start.
-export fn wPrepareDrops() void {
+pub fn wPrepareDrops() void {
     for (std.enums.values(Name)) |name| atoms.set(name, c.XInternAtom(c.dpy, @tagName(name), c.False));
 }
 
 /// Lets programs drop something on the window.
-export fn wAllowDrops(window: c.Window) void {
+pub fn wAllowDrops(window: c.Window) void {
     const number: c_long = version;
     _ = c.XChangeProperty(c.dpy, window, atoms.get(.XdndAware), c.XA_ATOM, 32, c.PropModeAppend, @ptrCast(&number), 1);
 }
 
 /// Whether the message was about something that is dragged.
-export fn wHandleDragMessage(message: *const c.WEvent) c.Bool {
+pub fn wHandleDragMessage(message: *const c.WEvent) c.Bool {
     const kind = message.message_type;
     const data = message.data.l;
     const source: c.Window = @bitCast(data[0]);

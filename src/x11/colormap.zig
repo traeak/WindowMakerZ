@@ -6,7 +6,7 @@ const c = common.c;
 const events = @import("events.zig");
 
 /// The one of the window that has the focus now, or of the screen without one.
-export fn wColormapInstallForWindow(screen: *c.WScreen, focused: ?*c.WWindow) void {
+pub fn wColormapInstallForWindow(screen: *c.WScreen, focused: ?*c.WWindow) void {
     screen.cmap_window = focused;
 
     // A program can say which of its windows need one, the most important one first
@@ -26,7 +26,7 @@ export fn wColormapInstallForWindow(screen: *c.WScreen, focused: ?*c.WWindow) vo
 
 /// ICCCM 2.0: a program may ask to install them itself for a while. Afterwards there
 /// has to be the one that we would have installed in the meantime.
-export fn wColormapAllowClientInstallation(screen: *c.WScreen, starting: c.Bool) void {
+pub fn wColormapAllowClientInstallation(screen: *c.WScreen, starting: c.Bool) void {
     screen.flags.colormap_stuff_blocked = starting != 0;
     if (starting == 0) {
         install(screen);

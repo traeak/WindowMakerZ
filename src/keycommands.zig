@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const cycling = @import("cycling.zig");
 const windowlist = @import("windowlist.zig");
 const keyboardmove = @import("keyboardmove.zig");
 const selectwindows = @import("selectwindows.zig");
@@ -14,6 +15,9 @@ const hasAttribute = common.hasAttribute;
 const isMovable = common.isMovable;
 const isResizable = common.isResizable;
 const marks = @import("marks.zig");
+const rootmenu = @import("rootmenu.zig");
+const switchmenu = @import("switchmenu.zig");
+const workspacemap = @import("workspacemap.zig");
 
 /// The window is the one that had the focus when the key was pressed. Most commands are only
 /// for a window that has it and is visible.
@@ -23,11 +27,11 @@ pub fn run(command: c_int, screen: *c.WScreen, window: ?*c.WWindow, event: *c.WE
     switch (command) {
         c.WKBD_ROOTMENU => if (!isFullscreen(screen)) {
             const middle = middleOfMonitor(screen);
-            c.OpenRootMenu(screen, middle.x, middle.y, c.True);
+            rootmenu.OpenRootMenu(screen, middle.x, middle.y, c.True);
         },
         c.WKBD_WINDOWLIST => if (!isFullscreen(screen)) {
             const middle = middleOfMonitor(screen);
-            c.OpenSwitchMenu(screen, middle.x, middle.y, c.True);
+            switchmenu.OpenSwitchMenu(screen, middle.x, middle.y, c.True);
         },
         c.WKBD_MINIMIZEALL => {
             c.CloseWindowMenu(screen);
@@ -39,11 +43,11 @@ pub fn run(command: c_int, screen: *c.WScreen, window: ?*c.WWindow, event: *c.WE
             if (c.wQueryPointer(screen, &under, null, null, null) == 0) return;
             if (@as(?*c.WWindow, c.wWindowFor(under))) |found| c.wRaiseLowerFrame(found.frame.*.core);
         },
-        c.WKBD_WORKSPACEMAP => if (c.wPreferences.enable_workspace_pager != 0) c.StartWorkspaceMap(screen),
-        c.WKBD_FOCUSNEXT => c.StartWindozeCycle(window, event, c.True, c.False),
-        c.WKBD_FOCUSPREV => c.StartWindozeCycle(window, event, c.False, c.False),
-        c.WKBD_GROUPNEXT => c.StartWindozeCycle(window, event, c.True, c.True),
-        c.WKBD_GROUPPREV => c.StartWindozeCycle(window, event, c.False, c.True),
+        c.WKBD_WORKSPACEMAP => if (c.wPreferences.enable_workspace_pager != 0) workspacemap.StartWorkspaceMap(screen),
+        c.WKBD_FOCUSNEXT => cycling.StartWindozeCycle(window, event, c.True, c.False),
+        c.WKBD_FOCUSPREV => cycling.StartWindozeCycle(window, event, c.False, c.False),
+        c.WKBD_GROUPNEXT => cycling.StartWindozeCycle(window, event, c.True, c.True),
+        c.WKBD_GROUPPREV => cycling.StartWindozeCycle(window, event, c.False, c.True),
         c.WKBD_FOCUSLEFT => focus.toDirection(screen, c.DIRECTION_LEFT),
         c.WKBD_FOCUSRIGHT => focus.toDirection(screen, c.DIRECTION_RIGHT),
         c.WKBD_FOCUSUP => focus.toDirection(screen, c.DIRECTION_UP),

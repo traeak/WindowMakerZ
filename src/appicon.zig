@@ -3,8 +3,10 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const dragdrop = @import("x11/dragdrop.zig");
 const timers = @import("timers.zig");
 const plist = @import("plist.zig");
+const superfluous = @import("superfluous.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
 const c = common.c;
@@ -59,7 +61,7 @@ fn create(instance: ?[*:0]const u8, class: ?[*:0]const u8) *AppIcon {
 fn attach(icon: *AppIcon, image: *c.WIcon) void {
     icon.icon = image;
     const core: *c.WCoreWindow = image.core;
-    if (has_drops) c.wAllowDrops(core.window);
+    if (has_drops) dragdrop.wAllowDrops(core.window);
     core.descriptor.handle_mousedown = appIconMouseDown;
     core.descriptor.handle_expose = exposed;
     core.descriptor.parent_type = c.WCLASS_APPICON;
@@ -597,7 +599,7 @@ const Move = struct {
         const size: c_uint = @bitCast(c.wPreferences.icon_size);
         c.wCorePlaceUnder(shadow, move.icon.icon.*.core);
         c.wCoreMoveResize(shadow, move.icon.x_pos, move.icon.y_pos, size, size);
-        if (move.superfluous) c.wShowGhostIcon(move.icon.icon, shadow.*.window);
+        if (move.superfluous) superfluous.wShowGhostIcon(move.icon.icon, shadow.*.window);
         if (move.home != null) c.wCoreMap(shadow);
     }
 

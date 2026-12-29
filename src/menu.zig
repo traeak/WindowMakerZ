@@ -14,6 +14,8 @@ const cast = common.cast;
 const gpa = common.gpa;
 const tr = common.tr;
 const plist = @import("plist.zig");
+const rootmenu = @import("rootmenu.zig");
+const switchmenu = @import("switchmenu.zig");
 const PropList = @import("base").proplist.PropList;
 
 /// How close to the edge of the screen a menu begins to scroll.
@@ -1290,11 +1292,11 @@ fn titleOf(menu: *const c.WMenu) []const u8 {
 export fn wMenuRestoreState(screen: *c.WScreen) void {
     const menus = (plist.sessionOf(screen) orelse return).get("Menus") orelse return;
     if (menus.get("SwitchMenu")) |info| if (Place.parse(info)) |place| {
-        c.OpenSwitchMenu(screen, place.x, place.y, c.False);
+        switchmenu.OpenSwitchMenu(screen, place.x, place.y, c.False);
         if (@as(?*c.WMenu, screen.switch_menu)) |menu| place.restore(menu, widthOf(menu), heightOf(menu));
     };
     if (screen.root_menu == null) {
-        c.OpenRootMenu(screen, screen.scr_width * 2, 0, c.False);
+        rootmenu.OpenRootMenu(screen, screen.scr_width * 2, 0, c.False);
         wMenuUnmap(screen.root_menu);
     }
     restoreWithSubmenus(menus, screen.root_menu, "");

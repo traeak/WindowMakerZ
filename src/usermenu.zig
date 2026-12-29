@@ -125,7 +125,7 @@ fn createMenu(screen: *c.WScreen, description: *const PropList) ?*c.WMenu {
 }
 
 /// NULL if there is none for this program.
-export fn wUserMenuGet(screen: *c.WScreen, maybe: ?*c.WWindow) ?*c.WMenu {
+pub fn wUserMenuGet(screen: *c.WScreen, maybe: ?*c.WWindow) ?*c.WMenu {
     const window = maybe orelse return null;
     if (window.wm_instance == null or window.wm_class == null) return null;
     const name = std.fmt.allocPrintSentinel(gpa, "{s}.{s}.menu", .{ window.wm_instance, window.wm_class }, 0) catch common.oom();
@@ -138,7 +138,7 @@ export fn wUserMenuGet(screen: *c.WScreen, maybe: ?*c.WWindow) ?*c.WMenu {
 }
 
 /// The window got the focus: enables the commands that are for it.
-export fn wUserMenuRefreshInstances(maybe: ?*c.WMenu, window: *c.WWindow) void {
+pub fn wUserMenuRefreshInstances(maybe: ?*c.WMenu, window: *c.WWindow) void {
     const menu = maybe orelse return;
     var changed = false;
     for (0..@intCast(menu.entry_no)) |i| {

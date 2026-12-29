@@ -3,6 +3,8 @@
 const std = @import("std");
 const common = @import("common.zig");
 const notifications = @import("notifications.zig");
+const rootmenu = @import("rootmenu.zig");
+const switchmenu = @import("switchmenu.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 const isOmnipresent = common.isOmnipresent;
@@ -108,14 +110,14 @@ export fn wWindowSetOmnipresent(window: *Window, wanted: c.Bool) void {
 pub export fn wWindowSetMark(window: *Window, label: [*:0]const u8) void {
     wWindowUnsetMark(window);
     window.mark_key_label = common.copyText(label);
-    c.UpdateSwitchMenu(window.screen_ptr, window, c.ACTION_CHANGE);
+    switchmenu.UpdateSwitchMenu(window.screen_ptr, window, c.ACTION_CHANGE);
 }
 
 pub export fn wWindowUnsetMark(window: *Window) void {
     if (window.mark_key_label == null) return;
     common.free(window.mark_key_label);
     window.mark_key_label = null;
-    c.UpdateSwitchMenu(window.screen_ptr, window, c.ACTION_CHANGE);
+    switchmenu.UpdateSwitchMenu(window.screen_ptr, window, c.ACTION_CHANGE);
 }
 
 // Which keys and clicks we get and not the program
@@ -127,7 +129,7 @@ pub export fn wWindowSetKeyGrabs(window: *const Window) void {
         if (key.keycode == 0 or i == c.WKBD_KEYCHAIN_CANCEL) continue;
         c.wGrabKey(frame, key.keycode, key.modifier);
     }
-    c.wRootMenuBindShortcuts(frame);
+    rootmenu.wRootMenuBindShortcuts(frame);
 }
 
 /// Depends on the focus.

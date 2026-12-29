@@ -43,8 +43,11 @@ const common = @import("common.zig");
 const hide = @import("hide.zig");
 const labels = @import("shortcuts.zig");
 const plist = @import("plist.zig");
+const session = @import("session.zig");
 const proplist = base.proplist;
 const settingshortcuts = @import("settingshortcuts.zig");
+const shutdown_zig = @import("shutdown.zig");
+const switchmenu = @import("switchmenu.zig");
 const modified = @import("defaults.zig").modified;
 const c = common.c;
 const gpa = common.gpa;
@@ -132,7 +135,7 @@ const Shortcut = struct {
 /// Of all menus that are here, the last one first.
 var shortcuts: std.SinglyLinkedList = .{};
 
-export fn wRootMenuInsertIntoTree() void {
+pub fn wRootMenuInsertIntoTree() void {
     var next = shortcuts.first;
     while (next) |node| : (next = node.next) {
         const shortcut: *const Shortcut = .from(node);
@@ -145,7 +148,7 @@ export fn wRootMenuInsertIntoTree() void {
 }
 
 /// So that they work while this window has the focus.
-export fn wRootMenuBindShortcuts(window: c.Window) void {
+pub fn wRootMenuBindShortcuts(window: c.Window) void {
     var next = shortcuts.first;
     while (next) |node| : (next = node.next) {
         const shortcut: *const Shortcut = .from(node);
@@ -217,11 +220,11 @@ fn shutdown(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
         if (answer == c.WAPRAlternate) c.wPreferences.save_session_on_exit = save_session;
         if (answer != c.WAPRDefault) return;
     }
-    c.Shutdown(c.WSKillMode);
+    shutdown_zig.Shutdown(.kill);
 }
 
 fn restart(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
-    c.Shutdown(c.WSRestartPreparationMode);
+    shutdown_zig.Shutdown(.restart);
     c.Restart(@ptrCast(entry.*.clientdata), c.False);
     c.Restart(null, c.True);
 }
@@ -244,12 +247,12 @@ fn hideOthers(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
 
 fn saveSession(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
     const screen = screenOf(menu);
-    if (c.wPreferences.save_session_on_exit == 0) c.wSessionSaveState(screen);
+    if (c.wPreferences.save_session_on_exit == 0) session.wSessionSaveState(screen);
     c.wScreenSaveState(screen);
 }
 
 fn clearSession(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
-    c.wSessionClearState(screenOf(menu));
+    session.wSessionClearState(screenOf(menu));
     c.wScreenSaveState(screenOf(menu));
 }
 
@@ -338,7 +341,7 @@ fn addWindows(menu: *c.WMenu, title: ?[*:0]const u8) ?*c.WMenuEntry {
     submenu.on_destroy = forgetWindows;
     screen.switch_menu = submenu;
     var next: ?*c.WWindow = screen.focused_window;
-    while (next) |window| : (next = window.prev) c.UpdateSwitchMenu(screen, window, c.ACTION_ADD);
+    while (next) |window| : (next = window.prev) switchmenu.UpdateSwitchMenu(screen, window, c.ACTION_ADD);
     return addSubmenu(menu, title, submenu);
 }
 
@@ -927,7 +930,7 @@ fn resetFlags(screen: *c.WScreen) void {
 }
 
 /// The user may have changed WMRootMenu. The caller has to call rebuildTree().
-export fn wRootMenuReparse(screen: *c.WScreen) void {
+pub fn wRootMenuReparse(screen: *c.WScreen) void {
     if (c.w_global.domain.root_menu.*.dictionary == null) return;
     resetFlags(screen);
     if (createRootMenu(screen)) |menu| replaceRootMenu(screen, menu);
@@ -935,7 +938,7 @@ export fn wRootMenuReparse(screen: *c.WScreen) void {
 }
 
 /// Closes it if it is open, or moves it here if it was torn off.
-export fn OpenRootMenu(screen: *c.WScreen, x: c_int, y: c_int, keyboard: c_int) void {
+pub fn OpenRootMenu(screen: *c.WScreen, x: c_int, y: c_int, keyboard: c_int) void {
     resetFlags(screen);
     if (@as(?*c.WMenu, screen.root_menu)) |menu| if (menu.flags.mapped) {
         if (!menu.flags.buttoned) {

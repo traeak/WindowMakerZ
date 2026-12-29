@@ -118,7 +118,7 @@ fn nameOfDock(screen: *c.WScreen, dock: *c.WDock) [*c]const u8 {
     return dock.icon_array[0].*.wm_instance;
 }
 
-export fn wSessionSaveState(screen: *c.WScreen) void {
+pub fn wSessionSaveState(screen: *c.WScreen) void {
     if (screen.session_state == null) screen.session_state = plist.forC(plist.newDictionary());
     const session = plist.sessionOf(screen).?;
 
@@ -143,7 +143,7 @@ export fn wSessionSaveState(screen: *c.WScreen) void {
     putText(session, workspace_key, workspaces(screen)[@intCast(screen.current_workspace)].*.name);
 }
 
-export fn wSessionClearState(screen: *c.WScreen) void {
+pub fn wSessionClearState(screen: *c.WScreen) void {
     const session = plist.sessionOf(screen) orelse return;
     session.unset(applications);
     session.unset(workspace_key);
@@ -219,7 +219,7 @@ fn same(a: [*c]const u8, b: [*c]const u8) bool {
     return c.WMStrEqual(a, b) != 0;
 }
 
-export fn wSessionRestoreState(screen: *c.WScreen) void {
+pub fn wSessionRestoreState(screen: *c.WScreen) void {
     const session = plist.sessionOf(screen) orelse return;
     proplist.case_sensitive = true;
     defer proplist.case_sensitive = false;
@@ -254,7 +254,7 @@ fn restore(screen: *c.WScreen, saved: *const PropList) void {
     }
 }
 
-export fn wSessionRestoreLastWorkspace(screen: *c.WScreen) void {
+pub fn wSessionRestoreLastWorkspace(screen: *c.WScreen) void {
     const session = plist.sessionOf(screen) orelse return;
     proplist.case_sensitive = true;
     const name = getText(session, workspace_key);

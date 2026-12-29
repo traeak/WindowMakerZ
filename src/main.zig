@@ -6,6 +6,7 @@ const base = @import("base");
 const Arguments = base.words.Arguments;
 const common = @import("common.zig");
 const monitor = @import("monitor.zig");
+const shutdown = @import("shutdown.zig");
 const paths = base.paths;
 const startup = @import("startup.zig");
 const c = common.c;
@@ -365,7 +366,7 @@ export fn Exit(status: c_int) noreturn {
 export fn wAbort(dump_core: c.Bool) noreturn {
     var number: c_int = 0;
     while (number < c.w_global.screen_count) : (number += 1) {
-        if (c.wScreenWithNumber(number)) |screen| c.RestoreDesktop(screen);
+        if (c.wScreenWithNumber(number)) |screen| shutdown.RestoreDesktop(screen);
     }
     _ = c.printf(tr("%s aborted.\n"), program_name);
     if (dump_core != 0) c.abort();

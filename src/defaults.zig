@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const paths = @import("base").paths;
 const plist = @import("plist.zig");
+const rootmenu = @import("rootmenu.zig");
 const proplist = @import("base").proplist;
 const settings = @import("settings.zig");
 const tr = common.tr;
@@ -206,7 +207,7 @@ fn checkMenu() void {
     } else unreadable(domain);
 
     // The shortcuts have to work at once
-    for (0..screenCount()) |i| if (screenAt(i)) |screen| c.wRootMenuReparse(screen);
+    for (0..screenCount()) |i| if (screenAt(i)) |screen| rootmenu.wRootMenuReparse(screen);
 }
 
 fn screenCount() usize {

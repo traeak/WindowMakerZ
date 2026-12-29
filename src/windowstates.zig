@@ -4,6 +4,7 @@
 const common = @import("common.zig");
 const ewmh = @import("ewmh.zig");
 const fullscreen = @import("fullscreen.zig");
+const switchmenu = @import("switchmenu.zig");
 const windowtypes = @import("windowtypes.zig");
 const c = common.c;
 const atom = ewmh.atom;
@@ -140,7 +141,7 @@ fn change(window: *c.WWindow, state: c.Atom, action: c_int) void {
         window.client_flags.skip_window_list = wants(action, window.client_flags.skip_window_list);
         // The user may want something else
         if (hasAttribute(window, "skip_window_list") != was_skipped) {
-            c.UpdateSwitchMenu(window.screen_ptr, window, if (was_skipped) c.ACTION_ADD else c.ACTION_REMOVE);
+            switchmenu.UpdateSwitchMenu(window.screen_ptr, window, if (was_skipped) c.ACTION_ADD else c.ACTION_REMOVE);
         }
     } else if (state == atom(.wm_state_skip_pager)) {
         flags.net_skip_pager = wants(action, flags.net_skip_pager);

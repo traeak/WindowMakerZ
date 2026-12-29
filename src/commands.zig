@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const shutdown = @import("shutdown.zig");
 const tr = common.tr;
 const c = common.c;
 const gpa = common.gpa;
@@ -175,5 +176,5 @@ export fn ExecuteExitCommand(screen: *c.WScreen, mode: c_long) void {
         if (answer == c.WAPRAlternate) c.wPreferences.save_session_on_exit = save_session;
         if (answer != c.WAPRDefault) return;
     }
-    c.Shutdown(c.WSExitMode);
+    shutdown.Shutdown(.exit);
 }

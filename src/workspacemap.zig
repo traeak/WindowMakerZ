@@ -69,7 +69,7 @@ fn nameHeight(screen: *c.WScreen) i32 {
 }
 
 /// Keeps a picture of the current workspace.
-export fn wWorkspaceMapUpdate(screen: *c.WScreen) void {
+pub fn wWorkspaceMapUpdate(screen: *c.WScreen) void {
     const image = present.wGrabArea(screen, screen.root_win, 0, 0, screen.scr_width, screen.scr_height) orelse return;
     defer c.RReleaseImage(image);
     const small = c.RSmoothScaleImage(image, @intCast(@divTrunc(screen.scr_width, ratio)), @intCast(@divTrunc(screen.scr_height, ratio))) orelse return;
@@ -78,7 +78,7 @@ export fn wWorkspaceMapUpdate(screen: *c.WScreen) void {
     workspace.map = small;
 }
 
-export fn StartWorkspaceMap(screen: *c.WScreen) void {
+pub fn StartWorkspaceMap(screen: *c.WScreen) void {
     if (screen.workspace_count == 0) return;
     // Before the map covers a part of it
     wWorkspaceMapUpdate(screen);

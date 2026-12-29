@@ -13,6 +13,8 @@ const reserved = @import("reserved.zig");
 const freespace = @import("freespace.zig");
 const paths = @import("base").paths;
 const plist = @import("plist.zig");
+const rootmenu = @import("rootmenu.zig");
+const session = @import("session.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
 const saveWorkspaces = @import("workspace.zig").saveState;
@@ -267,7 +269,7 @@ fn rectOf(x: c_int, y: c_int, width: c_int, height: c_int) c.WMRect {
 
 /// Brings back the dock, the clip, the drawers and the workspaces.
 pub fn restoreState(screen: *c.WScreen) void {
-    c.OpenRootMenu(screen, -10000, -10000, c.False);
+    rootmenu.OpenRootMenu(screen, -10000, -10000, c.False);
     c.wMenuUnmap(screen.root_menu);
 
     const state = readState(screen);
@@ -332,7 +334,7 @@ export fn wScreenSaveState(screen: *c.WScreen) void {
         saveWorkspaces(screen, old);
         if (flags.nodrawer) keep(new, old, "Drawers") else c.wDrawersSaveState(screen);
         if (c.wPreferences.save_session_on_exit != 0) {
-            c.wSessionSaveState(screen);
+            session.wSessionSaveState(screen);
         } else {
             keep(new, old, "Applications");
             keep(new, old, "Workspace");

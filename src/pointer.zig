@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const timers = @import("timers.zig");
+const colormap = @import("x11/colormap.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 const Corner = @import("corners.zig").Corner;
@@ -20,10 +21,10 @@ pub fn entered(event: *c.WEvent) void {
         const in_frame = window.frame.*.core.*.window == event.window;
         if (c.wPreferences.focus_mode == c.WKF_SLOPPY and in_frame and !screen.flags.doing_alt_tab) follow(screen, window);
         if (c.wPreferences.colormap_mode == c.WCM_POINTER) {
-            c.wColormapInstallForWindow(screen, if (window.client_win == event.window) window else null);
+            colormap.wColormapInstallForWindow(screen, if (window.client_win == event.window) window else null);
         }
     } else {
-        if (c.wPreferences.colormap_mode == c.WCM_POINTER) c.wColormapInstallForWindow(screen, null);
+        if (c.wPreferences.colormap_mode == c.WCM_POINTER) colormap.wColormapInstallForWindow(screen, null);
         if (event.root == event.window) timers.stop(&screen.autoRaiseTimer);
     }
 

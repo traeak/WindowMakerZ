@@ -7,6 +7,7 @@ const c = common.c;
 const tr = common.tr;
 const events = @import("events.zig");
 const properties = @import("properties.zig");
+const shutdown = @import("../shutdown.zig");
 
 /// Optional, see BUILDING.md.
 const can_replace = @hasDecl(c, "USE_ICCCM_WMREPLACE");
@@ -106,5 +107,5 @@ pub fn lost(event: *const c.XSelectionClearEvent) void {
     const screen: *const c.WScreen = c.wScreenForWindow(event.window) orelse return;
     if (event.selection != screen.sn_atom) return;
     common.message(@src(), tr("another window manager is replacing us!"), .{});
-    c.Shutdown(c.WSExitMode);
+    shutdown.Shutdown(.exit);
 }

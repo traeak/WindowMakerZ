@@ -15,6 +15,7 @@ const events = @import("x11/events.zig");
 const handlers = @import("base").handlers;
 const paths = @import("base").paths;
 const savedstates = @import("savedstates.zig");
+const shutdown = @import("shutdown.zig");
 const c = common.c;
 const tr = common.tr;
 const linux = std.os.linux;
@@ -104,14 +105,14 @@ fn leaveIfAsked() void {
             common.warning(@src(), "got signal %i - restarting", .{sig});
             leaving = true;
             c.w_global.program.state = c.WSTATE_RESTARTING;
-            c.Shutdown(c.WSRestartPreparationMode);
+            shutdown.Shutdown(.restart);
             c.Restart(null, c.True);
         },
         .exit => {
             common.warning(@src(), "got signal %i - exiting...", .{sig});
             leaving = true;
             c.w_global.program.state = c.WSTATE_EXITING;
-            c.Shutdown(c.WSExitMode);
+            shutdown.Shutdown(.exit);
         },
         .abort => {
             common.fatal(@src(), "got signal %i", .{sig});

@@ -6,7 +6,6 @@ comptime {
     _ = @import("aboutpanels.zig");
     _ = @import("appicon.zig");
     _ = @import("application.zig");
-    _ = @import("appmenu.zig");
     _ = @import("backgrounds.zig");
     _ = @import("balloon.zig");
     _ = @import("balloonpaint.zig");
@@ -14,7 +13,6 @@ comptime {
     _ = @import("clicks.zig");
     _ = @import("commands.zig");
     _ = @import("crashdialog.zig");
-    _ = @import("cycling.zig");
     _ = @import("dialogs.zig");
     _ = @import("dialogwindow.zig");
     _ = @import("dock.zig");
@@ -42,7 +40,6 @@ comptime {
     _ = @import("loop.zig");
     _ = @import("menu.zig");
     _ = @import("menupaint.zig");
-    _ = @import("motif.zig");
     _ = @import("movewindow.zig");
     _ = @import("names.zig");
     _ = @import("pixmap.zig");
@@ -52,14 +49,11 @@ comptime {
     _ = @import("xinerama.zig");
     _ = @import("screen.zig");
     _ = @import("screenshot.zig");
-    _ = @import("session.zig");
     _ = @import("shortcuts.zig");
-    _ = @import("shutdown.zig");
     _ = @import("slide.zig");
     _ = @import("stacking.zig");
     _ = @import("startup.zig");
     _ = @import("superfluous.zig");
-    _ = @import("switchmenu.zig");
     _ = @import("switchpanel.zig");
     _ = @import("texture.zig");
     _ = @import("wdefaults.zig");
@@ -74,12 +68,9 @@ comptime {
     _ = @import("windowplace.zig");
     _ = @import("windowtypes.zig");
     _ = @import("winmenu.zig");
-    _ = @import("rootmenu.zig");
     _ = @import("workspace.zig");
-    _ = @import("workspacemap.zig");
     _ = @import("workspacename.zig");
     _ = @import("x11/client.zig");
-    _ = @import("x11/colormap.zig");
     _ = @import("x11/colors.zig");
     _ = @import("x11/cursors.zig");
     _ = @import("x11/dispatch.zig");
@@ -96,6 +87,4 @@ comptime {
     _ = @import("x11/properties.zig");
     _ = @import("x11/selection.zig");
     _ = @import("x11/window.zig");
-    if (@hasDecl(@import("common.zig").c, "USE_DOCK_XDND")) _ = @import("x11/dragdrop.zig");
-    if (@hasDecl(@import("common.zig").c, "USER_MENU")) _ = @import("usermenu.zig");
 }

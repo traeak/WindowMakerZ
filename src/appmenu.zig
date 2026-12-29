@@ -137,7 +137,7 @@ fn shortened(text: [*:0]const u8, buffer: *Text) [*:0]const u8 {
 }
 
 /// NULL if the program has none, or if it has an error.
-export fn wAppMenuGet(screen: *c.WScreen, window: c.Window) ?*c.WMenu {
+pub fn wAppMenuGet(screen: *c.WScreen, window: c.Window) ?*c.WMenu {
     var list: [*c][*c]u8 = undefined;
     var count: c_int = undefined;
     if (c.wGetStrings(window, c.w_global.atom.wmaker.menu, &list, &count) == 0) return null;
@@ -153,12 +153,12 @@ export fn wAppMenuGet(screen: *c.WScreen, window: c.Window) ?*c.WMenu {
     return menu;
 }
 
-export fn wAppMenuDestroy(menu: ?*c.WMenu) void {
+pub fn wAppMenuDestroy(menu: ?*c.WMenu) void {
     if (menu) |old| c.wMenuDestroy(old, c.True);
 }
 
 /// Shows the menu, next to the window unless a click is needed to focus it.
-export fn wAppMenuMap(shown: ?*c.WMenu, beside: ?*c.WWindow) void {
+pub fn wAppMenuMap(shown: ?*c.WMenu, beside: ?*c.WWindow) void {
     const menu = shown orelse return;
     if (!menu.flags.mapped) c.wMenuMap(menu);
     if (beside) |window| if (c.wPreferences.focus_mode != c.WKF_CLICK) {
@@ -171,7 +171,7 @@ export fn wAppMenuMap(shown: ?*c.WMenu, beside: ?*c.WWindow) void {
 }
 
 /// It stays as it is, with the submenus that are open, for the next wAppMenuMap().
-export fn wAppMenuUnmap(menu: ?*c.WMenu) void {
+pub fn wAppMenuUnmap(menu: ?*c.WMenu) void {
     if (menu) |shown| forAllOpen(shown, c.wCoreUnmap);
 }
 

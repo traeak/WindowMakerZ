@@ -33,7 +33,7 @@ const Decoration = struct {
     const others = border | resize_bar | title | menu | minimize | maximize;
 };
 
-export fn wMWMCheckClientHints(window: *c.WWindow) void {
+pub fn wMWMCheckClientHints(window: *c.WWindow) void {
     const name = c.wAtom("_MOTIF_WM_HINTS");
     var count: c_int = 0;
     const numbers = c.wGetNumbers(window.client_win, name, name, 0, &count);

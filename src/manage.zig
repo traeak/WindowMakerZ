@@ -8,8 +8,10 @@ const c = common.c;
 const hasAttribute = common.hasAttribute;
 const isOmnipresent = common.isOmnipresent;
 const attributes = @import("attributes.zig");
+const colormap = @import("x11/colormap.zig");
 const leaders = @import("leaders.zig");
 const savedstates = @import("savedstates.zig");
+const superfluous = @import("superfluous.zig");
 const windowframe = @import("windowframe.zig");
 const windows = @import("window.zig");
 const settings = &c.wPreferences;
@@ -113,7 +115,7 @@ export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
     c.wWindowResetMouseGrabs(window);
     if (!hasAttribute(window, "no_bind_keys")) c.wWindowSetKeyGrabs(window);
     notifications.managed.tell(window);
-    c.wColormapInstallForWindow(screen, screen.cmap_window);
+    colormap.wColormapInstallForWindow(screen, screen.cmap_window);
     notifications.observe(&notifications.window_appearance, window, windowframe.settingsChanged);
     if (saved) |known| savedstates.remove(known);
 
@@ -434,7 +436,7 @@ fn show(screen: *const c.WScreen, window: *Window) void {
     // If the focus follows the pointer, the window would get it too late, after the animation
     const can_wait = settings.focus_mode == c.WKF_CLICK or settings.auto_focus != 0;
     if (settings.superfluous != 0 and settings.no_animations == 0 and !screen.flags.startup and !is_dialog and can_wait) {
-        c.DoWindowBirth(window);
+        superfluous.DoWindowBirth(window);
     }
     c.wWindowMap(window);
 }

@@ -6,27 +6,31 @@ const common = @import("common.zig");
 const Levels = @import("levels.zig").Levels;
 const ewmh = @import("ewmh.zig");
 const managed = @import("screen.zig");
+const colormap = @import("x11/colormap.zig");
 const c = common.c;
 const gpa = common.gpa;
 
-/// Only returns with WSRestartPreparationMode. WSKillMode also closes all windows.
-export fn Shutdown(mode: c.WShutdownMode) void {
+/// `kill` also closes all windows.
+pub const Mode = enum { exit, kill, restart };
+
+/// Only returns for a restart.
+pub fn Shutdown(mode: Mode) void {
     var number: c_int = 0;
     while (number < c.w_global.screen_count) : (number += 1) {
         const screen: *c.WScreen = c.wScreenWithNumber(number) orelse continue;
         if (screen.helper_pid != 0) _ = std.c.kill(screen.helper_pid, .KILL);
         c.wScreenSaveState(screen);
-        if (mode == c.WSKillMode) closeWindows(screen) else RestoreDesktop(screen);
+        if (mode == .kill) closeWindows(screen) else RestoreDesktop(screen);
         managed.deinit(screen);
     }
-    if (mode == c.WSRestartPreparationMode) return;
+    if (mode == .restart) return;
     c.wRunExitScript();
     c.Exit(0);
 }
 
 /// Gives the windows back to the root window, so that the next window manager finds them
 /// as if we had never been here.
-export fn RestoreDesktop(screen: *c.WScreen) void {
+pub fn RestoreDesktop(screen: *c.WScreen) void {
     if (screen.helper_pid > 0) {
         _ = std.c.kill(screen.helper_pid, .TERM);
         screen.helper_pid = 0;
@@ -38,7 +42,7 @@ export fn RestoreDesktop(screen: *c.WScreen) void {
     c.wUngrabServer();
 
     c.wFocusPointer();
-    c.wColormapInstallForWindow(screen, null);
+    colormap.wColormapInstallForWindow(screen, null);
     c.PropCleanUp(screen.root_win);
     ewmh.cleanUp(screen);
     c.wWaitForServer();

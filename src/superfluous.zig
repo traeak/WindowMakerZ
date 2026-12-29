@@ -10,14 +10,14 @@ const cast = common.cast;
 const gpa = common.gpa;
 
 /// What the icon looks like, but pale.
-export fn wShowGhostIcon(icon: *c.WIcon, window: c.Window) void {
+pub fn wShowGhostIcon(icon: *c.WIcon, window: c.Window) void {
     const image: *c.RImage = c.wIconRenderPicture(icon) orelse return;
     defer c.RReleaseImage(image);
     c.RClearImage(image, &.{ .red = 0xff, .green = 0xff, .blue = 0xff, .alpha = 200 });
     c.wShowImage(icon.core.*.screen_ptr, window, image);
 }
 
-export fn DoWindowBirth(window: *c.WWindow) void {
+pub fn DoWindowBirth(window: *c.WWindow) void {
     if (!@hasDecl(c, "WINDOW_BIRTH_ZOOM")) return;
     const width = cast(c_int, window.frame.*.core.*.width);
     const height = cast(c_int, window.frame.*.core.*.height);
