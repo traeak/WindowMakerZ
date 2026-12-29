@@ -38,11 +38,12 @@
 //!     SHUTDOWN [QUICK]     ends the X server
 
 const std = @import("std");
+const base = @import("base");
 const common = @import("common.zig");
 const hide = @import("hide.zig");
 const labels = @import("shortcuts.zig");
 const plist = @import("plist.zig");
-const proplist = @import("base").proplist;
+const proplist = base.proplist;
 const settingshortcuts = @import("settingshortcuts.zig");
 const modified = @import("defaults.zig").modified;
 const c = common.c;
@@ -298,9 +299,9 @@ fn addSubmenu(menu: *c.WMenu, title: ?[*:0]const u8, submenu: *c.WMenu) *c.WMenu
 
 /// The submenu is empty until it opens.
 fn addLater(menu: *c.WMenu, title: ?[*:0]const u8, callback: *const Callback, parameter: [*:0]const u8) *c.WMenuEntry {
-    const path: ?[*:0]u8 = c.wfindfile(c.DEF_CONFIG_PATHS, parameter);
+    const path: [*:0]u8 = if (base.files.find(c.DEF_CONFIG_PATHS, span(parameter))) |found| found.ptr else c.wstrdup(parameter);
     const submenu = createMenu(screenOf(menu), title, false);
-    const entry = addWithText(menu, title, callback, path orelse c.wstrdup(parameter));
+    const entry = addWithText(menu, title, callback, path);
     c.wMenuEntrySetCascade(menu, entry, submenu);
     return entry;
 }
@@ -562,9 +563,9 @@ fn localized(arena: std.mem.Allocator, name: [:0]const u8) [:0]const u8 {
 }
 
 fn expanded(arena: std.mem.Allocator, name: [:0]const u8) [:0]const u8 {
-    const path: [*:0]u8 = c.wexpandpath(name) orelse return name;
-    defer c.wfree(path);
-    return arena.dupeSentinel(u8, span(path), 0) catch common.oom();
+    const path = base.files.expand(name) orelse return name;
+    defer common.gpa.free(path);
+    return arena.dupeSentinel(u8, path, 0) catch common.oom();
 }
 
 /// For the locale de_AT.UTF-8 it is menu.de_AT.UTF-8, menu.de_AT or menu.de.
@@ -872,15 +873,15 @@ fn createFromFile(screen: *c.WScreen, name_in_menu: [:0]const u8) ?*c.WMenu {
 
     var is_default = false;
     const path = translated(arena, name) orelse found: {
-        const path: [*:0]u8 = c.wfindfile(c.DEF_CONFIG_PATHS, name) orelse default: {
+        const path = base.files.find(c.DEF_CONFIG_PATHS, name) orelse default: {
             is_default = true;
-            break :default c.wfindfile(c.DEF_CONFIG_PATHS, c.DEF_MENU_FILE) orelse {
+            break :default base.files.find(c.DEF_CONFIG_PATHS, c.DEF_MENU_FILE) orelse {
                 common.err(@src(), tr("could not find menu file \"%s\" referenced in WMRootMenu"), .{name.ptr});
                 return null;
             };
         };
-        defer c.wfree(path);
-        break :found arena.dupeSentinel(u8, span(path), 0) catch common.oom();
+        defer common.gpa.free(path);
+        break :found arena.dupeSentinel(u8, path, 0) catch common.oom();
     };
     const stat = statOf(path) orelse {
         common.err(@src(), tr("could not access menu \"%s\" referenced in WMRootMenu"), .{path.ptr});

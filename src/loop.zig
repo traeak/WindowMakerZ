@@ -9,9 +9,11 @@
 const std = @import("std");
 const common = @import("common.zig");
 const defaults = @import("defaults.zig");
+const files = @import("base").files;
 const shortcuts = @import("settingshortcuts.zig");
 const events = @import("x11/events.zig");
 const handlers = @import("base").handlers;
+const paths = @import("base").paths;
 const savedstates = @import("savedstates.zig");
 const c = common.c;
 const tr = common.tr;
@@ -187,14 +189,14 @@ extern "c" fn posix_spawn(
     envp: [*:null]const ?[*:0]const u8,
 ) c_int;
 
-fn runScript(name: [*:0]const u8, failed: [*:0]const u8) void {
-    const path = c.wfindfile(c.DEF_CONFIG_PATHS, name) orelse return;
-    defer c.wfree(path);
+fn runScript(name: [:0]const u8, failed: [*:0]const u8) void {
+    const path = files.find(c.DEF_CONFIG_PATHS, name) orelse return;
+    defer common.gpa.free(path);
     switch (run(path)) {
         0 => {},
         // What the shell says if it could not start it
-        -1, 126, 127 => common.err(@src(), failed, .{path}),
-        else => |code| common.warning(@src(), tr("%s: ended with exit code %i"), .{ path, code }),
+        -1, 126, 127 => common.err(@src(), failed, .{path.ptr}),
+        else => |code| common.warning(@src(), tr("%s: ended with exit code %i"), .{ path.ptr, code }),
     }
 }
 
@@ -220,12 +222,12 @@ fn watchConfiguration() void {
             " a restart to take effect. Check your kernel!"), .{});
         return;
     }
-    const path = c.wuserconfigpath();
+    const path = paths.userConfig();
     // Only when a file is complete, or somebody has moved it there
     if (std.c.inotify_add_watch(fd, path, linux.IN.CLOSE_WRITE | linux.IN.MOVED_TO | linux.IN.DELETE_SELF) < 0) {
         common.warning(@src(), tr("could not add an inotify watch on path %s." ++
             " Changes to the defaults database will require" ++
-            " a restart to take effect."), .{path});
+            " a restart to take effect."), .{path.ptr});
         _ = std.c.close(fd);
         return;
     }

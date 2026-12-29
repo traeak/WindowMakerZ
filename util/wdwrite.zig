@@ -1,6 +1,7 @@
 //! Changes a value of the settings.
 
 const std = @import("std");
+const paths = @import("base").paths;
 const plist = @import("plist.zig");
 const proplist = @import("base").proplist;
 const c = @import("common.zig").c;
@@ -24,7 +25,7 @@ pub export fn main(count: c_int, arguments: [*][*:0]u8) c_int {
         return 1;
     };
 
-    const path = c.wdefaultspathfordomain(domain);
+    const path = paths.ofDomain(std.mem.span(domain)).ptr;
     const settings = plist.read(path) orelse new: {
         // It may have a mistake that can be corrected
         if (!isEmpty(path)) {

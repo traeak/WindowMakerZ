@@ -11,6 +11,7 @@ const dockstate = @import("dockstate.zig");
 const ewmh = @import("ewmh.zig");
 const reserved = @import("reserved.zig");
 const freespace = @import("freespace.zig");
+const paths = @import("base").paths;
 const plist = @import("plist.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
@@ -290,22 +291,22 @@ fn readState(screen: *const c.WScreen) *PropList {
     if (readFile(statePath(screen))) |state| return state;
     // There may have been only one screen before
     if (c.w_global.screen_count > 1) {
-        if (readFile(c.wdefaultspathfordomain("WMState"))) |state| return state;
+        if (readFile(paths.ofDomain("WMState"))) |state| return state;
     }
     return plist.newDictionary();
 }
 
-fn readFile(path: [*c]u8) ?*PropList {
-    defer c.wfree(path);
-    return proplist.readFile(std.mem.span(path));
+fn readFile(path: [:0]u8) ?*PropList {
+    defer common.gpa.free(path);
+    return proplist.readFile(path);
 }
 
 /// Free it.
-fn statePath(screen: *const c.WScreen) [*c]u8 {
-    if (c.w_global.screen_count == 1) return c.wdefaultspathfordomain("WMState");
+fn statePath(screen: *const c.WScreen) [:0]u8 {
+    if (c.w_global.screen_count == 1) return paths.ofDomain("WMState");
     var buffer: [24]u8 = undefined;
     const domain = std.fmt.bufPrintSentinel(&buffer, "WMState.{d}", .{screen.screen}, 0) catch unreachable;
-    return c.wdefaultspathfordomain(domain);
+    return paths.ofDomain(domain);
 }
 
 export fn wScreenSaveState(screen: *c.WScreen) void {
@@ -340,8 +341,8 @@ export fn wScreenSaveState(screen: *c.WScreen) void {
     c.wMenuSaveState(screen);
 
     const path = statePath(screen);
-    defer c.wfree(path);
-    if (!proplist.saveFile(new, path)) common.err(@src(), tr("could not save session state in %s"), .{path});
+    defer common.gpa.free(path);
+    if (!proplist.saveFile(new, path)) common.err(@src(), tr("could not save session state in %s"), .{path.ptr});
     old.release();
 }
 

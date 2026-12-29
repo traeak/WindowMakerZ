@@ -1,5 +1,6 @@
 //! Makes a set of icons from those that the windows have now.
 
+const paths = @import("base").paths;
 const plist = @import("plist.zig");
 const proplist = @import("base").proplist;
 const c = @import("common.zig").c;
@@ -21,7 +22,7 @@ pub export fn main(count: c_int, all: [*][*:0]u8) c_int {
     while (command.next(arguments)) |_| {}
     const rest = Command.rest(arguments);
 
-    const path = c.wdefaultspathfordomain("WMWindowAttributes");
+    const path = paths.ofDomain("WMWindowAttributes").ptr;
     const windows = plist.read(path) orelse {
         _ = c.printf("%s: could not load WindowMaker configuration file \"%s\".\n", program, path);
         return 1;

@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const paths = @import("base").paths;
 const plist = @import("../plist.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -10,14 +11,14 @@ const PropList = plist.PropList;
 
 /// Of the user, or of all users. Release it.
 fn valueOf(domain: [*:0]const u8, name: [:0]const u8) ?*PropList {
-    const own = c.wdefaultspathfordomain(domain);
-    defer c.wfree(own);
+    const own = paths.ofDomain(std.mem.span(domain));
+    defer gpa.free(own);
     const settings = plist.read(own);
-    if (settings == null) common.warning(@src(), "could not open domain file %s", .{own});
+    if (settings == null) common.warning(@src(), "could not open domain file %s", .{own.ptr});
     if (takeFrom(settings, name)) |value| return value;
 
-    const shared = c.wglobaldefaultspathfordomain(domain);
-    defer c.wfree(shared);
+    const shared = paths.ofGlobalDomain(std.mem.span(domain));
+    defer gpa.free(shared);
     return takeFrom(plist.read(shared), name);
 }
 

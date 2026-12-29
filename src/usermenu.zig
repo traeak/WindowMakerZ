@@ -18,6 +18,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const files = @import("base").files;
 const plist = @import("plist.zig");
 const proplist = @import("base").proplist;
 const shortcuts = @import("shortcuts.zig");
@@ -130,9 +131,9 @@ export fn wUserMenuGet(screen: *c.WScreen, maybe: ?*c.WWindow) ?*c.WMenu {
     if (window.wm_instance == null or window.wm_class == null) return null;
     const name = std.fmt.allocPrintSentinel(gpa, "{s}.{s}.menu", .{ window.wm_instance, window.wm_class }, 0) catch common.oom();
     defer gpa.free(name);
-    const path = c.wfindfile(c.DEF_USER_MENU_PATHS, name) orelse return null;
-    defer c.wfree(path);
-    const description = proplist.readFile(std.mem.span(path)) orelse return null;
+    const path = files.find(c.DEF_USER_MENU_PATHS, name) orelse return null;
+    defer gpa.free(path);
+    const description = proplist.readFile(path) orelse return null;
     defer description.release();
     return createMenu(screen, description);
 }

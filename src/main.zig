@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const monitor = @import("monitor.zig");
+const paths = @import("base").paths;
 const startup = @import("startup.zig");
 const c = common.c;
 const cast = common.cast;
@@ -193,8 +194,8 @@ fn readOptions(argv: []const [*:0]const u8) void {
                 c.exit(0);
             },
             .global_defaults_path => printPath(c.PKGCONFDIR),
-            .user_config_path => printPath(c.wuserconfigpath()),
-            .user_state_path => printPath(c.wuserstatepath()),
+            .user_config_path => printPath(paths.userConfig()),
+            .user_state_path => printPath(paths.userState()),
             .locale => c.w_global.locale = options.value(),
             .display => display_name = options.value(),
             .visual_id => {
@@ -304,16 +305,16 @@ fn manageWindows(argv: []const [*:0]const u8) noreturn {
 
 /// For people who have never used Window Maker.
 fn createConfiguration() void {
-    const path = c.wdefaultspathfordomain("WindowMaker");
-    defer c.wfree(path);
+    const path = paths.ofDomain("WindowMaker");
+    defer common.gpa.free(path);
     if (std.c.access(path, std.c.R_OK) == 0) return;
 
-    common.warning(@src(), tr("could not find user Window Maker directory (%s)."), .{path});
+    common.warning(@src(), tr("could not find user Window Maker directory (%s)."), .{path.ptr});
     if (c.system("wmaker.inst --batch") != 0)
         common.warning(@src(), tr("There was an error while creating Window Maker directory, please " ++
             "make sure you have installed Window Maker correctly and run wmaker.inst"), .{})
     else
-        common.warning(@src(), tr("%s directory created with default configuration."), .{path});
+        common.warning(@src(), tr("%s directory created with default configuration."), .{path.ptr});
 }
 
 fn chooseLocale() void {

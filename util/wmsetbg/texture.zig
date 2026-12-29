@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const files = @import("base").files;
 const fit_file = @import("fit.zig");
 const plist = @import("../plist.zig");
 const Rect = @import("view.zig").Rect;
@@ -135,13 +136,14 @@ const Parser = struct {
     }
 
     fn image(parser: Parser, file: [*:0]const u8) Told!*c.RImage {
-        const path: [*:0]u8 = if (c.access(file, c.F_OK) == 0) c.wstrdup(file) else c.wfindfile(parser.dirs, file) orelse {
+        const name = std.mem.span(file);
+        const path = if (c.access(file, c.F_OK) == 0) gpa.dupeSentinel(u8, name, 0) catch common.oom() else files.find(std.mem.span(parser.dirs), name) orelse {
             common.warning(@src(), "%s:could not find image file used in texture", .{file});
             return error.Told;
         };
-        defer c.wfree(path);
+        defer gpa.free(path);
         return c.RLoadImage(parser.view.context, path, 0) orelse {
-            common.warning(@src(), "%s:could not load image file used in texture:%s", .{ path, reason() });
+            common.warning(@src(), "%s:could not load image file used in texture:%s", .{ path.ptr, reason() });
             return error.Told;
         };
     }

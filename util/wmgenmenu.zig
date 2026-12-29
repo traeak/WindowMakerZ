@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const files = @import("base").files;
 const plist = @import("plist.zig");
 const table = @import("wmgenmenu/programs.zig");
 const N_ = common.N_;
@@ -88,8 +89,8 @@ fn addFormatted(menu: *PropList, name: [*:0]const u8, action: [*:0]const u8, com
 }
 
 fn isInstalled(program: [*:0]const u8) bool {
-    const path: [*:0]u8 = c.wfindfile(c.getenv("PATH"), program) orelse return false;
-    c.wfree(path);
+    const dirs = if (std.c.getenv("PATH")) |list| std.mem.span(list) else "";
+    gpa.free(files.find(dirs, std.mem.span(program)) orelse return false);
     return true;
 }
 

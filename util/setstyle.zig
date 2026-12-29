@@ -2,7 +2,9 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const files = @import("base").files;
 const fonts = @import("fonts.zig");
+const paths = @import("base").paths;
 const plist = @import("plist.zig");
 const style_file = @import("style.zig");
 const c = common.c;
@@ -55,7 +57,7 @@ pub export fn main(count: c_int, all: [*][*:0]u8) c_int {
     if (rest.len != 1) command.refuse(arguments);
 
     plist.ignoreCase();
-    const path = c.wdefaultspathfordomain("WindowMaker");
+    const path = paths.ofDomain("WindowMaker").ptr;
     const settings = plist.read(path) orelse {
         c.perror(path);
         _ = c.printf("%s: could not load WindowMaker configuration file.\n", program);
@@ -121,7 +123,7 @@ fn readTheme(program: [*:0]const u8, file: [*:0]const u8) ?*PropList {
     };
     if (style.value != .dictionary) return refuse(program, file);
 
-    const short = shortened(std.mem.span(dir), std.mem.span(@as([*:0]const u8, c.wgethomedir())));
+    const short = shortened(std.mem.span(dir), files.homeDirectory());
     defer gpa.free(short);
     completePaths(style, short);
     return style;

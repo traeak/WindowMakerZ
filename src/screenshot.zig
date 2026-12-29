@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const paths = @import("base").paths;
 const timers = @import("timers.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -30,10 +31,10 @@ export fn ScreenCapture(screen: *c.WScreen, mode: c_int) void {
 
 /// For a new file. Null after a message if that is not possible.
 fn choosePath() ?[:0]u8 {
-    const directory = std.fmt.allocPrintSentinel(gpa, "{s}/Screenshots", .{c.wuserstatepath()}, 0) catch common.oom();
+    const directory = std.fmt.allocPrintSentinel(gpa, "{s}/Screenshots", .{paths.userState()}, 0) catch common.oom();
     defer gpa.free(directory);
     // Creates only the directory above, which may be missing in the first session
-    _ = c.wmkdirhier(directory);
+    _ = paths.createDirectoryOf(directory);
     if (std.c.mkdir(directory, 0o700) == -1) {
         const failure = std.c._errno().*;
         if (failure != @backingInt(std.c.E.EXIST)) {

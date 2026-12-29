@@ -6,6 +6,7 @@ const common = @import("common.zig");
 const c = common.c;
 const gpa = common.gpa;
 const paint = @import("paint.zig");
+const paths = @import("base").paths;
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
 const Dir = std.Io.Dir;
@@ -24,7 +25,7 @@ pub const History = struct {
     pub fn load(name: []const u8) error{OutOfMemory}!History {
         var history: History = .{ .path = "", .arena = .init(gpa) };
         errdefer history.deinit();
-        const path = .{ paint.textOf(c.wuserstatepath()), if (name.len > 0) "." else "", name };
+        const path = .{ paths.userState(), if (name.len > 0) "." else "", name };
         history.path = try std.fmt.allocPrintSentinel(history.arena.allocator(), "{s}/History{s}{s}.json", path, 0);
         const list = proplist.readFile(history.path) orelse return history;
         defer list.release();

@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const files = @import("base").files;
 const helper = @import("wmsetbg/helper.zig");
 const plist = @import("plist.zig");
 const settings = @import("wmsetbg/settings.zig");
@@ -218,8 +219,8 @@ fn textureFor(request: Request, dirs: [*:0]const u8) [*:0]const u8 {
 
 /// The window manager runs in another folder.
 fn pathOf(file: [*:0]const u8, dirs: [*:0]const u8) [:0]u8 {
-    if (@as(?[*:0]u8, c.wfindfile(dirs, file))) |found| {
-        c.wfree(found);
+    if (files.find(std.mem.span(dirs), std.mem.span(file))) |found| {
+        gpa.free(found);
         return gpa.dupeSentinel(u8, std.mem.span(file), 0) catch common.oom();
     }
     const here = c.getcwd(null, 0);

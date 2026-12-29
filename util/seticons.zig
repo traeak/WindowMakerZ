@@ -1,5 +1,6 @@
 //! Takes over the icons of a set of icons.
 
+const paths = @import("base").paths;
 const plist = @import("plist.zig");
 const proplist = @import("base").proplist;
 const c = @import("common.zig").c;
@@ -18,7 +19,7 @@ const command: Command = .{
 pub export fn main(count: c_int, arguments: [*][*:0]u8) c_int {
     const program = arguments[0];
     const file = command.only(arguments[0..@intCast(count)], 1)[0];
-    const path = c.wdefaultspathfordomain("WMWindowAttributes");
+    const path = paths.ofDomain("WMWindowAttributes").ptr;
     const windows = plist.read(path) orelse {
         _ = c.printf("%s: could not load WindowMaker configuration file \"%s\".\n", program, path);
         return 1;

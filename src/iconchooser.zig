@@ -7,6 +7,7 @@ const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
 const dialogwindow = @import("dialogwindow.zig");
+const files = @import("base").files;
 const DialogWindow = dialogwindow.DialogWindow;
 const Scale = dialogwindow.Scale;
 const fonts = @import("fonts.zig");
@@ -151,8 +152,8 @@ pub const IconChooser = struct {
         var paths = std.mem.tokenizeScalar(u8, paint.textOf(c.wPreferences.icon_path), ':');
         while (paths.next()) |path| {
             const real = try expand(path);
-            defer c.wfree(real);
-            const directory = std.Io.Dir.cwd().openDir(io, std.mem.span(real), .{}) catch continue;
+            defer gpa.free(real);
+            const directory = std.Io.Dir.cwd().openDir(io, real, .{}) catch continue;
             directory.close(io);
             try chooser.directories.kind.list.append(path);
         }
@@ -160,10 +161,10 @@ pub const IconChooser = struct {
     }
 
     /// Of the shortcuts for the home directory and so on.
-    fn expand(path: []const u8) error{OutOfMemory}![*:0]u8 {
+    fn expand(path: []const u8) error{OutOfMemory}![:0]u8 {
         const own = try gpa.dupeSentinel(u8, path, 0);
         defer gpa.free(own);
-        return c.wexpandpath(own) orelse error.OutOfMemory;
+        return files.expand(own) orelse error.OutOfMemory;
     }
 
     fn chooseRow(chooser: *IconChooser, list: *ui.Widget) void {
@@ -206,8 +207,8 @@ pub const IconChooser = struct {
     fn listFiles(chooser: *IconChooser, list: *ui.List, path: []const u8) !void {
         _ = chooser;
         const real = try expand(path);
-        defer c.wfree(real);
-        const directory = try std.Io.Dir.cwd().openDir(io, std.mem.span(real), .{ .iterate = true });
+        defer gpa.free(real);
+        const directory = try std.Io.Dir.cwd().openDir(io, real, .{ .iterate = true });
         defer directory.close(io);
         var entries = directory.iterate();
         while (try entries.next(io)) |entry| {
@@ -219,7 +220,7 @@ pub const IconChooser = struct {
     /// With the directory. The caller frees it.
     fn pathOf(chooser: *IconChooser, name: []const u8) error{OutOfMemory}!?[:0]const u8 {
         const directory = try expand(chooser.directories.selectedRow() orelse return null);
-        defer c.wfree(directory);
+        defer gpa.free(directory);
         return try std.fmt.allocPrintSentinel(gpa, "{s}/{s}", .{ directory, name }, 0);
     }
 

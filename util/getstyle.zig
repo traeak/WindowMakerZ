@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const files = @import("base").files;
 const fonts = @import("fonts.zig");
+const paths = @import("base").paths;
 const plist = @import("plist.zig");
 const style_file = @import("style.zig");
 const c = common.c;
@@ -107,12 +108,12 @@ pub export fn main(count: c_int, all: [*][*:0]u8) c_int {
 
 /// Those of the user, over those of all users.
 fn readSettings(program: [*:0]const u8) ?*PropList {
-    const path = c.wdefaultspathfordomain("WindowMaker");
+    const path = paths.ofDomain("WindowMaker").ptr;
     const own = plist.read(path) orelse {
         _ = c.printf("%s: could not load WindowMaker configuration file \"%s\".\n", program, path);
         return null;
     };
-    const shared = plist.read(c.wglobaldefaultspathfordomain("WindowMaker")) orelse return own;
+    const shared = plist.read(paths.ofGlobalDomain("WindowMaker")) orelse return own;
     shared.merge(own, true);
     own.release();
     return shared;
@@ -132,8 +133,8 @@ const Pack = struct {
     picture_dirs: ?*PropList,
 
     fn create(name: [*:0]const u8, picture_dirs: ?*PropList) Pack {
-        const dir = std.fmt.allocPrintSentinel(gpa, "{s}/Themes/{s}.themed/", .{ @as([*:0]const u8, c.wuserconfigpath()), name }, 0) catch common.oom();
-        const exists = c.wmkdirhier(dir) != 0;
+        const dir = std.fmt.allocPrintSentinel(gpa, "{s}/Themes/{s}.themed/", .{ paths.userConfig(), name }, 0) catch common.oom();
+        const exists = paths.createDirectoryOf(dir);
         if (!exists) common.warning(@src(), "Could not make theme dir %s\n", .{dir.ptr});
         return .{ .dir = dir, .exists = exists, .picture_dirs = picture_dirs };
     }
@@ -151,13 +152,13 @@ const Pack = struct {
             const found = files.findInArray(pack.picture_dirs, path) orelse
                 return common.warning(@src(), "Could not find file %s", .{path.ptr});
             defer gpa.free(found);
-            _ = c.wcopy_file(pack.dir, found, path);
+            _ = files.copy(pack.dir, found, path);
             return;
         };
         const name: *PropList = .createString(path[slash + 1 ..]);
-        if (@as(?[*:0]u8, c.wexpandpath(path))) |source| {
-            defer c.wfree(source);
-            _ = c.wcopy_file(pack.dir, source, name.text().?);
+        if (files.expand(path)) |source| {
+            defer gpa.free(source);
+            _ = files.copy(pack.dir, source, name.text().?);
         }
         plist.replace(texture, index, name);
     }

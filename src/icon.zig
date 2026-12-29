@@ -5,6 +5,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const notifications = @import("notifications.zig");
+const paths = @import("base").paths;
 const timers = @import("timers.zig");
 const windowhints = @import("windowhints.zig");
 const windowicon = @import("windowicon.zig");
@@ -152,8 +153,8 @@ export fn get_name_for_instance_class(instance: ?[*:0]const u8, class: ?[*:0]con
 /// The directory for the icons that programs supply, with a slash at the end. It
 /// is created if there is none. Null if that is not possible.
 fn cachePath() ?[:0]u8 {
-    const path = std.fmt.allocPrintSentinel(gpa, "{s}/CachedPixmaps/", .{c.wuserstatepath()}, 0) catch common.oom();
-    if (exists(path) or c.wmkdirhier(path) == 1) return path;
+    const path = std.fmt.allocPrintSentinel(gpa, "{s}/CachedPixmaps/", .{paths.userState()}, 0) catch common.oom();
+    if (exists(path) or paths.createDirectoryOf(path)) return path;
     gpa.free(path);
     return null;
 }

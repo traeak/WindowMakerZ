@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const files = @import("base").files;
 const c = common.c;
 const gpa = common.gpa;
 
@@ -38,8 +39,7 @@ pub fn isInPath(command: []const u8) bool {
     const path = std.c.getenv("PATH") orelse return false;
     const program = gpa.dupeSentinel(u8, command[0..end], 0) catch common.oom();
     defer gpa.free(program);
-    const found: [*:0]u8 = c.wfindfile(path, program) orelse return false;
-    c.wfree(found);
+    gpa.free(files.find(std.mem.span(path), program) orelse return false);
     return true;
 }
 
