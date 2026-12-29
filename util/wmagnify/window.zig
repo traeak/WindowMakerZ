@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("../common.zig");
 const area = @import("area.zig");
+const handlers = @import("base").handlers;
 const toplevel = @import("toplevel.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -68,7 +69,7 @@ pub const Window = struct {
     height: c_int,
     /// What the window shows, without the border
     pixmap: c.Pixmap,
-    timer: c.WMHandlerID = null,
+    timer: handlers.Id = .none,
     factor: c_int,
     size: area.Size,
     /// The colors that the window shows, row by row
@@ -99,7 +100,7 @@ pub const Window = struct {
         self.prepare(factor);
         program.windows.append(gpa, self) catch common.oom();
         _ = c.XMapRaised(program.display, self.id);
-        self.timer = c.WMAddTimerHandler(program.delay, onTimer, self);
+        self.timer = handlers.addTimer(program.delay, onTimer, self);
     }
 
     /// For the size of the window.
@@ -216,10 +217,9 @@ pub const Window = struct {
         const windows = &program.windows;
         _ = windows.swapRemove(std.mem.findScalar(*Window, windows.items, self).?);
         if (windows.items.len == 0) {
-            c.WMReleaseApplication();
             c.exit(0);
         }
-        c.WMDeleteTimerHandler(self.timer);
+        handlers.deleteTimer(self.timer);
         _ = c.XDestroyWindow(program.display, self.id);
         _ = c.XFreePixmap(program.display, self.pixmap);
         gpa.free(self.pixels);
@@ -229,7 +229,7 @@ pub const Window = struct {
     fn onTimer(data: ?*anyopaque) callconv(.c) void {
         const self: *Window = @ptrCast(@alignCast(data));
         self.update(self.frozen_at orelse pointer(self.program.display));
-        self.timer = c.WMAddTimerHandler(self.program.delay, onTimer, self);
+        self.timer = handlers.addTimer(self.program.delay, onTimer, self);
     }
 
     fn pointer(display: *c.Display) Point {

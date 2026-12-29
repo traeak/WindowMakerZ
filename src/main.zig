@@ -2,10 +2,11 @@
 //! Also starts other programs, and other window managers.
 
 const std = @import("std");
-const Arguments = @import("base").words.Arguments;
+const base = @import("base");
+const Arguments = base.words.Arguments;
 const common = @import("common.zig");
 const monitor = @import("monitor.zig");
-const paths = @import("base").paths;
+const paths = base.paths;
 const startup = @import("startup.zig");
 const c = common.c;
 const cast = common.cast;
@@ -37,9 +38,8 @@ pub export fn main(count: c_int, arguments: [*c][*c]u8) c_int {
     c.w_global.shortcut.modifiers_mask = 0xff;
 
     // The process that watches over the window manager also needs what follows
-    var argc = count;
-    c.WMInitializeApplication("WindowMaker", &argc, arguments);
-    const argv: []const [*:0]const u8 = @ptrCast(arguments[0..cast(usize, argc)]);
+    base.start(arguments[0]);
+    const argv: []const [*:0]const u8 = @ptrCast(arguments[0..cast(usize, count)]);
     monitor.listOtherManagers();
     // The options can have mistakes, which we want to explain
     if (@hasDecl(c, "I18N")) openTranslations();

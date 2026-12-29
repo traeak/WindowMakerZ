@@ -1,19 +1,17 @@
-//! Waits for events, and calls the timers of WUtil in the meantime.
+//! Waits for events, and calls the timers in the meantime.
 
 const common = @import("../common.zig");
+const handlers = @import("base").handlers;
 const c = common.c;
 
-extern fn W_CheckTimerHandlers() void;
-extern fn W_WaitForInput(wait: c_int, fd: c_int) c_int;
-
 pub fn nextEvent(display: *c.Display) c.XEvent {
-    W_CheckTimerHandlers();
+    handlers.checkTimers();
     while (c.XPending(display) == 0) {
         // Sends what the timers have drawn, and also takes the events that came until then
         _ = c.XSync(display, c.False);
         if (c.XPending(display) != 0) break;
-        _ = W_WaitForInput(c.True, c.XConnectionNumber(display));
-        W_CheckTimerHandlers();
+        _ = handlers.waitForInput(true, c.XConnectionNumber(display));
+        handlers.checkTimers();
     }
     var event: c.XEvent = undefined;
     _ = c.XNextEvent(display, &event);

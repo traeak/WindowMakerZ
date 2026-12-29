@@ -1,6 +1,7 @@
 //! Magnifies the part of the screen that is around the pointer.
 
 const std = @import("std");
+const base = @import("base");
 const common = @import("common.zig");
 const Arguments = @import("options.zig").Arguments;
 const loop = @import("wmagnify/loop.zig");
@@ -34,10 +35,9 @@ const names = std.StaticStringMap(Option).initComptime(.{
 });
 
 pub export fn main(count: c_int, values: [*][*:0]u8) c_int {
-    var left = count;
-    c.WMInitializeApplication("Magnify", &left, @ptrCast(values));
+    base.start(values[0]);
 
-    var arguments: Arguments = .of(left, @ptrCast(values));
+    var arguments: Arguments = .of(count, @ptrCast(values));
     var display_name: [:0]const u8 = "";
     var viewed_name: ?[:0]const u8 = null;
     var factor: c_int = 2;

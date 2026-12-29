@@ -1,8 +1,9 @@
 //! Sets the background of the screen, and also those of single workspaces for the window manager.
 
 const std = @import("std");
+const base = @import("base");
 const common = @import("common.zig");
-const files = @import("base").files;
+const files = base.files;
 const helper = @import("wmsetbg/helper.zig");
 const plist = @import("plist.zig");
 const settings = @import("wmsetbg/settings.zig");
@@ -177,11 +178,9 @@ pub export fn main(count: c_int, arguments: [*]const [*:0]const u8) c_int {
     for ([_]SIG{ .INT, .TERM, .QUIT, .SEGV, .BUS, .FPE, .ABRT, .HUP, .PIPE, .CHLD }) |signal| {
         std.posix.sigaction(signal, &.{ .handler = .{ .handler = SIG.DFL }, .mask = std.posix.sigemptyset(), .flags = 0 }, null);
     }
-    var left = count;
-    c.WMInitializeApplication("wmsetbg", &left, @ptrCast(@constCast(arguments)));
-    defer c.WMReleaseApplication();
+    base.start(arguments[0]);
 
-    const request = Request.parse(arguments[0..@intCast(left)]) catch |e| return @intFromBool(e == error.Told);
+    const request = Request.parse(arguments[0..@intCast(count)]) catch |e| return @intFromBool(e == error.Told);
     handle(request) catch return 1;
     return 0;
 }

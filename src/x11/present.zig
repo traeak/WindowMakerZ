@@ -130,7 +130,7 @@ pub fn createWindow(context: *c.RContext, name: [*:0]const u8, place: render.Rec
         &attributes,
     );
     // Compositors have rules for it
-    var class: c.XClassHint = .{ .res_name = @constCast(name), .res_class = c.WMGetApplicationName() };
+    var class: c.XClassHint = .{ .res_name = @constCast(name), .res_class = @constCast("WindowMaker") };
     _ = c.XSetClassHint(c.dpy, window, &class);
     return window;
 }
