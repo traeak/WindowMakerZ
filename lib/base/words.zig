@@ -62,15 +62,39 @@ pub const Arguments = struct {
     }
 };
 
-/// Quotes the words that contain blanks. The caller frees it.
+/// Words splits it into the same words again. The caller frees it.
 pub fn join(words: []const []const u8) [:0]u8 {
     var line: std.ArrayList(u8) = .empty;
     for (words, 0..) |word, i| {
-        if (word.len == 0) continue;
-        const quote = if (std.mem.findAny(u8, word, " \t") != null) "\"" else "";
-        line.print(gpa, "{s}{s}{s}{s}", .{ if (i > 0) " " else "", quote, word, quote }) catch oom();
+        if (i > 0) line.append(gpa, ' ') catch oom();
+        append(&line, word) catch oom();
     }
     return line.toOwnedSliceSentinel(gpa, 0) catch oom();
+}
+
+/// A quote stands in quotes of the other kind and not after a backslash, because the dock
+/// takes backslashes away before it splits a command.
+fn append(line: *std.ArrayList(u8), word: []const u8) error{OutOfMemory}!void {
+    const has_double = std.mem.findScalar(u8, word, '"') != null;
+    const has_single = std.mem.findScalar(u8, word, '\'') != null;
+    const usual: u8 = if (has_double and !has_single) '\'' else '"';
+    var open: ?u8 = null;
+    if (word.len == 0 or has_double or has_single or std.mem.findAny(u8, word, " \t") != null) {
+        open = usual;
+        try line.append(gpa, usual);
+    }
+    for (word) |character| {
+        const needed: ?u8 = switch (character) {
+            '"' => '\'',
+            '\'' => '"',
+            else => open,
+        };
+        if (needed != open) try line.appendSlice(gpa, &.{ open.?, needed.? });
+        open = needed;
+        if (character == '\\') try line.append(gpa, '\\');
+        try line.append(gpa, character);
+    }
+    if (open) |quote| try line.append(gpa, quote);
 }
 
 const testing = std.testing;
@@ -93,8 +117,35 @@ test "commands" {
     try expectWords("a '' b \"\"", &.{ "a", "", "b", "" });
 }
 
+fn expectJoined(line: []const u8, words: []const []const u8) !void {
+    const joined = join(words);
+    defer gpa.free(joined);
+    try testing.expectEqualStrings(line, joined);
+    try expectWords(joined, words);
+}
+
 test join {
-    const line = join(&.{ "xterm", "", "a b", "c" });
-    defer gpa.free(line);
-    try testing.expectEqualStrings("xterm \"a b\" c", line);
+    try expectJoined("", &.{});
+    try expectJoined("xterm \"a b\" c", &.{ "xterm", "a b", "c" });
+    try expectJoined("a \"\" \"\" b \"\"", &.{ "a", "", "", "b", "" });
+    try expectJoined("'C \"d' \"it's\" x\\\\y \"\\\\ \"", &.{ "C \"d", "it's", "x\\y", "\\ " });
+    try expectJoined("\"it's \"'\"so\"' \"\t\"", &.{ "it's \"so\"", "\t" });
+}
+
+test "join and split random words" {
+    var generator: std.Random.DefaultPrng = .init(1);
+    const random = generator.random();
+    const characters = "ab \t\"'\\%\n$\xc3";
+    for (0..2000) |_| {
+        var letters: [6][5]u8 = undefined;
+        var words: [6][]const u8 = undefined;
+        for (&words, &letters) |*word, *space| {
+            for (space) |*letter| letter.* = characters[random.uintLessThan(usize, characters.len)];
+            word.* = space[0..random.uintAtMost(usize, space.len)];
+        }
+        const some = words[0..random.uintAtMost(usize, words.len)];
+        const joined = join(some);
+        defer gpa.free(joined);
+        try expectWords(joined, some);
+    }
 }

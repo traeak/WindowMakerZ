@@ -172,13 +172,21 @@ pub const Data = union(enum) {
                 try paths.append(arena, try arena.dupe(u8, word));
             }
         }
-        const joined = base.words.join(paths.items);
-        defer gpa.free(joined);
         return .{ .directory = .{
-            .paths = try own(joined),
+            .paths = try own(try joinPaths(arena, paths.items)),
             .command = try own(std.mem.trimStart(u8, command, spaces)),
             .strip_extensions = strip_extensions,
         } };
+    }
+
+    /// The menu of the window manager knows only quotes around a whole path.
+    fn joinPaths(arena: std.mem.Allocator, paths: []const []const u8) Error![]const u8 {
+        var line: std.ArrayList(u8) = .empty;
+        for (paths) |path| {
+            const quote = if (std.mem.findAny(u8, path, " \t") != null) "\"" else "";
+            try line.print(arena, "{s}{s}{s}{s}", .{ if (line.items.len > 0) " " else "", quote, path, quote });
+        }
+        return line.items;
     }
 
     /// The item for the file. Null if something is missing.

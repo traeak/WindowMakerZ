@@ -57,7 +57,7 @@ export fn WMStrEqual(a: ?[*:0]const u8, b: ?[*:0]const u8) c_int {
     return @intFromBool(std.mem.orderZ(u8, one, b orelse return 0) == .eq);
 }
 
-/// NULL if the window does not say it. For wfree().
+/// NULL if the window does not say it, or not which program. For wfree().
 export fn GetCommandForWindow(window: c.Window) ?[*:0]u8 {
     var words: [*c][*c]u8 = null;
     var count: c_int = 0;
@@ -67,8 +67,5 @@ export fn GetCommandForWindow(window: c.Window) ?[*:0]u8 {
     const list = gpa.alloc([]const u8, @intCast(count)) catch common.oom();
     defer gpa.free(list);
     for (list, words) |*word, text| word.* = sliceOf(text) orelse "";
-    const command = base.words.join(list);
-    if (command.len > 0) return command.ptr;
-    gpa.free(command);
-    return null;
+    return if (list[0].len > 0) base.words.join(list).ptr else null;
 }
