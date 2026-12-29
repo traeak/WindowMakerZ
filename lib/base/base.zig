@@ -1,6 +1,6 @@
 //! What programs need besides widgets: messages, the files of the user, property lists and timers.
 //!
-//! WUtil has most of it with an interface for C, but not the property lists. Programs import both as modules, so that each has only one of it.
+//! WUtil has most of it with an interface for C, but not the property lists and paths. Programs import both as modules, so that each has only one of it.
 
 const common = @import("common.zig");
 

@@ -49,8 +49,9 @@ screens have to be TrueColor.
 both know nothing about X. `src/x11/present.zig` puts the images on a window.
 
 `WINGs` has what is left of the old widget library: WUtil, with timers,
-paths, texts and messages for programs that use the C headers. Most of the code behind it
-is in `lib/base`, which also has the property lists. `wmaker` and the tools in `util` have both built in, WPrefs
+texts and messages for programs that use the C headers. Most of the code behind it
+is in `lib/base`, which also has the property lists
+and the paths of files. `wmaker` and the tools in `util` have both built in, WPrefs
 uses only `lib/base`.
 
 ## Tests

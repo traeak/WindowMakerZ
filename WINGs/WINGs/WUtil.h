@@ -184,35 +184,6 @@ enum {
 void __wmessage(const char *func, const char *file, int line, int type, const char *msg, ...)
 	__attribute__((__format__(printf,5,6)));
 
-/* ---[ WINGs/files.zig ]------------------------------------------------- */
-
-/* For the 2 functions below, you have to free the returned string when you no longer need it */
-
-char* wfindfile(const char *paths, const char *file);
-
-char* wexpandpath(const char *path);
-
-int wcopy_file(const char *toPath, const char *srcFile, const char *destFile);
-
-/* don't free the returned string */
-const char* wgethomedir(void);
-
-/* ---[ WINGs/paths.zig ]------------------------------------------------- */
-
-/* The directories with the files of the user. The first use of them copies the
- * files from ~/GNUstep, where they were in older versions.
- * don't free the returned string */
-const char* wuserconfigpath(void);
-const char* wuserstatepath(void);
-
-/* Free the returned string when you no longer need it */
-char* wdefaultspathfordomain(const char *domain);
-char* wglobaldefaultspathfordomain(const char *domain);
-
-/* Only for paths in the directories of the user */
-int wmkdirhier(const char *path);
-int wrmdirhier(const char *path);
-
 /* ---[ WINGs/strings.zig ]---------------------------------------------- */
 
 char *wstrdup(const char *str);
