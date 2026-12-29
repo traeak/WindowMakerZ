@@ -9,6 +9,19 @@ const Window = c.WWindow;
 
 const has_shape = @hasDecl(c, "USE_XSHAPE");
 
+/// What a program asks for. The mask says which of them, with the numbers of X.
+pub const ConfigureRequest = struct {
+    window: c.Window,
+    value_mask: c_ulong,
+    x: c_int,
+    y: c_int,
+    width: c_int,
+    height: c_int,
+    border_width: c_int,
+    above: c.Window,
+    detail: c_int,
+};
+
 /// What we want to know about a program that left its window in our hands. Buttons
 /// that it does not use should not reach the frame either.
 export fn wClientTakeOver(window: *Window) void {
@@ -112,12 +125,9 @@ export fn wClientLower(window: *const Window) void {
     _ = c.XLowerWindow(c.dpy, window.client_win);
 }
 
-comptime {
-    if (@hasDecl(c, "USE_XRES")) @export(&processOf, .{ .name = "wClientPid" });
-}
-
-/// Of the program that the window belongs to, if it runs on this computer.
-fn processOf(client: c.Window) callconv(.c) c.pid_t {
+/// Of the program that the window belongs to, if it runs on this computer. Otherwise, or if
+/// the server does not know it, -1.
+pub fn wClientPid(client: c.Window) c.pid_t {
     const connection = c.XGetXCBConnection(c.dpy);
     // To ask a server without the extension would end the connection
     const extension: ?*const c.xcb_query_extension_reply_t = c.xcb_get_extension_data(connection, &c.xcb_res_id);
@@ -186,7 +196,7 @@ export fn wSendMenuMessage(window: c.Window, what: c_int, tag: c_int) void {
 }
 
 /// What the program asks for a window that we do not manage.
-export fn wConfigureUnmanaged(request: *const c.WConfigureRequest) void {
+pub fn wConfigureUnmanaged(request: *const ConfigureRequest) void {
     var changes: c.XWindowChanges = .{
         .x = request.x,
         .y = request.y,

@@ -8,6 +8,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const dialogs = @import("dialogs.zig");
+const input = @import("x11/input.zig");
 const keyboard_zig = @import("x11/keyboard.zig");
 const notifications = @import("notifications.zig");
 const objects = @import("x11/objects.zig");
@@ -1214,7 +1215,7 @@ fn drag(menu: *c.WMenu, start: *const c.WEvent) void {
                 wMenuMove(menu, left, top, c.True);
             } else if (distance(event.x_root - x) > c.MOVE_THRESHOLD or distance(event.y_root - y) > c.MOVE_THRESHOLD) {
                 is_moving = true;
-                _ = c.wGrabPointer(menu.frame.*.titlebar.*.window, c.False, c.DRAG_EVENTS, c.WCUR_MOVE);
+                _ = c.wGrabPointer(menu.frame.*.titlebar.*.window, c.False, input.drag_events, c.WCUR_MOVE);
             },
             c.ButtonPress => {},
             c.ButtonRelease => if (event.button == start.button) {

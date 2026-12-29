@@ -154,7 +154,10 @@ export fn ExecuteInputCommand(screen: *c.WScreen, line: [*:0]const u8) void {
     c.wWaitForServer();
 }
 
-/// Asks the user first, but not with M_QUICK.
+/// For ExecuteExitCommand().
+pub const quick = 1;
+
+/// Asks the user first, but not with `quick`.
 export fn ExecuteExitCommand(screen: *c.WScreen, mode: c_long) void {
     // The dialog lets the user choose this again
     const static = struct {
@@ -164,7 +167,7 @@ export fn ExecuteExitCommand(screen: *c.WScreen, mode: c_long) void {
     static.inside = true;
     defer static.inside = false;
 
-    if (mode != c.M_QUICK) {
+    if (mode != quick) {
         const save_session = c.wPreferences.save_session_on_exit;
         const answer = dialogs.wExitDialog(
             screen,

@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const processes = @import("processes.zig");
+const x11_client = @import("x11/client.zig");
 const c = common.c;
 const gpa = common.gpa;
 const Group = c.WFakeGroupLeader;
@@ -32,7 +33,7 @@ pub fn all(screen: *const c.WScreen) []const *Group {
 
 fn processOf(window: c.Window) c.pid_t {
     const process = c.wNETWMGetPidForWindow(window);
-    return if (process <= 0 and @hasDecl(c, "USE_XRES")) c.wClientPid(window) else process;
+    return if (process <= 0 and @hasDecl(c, "USE_XRES")) x11_client.wClientPid(window) else process;
 }
 
 /// The session and the icons need some properties that not all programs set.

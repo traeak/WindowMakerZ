@@ -4,6 +4,7 @@
 const common = @import("../common.zig");
 const c = common.c;
 const clicks = @import("../clicks.zig");
+const client = @import("../client.zig");
 const keys = @import("../keys.zig");
 const messages = @import("../messages.zig");
 const pointer = @import("../pointer.zig");
@@ -15,6 +16,7 @@ const events = @import("events.zig");
 const manager = @import("manager.zig");
 const objects = @import("objects.zig");
 const randr = @import("../randr.zig");
+const x11_client = @import("client.zig");
 
 /// The handlers may change the event, and may handle others meanwhile.
 pub fn dispatch(event: *c.WEvent) void {
@@ -26,7 +28,7 @@ pub fn dispatch(event: *c.WEvent) void {
         c.MapRequest => windows.mapRequested(x11.xmaprequest.parent, x11.xmaprequest.window),
         c.ConfigureRequest => {
             const wanted = x11.xconfigurerequest;
-            const request: c.WConfigureRequest = .{
+            const request: x11_client.ConfigureRequest = .{
                 .window = wanted.window,
                 .value_mask = wanted.value_mask,
                 .x = wanted.x,
@@ -37,7 +39,7 @@ pub fn dispatch(event: *c.WEvent) void {
                 .above = wanted.above,
                 .detail = wanted.detail,
             };
-            c.wClientConfigure(c.wWindowFor(wanted.window), &request);
+            client.wClientConfigure(c.wWindowFor(wanted.window), &request);
         },
         c.MapNotify => windows.mapped(x11.xmap.event),
         c.UnmapNotify => windows.unmapped(x11.xunmap.event, x11.xunmap.window, x11.xunmap.send_event != 0),
@@ -114,17 +116,19 @@ fn focused(event: *c.WEvent) void {
     windows.focused(event.window);
 }
 
+pub const Fate = enum { withdrawn, destroyed, taken };
+
 /// What became of a window that is not shown anymore, if there is more to come.
 /// When it is gone, everybody knows about it afterwards.
-export fn wFateOf(window: c.Window) c.w_fate {
+pub fn wFateOf(window: c.Window) Fate {
     _ = c.XSync(c.dpy, c.False);
     var event: c.WEvent = undefined;
     if (events.wTakeEvent(c.DestroyNotify, window, &event) != 0) {
         dispatch(&event);
-        return c.WFATE_DESTROYED;
+        return .destroyed;
     }
-    if (events.wTakeEvent(c.ReparentNotify, window, &event) != 0) return c.WFATE_TAKEN;
-    return c.WFATE_WITHDRAWN;
+    if (events.wTakeEvent(c.ReparentNotify, window, &event) != 0) return .taken;
+    return .withdrawn;
 }
 
 // Extensions. Their events have no fixed numbers.

@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const dispatch = @import("x11/dispatch.zig");
 const leaders = @import("leaders.zig");
 const fullscreen = @import("fullscreen.zig");
 const hide = @import("hide.zig");
@@ -125,10 +126,10 @@ pub fn unmapped(parent: c.Window, window: c.Window, sent: bool) void {
     defer c.wUngrabServer();
     c.wCoreUnmap(managed.frame.*.core);
     flags.mapped = false;
-    switch (c.wFateOf(managed.client_win)) {
+    switch (dispatch.wFateOf(managed.client_win)) {
         // It must not go back to the root window
-        c.WFATE_TAKEN => c.wUnmanageWindow(managed, c.False, c.False),
-        c.WFATE_WITHDRAWN => {
+        .taken => c.wUnmanageWindow(managed, c.False, c.False),
+        .withdrawn => {
             c.wClientSetState(managed, c.WithdrawnState, c.None);
             c.wUnmanageWindow(managed, c.True, c.False);
         },

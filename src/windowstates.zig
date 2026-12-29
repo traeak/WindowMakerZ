@@ -2,6 +2,7 @@
 //! and changes them if they ask for it. Also what one may do with a window.
 
 const common = @import("common.zig");
+const directions = @import("directions.zig");
 const ewmh = @import("ewmh.zig");
 const fullscreen = @import("fullscreen.zig");
 const stacking = @import("stacking.zig");
@@ -30,8 +31,8 @@ pub fn tell(window: *c.WWindow, moved: bool) void {
     var states: ewmh.List(15) = .{};
     if (is_everywhere) states.add(.wm_state_sticky);
     if (flags.shaded) states.add(.wm_state_shaded);
-    if (flags.maximized & c.MAX_HORIZONTAL != 0) states.add(.wm_state_maximized_horz);
-    if (flags.maximized & c.MAX_VERTICAL != 0) states.add(.wm_state_maximized_vert);
+    if (flags.maximized & directions.horizontal != 0) states.add(.wm_state_maximized_horz);
+    if (flags.maximized & directions.vertical != 0) states.add(.wm_state_maximized_vert);
     if (hasAttribute(window, "skip_window_list")) states.add(.wm_state_skip_taskbar);
     if (flags.net_skip_pager) states.add(.wm_state_skip_pager);
     if ((flags.hidden or flags.miniaturized) and !flags.net_show_desktop) {
@@ -91,9 +92,9 @@ pub fn startWith(window: *c.WWindow, state: c.Atom) void {
     } else if (state == atom(.wm_state_skip_pager)) {
         flags.net_skip_pager = true;
     } else if (state == atom(.wm_state_maximized_vert)) {
-        flags.maximized |= c.MAX_VERTICAL;
+        flags.maximized |= directions.vertical;
     } else if (state == atom(.wm_state_maximized_horz)) {
-        flags.maximized |= c.MAX_HORIZONTAL;
+        flags.maximized |= directions.horizontal;
     } else if (state == atom(.wm_state_hidden)) {
         flags.miniaturized = true;
     } else if (state == atom(.wm_state_fullscreen)) {
@@ -147,9 +148,9 @@ fn change(window: *c.WWindow, state: c.Atom, action: c_int) void {
     } else if (state == atom(.wm_state_skip_pager)) {
         flags.net_skip_pager = wants(action, flags.net_skip_pager);
     } else if (state == atom(.wm_state_maximized_vert)) {
-        maximize(window, c.MAX_VERTICAL, action);
+        maximize(window, directions.vertical, action);
     } else if (state == atom(.wm_state_maximized_horz)) {
-        maximize(window, c.MAX_HORIZONTAL, action);
+        maximize(window, directions.horizontal, action);
     } else if (state == atom(.wm_state_hidden)) {
         if (wants(action, flags.miniaturized)) c.wIconifyWindow(window) else c.wDeiconifyWindow(window);
     } else if (state == atom(.wm_state_fullscreen)) {

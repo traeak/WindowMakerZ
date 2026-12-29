@@ -2,6 +2,7 @@
 
 const common = @import("common.zig");
 const windowlist = @import("windowlist.zig");
+const heads = @import("heads.zig");
 const hide = @import("hide.zig");
 const miniaturize = @import("miniaturize.zig");
 const colormap = @import("x11/colormap.zig");
@@ -107,7 +108,7 @@ fn middleOf(window: *const c.WWindow) Point {
 }
 
 /// To the nearest window on that side, if there is one.
-pub fn toDirection(screen: *c.WScreen, direction: c_int) void {
+pub fn toDirection(screen: *c.WScreen, direction: heads.Direction) void {
     const focused: *c.WWindow = screen.focused_window orelse return;
     if (!focused.flags.mapped) return;
     const start = middleOf(focused);
@@ -126,11 +127,10 @@ pub fn toDirection(screen: *c.WScreen, direction: c_int) void {
         const x = middle.x - start.x;
         const y = middle.y - start.y;
         const distance, const aside = switch (direction) {
-            c.DIRECTION_RIGHT => .{ x, y },
-            c.DIRECTION_LEFT => .{ -x, y },
-            c.DIRECTION_DOWN => .{ y, x },
-            c.DIRECTION_UP => .{ -y, x },
-            else => continue,
+            .right => .{ x, y },
+            .left => .{ -x, y },
+            .down => .{ y, x },
+            .up => .{ -y, x },
         };
         if (distance <= 0) continue;
         const offset = cast(c_long, @abs(aside));

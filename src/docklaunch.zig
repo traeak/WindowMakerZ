@@ -8,10 +8,12 @@ const dialogs = @import("dialogs.zig");
 const timers = @import("timers.zig");
 const dock_file = @import("dock.zig");
 const drawers = @import("drawers.zig");
+const loop = @import("loop.zig");
 const main = @import("main.zig");
 const menus = @import("dockmenu.zig");
 const mouse = @import("dockmouse.zig");
 const placement = @import("placement.zig");
+const slide = @import("slide.zig");
 const stacking = @import("stacking.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -110,7 +112,7 @@ fn execute(icon: *AppIcon, command: [*:0]const u8, saved: ?*c.WSavedState) c.pid
         break :new state;
     };
     c.wWindowAddSavedState(icon.wm_instance, icon.wm_class, line, pid, state);
-    c.wAddDeathHandler(pid, ended, screen);
+    loop.wAddDeathHandler(pid, ended, screen);
     return pid;
 }
 
@@ -297,6 +299,6 @@ fn slideIn(dock: *const Dock, icon: *const AppIcon, program: Program) void {
     c.wCoreMap(coreOf(copy));
     copy.launching = true;
     c.wIconPaint(copy.icon);
-    c.slide_window(coreOf(copy).window, x, y, icon.x_pos, icon.y_pos);
+    slide.slide_window(coreOf(copy).window, x, y, icon.x_pos, icon.y_pos);
     c.wCoreUnmap(coreOf(copy));
 }

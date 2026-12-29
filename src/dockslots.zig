@@ -5,6 +5,7 @@ const common = @import("common.zig");
 const dock_file = @import("dock.zig");
 const drawers = @import("drawers.zig");
 const slots = @import("slots.zig");
+const xinerama = @import("xinerama.zig");
 const c = common.c;
 const gpa = common.gpa;
 const cast = common.cast;
@@ -26,7 +27,7 @@ pub fn rectAt(x: c_int, y: c_int) c.WMRect {
 pub fn isOnScreen(screen: *Screen, x: c_int, y: c_int) bool {
     var flags: c_int = undefined;
     _ = c.wGetRectPlacementInfo(screen, rectAt(x, y), &flags);
-    return flags & (c.XFLAG_DEAD | c.XFLAG_PARTIAL) == 0;
+    return flags & (xinerama.is_dead | xinerama.is_partial) == 0;
 }
 
 /// The closest one.

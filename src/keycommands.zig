@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const cycling = @import("cycling.zig");
+const directions = @import("directions.zig");
 const windowlist = @import("windowlist.zig");
 const keyboardmove = @import("keyboardmove.zig");
 const selectwindows = @import("selectwindows.zig");
@@ -22,6 +23,7 @@ const stacking = @import("stacking.zig");
 const switchmenu = @import("switchmenu.zig");
 const winmenu = @import("winmenu.zig");
 const workspacemap = @import("workspacemap.zig");
+const xinerama = @import("xinerama.zig");
 
 /// The window is the one that had the focus when the key was pressed. Most commands are only
 /// for a window that has it and is visible.
@@ -52,10 +54,10 @@ pub fn run(command: c_int, screen: *c.WScreen, window: ?*c.WWindow, event: *c.WE
         c.WKBD_FOCUSPREV => cycling.StartWindozeCycle(window, event, c.False, c.False),
         c.WKBD_GROUPNEXT => cycling.StartWindozeCycle(window, event, c.True, c.True),
         c.WKBD_GROUPPREV => cycling.StartWindozeCycle(window, event, c.False, c.True),
-        c.WKBD_FOCUSLEFT => focus.toDirection(screen, c.DIRECTION_LEFT),
-        c.WKBD_FOCUSRIGHT => focus.toDirection(screen, c.DIRECTION_RIGHT),
-        c.WKBD_FOCUSUP => focus.toDirection(screen, c.DIRECTION_UP),
-        c.WKBD_FOCUSDOWN => focus.toDirection(screen, c.DIRECTION_DOWN),
+        c.WKBD_FOCUSLEFT => focus.toDirection(screen, .left),
+        c.WKBD_FOCUSRIGHT => focus.toDirection(screen, .right),
+        c.WKBD_FOCUSUP => focus.toDirection(screen, .up),
+        c.WKBD_FOCUSDOWN => focus.toDirection(screen, .down),
         c.WKBD_WORKSPACE1...c.WKBD_WORKSPACE10 => {
             const number = inThisLayer(screen, command - c.WKBD_WORKSPACE1);
             if (mayGoTo(screen, number)) c.wWorkspaceChange(screen, number);
@@ -102,7 +104,7 @@ fn forFocused(command: c_int, screen: *c.WScreen, window: *c.WWindow, event: *co
     if (maximizing(command)) |wanted| {
         if (!isResizable(window)) return true;
         winmenu.CloseWindowMenu(screen);
-        c.handleMaximize(window, wanted.directions | c.MAX_KEYBOARD);
+        c.handleMaximize(window, wanted.directions | directions.keyboard);
         if (wanted.moves_pointer) focus.movePointerTo(window);
         return true;
     }
@@ -163,19 +165,19 @@ const Maximizing = struct { directions: c_int, moves_pointer: bool = true };
 
 fn maximizing(command: c_int) ?Maximizing {
     return switch (command) {
-        c.WKBD_MAXIMIZE => .{ .directions = c.MAX_VERTICAL | c.MAX_HORIZONTAL, .moves_pointer = false },
-        c.WKBD_VMAXIMIZE => .{ .directions = c.MAX_VERTICAL, .moves_pointer = false },
-        c.WKBD_HMAXIMIZE => .{ .directions = c.MAX_HORIZONTAL },
-        c.WKBD_CENTRAL => .{ .directions = c.MAX_CENTRAL },
-        c.WKBD_LHMAXIMIZE => .{ .directions = c.MAX_VERTICAL | c.MAX_LEFTHALF },
-        c.WKBD_RHMAXIMIZE => .{ .directions = c.MAX_VERTICAL | c.MAX_RIGHTHALF },
-        c.WKBD_THMAXIMIZE => .{ .directions = c.MAX_HORIZONTAL | c.MAX_TOPHALF },
-        c.WKBD_BHMAXIMIZE => .{ .directions = c.MAX_HORIZONTAL | c.MAX_BOTTOMHALF },
-        c.WKBD_LTCMAXIMIZE => .{ .directions = c.MAX_LEFTHALF | c.MAX_TOPHALF },
-        c.WKBD_RTCMAXIMIZE => .{ .directions = c.MAX_RIGHTHALF | c.MAX_TOPHALF },
-        c.WKBD_LBCMAXIMIZE => .{ .directions = c.MAX_LEFTHALF | c.MAX_BOTTOMHALF },
-        c.WKBD_RBCMAXIMIZE => .{ .directions = c.MAX_RIGHTHALF | c.MAX_BOTTOMHALF },
-        c.WKBD_MAXIMUS => .{ .directions = c.MAX_MAXIMUS, .moves_pointer = false },
+        c.WKBD_MAXIMIZE => .{ .directions = directions.vertical | directions.horizontal, .moves_pointer = false },
+        c.WKBD_VMAXIMIZE => .{ .directions = directions.vertical, .moves_pointer = false },
+        c.WKBD_HMAXIMIZE => .{ .directions = directions.horizontal },
+        c.WKBD_CENTRAL => .{ .directions = directions.central },
+        c.WKBD_LHMAXIMIZE => .{ .directions = directions.vertical | directions.left },
+        c.WKBD_RHMAXIMIZE => .{ .directions = directions.vertical | directions.right },
+        c.WKBD_THMAXIMIZE => .{ .directions = directions.horizontal | directions.top },
+        c.WKBD_BHMAXIMIZE => .{ .directions = directions.horizontal | directions.bottom },
+        c.WKBD_LTCMAXIMIZE => .{ .directions = directions.left | directions.top },
+        c.WKBD_RTCMAXIMIZE => .{ .directions = directions.right | directions.top },
+        c.WKBD_LBCMAXIMIZE => .{ .directions = directions.left | directions.bottom },
+        c.WKBD_RBCMAXIMIZE => .{ .directions = directions.right | directions.bottom },
+        c.WKBD_MAXIMUS => .{ .directions = directions.maximus, .moves_pointer = false },
         else => null,
     };
 }
@@ -289,7 +291,7 @@ fn pointToNextMonitor(screen: *c.WScreen) void {
     var current: c_int = 0;
     for (0..@intCast(c.w_global.screen_count)) |i| {
         const other: *c.WScreen = c.wScreenWithNumber(@intCast(i));
-        const count = c.wXineramaHeads(other);
+        const count = xinerama.wXineramaHeads(other);
         if (other == screen) {
             const head = c.wGetHeadForPointerLocation(screen);
             current = total + if (head >= 0 and head < count) head else 0;
@@ -301,7 +303,7 @@ fn pointToNextMonitor(screen: *c.WScreen) void {
     var next = @rem(current + 1, total);
     for (0..@intCast(c.w_global.screen_count)) |i| {
         const other: *c.WScreen = c.wScreenWithNumber(@intCast(i));
-        const count = c.wXineramaHeads(other);
+        const count = xinerama.wXineramaHeads(other);
         if (next < count) {
             const middle = middleOf(c.wGetRectForHead(other, next));
             c.wWarpPointer(other, middle.x, middle.y);

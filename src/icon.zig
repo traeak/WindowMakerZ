@@ -4,6 +4,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const input = @import("x11/input.zig");
 const notifications = @import("notifications.zig");
 const present = @import("x11/present.zig");
 const stacking_zig = @import("stacking.zig");
@@ -364,7 +365,7 @@ fn drag(core: *c.WCoreWindow, window: *Window, press: *const c.WEvent) bool {
     var y = window.icon_y;
     var moved = false;
     var dragged = false;
-    _ = c.wGrabPointer(core.window, c.False, c.DRAG_EVENTS, c.WCUR_NORMAL);
+    _ = c.wGrabPointer(core.window, c.False, input.drag_events, c.WCUR_NORMAL);
     while (true) {
         var event: c.WEvent = undefined;
         c.wWaitForEvent(c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask |

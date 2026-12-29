@@ -23,18 +23,28 @@ export fn wInitXinerama(screen: *c.WScreen) void {
     screen.xine_info.screens = c.wGetHeads(&screen.xine_info.count);
 }
 
-/// The head that has most of the rectangle. The flags are XFLAG_...
+pub fn wXineramaHeads(screen: *const c.WScreen) c_int {
+    return if (screen.xine_info.count != 0) screen.xine_info.count else 1;
+}
+
+/// The flags of wGetRectPlacementInfo(): the rectangle is on no head, on more than one, or
+/// only a part of it is on a head.
+pub const is_dead: c_int = 1;
+pub const is_on_multiple: c_int = 2;
+pub const is_partial: c_int = 4;
+
+/// The head that has most of the rectangle.
 export fn wGetRectPlacementInfo(screen: *c.WScreen, rect: c.WMRect, flags: *c_int) c_int {
-    flags.* = c.XFLAG_NONE;
+    flags.* = 0;
     const whole = [_]c.WMRect{.{
         .pos = .{ .x = 0, .y = 0 },
         .size = .{ .width = @intCast(screen.scr_width), .height = @intCast(screen.scr_height) },
     }};
     const several = screen.xine_info.count > 1;
     const cover = heads.cover(if (several) known(screen) else &whole, heads.rectOf(rect));
-    if (cover.multiple) flags.* |= c.XFLAG_MULTIPLE;
-    if (cover.partial) flags.* |= c.XFLAG_PARTIAL;
-    if (cover.best == null) flags.* |= c.XFLAG_DEAD;
+    if (cover.multiple) flags.* |= is_on_multiple;
+    if (cover.partial) flags.* |= is_partial;
+    if (cover.best == null) flags.* |= is_dead;
     if (!several) return screen.xine_info.primary_head;
     return if (cover.best) |best| @intCast(best) else wGetHeadForPointerLocation(screen);
 }
@@ -74,15 +84,8 @@ fn touches(screen: *const c.WScreen, x: c_int, y: c_int, core: *const c.WCoreWin
 }
 
 /// The next head in that direction, or -1. The direction is DIRECTION_...
-export fn wGetHeadRelativeToCurrentHead(screen: *c.WScreen, current: c_int, direction: c_int) c_int {
-    const wanted: heads.Direction = switch (direction) {
-        c.DIRECTION_LEFT => .left,
-        c.DIRECTION_RIGHT => .right,
-        c.DIRECTION_UP => .up,
-        c.DIRECTION_DOWN => .down,
-        else => return -1,
-    };
-    const next = heads.next(known(screen), @intCast(current), rectOfHead(screen, current), wanted) orelse return -1;
+pub fn wGetHeadRelativeToCurrentHead(screen: *c.WScreen, current: c_int, direction: heads.Direction) c_int {
+    const next = heads.next(known(screen), @intCast(current), rectOfHead(screen, current), direction) orelse return -1;
     return @intCast(next);
 }
 

@@ -125,15 +125,17 @@ fn leaveIfAsked() void {
 
 // Children
 
+pub const DeathCallback = fn (pid: c.pid_t, status: c_uint, data: ?*anyopaque) callconv(.c) void;
+
 const DeathHandler = struct {
     pid: c.pid_t,
-    callback: *const c.WDeathHandler,
+    callback: *const DeathCallback,
     data: ?*anyopaque,
 };
 var death_handlers: std.ArrayList(DeathHandler) = .empty;
 
 /// Calls the function once, from the main loop, after this child has ended.
-export fn wAddDeathHandler(pid: c.pid_t, callback: *const c.WDeathHandler, data: ?*anyopaque) void {
+pub fn wAddDeathHandler(pid: c.pid_t, callback: *const DeathCallback, data: ?*anyopaque) void {
     death_handlers.append(common.gpa, .{ .pid = pid, .callback = callback, .data = data }) catch common.oom();
 }
 

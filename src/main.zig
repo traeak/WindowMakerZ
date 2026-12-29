@@ -8,6 +8,7 @@ const common = @import("common.zig");
 const dialogs = @import("dialogs.zig");
 const display_zig = @import("x11/display.zig");
 const keyboard = @import("x11/keyboard.zig");
+const loop = @import("loop.zig");
 const monitor = @import("monitor.zig");
 const shutdown = @import("shutdown.zig");
 const paths = base.paths;
@@ -428,7 +429,7 @@ const Started = struct {
     fn watch(pid: c.pid_t, screen: *c.WScreen, command: [*:0]u8) void {
         const started = gpa.create(Started) catch common.oom();
         started.* = .{ .screen = screen, .command = command };
-        c.wAddDeathHandler(pid, ended, started);
+        loop.wAddDeathHandler(pid, ended, started);
     }
 
     fn ended(_: c.pid_t, status: c_uint, data: ?*anyopaque) callconv(.c) void {

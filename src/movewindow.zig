@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const directions_zig = @import("directions.zig");
 const c = common.c;
 const gpa = common.gpa;
 const drag = @import("dragdisplay.zig");
@@ -475,17 +476,17 @@ const Snap = enum {
     fn directions(snap: Snap) c_int {
         return switch (snap) {
             .none => 0,
-            .left => c.MAX_VERTICAL | c.MAX_LEFTHALF,
-            .right => c.MAX_VERTICAL | c.MAX_RIGHTHALF,
+            .left => directions_zig.vertical | directions_zig.left,
+            .right => directions_zig.vertical | directions_zig.right,
             .top => if (settings.snap_to_top_maximizes_fullscreen != 0)
-                c.MAX_HORIZONTAL | c.MAX_VERTICAL
+                directions_zig.horizontal | directions_zig.vertical
             else
-                c.MAX_HORIZONTAL | c.MAX_TOPHALF,
-            .bottom => c.MAX_HORIZONTAL | c.MAX_BOTTOMHALF,
-            .top_left => c.MAX_TOPHALF | c.MAX_LEFTHALF,
-            .top_right => c.MAX_TOPHALF | c.MAX_RIGHTHALF,
-            .bottom_left => c.MAX_BOTTOMHALF | c.MAX_LEFTHALF,
-            .bottom_right => c.MAX_BOTTOMHALF | c.MAX_RIGHTHALF,
+                directions_zig.horizontal | directions_zig.top,
+            .bottom => directions_zig.horizontal | directions_zig.bottom,
+            .top_left => directions_zig.top | directions_zig.left,
+            .top_right => directions_zig.top | directions_zig.right,
+            .bottom_left => directions_zig.bottom | directions_zig.left,
+            .bottom_right => directions_zig.bottom | directions_zig.right,
         };
     }
 };

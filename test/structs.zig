@@ -22,10 +22,10 @@ test "core structs are not opaque" {
 test "flags can be used from Zig" {
     var window = std.mem.zeroes(c.WWindow);
     window.flags.shaded = true;
-    window.flags.maximized = c.MAX_VERTICAL | c.MAX_KEYBOARD;
+    window.flags.maximized = 1 << 1 | 1 << 9;
     window.user_flags.no_titlebar = true;
     try std.testing.expect(window.flags.shaded and !window.flags.hidden);
-    try std.testing.expectEqual(c.MAX_KEYBOARD, window.flags.maximized & c.MAX_KEYBOARD);
+    try std.testing.expectEqual(1 << 9, window.flags.maximized & 1 << 9);
 }
 
 // The C compiler and translate-c have to agree about the layout

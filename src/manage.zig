@@ -9,6 +9,7 @@ const hasAttribute = common.hasAttribute;
 const isOmnipresent = common.isOmnipresent;
 const attributes = @import("attributes.zig");
 const colormap = @import("x11/colormap.zig");
+const directions_zig = @import("directions.zig");
 const leaders = @import("leaders.zig");
 const objects = @import("x11/objects.zig");
 const placement = @import("placement.zig");
@@ -17,6 +18,7 @@ const stacking = @import("stacking.zig");
 const superfluous = @import("superfluous.zig");
 const windowframe = @import("windowframe.zig");
 const windows = @import("window.zig");
+const xinerama = @import("xinerama.zig");
 const settings = &c.wPreferences;
 
 const Window = c.WWindow;
@@ -212,7 +214,7 @@ fn findLeader(window: *Window, withdraw: bool) void {
 fn setInitialState(window: *Window) void {
     const flags = &window.flags;
     if (hasAttribute(window, "start_miniaturized") and !hasAttribute(window, "no_miniaturizable")) flags.miniaturized = true;
-    if (hasAttribute(window, "start_maximized") and common.isResizable(window)) flags.maximized = c.MAX_VERTICAL | c.MAX_HORIZONTAL;
+    if (hasAttribute(window, "start_maximized") and common.isResizable(window)) flags.maximized = directions_zig.vertical | directions_zig.horizontal;
     c.wNETWMCheckInitialClientState(window);
 }
 
@@ -297,7 +299,7 @@ const Place = struct {
             place.y = state.y;
             // Its monitor may be gone
             const head = c.wGetRectPlacementInfo(screen, place.rect(), &where);
-            if (where & c.XFLAG_DEAD != 0) place.bringTo(screen, head);
+            if (where & xinerama.is_dead != 0) place.bringTo(screen, head);
             return true;
         }
         if ((window.transient_for == c.None or !by_hand) and !screen.flags.startup and
@@ -313,9 +315,9 @@ const Place = struct {
         }
         if (screen.xine_info.count != 0 and wishes & c.PPosition != 0) {
             const head = c.wGetRectPlacementInfo(screen, place.rect(), &where);
-            if (where & c.XFLAG_MULTIPLE != 0) {
+            if (where & xinerama.is_on_multiple != 0) {
                 place.limitTo(c.wGetRectForHead(screen, head));
-            } else if (where & c.XFLAG_DEAD != 0) {
+            } else if (where & xinerama.is_dead != 0) {
                 place.bringTo(screen, c.wGetHeadForPointerLocation(screen));
             }
         }

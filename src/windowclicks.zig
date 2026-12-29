@@ -2,6 +2,8 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const directions_zig = @import("directions.zig");
+const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
@@ -34,7 +36,7 @@ fn hasModifier(event: *const c.WEvent) bool {
 
 /// The click may have been on a part that is not the one that gets the events now.
 fn grab(event: *const c.WEvent, core: *const Core, by_owner: c.Bool) bool {
-    return event.window == core.window or c.wGrabPointer(core.window, by_owner, c.DRAG_EVENTS, c.WCUR_NORMAL) != 0;
+    return event.window == core.window or c.wGrabPointer(core.window, by_owner, input.drag_events, c.WCUR_NORMAL) != 0;
 }
 
 pub fn resizebarPressed(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callconv(.c) void {
@@ -127,16 +129,16 @@ pub fn titleDoubleClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) 
 /// Or shades it. Another double click does the opposite.
 fn enlarge(window: *Window, state: c_uint) void {
     if (settings.double_click_fullscreen != 0) {
-        if (state == 0) toggleMaximized(window, c.MAX_VERTICAL | c.MAX_HORIZONTAL);
+        if (state == 0) toggleMaximized(window, directions_zig.vertical | directions_zig.horizontal);
         return;
     }
     if (state == 0 and !hasAttribute(window, "no_shadeable")) {
         if (window.flags.shaded) c.wUnshadeWindow(window) else c.wShadeWindow(window);
     }
     var directions: c_int = 0;
-    if (state & c.ControlMask != 0) directions |= c.MAX_VERTICAL;
+    if (state & c.ControlMask != 0) directions |= directions_zig.vertical;
     if (state & c.ShiftMask != 0) {
-        directions |= c.MAX_HORIZONTAL;
+        directions |= directions_zig.horizontal;
         if (state & c.ControlMask == 0) toggleSelection(window);
     }
     if (directions != 0 and common.isResizable(window)) toggleMaximized(window, directions);
@@ -165,7 +167,7 @@ pub fn pressed(object: [*c]c.WObjDescriptor, event_: [*c]c.WEvent) callconv(.c) 
     if (with_control and is_wheel) resizeBy(window, direction *% step.width, 0);
     if (!hasModifier(event)) return;
 
-    if (c.wGrabPointer(window.client_win, c.False, c.DRAG_EVENTS, c.WCUR_NORMAL) == 0) return;
+    if (c.wGrabPointer(window.client_win, c.False, input.drag_events, c.WCUR_NORMAL) == 0) return;
     if (is_wheel) {
         resizeBy(window, 0, direction *% step.height);
     } else if (button == c.Button3) {

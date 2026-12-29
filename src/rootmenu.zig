@@ -56,6 +56,7 @@ const main = @import("main.zig");
 const present = @import("x11/present.zig");
 const stacking = @import("stacking.zig");
 const aboutpanels = @import("aboutpanels.zig");
+const commands = @import("commands.zig");
 const modified = @import("defaults.zig").modified;
 const c = common.c;
 const gpa = common.gpa;
@@ -198,11 +199,11 @@ fn execute(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
 
 /// EXIT and SHUTDOWN have this instead of data.
 fn isQuick(entry: *const c.WMenuEntry) bool {
-    return @intFromPtr(entry.clientdata) == c.M_QUICK;
+    return @intFromPtr(entry.clientdata) == commands.quick;
 }
 
 fn exit(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
-    c.ExecuteExitCommand(screenOf(menu), if (isQuick(entry)) c.M_QUICK else 0);
+    c.ExecuteExitCommand(screenOf(menu), if (isQuick(entry)) commands.quick else 0);
 }
 
 fn shutdown(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
@@ -387,7 +388,7 @@ fn addItem(menu: *c.WMenu, item: Item, source: [*:0]const u8) void {
     else if (eql(u8, command, "EXIT") or eql(u8, command, "SHUTDOWN")) end: {
         const quick = item.parameter != null and eql(u8, span(item.parameter.?), "QUICK");
         const callback = if (eql(u8, command, "EXIT")) &exit else &shutdown;
-        break :end add(menu, item.title, callback, if (quick) @ptrFromInt(c.M_QUICK) else null);
+        break :end add(menu, item.title, callback, if (quick) @ptrFromInt(commands.quick) else null);
     } else if (eql(u8, command, "RESTART"))
         addWithText(menu, item.title, restart, if (item.parameter) |program| common.copyText(program) else null)
     else if (eql(u8, command, "WORKSPACE_MENU"))

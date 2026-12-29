@@ -2,6 +2,7 @@
 //! or its size.
 
 const common = @import("common.zig");
+const directions = @import("directions.zig");
 const windowlist = @import("windowlist.zig");
 const c = common.c;
 const heads = @import("heads.zig");
@@ -10,6 +11,7 @@ const freespace = @import("freespace.zig");
 const geometryview = @import("geometryview.zig");
 const keyboard = @import("x11/keyboard.zig");
 const outline = @import("x11/outline.zig");
+const xinerama = @import("xinerama.zig");
 const Point = freespace.Point;
 const Rect = freespace.Rect;
 
@@ -65,10 +67,10 @@ pub fn constrain(window: *c.WWindow, width: i64, height: i64, bars: i64) freespa
 
 /// After the user has chosen another width or height.
 pub fn forgetMaximized(window: *c.WWindow, width: bool, height: bool) void {
-    const both = c.MAX_MAXIMUS | c.MAX_CENTRAL;
+    const both = directions.maximus | directions.central;
     var gone: u16 = 0;
-    if (width) gone |= c.MAX_HORIZONTAL | c.MAX_TOPHALF | c.MAX_BOTTOMHALF | both;
-    if (height) gone |= c.MAX_VERTICAL | c.MAX_LEFTHALF | c.MAX_RIGHTHALF | both;
+    if (width) gone |= directions.horizontal | directions.top | directions.bottom | both;
+    if (height) gone |= directions.vertical | directions.left | directions.right | both;
     window.flags.maximized &= ~gone;
 }
 
@@ -121,7 +123,7 @@ pub fn centerDisplay(screen: *c.WScreen, x: i64, y: i64) void {
             .pos = .{ .x = int(place.x), .y = int(place.y) },
             .size = .{ .width = w, .height = h },
         }, &flags);
-        if (flags & (c.XFLAG_DEAD | c.XFLAG_PARTIAL) != 0) area = heads.rectOf(c.wGetRectForHead(screen, head));
+        if (flags & (xinerama.is_dead | xinerama.is_partial) != 0) area = heads.rectOf(c.wGetRectForHead(screen, head));
     }
     geometryview.WMoveGeometryView(geometryview.of(screen), int(inside(place.x, w, area.x, area.x + area.w)), int(inside(place.y, h, area.y, area.y + area.h)));
 }

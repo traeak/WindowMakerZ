@@ -3,6 +3,7 @@
 const common = @import("common.zig");
 const c = common.c;
 const drag = @import("dragdisplay.zig");
+const ewmh = @import("ewmh.zig");
 const geometryview = @import("geometryview.zig");
 const Rect = @import("freespace.zig").Rect;
 const selectwindows = @import("selectwindows.zig");
@@ -18,14 +19,14 @@ const Sides = struct {
     /// What a program has asked for with _NET_WM_MOVERESIZE.
     fn wanted(direction: c_int) Sides {
         return switch (direction) {
-            c._NET_WM_MOVERESIZE_SIZE_TOP => .{ .up = true },
-            c._NET_WM_MOVERESIZE_SIZE_BOTTOM => .{ .down = true },
-            c._NET_WM_MOVERESIZE_SIZE_LEFT => .{ .left = true },
-            c._NET_WM_MOVERESIZE_SIZE_RIGHT => .{ .right = true },
-            c._NET_WM_MOVERESIZE_SIZE_TOPLEFT => .{ .up = true, .left = true },
-            c._NET_WM_MOVERESIZE_SIZE_TOPRIGHT => .{ .up = true, .right = true },
-            c._NET_WM_MOVERESIZE_SIZE_BOTTOMLEFT => .{ .down = true, .left = true },
-            c._NET_WM_MOVERESIZE_SIZE_BOTTOMRIGHT => .{ .down = true, .right = true },
+            ewmh.moveresize.size_top => .{ .up = true },
+            ewmh.moveresize.size_bottom => .{ .down = true },
+            ewmh.moveresize.size_left => .{ .left = true },
+            ewmh.moveresize.size_right => .{ .right = true },
+            ewmh.moveresize.size_topleft => .{ .up = true, .left = true },
+            ewmh.moveresize.size_topright => .{ .up = true, .right = true },
+            ewmh.moveresize.size_bottomleft => .{ .down = true, .left = true },
+            ewmh.moveresize.size_bottomright => .{ .down = true, .right = true },
             else => .{},
         };
     }

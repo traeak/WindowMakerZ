@@ -32,6 +32,10 @@ export fn move_window(window: c.Window, from_x: c_int, from_y: c_int, to_x: c_in
     }
 }
 
+pub fn slide_window(window: c.Window, from_x: c_int, from_y: c_int, to_x: c_int, to_y: c_int) void {
+    slide_windows(&.{window}, 1, from_x, from_y, to_x, to_y);
+}
+
 /// The places are those of the first window. The others are in a row on its right, with the
 /// width of an icon each.
 export fn slide_windows(windows: [*]const c.Window, count: c_int, from_x: c_int, from_y: c_int, to_x: c_int, to_y: c_int) void {

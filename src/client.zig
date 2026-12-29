@@ -7,8 +7,10 @@ const notifications = @import("notifications.zig");
 const windowhints = @import("windowhints.zig");
 const colormap = @import("x11/colormap.zig");
 const appmenu = @import("appmenu.zig");
+const directions = @import("directions.zig");
 const objects = @import("x11/objects.zig");
 const stacking = @import("stacking.zig");
+const x11_client = @import("x11/client.zig");
 const c = common.c;
 const gpa = common.gpa;
 const hasAttribute = common.hasAttribute;
@@ -39,8 +41,8 @@ export fn wClientGetGravityOffsets(window: *const Window, x: *c_int, y: *c_int) 
 }
 
 /// The program wants another size, place or position in the stack.
-export fn wClientConfigure(maybe: ?*Window, request: *const c.WConfigureRequest) void {
-    const window = maybe orelse return c.wConfigureUnmanaged(request);
+pub fn wClientConfigure(maybe: ?*Window, request: *const x11_client.ConfigureRequest) void {
+    const window = maybe orelse return x11_client.wConfigureUnmanaged(request);
     window.flags.shaped = c.wClientIsShaped(window.client_win) != 0;
     if (request.value_mask & c.CWStackMode != 0) restack(window, request);
     if (request.value_mask & c.CWBorderWidth != 0) window.old_border_width = @truncate(request.border_width);
@@ -49,7 +51,7 @@ export fn wClientConfigure(maybe: ?*Window, request: *const c.WConfigureRequest)
     if (request.value_mask & (c.CWX | c.CWY | c.CWWidth | c.CWHeight) != 0) moveAndResize(window, request);
 }
 
-fn restack(window: *Window, request: *const c.WConfigureRequest) void {
+fn restack(window: *Window, request: *const x11_client.ConfigureRequest) void {
     var above = request.above;
     if (request.value_mask & c.CWSibling != 0) {
         if (@as(?*c.WObjDescriptor, objects.wObjectOf(above))) |object| if (object.parent_type == c.WCLASS_WINDOW) {
@@ -63,18 +65,18 @@ fn restack(window: *Window, request: *const c.WConfigureRequest) void {
 }
 
 /// The states of a window that end when its width changes, or its height.
-const maximized_width: u16 = c.MAX_HORIZONTAL | c.MAX_TOPHALF | c.MAX_BOTTOMHALF | c.MAX_MAXIMUS | c.MAX_CENTRAL;
-const maximized_height: u16 = c.MAX_VERTICAL | c.MAX_LEFTHALF | c.MAX_RIGHTHALF | c.MAX_MAXIMUS | c.MAX_CENTRAL;
+const maximized_width: u16 = directions.horizontal | directions.top | directions.bottom | directions.maximus | directions.central;
+const maximized_height: u16 = directions.vertical | directions.left | directions.right | directions.maximus | directions.central;
 
 /// Those in which it does not have its own width or height.
-const other_width: u16 = c.MAX_HORIZONTAL | c.MAX_LEFTHALF | c.MAX_RIGHTHALF | c.MAX_MAXIMUS | c.MAX_CENTRAL;
-const other_height: u16 = c.MAX_VERTICAL | c.MAX_TOPHALF | c.MAX_BOTTOMHALF | c.MAX_MAXIMUS | c.MAX_CENTRAL;
+const other_width: u16 = directions.horizontal | directions.left | directions.right | directions.maximus | directions.central;
+const other_height: u16 = directions.vertical | directions.top | directions.bottom | directions.maximus | directions.central;
 
 /// Some programs, like VirtualBox, correct the place of their windows by a pixel or two
 /// again and again. That is ignored.
 const smallest_move = 3;
 
-fn moveAndResize(window: *Window, request: *const c.WConfigureRequest) void {
+fn moveAndResize(window: *Window, request: *const x11_client.ConfigureRequest) void {
     const frame: *const c.WFrameWindow = window.frame;
     const mask = request.value_mask;
     var x = if (mask & c.CWX != 0) request.x else window.frame_x;

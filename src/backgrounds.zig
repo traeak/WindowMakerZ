@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const loop = @import("loop.zig");
 const main = @import("main.zig");
 const cast = common.cast;
 const tr = common.tr;
@@ -31,7 +32,7 @@ export fn start_bg_helper(screen: *c.WScreen) c.Bool {
     screen.helper_fd = ends[1];
     screen.helper_pid = pid;
     screen.flags.backimage_helper_launched = true;
-    c.wAddDeathHandler(pid, ended, screen);
+    loop.wAddDeathHandler(pid, ended, screen);
     return c.True;
 }
 

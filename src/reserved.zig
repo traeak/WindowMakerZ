@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const ewmh = @import("ewmh.zig");
+const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -79,7 +80,7 @@ pub fn tellWorkarea(screen: *c.WScreen) void {
     var all: c.WArea = .{ .x1 = 0, .y1 = 0, .x2 = screen.scr_width, .y2 = screen.scr_height };
     if (screen.usableArea != null) {
         all = screen.usableArea[0];
-        for (screen.usableArea[0..cast(usize, @max(1, c.wXineramaHeads(screen)))]) |area| {
+        for (screen.usableArea[0..cast(usize, @max(1, xinerama.wXineramaHeads(screen)))]) |area| {
             all.x1 = @min(all.x1, area.x1);
             all.y1 = @min(all.y1, area.y1);
             all.x2 = @max(all.x2, area.x2);

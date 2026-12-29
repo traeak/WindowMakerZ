@@ -22,17 +22,6 @@
 
 #include "window.h"
 
-#define MAX_HORIZONTAL         (1 << 0)
-#define MAX_VERTICAL           (1 << 1)
-#define MAX_LEFTHALF           (1 << 2)
-#define MAX_RIGHTHALF          (1 << 3)
-#define MAX_TOPHALF            (1 << 4)
-#define MAX_BOTTOMHALF         (1 << 5)
-#define MAX_MAXIMUS            (1 << 6)
-#define MAX_CENTRAL	       (1 << 7)
-#define MAX_IGNORE_XINERAMA    (1 << 8)
-#define MAX_KEYBOARD           (1 << 9)
-
 void wSetFocusTo(WScreen *scr, WWindow *wwin);
 
 int wMouseMoveWindow(WWindow *wwin, WEvent *ev);

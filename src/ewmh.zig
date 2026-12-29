@@ -92,6 +92,23 @@ pub const Name = enum {
 
 const all = std.enums.values(Name);
 
+/// What a program wants with _NET_WM_MOVERESIZE. The first eight are the edge or corner that
+/// it wants to move.
+pub const moveresize = struct {
+    pub const size_topleft: c_int = 0;
+    pub const size_top: c_int = 1;
+    pub const size_topright: c_int = 2;
+    pub const size_right: c_int = 3;
+    pub const size_bottomright: c_int = 4;
+    pub const size_bottom: c_int = 5;
+    pub const size_bottomleft: c_int = 6;
+    pub const size_left: c_int = 7;
+    pub const move: c_int = 8;
+    pub const size_keyboard: c_int = 9;
+    pub const move_keyboard: c_int = 10;
+    pub const cancel: c_int = 11;
+};
+
 const names: [all.len][*:0]const u8 = blk: {
     @setEvalBranchQuota(20000);
     var result: [all.len][*:0]const u8 = undefined;

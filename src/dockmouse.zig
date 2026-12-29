@@ -11,6 +11,7 @@ const objects = @import("x11/objects.zig");
 const slots = @import("dockslots.zig");
 const superfluous_zig = @import("superfluous.zig");
 const aboutpanels = @import("aboutpanels.zig");
+const input = @import("x11/input.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -79,7 +80,7 @@ fn pressed(descriptor: [*c]c.WObjDescriptor, press: [*c]c.WEvent) callconv(.c) v
             _ = dock_file.wClipMakeIconOmnipresent(icon, @intFromBool(!icon.omnipresent));
         } else if (!icon.running or has(event, c.ControlMask)) launching.launch(icon, .paste),
         c.Button3 => {
-            if (event.send_event != 0 and c.wGrabPointer(coreOf(icon).window, c.True, c.DRAG_EVENTS, c.WCUR_NORMAL) == 0)
+            if (event.send_event != 0 and c.wGrabPointer(coreOf(icon).window, c.True, input.drag_events, c.WCUR_NORMAL) == 0)
                 return common.warning(@src(), "pointer grab failed for dockicon menu", .{});
             menus.open(dock, icon, event);
         },
@@ -199,7 +200,7 @@ fn hold(screen: *Screen, press: *const c.WEvent) void {
 
 /// Until the button is released.
 fn moveDock(dock: *Dock, main: *AppIcon, press: *const c.WEvent) void {
-    if (c.wGrabPointer(coreOf(main).window, c.True, c.DRAG_EVENTS, c.WCUR_NORMAL) == 0)
+    if (c.wGrabPointer(coreOf(main).window, c.True, input.drag_events, c.WCUR_NORMAL) == 0)
         common.warning(@src(), "pointer grab failed for dock move", .{});
     var move: Move = .{
         .dock = dock,

@@ -3,8 +3,10 @@
 const std = @import("std");
 const common = @import("common.zig");
 const directions = @import("directions.zig");
+const heads = @import("heads.zig");
 const notifications = @import("notifications.zig");
 const placement = @import("placement.zig");
+const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
 const hasAttribute = common.hasAttribute;
@@ -79,7 +81,7 @@ export fn wMaximizeWindow(window: *Window, requested: c_int, wanted_head: c_int)
     if (c.wPreferences.drag_maximized_window == c.DRAGMAX_NOMOVE) window.client_flags.no_movable = true;
     if (window.flags.maximized == 0) saveGeometry(window, .{ .x = true, .y = true, .width = true, .height = true });
 
-    const head = if (requested & (c.MAX_IGNORE_XINERAMA | c.MAX_KEYBOARD) == 0)
+    const head = if (requested & (directions.ignore_monitors | directions.keyboard) == 0)
         c.wGetHeadForPointerLocation(screen)
     else
         wanted_head;
@@ -108,7 +110,7 @@ export fn wMaximizeWindow(window: *Window, requested: c_int, wanted_head: c_int)
         }
         window.maximus_x = place.x;
         window.maximus_y = place.y;
-        window.flags.old_maximized |= c.MAX_MAXIMUS;
+        window.flags.old_maximized |= directions.maximus;
     } else {
         place = placeFor(window, wanted, area, borders);
         if (wanted & directions.vertical != 0 and covers_all and place.y == 0) place.y -= top;
@@ -117,8 +119,8 @@ export fn wMaximizeWindow(window: *Window, requested: c_int, wanted_head: c_int)
         place.height -%= unsigned(top + bottom);
     }
 
-    window.flags.maximized = if (wanted == 0 and window.flags.old_maximized & c.MAX_MAXIMUS != 0)
-        c.MAX_MAXIMUS
+    window.flags.maximized = if (wanted == 0 and window.flags.old_maximized & directions.maximus != 0)
+        directions.maximus
     else
         cast(u16, wanted);
 
@@ -278,18 +280,18 @@ export fn handleMaximize(window: *Window, asked: c_int) void {
     if (requested != current) return switch (directions.change(current, requested, alternate)) {
         .unmaximize => wUnmaximizeWindow(window),
         .maximize => |wanted| wMaximizeWindow(window, wanted | how, head),
-        .maximize_here => |wanted| wMaximizeWindow(window, wanted | c.MAX_KEYBOARD, head),
+        .maximize_here => |wanted| wMaximizeWindow(window, wanted | directions.keyboard, head),
     };
 
     // The same again
-    if (window.flags.old_maximized & c.MAX_MAXIMUS != 0 and requested & directions.maximus == 0) {
+    if (window.flags.old_maximized & directions.maximus != 0 and requested & directions.maximus == 0) {
         return wMaximizeWindow(window, directions.maximus | how, head);
     }
     const everything = directions.horizontal | directions.vertical;
     if (alternate and current & everything == everything) return wUnmaximizeWindow(window);
     if (c.wPreferences.move_half_max_between_heads != 0) if (directions.beyond(current)) |next| {
-        const other = c.wGetHeadRelativeToCurrentHead(window.screen_ptr, head, next.direction);
-        if (other != -1) return wMaximizeWindow(window, next.becomes | how | c.MAX_KEYBOARD, other);
+        const other = xinerama.wGetHeadRelativeToCurrentHead(window.screen_ptr, head, next.direction);
+        if (other != -1) return wMaximizeWindow(window, next.becomes | how | directions.keyboard, other);
     };
     if (!alternate) wUnmaximizeWindow(window);
 }
@@ -303,7 +305,7 @@ export fn wUnmaximizeWindow(window: *Window) void {
     if (c.wPreferences.drag_maximized_window == c.DRAGMAX_NOMOVE) window.client_flags.no_movable = false;
 
     var place = geometryBefore(window);
-    if (window.flags.maximized & c.MAX_MAXIMUS != 0) {
+    if (window.flags.maximized & directions.maximus != 0) {
         // As far as it was moved since
         place.x +%= window.frame_x -% window.maximus_x;
         place.y +%= window.frame_y -% window.maximus_y;
@@ -322,12 +324,12 @@ pub const Order = enum { clockwise, counterclockwise };
 pub fn moveToNextMonitor(window: *Window, order: Order) void {
     const screen: *c.WScreen = window.screen_ptr;
     const head = c.wGetHeadForWindow(window);
-    const tries: [4]c_int = switch (order) {
-        .clockwise => .{ c.DIRECTION_RIGHT, c.DIRECTION_DOWN, c.DIRECTION_LEFT, c.DIRECTION_UP },
-        .counterclockwise => .{ c.DIRECTION_LEFT, c.DIRECTION_UP, c.DIRECTION_RIGHT, c.DIRECTION_DOWN },
+    const tries: [4]heads.Direction = switch (order) {
+        .clockwise => .{ .right, .down, .left, .up },
+        .counterclockwise => .{ .left, .up, .right, .down },
     };
     const next = for (tries) |direction| {
-        const found = c.wGetHeadRelativeToCurrentHead(screen, head, direction);
+        const found = xinerama.wGetHeadRelativeToCurrentHead(screen, head, direction);
         if (found != -1) break found;
     } else return;
 

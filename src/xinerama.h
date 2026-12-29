@@ -28,27 +28,11 @@ void wInitXinerama(WScreen *scr);
 /* See x11/monitors.zig */
 WMRect *wGetHeads(int *count);
 
-#define wXineramaHeads(scr) ((scr)->xine_info.count ? (scr)->xine_info.count : 1)
-
-#define XFLAG_NONE	0x00
-#define XFLAG_DEAD	0x01
-#define XFLAG_MULTIPLE	0x02
-#define XFLAG_PARTIAL	0x04
-
-enum {
-	DIRECTION_LEFT,
-	DIRECTION_RIGHT,
-	DIRECTION_UP,
-	DIRECTION_DOWN
-};
-
 int wGetRectPlacementInfo(WScreen *scr, WMRect rect, int *flags);
 
 int wGetHeadForRect(WScreen *scr, WMRect rect);
 
 int wGetHeadForWindow(WWindow *wwin);
-
-int wGetHeadRelativeToCurrentHead(WScreen *scr, int current_head, int direction);
 
 int wGetHeadForPoint(WScreen *scr, WMPoint point);
 

@@ -3,9 +3,11 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const outline = @import("x11/outline.zig");
 const present = @import("x11/present.zig");
+const slide = @import("slide.zig");
 const paths = @import("base").paths;
 const timers = @import("timers.zig");
 const c = common.c;
@@ -109,7 +111,7 @@ const Area = struct {
 
 /// Null if the user has changed their mind.
 fn markedArea(screen: *c.WScreen) ?*c.RImage {
-    if (c.wGrabPointer(screen.root_win, c.False, c.DRAG_EVENTS, c.WCUR_CAPTURE) == 0) return null;
+    if (c.wGrabPointer(screen.root_win, c.False, input.drag_events, c.WCUR_CAPTURE) == 0) return null;
     c.wGrabKeyboard(screen.root_win, c.False);
     // Nothing may change below the outline
     c.wGrabServer();
@@ -177,7 +179,7 @@ fn wait(screen: *c.WScreen) void {
 fn hidePreview(screen: *c.WScreen) void {
     if (c.time(null) < screen.mini_screenshot_timeout) return wait(screen);
     const place = previewPlace(screen);
-    c.slide_window(screen.mini_screenshot, place.x, place.y, place.x + place.w, place.y);
+    slide.slide_window(screen.mini_screenshot, place.x, place.y, place.x + place.w, place.y);
     present.wHidePopup(screen.mini_screenshot);
     present.wDestroyPopup(screen.mini_screenshot);
     screen.mini_screenshot_timeout = 0;

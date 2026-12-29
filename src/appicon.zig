@@ -7,11 +7,13 @@ const dialogs = @import("dialogs.zig");
 const dragdrop = @import("x11/dragdrop.zig");
 const explosion = @import("x11/explosion.zig");
 const iconchooser = @import("iconchooser.zig");
+const input = @import("x11/input.zig");
 const main = @import("main.zig");
 const objects = @import("x11/objects.zig");
 const placement = @import("placement.zig");
 const timers = @import("timers.zig");
 const plist = @import("plist.zig");
+const slide = @import("slide.zig");
 const stacking = @import("stacking.zig");
 const superfluous = @import("superfluous.zig");
 const proplist = @import("base").proplist;
@@ -458,7 +460,7 @@ export fn appIconMouseDown(descriptor: [*c]c.WObjDescriptor, pressed: [*c]c.WEve
         c.Button2 => if (@as(?*Application, c.wApplicationOf(icon.icon.*.owner.*.main_window))) |application| launchAgain(application),
         c.Button3 => {
             const application: *Application = c.wApplicationOf(icon.icon.*.owner.*.main_window) orelse return;
-            if (event.send_event != 0 and c.wGrabPointer(icon.icon.*.core.*.window, c.True, c.DRAG_EVENTS, c.WCUR_NORMAL) == 0)
+            if (event.send_event != 0 and c.wGrabPointer(icon.icon.*.core.*.window, c.True, input.drag_events, c.WCUR_NORMAL) == 0)
                 return common.warning(@src(), "pointer grab failed for appicon menu", .{});
             const menu = openMenu(application, event.x_root, event.y_root);
             // The button can stay pressed to choose an entry
@@ -497,7 +499,7 @@ export fn wHandleAppIconMove(icon: *AppIcon, press: *c.WEvent) c.Bool {
     if (!has(press, c.wPreferences.modifier_mask)) {
         stacking.wRaiseFrame(core);
     } else if (icon.dock == null) stacking.wLowerFrame(core); // Else the user wants to take it out of the dock
-    if (c.wGrabPointer(core.window, c.True, c.DRAG_EVENTS, c.WCUR_NORMAL) == 0)
+    if (c.wGrabPointer(core.window, c.True, input.drag_events, c.WCUR_NORMAL) == 0)
         common.warning(@src(), "Pointer grab failed in wHandleAppIconMove", .{});
 
     var move: Move = .init(icon);
@@ -689,7 +691,7 @@ const Move = struct {
     /// Returns whether it was in a dock and still is.
     fn drop(move: *Move, dock: *Dock) bool {
         const icon = move.icon;
-        c.slide_window(icon.icon.*.core.*.window, move.x, move.y, move.shadow_x, move.shadow_y);
+        slide.slide_window(icon.icon.*.core.*.window, move.x, move.y, move.shadow_x, move.shadow_y);
         c.wCoreUnmap(move.screen.dock_shadow);
         if (move.home == dock) {
             c.wDockReattachIcon(dock, icon, move.column, move.row);
@@ -718,7 +720,7 @@ const Move = struct {
     }
 
     fn slideBack(move: *Move) void {
-        c.slide_window(move.icon.icon.*.core.*.window, move.x, move.y, move.old_x, move.old_y);
+        slide.slide_window(move.icon.icon.*.core.*.window, move.x, move.y, move.old_x, move.old_y);
     }
 
     /// The icon goes back to its drawer.

@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const dialogwindow = @import("dialogwindow.zig");
+const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const timers = @import("timers.zig");
 const plist = @import("plist.zig");
@@ -72,7 +73,7 @@ fn run(key: *const c.WKeyNode, screen: *c.WScreen, event: *c.WEvent, position: ?
     }
 
     // An action that used the keyboard does not have it anymore. We still wait for the next key
-    if (position != null and shortcut.curpos == position and c.wKeyboardGrabs != chain_grab) grabForChain(screen);
+    if (position != null and shortcut.curpos == position and input.wKeyboardGrabs != chain_grab) grabForChain(screen);
 }
 
 var depth: u8 = 0;
@@ -94,7 +95,7 @@ var chain_grab: c_uint = 0;
 
 fn grabForChain(screen: *c.WScreen) void {
     c.wGrabKeyboard(screen.root_win, c.False);
-    chain_grab = c.wKeyboardGrabs;
+    chain_grab = input.wKeyboardGrabs;
 }
 
 fn leaveChain() void {
@@ -105,7 +106,7 @@ fn leaveChain() void {
 
 /// An action may have grabbed the keyboard for itself, like a menu.
 fn forgetChain() void {
-    if (c.wKeyboardGrabs == chain_grab) c.wUngrabKeyboard();
+    if (input.wKeyboardGrabs == chain_grab) c.wUngrabKeyboard();
     shortcut.curpos = null;
 }
 

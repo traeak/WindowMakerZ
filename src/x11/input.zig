@@ -6,6 +6,9 @@ const common = @import("../common.zig");
 const c = common.c;
 const cursors = @import("cursors.zig");
 
+/// What a loop wants to know while something is dragged.
+pub const drag_events: c_uint = c.ButtonMotionMask | c.ButtonReleaseMask | c.ButtonPressMask;
+
 /// Until wUngrabPointer(). With `by_window`, windows of ours get their events as
 /// usual. A cursor that is None in the configuration keeps the
 /// one that is shown.
@@ -16,12 +19,12 @@ export fn wGrabPointer(window: c.Window, by_window: c.Bool, events: c_uint, curs
 
 /// While something is dragged with a pointer that we have already.
 export fn wChangeGrabCursor(cursor: c.w_cursor) void {
-    _ = c.XChangeActivePointerGrab(c.dpy, c.DRAG_EVENTS, cursors.wCursorOf(cursor), c.CurrentTime);
+    _ = c.XChangeActivePointerGrab(c.dpy, drag_events, cursors.wCursorOf(cursor), c.CurrentTime);
 }
 
 /// For a loop of its own. The pointer cannot leave the window.
 pub fn grabPointerInside(window: c.Window) void {
-    _ = c.XGrabPointer(c.dpy, window, c.True, c.DRAG_EVENTS, c.GrabModeAsync, c.GrabModeAsync, window, c.None, c.CurrentTime);
+    _ = c.XGrabPointer(c.dpy, window, c.True, drag_events, c.GrabModeAsync, c.GrabModeAsync, window, c.None, c.CurrentTime);
 }
 
 export fn wUngrabPointer() void {
@@ -29,7 +32,7 @@ export fn wUngrabPointer() void {
 }
 
 /// How often the keyboard was grabbed. Shows whether it is still the same grab.
-export var wKeyboardGrabs: c_uint = 0;
+pub var wKeyboardGrabs: c_uint = 0;
 
 export fn wGrabKeyboard(window: c.Window, by_window: c.Bool) void {
     wKeyboardGrabs +%= 1;

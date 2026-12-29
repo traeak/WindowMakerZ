@@ -2,17 +2,19 @@
 //! others. Knows nothing about windows.
 
 const std = @import("std");
-const c = @import("c");
+const heads = @import("heads.zig");
 
-pub const horizontal: c_int = c.MAX_HORIZONTAL;
-pub const vertical: c_int = c.MAX_VERTICAL;
-pub const left: c_int = c.MAX_LEFTHALF;
-pub const right: c_int = c.MAX_RIGHTHALF;
-pub const top: c_int = c.MAX_TOPHALF;
-pub const bottom: c_int = c.MAX_BOTTOMHALF;
-pub const maximus: c_int = c.MAX_MAXIMUS;
-pub const central: c_int = c.MAX_CENTRAL;
-/// The other bits say how the user asked for it.
+pub const horizontal: c_int = 1 << 0;
+pub const vertical: c_int = 1 << 1;
+pub const left: c_int = 1 << 2;
+pub const right: c_int = 1 << 3;
+pub const top: c_int = 1 << 4;
+pub const bottom: c_int = 1 << 5;
+pub const maximus: c_int = 1 << 6;
+pub const central: c_int = 1 << 7;
+/// How the user asked for it: these do not stand for a direction.
+pub const ignore_monitors: c_int = 1 << 8;
+pub const keyboard: c_int = 1 << 9;
 pub const all = horizontal | vertical | left | right | top | bottom | maximus | central;
 
 pub const Change = union(enum) {
@@ -84,13 +86,13 @@ fn half(before: c_int, requested: c_int, this: c_int, opposite: c_int, across: c
 }
 
 /// Where a half goes when it is requested again: to the next monitor, on the other side.
-pub fn beyond(current: c_int) ?struct { direction: c_int, becomes: c_int } {
+pub fn beyond(current: c_int) ?struct { direction: heads.Direction, becomes: c_int } {
     // For quarters it is not clear
     if (current & (vertical | horizontal) == 0) return null;
-    if (current & left != 0) return .{ .direction = c.DIRECTION_LEFT, .becomes = right | vertical };
-    if (current & right != 0) return .{ .direction = c.DIRECTION_RIGHT, .becomes = left | vertical };
-    if (current & top != 0) return .{ .direction = c.DIRECTION_UP, .becomes = bottom | horizontal };
-    if (current & bottom != 0) return .{ .direction = c.DIRECTION_DOWN, .becomes = top | horizontal };
+    if (current & left != 0) return .{ .direction = .left, .becomes = right | vertical };
+    if (current & right != 0) return .{ .direction = .right, .becomes = left | vertical };
+    if (current & top != 0) return .{ .direction = .up, .becomes = bottom | horizontal };
+    if (current & bottom != 0) return .{ .direction = .down, .becomes = top | horizontal };
     return null;
 }
 

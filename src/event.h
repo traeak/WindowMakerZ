@@ -27,17 +27,7 @@
 #include <stdnoreturn.h>
 #endif
 
-typedef void (WDeathHandler)(pid_t pid, unsigned int status, void *cdata);
-
 #include "eventqueue.h"
-
-/* What it knows about a window that is not shown anymore */
-typedef enum {
-	WFATE_WITHDRAWN,
-	WFATE_DESTROYED,
-	WFATE_TAKEN
-} w_fate;
-w_fate wFateOf(Window window);
 
 Bool IsDoubleClick(WScreen *scr, WEvent *event);
 
@@ -46,7 +36,6 @@ void wCancelKeyChain(void);
 /* ---[ loop.zig ]--- */
 noreturn void EventLoop(void);
 void wLoopHandleSignals(void);
-void wAddDeathHandler(pid_t pid, WDeathHandler *callback, void *cdata);
 void wRunInitScript(void);
 void wRunExitScript(void);
 

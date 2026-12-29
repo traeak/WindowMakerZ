@@ -100,7 +100,7 @@ fn moveOrResize(window: *c.WWindow, data: *const [5]c_long) void {
     const direction: c_int = @truncate(data[2]);
     const button: c_int = @truncate(data[3]);
     const frame = window.frame.*.core.*.window;
-    if (direction == c._NET_WM_MOVERESIZE_CANCEL) {
+    if (direction == ewmh.moveresize.cancel) {
         if (window.moveresize.active != 0) c.wSendButtonRelease(frame, @bitCast(button), x, y);
         return;
     }
@@ -117,10 +117,10 @@ fn moveOrResize(window: *c.WWindow, data: *const [5]c_long) void {
     };
     if (expected != 0 and pressed & expected == 0) return;
 
-    const moves = direction == c._NET_WM_MOVERESIZE_MOVE;
+    const moves = direction == ewmh.moveresize.move;
     if (moves) {
         if (!common.isMovable(window)) return;
-    } else if (direction > c._NET_WM_MOVERESIZE_SIZE_LEFT or !common.isResizable(window) or window.flags.shaded) return;
+    } else if (direction > ewmh.moveresize.size_left or !common.isResizable(window) or window.flags.shaded) return;
 
     const events = c.ButtonReleaseMask | c.PointerMotionMask | c.ButtonPressMask;
     if (c.wGrabPointer(frame, c.False, events, c.WCUR_NORMAL) == 0) return;

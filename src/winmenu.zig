@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const dialogs = @import("dialogs.zig");
+const directions_zig = @import("directions.zig");
 const inspector = @import("inspector.zig");
 const windowlist = @import("windowlist.zig");
 const keyboardmove = @import("keyboardmove.zig");
@@ -120,24 +121,24 @@ const Maximization = enum(c_int) {
 
     fn properties(way: Maximization) Properties {
         return switch (way) {
-            .vertical => .{ .indicator = c.MI_SNAP_V, .key = c.WKBD_VMAXIMIZE, .directions = c.MAX_VERTICAL },
-            .horizontal => .{ .indicator = c.MI_SNAP_H, .key = c.WKBD_HMAXIMIZE, .directions = c.MAX_HORIZONTAL },
-            .central => .{ .indicator = c.MI_CENTRAL, .key = c.WKBD_CENTRAL, .directions = c.MAX_CENTRAL },
-            .left_half => .{ .indicator = c.MI_SNAP_LH, .key = c.WKBD_LHMAXIMIZE, .directions = c.MAX_VERTICAL | c.MAX_LEFTHALF },
-            .right_half => .{ .indicator = c.MI_SNAP_RH, .key = c.WKBD_RHMAXIMIZE, .directions = c.MAX_VERTICAL | c.MAX_RIGHTHALF },
-            .top_half => .{ .indicator = c.MI_SNAP_TH, .key = c.WKBD_THMAXIMIZE, .directions = c.MAX_HORIZONTAL | c.MAX_TOPHALF },
-            .bottom_half => .{ .indicator = c.MI_SNAP_BH, .key = c.WKBD_BHMAXIMIZE, .directions = c.MAX_HORIZONTAL | c.MAX_BOTTOMHALF },
-            .top_left => .{ .indicator = c.MI_SNAP_TL, .key = c.WKBD_LTCMAXIMIZE, .directions = c.MAX_LEFTHALF | c.MAX_TOPHALF },
-            .top_right => .{ .indicator = c.MI_SNAP_TR, .key = c.WKBD_RTCMAXIMIZE, .directions = c.MAX_RIGHTHALF | c.MAX_TOPHALF },
-            .bottom_left => .{ .indicator = c.MI_SNAP_BL, .key = c.WKBD_LBCMAXIMIZE, .directions = c.MAX_LEFTHALF | c.MAX_BOTTOMHALF },
-            .bottom_right => .{ .indicator = c.MI_SNAP_BR, .key = c.WKBD_RBCMAXIMIZE, .directions = c.MAX_RIGHTHALF | c.MAX_BOTTOMHALF },
-            .tiled => .{ .indicator = c.MI_SNAP_TILED, .key = c.WKBD_MAXIMUS, .directions = c.MAX_MAXIMUS },
+            .vertical => .{ .indicator = c.MI_SNAP_V, .key = c.WKBD_VMAXIMIZE, .directions = directions_zig.vertical },
+            .horizontal => .{ .indicator = c.MI_SNAP_H, .key = c.WKBD_HMAXIMIZE, .directions = directions_zig.horizontal },
+            .central => .{ .indicator = c.MI_CENTRAL, .key = c.WKBD_CENTRAL, .directions = directions_zig.central },
+            .left_half => .{ .indicator = c.MI_SNAP_LH, .key = c.WKBD_LHMAXIMIZE, .directions = directions_zig.vertical | directions_zig.left },
+            .right_half => .{ .indicator = c.MI_SNAP_RH, .key = c.WKBD_RHMAXIMIZE, .directions = directions_zig.vertical | directions_zig.right },
+            .top_half => .{ .indicator = c.MI_SNAP_TH, .key = c.WKBD_THMAXIMIZE, .directions = directions_zig.horizontal | directions_zig.top },
+            .bottom_half => .{ .indicator = c.MI_SNAP_BH, .key = c.WKBD_BHMAXIMIZE, .directions = directions_zig.horizontal | directions_zig.bottom },
+            .top_left => .{ .indicator = c.MI_SNAP_TL, .key = c.WKBD_LTCMAXIMIZE, .directions = directions_zig.left | directions_zig.top },
+            .top_right => .{ .indicator = c.MI_SNAP_TR, .key = c.WKBD_RTCMAXIMIZE, .directions = directions_zig.right | directions_zig.top },
+            .bottom_left => .{ .indicator = c.MI_SNAP_BL, .key = c.WKBD_LBCMAXIMIZE, .directions = directions_zig.left | directions_zig.bottom },
+            .bottom_right => .{ .indicator = c.MI_SNAP_BR, .key = c.WKBD_RBCMAXIMIZE, .directions = directions_zig.right | directions_zig.bottom },
+            .tiled => .{ .indicator = c.MI_SNAP_TILED, .key = c.WKBD_MAXIMUS, .directions = directions_zig.maximus },
         };
     }
 
     /// The key that takes back what `maximized` says of a window.
     fn keyFor(maximized: c_int) c_int {
-        const directions = maximized & ~@as(c_int, c.MAX_IGNORE_XINERAMA | c.MAX_KEYBOARD);
+        const directions = maximized & ~@as(c_int, directions_zig.ignore_monitors | directions_zig.keyboard);
         for (std.enums.values(Maximization)) |way| {
             if (way.properties().directions == directions) return way.properties().key;
         }
@@ -202,7 +203,7 @@ fn commandChosen(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
         .maximize => if (window.flags.maximized != 0) {
             c.wUnmaximizeWindow(window);
         } else {
-            c.wMaximizeWindow(window, c.MAX_VERTICAL | c.MAX_HORIZONTAL, c.wGetHeadForWindow(window));
+            c.wMaximizeWindow(window, directions_zig.vertical | directions_zig.horizontal, c.wGetHeadForWindow(window));
         },
         .miniaturize => if (window.flags.miniaturized) {
             c.wDeiconifyWindow(window);
