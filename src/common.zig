@@ -21,7 +21,7 @@ pub fn copyText(text: [*:0]const u8) [*:0]u8 {
     return base.dupe(std.mem.span(text)).ptr;
 }
 
-/// Copies as much as fits, with the zero.
+/// Copies as much as fits, with the zero and without half letters at the end.
 pub const cut = base.cut;
 pub const sleep = base.sleep;
 

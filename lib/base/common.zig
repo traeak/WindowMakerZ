@@ -82,12 +82,20 @@ pub fn sleep(microseconds: c_uint) void {
     io.sleep(.fromMicroseconds(microseconds), .awake) catch {};
 }
 
-/// Copies as much as fits, with the zero.
+/// Copies as much as fits, with the zero. It has no half letters of UTF-8 at the end.
 pub fn cut(buffer: []u8, text: []const u8) [:0]u8 {
-    const len = @min(text.len, buffer.len - 1);
+    const len = if (text.len < buffer.len) text.len else wholeLetters(text, buffer.len - 1);
     @memcpy(buffer[0..len], text[0..len]);
     buffer[len] = 0;
     return buffer[0..len :0];
+}
+
+/// Where the letter begins that has the byte at `end`. Texts that are not UTF-8 end just there.
+fn wholeLetters(text: []const u8, end: usize) usize {
+    var letter = end;
+    while (letter > 0 and end - letter < 3 and text[letter] & 0xc0 == 0x80) letter -= 1;
+    const length = std.unicode.utf8ByteSequenceLength(text[letter]) catch return end;
+    return if (letter + length > end) letter else end;
 }
 
 test cut {
@@ -95,6 +103,12 @@ test cut {
     try std.testing.expectEqualStrings("abc", cut(&buffer, "abc"));
     try std.testing.expectEqualStrings("defgh", cut(&buffer, "defghi"));
     try std.testing.expectEqualStrings("", cut(buffer[5..], "x"));
+    try std.testing.expectEqualStrings("abcd", cut(&buffer, "abcdé"));
+    try std.testing.expectEqualStrings("abcé", cut(&buffer, "abcéd"));
+    try std.testing.expectEqualStrings("ab", cut(&buffer, "ab\xf0\x9f\x98\x80"));
+    try std.testing.expectEqualStrings("a\x80\x80\x80\x80", cut(&buffer, "a\x80\x80\x80\x80\x80"));
+    try std.testing.expectEqualStrings("abcd\xe4", cut(&buffer, "abcd\xe4\xf6"));
+    try std.testing.expectEqualStrings("", cut(buffer[5..], "é"));
 }
 
 pub fn dupe(text: []const u8) [:0]u8 {
