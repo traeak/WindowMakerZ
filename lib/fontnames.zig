@@ -7,6 +7,8 @@ const render = @import("render");
 const last_resort = "sans serif:pixelsize=12";
 /// In pixels. No screen has room for a menu with larger letters.
 const largest_size = 500;
+/// If the user has set an impossible one.
+const usual_size = 12;
 
 pub const Weight = enum { normal, bold };
 
@@ -145,7 +147,8 @@ pub fn Fonts(comptime common: type, comptime settings: fn () Settings) type {
         }
 
         fn addUsualSize(pattern: *c.FcPattern) void {
-            _ = c.FcPatternAddDouble(pattern, "pixelsize", @floatFromInt(settings().size));
+            const size = settings().size;
+            _ = c.FcPatternAddDouble(pattern, "pixelsize", @floatFromInt(if (size <= largest_size) size else usual_size));
         }
     };
 }
