@@ -39,7 +39,7 @@ fn processOf(window: c.Window) c.pid_t {
 pub fn completeProperties(window: *const c.WWindow) void {
     const client = window.client_win;
     const hints = c.wGetHints(client);
-    defer c.wfree(hints);
+    defer common.free(hints);
 
     const process = processOf(client);
     const command = if (process > 0) processes.commandOf(process) else null;
@@ -49,10 +49,10 @@ pub fn completeProperties(window: *const c.WWindow) void {
     for ([_]c.Window{ window.client_leader, window.group_id }) |leader| {
         if (leader == c.None) continue;
         const class = c.wGetText(leader, c.XA_WM_CLASS, c.XA_STRING, null);
-        if (class != null) c.wfree(class) else c.wSetClass(leader, window.wm_instance, window.wm_class);
+        if (class != null) common.free(class) else c.wSetClass(leader, window.wm_instance, window.wm_class);
 
         const own_hints = c.wGetHints(leader);
-        if (own_hints != null) c.wfree(own_hints) else if (hints != null) lead(leader, hints);
+        if (own_hints != null) common.free(own_hints) else if (hints != null) lead(leader, hints);
 
         if (command) |known| give(known, leader);
         // Tells us when it is destroyed
@@ -63,7 +63,7 @@ pub fn completeProperties(window: *const c.WWindow) void {
 /// Unless it has one.
 fn give(command: processes.Command, window: c.Window) void {
     const known = c.GetCommandForWindow(window);
-    if (known != null) c.wfree(known) else c.wSetCommand(window, @ptrCast(command.words.ptr), common.cast(c_int, command.words.len));
+    if (known != null) common.free(known) else c.wSetCommand(window, @ptrCast(command.words.ptr), common.cast(c_int, command.words.len));
 }
 
 /// It leads itself.
@@ -80,10 +80,10 @@ pub fn share(window: *c.WWindow) void {
     var class: [*c]u8 = null;
     var instance: [*c]u8 = null;
     _ = c.PropGetWMClass(window.main_window, &class, &instance);
-    defer c.wfree(class);
-    defer c.wfree(instance);
+    defer common.free(class);
+    defer common.free(instance);
     if (class == null or class[0] == 0) {
-        c.wfree(class);
+        common.free(class);
         const has_own = window.wm_class != null and window.wm_class[0] != 0;
         class = common.copyText(if (has_own) window.wm_class else "default");
     }
@@ -100,7 +100,7 @@ pub fn share(window: *c.WWindow) void {
         listOf(screen).append(gpa, new) catch common.oom();
         return join(new, window);
     };
-    c.wfree(name);
+    common.free(name);
     if (group.retainCount == 0) group.leader = create(screen, window.main_window, instance, class);
     join(group, window);
 }
@@ -130,7 +130,7 @@ fn create(screen: *const c.WScreen, original: c.Window, instance: [*c]u8, class:
 
     var none = std.mem.zeroes(c.XWMHints);
     const hints = c.wGetHints(original);
-    defer c.wfree(hints);
+    defer common.free(hints);
     lead(leader, if (hints != null) hints else &none);
 
     var words: [*c][*c]u8 = null;

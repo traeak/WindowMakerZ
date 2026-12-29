@@ -38,7 +38,7 @@ export fn wMWMCheckClientHints(window: *c.WWindow) void {
     var count: c_int = 0;
     const numbers = c.wGetNumbers(window.client_win, name, name, 0, &count);
     if (numbers == null) return;
-    defer c.wfree(numbers);
+    defer common.free(numbers);
     // The fourth is the input mode
     if (count < 4) return;
     const flags = &window.client_flags;

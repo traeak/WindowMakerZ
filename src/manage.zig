@@ -99,7 +99,7 @@ export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
 
     // The application has to be there for this
     c.wWindowUpdateName(window, title);
-    if (title != null) c.wfree(title);
+    if (title != null) common.free(title);
     c.wUngrabServer();
 
     c.wFrameWindowChangeState(window.frame, c.WS_UNFOCUSED);
@@ -225,7 +225,7 @@ fn restoreStates(screen: *c.WScreen, window: *Window, saved: ?*const savedstates
 
     // This matters more
     const restart = savedstates.beforeRestart(window.client_win);
-    defer if (restart) |state| c.wfree(state.mark_key);
+    defer if (restart) |state| common.free(state.mark_key);
     if (restart) |state| {
         flags.shaded = state.shaded != 0;
         flags.hidden = state.hidden != 0;

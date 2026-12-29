@@ -51,7 +51,7 @@ fn describeIcon(icon: *AppIcon) *PropList {
     const state = newDictionary();
     putText(state, "Command", if (icon.command != null) icon.command else "-");
     const name = c.EscapeWM_CLASS(icon.wm_instance, icon.wm_class);
-    defer c.wfree(name);
+    defer common.free(name);
     putText(state, "Name", name);
     putBool(state, "AutoLaunch", icon.auto_launch);
     putBool(state, "Lock", icon.lock);

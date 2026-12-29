@@ -238,7 +238,7 @@ export fn wFrameWindowDestroy(frame: *Frame) void {
     destroy(&frame.titlebar);
     c.RemoveFromStackList(frame.core);
     c.wCoreDestroy(frame.core);
-    if (frame.title != null) c.wfree(frame.title);
+    if (frame.title != null) common.free(frame.title);
 
     // Those of the client
     for ([_][*c]c.WPixmap{ frame.lbutton_image, frame.rbutton_image }) |image| {
@@ -391,7 +391,7 @@ export fn wFrameWindowChangeTitle(frame: *Frame, title: ?[*:0]const u8) c_int {
     const new = title orelse return 0;
     if (frame.title != null) {
         if (std.mem.orderZ(u8, frame.title, new) == .eq) return 0;
-        c.wfree(frame.title);
+        common.free(frame.title);
     }
     frame.title = common.copyText(new);
     if (frame.titlebar != null) c.wFrameWindowPaint(frame);

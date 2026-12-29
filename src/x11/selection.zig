@@ -78,7 +78,7 @@ pub fn send(event: *const c.WEvent, text: []const u8) void {
 // For commands
 
 /// What is selected anywhere, or else what an old program has left behind. NULL if
-/// there is nothing. Free it with wfree().
+/// there is nothing. Free it with free().
 export fn wSelectedText(screen: *const c.WScreen) ?[*:0]u8 {
     if (askOwner(screen)) |text| return text;
     var size: c_int = 0;

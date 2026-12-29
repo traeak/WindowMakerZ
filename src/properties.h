@@ -23,7 +23,7 @@
 
 #include "GNUstep.h"
 
-/* See x11/properties.zig. Free the results with wfree(), and lists of strings
+/* See x11/properties.zig. Free the results with free(), and lists of strings
  * with wFreeStrings(). A property that has the wrong type counts as missing. */
 
 long *wGetNumbers(Window window, Atom name, Atom type, int min, int *count);

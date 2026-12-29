@@ -116,7 +116,7 @@ fn load(screen: *c.WScreen, name: [*:0]const u8) ?*c.RImage {
         common.warning(@src(), tr("image file \"%s\" used as texture could not be found."), .{name});
         return null;
     };
-    defer c.wfree(file);
+    defer common.free(file);
     return c.RLoadImage(screen.rcontext, file, 0) orelse {
         common.warning(@src(), tr("could not load texture pixmap \"%s\":%s"), .{ file, c.RMessageForError(c.RErrorCode) });
         return null;
@@ -130,8 +130,8 @@ export fn wTextureDestroy(texture: *c.WTexture) void {
         c.WTEX_MHGRADIENT, c.WTEX_MVGRADIENT, c.WTEX_MDGRADIENT => {
             const colors = texture.mgradient.colors;
             var i: usize = 0;
-            while (colors[i] != null) : (i += 1) c.wfree(colors[i]);
-            c.wfree(@ptrCast(colors));
+            while (colors[i] != null) : (i += 1) common.free(colors[i]);
+            common.free(colors);
         },
         else => {},
     }

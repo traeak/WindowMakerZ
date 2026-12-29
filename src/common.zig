@@ -8,7 +8,7 @@ const builtin = @import("builtin");
 pub const c = @import("c");
 pub const cast = @import("cast").cast;
 
-/// C code may free this memory with wfree() or free().
+/// C code may free this memory with free().
 pub const gpa = std.heap.c_allocator;
 
 pub fn oom() noreturn {
@@ -16,7 +16,44 @@ pub fn oom() noreturn {
     std.process.exit(1);
 }
 
-/// For a structure of the headers. Free it with wfree().
+/// Frees what one of the headers or structures has, which does not say how long it is. It may
+/// also be null.
+pub fn free(memory: anytype) void {
+    std.c.free(@ptrCast(@constCast(memory)));
+}
+
+/// Filled with zeros, like the structures below. All of these end the window manager in order
+/// if there is no memory left.
+pub fn allocate(comptime Item: type, count: usize) []Item {
+    const items = gpa.alloc(Item, count) catch base.exhausted();
+    @memset(items, std.mem.zeroes(Item));
+    return items;
+}
+
+pub fn create(comptime Item: type) *Item {
+    const item = gpa.create(Item) catch base.exhausted();
+    item.* = std.mem.zeroes(Item);
+    return item;
+}
+
+/// A longer list for a structure of the headers. What is new has no value yet.
+pub fn grow(list: anytype, count: c_int) @TypeOf(list) {
+    const size = @sizeOf(std.meta.Child(@TypeOf(list))) * cast(usize, count);
+    return @ptrCast(@alignCast(std.c.realloc(@ptrCast(list), size) orelse base.exhausted()));
+}
+
+/// Keeps a window or an app icon in memory, also when it is destroyed meanwhile.
+pub fn retain(object: anytype) void {
+    object.references += 1;
+}
+
+/// Frees it if nobody else needs it.
+pub fn release(object: anytype) void {
+    object.references -= 1;
+    if (object.references == 0) gpa.destroy(object);
+}
+
+/// For a structure of the headers. Free it with free().
 pub fn copyText(text: [*:0]const u8) [*:0]u8 {
     return base.dupe(std.mem.span(text)).ptr;
 }

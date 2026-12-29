@@ -319,7 +319,7 @@ pub fn SwitchPanelImages(comptime key: [:0]const u8) type {
                 return;
             };
             const path = find(file) orelse return;
-            defer c.wfree(path);
+            defer common.free(path);
             replaceImage(&prefs.swtileImage, load(screen, path));
         }
 
@@ -340,7 +340,7 @@ pub fn SwitchPanelImages(comptime key: [:0]const u8) type {
         /// Cuts the picture into nine parts. Only the one in the middle has a size of its own.
         fn setPanel(screen: *Screen, file: [*:0]const u8, width: c_int, height: c_int) void {
             const path = find(file) orelse return;
-            defer c.wfree(path);
+            defer common.free(path);
             const image = load(screen, path) orelse return;
             defer c.RReleaseImage(image);
             if (width <= 0 or height <= 0 or width >= image.width - 2 or height >= image.height - 2) {
@@ -388,7 +388,7 @@ pub fn Texts(
             }
             c.DestroyWindowMenu(screen);
             for (places, items, 0..) |*place, item, i| {
-                if (place.* != null) c.wfree(place.*);
+                if (place.* != null) common.free(place.*);
                 place.* = null;
                 const text = item.text() orelse {
                     common.warning(@src(), tr("Invalid argument for option \"%s\" item %d"), .{ key.ptr, cast(c_int, i) });

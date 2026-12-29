@@ -32,7 +32,7 @@ fn append(buffer: []u8, text: [*:0]const u8) void {
     _ = common.cut(buffer[start..], span(text));
 }
 
-/// For menus: the user may have chosen other labels for the modifiers. For wfree(), or null
+/// For menus: the user may have chosen other labels for the modifiers. For free(), or null
 /// if there is nothing to show.
 pub fn show(shortcut: [*:0]const u8) ?[*:0]u8 {
     const copy = gpa.dupeSentinel(u8, span(shortcut), 0) catch common.oom();
@@ -55,16 +55,16 @@ pub fn show(shortcut: [*:0]const u8) ?[*:0]u8 {
     return (text.toOwnedSliceSentinel(gpa, 0) catch common.oom()).ptr;
 }
 
-/// With all keys of a chain. For wfree(), or null if there is no such key.
+/// With all keys of a chain. For free(), or null if there is no such key.
 pub fn showKey(key: c.WShortKey) ?[*:0]u8 {
     var result = showOne(key.modifier, key.keycode) orelse return null;
     var i: usize = 0;
     while (i + 1 < key.chain_length) : (i += 1) {
         if (key.chain_keycodes[i] == 0) break;
         const next = showOne(key.chain_modifiers[i], key.chain_keycodes[i]) orelse break;
-        defer c.wfree(next);
+        defer common.free(next);
         const before = result;
-        defer c.wfree(before);
+        defer common.free(before);
         result = (std.fmt.allocPrintSentinel(gpa, "{s} {s}", .{ before, next }, 0) catch common.oom()).ptr;
     }
     return result;
@@ -77,7 +77,7 @@ fn showOne(modifiers: c_uint, key: c.KeyCode) ?[*:0]u8 {
 
 export fn wShortKeyFree(maybe: ?*c.WShortKey) void {
     const key = maybe orelse return;
-    c.wfree(key.chain_modifiers);
-    c.wfree(key.chain_keycodes);
+    common.free(key.chain_modifiers);
+    common.free(key.chain_keycodes);
     key.* = std.mem.zeroes(c.WShortKey);
 }

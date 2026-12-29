@@ -268,7 +268,7 @@ fn readVisuals(list: []const u8) bool {
 // The window manager
 
 fn manageWindows(argv: []const [*:0]const u8) noreturn {
-    c.wsetabort(wAbort);
+    base.setAbortHandler(wAbort);
 
     // For WPrefs, which can start us again
     _ = c.setenv("WMAKER_BIN_NAME", argv[0], 1);
@@ -417,7 +417,7 @@ export fn SetupEnvironment(screen: *c.WScreen) void {
 
 const Started = struct {
     screen: *c.WScreen,
-    /// Belongs to us, for wfree().
+    /// Belongs to us, for free().
     command: [*:0]u8,
 
     /// Tells the user if it could not be started.
@@ -430,7 +430,7 @@ const Started = struct {
     fn ended(_: c.pid_t, status: c_uint, data: ?*anyopaque) callconv(.c) void {
         const started: *Started = @ptrCast(@alignCast(data));
         defer {
-            c.wfree(started.command);
+            common.free(started.command);
             gpa.destroy(started);
         }
         if (status != cannot_execute) return;
@@ -485,7 +485,7 @@ export fn RelaunchWindow(window_or_null: ?*c.WWindow) c.Bool {
     const words = Arguments.of(span(command));
     defer words.free();
     const pid = fork() orelse {
-        c.wfree(command);
+        common.free(command);
         return c.False;
     };
     if (pid == 0) {

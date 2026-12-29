@@ -126,7 +126,7 @@ pub fn OwnedIn(comptime field: []const u8) type {
     return struct {
         pub fn use(value: [:0]u8) Refresh {
             const place = &@field(c.wPreferences, field);
-            if (place.* != null) c.wfree(place.*);
+            if (place.* != null) common.free(place.*);
             place.* = value.ptr;
             return .{};
         }
@@ -410,9 +410,9 @@ fn cursorOf(items: []const *Plist) ?c.WCursor {
         return null;
     }
     const image = cursorFile(items[1]) orelse return null;
-    defer c.wfree(image);
+    defer common.free(image);
     const mask = cursorFile(items[2]) orelse return null;
-    defer c.wfree(mask);
+    defer common.free(mask);
     return if (c.wReadCursor(image, mask, &result) != 0) result else null;
 }
 

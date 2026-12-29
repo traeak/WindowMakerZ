@@ -35,7 +35,7 @@ const Helper = struct {
             'K' => return error.Ended,
             'P' => {
                 const dirs = base.dupe(message[1..]);
-                if (helper.has_own_dirs) c.wfree(@constCast(helper.dirs));
+                if (helper.has_own_dirs) common.gpa.free(std.mem.span(helper.dirs));
                 helper.dirs = dirs;
                 helper.has_own_dirs = true;
                 return;

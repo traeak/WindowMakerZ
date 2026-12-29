@@ -56,8 +56,8 @@ pub fn launch(icon: *AppIcon, kind: Kind) void {
     icon.paste_launch = kind == .paste;
     screenOf(icon).last_dock = icon.dock;
 
-    _ = c.wretain(icon);
-    defer c.wrelease(icon);
+    common.retain(icon);
+    defer common.release(icon);
     icon.pid = execute(icon, command, null);
     if (icon.destroyed) return;
     if (icon.pid > 0) {
@@ -76,22 +76,22 @@ pub fn launch(icon: *AppIcon, kind: Kind) void {
 }
 
 /// Starts the command. Returns its process, or nothing above 0. The icon may be destroyed after
-/// this: use wretain().
+/// this: use common.retain().
 fn execute(icon: *AppIcon, command: [*:0]const u8, saved: ?*c.WSavedState) c.pid_t {
     const screen = screenOf(icon);
     // It may ask the user, and the icon may get another command in the settings meanwhile
     const line: [*c]u8 = line: {
         const copy = common.copyText(command);
-        defer c.wfree(copy);
+        defer common.free(copy);
         const question: menus.Question = .begin();
         defer question.end();
         break :line c.ExpandOptions(screen, copy);
     };
-    defer c.wfree(line);
+    defer common.free(line);
 
     const pid = if (line != null and !icon.destroyed) start(screen, line) else 0;
     if (pid <= 0) {
-        c.wfree(saved);
+        common.free(saved);
         return pid;
     }
     const state = saved orelse new: {
@@ -171,12 +171,12 @@ pub export fn wDockFinishLaunch(icon: *AppIcon) void {
 
 /// With what we know about its windows. It belongs to the function then.
 export fn wDockLaunchWithState(maybe: ?*AppIcon, state: *c.WSavedState) void {
-    const icon = maybe orelse return c.wfree(state);
-    if (icon.command == null or icon.running or icon.launching) return c.wfree(state);
+    const icon = maybe orelse return common.free(state);
+    if (icon.command == null or icon.running or icon.launching) return common.free(state);
     icon.drop_launch = false;
     icon.paste_launch = false;
-    _ = c.wretain(icon);
-    defer c.wrelease(icon);
+    common.retain(icon);
+    defer common.release(icon);
     icon.pid = execute(icon, icon.command, state);
     if (icon.destroyed or icon.pid <= 0 or icon.forced_dock or icon.buggy_app) return;
     icon.launching = true;
@@ -249,7 +249,7 @@ const Program = struct {
 /// Looks for an icon with the same command first, then for any with the name.
 export fn wDockTrackWindowLaunch(dock: *Dock, window: c.Window) void {
     var program: Program = .{};
-    defer for ([_][*c]u8{ program.instance, program.class, program.command }) |text| c.wfree(text);
+    defer for ([_][*c]u8{ program.instance, program.class, program.command }) |text| common.free(text);
     if (c.PropGetWMClass(window, &program.class, &program.instance) == 0) return;
     program.command = c.GetCommandForWindow(window);
 

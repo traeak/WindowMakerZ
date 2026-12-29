@@ -8,7 +8,7 @@ const PropList = base.proplist.PropList;
 const c = common.c;
 const gpa = common.gpa;
 
-/// NULL if there is neither. For wfree().
+/// NULL if there is neither. For free().
 export fn EscapeWM_CLASS(instance: ?[*:0]const u8, class: ?[*:0]const u8) ?[*:0]u8 {
     if (instance == null and class == null) return null;
     return (classname.join(gpa, sliceOf(instance), sliceOf(class)) catch common.oom()).ptr;
@@ -23,8 +23,8 @@ pub const WindowName = struct {
     }
 
     pub fn free(name: WindowName) void {
-        c.wfree(name.instance);
-        c.wfree(name.class);
+        common.free(name.instance);
+        common.free(name.class);
     }
 };
 
@@ -57,7 +57,7 @@ export fn WMStrEqual(a: ?[*:0]const u8, b: ?[*:0]const u8) c_int {
     return @intFromBool(std.mem.orderZ(u8, one, b orelse return 0) == .eq);
 }
 
-/// NULL if the window does not say it, or not which program. For wfree().
+/// NULL if the window does not say it, or not which program. For free().
 export fn GetCommandForWindow(window: c.Window) ?[*:0]u8 {
     var words: [*c][*c]u8 = null;
     var count: c_int = 0;

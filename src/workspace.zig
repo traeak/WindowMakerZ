@@ -53,7 +53,7 @@ fn fitting(name: []const u8) []const u8 {
 }
 
 fn replaceText(text: *[*c]u8, new: [*:0]const u8) void {
-    c.wfree(text.*);
+    common.free(text.*);
     text.* = common.copyText(new);
 }
 
@@ -79,8 +79,7 @@ export fn wWorkspaceNew(screen: *c.WScreen) c_int {
         .clip = if (hasClips()) newClip(screen) else null,
         .map = null,
     };
-    const size = @as(usize, @intCast(screen.workspace_count)) * @sizeOf(*c.WWorkspace);
-    screen.workspaces = @ptrCast(@alignCast(c.wrealloc(@ptrCast(screen.workspaces), size)));
+    screen.workspaces = common.grow(screen.workspaces, screen.workspace_count);
     screen.workspaces[@intCast(number)] = workspace;
 
     wWorkspaceMenuUpdate(screen, screen.workspace_menu);
@@ -125,7 +124,7 @@ export fn wWorkspaceDelete(screen: *c.WScreen, number: c_int) c.Bool {
     }
 
     if (hasClips()) c.wDockDestroy(workspace.clip);
-    c.wfree(workspace.name);
+    common.free(workspace.name);
     if (workspace.map) |map| c.RReleaseImage(map);
     gpa.destroy(workspace);
     const index: usize = @intCast(number);
@@ -389,7 +388,7 @@ export fn wWorkspaceMenuUpdate(screen: *c.WScreen, maybe: ?*c.WMenu) void {
     }
     for (0..all(screen).len) |i| {
         const entry = entryFor(menu, i);
-        if (entry.rtext) |old| c.wfree(old);
+        if (entry.rtext) |old| common.free(old);
         // The keys are for the ten workspaces around the current one
         entry.rtext = if (i / 10 == @divTrunc(current, 10)) shortcuts.showKey(c.wKeyBindings[c.WKBD_WORKSPACE1 + i % 10]) else null;
         entry.flags.indicator_on = i == current;

@@ -140,7 +140,7 @@ fn tellNames(screen: *c.WScreen) void {
 pub fn takeNames(screen: *c.WScreen) void {
     var size: c_int = undefined;
     const names = c.wGetText(screen.root_win, atom(.desktop_names), atom(.utf8_string), &size) orelse return;
-    defer c.wfree(names);
+    defer common.free(names);
 
     // The last one may lack its null byte, but wGetText() adds one.
     // Renaming writes the property again, so it must stop when there is nothing new.
@@ -167,6 +167,6 @@ pub fn tellSize(screen: *c.WScreen) void {
 /// From before a restart, or -1.
 pub fn lastWorkspace(screen: *const c.WScreen) c_int {
     const numbers = c.wGetNumbers(screen.root_win, atom(.current_desktop), c.XA_CARDINAL, 1, null) orelse return -1;
-    defer c.wfree(numbers);
+    defer common.free(numbers);
     return @truncate(numbers[0]);
 }

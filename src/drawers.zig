@@ -133,8 +133,8 @@ pub fn destroy(drawer: *Dock) void {
     if (icons.items.len == 1) {
         const icon = icons.items[0];
         // It may have to ask for the command, and the program may end meanwhile
-        _ = c.wretain(icon);
-        defer c.wrelease(icon);
+        common.retain(icon);
+        defer common.release(icon);
         const row = @divTrunc(drawer.y_pos -% screen.dock.*.y_pos, iconSize());
         if (dock_file.wDockMoveIconBetweenDocks(drawer, screen.dock, icon, 0, row) != 0) {
             c.wCoreMove(coreOf(icon), drawer.x_pos, drawer.y_pos);

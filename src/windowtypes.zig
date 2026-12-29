@@ -101,7 +101,7 @@ fn restrict(window: *c.WWindow, kind: Type) void {
 pub fn read(window: *c.WWindow) ?c_int {
     var count: c_int = undefined;
     const types = c.wGetNumbers(window.client_win, atom(.wm_window_type), c.XA_ATOM, 1, &count) orelse return null;
-    defer c.wfree(types);
+    defer common.free(types);
     var level: ?c_int = null;
     for (types[0..cast(usize, count)]) |number| {
         window.type = @bitCast(number);

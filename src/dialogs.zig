@@ -181,7 +181,7 @@ const Input = struct {
         const line = input.field.text();
         if (input.history) |*history| try history.save(line);
         const answer = try common.gpa.dupeSentinel(u8, line, 0);
-        if (text.* != null) c.wfree(text.*);
+        if (text.* != null) common.free(text.*);
         text.* = answer.ptr;
         return c.True;
     }

@@ -54,7 +54,7 @@ export fn wBalloonShowPreview(screen: *c.WScreen, window: c.Window, object_x: c_
     const font = fonts.get(screen.info_text_font);
     const w: i32 = c.wPreferences.minipreview_size;
     const shortened: [*c]u8 = if (title != null) fonts.shorten(fonts.get(screen.info_text_font), title, w - border * 2) else null;
-    defer if (shortened != null) c.wfree(shortened);
+    defer if (shortened != null) common.free(shortened);
     const title_h = if (shortened != null) ui.bubble.sizeOf(font, paint.textOf(shortened))[1] + 4 else 0;
     const h = w + title_h;
 

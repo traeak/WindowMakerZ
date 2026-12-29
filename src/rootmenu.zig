@@ -286,7 +286,7 @@ fn add(menu: *c.WMenu, title: ?[*:0]const u8, callback: ?*const Callback, data: 
 /// The entry frees the text.
 fn addWithText(menu: *c.WMenu, title: ?[*:0]const u8, callback: *const Callback, text: ?[*:0]u8) *c.WMenuEntry {
     const entry = add(menu, title, callback, text);
-    entry.free_cdata = c.wfree;
+    entry.free_cdata = c.free;
     return entry;
 }
 
@@ -692,10 +692,10 @@ const Line = struct {
     }
 
     fn free(line: Line) void {
-        c.wfree(line.title);
-        c.wfree(line.command);
-        c.wfree(line.parameter);
-        c.wfree(line.shortcut);
+        common.free(line.title);
+        common.free(line.command);
+        common.free(line.parameter);
+        common.free(line.shortcut);
     }
 
     fn has(line: Line, command: []const u8) bool {

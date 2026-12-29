@@ -51,22 +51,22 @@ fn describe(window: *c.WWindow, application: ?*c.WApplication) ?*PropList {
         const its_icon = icon orelse return null;
         break :command common.copyText(its_icon.command orelse return null);
     };
-    defer c.wfree(command);
+    defer common.free(command);
 
     var class: [*c]u8 = null;
     var instance: [*c]u8 = null;
     const has_name = c.PropGetWMClass(source, &class, &instance) != 0;
-    defer c.wfree(class);
-    defer c.wfree(instance);
+    defer common.free(class);
+    defer common.free(instance);
     if (!has_name) return null;
     if (class[0] == 0 and window.wm_class != null) {
-        c.wfree(class);
+        common.free(class);
         class = common.copyText(window.wm_class);
     }
 
     const state = plist.newDictionary();
     const name = c.EscapeWM_CLASS(instance, if (class[0] != 0) class else null);
-    defer c.wfree(name);
+    defer common.free(name);
     putText(state, "Name", name);
     putText(state, "Command", command);
     putText(state, workspace_key, workspaces(screen)[@intCast(window.frame.*.workspace)].*.name);
@@ -249,7 +249,7 @@ fn restore(screen: *c.WScreen, saved: *const PropList) void {
     if (pid > 0) {
         c.wWindowAddSavedState(name.instance, name.class, command, pid, state);
     } else {
-        c.wfree(state.mark_key);
+        common.free(state.mark_key);
         gpa.destroy(state);
     }
 }

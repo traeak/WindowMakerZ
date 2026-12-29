@@ -26,7 +26,7 @@ fn expand(screen: *c.WScreen, line: [:0]const u8) error{OutOfMemory}!?[*:0]u8 {
     var result: std.ArrayList(u8) = .empty;
     defer result.deinit(gpa);
     var selection: ?[*:0]u8 = null;
-    defer c.wfree(selection);
+    defer common.free(selection);
 
     var i: usize = 0;
     while (i < line.len) : (i += 1) switch (line[i]) {
@@ -51,7 +51,7 @@ fn expand(screen: *c.WScreen, line: [:0]const u8) error{OutOfMemory}!?[*:0]u8 {
                     const texts: Texts = try .read(line, &i);
                     defer texts.deinit();
                     const answer = texts.ask(screen, kind == 'A') orelse return null;
-                    defer c.wfree(answer);
+                    defer common.free(answer);
                     try result.appendSlice(gpa, span(answer));
                 },
                 'd' => if (@hasDecl(c, "USE_DOCK_XDND"))
@@ -118,7 +118,7 @@ const Texts = struct {
         return null;
     }
 
-    /// The answer is for wfree(). Null if there is none.
+    /// The answer is for free(). Null if there is none.
     fn ask(texts: Texts, screen: *c.WScreen, has_history: bool) ?[*:0]u8 {
         const title = translated(texts.title orelse "Program Arguments");
         const message = translated(texts.message orelse "Enter command arguments:");
@@ -143,7 +143,7 @@ const Texts = struct {
 /// In a shell.
 export fn ExecuteInputCommand(screen: *c.WScreen, line: [*:0]const u8) void {
     const command = ExpandOptions(screen, line) orelse return;
-    defer c.wfree(command);
+    defer common.free(command);
     _ = c.wGrabPointer(screen.root_win, c.True, 0, c.WCUR_WAIT);
     c.wWaitForServer();
     c.ExecuteShellCommand(screen, command);

@@ -83,7 +83,7 @@ export fn wIconDestroy(icon: *Icon) void {
         const owner: ?*const Window = icon.owner;
         c.wIconReturnWindow(icon, if (owner) |window| window.icon_x else 0, if (owner) |window| window.icon_y else 0);
     }
-    if (icon.icon_name != null) c.wfree(icon.icon_name);
+    if (icon.icon_name != null) common.free(icon.icon_name);
     if (icon.mini_preview != null) c.RReleaseImage(icon.mini_preview);
     forgetImage(icon);
     c.wCoreDestroy(icon.core);
@@ -94,11 +94,11 @@ export fn wIconDestroy(icon: *Icon) void {
 export fn wIconChangeTitle(changed: ?*Icon, owner: ?*Window) void {
     const icon = changed orelse return;
     const window = (owner orelse return).client_win;
-    if (icon.icon_name != null) c.wfree(icon.icon_name);
+    if (icon.icon_name != null) common.free(icon.icon_name);
 
     icon.icon_name = windowhints.iconName(window);
     if (icon.icon_name != null and icon.icon_name[0] == 0) {
-        c.wfree(icon.icon_name);
+        common.free(icon.icon_name);
         icon.icon_name = null;
     }
     if (icon.icon_name == null) icon.icon_name = c.wGetIconName(window);
@@ -135,7 +135,7 @@ export fn wIconChangeImageFile(icon: *Icon, file: [*c]const u8) c_int {
     if (path == null) return 0;
     const image = c.get_rimage_from_file(icon.core.*.screen_ptr, path, c.wPreferences.icon_size);
     if (image == null) {
-        c.wfree(path);
+        common.free(path);
         return 0;
     }
     set_icon_image_from_image(icon, image);
@@ -171,7 +171,7 @@ export fn wIconStore(icon: *Icon) ?[*:0]u8 {
     const directory = cachePath() orelse return null;
     defer gpa.free(directory);
     const program = get_name_for_instance_class(window.wm_instance, window.wm_class) orelse return null;
-    defer c.wfree(program);
+    defer common.free(program);
 
     const name = std.fmt.allocPrintSentinel(gpa, "{s}.xpm", .{program}, 0) catch common.oom();
     // The program chooses the name. It must not lead to another directory
@@ -228,7 +228,7 @@ fn blink(icon: *Icon) void {
 }
 
 fn forgetImage(icon: *Icon) void {
-    if (icon.file != null) c.wfree(icon.file);
+    if (icon.file != null) common.free(icon.file);
     icon.file = null;
     if (icon.file_image != null) c.RReleaseImage(icon.file_image);
     icon.file_image = null;

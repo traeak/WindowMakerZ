@@ -46,6 +46,7 @@ typedef struct WAppIcon {
 					 * something is pasted */
 	char *wm_class;
 	char *wm_instance;
+	int references;		/* see retain() in common.zig */
 	WTimer launch_timer;	/* until it looks normal again */
 	pid_t pid;			 /* for apps launched from the dock */
 	Window main_window;

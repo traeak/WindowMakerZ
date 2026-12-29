@@ -170,8 +170,8 @@ const Answer = enum { told, cancelled, gone };
 
 /// How to start the program. The icon is gone if the program ends meanwhile.
 pub fn askForCommand(icon: *AppIcon, title: [*:0]const u8) Answer {
-    _ = c.wretain(icon);
-    defer c.wrelease(icon);
+    common.retain(icon);
+    defer common.release(icon);
     icon.editing = true;
     defer icon.editing = false;
 
@@ -181,7 +181,7 @@ pub fn askForCommand(icon: *AppIcon, title: [*:0]const u8) Answer {
         icon.command = text;
         return .told;
     }
-    c.wfree(text);
+    common.free(text);
     if (icon.destroyed) return .gone;
     return if (answered) .told else .cancelled;
 }
@@ -335,7 +335,7 @@ export fn wDockDetach(dock: *Dock, icon: *AppIcon) void {
 }
 
 fn forget(text: *[*c]u8) void {
-    c.wfree(text.*);
+    common.free(text.*);
     text.* = null;
 }
 
@@ -366,7 +366,7 @@ pub export fn wClipMakeIconOmnipresent(icon: *AppIcon, omnipresent: c_int) c_int
         while (link.* != null) : (link = &link.*.*.next) if (link.*.*.aicon == @as([*c]AppIcon, icon)) {
             const found = link.*;
             link.* = found.*.next;
-            c.wfree(found);
+            common.free(found);
             screen.global_icon_count -= 1;
             break;
         };

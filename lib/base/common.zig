@@ -6,7 +6,7 @@ const cast = @import("cast").cast;
 const config = @import("config");
 const message_zig = @import("message.zig");
 
-/// C code may free this memory with wfree() or free(). The tests look for leaks.
+/// C code may free this memory with free(). The tests look for leaks.
 pub const gpa = if (builtin.is_test) std.testing.allocator else std.heap.c_allocator;
 
 /// It starts no threads and leaves the signal handlers alone, so the C code

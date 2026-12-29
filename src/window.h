@@ -181,6 +181,7 @@ typedef struct WFakeGroupLeader {
 typedef struct WWindow {
 	struct WWindow *prev;			/* window focus list */
 	struct WWindow *next;
+	int references;				/* see retain() in common.zig */
 
 	WScreen *screen_ptr; 			/* pointer to the screen structure */
 	WWindowAttributes user_flags;		/* window attribute flags set by user */

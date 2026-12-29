@@ -73,14 +73,14 @@ fn readMonitors(screen: *c.WScreen) void {
     }
 
     const known = &screen.xine_info;
-    if (known.screens != null) c.wfree(known.screens);
+    if (known.screens != null) common.free(known.screens);
     known.screens = (gpa.dupe(c.WMRect, places[0..count]) catch common.oom()).ptr;
     known.count = @intCast(count);
     known.primary_head = primary;
     c.wGetScreenSize(screen.screen, &screen.scr_width, &screen.scr_height, null);
 
-    c.wfree(screen.usableArea);
-    c.wfree(screen.totalUsableArea);
+    common.free(screen.usableArea);
+    common.free(screen.totalUsableArea);
     const usable = gpa.alloc(c.WArea, count) catch common.oom();
     for (usable, places[0..count]) |*area, place| area.* = .{
         .x1 = place.pos.x,

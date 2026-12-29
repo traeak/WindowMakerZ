@@ -155,7 +155,7 @@ fn nameChanged(window: *Window) void {
     // It has a better one
     if (window.flags.net_has_title) return;
     const name = c.wGetName(window.client_win);
-    defer if (name != null) c.wfree(name);
+    defer if (name != null) common.free(name);
     c.wWindowUpdateName(window, name);
 }
 
@@ -167,14 +167,14 @@ fn commandChanged(window: *const Window) void {
     if (icon.docked) return;
     const command = c.GetCommandForWindow(window.main_window);
     if (command == null) return;
-    if (icon.command != null) c.wfree(icon.command);
+    if (icon.command != null) common.free(icon.command);
     icon.command = command;
 }
 
 fn hintsChanged(window: *Window) void {
     const hints: ?*c.XWMHints = c.wGetHints(window.client_win);
     const old_group = groupOf(window.wm_hints);
-    if (window.wm_hints != null) c.wfree(window.wm_hints);
+    if (window.wm_hints != null) common.free(window.wm_hints);
     window.wm_hints = hints;
 
     // A shared icon stays shared. And the description of a program belongs to it, whatever
@@ -358,7 +358,7 @@ fn readNormalHints(window: *Window, wanted: ?Place) void {
 
 /// The windows that have their own colors.
 export fn GetColormapWindows(window: *Window) void {
-    if (window.cmap_windows != null) c.wfree(window.cmap_windows);
+    if (window.cmap_windows != null) common.free(window.cmap_windows);
     window.cmap_window_no = 0;
     window.cmap_windows = @ptrCast(c.wGetNumbers(
         window.client_win,

@@ -111,12 +111,12 @@ pub export fn wWindowDestroy(window: *Window) void {
     c.wWindowUnsetMark(window);
     leaders.leave(window);
 
-    c.wfree(window.normal_hints);
-    c.wfree(window.wm_hints);
-    c.wfree(window.wm_instance);
-    c.wfree(window.wm_class);
-    c.wfree(window.wm_gnustep_attr);
-    c.wfree(window.cmap_windows);
+    common.free(window.normal_hints);
+    common.free(window.wm_hints);
+    common.free(window.wm_instance);
+    common.free(window.wm_class);
+    common.free(window.wm_gnustep_attr);
+    common.free(window.cmap_windows);
     c.wObjectRemove(window.client_win);
     if (window.frame != null) c.wFrameWindowDestroy(window.frame);
     if (window.icon != null) {
@@ -125,5 +125,5 @@ pub export fn wWindowDestroy(window: *Window) void {
         if (c.wPreferences.auto_arrange_icons != 0) c.wArrangeIcons(screen, c.True);
     }
     if (window.net_icon_image != null) c.RReleaseImage(window.net_icon_image);
-    c.wrelease(window);
+    common.release(window);
 }

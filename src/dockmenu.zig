@@ -31,7 +31,7 @@ const Icons = std.ArrayList(*AppIcon);
 
 /// While the user answers one, the docks do not react and no workspace is deleted, so that all
 /// docks stay. Programs can end, and their icons with them if they are not docked or only
-/// attracted: use wretain() for an icon and look at `destroyed`.
+/// attracted: use common.retain() for an icon and look at `destroyed`.
 pub const Question = struct {
     before: @TypeOf(c.w_global.program.state),
 
@@ -98,7 +98,7 @@ fn renameWorkspace(_: *Menu, entry: *Entry) void {
     const screen: *Screen = dockOf(entry).screen_ptr;
     const number = screen.current_workspace;
     var name: [*c]u8 = common.copyText(screen.workspaces[@intCast(number)].*.name);
-    defer c.wfree(name);
+    defer common.free(name);
     var message: [128]u8 = undefined;
     _ = c.snprintf(&message, message.len, tr("Type the name for workspace %i:"), number + 1);
     if (askForText(screen, tr("Rename Workspace"), @ptrCast(&message), &name)) c.wWorkspaceRename(screen, number, name);
@@ -130,7 +130,7 @@ fn removeIcons(_: *Menu, entry: *Entry) void {
     var icons = selectedOf(dock);
     defer icons.deinit(gpa);
     if (icons.items.len > 0) {
-        for (icons.items) |icon| _ = c.wretain(icon);
+        for (icons.items) |icon| common.retain(icon);
         const title = if (dock.type == c.WM_CLIP) tr("Workspace Clip") else tr("Drawer");
         const confirmed = confirms(dock.screen_ptr, title, tr("All selected icons will be removed!"));
         // Some programs may have ended meanwhile
@@ -140,7 +140,7 @@ fn removeIcons(_: *Menu, entry: *Entry) void {
                 icons.items[count] = icon;
                 count += 1;
             }
-            c.wrelease(icon);
+            common.release(icon);
         }
         icons.shrinkRetainingCapacity(count);
         if (!confirmed) return;
@@ -269,8 +269,8 @@ fn kill(menu: *Menu, entry: *Entry) void {
     const icon = iconOf(entry);
     const screen: *Screen = menu.menu.*.screen_ptr;
     // The program may end while we ask
-    _ = c.wretain(icon);
-    defer c.wrelease(icon);
+    common.retain(icon);
+    defer common.release(icon);
     icon.editing = true;
     defer icon.editing = false;
     const group = groupOf(screen, icon);
@@ -440,7 +440,7 @@ fn add(menu: *Menu, text: [*:0]const u8, function: ?*const Callback) *Entry {
 /// It gets one of several texts later, which nobody frees.
 fn addVarying(menu: *Menu, text: [*:0]const u8, function: ?*const Callback) *Entry {
     const entry = add(menu, text, function);
-    c.wfree(entry.text);
+    common.free(entry.text);
     setText(entry, text);
     return entry;
 }
@@ -621,7 +621,7 @@ fn updateWorkspaces(menu: *Menu, icon: *AppIcon) void {
         if (number < menu.entry_no) {
             const entry: *Entry = menu.entries[i];
             if (std.mem.orderZ(u8, entry.text, name) != .eq) {
-                c.wfree(entry.text);
+                common.free(entry.text);
                 entry.text = common.copyText(name);
                 menu.flags.realized = false;
             }

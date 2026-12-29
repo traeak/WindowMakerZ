@@ -110,7 +110,7 @@ export fn wCoreCreateShadow(screen: *c.WScreen, size: c_int) *Core {
 }
 
 fn create(screen: *c.WScreen, window: c.Window, look: colors.Look, width: c_int, height: c_int) *Core {
-    const core: *Core = @ptrCast(@alignCast(c.wmalloc(@sizeOf(Core))));
+    const core: *Core = common.create(Core);
     core.window = window;
     core.width = width;
     core.height = height;
@@ -128,10 +128,10 @@ fn lookOf(core: *const Core) colors.Look {
 }
 
 export fn wCoreDestroy(core: *Core) void {
-    if (core.stacking != null) c.wfree(core.stacking);
+    if (core.stacking != null) common.free(core.stacking);
     c.wObjectRemove(core.window);
     _ = c.XDestroyWindow(c.dpy, core.window);
-    c.wfree(core);
+    common.free(core);
 }
 
 /// Without a width or a height it stays as it is.

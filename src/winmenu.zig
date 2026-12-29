@@ -164,7 +164,7 @@ fn enable(menu: *c.WMenu, command: Command, yes: bool) void {
 }
 
 fn setText(entry: *c.WMenuEntry, text: [*:0]const u8) void {
-    c.wfree(entry.text);
+    common.free(entry.text);
     entry.text = common.copyText(text);
 }
 
@@ -177,7 +177,7 @@ fn showKey(entry: *c.WMenuEntry, key: c_int) void {
 }
 
 fn setShortcut(entry: *c.WMenuEntry, text: ?[*:0]u8) void {
-    if (entry.rtext) |old| c.wfree(old);
+    if (entry.rtext) |old| common.free(old);
     entry.rtext = text;
 }
 
@@ -220,8 +220,8 @@ fn commandChosen(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
         .close => c.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, c.w_global.timestamp.last_event),
         .kill => {
             // It may close while we ask
-            _ = c.wretain(window);
-            defer c.wrelease(window);
+            common.retain(window);
+            defer common.release(window);
             if (mayKill(screen) and !window.flags.destroyed) c.wClientKill(window);
         },
         .other_maximization, .move_to, .options => {},
@@ -391,7 +391,7 @@ fn updateShortcuts(menu: *c.WMenu, window: *c.WWindow) void {
         const has_key = c.wKeyBindings[key].keycode != 0;
         const shortcut = if (has_key) shortcutOf(key) else null;
         if (sameText(entry.*.rtext, shortcut)) {
-            if (shortcut) |text| c.wfree(text);
+            if (shortcut) |text| common.free(text);
         } else {
             setShortcut(entry, shortcut);
             menu.flags.realized = false;

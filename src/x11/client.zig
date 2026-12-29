@@ -254,9 +254,9 @@ export fn wChildrenOf(window: c.Window, count: *c_uint) ?[*]c.Window {
     count.* = 0;
     if (c.XQueryTree(c.dpy, window, &root, &parent, &children, count) == 0) return null;
     defer _ = c.XFree(children);
-    const list: [*]c.Window = @ptrCast(@alignCast(c.wmalloc(@max(1, count.*) * @sizeOf(c.Window))));
-    if (count.* > 0) @memcpy(list, children[0..count.*]);
-    return list;
+    const list = common.allocate(c.Window, @max(1, count.*));
+    if (count.* > 0) @memcpy(list[0..count.*], children[0..count.*]);
+    return list.ptr;
 }
 
 /// Tell us when the window that leads others goes away or changes, too. Returns

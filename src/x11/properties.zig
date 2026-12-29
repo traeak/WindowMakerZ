@@ -2,7 +2,7 @@
 //! tell them. A property that has the wrong type or is too short counts as missing.
 //!
 //! Numbers, atoms and windows are `long` for the C code, however many bits they have
-//! on the way to the server. Free what the functions return with wfree().
+//! on the way to the server. Free what the functions return with free().
 
 const std = @import("std");
 const common = @import("../common.zig");
@@ -331,7 +331,7 @@ export fn wGetName(window: c.Window) ?[*:0]u8 {
 export fn wGetIconName(window: c.Window) ?[*:0]u8 {
     const name = readName(window, c.XA_WM_ICON_NAME) orelse return null;
     if (name[0] != 0) return name;
-    c.wfree(name);
+    common.free(name);
     return null;
 }
 

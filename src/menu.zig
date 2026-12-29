@@ -213,7 +213,7 @@ export fn wMenuInsertCallback(menu: *c.WMenu, index: c_int, text: ?[*:0]const u8
 
     if (menu.entry_no >= menu.alloced_entries) {
         menu.alloced_entries += 5;
-        menu.entries = @ptrCast(@alignCast(c.wrealloc(@ptrCast(menu.entries), @sizeOf(*c.WMenuEntry) * cast(usize, menu.alloced_entries))));
+        menu.entries = common.grow(menu.entries, menu.alloced_entries);
         copy.entries = menu.entries;
         copy.alloced_entries = menu.alloced_entries;
     }
@@ -266,7 +266,7 @@ export fn wMenuEntrySetCascade(menu: *c.WMenu, entry: *c.WMenuEntry, submenu: *c
 
 fn growSubmenus(menu: *c.WMenu) void {
     menu.cascade_no += 1;
-    menu.cascades = @ptrCast(@alignCast(c.wrealloc(@ptrCast(menu.cascades), @sizeOf(*c.WMenu) * cast(usize, menu.cascade_no))));
+    menu.cascades = common.grow(menu.cascades, menu.cascade_no);
 }
 
 /// Destroys the submenu of the entry, if there is one.
@@ -300,8 +300,8 @@ export fn wMenuRemoveItem(either: *c.WMenu, index: c_int) void {
 }
 
 fn freeEntry(entry: *c.WMenuEntry) void {
-    c.wfree(entry.text);
-    c.wfree(entry.rtext);
+    common.free(entry.text);
+    common.free(entry.rtext);
     if (entry.icon) |icon| c.wPixmapDestroy(icon);
     if (@hasField(c.WMenuEntry, "instances")) if (@field(entry, "instances")) |instances| plist.of(instances).?.release();
     if (entry.clientdata) |data| if (entry.free_cdata) |release_data| release_data(data);
@@ -369,10 +369,10 @@ fn free(menu: *c.WMenu, recurse: bool) void {
     if (!menu.flags.brother) {
         for (entriesOf(menu)) |entry| freeEntry(entry);
         if (recurse) for (submenusOf(menu)) |submenu| free(originalOf(submenu orelse continue), true);
-        c.wfree(@ptrCast(menu.entries));
+        common.free(menu.entries);
     }
     c.wMenuReleaseSurface(menu);
-    c.wfree(@ptrCast(menu.cascades));
+    common.free(menu.cascades);
     c.wCoreDestroy(menu.menu);
     c.wFrameWindowDestroy(menu.frame);
     if (!menu.flags.brother) free(menu.brother, false);
@@ -870,7 +870,7 @@ fn renameWorkspace(screen: *c.WScreen, number: c_int) void {
     var buffer: [128]u8 = undefined;
     _ = c.snprintf(&buffer, buffer.len, tr("Type the name for workspace %i:"), number + 1);
     var name: [*c]u8 = common.copyText(screen.workspaces[@intCast(number)].*.name);
-    defer c.wfree(name);
+    defer common.free(name);
     if (@as(?*c.WMenu, screen.root_menu)) |menu| wMenuUnmap(menu);
     if (c.wInputDialog(screen, tr("Rename Workspace"), &buffer, &name) != 0) c.wWorkspaceRename(screen, number, name);
 }

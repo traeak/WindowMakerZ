@@ -141,7 +141,7 @@ pub const IconChooser = struct {
         const short = try gpa.dupeSentinel(u8, name, 0);
         const path = chooser.file.text();
         const found = c.FindImage(c.wPreferences.icon_path, short);
-        defer if (found != null) c.wfree(found);
+        defer if (found != null) common.free(found);
         if (std.mem.eql(u8, paint.textOf(found), path)) return short;
         gpa.free(short);
         return try gpa.dupeSentinel(u8, path, 0);

@@ -607,7 +607,7 @@ const Inspector = struct {
             inspector.tell(tr("Error"), tr("Could not find icon \"%s\" specified for this window"), .{name.ptr});
             return false;
         }
-        defer c.wfree(path);
+        defer common.free(path);
         const image = iconfile.load(inspector.dialog.context, path, ui.colors.gray, 64, 64) orelse {
             inspector.tell(tr("Error"), tr("Could not open specified icon \"%s\":%s"), .{ name.ptr, c.RMessageForError(c.RErrorCode) });
             return false;

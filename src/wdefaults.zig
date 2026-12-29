@@ -165,7 +165,7 @@ export fn get_rimage_from_file(screen: *c.WScreen, path: ?[*:0]const u8, max_siz
 
 export fn get_default_image(screen: *c.WScreen) ?*c.RImage {
     const path = get_default_image_path() orelse return null;
-    defer c.wfree(path);
+    defer common.free(path);
     return get_rimage_from_file(screen, path, c.wPreferences.icon_size) orelse {
         common.warning(@src(), tr("could not find default icon \"%s\""), .{path});
         return null;
@@ -174,7 +174,7 @@ export fn get_default_image(screen: *c.WScreen) ?*c.RImage {
 
 export fn get_icon_image(screen: *c.WScreen, instance: ?[*:0]const u8, class: ?[*:0]const u8, max_size: c_int) ?*c.RImage {
     const path = get_icon_filename(instance, class, null, c.True);
-    defer c.wfree(path);
+    defer common.free(path);
     return get_rimage_from_file(screen, path, max_size);
 }
 

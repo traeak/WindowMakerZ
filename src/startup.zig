@@ -224,7 +224,7 @@ fn manageAll(screen: *c.WScreen, after_crash: bool) void {
     c.wGrabServer();
     var count: c_uint = 0;
     const children = c.wChildrenOf(screen.root_win, &count);
-    defer c.wfree(children);
+    defer common.free(children);
     const windows: []c.Window = if (count > 0) children[0..count] else &.{};
     screen.flags.startup = true;
 
@@ -257,7 +257,7 @@ fn forgetIcons(windows: []c.Window) void {
     for (windows, 0..) |window, i| {
         if (window == c.None) continue;
         const hints: *c.XWMHints = c.wGetHints(window) orelse continue;
-        defer c.wfree(hints);
+        defer common.free(hints);
         if (hints.flags & c.IconWindowHint == 0) continue;
         // A window that says that it is its own icon stays
         for (windows, 0..) |*icon, j| if (j != i and icon.* == hints.icon_window) {

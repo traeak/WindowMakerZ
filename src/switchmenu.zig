@@ -82,7 +82,7 @@ fn titleOf(screen: *c.WScreen, window: *const c.WWindow, comptime limit: usize) 
 /// The mark of the window and its workspace.
 fn writeRightText(entry: *c.WMenuEntry, screen: *const c.WScreen, window: *const c.WWindow) void {
     const mark: ?[*:0]u8 = if (window.mark_key_label) |label| shortcuts.show(label) else null;
-    defer c.wfree(mark);
+    defer common.free(mark);
     const workspace: [*c]const u8 = if (isOmnipresent(window)) "*" else screen.workspaces[@intCast(window.frame.*.workspace)].*.name;
     if (mark) |label| {
         _ = c.snprintf(entry.rtext, longest_right_text, "[%s] [%s]", label, workspace);
@@ -103,9 +103,9 @@ fn windowChosen(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
 fn add(menu: *c.WMenu, screen: *c.WScreen, window: *c.WWindow) void {
     const title = titleOf(screen, window, c.MAX_MENU_TEXT_LENGTH + 6);
     const entry: *c.WMenuEntry = c.wMenuInsertCallback(menu, placeFor(menu, window), title, windowChosen, window);
-    c.wfree(title);
+    common.free(title);
     entry.icon = iconFor(screen, window);
-    entry.rtext = @ptrCast(c.wmalloc(longest_right_text));
+    entry.rtext = common.allocate(u8, longest_right_text).ptr;
     writeRightText(entry, screen, window);
     entry.flags.indicator = true;
     if (window.flags.hidden) {
@@ -132,7 +132,7 @@ fn move(menu: *c.WMenu, index: usize, screen: *c.WScreen, window: *c.WWindow) vo
     c.wMenuRemoveItem(menu, @intCast(index));
 
     const new: *c.WMenuEntry = c.wMenuInsertCallback(menu, place, old.text, windowChosen, window);
-    c.wfree(old.text);
+    common.free(old.text);
     new.rtext = old.rtext;
     new.icon = old.icon;
     new.flags.indicator = true;
@@ -167,7 +167,7 @@ export fn UpdateSwitchMenu(screen: *c.WScreen, window: *c.WWindow, action: c_int
         },
         c.ACTION_CHANGE => {
             const entry: *c.WMenuEntry = menu.entries[index];
-            c.wfree(entry.text);
+            common.free(entry.text);
             entry.text = titleOf(screen, window, c.MAX_MENU_TEXT_LENGTH);
             writeRightText(entry, screen, window);
             sizeChanged(menu);

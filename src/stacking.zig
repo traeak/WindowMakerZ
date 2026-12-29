@@ -50,7 +50,7 @@ export fn RemakeStackList(screen: *c.WScreen) void {
         common.warning(@src(), common.tr("could not get window list!!"), .{});
         return;
     };
-    defer c.wfree(windows);
+    defer common.free(windows);
     Levels.of(screen).entries.clearRetainingCapacity();
     screen.window_count = 0;
     for (windows[0..count]) |window| {

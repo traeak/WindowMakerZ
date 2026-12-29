@@ -43,7 +43,7 @@ fn bestImage(numbers: []const c_long, wanted: c_int) ?*c.RImage {
 pub fn read(window: c.Window) ?*c.RImage {
     var count: c_int = undefined;
     const numbers = c.wGetNumbers(window, atom(.wm_icon), c.XA_CARDINAL, 2, &count) orelse return null;
-    defer c.wfree(numbers);
+    defer common.free(numbers);
     const image = bestImage(numbers[0..cast(usize, count)], wantedSize()) orelse return null;
     return c.wIconValidateIconSize(image, c.wPreferences.icon_size);
 }
@@ -64,7 +64,7 @@ pub fn updatePlace(window: *c.WWindow) void {
     const place = c.wGetNumbers(window.client_win, atom(.wm_icon_geometry), c.XA_CARDINAL, 4, null);
     flags.net_handle_icon = place != null;
     if (place) |numbers| {
-        defer c.wfree(numbers);
+        defer common.free(numbers);
         window.icon_x = @truncate(numbers[0]);
         window.icon_y = @truncate(numbers[1]);
         window.icon_w = @truncate(numbers[2]);

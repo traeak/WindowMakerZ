@@ -137,7 +137,7 @@ fn renderTitle(frame: *const c.WFrameWindow, back: Back) ?*Image {
     const all_buttons = new_style or (shown.left and (shown.language or !has_language) and shown.right);
 
     const shortened = fonts.shorten(fonts.get(frame.font.*), frame.title, titlebar.width - left - right);
-    defer c.wfree(shortened);
+    defer common.free(shortened);
     const title = paint.textOf(shortened);
     const font = fonts.get(frame.font.*);
     const w = font.width(title);

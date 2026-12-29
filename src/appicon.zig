@@ -49,7 +49,7 @@ fn createForWindow(leader: *Window) *AppIcon {
 fn create(instance: ?[*:0]const u8, class: ?[*:0]const u8) *AppIcon {
     const icon = gpa.create(AppIcon) catch common.oom();
     icon.* = std.mem.zeroInit(AppIcon, .{ .xindex = -1, .yindex = -1 });
-    _ = c.wretain(icon);
+    common.retain(icon);
     if (class) |name| icon.wm_class = common.copyText(name);
     if (instance) |name| icon.wm_instance = common.copyText(name);
     return icon;
@@ -67,21 +67,21 @@ fn attach(icon: *AppIcon, image: *c.WIcon) void {
     c.AddToStackList(core);
 }
 
-/// Who called wretain() can still read it after that.
+/// Who called common.retain() can still read it after that.
 export fn wAppIconDestroy(icon: *AppIcon) void {
     const screen = screenOf(icon);
     // It may still wait to be painted after a launch
     timers.stop(&icon.launch_timer);
     c.RemoveFromStackList(icon.icon.*.core);
     c.wIconDestroy(icon.icon);
-    c.wfree(icon.command);
-    if (has_drops) c.wfree(icon.dnd_command);
-    c.wfree(icon.paste_command);
-    c.wfree(icon.wm_instance);
-    c.wfree(icon.wm_class);
+    common.free(icon.command);
+    if (has_drops) common.free(icon.dnd_command);
+    common.free(icon.paste_command);
+    common.free(icon.wm_instance);
+    common.free(icon.wm_class);
     removeFromList(screen, icon);
     icon.destroyed = true;
-    c.wrelease(icon);
+    common.release(icon);
 }
 
 fn screenOf(icon: *const AppIcon) *Screen {
@@ -260,7 +260,7 @@ export fn save_appicon(maybe: ?*AppIcon) void {
     const icon = maybe orelse return;
     if (!icon.docked or icon.attracted) return;
     const file: [*:0]u8 = c.wIconStore(icon.icon) orelse return;
-    defer c.wfree(file);
+    defer common.free(file);
     useImage(file, icon.wm_instance, icon.wm_class);
 }
 
@@ -280,7 +280,7 @@ fn useImage(file: [*:0]const u8, instance: ?[*:0]const u8, class: ?[*:0]const u8
     proplist.case_sensitive = true;
     defer proplist.case_sensitive = false;
     const name = c.get_name_for_instance_class(instance, class);
-    defer c.wfree(name);
+    defer common.free(name);
     const program = std.mem.span(name);
 
     const all = plist.of(c.w_global.domain.window_attr.*.dictionary).?;
@@ -304,7 +304,7 @@ fn openMenu(application: *Application, x: c_int, y: c_int) *c.WMenu {
     if (screen.icon_menu == null) {
         screen.icon_menu = createMenu(screen);
         // From now on it is one of two that nobody frees
-        c.wfree(screen.icon_menu.*.entries[1].*.text);
+        common.free(screen.icon_menu.*.entries[1].*.text);
     }
     const menu: *c.WMenu = screen.icon_menu;
     menu.entries[1].*.text = @constCast(if (application.flags.hidden) tr("Unhide") else tr("Hide"));
@@ -365,13 +365,13 @@ fn chooseImage(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
     icon.editing = true;
     const screen = screenOf(icon);
     // The application may end while we ask
-    _ = c.wretain(icon);
-    defer c.wrelease(icon);
+    common.retain(icon);
+    defer common.release(icon);
     defer icon.editing = false;
 
     var file: [*c]u8 = null;
     if (c.wIconChooserDialog(screen, &file, icon.wm_instance, icon.wm_class) == 0) return;
-    defer c.wfree(file);
+    defer common.free(file);
     if (icon.destroyed) return;
     if (c.wIconChangeImageFile(icon.icon, file) == 0) {
         _ = c.wMessageDialog(screen, tr("Error"), tr("Could not open specified icon file"), tr("OK"), null, null);
@@ -397,8 +397,8 @@ fn kill(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
     // The application may end while we ask
     const leader: *Window = application.main_window_desc;
     const group = leader.fake_group;
-    _ = c.wretain(leader);
-    defer c.wrelease(leader);
+    common.retain(leader);
+    defer common.release(leader);
     if (c.wPreferences.dont_confirm_kill == 0 and
         c.wMessageDialog(menu.*.frame.*.screen_ptr, tr("Kill Application"), question, tr("Yes"), tr("No"), null) != c.WAPRDefault) return;
 
@@ -688,8 +688,8 @@ const Move = struct {
         }
 
         // It fails if the user does not tell the command. The application may end while we ask
-        _ = c.wretain(icon);
-        defer c.wrelease(icon);
+        common.retain(icon);
+        defer common.release(icon);
         const home = move.home orelse {
             if (c.wDockAttachIcon(dock, icon, move.column, move.row) == 0 and !icon.destroyed) {
                 if (dock.type == c.WM_DRAWER) c.wDrawerFillTheGap(dock, icon, c.False);

@@ -21,7 +21,7 @@ comptime {
 }
 
 /// What the Xinerama extension says, for servers without a RandR that we can use. NULL
-/// if it is not in use. Free it with wfree().
+/// if it is not in use. Free it with free().
 export fn wGetHeads(count: *c_int) ?[*]c.WMRect {
     count.* = 0;
     if (!@hasDecl(c, "USE_XINERAMA")) return null;
@@ -31,12 +31,12 @@ export fn wGetHeads(count: *c_int) ?[*]c.WMRect {
         _ = c.XFree(heads);
     };
     const number: usize = @intCast(count.*);
-    const result: [*]c.WMRect = @ptrCast(@alignCast(c.wmalloc(@sizeOf(c.WMRect) * (number + 1))));
+    const result = common.allocate(c.WMRect, number + 1);
     for (0..number) |i| {
         const head = heads[i];
         result[i] = rect(head.x_org, head.y_org, head.width, head.height);
     }
-    return result;
+    return result.ptr;
 }
 
 fn rect(x: c_int, y: c_int, w: c_int, h: c_int) c.WMRect {

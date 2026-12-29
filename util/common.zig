@@ -10,7 +10,7 @@ comptime {
 /// The headers.
 pub const c = @import("c");
 
-/// C code may free this memory with wfree() or free().
+/// C code may free this memory with free().
 pub const gpa = std.heap.c_allocator;
 
 pub fn oom() noreturn {

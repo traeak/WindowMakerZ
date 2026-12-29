@@ -29,7 +29,7 @@ fn add(data: *ewmh.Data, window: c.Window) void {
     // enough to place and maximize windows
     const numbers = c.wGetNumbers(window, atom(.wm_strut), c.XA_CARDINAL, 4, null) orelse
         c.wGetNumbers(window, atom(.wm_strut_partial), c.XA_CARDINAL, 4, null) orelse return;
-    defer c.wfree(numbers);
+    defer common.free(numbers);
     data.areas.append(gpa, .{
         .window = window,
         .left = @truncate(numbers[0]),

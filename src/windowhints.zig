@@ -15,14 +15,14 @@ const atom = ewmh.atom;
 export fn wNETWMCheckClientHints(window: *c.WWindow, level: *c_int, workspace: *c_int) void {
     const client = window.client_win;
     if (c.wGetNumbers(client, atom(.wm_desktop), c.XA_CARDINAL, 1, null)) |numbers| {
-        defer c.wfree(numbers);
+        defer common.free(numbers);
         if (numbers[0] == -1) {
             window.client_flags.omnipresent = true;
         } else workspace.* = @truncate(numbers[0]);
     }
     var count: c_int = undefined;
     if (c.wGetNumbers(client, atom(.wm_state), c.XA_ATOM, 1, &count)) |states| {
-        defer c.wfree(states);
+        defer common.free(states);
         for (states[0..cast(usize, count)]) |state| windowstates.startWith(window, @bitCast(state));
     }
     if (windowtypes.read(window)) |wanted| level.* = wanted;
@@ -47,7 +47,7 @@ fn copyOpacity(window: *c.WWindow) void {
     if (window.frame == null) return;
     const frame = window.frame.*.core.*.window;
     if (c.wGetNumbers(window.client_win, atom(.wm_window_opacity), c.XA_CARDINAL, 1, null)) |numbers| {
-        defer c.wfree(numbers);
+        defer common.free(numbers);
         c.wSetNumber(frame, atom(.wm_window_opacity), c.XA_CARDINAL, numbers[0]);
     } else c.wDeleteProperty(frame, atom(.wm_window_opacity));
 }
@@ -78,7 +78,7 @@ fn updateName(window: *c.WWindow) void {
     // Without it the old property counts
     const name = good orelse c.wGetName(window.client_win);
     c.wWindowUpdateName(window, name);
-    if (name) |known| c.wfree(known);
+    if (name) |known| common.free(known);
 }
 
 /// The caller frees it.
@@ -94,7 +94,7 @@ pub fn iconName(window: c.Window) ?[*:0]u8 {
 /// Of its program, or 0.
 export fn wNETWMGetPidForWindow(window: c.Window) c_int {
     const numbers = c.wGetNumbers(window, atom(.wm_pid), c.XA_CARDINAL, 1, null) orelse return 0;
-    defer c.wfree(numbers);
+    defer common.free(numbers);
     return @truncate(numbers[0]);
 }
 

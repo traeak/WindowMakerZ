@@ -90,10 +90,10 @@ fn manage(screen: *c.WScreen) bool {
 fn giveUp(screen: *c.WScreen) void {
     c.wStopManaging(screen);
     deinit(screen);
-    c.wfree(screen.xine_info.screens);
+    common.free(screen.xine_info.screens);
     leaders.deinit(screen);
-    c.wfree(screen.totalUsableArea);
-    c.wfree(screen.usableArea);
+    common.free(screen.totalUsableArea);
+    common.free(screen.usableArea);
     const levels: *Levels = .of(screen);
     levels.entries.deinit(gpa);
     gpa.destroy(levels);

@@ -189,12 +189,12 @@ const DockSettings = struct {
     /// The one of the file in the field.
     fn showIcon(settings: *DockSettings) error{OutOfMemory}!void {
         const name = try nonEmpty(settings.file) orelse return settings.view.setImage(null);
-        defer c.wfree(name);
+        defer common.free(name);
         const path = c.FindImage(c.wPreferences.icon_path, name) orelse {
             common.warning(@src(), tr("could not find icon %s, used in a docked application"), .{name});
             return settings.view.setImage(null);
         };
-        defer c.wfree(path);
+        defer common.free(path);
         const size: i32 = c.wPreferences.icon_size;
         settings.view.setImage(iconfile.load(settings.dialog.context, path, ui.colors.gray, size, size));
     }
@@ -235,7 +235,7 @@ const DockSettings = struct {
     fn apply(settings: *DockSettings) error{OutOfMemory}!bool {
         const icon = settings.icon;
         const file = try nonEmpty(settings.file);
-        defer if (file) |name| c.wfree(name);
+        defer if (file) |name| common.free(name);
         if (c.wIconChangeImageFile(icon.icon, file orelse null) != 0) {
             c.wIconPaint(icon.icon);
             c.wDefaultChangeIcon(icon.wm_instance, icon.wm_class, file orelse null);
@@ -257,7 +257,7 @@ const DockSettings = struct {
     }
 
     fn replace(old: *[*c]u8, new: ?[*:0]u8) void {
-        if (old.* != null) c.wfree(old.*);
+        if (old.* != null) common.free(old.*);
         old.* = new orelse null;
     }
 

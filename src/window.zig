@@ -26,8 +26,8 @@ export fn wWindowFor(id: c.Window) ?*Window {
 
 /// Without anything. wWindowDestroy() frees it.
 pub export fn wWindowCreate() *Window {
-    const window: *Window = @ptrCast(@alignCast(c.wmalloc(@sizeOf(Window))));
-    _ = c.wretain(window);
+    const window: *Window = common.create(Window);
+    common.retain(window);
     const object = &window.client_descriptor;
     object.handle_mousedown = windowclicks.pressed;
     object.parent = window;
@@ -113,7 +113,7 @@ pub export fn wWindowSetMark(window: *Window, label: [*:0]const u8) void {
 
 pub export fn wWindowUnsetMark(window: *Window) void {
     if (window.mark_key_label == null) return;
-    c.wfree(window.mark_key_label);
+    common.free(window.mark_key_label);
     window.mark_key_label = null;
     c.UpdateSwitchMenu(window.screen_ptr, window, c.ACTION_CHANGE);
 }

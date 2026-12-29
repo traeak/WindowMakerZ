@@ -99,7 +99,7 @@ void wCoreRestack(WCoreWindow *const *cores, int count);
 /* For any window; False if it is gone. See x11/client.zig */
 Bool wGetWindowInfo(Window window, WWindowInfo *info);
 Bool wGetPlace(Window window, int *x, int *y, unsigned *width, unsigned *height);
-/* The lowest one is the first. Free them with wfree(). */
+/* The lowest one is the first. Free them with free(). */
 Window *wChildrenOf(Window window, unsigned *count);
 /* None if it is gone */
 Window wRootOf(Window window);

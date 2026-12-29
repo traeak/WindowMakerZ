@@ -18,11 +18,11 @@ pub const Saved = struct {
     next: ?*Saved,
 
     fn destroy(saved: *Saved) void {
-        c.wfree(saved.instance);
-        c.wfree(saved.class);
-        c.wfree(saved.command);
-        c.wfree(saved.state.mark_key);
-        c.wfree(saved.state);
+        common.free(saved.instance);
+        common.free(saved.class);
+        common.free(saved.command);
+        common.free(saved.state.mark_key);
+        common.free(saved.state);
         gpa.destroy(saved);
     }
 };
@@ -30,7 +30,7 @@ pub const Saved = struct {
 /// The newest one first.
 var first: ?*Saved = null;
 
-/// Copies the texts and takes the state, which wfree() can free.
+/// Copies the texts and takes the state, which free() can free.
 pub export fn wWindowAddSavedState(instance: ?[*:0]const u8, class: ?[*:0]const u8, command: ?[*:0]const u8, process: c.pid_t, state: *c.WSavedState) void {
     const saved = gpa.create(Saved) catch common.oom();
     saved.* = .{
@@ -52,12 +52,12 @@ fn copy(text: ?[*:0]const u8) ?[*:0]u8 {
 pub fn find(window: c.Window) ?*Saved {
     if (first == null) return null;
     const command = c.GetCommandForWindow(window) orelse return null;
-    defer c.wfree(command);
+    defer common.free(command);
     var class: [*c]u8 = null;
     var instance: [*c]u8 = null;
     const has_class = c.PropGetWMClass(window, &class, &instance) != 0;
-    defer c.wfree(class);
-    defer c.wfree(instance);
+    defer common.free(class);
+    defer common.free(instance);
     if (!has_class) return null;
 
     var next = first;
@@ -89,11 +89,11 @@ pub fn forgetProcess(process: c.pid_t) void {
 
 // Properties, for a restart of the window manager
 
-/// Free the mark with wfree().
+/// Free the mark with free().
 pub fn beforeRestart(window: c.Window) ?c.WSavedState {
     const atoms = &c.w_global.atom.wmaker;
     const data = c.wTakeNumbers(window, atoms.state, atoms.state, 10, null) orelse return null;
-    defer c.wfree(data);
+    defer common.free(data);
     var state: c.WSavedState = .{
         .workspace = @truncate(data[0]),
         .miniaturized = @truncate(data[1]),
@@ -108,7 +108,7 @@ pub fn beforeRestart(window: c.Window) ?c.WSavedState {
         .mark_key = c.wTakeText(window, atoms.mark_key, c.XA_STRING, null),
     };
     if (state.mark_key != null and state.mark_key[0] == 0) {
-        c.wfree(state.mark_key);
+        common.free(state.mark_key);
         state.mark_key = null;
     }
     return state;

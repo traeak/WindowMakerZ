@@ -56,7 +56,7 @@ fn lastResort() *render.Font {
     std.process.exit(1);
 }
 
-/// The text as it fits, for wfree().
+/// The text as it fits, for free().
 pub fn shorten(font: *render.Font, text: [*:0]const u8, longest: c_int) [*:0]u8 {
     return (shortening.shorten(gpa, std.mem.span(text), longest, font) catch common.oom()).ptr;
 }

@@ -5,7 +5,7 @@ const common = @import("common.zig");
 const files = @import("base").files;
 const gpa = common.gpa;
 
-/// Returns the path for wfree(), or NULL.
+/// Returns the path for free(), or NULL.
 export fn FindImage(c_directories: ?[*:0]const u8, file: [*:0]const u8) ?[*:0]u8 {
     const directories = if (c_directories) |list| std.mem.span(list) else "";
     const name = std.mem.span(file);
