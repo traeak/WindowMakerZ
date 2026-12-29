@@ -7,6 +7,7 @@ const notifications = @import("notifications.zig");
 const setting = @import("setting.zig");
 const effects = @import("settingeffects.zig");
 const shortcuts = @import("settingshortcuts.zig");
+const backgrounds = @import("backgrounds.zig");
 const c = common.c;
 const proplist = @import("base").proplist;
 const Plist = proplist.PropList;
@@ -487,7 +488,7 @@ pub fn read(screen: *c.WScreen, maybe: ?*Plist, old: ?*Plist) void {
         refresh = refresh.with(change);
         if (!has_helper and std.mem.eql(u8, one.key, "WorkspaceSpecificBack")) needs_background = true;
     }
-    if (refresh.background_helper_unused) c.stop_bg_helper(screen);
+    if (refresh.background_helper_unused) backgrounds.stop_bg_helper(screen);
     if (!screen.flags.startup) show(screen, refresh);
 }
 

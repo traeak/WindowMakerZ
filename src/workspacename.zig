@@ -8,6 +8,7 @@ const gpa = common.gpa;
 const fonts = @import("fonts.zig");
 const paint = @import("paint.zig");
 const present = @import("x11/present.zig");
+const xinerama = @import("xinerama.zig");
 const render = @import("render");
 const Canvas = render.Canvas;
 const Image = render.Image;
@@ -100,7 +101,7 @@ fn callLater(screen: *c.WScreen, delay: c_int) void {
 
 fn placeFor(screen: *c.WScreen, w: i32, h: i32) struct { i32, i32 } {
     const position = c.wPreferences.workspace_name_display_position;
-    const head = c.wGetRectForHead(screen, c.wGetHeadForPointerLocation(screen));
+    const head = xinerama.wGetRectForHead(screen, xinerama.wGetHeadForPointerLocation(screen));
     const center_x = head.pos.x + @divTrunc(@as(i32, @intCast(head.size.width)) - w, 2);
     const center_y = head.pos.y + @divTrunc(@as(i32, @intCast(head.size.height)) - h, 2);
     const right = screen.scr_width - w - padding;

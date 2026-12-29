@@ -10,7 +10,10 @@ const placement = @import("placement.zig");
 const stacking = @import("stacking.zig");
 const zoom = @import("zoom.zig");
 const client = @import("client.zig");
+const shade = @import("shade.zig");
 const x11_client = @import("x11/client.zig");
+const arrange = @import("arrange.zig");
+const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -99,7 +102,7 @@ fn showFrom(window: *Window, maybe: ?*const c.WAppIcon) void {
     changed(window);
 }
 
-export fn wHideApplication(maybe: ?*Application) void {
+pub fn wHideApplication(maybe: ?*Application) void {
     const application = maybe orelse return common.warning(@src(), "trying to hide a non grouped window", .{});
     const leader: *Window = application.main_window_desc orelse
         return common.warning(@src(), "group leader not found for window group", .{});
@@ -122,7 +125,7 @@ export fn wHideApplication(maybe: ?*Application) void {
 
     if (had_focus) focus.wSetFocusTo(screen, if (c.wPreferences.focus_mode == c.WKF_CLICK) firstVisible(screen) else null);
     application.flags.hidden = true;
-    if (c.wPreferences.auto_arrange_icons != 0) c.wArrangeIcons(screen, c.True);
+    if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
     paintIcon(application);
 }
 
@@ -143,7 +146,7 @@ fn paintIcon(application: *const Application) void {
 
 /// With `all` those that are miniaturized or shaded too. That handles other events, and the
 /// application may be gone then.
-pub export fn wUnhideApplication(maybe: ?*Application, all: c.Bool, bring_here: c.Bool) void {
+pub fn wUnhideApplication(maybe: ?*Application, all: c.Bool, bring_here: c.Bool) void {
     const application = maybe orelse return;
     const leader = application.main_window;
     const screen: *c.WScreen = application.main_window_desc.*.screen_ptr;
@@ -181,7 +184,7 @@ pub export fn wUnhideApplication(maybe: ?*Application, all: c.Bool, bring_here: 
                 stacking.wRaiseFrame(window.frame.*.core);
                 if (window.frame.*.workspace == screen.current_workspace) {
                     c.wCoreMap(window.frame.*.core);
-                    if (all != 0) c.wUnshadeWindow(window);
+                    if (all != 0) shade.wUnshadeWindow(window);
                 }
                 changed(window);
             } else if (window.flags.hidden) {
@@ -207,7 +210,7 @@ pub export fn wUnhideApplication(maybe: ?*Application, all: c.Bool, bring_here: 
         focus.wSetFocusTo(screen, last);
     } else if (focused != null) focus.wSetFocusTo(screen, focused);
     application.last_focused = null;
-    if (c.wPreferences.auto_arrange_icons != 0) c.wArrangeIcons(screen, c.True);
+    if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
     paintIcon(application);
 }
 
@@ -218,7 +221,7 @@ fn showIcon(screen: *c.WScreen, window: *Window, is_here: bool) void {
     if (!icon.mapped) {
         var x: c_int = undefined;
         var y: c_int = undefined;
-        placement.PlaceIcon(screen, &x, &y, c.wGetHeadForWindow(window));
+        placement.PlaceIcon(screen, &x, &y, xinerama.wGetHeadForWindow(window));
         if (window.icon_x != x or window.icon_y != y) c.wCoreMove(icon.core, x, y);
         window.icon_x = x;
         window.icon_y = y;
@@ -257,7 +260,7 @@ pub fn miniaturizeAll(screen: *c.WScreen) void {
 }
 
 /// Hides the applications of the other windows, and miniaturizes windows without one.
-export fn wHideOtherApplications(maybe: ?*Window) void {
+pub fn wHideOtherApplications(maybe: ?*Window) void {
     const stays = maybe orelse return;
     const screen: *c.WScreen = stays.screen_ptr;
     var next: ?*Window = screen.focused_window;

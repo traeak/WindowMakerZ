@@ -1,6 +1,7 @@
 //! Windows that are rolled up, so that only the title bar is left.
 
 const common = @import("common.zig");
+const focus = @import("focus.zig");
 const notifications = @import("notifications.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
@@ -22,7 +23,7 @@ fn changed(window: *c.WWindow) void {
 }
 
 /// Handles other events at the end. The window may be gone then.
-export fn wShadeWindow(window: *c.WWindow) void {
+pub fn wShadeWindow(window: *c.WWindow) void {
     if (window.flags.shaded) return;
     const screen: *c.WScreen = window.screen_ptr;
     const frame = window.frame;
@@ -44,7 +45,7 @@ export fn wShadeWindow(window: *c.WWindow) void {
     if (@hasDecl(c, "USE_ANIMATIONS") and !screen.flags.startup) c.wHandlePendingEvents();
 }
 
-export fn wUnshadeWindow(window: *c.WWindow) void {
+pub fn wUnshadeWindow(window: *c.WWindow) void {
     if (!window.flags.shaded) return;
     const frame = window.frame;
     window.flags.shaded = false;
@@ -58,7 +59,7 @@ export fn wUnshadeWindow(window: *c.WWindow) void {
     c.wWindowSynthConfigureNotify(window);
 
     // The program did not have the focus while the window was shaded
-    if (window.flags.focused) c.wSetFocusTo(window.screen_ptr, window);
+    if (window.flags.focused) focus.wSetFocusTo(window.screen_ptr, window);
     changed(window);
 }
 

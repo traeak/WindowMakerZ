@@ -6,6 +6,8 @@ const defaults = @import("defaults.zig");
 const requests = @import("requests.zig");
 const colormap = @import("x11/colormap.zig");
 const dragdrop = @import("x11/dragdrop.zig");
+const hide_zig = @import("hide.zig");
+const miniaturize = @import("miniaturize.zig");
 const objects = @import("x11/objects.zig");
 const stacking = @import("stacking.zig");
 const c = common.c;
@@ -19,7 +21,7 @@ pub fn received(event: *c.WEvent) void {
 
     if (kind == atoms.wm.change_state and event.format == 32 and first == c.IconicState) {
         const window = maybe orelse return;
-        if (!window.flags.miniaturized) c.wIconifyWindow(window);
+        if (!window.flags.miniaturized) miniaturize.wIconifyWindow(window);
     } else if (kind == atoms.wm.colormap_notify and event.format == 32) {
         const screen = c.wScreenForRootWindow(event.window) orelse return;
         colormap.wColormapAllowClientInstallation(screen, @intFromBool(event.data.l[1] == 1));
@@ -64,11 +66,11 @@ fn hide(window: c.Window, maybe: ?*c.WWindow, function: c_long) void {
     const application: ?*c.WApplication = c.wApplicationOf(window);
     switch (function) {
         c.WMFHideOtherApplications => if (application) |known| {
-            c.wHideOtherApplications(known.main_window_desc);
-        } else if (maybe) |managed| c.wHideOtherApplications(managed),
+            hide_zig.wHideOtherApplications(known.main_window_desc);
+        } else if (maybe) |managed| hide_zig.wHideOtherApplications(managed),
         c.WMFHideApplication => if (application) |known| {
-            c.wHideApplication(known);
-        } else if (maybe) |managed| c.wHideApplication(c.wApplicationOf(managed.main_window)),
+            hide_zig.wHideApplication(known);
+        } else if (maybe) |managed| hide_zig.wHideApplication(c.wApplicationOf(managed.main_window)),
         else => {},
     }
 }

@@ -3,14 +3,22 @@
 const std = @import("std");
 const common = @import("common.zig");
 const directions_zig = @import("directions.zig");
+const focus = @import("focus.zig");
+const hide = @import("hide.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
+const maximize = @import("maximize.zig");
+const miniaturize = @import("miniaturize.zig");
+const movewindow = @import("movewindow.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 const programsettings = @import("programsettings.zig");
+const resizewindow = @import("resizewindow.zig");
+const shade = @import("shade.zig");
 const stacking = @import("stacking.zig");
 const winmenu = @import("winmenu.zig");
 const x11_client = @import("x11/client.zig");
+const xinerama = @import("xinerama.zig");
 const settings = &c.wPreferences;
 
 const Window = c.WWindow;
@@ -28,7 +36,7 @@ fn begin(window: *Window, event: *c.WEvent) void {
 
 fn focusIfClicked(window: *Window, event: *const c.WEvent) void {
     if (settings.focus_mode != c.WKF_CLICK or event.state & c.ControlMask != 0) return;
-    if (!hasAttribute(window, "no_focusable")) c.wSetFocusTo(window.screen_ptr, window);
+    if (!hasAttribute(window, "no_focusable")) focus.wSetFocusTo(window.screen_ptr, window);
 }
 
 fn hasModifier(event: *const c.WEvent) bool {
@@ -48,9 +56,9 @@ pub fn resizebarPressed(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) ca
     if (event.button == c.Button1) stacking.wRaiseFrame(window.frame.*.core);
     if (!grab(event, window.frame.*.resizebar, c.True)) return;
     if (hasModifier(event)) {
-        _ = c.wMouseMoveWindow(window, event);
+        _ = movewindow.wMouseMoveWindow(window, event);
     } else {
-        c.wMouseResizeWindow(window, event);
+        resizewindow.wMouseResizeWindow(window, event);
     }
     input.wUngrabPointer();
 }
@@ -69,7 +77,7 @@ pub fn titlePressed(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callco
             }
             if (event.state & c.ShiftMask != 0 and event.state & c.ControlMask == 0) return toggleSelection(window);
             if (!grab(event, frame.titlebar, c.False)) return;
-            _ = c.wMouseMoveWindow(window, event);
+            _ = movewindow.wMouseMoveWindow(window, event);
         },
         c.Button3 => {
             if (event.state != 0 or window.flags.internal_window or c.w_global.program.state == c.WSTATE_MODAL) return;
@@ -86,7 +94,7 @@ pub fn titlePressed(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callco
 }
 
 fn toggleSelection(window: *Window) void {
-    c.wSelectWindow(window, @intFromBool(!window.flags.selected));
+    focus.wSelectWindow(window, @intFromBool(!window.flags.selected));
 }
 
 var wheel_up: c_uint = c.Button4;
@@ -117,13 +125,13 @@ pub fn titleDoubleClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) 
     if (button == c.Button1) {
         enlarge(window, event.state);
     } else if (button == c.Button3) {
-        if (hasModifier(event)) c.wHideOtherApplications(window);
+        if (hasModifier(event)) hide.wHideOtherApplications(window);
     } else if (button == c.Button2) {
         toggleSelection(window);
     } else if (button == wheel_up) {
-        c.wShadeWindow(window);
+        shade.wShadeWindow(window);
     } else if (button == wheel_down) {
-        c.wUnshadeWindow(window);
+        shade.wUnshadeWindow(window);
     }
 }
 
@@ -134,7 +142,7 @@ fn enlarge(window: *Window, state: c_uint) void {
         return;
     }
     if (state == 0 and !hasAttribute(window, "no_shadeable")) {
-        if (window.flags.shaded) c.wUnshadeWindow(window) else c.wShadeWindow(window);
+        if (window.flags.shaded) shade.wUnshadeWindow(window) else shade.wShadeWindow(window);
     }
     var directions: c_int = 0;
     if (state & c.ControlMask != 0) directions |= directions_zig.vertical;
@@ -147,7 +155,7 @@ fn enlarge(window: *Window, state: c_uint) void {
 
 fn toggleMaximized(window: *Window, directions: c_int) void {
     const wanted = directions ^ window.flags.maximized;
-    if (wanted != 0) c.wMaximizeWindow(window, wanted, c.wGetHeadForWindow(window)) else c.wUnmaximizeWindow(window);
+    if (wanted != 0) maximize.wMaximizeWindow(window, wanted, xinerama.wGetHeadForWindow(window)) else maximize.wUnmaximizeWindow(window);
 }
 
 /// Inside of the window, with a modifier or because it does not have the focus.
@@ -159,7 +167,7 @@ pub fn pressed(object: [*c]c.WObjDescriptor, event_: [*c]c.WEvent) callconv(.c) 
     const is_wheel = button == c.Button4 or button == c.Button5;
     const with_control = event.state & c.ControlMask != 0;
     if ((settings.mouse_wheel_focus != 0 or !is_wheel) and !with_control and !hasAttribute(window, "no_focusable")) {
-        c.wSetFocusTo(window.screen_ptr, window);
+        focus.wSetFocusTo(window.screen_ptr, window);
     }
     if (button == c.Button1) stacking.wRaiseFrame(window.frame.*.core);
 
@@ -172,9 +180,9 @@ pub fn pressed(object: [*c]c.WObjDescriptor, event_: [*c]c.WEvent) callconv(.c) 
     if (is_wheel) {
         resizeBy(window, 0, direction *% step.height);
     } else if (button == c.Button3) {
-        c.wMouseResizeWindow(window, event);
+        resizewindow.wMouseResizeWindow(window, event);
     } else if (button == c.Button1 or button == c.Button2) {
-        _ = c.wMouseMoveWindow(window, event);
+        _ = movewindow.wMouseMoveWindow(window, event);
     }
     input.wUngrabPointer();
 }
@@ -250,9 +258,9 @@ pub fn miniaturizeClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) 
         x11_client.wClientSendProtocol(window, c.w_global.atom.gnustep.wm_miniaturize_window, c.w_global.timestamp.last_event);
     } else if (event.state & c.ControlMask != 0 or event.button == c.Button3) {
         const application = c.wApplicationOf(window.main_window);
-        if (application != null and !hasAttribute(window, "no_appicon")) c.wHideApplication(application);
+        if (application != null and !hasAttribute(window, "no_appicon")) hide.wHideApplication(application);
     } else if (event.state == 0) {
-        c.wIconifyWindow(window);
+        miniaturize.wIconifyWindow(window);
     }
 }
 
@@ -270,7 +278,7 @@ pub fn languageClicked(_: [*c]Core, data: ?*anyopaque, event: [*c]c.WEvent) call
     keyboard.wUseLanguage(frame.languagemode);
     keyboard.wLanguageLabel(frame.languagemode, &frame.language_label);
 
-    c.wSetFocusTo(frame.screen_ptr, window);
+    focus.wSetFocusTo(frame.screen_ptr, window);
     c.wFrameWindowPaint(frame);
     if (button == c.Button1) stacking.wRaiseFrame(frame.core);
 }

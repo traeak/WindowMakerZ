@@ -18,6 +18,9 @@ const stacking = @import("stacking.zig");
 const superfluous = @import("superfluous.zig");
 const x11_client = @import("x11/client.zig");
 const clicks = @import("clicks.zig");
+const hide = @import("hide.zig");
+const arrange = @import("arrange.zig");
+const xinerama = @import("xinerama.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
 const c = common.c;
@@ -215,14 +218,14 @@ export fn paint_app_icon(maybe: ?*Application) void {
         icon.icon.*.shadowed = true;
         _ = c.wDockAttachIcon(attracting, icon, x, y);
     } else if (is_new) {
-        placement.PlaceIcon(screen, &x, &y, c.wGetHeadForWindow(leader));
+        placement.PlaceIcon(screen, &x, &y, xinerama.wGetHeadForWindow(leader));
         wAppIconMove(icon, x, y);
         stacking.wLowerFrame(icon.icon.*.core);
     }
     if (is_new and !hasAttribute(leader, "no_appicon")) addToList(screen, icon);
 
     if (attracting == null or !icon.attracted or !attracting.?.collapsed) c.wCoreMap(icon.icon.*.core);
-    if (c.wPreferences.auto_arrange_icons != 0 and !icon.attracted) c.wArrangeIcons(screen, c.True);
+    if (c.wPreferences.auto_arrange_icons != 0 and !icon.attracted) arrange.wArrangeIcons(screen, c.True);
 }
 
 fn currentClip(screen: *const Screen) ?*Dock {
@@ -240,7 +243,7 @@ export fn unpaint_app_icon(maybe: ?*Application) void {
 
     // Or there would be a hole when the icons are arranged
     removeFromList(screen, icon);
-    if (c.wPreferences.auto_arrange_icons != 0 and !icon.attracted) c.wArrangeIcons(screen, c.True);
+    if (c.wPreferences.auto_arrange_icons != 0 and !icon.attracted) arrange.wArrangeIcons(screen, c.True);
 }
 
 /// The application is gone. In the dock the icon stays.
@@ -263,7 +266,7 @@ export fn removeAppIconFor(application: *Application) void {
         c.wDockDetach(icon.dock, icon);
     } else wAppIconDestroy(icon);
     application.app_icon = null;
-    if (c.wPreferences.auto_arrange_icons != 0) c.wArrangeIcons(application.main_window_desc.*.screen_ptr, c.True);
+    if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(application.main_window_desc.*.screen_ptr, c.True);
 }
 
 // Their images
@@ -345,7 +348,7 @@ fn applicationOf(entry: [*c]c.WMenuEntry) *Application {
 }
 
 fn unhideHere(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
-    c.wUnhideApplication(applicationOf(entry), c.False, c.True);
+    hide.wUnhideApplication(applicationOf(entry), c.False, c.True);
 }
 
 fn hideOrUnhide(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
@@ -354,8 +357,8 @@ fn hideOrUnhide(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
         const leader = application.main_window;
         c.wWorkspaceChange(menu.*.menu.*.screen_ptr, application.last_workspace);
         // It may have quit meanwhile
-        c.wUnhideApplication(c.wApplicationOf(leader), c.False, c.False);
-    } else c.wHideApplication(application);
+        hide.wUnhideApplication(c.wApplicationOf(leader), c.False, c.False);
+    } else hide.wHideApplication(application);
 }
 
 fn launch(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
@@ -488,8 +491,8 @@ fn unhide(icon: *AppIcon, event: *const c.WEvent) void {
         c.wWorkspaceChange(screen, application.last_workspace);
     // It may have quit meanwhile
     if (c.wApplicationOf(leader) == null) return;
-    c.wUnhideApplication(c.wApplicationOf(leader), @intFromBool(event.button == c.Button2), @intFromBool(is_here));
-    if (has(event, c.wPreferences.modifier_mask)) c.wHideOtherApplications(owner);
+    hide.wUnhideApplication(c.wApplicationOf(leader), @intFromBool(event.button == c.Button2), @intFromBool(is_here));
+    if (has(event, c.wPreferences.modifier_mask)) hide.wHideOtherApplications(owner);
 }
 
 /// Until the button is released. Returns whether the pointer moved at all, also if that was not
@@ -687,7 +690,7 @@ const Move = struct {
         };
         if (move.superfluous) c.wCoreSetBackground(move.screen.dock_shadow, .{ .red = 255, .green = 255, .blue = 255, .alpha = 255 });
         if (move.shows_all_clips) move.forOtherClips(c.wDockHideIcons);
-        if (c.wPreferences.auto_arrange_icons != 0 and !stays_docked) c.wArrangeIcons(move.screen, c.True);
+        if (c.wPreferences.auto_arrange_icons != 0 and !stays_docked) arrange.wArrangeIcons(move.screen, c.True);
     }
 
     /// Returns whether it was in a dock and still is.

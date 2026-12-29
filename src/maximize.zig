@@ -6,6 +6,7 @@ const directions = @import("directions.zig");
 const heads = @import("heads.zig");
 const notifications = @import("notifications.zig");
 const placement = @import("placement.zig");
+const shade = @import("shade.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
@@ -46,11 +47,11 @@ fn saveGeometry(window: *Window, only: struct { x: bool = false, y: bool = false
 /// Where it was, or where it is if that is not known or on another monitor.
 fn geometryBefore(window: *Window) Place {
     const old = window.old_geometry;
-    const head = c.wGetHeadForRect(window.screen_ptr, .{
+    const head = xinerama.wGetHeadForRect(window.screen_ptr, .{
         .pos = .{ .x = old.x, .y = old.y },
         .size = .{ .width = @bitCast(old.width), .height = @bitCast(old.height) },
     });
-    const is_same_head = c.wGetHeadForWindow(window) == head;
+    const is_same_head = xinerama.wGetHeadForWindow(window) == head;
     return .{
         .x = if (is_same_head and (old.x != 0 or old.width != 0)) old.x else window.frame_x,
         .y = if (is_same_head and (old.y != 0 or old.height != 0)) old.y else window.frame_y,
@@ -61,7 +62,7 @@ fn geometryBefore(window: *Window) Place {
 
 /// The user moved or resized the window. That counts for the direction in which it is not
 /// maximized.
-export fn update_saved_geometry(window: *Window) void {
+pub fn update_saved_geometry(window: *Window) void {
     const now: c_int = window.flags.maximized;
     if (now == 0 or now & directions.maximus != 0) return;
     const across = now & directions.horizontal != 0;
@@ -72,7 +73,7 @@ export fn update_saved_geometry(window: *Window) void {
 }
 
 /// The monitor matters only if the user did not do this with the mouse.
-export fn wMaximizeWindow(window: *Window, requested: c_int, wanted_head: c_int) void {
+pub fn wMaximizeWindow(window: *Window, requested: c_int, wanted_head: c_int) void {
     if (!common.isResizable(window)) return;
     const screen: *c.WScreen = window.screen_ptr;
     const borders: c_int = if (common.hasBorder(window)) screen.frame_border_width * 2 else 0;
@@ -82,16 +83,16 @@ export fn wMaximizeWindow(window: *Window, requested: c_int, wanted_head: c_int)
     if (window.flags.maximized == 0) saveGeometry(window, .{ .x = true, .y = true, .width = true, .height = true });
 
     const head = if (requested & (directions.ignore_monitors | directions.keyboard) == 0)
-        c.wGetHeadForPointerLocation(screen)
+        xinerama.wGetHeadForPointerLocation(screen)
     else
         wanted_head;
     var whole: c.WArea = .{ .x1 = 0, .y1 = 0, .x2 = screen.scr_width, .y2 = screen.scr_height };
-    const usable = c.wGetUsableAreaForHead(screen, head, &whole, c.True);
+    const usable = xinerama.wGetUsableAreaForHead(screen, head, &whole, c.True);
     const area = if (covers_all) whole else usable;
 
     if (window.flags.shaded) {
         window.flags.skip_next_animation = true;
-        c.wUnshadeWindow(window);
+        shade.wUnshadeWindow(window);
     }
 
     const wanted = requested & directions.all;
@@ -270,11 +271,11 @@ fn withoutOverlap(window: *Window, area: c.WArea) Place {
 }
 
 /// The user asked for these directions, which can also end some of them.
-export fn handleMaximize(window: *Window, asked: c_int) void {
+pub fn handleMaximize(window: *Window, asked: c_int) void {
     const current: c_int = window.flags.maximized;
     const requested = asked & directions.all;
     const how = asked & ~directions.all;
-    const head = c.wGetHeadForWindow(window);
+    const head = xinerama.wGetHeadForWindow(window);
     const alternate = c.wPreferences.alt_half_maximize != 0;
 
     if (requested != current) return switch (directions.change(current, requested, alternate)) {
@@ -296,11 +297,11 @@ export fn handleMaximize(window: *Window, asked: c_int) void {
     if (!alternate) wUnmaximizeWindow(window);
 }
 
-export fn wUnmaximizeWindow(window: *Window) void {
+pub fn wUnmaximizeWindow(window: *Window) void {
     if (window.flags.maximized == 0) return;
     if (window.flags.shaded) {
         window.flags.skip_next_animation = true;
-        c.wUnshadeWindow(window);
+        shade.wUnshadeWindow(window);
     }
     if (c.wPreferences.drag_maximized_window == c.DRAGMAX_NOMOVE) window.client_flags.no_movable = false;
 
@@ -323,7 +324,7 @@ pub const Order = enum { clockwise, counterclockwise };
 /// can maximize it there.
 pub fn moveToNextMonitor(window: *Window, order: Order) void {
     const screen: *c.WScreen = window.screen_ptr;
-    const head = c.wGetHeadForWindow(window);
+    const head = xinerama.wGetHeadForWindow(window);
     const tries: [4]heads.Direction = switch (order) {
         .clockwise => .{ .right, .down, .left, .up },
         .counterclockwise => .{ .left, .up, .right, .down },
@@ -334,8 +335,8 @@ pub fn moveToNextMonitor(window: *Window, order: Order) void {
     } else return;
 
     var whole: c.WArea = .{ .x1 = 0, .y1 = 0, .x2 = screen.scr_width, .y2 = screen.scr_height };
-    const from = c.wGetUsableAreaForHead(screen, head, &whole, c.True);
-    const to = c.wGetUsableAreaForHead(screen, next, &whole, c.True);
+    const from = xinerama.wGetUsableAreaForHead(screen, head, &whole, c.True);
+    const to = xinerama.wGetUsableAreaForHead(screen, next, &whole, c.True);
     const width: c_int = @bitCast(window.client.width);
     const height: c_int = @bitCast(window.client.height);
     const x = inside(to.x1 +% (window.frame_x -% from.x1), to.x1, to.x2, width);

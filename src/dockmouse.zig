@@ -11,8 +11,11 @@ const objects = @import("x11/objects.zig");
 const slots = @import("dockslots.zig");
 const superfluous_zig = @import("superfluous.zig");
 const aboutpanels = @import("aboutpanels.zig");
+const arrange = @import("arrange.zig");
 const clicks = @import("clicks.zig");
+const hide = @import("hide.zig");
 const input = @import("x11/input.zig");
+const slide = @import("slide.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -131,8 +134,8 @@ fn goTo(icon: *AppIcon, event: *const c.WEvent) void {
     const comes_here = has(event, c.ShiftMask);
     if (!comes_here and application.last_workspace != screen.current_workspace) c.wWorkspaceChange(screen, application.last_workspace);
     // It may quit during the change of the workspace, and again here
-    c.wUnhideApplication(c.wApplicationOf(leader), @intFromBool(event.button == c.Button2), @intFromBool(comes_here));
-    if (hasModifier(event) and c.wApplicationOf(leader) != null) c.wHideOtherApplications(icon.icon.*.owner);
+    hide.wUnhideApplication(c.wApplicationOf(leader), @intFromBool(event.button == c.Button2), @intFromBool(comes_here));
+    if (hasModifier(event) and c.wApplicationOf(leader) != null) hide.wHideOtherApplications(icon.icon.*.owner);
 }
 
 // The buttons in the corners of the clip
@@ -282,7 +285,7 @@ const Move = struct {
                 if (is_right != dock.on_right_side) {
                     dock.on_right_side = is_right;
                     dock_file.wDockSwap(dock);
-                    c.wArrangeIcons(move.screen, c.False);
+                    arrange.wArrangeIcons(move.screen, c.False);
                 }
                 _ = c.wScreenKeepInside(move.screen, &move.x, &move.y, size, size);
                 dock_file.move(dock, dock.x_pos, move.y);
@@ -341,7 +344,7 @@ const Move = struct {
         };
         const from = position(move.x, -offset);
         const target = position(move.shadow_x, -offset);
-        c.slide_windows(windows.ptr, drawer.icon_count, from, move.y, target, move.shadow_y);
+        slide.slide_windows(windows.ptr, drawer.icon_count, from, move.y, target, move.shadow_y);
         c.wCoreUnmap(shadow);
         dock_file.move(drawer, move.shadow_x, move.shadow_y);
         c.wCoreResize(shadow, @intCast(iconSize()), @intCast(iconSize()));

@@ -288,6 +288,7 @@ fn readStrings(window: c.Window, name: c.Atom, drop_last: bool, list: *[*c][*c]u
     return c.XTextPropertyToStringList(&property, list, count);
 }
 
+/// Free the list with wFreeStrings().
 pub fn wGetStrings(window: c.Window, name: c.Atom, list: *[*c][*c]u8, count: *c_int) c.Bool {
     return readStrings(window, name, false, list, count);
 }

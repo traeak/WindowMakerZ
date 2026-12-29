@@ -6,6 +6,7 @@ const common = @import("common.zig");
 const dock_file = @import("dock.zig");
 const slots = @import("dockslots.zig");
 const places = @import("slots.zig");
+const slide_zig = @import("slide.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -207,7 +208,7 @@ pub fn slide(icons: []const *AppIcon, to_left: bool) void {
         icon.xindex += step;
         icon.x_pos = position(icon.x_pos, step);
     }
-    c.slide_windows(windows.ptr, cast(c_int, icons.len), from, leftmost.y_pos, leftmost.x_pos, leftmost.y_pos);
+    slide_zig.slide_windows(windows.ptr, cast(c_int, icons.len), from, leftmost.y_pos, leftmost.x_pos, leftmost.y_pos);
 }
 
 export fn wSlideAppicons(icons: [*]const *AppIcon, count: c_int, to_left: c_int) void {

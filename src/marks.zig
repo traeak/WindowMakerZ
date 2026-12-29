@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const focus = @import("focus.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const c = common.c;
@@ -35,9 +36,9 @@ pub fn keyPressed(screen: *c.WScreen, event: *c.WEvent, modifiers: c_uint) void 
             if (marked.frame.*.workspace != screen.current_workspace) {
                 c.wWindowChangeWorkspace(marked, screen.current_workspace);
             }
-            _ = c.wMakeWindowVisible(marked);
+            _ = focus.wMakeWindowVisible(marked);
         },
-        c.MARK_CAPTURE_JUMP => _ = c.wMakeWindowVisible(marked),
+        c.MARK_CAPTURE_JUMP => _ = focus.wMakeWindowVisible(marked),
         else => swap(screen, marked),
     }
 }
@@ -86,7 +87,7 @@ fn swap(screen: *c.WScreen, other: *c.WWindow) void {
         c.wWorkspaceChange(screen, there.workspace);
         if (c.wWindowIsThere(screen, window) == 0) return;
     }
-    c.wSetFocusTo(screen, window);
+    focus.wSetFocusTo(screen, window);
 }
 
 const Place = struct {

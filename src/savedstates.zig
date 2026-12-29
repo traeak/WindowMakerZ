@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const names = @import("names.zig");
 const properties = @import("x11/properties.zig");
 const windowlist = @import("windowlist.zig");
 const c = common.c;
@@ -52,7 +53,7 @@ fn copy(text: ?[*:0]const u8) ?[*:0]u8 {
 /// The one for a window with this command and this class, or null.
 pub fn find(window: c.Window) ?*Saved {
     if (first == null) return null;
-    const command = c.GetCommandForWindow(window) orelse return null;
+    const command = names.GetCommandForWindow(window) orelse return null;
     defer common.free(command);
     var class: [*c]u8 = null;
     var instance: [*c]u8 = null;
@@ -64,9 +65,9 @@ pub fn find(window: c.Window) ?*Saved {
     var next = first;
     while (next) |saved| : (next = saved.next) {
         // The leader may have another class
-        if (saved.instance != null and c.WMStrEqual(instance, saved.instance) == 0) continue;
-        if (saved.class != null and c.WMStrEqual(class, saved.class) == 0) continue;
-        if (c.WMStrEqual(command, saved.command) != 0) return saved;
+        if (saved.instance != null and names.WMStrEqual(instance, saved.instance) == 0) continue;
+        if (saved.class != null and names.WMStrEqual(class, saved.class) == 0) continue;
+        if (names.WMStrEqual(command, saved.command) != 0) return saved;
     }
     return null;
 }

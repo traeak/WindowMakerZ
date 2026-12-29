@@ -24,7 +24,9 @@ const ui = @import("ui");
 const windowhints = @import("windowhints.zig");
 const windowstates = @import("windowstates.zig");
 const client = @import("client.zig");
+const imagefile = @import("imagefile.zig");
 const input = @import("x11/input.zig");
+const shade = @import("shade.zig");
 const x11_client = @import("x11/client.zig");
 
 const Attribute = struct {
@@ -608,11 +610,10 @@ const Inspector = struct {
             return true;
         };
         defer gpa.free(name);
-        const path = c.FindImage(c.wPreferences.icon_path, name);
-        if (path == null) {
+        const path = imagefile.FindImage(c.wPreferences.icon_path, name) orelse {
             inspector.tell(tr("Error"), tr("Could not find icon \"%s\" specified for this window"), .{name.ptr});
             return false;
-        }
+        };
         defer common.free(path);
         const image = iconfile.load(inspector.dialog.context, path, ui.colors.gray, 64, 64) orelse {
             inspector.tell(tr("Error"), tr("Could not open specified icon \"%s\":%s"), .{ name.ptr, c.RMessageForError(c.RErrorCode) });
@@ -665,7 +666,7 @@ const Inspector = struct {
         set(window, "always_user_icon", inspector.always_user_icon.isSelected());
 
         const no_titlebar = common.hasAttribute(window, "no_titlebar");
-        if (no_titlebar and window.flags.shaded) c.wUnshadeWindow(window);
+        if (no_titlebar and window.flags.shaded) shade.wUnshadeWindow(window);
         set(window, "no_shadeable", no_titlebar);
 
         const frame = window.frame;

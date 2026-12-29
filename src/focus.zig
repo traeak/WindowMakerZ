@@ -9,6 +9,7 @@ const colormap = @import("x11/colormap.zig");
 const usermenu = @import("usermenu.zig");
 const appmenu = @import("appmenu.zig");
 const input = @import("x11/input.zig");
+const shade = @import("shade.zig");
 const stacking = @import("stacking.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
@@ -29,7 +30,7 @@ fn deactivate(application: *c.WApplication) void {
 }
 
 /// The window becomes the head of the list of windows. Without one nothing has the focus.
-pub export fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
+pub fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
     const time = c.w_global.timestamp.last_event;
     const head: ?*c.WWindow = screen.focused_window;
     if (screen.flags.ignore_focus_events or isLater(c.w_global.timestamp.focus_change, time)) return;
@@ -150,13 +151,13 @@ pub fn toDirection(screen: *c.WScreen, direction: heads.Direction) void {
 
 /// Goes to its workspace if necessary. Returns whether the window is still there, as other
 /// events may be handled meanwhile.
-export fn wMakeWindowVisible(window: *c.WWindow) c.Bool {
+pub fn wMakeWindowVisible(window: *c.WWindow) c.Bool {
     const screen: *c.WScreen = window.screen_ptr;
     if (window.frame.*.workspace != screen.current_workspace) {
         c.wWorkspaceChange(screen, window.frame.*.workspace);
         if (c.wWindowIsThere(screen, window) == 0) return c.False;
     }
-    if (window.flags.shaded) c.wUnshadeWindow(window);
+    if (window.flags.shaded) shade.wUnshadeWindow(window);
 
     if (window.flags.hidden) {
         if (@as(?*c.WApplication, c.wApplicationOf(window.main_window))) |application| {
@@ -189,7 +190,7 @@ pub fn movePointerTo(window: *c.WWindow) void {
 }
 
 /// Several windows can be selected, to move them together.
-export fn wSelectWindow(window: *c.WWindow, flag: c.Bool) void {
+pub fn wSelectWindow(window: *c.WWindow, flag: c.Bool) void {
     const screen: *c.WScreen = window.screen_ptr;
     const is_selected = flag != 0;
     window.flags.selected = is_selected;

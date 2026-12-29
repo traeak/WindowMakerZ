@@ -5,10 +5,14 @@ const common = @import("common.zig");
 const directions = @import("directions.zig");
 const ewmh = @import("ewmh.zig");
 const fullscreen = @import("fullscreen.zig");
+const maximize_zig = @import("maximize.zig");
+const miniaturize = @import("miniaturize.zig");
 const properties = @import("x11/properties.zig");
+const shade = @import("shade.zig");
 const stacking = @import("stacking.zig");
 const switchmenu = @import("switchmenu.zig");
 const windowtypes = @import("windowtypes.zig");
+const xinerama = @import("xinerama.zig");
 const c = common.c;
 const atom = ewmh.atom;
 const hasAttribute = common.hasAttribute;
@@ -123,8 +127,8 @@ pub fn request(window: *c.WWindow, action: c_int, first: c.Atom, second: c.Atom)
     if (now != maximized) {
         if (now == 0) {
             window.flags.maximized = maximized;
-            c.wUnmaximizeWindow(window);
-        } else c.wMaximizeWindow(window, now, c.wGetHeadForWindow(window));
+            maximize_zig.wUnmaximizeWindow(window);
+        } else maximize_zig.wMaximizeWindow(window, now, xinerama.wGetHeadForWindow(window));
     }
     tell(window, false);
 }
@@ -138,7 +142,7 @@ fn change(window: *c.WWindow, state: c.Atom, action: c_int) void {
         const wanted = if (action == toggle) @intFromBool(!isOmnipresent(window)) else action;
         if (wanted != @intFromBool(flags.omnipresent)) c.wWindowSetOmnipresent(window, wanted);
     } else if (state == atom(.wm_state_shaded)) {
-        if (wants(action, flags.shaded)) c.wShadeWindow(window) else c.wUnshadeWindow(window);
+        if (wants(action, flags.shaded)) shade.wShadeWindow(window) else shade.wUnshadeWindow(window);
     } else if (state == atom(.wm_state_skip_taskbar)) {
         const was_skipped = hasAttribute(window, "skip_window_list");
         window.client_flags.skip_window_list = wants(action, window.client_flags.skip_window_list);
@@ -153,7 +157,7 @@ fn change(window: *c.WWindow, state: c.Atom, action: c_int) void {
     } else if (state == atom(.wm_state_maximized_horz)) {
         maximize(window, directions.horizontal, action);
     } else if (state == atom(.wm_state_hidden)) {
-        if (wants(action, flags.miniaturized)) c.wIconifyWindow(window) else c.wDeiconifyWindow(window);
+        if (wants(action, flags.miniaturized)) miniaturize.wIconifyWindow(window) else miniaturize.wDeiconifyWindow(window);
     } else if (state == atom(.wm_state_fullscreen)) {
         if (wants(action, flags.fullscreen)) return fullscreen.enter(window);
         fullscreen.leave(window);
@@ -174,5 +178,5 @@ fn wants(action: c_int, now: bool) bool {
 fn maximize(window: *c.WWindow, direction: c_int, action: c_int) void {
     const now: c_int = window.flags.maximized;
     const wanted = if (wants(action, now & direction != 0)) now | direction else now & ~direction;
-    c.wMaximizeWindow(window, wanted, c.wGetHeadForWindow(window));
+    maximize_zig.wMaximizeWindow(window, wanted, xinerama.wGetHeadForWindow(window));
 }

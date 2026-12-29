@@ -10,6 +10,7 @@ const display_zig = @import("x11/display.zig");
 const keyboard = @import("x11/keyboard.zig");
 const loop = @import("loop.zig");
 const monitor = @import("monitor.zig");
+const names = @import("names.zig");
 const shutdown = @import("shutdown.zig");
 const paths = base.paths;
 const startup = @import("startup.zig");
@@ -480,7 +481,7 @@ pub fn RelaunchWindow(window_or_null: ?*c.WWindow) c.Bool {
     const window = window_or_null orelse return noWindow();
     if (window.client_win == c.None) return noWindow();
 
-    const command: [*:0]u8 = c.GetCommandForWindow(window.client_win) orelse {
+    const command: [*:0]u8 = names.GetCommandForWindow(window.client_win) orelse {
         common.err(@src(), if (@hasDecl(c, "USE_XRES"))
             "cannot relaunch the application because no associated process found"
         else

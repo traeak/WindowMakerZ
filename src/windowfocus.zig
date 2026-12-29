@@ -1,6 +1,7 @@
 //! What changes for the windows when one gets the focus. See focus.zig, which gives it.
 
 const common = @import("common.zig");
+const focus = @import("focus.zig");
 const keyboard = @import("x11/keyboard.zig");
 const notifications = @import("notifications.zig");
 const c = common.c;
@@ -12,7 +13,7 @@ const Window = c.WWindow;
 /// The user has chosen it from a list.
 pub export fn wWindowSingleFocus(maybe: ?*Window) void {
     const window = maybe orelse return;
-    if (c.wMakeWindowVisible(window) == 0) return;
+    if (focus.wMakeWindowVisible(window) == 0) return;
     const core = window.frame.*.core;
     var x = window.frame_x;
     var y = window.frame_y;

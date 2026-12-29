@@ -11,6 +11,8 @@ const attributes = @import("attributes.zig");
 const client_zig = @import("client.zig");
 const colormap = @import("x11/colormap.zig");
 const directions_zig = @import("directions.zig");
+const focus = @import("focus.zig");
+const hide = @import("hide.zig");
 const input = @import("x11/input.zig");
 const leaders = @import("leaders.zig");
 const objects = @import("x11/objects.zig");
@@ -20,7 +22,9 @@ const savedstates = @import("savedstates.zig");
 const stacking = @import("stacking.zig");
 const superfluous = @import("superfluous.zig");
 const windowframe = @import("windowframe.zig");
+const windowhints = @import("windowhints.zig");
 const windows = @import("window.zig");
+const windowtypes = @import("windowtypes.zig");
 const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
 const settings = &c.wPreferences;
@@ -44,7 +48,7 @@ export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
     }
 
     const window: *Window = c.wWindowCreate();
-    var title: ?[*:0]u8 = c.wNETWMGetWindowName(id);
+    var title: ?[*:0]u8 = windowhints.wNETWMGetWindowName(id);
     if (title != null) window.flags.net_has_title = true else title = properties.wGetName(id);
 
     // Those of the dock only pass through here
@@ -85,7 +89,7 @@ export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
     }
     c.wWindowConstrainSize(window, &place.width, &place.height);
     const placed = place.choose(screen, window, owner, old_size);
-    c.wNETWMPositionSplash(window, &place.x, &place.y, @bitCast(place.width), @bitCast(place.height));
+    windowtypes.wNETWMPositionSplash(window, &place.x, &place.y, @bitCast(place.width), @bitCast(place.height));
     if (window.flags.urgent and !isOmnipresent(window)) window.flags.omnipresent = true;
 
     addFrame(window, level, workspace, place, &info);
@@ -118,7 +122,7 @@ export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
         const wants = settings.auto_focus != 0 or (owner != null and owner.?.flags.focused);
         // Not if the pointer is on another screen
         if (wants and !hasAttribute(window, "no_focusable") and input.wQueryPointer(screen, null, null, null, null) != 0) {
-            c.wSetFocusTo(screen, window);
+            focus.wSetFocusTo(screen, window);
         }
     }
     c.wWindowResetMouseGrabs(window);
@@ -219,7 +223,7 @@ fn setInitialState(window: *Window) void {
     const flags = &window.flags;
     if (hasAttribute(window, "start_miniaturized") and !hasAttribute(window, "no_miniaturizable")) flags.miniaturized = true;
     if (hasAttribute(window, "start_maximized") and common.isResizable(window)) flags.maximized = directions_zig.vertical | directions_zig.horizontal;
-    c.wNETWMCheckInitialClientState(window);
+    windowhints.wNETWMCheckInitialClientState(window);
 }
 
 /// `saved` is from the last session.
@@ -302,7 +306,7 @@ const Place = struct {
             place.x = state.x;
             place.y = state.y;
             // Its monitor may be gone
-            const head = c.wGetRectPlacementInfo(screen, place.rect(), &where);
+            const head = xinerama.wGetRectPlacementInfo(screen, place.rect(), &where);
             if (where & xinerama.is_dead != 0) place.bringTo(screen, head);
             return true;
         }
@@ -318,11 +322,11 @@ const Place = struct {
             return true;
         }
         if (screen.xine_info.count != 0 and wishes & c.PPosition != 0) {
-            const head = c.wGetRectPlacementInfo(screen, place.rect(), &where);
+            const head = xinerama.wGetRectPlacementInfo(screen, place.rect(), &where);
             if (where & xinerama.is_on_multiple != 0) {
-                place.limitTo(c.wGetRectForHead(screen, head));
+                place.limitTo(xinerama.wGetRectForHead(screen, head));
             } else if (where & xinerama.is_dead != 0) {
-                place.bringTo(screen, c.wGetHeadForPointerLocation(screen));
+                place.bringTo(screen, xinerama.wGetHeadForPointerLocation(screen));
             }
         }
         return false;
@@ -335,11 +339,11 @@ const Place = struct {
         const offset = @max(20, 2 * @as(c_int, frame.top_width));
         place.x = owner.frame_x +% distance(core.width, place.width, 2) +% offset;
         place.y = owner.frame_y +% distance(core.height, place.height, 3) +% offset;
-        const head = c.wGetHeadForRect(screen, .{
+        const head = xinerama.wGetHeadForRect(screen, .{
             .pos = .{ .x = owner.frame_x, .y = owner.frame_y },
             .size = .{ .width = @bitCast(core.width), .height = @bitCast(core.height) },
         });
-        place.limitTo(c.wGetRectForHead(screen, head));
+        place.limitTo(xinerama.wGetRectForHead(screen, head));
     }
 
     fn distance(outer: c_int, inner: c_uint, part: c_int) c_int {
@@ -363,7 +367,7 @@ const Place = struct {
 
     /// From a place that is on no monitor. It may be to the left of all, or above.
     fn bringTo(place: *Place, screen: *c.WScreen, head: c_int) void {
-        const area = c.wGetRectForHead(screen, head);
+        const area = xinerama.wGetRectForHead(screen, head);
         place.x = scaled(place.x, area.pos.x, area.size.width, screen.scr_width);
         place.y = scaled(place.y, area.pos.y, area.size.height, screen.scr_height);
         place.bringInside(screen);
@@ -400,7 +404,7 @@ fn addFrame(window: *Window, level: c_int, workspace: c_int, place: Place, info:
     if (common.hasResizebar(window)) parts |= c.WFF_RESIZEBAR;
     if (common.hasBorder(window)) parts |= c.WFF_BORDER;
     const frame = windowframe.create(window, level, place.rect(), parts, info);
-    c.wNETWMCheckInitialFrameState(window);
+    windowhints.wNETWMCheckInitialFrameState(window);
     c.wWindowUpdateButtonImages(window);
     windowframe.hideButtons(window);
     windowframe.listen(window);
@@ -427,7 +431,7 @@ fn joinApplication(window: *Window, workspace: c_int) bool {
         if (hasAttribute(application.main_window_desc, "start_hidden")) {
             window.flags.hidden = true;
         } else {
-            c.wUnhideApplication(application, c.False, c.False);
+            hide.wUnhideApplication(application, c.False, c.False);
             appeared = true;
         }
     }
@@ -498,7 +502,7 @@ export fn wManageInternalWindow(
     windows.addToList(screen, window);
 
     c.wFrameWindowChangeState(frame, c.WS_UNFOCUSED);
-    c.wSetFocusTo(screen, window);
+    focus.wSetFocusTo(screen, window);
     c.wWindowResetMouseGrabs(window);
     c.wWindowSetKeyGrabs(window);
     return window;

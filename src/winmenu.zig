@@ -5,13 +5,19 @@ const std = @import("std");
 const common = @import("common.zig");
 const dialogs = @import("dialogs.zig");
 const directions_zig = @import("directions.zig");
+const focus = @import("focus.zig");
+const hide = @import("hide.zig");
 const inspector = @import("inspector.zig");
 const windowlist = @import("windowlist.zig");
 const keyboardmove = @import("keyboardmove.zig");
 const main = @import("main.zig");
+const maximize = @import("maximize.zig");
+const miniaturize = @import("miniaturize.zig");
+const shade = @import("shade.zig");
 const shortcuts = @import("shortcuts.zig");
 const stacking = @import("stacking.zig");
 const x11_client = @import("x11/client.zig");
+const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
 const tr = common.tr;
@@ -202,24 +208,24 @@ fn commandChosen(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
 
     switch (@as(Command, @fromBackingInt(entry.*.order))) {
         .maximize => if (window.flags.maximized != 0) {
-            c.wUnmaximizeWindow(window);
+            maximize.wUnmaximizeWindow(window);
         } else {
-            c.wMaximizeWindow(window, directions_zig.vertical | directions_zig.horizontal, c.wGetHeadForWindow(window));
+            maximize.wMaximizeWindow(window, directions_zig.vertical | directions_zig.horizontal, xinerama.wGetHeadForWindow(window));
         },
         .miniaturize => if (window.flags.miniaturized) {
-            c.wDeiconifyWindow(window);
+            miniaturize.wDeiconifyWindow(window);
         } else if (window.protocols.MINIATURIZE_WINDOW) {
             x11_client.wClientSendProtocol(window, c.w_global.atom.gnustep.wm_miniaturize_window, c.w_global.timestamp.last_event);
         } else {
-            c.wIconifyWindow(window);
+            miniaturize.wIconifyWindow(window);
         },
-        .shade => if (window.flags.shaded) c.wUnshadeWindow(window) else c.wShadeWindow(window),
-        .hide => c.wHideApplication(c.wApplicationOf(window.main_window)),
+        .shade => if (window.flags.shaded) shade.wUnshadeWindow(window) else shade.wShadeWindow(window),
+        .hide => hide.wHideApplication(c.wApplicationOf(window.main_window)),
         .move_resize => keyboardmove.run(window),
         .select => if (window.flags.miniaturized) {
             c.wIconSelect(window.icon);
         } else {
-            c.wSelectWindow(window, @intFromBool(!window.flags.selected));
+            focus.wSelectWindow(window, @intFromBool(!window.flags.selected));
         },
         .attributes => inspector.wShowInspectorForWindow(window),
         .launch => _ = main.RelaunchWindow(window),
@@ -258,12 +264,12 @@ fn toggleLevel(window: *c.WWindow, level: c_int) void {
 }
 
 fn maximizationChosen(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
-    c.handleMaximize(windowOf(entry), @as(Maximization, @fromBackingInt(entry.*.order)).properties().directions);
+    maximize.handleMaximize(windowOf(entry), @as(Maximization, @fromBackingInt(entry.*.order)).properties().directions);
 }
 
 fn workspaceChosen(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
     const window = windowOf(entry);
-    c.wSelectWindow(window, c.False);
+    focus.wSelectWindow(window, c.False);
     c.wWindowChangeWorkspace(window, entry.*.order);
 }
 
@@ -278,10 +284,10 @@ fn shortcutChosen(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
     } else windowlist.set(windows, &.{window});
 
     // It flashes
-    c.wSelectWindow(window, @intFromBool(!window.flags.selected));
+    focus.wSelectWindow(window, @intFromBool(!window.flags.selected));
     c.wSendRequests();
     common.sleep(3000);
-    c.wSelectWindow(window, @intFromBool(!window.flags.selected));
+    focus.wSelectWindow(window, @intFromBool(!window.flags.selected));
     c.wSendRequests();
 }
 
@@ -486,7 +492,7 @@ fn widthOf(menu: *const c.WMenu) c_int {
 /// At least half of it has to be on the monitor with the pointer.
 fn openAt(menu: *c.WMenu, window: *const c.WWindow, x: c_int, y: c_int, keyboard: c_int) void {
     const screen: *c.WScreen = menu.frame.*.screen_ptr;
-    const head = c.wGetRectForHead(screen, c.wGetHeadForPointerLocation(screen));
+    const head = xinerama.wGetRectForHead(screen, xinerama.wGetHeadForPointerLocation(screen));
     const left = @max(x, head.pos.x - @divTrunc(widthOf(menu), 2));
     if (!window.flags.internal_window) c.wMenuMapAt(menu, left, @max(y, head.pos.y), keyboard);
 }

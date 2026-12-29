@@ -13,6 +13,7 @@ const DialogWindow = dialogwindow.DialogWindow;
 const Scale = dialogwindow.Scale;
 const fonts = @import("fonts.zig");
 const iconfile = @import("iconfile.zig");
+const imagefile = @import("imagefile.zig");
 const paint = @import("paint.zig");
 const render = @import("render");
 const ui = @import("ui");
@@ -141,7 +142,7 @@ pub const IconChooser = struct {
         const name = chooser.icons.selectedRow() orelse return null;
         const short = try gpa.dupeSentinel(u8, name, 0);
         const path = chooser.file.text();
-        const found = c.FindImage(c.wPreferences.icon_path, short);
+        const found = imagefile.FindImage(c.wPreferences.icon_path, short);
         defer if (found != null) common.free(found);
         if (std.mem.eql(u8, paint.textOf(found), path)) return short;
         gpa.free(short);

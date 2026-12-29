@@ -9,6 +9,7 @@ const gpa = common.gpa;
 const framewin = @import("framewin.zig");
 const freespace = @import("freespace.zig");
 const handplacement = @import("handplacement.zig");
+const xinerama = @import("xinerama.zig");
 const Area = freespace.Area;
 const Point = freespace.Point;
 const Rect = freespace.Rect;
@@ -20,7 +21,7 @@ pub fn calcIntersectionLength(p1: c_int, l1: c_int, p2: c_int, l2: c_int) c_int 
 }
 
 fn areaOf(screen: *c.WScreen, head: c_int, without_icons: bool) Area {
-    const area = c.wGetUsableAreaForHead(screen, head, null, @intFromBool(without_icons));
+    const area = xinerama.wGetUsableAreaForHead(screen, head, null, @intFromBool(without_icons));
     return .{ .x1 = area.x1, .y1 = area.y1, .x2 = area.x2, .y2 = area.y2 };
 }
 
@@ -215,7 +216,7 @@ fn clip(place: i64, size: i64, start: i64, end: i64) c_int {
 
 pub fn PlaceWindow(window: *c.WWindow, x: *c_int, y: *c_int, width: c_uint, height: c_uint) void {
     const screen: *c.WScreen = window.screen_ptr;
-    const area = areaOf(screen, c.wGetHeadForPointerLocation(screen), true);
+    const area = areaOf(screen, xinerama.wGetHeadForPointerLocation(screen), true);
     const place = choose(window, area, .{ .w = width, .h = height }) catch common.oom();
     x.* = clip(place.x, width, area.x1, area.x2);
     y.* = clip(place.y, height, area.y1, area.y2);

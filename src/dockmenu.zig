@@ -9,7 +9,9 @@ const leaders = @import("leaders.zig");
 const dock_file = @import("dock.zig");
 const docksettings = @import("docksettings.zig");
 const drawers = @import("drawers.zig");
+const hide = @import("hide.zig");
 const launching = @import("docklaunch.zig");
+const slide = @import("slide.zig");
 const shortName = @import("appicon.zig").shortName;
 const slots = @import("dockslots.zig");
 const x11_client = @import("x11/client.zig");
@@ -204,7 +206,7 @@ fn attractIcons(_: *Menu, entry: *Entry) void {
         if (icon.docked or slots.wDockFindFreeSlot(dock, &column, &row) == 0) continue;
         const x = position(dock.x_pos, column);
         const y = position(dock.y_pos, row);
-        if (icon.x_pos != x or icon.y_pos != y) c.move_window(coreOf(icon).window, icon.x_pos, icon.y_pos, x, y);
+        if (icon.x_pos != x or icon.y_pos != y) slide.move_window(coreOf(icon).window, icon.x_pos, icon.y_pos, x, y);
         icon.attracted = true;
         icon.icon.*.shadowed = true;
         _ = c.wDockAttachIcon(dock, icon, column, row);
@@ -250,17 +252,17 @@ fn openSettings(_: *Menu, entry: *Entry) void {
 }
 
 fn unhideHere(_: *Menu, entry: *Entry) void {
-    c.wUnhideApplication(c.wApplicationOf(iconOf(entry).icon.*.owner.*.main_window), c.False, c.True);
+    hide.wUnhideApplication(c.wApplicationOf(iconOf(entry).icon.*.owner.*.main_window), c.False, c.True);
 }
 
 fn hideOrUnhide(_: *Menu, entry: *Entry) void {
     const icon = iconOf(entry);
     const leader = icon.icon.*.owner.*.main_window;
     const application: *c.WApplication = c.wApplicationOf(leader);
-    if (!application.flags.hidden) return c.wHideApplication(application);
+    if (!application.flags.hidden) return hide.wHideApplication(application);
     c.wWorkspaceChange(screenOf(icon), application.last_workspace);
     // It may have quit meanwhile
-    c.wUnhideApplication(c.wApplicationOf(leader), c.False, c.False);
+    hide.wUnhideApplication(c.wApplicationOf(leader), c.False, c.False);
 }
 
 fn kill(menu: *Menu, entry: *Entry) void {

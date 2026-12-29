@@ -4,6 +4,8 @@ const std = @import("std");
 const common = @import("common.zig");
 const Levels = @import("levels.zig").Levels;
 const ewmh = @import("ewmh.zig");
+const focus = @import("focus.zig");
+const miniaturize = @import("miniaturize.zig");
 const properties = @import("x11/properties.zig");
 const stacking = @import("stacking.zig");
 const c = common.c;
@@ -36,7 +38,7 @@ pub fn show(screen: *c.WScreen) void {
         hidden += 1;
         window.flags.skip_next_animation = true;
         window.flags.net_show_desktop = true;
-        c.wIconifyWindow(window);
+        miniaturize.wIconifyWindow(window);
     }
     is_hiding = false;
 
@@ -80,11 +82,11 @@ pub fn bringBack(screen: *c.WScreen) void {
         left -= 1;
         const window = windows[left];
         if (!isThere(screen, window) or !window.flags.net_show_desktop) continue;
-        c.wDeiconifyWindow(window);
+        miniaturize.wDeiconifyWindow(window);
         if (!isThere(screen, window)) continue;
         window.flags.net_show_desktop = false;
         // A dialog came back with its owner already
-        if (window.flags.mapped and !window.flags.focused) c.wSetFocusTo(screen, window);
+        if (window.flags.mapped and !window.flags.focused) focus.wSetFocusTo(screen, window);
     }
     left = sorted.items.len;
     while (left > 0) {
@@ -97,7 +99,7 @@ pub fn bringBack(screen: *c.WScreen) void {
 
     // The last one can be on another workspace, if that was changed meanwhile
     for (windows) |window| if (isThere(screen, window) and window.flags.mapped) {
-        if (!window.flags.focused) c.wSetFocusTo(screen, window);
+        if (!window.flags.focused) focus.wSetFocusTo(screen, window);
         break;
     };
     tell(screen, data.hidden != null);

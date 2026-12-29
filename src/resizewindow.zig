@@ -69,7 +69,7 @@ const Sides = struct {
     }
 };
 
-export fn wMouseResizeWindow(window: *c.WWindow, press: *const c.WEvent) void {
+pub fn wMouseResizeWindow(window: *c.WWindow, press: *const c.WEvent) void {
     if (!common.isResizable(window)) return;
     if (window.flags.shaded) return common.warning(@src(), "internal error: tryein", .{});
     selectwindows.unselectAll(window.screen_ptr);

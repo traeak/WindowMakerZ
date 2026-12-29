@@ -8,6 +8,7 @@ const gpa = common.gpa;
 const fonts = @import("fonts.zig");
 const paint = @import("paint.zig");
 const present = @import("x11/present.zig");
+const xinerama = @import("xinerama.zig");
 const render = @import("render");
 const Canvas = render.Canvas;
 const Image = render.Image;
@@ -65,8 +66,8 @@ pub fn wInitSwitchPanel(screen: *c.WScreen, current: *c.WWindow, class_only: c.B
     const entries = listWindows(screen, visible, class_only != 0);
     if (entries.len == 0) return null;
 
-    const head = c.wGetHeadForPointerLocation(screen);
-    const head_w: i32 = @intCast(c.wGetRectForHead(screen, head).size.width);
+    const head = xinerama.wGetHeadForPointerLocation(screen);
+    const head_w: i32 = @intCast(xinerama.wGetRectForHead(screen, head).size.width);
     // Nobody has a screen for more
     const icon_size: i32 = std.math.clamp(c.wPreferences.switch_panel_icon_size, 0, 1024);
     const tile_size: i32 = @intFromFloat(@as(f32, @floatFromInt(icon_size)) * 1.2 + 0.5);
@@ -99,7 +100,7 @@ pub fn wInitSwitchPanel(screen: *c.WScreen, current: *c.WWindow, class_only: c.B
         .label_h = label_h,
     };
 
-    const place = c.wGetPointToCenterRectInHead(screen, head, w, panel.look.h);
+    const place = xinerama.wGetPointToCenterRectInHead(screen, head, w, panel.look.h);
     panel.window = present.createWindow(
         screen.rcontext.?,
         "",
@@ -199,7 +200,7 @@ fn focusOf(window: *c.WWindow) Focus {
     const all_workspaces = c.wPreferences.cycle_all_workspaces != 0;
     const screen = window.screen_ptr;
     if (!all_workspaces and window.frame.*.workspace != screen.*.current_workspace) return .never;
-    if (c.wPreferences.cycle_active_head_only != 0 and c.wGetHeadForWindow(window) != c.wGetHeadForPointerLocation(screen)) return .never;
+    if (c.wPreferences.cycle_active_head_only != 0 and xinerama.wGetHeadForWindow(window) != xinerama.wGetHeadForPointerLocation(screen)) return .never;
     if (common.hasAttribute(window, "no_focusable")) return .never;
     const flags = window.flags;
     if (flags.mapped) return .possible;

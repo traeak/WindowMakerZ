@@ -28,6 +28,8 @@ const present = @import("x11/present.zig");
 const properties = @import("x11/properties.zig");
 const randr = @import("randr.zig");
 const selection = @import("x11/selection.zig");
+const arrange = @import("arrange.zig");
+const xinerama = @import("xinerama.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
 const saveWorkspaces = @import("workspace.zig").saveState;
@@ -78,9 +80,9 @@ pub fn init(number: c_int) ?*c.WScreen {
 }
 
 fn initMonitors(screen: *c.WScreen) void {
-    c.wInitXinerama(screen);
+    xinerama.wInitXinerama(screen);
     const usable = gpa.alloc(c.WArea, headCount(screen)) catch common.oom();
-    for (usable, 0..) |*area, i| area.* = areaOf(c.wGetRectForHead(screen, cast(c_int, i)));
+    for (usable, 0..) |*area, i| area.* = areaOf(xinerama.wGetRectForHead(screen, cast(c_int, i)));
     screen.usableArea = usable.ptr;
     screen.totalUsableArea = (gpa.dupe(c.WArea, usable) catch common.oom()).ptr;
     if (@hasDecl(c, "USE_RANDR")) randr.init(screen);
@@ -195,7 +197,7 @@ fn areaOf(rect: c.WMRect) c.WArea {
 export fn wScreenUpdateUsableArea(screen: *c.WScreen) void {
     for (0..headCount(screen)) |i| {
         const head = cast(c_int, i);
-        const all = areaOf(c.wGetRectForHead(screen, head));
+        const all = areaOf(xinerama.wGetRectForHead(screen, head));
         var icons = all;
         if (reserved.freeArea(screen, head)) |free| {
             icons.x1 = @max(all.x1, free.x1);
@@ -215,7 +217,7 @@ export fn wScreenUpdateUsableArea(screen: *c.WScreen) void {
         addBorder(&windows);
         screen.totalUsableArea[i] = windows;
     }
-    if (c.wPreferences.auto_arrange_icons != 0) c.wArrangeIcons(screen, c.True);
+    if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
 }
 
 fn useWidth(area: *c.WArea, all: c.WArea) void {
@@ -255,8 +257,8 @@ fn addBorder(area: *c.WArea) void {
 /// Returns whether it has to move.
 export fn wScreenBringInside(screen: *c.WScreen, x: *c_int, y: *c_int, width: c_int, height: c_int) c_int {
     var flags: c_int = undefined;
-    const head = c.wGetRectPlacementInfo(screen, rectOf(x.*, y.*, width, height), &flags);
-    const area = areaOf(c.wGetRectForHead(screen, head));
+    const head = xinerama.wGetRectPlacementInfo(screen, rectOf(x.*, y.*, width, height), &flags);
+    const area = areaOf(xinerama.wGetRectForHead(screen, head));
     const new_x = freespace.visible(x.*, width, area.x1, area.x2);
     const new_y = freespace.visible(y.*, height, area.y1, area.y2);
     x.* = new_x orelse x.*;
@@ -267,8 +269,8 @@ export fn wScreenBringInside(screen: *c.WScreen, x: *c_int, y: *c_int, width: c_
 /// Moves all of something onto the monitor that has most of it. Returns whether it has
 /// to move.
 export fn wScreenKeepInside(screen: *c.WScreen, x: *c_int, y: *c_int, width: c_int, height: c_int) c_int {
-    const head = c.wGetHeadForRect(screen, rectOf(x.*, y.*, width, height));
-    const area = areaOf(c.wGetRectForHead(screen, head));
+    const head = xinerama.wGetHeadForRect(screen, rectOf(x.*, y.*, width, height));
+    const area = areaOf(xinerama.wGetRectForHead(screen, head));
     const new_x = freespace.inside(x.*, width, area.x1, area.x2);
     const new_y = freespace.inside(y.*, height, area.y1, area.y2);
     x.* = new_x orelse x.*;

@@ -16,6 +16,9 @@ const placement = @import("placement.zig");
 const properties = @import("x11/properties.zig");
 const slide = @import("slide.zig");
 const stacking = @import("stacking.zig");
+const commands = @import("commands.zig");
+const names = @import("names.zig");
+const xinerama = @import("xinerama.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -92,7 +95,7 @@ fn execute(icon: *AppIcon, command: [*:0]const u8, saved: ?*c.WSavedState) c.pid
         defer common.free(copy);
         const question: menus.Question = .begin();
         defer question.end();
-        break :line c.ExpandOptions(screen, copy);
+        break :line commands.ExpandOptions(screen, copy);
     };
     defer common.free(line);
 
@@ -258,7 +261,7 @@ export fn wDockTrackWindowLaunch(dock: *Dock, window: c.Window) void {
     var program: Program = .{};
     defer for ([_][*c]u8{ program.instance, program.class, program.command }) |text| common.free(text);
     if (properties.PropGetWMClass(window, &program.class, &program.instance) == 0) return;
-    program.command = c.GetCommandForWindow(window);
+    program.command = names.GetCommandForWindow(window);
 
     for ([_]bool{ false, true }) |any_command| for (iconsOf(dock), 0..) |maybe, i| {
         const icon = maybe orelse continue;
@@ -294,7 +297,7 @@ fn slideIn(dock: *const Dock, icon: *const AppIcon, program: Program) void {
     defer c.wAppIconDestroy(copy);
     var x: c_int = 0;
     var y: c_int = 0;
-    placement.PlaceIcon(screen, &x, &y, c.wGetHeadForWindow(copy.icon.*.owner));
+    placement.PlaceIcon(screen, &x, &y, xinerama.wGetHeadForWindow(copy.icon.*.owner));
     c.wAppIconMove(copy, x, y);
     if (dock.lowered) stacking.wLowerFrame(coreOf(copy));
     c.wCoreMap(coreOf(copy));

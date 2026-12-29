@@ -12,6 +12,7 @@ const geometryview = @import("geometryview.zig");
 const keyboard = @import("x11/keyboard.zig");
 const outline = @import("x11/outline.zig");
 const xinerama = @import("xinerama.zig");
+const arrange = @import("arrange.zig");
 const Point = freespace.Point;
 const Rect = freespace.Rect;
 
@@ -119,11 +120,11 @@ pub fn centerDisplay(screen: *c.WScreen, x: i64, y: i64) void {
     var area: Rect = .{ .x = 0, .y = 0, .w = screen.scr_width, .h = screen.scr_height };
     if (screen.xine_info.count != 0) {
         var flags: c_int = undefined;
-        const head = c.wGetRectPlacementInfo(screen, .{
+        const head = xinerama.wGetRectPlacementInfo(screen, .{
             .pos = .{ .x = int(place.x), .y = int(place.y) },
             .size = .{ .width = w, .height = h },
         }, &flags);
-        if (flags & (xinerama.is_dead | xinerama.is_partial) != 0) area = heads.rectOf(c.wGetRectForHead(screen, head));
+        if (flags & (xinerama.is_dead | xinerama.is_partial) != 0) area = heads.rectOf(xinerama.wGetRectForHead(screen, head));
     }
     geometryview.WMoveGeometryView(geometryview.of(screen), int(inside(place.x, w, area.x, area.x + area.w)), int(inside(place.y, h, area.y, area.y + area.h)));
 }
@@ -151,7 +152,7 @@ fn placeDisplay(window: *c.WWindow, kind: c_int, rect: Rect) void {
 }
 
 fn headOf(window: *c.WWindow) Rect {
-    return heads.rectOf(c.wGetRectForHead(window.screen_ptr, c.wGetHeadForWindow(window)));
+    return heads.rectOf(xinerama.wGetRectForHead(window.screen_ptr, xinerama.wGetHeadForWindow(window)));
 }
 
 fn next(kind: i8) i8 {
@@ -249,10 +250,10 @@ pub fn isShift(event: *const c.WEvent) bool {
 /// The monitor where the window is, if icons have to follow it to another one.
 pub fn monitorOf(window: *c.WWindow) ?c_int {
     if (c.wPreferences.auto_arrange_icons == 0 or window.screen_ptr.*.xine_info.count <= 1) return null;
-    return c.wGetHeadForWindow(window);
+    return xinerama.wGetHeadForWindow(window);
 }
 
 pub fn arrangeIfMoved(window: *c.WWindow, before: ?c_int) void {
     const monitor = before orelse return;
-    if (monitor != c.wGetHeadForWindow(window)) c.wArrangeIcons(window.screen_ptr, c.True);
+    if (monitor != xinerama.wGetHeadForWindow(window)) arrange.wArrangeIcons(window.screen_ptr, c.True);
 }

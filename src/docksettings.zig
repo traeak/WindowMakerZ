@@ -12,7 +12,9 @@ const Scale = dialogwindow.Scale;
 const fonts = @import("fonts.zig");
 const IconChooser = @import("iconchooser.zig").IconChooser;
 const iconfile = @import("iconfile.zig");
+const imagefile = @import("imagefile.zig");
 const paint = @import("paint.zig");
+const xinerama = @import("xinerama.zig");
 const render = @import("render");
 const ui = @import("ui");
 
@@ -45,7 +47,7 @@ const DockSettings = struct {
         icon.editing = true;
 
         // Next to the dock
-        const head = c.wGetRectForHead(screen, c.wGetHeadForPointerLocation(screen));
+        const head = xinerama.wGetRectForHead(screen, xinerama.wGetHeadForPointerLocation(screen));
         const w: c_int = settings.dialog.panel.image.width;
         const h: c_int = settings.dialog.panel.image.height;
         const middle = head.pos.x + @divTrunc(@as(c_int, @intCast(head.size.width)), 2);
@@ -191,7 +193,7 @@ const DockSettings = struct {
     fn showIcon(settings: *DockSettings) error{OutOfMemory}!void {
         const name = try nonEmpty(settings.file) orelse return settings.view.setImage(null);
         defer common.free(name);
-        const path = c.FindImage(c.wPreferences.icon_path, name) orelse {
+        const path = imagefile.FindImage(c.wPreferences.icon_path, name) orelse {
             common.warning(@src(), tr("could not find icon %s, used in a docked application"), .{name});
             return settings.view.setImage(null);
         };

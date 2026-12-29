@@ -3,6 +3,7 @@
 const common = @import("common.zig");
 const ewmh = @import("ewmh.zig");
 const iconchoice = @import("iconchoice.zig");
+const miniaturize = @import("miniaturize.zig");
 const properties = @import("x11/properties.zig");
 const stacking = @import("stacking.zig");
 const c = common.c;
@@ -76,7 +77,7 @@ pub fn updatePlace(window: *c.WWindow) void {
     if (flags.net_handle_icon) return removeIcon(window);
     flags.miniaturized = false;
     flags.skip_next_animation = true;
-    c.wIconifyWindow(window);
+    miniaturize.wIconifyWindow(window);
 }
 
 fn removeIcon(window: *c.WWindow) void {

@@ -6,9 +6,11 @@ const common = @import("common.zig");
 const timers = @import("timers.zig");
 const colormap = @import("x11/colormap.zig");
 const balloon = @import("balloon.zig");
+const focus = @import("focus.zig");
 const main = @import("main.zig");
 const objects = @import("x11/objects.zig");
 const stacking = @import("stacking.zig");
+const xinerama = @import("xinerama.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 const Corner = @import("corners.zig").Corner;
@@ -33,7 +35,7 @@ pub fn entered(event: *c.WEvent) void {
     }
 
     if (event.window == event.root and event.detail == c.NotifyAncestor and c.wPreferences.focus_mode != c.WKF_CLICK) {
-        c.wSetFocusTo(screen, screen.focused_window);
+        focus.wSetFocusTo(screen, screen.focused_window);
     }
     if (@hasDecl(c, "BALLOON_TEXT")) balloon.wBalloonEnteredObject(screen, object);
 }
@@ -42,7 +44,7 @@ pub fn entered(event: *c.WEvent) void {
 /// have been on the root window for a moment.
 fn follow(screen: *c.WScreen, window: *c.WWindow) void {
     const can_focus = !hasAttribute(window, "no_focusable");
-    if (!window.flags.focused and can_focus) c.wSetFocusTo(screen, window);
+    if (!window.flags.focused and can_focus) focus.wSetFocusTo(screen, window);
     timers.stop(&screen.autoRaiseTimer);
     if (c.wPreferences.raise_delay != 0 and can_focus) {
         screen.autoRaiseWindow = window.frame.*.core.*.window;
@@ -63,7 +65,7 @@ pub fn moved(event: *const c.WEvent) void {
     if (c.wPreferences.scrollable_menus == 0 and c.wPreferences.hot_corners == 0) return;
     const screen: *c.WScreen = c.wScreenForRootWindow(event.root) orelse return;
     const x, const y = .{ event.x_root, event.y_root };
-    const rect = c.wGetRectForHead(screen, c.wGetHeadForPoint(screen, .{ .x = x, .y = y }));
+    const rect = xinerama.wGetRectForHead(screen, xinerama.wGetHeadForPoint(screen, .{ .x = x, .y = y }));
     const monitor: Monitor = .{
         .x = rect.pos.x,
         .y = rect.pos.y,

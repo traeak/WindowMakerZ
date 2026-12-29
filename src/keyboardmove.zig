@@ -5,9 +5,11 @@ const common = @import("common.zig");
 const windowlist = @import("windowlist.zig");
 const c = common.c;
 const drag = @import("dragdisplay.zig");
+const focus = @import("focus.zig");
 const geometryview = @import("geometryview.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
+const maximize = @import("maximize.zig");
 const Rect = @import("freespace.zig").Rect;
 const selectwindows = @import("selectwindows.zig");
 const settings = &c.wPreferences;
@@ -47,7 +49,7 @@ pub fn run(window: *c.WWindow) void {
     input.wUngrabServer();
     if (end == .accepted) change.apply();
     drag.arrangeIfMoved(window, monitor);
-    c.update_saved_geometry(window);
+    maximize.update_saved_geometry(window);
 }
 
 const State = enum { goes_on, cancelled, accepted, gone };
@@ -281,6 +283,6 @@ const Change = struct {
             c.wWindowSynthConfigureNotify(window);
         }
         c.wWindowChangeWorkspace(window, change.screen.current_workspace);
-        c.wSetFocusTo(change.screen, window);
+        focus.wSetFocusTo(change.screen, window);
     }
 };

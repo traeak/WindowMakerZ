@@ -16,7 +16,7 @@ pub const max_monitors = 32;
 
 /// What the Xinerama extension says, for servers without a RandR that we can use. NULL
 /// if it is not in use. Free it with free().
-export fn wGetHeads(count: *c_int) ?[*]c.WMRect {
+pub fn wGetHeads(count: *c_int) ?[*]c.WMRect {
     count.* = 0;
     if (!@hasDecl(c, "USE_XINERAMA")) return null;
     if (c.XineramaIsActive(c.dpy) == 0) return null;

@@ -1,6 +1,7 @@
 //! Selecting several windows, to do something with all of them.
 
 const common = @import("common.zig");
+const focus = @import("focus.zig");
 const input = @import("x11/input.zig");
 const outline = @import("x11/outline.zig");
 const windowlist = @import("windowlist.zig");
@@ -14,7 +15,7 @@ pub fn unselectAll(screen: *c.WScreen) void {
         const window = left[0];
         const icon: ?*c.WIcon = window.icon;
         if (window.flags.miniaturized and icon != null and icon.?.selected) c.wIconSelect(icon);
-        c.wSelectWindow(window, c.False);
+        focus.wSelectWindow(window, c.False);
     }
     windowlist.free(&screen.selected_windows);
 }
@@ -73,7 +74,7 @@ const Frame = struct {
             if (window.frame_x >= frame.x1 and window.frame_y >= frame.y1 and
                 window.frame_x +| core.width <= frame.x2 and window.frame_y +| core.height <= frame.y2)
             {
-                c.wSelectWindow(window, c.True);
+                focus.wSelectWindow(window, c.True);
             }
         }
     }

@@ -23,7 +23,7 @@ const span = std.mem.span;
 ///
 /// A backslash stands before a character that is meant as it is, and \n, \r and \t are
 /// known. NULL if something is not there, or if the user does not want it any more.
-export fn ExpandOptions(screen: *c.WScreen, command: [*:0]const u8) ?[*:0]u8 {
+pub fn ExpandOptions(screen: *c.WScreen, command: [*:0]const u8) ?[*:0]u8 {
     return expand(screen, span(command)) catch common.oom();
 }
 
@@ -146,7 +146,7 @@ const Texts = struct {
 };
 
 /// In a shell.
-export fn ExecuteInputCommand(screen: *c.WScreen, line: [*:0]const u8) void {
+pub fn ExecuteInputCommand(screen: *c.WScreen, line: [*:0]const u8) void {
     const command = ExpandOptions(screen, line) orelse return;
     defer common.free(command);
     _ = input.wGrabPointer(screen.root_win, c.True, 0, c.WCUR_WAIT);
@@ -160,7 +160,7 @@ export fn ExecuteInputCommand(screen: *c.WScreen, line: [*:0]const u8) void {
 pub const quick = 1;
 
 /// Asks the user first, but not with `quick`.
-export fn ExecuteExitCommand(screen: *c.WScreen, mode: c_long) void {
+pub fn ExecuteExitCommand(screen: *c.WScreen, mode: c_long) void {
     // The dialog lets the user choose this again
     const static = struct {
         var inside = false;

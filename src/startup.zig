@@ -19,8 +19,11 @@ const switchmenu = @import("switchmenu.zig");
 const windowclicks = @import("windowclicks.zig");
 const client_zig = @import("client.zig");
 const errors = @import("x11/errors.zig");
+const hide = @import("hide.zig");
 const input = @import("x11/input.zig");
 const loop = @import("loop.zig");
+const miniaturize = @import("miniaturize.zig");
+const shade = @import("shade.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -283,14 +286,14 @@ fn applyState(window: *c.WWindow, windows: []const c.Window) void {
     // Shaded and miniaturized at once is not restored correctly
     if (window.flags.shaded) {
         window.flags.shaded = false;
-        c.wShadeWindow(window);
+        shade.wShadeWindow(window);
     }
     const owner = window.transient_for;
     const follows = owner != c.None and std.mem.indexOfScalar(c.Window, windows, owner) != null;
     if (window.flags.miniaturized and !follows) {
         window.flags.skip_next_animation = true;
         window.flags.miniaturized = false;
-        c.wIconifyWindow(window);
+        miniaturize.wIconifyWindow(window);
     } else {
         client_zig.wClientSetState(window, c.NormalState, c.None);
     }
@@ -309,6 +312,6 @@ fn hideAgain(screen: *c.WScreen) void {
         if (!window.flags.hidden) continue;
         const application = c.wApplicationOf(window.main_window);
         window.flags.hidden = false;
-        if (application != null) c.wHideApplication(application);
+        if (application != null) hide.wHideApplication(application);
     }
 }

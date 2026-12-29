@@ -6,21 +6,24 @@ const directions_zig = @import("directions.zig");
 const c = common.c;
 const gpa = common.gpa;
 const drag = @import("dragdisplay.zig");
+const focus = @import("focus.zig");
 const freespace = @import("freespace.zig");
 const geometryview = @import("geometryview.zig");
 const heads = @import("heads.zig");
 const input = @import("x11/input.zig");
+const maximize = @import("maximize.zig");
 const present = @import("x11/present.zig");
 const Other = @import("resistance.zig").Other;
 const Others = @import("resistance.zig").Others;
 const selectwindows = @import("selectwindows.zig");
+const xinerama = @import("xinerama.zig");
 const Point = freespace.Point;
 const Rect = freespace.Rect;
 const settings = &c.wPreferences;
 
 /// Together with the other selected windows if it is one of them. Returns whether it was
 /// moved. It may be gone then.
-export fn wMouseMoveWindow(window: *c.WWindow, press: *const c.WEvent) c.Bool {
+pub fn wMouseMoveWindow(window: *c.WWindow, press: *const c.WEvent) c.Bool {
     if (!common.isMovable(window)) return c.False;
     const screen: *c.WScreen = window.screen_ptr;
     const monitor = drag.monitorOf(window);
@@ -34,7 +37,7 @@ export fn wMouseMoveWindow(window: *c.WWindow, press: *const c.WEvent) c.Bool {
     if (needsSaveUnder()) c.wCoreSaveUnder(window.frame.*.core, c.False);
     if (!move.started) return c.False;
     drag.arrangeIfMoved(window, monitor);
-    c.update_saved_geometry(window);
+    maximize.update_saved_geometry(window);
     return c.True;
 }
 
@@ -182,7 +185,7 @@ const Move = struct {
         const x: f32 = @floatFromInt(move.pointer.x);
         const part = @as(f32, @floatFromInt(move.pointer.x - window.frame_x)) / @as(f32, @floatFromInt(core.*.width));
         const y = window.frame_y;
-        c.wUnmaximizeWindow(window);
+        maximize.wUnmaximizeWindow(window);
         const left = @mulAdd(f32, -part, @floatFromInt(core.*.width), x);
         c.wWindowMove(window, std.math.lossyCast(c_int, left), y);
         move.rect.x = window.frame_x;
@@ -249,8 +252,8 @@ const Move = struct {
         var y = if (dy > 0) @max(rect.y, move.wanted.y) else if (dy < 0) @min(rect.y, move.wanted.y) else rect.y;
         const resists = move.hasResistance();
         if (resists and (dx != 0 or dy != 0)) {
-            const head = c.wGetHeadForPointerLocation(move.screen);
-            const monitor = heads.rectOf(c.wGetRectForHead(move.screen, head));
+            const head = xinerama.wGetHeadForPointerLocation(move.screen);
+            const monitor = heads.rectOf(xinerama.wGetRectForHead(move.screen, head));
             const usable = move.screen.totalUsableArea[@intCast(head)];
             const how: @import("resistance.zig").Settings = .{
                 .distance = @divTrunc(@as(i64, settings.edge_resistance) * 20, 30),
@@ -285,7 +288,7 @@ const Move = struct {
         if (move.snap != .none) {
             move.toggle();
             move.toggleSnap();
-            c.handleMaximize(window, move.snap.directions());
+            maximize.handleMaximize(window, move.snap.directions());
             move.snap = .none;
         } else if (!move.is_opaque) {
             move.toggle();
@@ -297,7 +300,7 @@ const Move = struct {
         input.wUngrabServer();
         if (!move.is_opaque) {
             c.wWindowChangeWorkspace(window, screen.current_workspace);
-            c.wSetFocusTo(screen, window);
+            focus.wSetFocusTo(screen, window);
         }
         // They would change the focus
         discardUntil(release.time, c.EnterNotify);
@@ -383,9 +386,9 @@ const Move = struct {
     fn toggleSnap(move: *const Move) void {
         if (move.snap == .none) return;
         const window = move.window;
-        const head = c.wGetHeadForWindow(window);
+        const head = xinerama.wGetHeadForWindow(window);
         const border = 2 * drag.borderOf(window);
-        var rect = move.snap.partOf(heads.rectOf(c.wGetRectForHead(move.screen, head)));
+        var rect = move.snap.partOf(heads.rectOf(xinerama.wGetRectForHead(move.screen, head)));
         rect.w -= border;
         rect.h -= border;
         drag.toggleOutline(window, rect);

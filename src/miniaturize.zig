@@ -10,7 +10,10 @@ const stacking = @import("stacking.zig");
 const zoom = @import("zoom.zig");
 const client = @import("client.zig");
 const input = @import("x11/input.zig");
+const shade = @import("shade.zig");
 const x11_client = @import("x11/client.zig");
+const arrange = @import("arrange.zig");
+const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
 const tr = common.tr;
@@ -112,7 +115,7 @@ fn ownerOf(first: ?*Window) ?*Window {
 }
 
 /// Handles other events at the end. The window may be gone then.
-pub export fn wIconifyWindow(window: *Window) void {
+pub fn wIconifyWindow(window: *Window) void {
     const screen: *c.WScreen = window.screen_ptr;
     var place: Place = undefined;
     // The program may have closed it already
@@ -160,7 +163,7 @@ pub export fn wIconifyWindow(window: *Window) void {
     // It may not be miniaturized anymore
     if (window.flags.selected and hasMiniwindow(window) and window.icon != null) c.wIconSelect(window.icon);
     changed(window);
-    if (c.wPreferences.auto_arrange_icons != 0) c.wArrangeIcons(screen, c.True);
+    if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
 }
 
 /// Of a window of the program inside of the frame.
@@ -169,7 +172,7 @@ const Place = struct { x: c_int, y: c_int, width: c_uint, height: c_uint };
 fn createIcon(window: *Window, place: Place) void {
     const screen: *c.WScreen = window.screen_ptr;
     if (!window.flags.icon_moved) {
-        placement.PlaceIcon(screen, &window.icon_x, &window.icon_y, c.wGetHeadForWindow(window));
+        placement.PlaceIcon(screen, &window.icon_x, &window.icon_y, xinerama.wGetHeadForWindow(window));
     }
     window.icon = c.icon_create_for_wwindow(window);
     window.icon.*.mapped = true;
@@ -215,7 +218,7 @@ fn giveFocusAway(window: *Window) void {
 
 /// It appears on the current workspace. Handles other events, and the window may be gone after
 /// that.
-pub export fn wDeiconifyWindow(window: *Window) void {
+pub fn wDeiconifyWindow(window: *Window) void {
     const screen: *c.WScreen = window.screen_ptr;
     c.w_global.ignore_workspace_change = c.True;
     defer c.w_global.ignore_workspace_change = c.False;
@@ -269,8 +272,8 @@ pub export fn wDeiconifyWindow(window: *Window) void {
         }
     }
 
-    if (c.wPreferences.auto_arrange_icons != 0) c.wArrangeIcons(screen, c.True);
+    if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
     changed(window);
     // It may have been shaded before
-    if (!stays_there) c.wUnshadeWindow(window);
+    if (!stays_there) shade.wUnshadeWindow(window);
 }

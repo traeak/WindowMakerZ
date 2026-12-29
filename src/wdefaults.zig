@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const imagefile = @import("imagefile.zig");
 const plist = @import("plist.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
@@ -152,7 +153,7 @@ export fn get_default_image_path() ?[*:0]u8 {
 }
 
 fn find(file: ?[*:0]u8) ?[*:0]u8 {
-    return c.FindImage(c.wPreferences.icon_path, file orelse return null);
+    return imagefile.FindImage(c.wPreferences.icon_path, file orelse return null);
 }
 
 export fn get_rimage_from_file(screen: *c.WScreen, path: ?[*:0]const u8, max_size: c_int) ?*c.RImage {

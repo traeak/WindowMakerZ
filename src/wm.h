@@ -41,16 +41,12 @@
 #include "application.h"
 #include "dock.h"
 #include "menu.h"
-#include "misc.h"
 #include "pixmap.h"
 #include "workspace.h"
-#include "xinerama.h"
-#include "actions.h"
 #include "defaults.h"
 #include "keybind.h"
 #include "keytree.h"
 #include "eventqueue.h"
-#include "wmspec.h"
 
 /* Only for x11/. See x11/display.zig */
 extern Display *dpy;

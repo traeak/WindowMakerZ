@@ -49,7 +49,7 @@ fn describe(window: *c.WWindow, application: ?*c.WApplication) ?*PropList {
     const source = if (main_window != c.None) main_window else window.client_win;
     const icon: ?*c.WAppIcon = if (application) |known| known.app_icon else null;
 
-    const command: [*c]u8 = c.GetCommandForWindow(source) orelse command: {
+    const command: [*c]u8 = names.GetCommandForWindow(source) orelse command: {
         const its_icon = icon orelse return null;
         break :command common.copyText(its_icon.command orelse return null);
     };
@@ -67,7 +67,7 @@ fn describe(window: *c.WWindow, application: ?*c.WApplication) ?*PropList {
     }
 
     const state = plist.newDictionary();
-    const name = c.EscapeWM_CLASS(instance, if (class[0] != 0) class else null);
+    const name = names.EscapeWM_CLASS(instance, if (class[0] != 0) class else null);
     defer common.free(name);
     putText(state, "Name", name);
     putText(state, "Command", command);
@@ -218,7 +218,7 @@ fn dockWithName(screen: *c.WScreen, name: [*:0]const u8) ?*c.WDock {
 
 /// Also if both are NULL.
 fn same(a: [*c]const u8, b: [*c]const u8) bool {
-    return c.WMStrEqual(a, b) != 0;
+    return names.WMStrEqual(a, b) != 0;
 }
 
 pub fn wSessionRestoreState(screen: *c.WScreen) void {

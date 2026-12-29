@@ -7,6 +7,9 @@ const main = @import("main.zig");
 const properties = @import("x11/properties.zig");
 const setting = @import("setting.zig");
 const winmenu = @import("winmenu.zig");
+const arrange = @import("arrange.zig");
+const backgrounds = @import("backgrounds.zig");
+const imagefile = @import("imagefile.zig");
 const cast = common.cast;
 const tr = common.tr;
 const c = common.c;
@@ -79,14 +82,14 @@ pub fn updateArea(screen: *Screen) Refresh {
 
 pub fn arrangeIcons(screen: *Screen) Refresh {
     c.wScreenUpdateUsableArea(screen);
-    c.wArrangeIcons(screen, c.True);
+    arrange.wArrangeIcons(screen, c.True);
     return .{};
 }
 
 pub fn showStickyIcons(screen: *Screen) Refresh {
     if (screen.workspaces != null) {
         c.wWorkspaceForceChange(screen, screen.current_workspace);
-        c.wArrangeIcons(screen, c.False);
+        arrange.wArrangeIcons(screen, c.False);
     }
     return .{};
 }
@@ -237,15 +240,15 @@ pub fn setWorkspaceBacks(screen: *Screen, list: *Plist) Refresh {
     const was_running = screen.flags.backimage_helper_launched;
     if (was_running) {
         // Those that had one before
-        for (@min(textures.len, c.MAX_WORKSPACES) + 1..c.MAX_WORKSPACES + 1) |i| c.SendHelperMessage(screen, 'U', cast(c_int, i), null);
+        for (@min(textures.len, c.MAX_WORKSPACES) + 1..c.MAX_WORKSPACES + 1) |i| backgrounds.SendHelperMessage(screen, 'U', cast(c_int, i), null);
         if (textures.len == 0) {
-            c.SendHelperMessage(screen, 'C', 0, null);
+            backgrounds.SendHelperMessage(screen, 'C', 0, null);
             // It may still have to show another one for all, so it ends later
             return .{ .background_helper_unused = true };
         }
     } else {
-        if (textures.len == 0 or c.start_bg_helper(screen) == 0) return .{};
-        c.SendHelperMessage(screen, 'P', -1, prefs.pixmap_path);
+        if (textures.len == 0 or backgrounds.start_bg_helper(screen) == 0) return .{};
+        backgrounds.SendHelperMessage(screen, 'P', -1, prefs.pixmap_path);
     }
 
     for (textures, 1..) |texture, i| {
@@ -254,11 +257,11 @@ pub fn setWorkspaceBacks(screen: *Screen, list: *Plist) Refresh {
         if (items.len > 0) {
             const text = texture.describe(false);
             defer gpa.free(text);
-            c.SendHelperMessage(screen, 'S', number, text.ptr);
-        } else c.SendHelperMessage(screen, 'U', number, null);
+            backgrounds.SendHelperMessage(screen, 'S', number, text.ptr);
+        } else backgrounds.SendHelperMessage(screen, 'U', number, null);
     }
     // The one of this workspace may be new
-    if (was_running) c.SendHelperMessage(screen, 'C', screen.current_workspace + 1, null);
+    if (was_running) backgrounds.SendHelperMessage(screen, 'C', screen.current_workspace + 1, null);
     _ = std.c.nanosleep(&.{ .sec = 1, .nsec = 0 }, null);
     return .{};
 }
@@ -266,7 +269,7 @@ pub fn setWorkspaceBacks(screen: *Screen, list: *Plist) Refresh {
 pub fn setWorkspaceBack(screen: *Screen, background: setting.Background) Refresh {
     const has_helper = screen.flags.backimage_helper_launched;
     const texture = background.texture orelse {
-        if (has_helper) c.SendHelperMessage(screen, 'U', 0, null);
+        if (has_helper) backgrounds.SendHelperMessage(screen, 'U', 0, null);
         return .{};
     };
     const text = texture.describe(false);
@@ -274,8 +277,8 @@ pub fn setWorkspaceBack(screen: *Screen, background: setting.Background) Refresh
 
     if (has_helper) {
         // For all workspaces that have no other one
-        c.SendHelperMessage(screen, 'S', 0, text.ptr);
-        c.SendHelperMessage(screen, 'C', screen.current_workspace + 1, null);
+        backgrounds.SendHelperMessage(screen, 'S', 0, text.ptr);
+        backgrounds.SendHelperMessage(screen, 'C', screen.current_workspace + 1, null);
     } else if (std.mem.findAny(u8, text, "'\\") == null) {
         const command = std.fmt.allocPrintSentinel(gpa, "wmsetbg {s}{s} -p '{s}' &", .{
             if (prefs.no_dithering != 0) "-m" else "-d",
@@ -328,7 +331,7 @@ pub fn SwitchPanelImages(comptime key: [:0]const u8) type {
         }
 
         fn find(file: [*:0]const u8) ?[*:0]u8 {
-            return c.FindImage(prefs.pixmap_path, file) orelse {
+            return imagefile.FindImage(prefs.pixmap_path, file) orelse {
                 common.warning(@src(), tr("Could not find image \"%s\" for option \"%s\""), .{ file, key.ptr });
                 return null;
             };

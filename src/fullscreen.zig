@@ -1,8 +1,10 @@
 //! Windows that cover everything on a monitor, without a title bar.
 
 const common = @import("common.zig");
+const focus = @import("focus.zig");
 const notifications = @import("notifications.zig");
 const stacking = @import("stacking.zig");
+const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
 
@@ -48,11 +50,11 @@ pub fn onMonitors(window: *c.WWindow, top: c_ulong, bottom: c_ulong, left: c_ulo
     if (!was_fullscreen) saveGeometry(window);
 
     var rect = heads[top];
-    for (monitors[1..]) |monitor| c.wGetRectUnion(&rect, &heads[monitor], &rect);
+    for (monitors[1..]) |monitor| xinerama.wGetRectUnion(&rect, &heads[monitor], &rect);
     cover(window, rect);
 
     if (!was_fullscreen) screen.bfs_focused_window = screen.focused_window;
-    c.wSetFocusTo(screen, window);
+    focus.wSetFocusTo(screen, window);
     changed(window);
 }
 
@@ -61,10 +63,10 @@ pub fn enter(window: *c.WWindow) void {
     const screen: *c.WScreen = window.screen_ptr;
     begin(window);
     saveGeometry(window);
-    cover(window, c.wGetRectForHead(screen, c.wGetHeadForWindow(window)));
+    cover(window, xinerama.wGetRectForHead(screen, xinerama.wGetHeadForWindow(window)));
 
     screen.bfs_focused_window = screen.focused_window;
-    c.wSetFocusTo(screen, window);
+    focus.wSetFocusTo(screen, window);
     changed(window);
 }
 
@@ -88,6 +90,6 @@ pub fn leave(window: *c.WWindow) void {
 
     const screen: *c.WScreen = window.screen_ptr;
     if (screen.bfs_focused_window == null) return;
-    c.wSetFocusTo(screen, screen.bfs_focused_window);
+    focus.wSetFocusTo(screen, screen.bfs_focused_window);
     screen.bfs_focused_window = null;
 }

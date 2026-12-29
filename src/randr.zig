@@ -6,6 +6,7 @@ const display = @import("x11/display.zig");
 const monitors = @import("x11/monitors.zig");
 const timers = @import("timers.zig");
 const reserved = @import("reserved.zig");
+const arrange = @import("arrange.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -49,7 +50,7 @@ fn settled(screen: *c.WScreen) void {
     c.wScreenUpdateUsableArea(screen);
     reserved.tellWorkarea(screen);
     bringWindowsInside(screen);
-    c.wArrangeIcons(screen, c.True);
+    arrange.wArrangeIcons(screen, c.True);
 }
 
 /// The places of the monitors, and as a start all of each is usable.

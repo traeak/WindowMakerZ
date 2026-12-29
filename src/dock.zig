@@ -12,6 +12,9 @@ const mouse = @import("dockmouse.zig");
 const placement = @import("placement.zig");
 const slots = @import("dockslots.zig");
 const stacking_zig = @import("stacking.zig");
+const arrange = @import("arrange.zig");
+const names = @import("names.zig");
+const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -130,7 +133,7 @@ pub fn createMainIcon(screen: *Screen, kind: c_int, name: ?[*:0]const u8) *AppIc
 /// Where the dock is on the left or on the right.
 pub fn xOnSide(screen: *Screen, right: bool) c_int {
     if (c.wPreferences.keep_dock_on_primary_head == 0) return if (right) screen.scr_width - iconSize() else 0;
-    const head = c.wGetRectForHead(screen, screen.xine_info.primary_head);
+    const head = xinerama.wGetRectForHead(screen, screen.xine_info.primary_head);
     return if (right) head.pos.x + cast(c_int, head.size.width) - iconSize() else head.pos.x;
 }
 
@@ -138,7 +141,7 @@ pub fn xOnSide(screen: *Screen, right: bool) c_int {
 export fn wDockDestroy(clip: *Dock) void {
     for (programsOf(clip)) |maybe| if (maybe) |icon| takeOut(clip, icon);
     const screen: *Screen = clip.screen_ptr;
-    if (c.wPreferences.auto_arrange_icons != 0) c.wArrangeIcons(screen, c.True);
+    if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
     free(clip);
 }
 
@@ -159,14 +162,14 @@ pub fn takeOut(dock: *Dock, icon: *AppIcon) void {
     const is_hidden = !dock.mapped or dock.collapsed;
     wDockDetach(dock, icon);
     if (!stays) return;
-    placement.PlaceIcon(dock.screen_ptr, &icon.x_pos, &icon.y_pos, c.wGetHeadForWindow(icon.icon.*.owner));
+    placement.PlaceIcon(dock.screen_ptr, &icon.x_pos, &icon.y_pos, xinerama.wGetHeadForWindow(icon.icon.*.owner));
     c.wCoreMove(coreOf(icon), icon.x_pos, icon.y_pos);
     if (is_hidden) c.wCoreMap(coreOf(icon));
 }
 
 pub fn takeAllOut(dock: *Dock, icons: []const *AppIcon) void {
     for (icons) |icon| takeOut(dock, icon);
-    if (c.wPreferences.auto_arrange_icons != 0) c.wArrangeIcons(dock.screen_ptr, c.True);
+    if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(dock.screen_ptr, c.True);
 }
 
 const Answer = enum { told, cancelled, gone };
@@ -198,7 +201,7 @@ pub fn isNoCommand(command: [*:0]const u8) bool {
 fn findCommand(icon: *AppIcon) bool {
     if (icon.command != null) return true;
     const owner: *c.WWindow = icon.icon.*.owner orelse return false;
-    icon.command = c.GetCommandForWindow(owner.client_win);
+    icon.command = names.GetCommandForWindow(owner.client_win);
     return icon.command != null;
 }
 
@@ -243,7 +246,7 @@ export fn wDockAttachIcon(dock: *Dock, icon: *AppIcon, column: c_int, row: c_int
     c.wAppIconMove(icon, icon.x_pos, icon.y_pos);
     c.wIconPaint(icon.icon);
     c.save_appicon(icon);
-    if (c.wPreferences.auto_arrange_icons != 0) c.wArrangeIcons(dock.screen_ptr, c.True);
+    if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(dock.screen_ptr, c.True);
 
     if (has_drops) proposeCommand(&icon.dnd_command, icon.command, "%d");
     proposeCommand(&icon.paste_command, icon.command, "%s");
@@ -332,7 +335,7 @@ export fn wDockDetach(dock: *Dock, icon: *AppIcon) void {
         descriptor.parent = icon;
         stacking_zig.ChangeStackingLevel(image.core, c.NORMAL_ICON_LEVEL);
         c.wIconPaint(image);
-        if (c.wPreferences.auto_arrange_icons != 0) c.wArrangeIcons(dock.screen_ptr, c.True);
+        if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(dock.screen_ptr, c.True);
     }
     if (dock.auto_collapse or dock.auto_raise_lower) mouse.left(dock);
 }
@@ -505,7 +508,7 @@ export fn wClipSnapToHead(clip: *Dock) void {
     var y = clip.y_pos;
     if (c.wScreenKeepInside(screen, &x, &y, size, size) == 0) return;
 
-    const head = c.wGetRectForHead(screen, c.wGetHeadForRect(screen, slots.rectAt(clip.x_pos, clip.y_pos)));
+    const head = xinerama.wGetRectForHead(screen, xinerama.wGetHeadForRect(screen, slots.rectAt(clip.x_pos, clip.y_pos)));
     move(
         clip,
         head.pos.x + onHead(clip.x_pos - head.pos.x, head.size.width),

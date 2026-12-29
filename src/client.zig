@@ -7,7 +7,10 @@ const notifications = @import("notifications.zig");
 const windowhints = @import("windowhints.zig");
 const colormap = @import("x11/colormap.zig");
 const appmenu = @import("appmenu.zig");
+const arrange = @import("arrange.zig");
 const directions = @import("directions.zig");
+const focus = @import("focus.zig");
+const names = @import("names.zig");
 const objects = @import("x11/objects.zig");
 const properties = @import("x11/properties.zig");
 const stacking = @import("stacking.zig");
@@ -172,7 +175,7 @@ fn commandChanged(window: *const Window) void {
     const application: *c.WApplication = c.wApplicationOf(window.main_window) orelse return;
     const icon: *c.WAppIcon = application.app_icon orelse return;
     if (icon.docked) return;
-    const command = c.GetCommandForWindow(window.main_window);
+    const command = names.GetCommandForWindow(window.main_window);
     if (command == null) return;
     if (icon.command != null) common.free(icon.command);
     icon.command = command;
@@ -265,12 +268,12 @@ fn menuChanged(window: *Window) void {
         c.wApplicationDestroy(application);
         endGroup(screen, group);
         if (@as(?*c.WApplication, c.wApplicationOf(window.main_window))) |new| new.menu = appmenu.wAppMenuGet(screen, window.main_window);
-        if (c.wPreferences.auto_arrange_icons != 0) c.wArrangeIcons(screen, c.True);
+        if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
     } else application.menu = appmenu.wAppMenuGet(screen, window.main_window);
 
     // So that the menu appears
-    c.wSetFocusTo(screen, null);
-    c.wSetFocusTo(screen, screen.focused_window);
+    focus.wSetFocusTo(screen, null);
+    focus.wSetFocusTo(screen, screen.focused_window);
 }
 
 /// The windows that shared an icon get their own: a program with a menu cannot share one.

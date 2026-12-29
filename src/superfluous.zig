@@ -6,6 +6,7 @@ const common = @import("common.zig");
 const present = @import("x11/present.zig");
 const stacking = @import("stacking.zig");
 const timers = @import("timers.zig");
+const xinerama = @import("xinerama.zig");
 const zoom = @import("zoom.zig");
 const c = common.c;
 const cast = common.cast;
@@ -116,7 +117,7 @@ fn directionOf(app_icon: *c.WAppIcon) Direction {
         .pos = .{ .x = app_icon.x_pos, .y = app_icon.y_pos },
         .size = .{ .width = size, .height = size },
     };
-    const monitor = c.wGetRectForHead(screen, c.wGetHeadForRect(screen, place));
+    const monitor = xinerama.wGetRectForHead(screen, xinerama.wGetHeadForRect(screen, place));
     const left = place.pos.x - monitor.pos.x;
     const right = cast(c_int, monitor.size.width) - left - size;
     const top = place.pos.y - monitor.pos.y;

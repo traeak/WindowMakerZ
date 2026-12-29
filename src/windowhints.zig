@@ -13,7 +13,7 @@ const cast = common.cast;
 const atom = ewmh.atom;
 
 /// For a new window. Level and workspace stay as they are if it does not ask for any.
-export fn wNETWMCheckClientHints(window: *c.WWindow, level: *c_int, workspace: *c_int) void {
+pub fn wNETWMCheckClientHints(window: *c.WWindow, level: *c_int, workspace: *c_int) void {
     const client = window.client_win;
     if (properties.wGetNumbers(client, atom(.wm_desktop), c.XA_CARDINAL, 1, null)) |numbers| {
         defer common.free(numbers);
@@ -32,14 +32,14 @@ export fn wNETWMCheckClientHints(window: *c.WWindow, level: *c_int, workspace: *
 }
 
 /// Before the new window has a frame. This handles other events.
-export fn wNETWMCheckInitialClientState(window: *c.WWindow) void {
+pub fn wNETWMCheckInitialClientState(window: *c.WWindow) void {
     showdesktop.bringBack(window.screen_ptr);
     windowtypes.update(window);
     windowicon.updatePlace(window);
     windowicon.update(window);
 }
 
-export fn wNETWMCheckInitialFrameState(window: *c.WWindow) void {
+pub fn wNETWMCheckInitialFrameState(window: *c.WWindow) void {
     copyOpacity(window);
 }
 
@@ -83,7 +83,7 @@ fn updateName(window: *c.WWindow) void {
 }
 
 /// The caller frees it.
-export fn wNETWMGetWindowName(window: c.Window) ?[*:0]u8 {
+pub fn wNETWMGetWindowName(window: c.Window) ?[*:0]u8 {
     return properties.wGetText(window, atom(.wm_name), atom(.utf8_string), null);
 }
 
@@ -93,14 +93,14 @@ pub fn iconName(window: c.Window) ?[*:0]u8 {
 }
 
 /// Of its program, or 0.
-export fn wNETWMGetPidForWindow(window: c.Window) c_int {
+pub fn wNETWMGetPidForWindow(window: c.Window) c_int {
     const numbers = properties.wGetNumbers(window, atom(.wm_pid), c.XA_CARDINAL, 1, null) orelse return 0;
     defer common.free(numbers);
     return @truncate(numbers[0]);
 }
 
 /// Tells the program how much larger the frame is than its window.
-pub export fn wNETFrameExtents(window: *c.WWindow) void {
+pub fn wNETFrameExtents(window: *c.WWindow) void {
     const frame = window.frame;
     const border: c_long = if (common.hasBorder(window)) window.screen_ptr.*.frame_border_width else 0;
     const titlebar: c_long = if (frame.*.titlebar != null) frame.*.titlebar.*.height else 0;
@@ -109,6 +109,6 @@ pub export fn wNETFrameExtents(window: *c.WWindow) void {
     properties.wSetNumbers(window.client_win, atom(.frame_extents), c.XA_CARDINAL, &extents, extents.len);
 }
 
-export fn wNETCleanupFrameExtents(window: *c.WWindow) void {
+pub fn wNETCleanupFrameExtents(window: *c.WWindow) void {
     properties.wDeleteProperty(window.client_win, atom(.frame_extents));
 }

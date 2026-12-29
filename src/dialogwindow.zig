@@ -16,8 +16,10 @@ const properties = @import("x11/properties.zig");
 const selection = @import("x11/selection.zig");
 const balloonpaint = @import("balloonpaint.zig");
 const cursors = @import("x11/cursors.zig");
+const focus = @import("focus.zig");
 const keyboard = @import("x11/keyboard.zig");
 const stacking = @import("stacking.zig");
+const xinerama = @import("xinerama.zig");
 const render = @import("render");
 const ui = @import("ui");
 
@@ -133,7 +135,7 @@ pub const DialogWindow = struct {
     pub fn show(dialog: *DialogWindow, title: ?[*:0]const u8) void {
         const screen = dialog.screen.?;
         const image = dialog.panel.image;
-        const place = c.wGetPointToCenterRectInHead(screen, c.wGetHeadForPointerLocation(screen), image.width, image.height);
+        const place = xinerama.wGetPointToCenterRectInHead(screen, xinerama.wGetHeadForPointerLocation(screen), image.width, image.height);
         dialog.showAt(title, place.x, place.y);
     }
 
@@ -152,7 +154,7 @@ pub const DialogWindow = struct {
         managed.*.event_mask = outer_events | dialog.input.events();
         c.wWindowMap(managed);
         // It could not have the focus before
-        if (dialog.takes_focus) c.wSetFocusTo(screen, managed);
+        if (dialog.takes_focus) focus.wSetFocusTo(screen, managed);
     }
 
     fn create(dialog: *DialogWindow, x: i32, y: i32, more_events: c_long) void {
@@ -190,7 +192,7 @@ pub const DialogWindow = struct {
     pub fn raise(dialog: *DialogWindow) void {
         const managed = dialog.managed orelse return;
         stacking.wRaiseFrame(managed.frame.*.core);
-        c.wSetFocusTo(dialog.screen.?, managed);
+        focus.wSetFocusTo(dialog.screen.?, managed);
     }
 
     pub fn hide(dialog: *DialogWindow) void {

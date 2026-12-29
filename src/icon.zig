@@ -16,6 +16,10 @@ const windowicon = @import("windowicon.zig");
 const winmenu = @import("winmenu.zig");
 const x11_client = @import("x11/client.zig");
 const clicks = @import("clicks.zig");
+const focus = @import("focus.zig");
+const miniaturize = @import("miniaturize.zig");
+const arrange = @import("arrange.zig");
+const imagefile = @import("imagefile.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -109,7 +113,7 @@ export fn wIconChangeTitle(changed: ?*Icon, owner: ?*Window) void {
         icon.icon_name = null;
     }
     if (icon.icon_name == null) icon.icon_name = properties.wGetIconName(window);
-    if (icon.icon_name == null) icon.icon_name = c.wNETWMGetWindowName(window);
+    if (icon.icon_name == null) icon.icon_name = windowhints.wNETWMGetWindowName(window);
     if (icon.icon_name == null) icon.icon_name = properties.wGetName(window);
 }
 
@@ -138,7 +142,7 @@ fn scaled(length: c_int, size: c_int, longest: c_int) c_int {
 /// Returns 0 if there is no such image.
 export fn wIconChangeImageFile(icon: *Icon, file: [*c]const u8) c_int {
     if (file == null) return 1;
-    const path = c.FindImage(c.wPreferences.icon_path, file);
+    const path = imagefile.FindImage(c.wPreferences.icon_path, file);
     if (path == null) return 0;
     const image = c.get_rimage_from_file(icon.core.*.screen_ptr, path, c.wPreferences.icon_size);
     if (image == null) {
@@ -340,13 +344,13 @@ fn pressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) v
     if (c.w_global.program.state == c.WSTATE_MODAL) return;
     // The wheel
     if (button > c.Button3) return;
-    if (clicks.IsDoubleClick(core.*.screen_ptr, event) != 0) return c.wDeiconifyWindow(window);
+    if (clicks.IsDoubleClick(core.*.screen_ptr, event) != 0) return miniaturize.wDeiconifyWindow(window);
 
     if (button == c.Button1) {
         if (event.*.state & @as(c_uint, @bitCast(c.wPreferences.modifier_mask)) != 0) stacking_zig.wLowerFrame(core) else stacking_zig.wRaiseFrame(core);
         if (event.*.state & c.ShiftMask != 0) {
             wIconSelect(icon);
-            c.wSelectWindow(window, @intFromBool(!window.flags.selected));
+            focus.wSelectWindow(window, @intFromBool(!window.flags.selected));
         }
     } else if (button == c.Button3) {
         winmenu.OpenMiniwindowMenu(window, event.*.x_root, event.*.y_root);
@@ -357,8 +361,8 @@ fn pressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) v
     }
 
     const moved = drag(core, window, event);
-    if (c.wPreferences.auto_arrange_icons != 0) c.wArrangeIcons(window.screen_ptr, c.True);
-    if (c.wPreferences.single_click != 0 and !moved) c.wDeiconifyWindow(window);
+    if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(window.screen_ptr, c.True);
+    if (c.wPreferences.single_click != 0 and !moved) miniaturize.wDeiconifyWindow(window);
 }
 
 /// Until the button is released. Returns whether the pointer moved at all, also if

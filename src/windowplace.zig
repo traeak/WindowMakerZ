@@ -2,7 +2,9 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const focus = @import("focus.zig");
 const notifications = @import("notifications.zig");
+const windowhints = @import("windowhints.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 const isOmnipresent = common.isOmnipresent;
@@ -106,7 +108,7 @@ pub export fn wWindowConfigure(window: *Window, wanted_x: c_int, wanted_y: c_int
 
     if (resizes and window.flags.shaped and c.w_global.xext.shape.supported != 0) c.wWindowSetShape(window);
     if (!resizes) c.wWindowSynthConfigureNotify(window);
-    c.wNETFrameExtents(window);
+    windowhints.wNETFrameExtents(window);
     c.wSendRequests();
 }
 
@@ -163,7 +165,7 @@ pub export fn wWindowChangeWorkspace(window: *Window, workspace: c_int) void {
             showIcon(window, false);
         } else {
             disappears = true;
-            if (flags.focused) c.wSetFocusTo(screen, null);
+            if (flags.focused) focus.wSetFocusTo(screen, null);
         }
     }
     if (!isOmnipresent(window)) {

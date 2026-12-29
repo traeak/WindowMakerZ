@@ -3,9 +3,12 @@
 const std = @import("std");
 const common = @import("common.zig");
 const ewmh = @import("ewmh.zig");
+const focus = @import("focus.zig");
 const fullscreen = @import("fullscreen.zig");
 const input = @import("x11/input.zig");
+const movewindow = @import("movewindow.zig");
 const pagerinfo = @import("pagerinfo.zig");
+const resizewindow = @import("resizewindow.zig");
 const showdesktop = @import("showdesktop.zig");
 const windowicon = @import("windowicon.zig");
 const windowstates = @import("windowstates.zig");
@@ -86,7 +89,7 @@ fn activate(window: *c.WWindow, source: c_long) void {
         !hasAttribute(window, "focus_across_wksp")) return;
     showdesktop.bringBack(screen);
     // That handles other events, and this window can go away
-    if (c.wWindowIsThere(screen, window) != 0) _ = c.wMakeWindowVisible(window);
+    if (c.wWindowIsThere(screen, window) != 0) _ = focus.wMakeWindowVisible(window);
 }
 
 fn moveToWorkspace(window: *c.WWindow, wanted: c_long) void {
@@ -134,5 +137,5 @@ fn moveOrResize(window: *c.WWindow, data: *const [5]c_long) void {
     event.x_root = x;
     event.y_root = y;
     event.window = frame;
-    if (moves) _ = c.wMouseMoveWindow(window, &event) else c.wMouseResizeWindow(window, &event);
+    if (moves) _ = movewindow.wMouseMoveWindow(window, &event) else resizewindow.wMouseResizeWindow(window, &event);
 }

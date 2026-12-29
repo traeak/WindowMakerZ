@@ -56,7 +56,7 @@ pub fn freeArea(screen: *c.WScreen, head: c_int) ?c.WArea {
     var top: c_int = 0;
     var bottom: c_int = 0;
     for (data.areas.items) |area| {
-        if (c.wWindowTouchesHead(c.wWindowFor(area.window), head) == 0) continue;
+        if (xinerama.wWindowTouchesHead(c.wWindowFor(area.window), head) == 0) continue;
         left = @max(left, area.left);
         right = @max(right, area.right);
         top = @max(top, area.top);
@@ -66,7 +66,7 @@ pub fn freeArea(screen: *c.WScreen, head: c_int) ?c.WArea {
 
     // The numbers count from the edges of the whole screen, also if the monitor is somewhere
     // else on it. They can be anything
-    const rect = c.wGetRectForHead(screen, head);
+    const rect = xinerama.wGetRectForHead(screen, head);
     return .{
         .x1 = if (left != 0) left else rect.pos.x,
         .y1 = if (top != 0) top else rect.pos.y,

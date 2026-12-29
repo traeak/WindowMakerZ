@@ -26,7 +26,7 @@ pub fn rectAt(x: c_int, y: c_int) c.WMRect {
 /// The whole icon.
 pub fn isOnScreen(screen: *Screen, x: c_int, y: c_int) bool {
     var flags: c_int = undefined;
-    _ = c.wGetRectPlacementInfo(screen, rectAt(x, y), &flags);
+    _ = xinerama.wGetRectPlacementInfo(screen, rectAt(x, y), &flags);
     return flags & (xinerama.is_dead | xinerama.is_partial) == 0;
 }
 

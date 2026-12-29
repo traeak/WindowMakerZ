@@ -51,7 +51,7 @@ fn describeIcon(icon: *AppIcon) *PropList {
     const screen = dock_file.screenOf(icon);
     const state = newDictionary();
     putText(state, "Command", if (icon.command != null) icon.command else "-");
-    const name = c.EscapeWM_CLASS(icon.wm_instance, icon.wm_class);
+    const name = names.EscapeWM_CLASS(icon.wm_instance, icon.wm_class);
     defer common.free(name);
     putText(state, "Name", name);
     putBool(state, "AutoLaunch", icon.auto_launch);

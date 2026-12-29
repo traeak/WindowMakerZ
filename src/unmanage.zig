@@ -8,10 +8,13 @@ const gpa = common.gpa;
 const hasAttribute = common.hasAttribute;
 const leaders = @import("leaders.zig");
 const appmenu = @import("appmenu.zig");
+const arrange = @import("arrange.zig");
+const focus = @import("focus.zig");
 const input = @import("x11/input.zig");
 const inspector = @import("inspector.zig");
 const objects = @import("x11/objects.zig");
 const stacking = @import("stacking.zig");
+const windowhints = @import("windowhints.zig");
 const winmenu = @import("winmenu.zig");
 const x11_client = @import("x11/client.zig");
 
@@ -30,7 +33,7 @@ export fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) v
     if (destroyed == 0) x11_client.wClientLetGo(window, @intFromBool(c.wApplicationOf(window.client_win) != null));
     c.wCoreUnmap(frame.core);
     x11_client.wClientUnmap(window);
-    c.wSelectWindow(window, c.False);
+    focus.wSelectWindow(window, c.False);
     c.wSendRequests();
     if (restore != 0) x11_client.wClientRestore(window);
 
@@ -44,7 +47,7 @@ export fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) v
         if (half_focused) |owner| if (owner != next and !window.flags.is_gnustep) {
             c.wFrameWindowChangeState(owner.frame, c.WS_UNFOCUSED);
         };
-        c.wSetFocusTo(screen, next);
+        focus.wSetFocusTo(screen, next);
     }
 
     const old: ?*c.WApplication = c.wApplicationOf(window.main_window);
@@ -55,7 +58,7 @@ export fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) v
         if (c.wPreferences.highlight_active_app != 0) c.wApplicationDeactivate(application);
     };
 
-    c.wNETCleanupFrameExtents(window);
+    windowhints.wNETCleanupFrameExtents(window);
     c.wWindowDestroy(window);
     c.wSendRequests();
 }
@@ -129,7 +132,7 @@ pub export fn wWindowDestroy(window: *Window) void {
     if (window.icon != null) {
         stacking.RemoveFromStackList(window.icon.*.core);
         c.wIconDestroy(window.icon);
-        if (c.wPreferences.auto_arrange_icons != 0) c.wArrangeIcons(screen, c.True);
+        if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
     }
     if (window.net_icon_image != null) c.RReleaseImage(window.net_icon_image);
     common.release(window);

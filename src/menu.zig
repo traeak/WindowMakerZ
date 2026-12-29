@@ -22,6 +22,7 @@ const rootmenu = @import("rootmenu.zig");
 const stacking = @import("stacking.zig");
 const switchmenu = @import("switchmenu.zig");
 const winmenu = @import("winmenu.zig");
+const xinerama = @import("xinerama.zig");
 const PropList = @import("base").proplist.PropList;
 
 /// How close to the edge of the screen a menu begins to scroll.
@@ -88,7 +89,7 @@ const Area = struct {
     bottom: c_int,
 
     fn of(screen: *c.WScreen, monitor: c_int) Area {
-        const rect = c.wGetRectForHead(screen, monitor);
+        const rect = xinerama.wGetRectForHead(screen, monitor);
         return .{
             .left = rect.pos.x,
             .top = rect.pos.y,
@@ -99,11 +100,11 @@ const Area = struct {
 
     /// The monitor with the pointer.
     fn current(screen: *c.WScreen) Area {
-        return .of(screen, c.wGetHeadForPointerLocation(screen));
+        return .of(screen, xinerama.wGetHeadForPointerLocation(screen));
     }
 
     fn at(screen: *c.WScreen, x: c_int, y: c_int) Area {
-        return .of(screen, c.wGetHeadForPoint(screen, .{ .x = x, .y = y }));
+        return .of(screen, xinerama.wGetHeadForPoint(screen, .{ .x = x, .y = y }));
     }
 };
 

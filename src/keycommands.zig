@@ -19,13 +19,16 @@ const hasAttribute = common.hasAttribute;
 const isMovable = common.isMovable;
 const isResizable = common.isResizable;
 const marks = @import("marks.zig");
+const miniaturize = @import("miniaturize.zig");
 const rootmenu = @import("rootmenu.zig");
+const shade = @import("shade.zig");
 const stacking = @import("stacking.zig");
 const switchmenu = @import("switchmenu.zig");
 const winmenu = @import("winmenu.zig");
 const workspacemap = @import("workspacemap.zig");
 const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
+const commands = @import("commands.zig");
 
 /// The window is the one that had the focus when the key was pressed. Most commands are only
 /// for a window that has it and is visible.
@@ -74,9 +77,9 @@ pub fn run(command: c_int, screen: *c.WScreen, window: ?*c.WWindow, event: *c.WE
         c.WKBD_PREVWSLAYER => if (screen.current_workspace >= layer) c.wWorkspaceChange(screen, screen.current_workspace - layer),
         c.WKBD_WINDOW1...c.WKBD_WINDOW10 => windowShortcut(screen, window, @intCast(command - c.WKBD_WINDOW1)),
         c.WKBD_SWITCH_SCREEN => pointToNextMonitor(screen),
-        c.WKBD_RUN => c.ExecuteInputCommand(screen, common.tr("exec %A(Run, Type command:)")),
+        c.WKBD_RUN => commands.ExecuteInputCommand(screen, common.tr("exec %A(Run, Type command:)")),
         // Never without a question
-        c.WKBD_EXIT => c.ExecuteExitCommand(screen, 0),
+        c.WKBD_EXIT => commands.ExecuteExitCommand(screen, 0),
         c.WKBD_PRINTS => c.ScreenCapture(screen, c.PRINT_SCREEN),
         c.WKBD_PRINTW => c.ScreenCapture(screen, c.PRINT_WINDOW),
         c.WKBD_PRINTP => c.ScreenCapture(screen, c.PRINT_PARTIAL),
@@ -106,7 +109,7 @@ fn forFocused(command: c_int, screen: *c.WScreen, window: *c.WWindow, event: *co
     if (maximizing(command)) |wanted| {
         if (!isResizable(window)) return true;
         winmenu.CloseWindowMenu(screen);
-        c.handleMaximize(window, wanted.directions | directions.keyboard);
+        maximize.handleMaximize(window, wanted.directions | directions.keyboard);
         if (wanted.moves_pointer) focus.movePointerTo(window);
         return true;
     }
@@ -117,16 +120,16 @@ fn forFocused(command: c_int, screen: *c.WScreen, window: *c.WWindow, event: *co
             winmenu.CloseWindowMenu(screen);
             if (window.protocols.MINIATURIZE_WINDOW) {
                 x11_client.wClientSendProtocol(window, c.w_global.atom.gnustep.wm_miniaturize_window, event.time);
-            } else c.wIconifyWindow(window);
+            } else miniaturize.wIconifyWindow(window);
         },
         c.WKBD_HIDE => {
             const application: ?*c.WApplication = c.wApplicationOf(window.main_window);
             winmenu.CloseWindowMenu(screen);
-            if (application) |known| if (!hasAttribute(known.main_window_desc, "no_appicon")) c.wHideApplication(known);
+            if (application) |known| if (!hasAttribute(known.main_window_desc, "no_appicon")) hide.wHideApplication(known);
         },
         c.WKBD_HIDE_OTHERS => {
             winmenu.CloseWindowMenu(screen);
-            c.wHideOtherApplications(window);
+            hide.wHideOtherApplications(window);
         },
         c.WKBD_KEEP_ON_TOP => toggleLevel(screen, core, c.WMFloatingLevel),
         c.WKBD_KEEP_AT_BOTTOM => toggleLevel(screen, core, c.WMSunkenLevel),
@@ -143,7 +146,7 @@ fn forFocused(command: c_int, screen: *c.WScreen, window: *c.WWindow, event: *co
             stacking.wLowerFrame(core);
         },
         c.WKBD_SHADE => if (!hasAttribute(window, "no_shadeable")) {
-            if (window.flags.shaded) c.wUnshadeWindow(window) else c.wShadeWindow(window);
+            if (window.flags.shaded) shade.wUnshadeWindow(window) else shade.wShadeWindow(window);
         },
         c.WKBD_MOVERESIZE => if (isResizable(window) or isMovable(window)) {
             winmenu.CloseWindowMenu(screen);
@@ -190,7 +193,7 @@ fn toggleLevel(screen: *c.WScreen, core: *c.WCoreWindow, level: c_int) void {
 }
 
 fn toggleSelected(window: *c.WWindow) void {
-    c.wSelectWindow(window, @intFromBool(!window.flags.selected));
+    focus.wSelectWindow(window, @intFromBool(!window.flags.selected));
 }
 
 /// Returns whether it is a command for a window that had the focus, also if it is not
@@ -267,7 +270,7 @@ fn showWindows(screen: *c.WScreen, windows: *windowlist.Handle) void {
         const window = list[i];
         if (c.wWindowIsThere(screen, window) == 0) continue;
         if (several) c.wWindowChangeWorkspace(window, workspace);
-        if (c.wMakeWindowVisible(window) != 0 and several) c.wSelectWindow(window, c.True);
+        if (focus.wMakeWindowVisible(window) != 0 and several) focus.wSelectWindow(window, c.True);
     }
 
     // The next time another one gets the focus
@@ -284,7 +287,7 @@ fn middleOf(rect: c.WMRect) Point {
 }
 
 fn middleOfMonitor(screen: *c.WScreen) Point {
-    return middleOf(c.wGetRectForHead(screen, c.wGetHeadForPointerLocation(screen)));
+    return middleOf(xinerama.wGetRectForHead(screen, xinerama.wGetHeadForPointerLocation(screen)));
 }
 
 /// The monitors of all screens, one after the other.
@@ -295,7 +298,7 @@ fn pointToNextMonitor(screen: *c.WScreen) void {
         const other: *c.WScreen = c.wScreenWithNumber(@intCast(i));
         const count = xinerama.wXineramaHeads(other);
         if (other == screen) {
-            const head = c.wGetHeadForPointerLocation(screen);
+            const head = xinerama.wGetHeadForPointerLocation(screen);
             current = total + if (head >= 0 and head < count) head else 0;
         }
         total += count;
@@ -307,7 +310,7 @@ fn pointToNextMonitor(screen: *c.WScreen) void {
         const other: *c.WScreen = c.wScreenWithNumber(@intCast(i));
         const count = xinerama.wXineramaHeads(other);
         if (next < count) {
-            const middle = middleOf(c.wGetRectForHead(other, next));
+            const middle = middleOf(xinerama.wGetRectForHead(other, next));
             input.wWarpPointer(other, middle.x, middle.y);
             c.wSendRequests();
             return;

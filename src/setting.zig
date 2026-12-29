@@ -6,6 +6,7 @@ const common = @import("common.zig");
 const textures = @import("settingtextures.zig");
 const colors = @import("x11/colors.zig");
 const cursors = @import("x11/cursors.zig");
+const imagefile = @import("imagefile.zig");
 const keyboard = @import("x11/keyboard.zig");
 const tr = common.tr;
 const c = common.c;
@@ -421,7 +422,7 @@ fn cursorOf(items: []const *Plist) ?c.Cursor {
 
 fn cursorFile(value: *const Plist) ?[*:0]u8 {
     const name = value.text() orelse return null;
-    return c.FindImage(c.wPreferences.pixmap_path, name) orelse {
+    return imagefile.FindImage(c.wPreferences.pixmap_path, name) orelse {
         common.warning(@src(), tr("could not find cursor bitmap file \"%s\""), .{name.ptr});
         return null;
     };

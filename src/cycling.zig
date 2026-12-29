@@ -2,6 +2,7 @@
 //! is down, the switch panel shows the windows.
 
 const common = @import("common.zig");
+const focus = @import("focus.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const stacking = @import("stacking.zig");
@@ -172,7 +173,7 @@ pub fn StartWindozeCycle(window: ?*Window, start: *const c.WEvent, next: c.Bool,
     if (outcome != .canceled) if (cycle.chosen) |chosen| {
         stacking.wRaiseFrame(chosen.frame.*.core);
         stacking.CommitStacking(screen);
-        if (chosen.flags.mapped or c.wMakeWindowVisible(chosen) != 0) c.wSetFocusTo(screen, chosen);
+        if (chosen.flags.mapped or focus.wMakeWindowVisible(chosen) != 0) focus.wSetFocusTo(screen, chosen);
     };
     screen.flags.doing_alt_tab = false;
     if (outcome == .not_ours) c.wHandleEvent(&event);

@@ -1,6 +1,8 @@
 //! Puts the icons in rows again.
 
 const common = @import("common.zig");
+const slide = @import("slide.zig");
+const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -21,7 +23,7 @@ const Yard = struct {
     fn of(screen: *c.WScreen, head: c_int) Yard {
         const size: c_int = c.wPreferences.icon_size;
         const style: c_int = c.wPreferences.icon_yard;
-        var area = c.wGetUsableAreaForHead(screen, head, null, c.False);
+        var area = xinerama.wGetUsableAreaForHead(screen, head, null, c.False);
         if (screen.dock != null) {
             const offset = size + c.DOCK_EXTRA_SPACE;
             if (screen.dock.*.on_right_side) area.x2 -= offset else area.x1 += offset;
@@ -51,7 +53,7 @@ const Yard = struct {
 };
 
 /// Without `all` those that the user moved stay where they are.
-export fn wArrangeIcons(screen: *c.WScreen, all: c.Bool) void {
+pub fn wArrangeIcons(screen: *c.WScreen, all: c.Bool) void {
     const count = screen.xine_info.count;
     const yards = gpa.alloc(Yard, cast(usize, if (count != 0) count else 1)) catch common.oom();
     defer gpa.free(yards);
@@ -63,12 +65,12 @@ export fn wArrangeIcons(screen: *c.WScreen, all: c.Bool) void {
     while (app_icon) |icon| : (app_icon = icon.prev) {
         if (icon.docked) continue;
         // Where most of the main window is
-        const head = c.wGetHeadForWindow(icon.icon.*.owner);
+        const head = xinerama.wGetHeadForWindow(icon.icon.*.owner);
         const place = yards[cast(usize, head)].next();
         if (@hasDecl(c, "USE_ANIMATIONS") and c.wPreferences.no_animations == 0 and
             (icon.x_pos != place.x or icon.y_pos != place.y))
         {
-            c.slide_windows(&icon.icon.*.core.*.window, 1, icon.x_pos, icon.y_pos, place.x, place.y);
+            slide.slide_window(icon.icon.*.core.*.window, icon.x_pos, icon.y_pos, place.x, place.y);
         }
         c.wAppIconMove(icon, place.x, place.y);
     }
@@ -82,12 +84,12 @@ export fn wArrangeIcons(screen: *c.WScreen, all: c.Bool) void {
         if (window.icon == null or !window.flags.miniaturized or window.flags.hidden) continue;
         if (window.frame.*.workspace != screen.current_workspace and !common.isOmnipresent(window) and
             c.wPreferences.sticky_icons == 0) continue;
-        const head = c.wGetHeadForWindow(window);
+        const head = xinerama.wGetHeadForWindow(window);
         if (all == 0 and window.flags.icon_moved) continue;
 
         const place = yards[cast(usize, head)].next();
         if (window.icon_x != place.x or window.icon_y != place.y) {
-            c.move_window(window.icon.*.core.*.window, window.icon_x, window.icon_y, place.x, place.y);
+            slide.move_window(window.icon.*.core.*.window, window.icon_x, window.icon_y, place.x, place.y);
         }
         window.icon_x = place.x;
         window.icon_y = place.y;

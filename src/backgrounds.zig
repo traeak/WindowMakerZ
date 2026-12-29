@@ -9,7 +9,8 @@ const tr = common.tr;
 const c = common.c;
 const gpa = common.gpa;
 
-export fn start_bg_helper(screen: *c.WScreen) c.Bool {
+/// Starts a wmsetbg that sets the background of the current workspace.
+pub fn start_bg_helper(screen: *c.WScreen) c.Bool {
     var ends: [2]c_int = undefined;
     if (std.c.pipe(&ends) < 0) {
         failed("pipe()");
@@ -66,7 +67,7 @@ fn reason() [*c]const u8 {
 }
 
 /// It ends when it has done everything it was told before. Another one can start at once.
-export fn stop_bg_helper(screen: *c.WScreen) void {
+pub fn stop_bg_helper(screen: *c.WScreen) void {
     if (!screen.flags.backimage_helper_launched) return;
     SendHelperMessage(screen, 'K', 0, null);
     forget(screen);
@@ -86,7 +87,7 @@ fn forget(screen: *c.WScreen) void {
 }
 
 /// The kinds are explained in util/wmsetbg/helper.zig. A workspace below 0 is not sent.
-export fn SendHelperMessage(screen: *c.WScreen, kind: u8, workspace: c_int, text: ?[*:0]const u8) void {
+pub fn SendHelperMessage(screen: *c.WScreen, kind: u8, workspace: c_int, text: ?[*:0]const u8) void {
     if (!screen.flags.backimage_helper_launched) return;
     const parameter = if (text) |string| std.mem.span(string) else "";
     const length = 1 + (if (workspace >= 0) digits else 0) + parameter.len;

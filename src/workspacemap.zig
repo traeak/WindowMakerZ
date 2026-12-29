@@ -9,6 +9,7 @@ const paint = @import("paint.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const present = @import("x11/present.zig");
+const slide_zig = @import("slide.zig");
 const render = @import("render");
 const Canvas = render.Canvas;
 const Image = render.Image;
@@ -108,7 +109,7 @@ pub fn StartWorkspaceMap(screen: *c.WScreen) void {
 }
 
 fn slide(map: *Map, from: i32, to: i32) void {
-    c.slide_windows(&map.window, 1, 0, from, 0, to);
+    slide_zig.slide_window(map.window, 0, from, 0, to);
 }
 
 /// Returns when the user has chosen a workspace or does not want to.

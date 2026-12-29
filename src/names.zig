@@ -10,7 +10,7 @@ const c = common.c;
 const gpa = common.gpa;
 
 /// NULL if there is neither. For free().
-export fn EscapeWM_CLASS(instance: ?[*:0]const u8, class: ?[*:0]const u8) ?[*:0]u8 {
+pub fn EscapeWM_CLASS(instance: ?[*:0]const u8, class: ?[*:0]const u8) ?[*:0]u8 {
     if (instance == null and class == null) return null;
     return (classname.join(gpa, sliceOf(instance), sliceOf(class)) catch common.oom()).ptr;
 }
@@ -48,18 +48,18 @@ fn sliceOf(text: ?[*:0]const u8) ?[]const u8 {
 }
 
 /// To compare programs, but not to split it again.
-export fn StrConcatDot(instance: ?[*:0]const u8, class: ?[*:0]const u8) [*:0]u8 {
+pub fn StrConcatDot(instance: ?[*:0]const u8, class: ?[*:0]const u8) [*:0]u8 {
     return (std.fmt.allocPrintSentinel(gpa, "{s}.{s}", .{ sliceOf(instance) orelse "", sliceOf(class) orelse "" }, 0) catch common.oom()).ptr;
 }
 
 /// Also if both are NULL.
-export fn WMStrEqual(a: ?[*:0]const u8, b: ?[*:0]const u8) c_int {
+pub fn WMStrEqual(a: ?[*:0]const u8, b: ?[*:0]const u8) c_int {
     const one = a orelse return @intFromBool(b == null);
     return @intFromBool(std.mem.orderZ(u8, one, b orelse return 0) == .eq);
 }
 
 /// NULL if the window does not say it, or not which program. For free().
-export fn GetCommandForWindow(window: c.Window) ?[*:0]u8 {
+pub fn GetCommandForWindow(window: c.Window) ?[*:0]u8 {
     var words: [*c][*c]u8 = null;
     var count: c_int = 0;
     if (properties.wGetCommand(window, &words, &count) == 0 or words == null) return null;

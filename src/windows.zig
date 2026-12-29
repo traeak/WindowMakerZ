@@ -8,8 +8,13 @@ const fullscreen = @import("fullscreen.zig");
 const hide = @import("hide.zig");
 const requests = @import("requests.zig");
 const client = @import("client.zig");
+const focus = @import("focus.zig");
 const input = @import("x11/input.zig");
+const maximize = @import("maximize.zig");
+const miniaturize = @import("miniaturize.zig");
+const shade = @import("shade.zig");
 const x11_client = @import("x11/client.zig");
+const xinerama = @import("xinerama.zig");
 const c = common.c;
 
 fn known(window: c.Window) ?*c.WWindow {
@@ -32,18 +37,18 @@ pub fn mapRequested(parent: c.Window, window: c.Window) void {
     client.wClientSetState(managed, c.NormalState, c.None);
     const flags = &managed.flags;
     // These have an effect only if the window is not in that state yet
-    if (flags.maximized != 0) c.wMaximizeWindow(managed, flags.maximized, c.wGetHeadForWindow(managed));
+    if (flags.maximized != 0) maximize.wMaximizeWindow(managed, flags.maximized, xinerama.wGetHeadForWindow(managed));
     if (flags.shaded) {
         flags.shaded = false;
         flags.skip_next_animation = true;
-        c.wShadeWindow(managed);
+        shade.wShadeWindow(managed);
         // It handles other events, and so does the next one
         if (c.wWindowIsThere(screen, managed) == 0) return;
     }
     if (flags.miniaturized) {
         flags.miniaturized = false;
         flags.skip_next_animation = true;
-        c.wIconifyWindow(managed);
+        miniaturize.wIconifyWindow(managed);
         if (c.wWindowIsThere(screen, managed) == 0) return;
     }
     if (flags.fullscreen) {
@@ -54,20 +59,20 @@ pub fn mapRequested(parent: c.Window, window: c.Window) void {
         const application = c.wApplicationOf(managed.main_window);
         flags.hidden = false;
         flags.skip_next_animation = true;
-        if (application != null) c.wHideApplication(application);
+        if (application != null) hide.wHideApplication(application);
     }
 }
 
 fn showAgain(window: *c.WWindow) void {
-    if (window.flags.shaded) c.wUnshadeWindow(window);
-    if (window.flags.miniaturized) return c.wDeiconifyWindow(window);
+    if (window.flags.shaded) shade.wUnshadeWindow(window);
+    if (window.flags.miniaturized) return miniaturize.wDeiconifyWindow(window);
     if (!window.flags.hidden) return;
 
     const leader = window.main_window;
     const application: *c.WApplication = c.wApplicationOf(leader) orelse return hide.showWindow(window);
     c.wWorkspaceChange(window.screen_ptr, application.last_workspace);
     // It may have quit meanwhile
-    c.wUnhideApplication(c.wApplicationOf(leader), c.False, c.False);
+    hide.wUnhideApplication(c.wApplicationOf(leader), c.False, c.False);
 }
 
 pub fn destroyed(parent: c.Window, window: c.Window) void {
@@ -105,7 +110,7 @@ fn forgetLeader(screen: *c.WScreen, window: c.Window) void {
 pub fn mapped(window: c.Window) void {
     const managed = known(window) orelse return;
     if (managed.client_win != window) return;
-    if (managed.flags.miniaturized) return c.wDeiconifyWindow(managed);
+    if (managed.flags.miniaturized) return miniaturize.wDeiconifyWindow(managed);
     input.wGrabServer();
     defer input.wUngrabServer();
     c.wWindowMap(managed);
@@ -157,6 +162,6 @@ pub fn propertyChanged(window: c.Window, property: c.Atom) void {
 /// A program took the focus, or gave it to nobody.
 pub fn focused(window: c.Window) void {
     if (known(window)) |managed| {
-        if (!managed.flags.focused) c.wSetFocusTo(managed.screen_ptr, if (managed.flags.mapped) managed else null);
-    } else if (@as(?*c.WScreen, c.wScreenForWindow(window))) |screen| c.wSetFocusTo(screen, null);
+        if (!managed.flags.focused) focus.wSetFocusTo(managed.screen_ptr, if (managed.flags.mapped) managed else null);
+    } else if (@as(?*c.WScreen, c.wScreenForWindow(window))) |screen| focus.wSetFocusTo(screen, null);
 }

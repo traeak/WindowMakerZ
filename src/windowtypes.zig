@@ -7,6 +7,7 @@ const ewmh = @import("ewmh.zig");
 const properties = @import("x11/properties.zig");
 const stacking = @import("stacking.zig");
 const windowstates = @import("windowstates.zig");
+const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
 const atom = ewmh.atom;
@@ -137,10 +138,10 @@ pub fn update(window: *c.WWindow) void {
 }
 
 /// In the middle of the monitor with the pointer.
-export fn wNETWMPositionSplash(window: *c.WWindow, x: *c_int, y: *c_int, width: c_int, height: c_int) void {
+pub fn wNETWMPositionSplash(window: *c.WWindow, x: *c_int, y: *c_int, width: c_int, height: c_int) void {
     if (window.type != atom(.wm_window_type_splash)) return;
     const screen = window.screen_ptr;
-    const rect = c.wGetRectForHead(screen, c.wGetHeadForPointerLocation(screen));
+    const rect = xinerama.wGetRectForHead(screen, xinerama.wGetHeadForPointerLocation(screen));
     // It can be larger than the monitor
     x.* = rect.pos.x +% @divTrunc(@as(c_int, @bitCast(rect.size.width)) -% width, 2);
     y.* = rect.pos.y +% @divTrunc(@as(c_int, @bitCast(rect.size.height)) -% height, 2);

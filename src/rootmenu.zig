@@ -56,6 +56,7 @@ const main = @import("main.zig");
 const present = @import("x11/present.zig");
 const stacking = @import("stacking.zig");
 const aboutpanels = @import("aboutpanels.zig");
+const arrange = @import("arrange.zig");
 const commands = @import("commands.zig");
 const input = @import("x11/input.zig");
 const modified = @import("defaults.zig").modified;
@@ -195,7 +196,7 @@ fn screenOf(menu: *const c.WMenu) *c.WScreen {
 }
 
 fn execute(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
-    c.ExecuteInputCommand(screenOf(menu), @ptrCast(entry.*.clientdata));
+    commands.ExecuteInputCommand(screenOf(menu), @ptrCast(entry.*.clientdata));
 }
 
 /// EXIT and SHUTDOWN have this instead of data.
@@ -204,7 +205,7 @@ fn isQuick(entry: *const c.WMenuEntry) bool {
 }
 
 fn exit(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
-    c.ExecuteExitCommand(screenOf(menu), if (isQuick(entry)) commands.quick else 0);
+    commands.ExecuteExitCommand(screenOf(menu), if (isQuick(entry)) commands.quick else 0);
 }
 
 fn shutdown(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
@@ -244,7 +245,7 @@ fn refresh(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
 }
 
 fn arrangeIcons(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
-    c.wArrangeIcons(screenOf(menu), c.True);
+    arrange.wArrangeIcons(screenOf(menu), c.True);
 }
 
 fn showAll(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
@@ -252,7 +253,7 @@ fn showAll(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
 }
 
 fn hideOthers(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
-    c.wHideOtherApplications(screenOf(menu).focused_window);
+    hide.wHideOtherApplications(screenOf(menu).focused_window);
 }
 
 fn saveSession(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {

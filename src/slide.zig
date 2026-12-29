@@ -24,7 +24,7 @@ const speeds = [_]Speed{
     .{ .delay = c.ICON_SLIDE_DELAY_US, .least = c.ICON_SLIDE_STEPS_US, .slowdown = c.ICON_SLIDE_SLOWDOWN_US },
 };
 
-export fn move_window(window: c.Window, from_x: c_int, from_y: c_int, to_x: c_int, to_y: c_int) void {
+pub fn move_window(window: c.Window, from_x: c_int, from_y: c_int, to_x: c_int, to_y: c_int) void {
     if (@hasDecl(c, "USE_ANIMATIONS") and c.wPreferences.no_animations == 0) {
         slide_windows(&.{window}, 1, from_x, from_y, to_x, to_y);
     } else {
@@ -38,7 +38,7 @@ pub fn slide_window(window: c.Window, from_x: c_int, from_y: c_int, to_x: c_int,
 
 /// The places are those of the first window. The others are in a row on its right, with the
 /// width of an icon each.
-export fn slide_windows(windows: [*]const c.Window, count: c_int, from_x: c_int, from_y: c_int, to_x: c_int, to_y: c_int) void {
+pub fn slide_windows(windows: [*]const c.Window, count: c_int, from_x: c_int, from_y: c_int, to_x: c_int, to_y: c_int) void {
     const row = windows[0..cast(usize, count)];
     const start = c.time(null);
     // Must not be known when this is compiled: the result of a division could be another one

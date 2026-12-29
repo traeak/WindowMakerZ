@@ -3,8 +3,10 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const names = @import("names.zig");
 const processes = @import("processes.zig");
 const properties = @import("x11/properties.zig");
+const windowhints = @import("windowhints.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -33,7 +35,7 @@ pub fn all(screen: *const c.WScreen) []const *Group {
 }
 
 fn processOf(window: c.Window) c.pid_t {
-    const process = c.wNETWMGetPidForWindow(window);
+    const process = windowhints.wNETWMGetPidForWindow(window);
     return if (process <= 0 and @hasDecl(c, "USE_XRES")) x11_client.wClientPid(window) else process;
 }
 
@@ -64,7 +66,7 @@ pub fn completeProperties(window: *const c.WWindow) void {
 
 /// Unless it has one.
 fn give(command: processes.Command, window: c.Window) void {
-    const known = c.GetCommandForWindow(window);
+    const known = names.GetCommandForWindow(window);
     if (known != null) common.free(known) else properties.wSetCommand(window, @ptrCast(command.words.ptr), common.cast(c_int, command.words.len));
 }
 
@@ -90,7 +92,7 @@ pub fn share(window: *c.WWindow) void {
         class = common.copyText(if (has_own) window.wm_class else "default");
     }
 
-    const name: [*:0]u8 = c.StrConcatDot(instance, class);
+    const name: [*:0]u8 = names.StrConcatDot(instance, class);
     const group = find(screen, name) orelse {
         const new = gpa.create(Group) catch common.oom();
         new.* = .{
