@@ -26,29 +26,51 @@ pub const Settings = struct {
 };
 
 var settings: Settings = .{};
-var the_map: ?*c.PangoFontMap = null;
+/// What the name of a font says about smooth edges. Pango does not pass that on to fontconfig, so
+/// each has a map of its own that does.
+const Smoothing = enum {
+    unsaid,
+    off,
+    on,
+
+    fn of(pattern: *c.FcPattern) Smoothing {
+        var value: c.FcBool = 0;
+        if (c.FcPatternGetBool(pattern, "antialias", 0, &value) != c.FcResultMatch) return .unsaid;
+        return if (value == c.FcFalse) .off else .on;
+    }
+};
+
+var maps: std.EnumArray(Smoothing, ?*c.PangoFontMap) = .initFill(null);
+/// Pointers for `substitute`.
+const each_smoothing: std.EnumArray(Smoothing, Smoothing) = .init(.{ .unsaid = .unsaid, .off = .off, .on = .on });
 
 /// Before the first font is opened.
 pub fn setSettings(new: Settings) void {
     // Also for the names of fonts, which others look at before
     _ = c.FcInit();
     settings = new;
-    if (the_map) |map| {
+    for (maps.values) |maybe| if (maybe) |map| {
         c.pango_ft2_font_map_set_resolution(@ptrCast(map), new.dpi, new.dpi);
         c.pango_fc_font_map_substitute_changed(@ptrCast(map));
-    }
+    };
 }
 
-fn fontMap() *c.PangoFontMap {
-    if (the_map) |map| return map;
+fn fontMap(smoothing: Smoothing) *c.PangoFontMap {
+    if (maps.get(smoothing)) |map| return map;
     const map = c.pango_ft2_font_map_new().?;
-    the_map = map;
+    maps.set(smoothing, map);
     c.pango_ft2_font_map_set_resolution(@ptrCast(map), settings.dpi, settings.dpi);
-    c.pango_fc_font_map_set_default_substitute(@ptrCast(map), substitute, null, null);
+    c.pango_fc_font_map_set_default_substitute(@ptrCast(map), substitute, @constCast(each_smoothing.getPtrConst(smoothing)), null);
     return map;
 }
 
-fn substitute(pattern: ?*c.FcPattern, _: ?*anyopaque) callconv(.c) void {
+fn substitute(pattern: ?*c.FcPattern, data: ?*anyopaque) callconv(.c) void {
+    const smoothing: *const Smoothing = @ptrCast(data.?);
+    if (smoothing.* != .unsaid) {
+        // Pango has already asked the configuration, without knowing this
+        _ = c.FcPatternDel(pattern, "antialias");
+        _ = c.FcPatternAddBool(pattern, "antialias", @intFromBool(smoothing.* == .on));
+    }
     _ = c.FcConfigSubstitute(null, pattern, c.FcMatchPattern);
     inline for (.{
         .{ "antialias", settings.antialias },
@@ -94,7 +116,7 @@ pub const Font = struct {
         defer c.pango_font_description_free(description);
         c.pango_font_description_set_absolute_size(description, pixelSize(pattern) * c.PANGO_SCALE);
 
-        const context = c.pango_font_map_create_context(fontMap()) orelse return error.OutOfMemory;
+        const context = c.pango_font_map_create_context(fontMap(.of(pattern))) orelse return error.OutOfMemory;
         defer c.g_object_unref(context);
         const first = c.pango_context_load_font(context, description) orelse return error.FontNotFound;
         defer c.g_object_unref(first);
@@ -429,6 +451,22 @@ test "sizes in points and names without a size" {
         try testing.expectEqual(same.height, font.height);
         try testing.expectEqual(same.width("Window Maker"), font.width("Window Maker"));
     }
+}
+
+test "smooth edges only if the name does not say no" {
+    var shades: [2]usize = undefined;
+    for (&shades, [_][*:0]const u8{ "Sans:pixelsize=20:antialias=true", "Sans:pixelsize=20:antialias=false" }) |*n, name| {
+        const font = Font.open(name) catch return error.SkipZigTest;
+        defer font.close();
+        const image = try Image.create(200, 30, .rgb);
+        defer image.release();
+        @memset(image.bytes(), 0);
+        Canvas.init(image).text(font, 2, 2, "Wäs 日本", .{ .red = 255, .green = 255, .blue = 255, .alpha = 255 });
+        n.* = 0;
+        for (image.bytes()) |byte| n.* += @intFromBool(byte != 0 and byte != 255);
+    }
+    try testing.expect(shades[0] > 0);
+    try testing.expectEqual(0, shades[1]);
 }
 
 test "pictures of a glyph in all formats" {
