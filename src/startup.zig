@@ -25,9 +25,13 @@ const events = @import("x11/events.zig");
 const hide = @import("hide.zig");
 const input = @import("x11/input.zig");
 const loop = @import("loop.zig");
+const manage = @import("manage.zig");
+const menus = @import("menu.zig");
 const miniaturize = @import("miniaturize.zig");
 const objects = @import("x11/objects.zig");
 const shade = @import("shade.zig");
+const windowplace = @import("windowplace.zig");
+const workspaces = @import("workspace.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
 const cast = common.cast;
@@ -209,12 +213,12 @@ fn restore(screen: *c.WScreen) void {
 
     if (!flags.nodock and screen.dock != null) screen.last_dock = screen.dock;
     manageAll(screen, flags.restarting == 2);
-    c.wMenuRestoreState(screen);
+    menus.wMenuRestoreState(screen);
     if (flags.restarting == 0 and !flags.norestore) session.wSessionRestoreState(screen);
     if (!flags.noautolaunch) launchDocked(screen);
 
     // Where we were before a restart
-    if (last_workspace >= 0) c.wWorkspaceForceChange(screen, last_workspace) else session.wSessionRestoreLastWorkspace(screen);
+    if (last_workspace >= 0) workspaces.wWorkspaceForceChange(screen, last_workspace) else session.wSessionRestoreLastWorkspace(screen);
 }
 
 fn launchDocked(screen: *c.WScreen) void {
@@ -250,7 +254,7 @@ fn manageAll(screen: *c.WScreen, after_crash: bool) void {
     forgetIcons(windows);
     for (windows) |client| {
         if (client == c.None) continue;
-        const window: *c.WWindow = c.wManageWindow(screen, client) orelse continue;
+        const window: *c.WWindow = manage.wManageWindow(screen, client) orelse continue;
         applyState(window, windows);
         // It is where it was in the frame, which is gone
         if (after_crash) moveBack(window);
@@ -266,7 +270,7 @@ fn manageAll(screen: *c.WScreen, after_crash: bool) void {
         events.wHandleEvent(&event);
     }
     screen.last_workspace = 0;
-    c.wWorkspaceForceChange(screen, 0);
+    workspaces.wWorkspaceForceChange(screen, 0);
     if (!c.wPreferences.flags.noclip) docks.wDockShowIcons(screen.workspaces[cast(usize, screen.current_workspace)].*.clip);
     screen.flags.startup2 = false;
 }
@@ -308,7 +312,7 @@ fn moveBack(window: *c.WWindow) void {
     const border = if (common.hasBorder(window)) window.screen_ptr.*.frame_border_width else 0;
     const titlebar = window.frame.*.titlebar;
     const title: c_int = if (titlebar != null) cast(c_int, titlebar.*.height) else 0;
-    c.wWindowMove(window, window.frame_x -% border, window.frame_y -% border -% title);
+    windowplace.wWindowMove(window, window.frame_x -% border, window.frame_y -% border -% title);
 }
 
 fn hideAgain(screen: *c.WScreen) void {

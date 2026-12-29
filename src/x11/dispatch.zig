@@ -17,6 +17,7 @@ const manager = @import("manager.zig");
 const objects = @import("objects.zig");
 const randr = @import("../randr.zig");
 const startup = @import("../startup.zig");
+const window_zig = @import("../window.zig");
 const x11_client = @import("client.zig");
 
 /// The handlers may change the event, and may handle others meanwhile.
@@ -40,7 +41,7 @@ pub fn dispatch(event: *c.WEvent) void {
                 .above = wanted.above,
                 .detail = wanted.detail,
             };
-            client.wClientConfigure(c.wWindowFor(wanted.window), &request);
+            client.wClientConfigure(window_zig.wWindowFor(wanted.window), &request);
         },
         c.MapNotify => windows.mapped(x11.xmap.event),
         c.UnmapNotify => windows.unmapped(x11.xunmap.event, x11.xunmap.window, x11.xunmap.send_event != 0),
@@ -78,7 +79,7 @@ fn noteTime(event: *c.WEvent) void {
 }
 
 fn windowOf(window: c.Window) ?*c.WWindow {
-    return c.wWindowFor(window);
+    return window_zig.wWindowFor(window);
 }
 
 fn objectOf(window: c.Window) ?*c.WObjDescriptor {
@@ -181,9 +182,9 @@ fn shapeChanged(event: *c.XEvent) void {
     if (shape.kind != c.ShapeBounding) return;
     if (shape.shaped != 0) {
         window.flags.shaped = true;
-        c.wWindowSetShape(window);
+        x11_client.wWindowSetShape(window);
     } else if (window.flags.shaped) {
         window.flags.shaped = false;
-        c.wWindowClearShape(window);
+        x11_client.wWindowClearShape(window);
     }
 }

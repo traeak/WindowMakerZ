@@ -7,7 +7,9 @@ const motif = @import("motif.zig");
 const objects = @import("x11/objects.zig");
 const properties = @import("x11/properties.zig");
 const wdefaults = @import("wdefaults.zig");
+const windowframe = @import("windowframe.zig");
 const windowhints = @import("windowhints.zig");
+const windows = @import("window.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 
@@ -19,7 +21,7 @@ fn hasOwner(window: *const c.WWindow) bool {
 }
 
 /// `workspace` stays the same if the program has no wish.
-pub export fn wWindowSetupInitialAttributes(window: *c.WWindow, level: *c_int, workspace: *c_int) void {
+pub fn wWindowSetupInitialAttributes(window: *c.WWindow, level: *c_int, workspace: *c_int) void {
     wdefaults.wDefaultFillAttributes(window.wm_instance, window.wm_class, &window.user_flags, null, c.True);
     window.defined_user_flags = window.user_flags;
 
@@ -95,7 +97,7 @@ fn useHints(window: *c.WWindow, level: *c_int, workspace: *c_int) void {
     else
         c.WMNormalLevel;
     if (hasOwner(window)) {
-        const owner: ?*const c.WWindow = c.wWindowFor(window.transient_for);
+        const owner: ?*const c.WWindow = windows.wWindowFor(window.transient_for);
         if (owner) |known| level.* = @max(level.*, known.frame.*.core.*.stacking.*.window_level);
     }
     if (wanted_workspace >= 0) workspace.* = @rem(wanted_workspace, window.screen_ptr.*.workspace_count);
@@ -143,11 +145,11 @@ pub fn focusMode(window: *const c.WWindow) c.FocusMode {
 }
 
 /// The program tells whether its document has changes that are not saved.
-export fn wWindowUpdateGNUstepAttr(window: *c.WWindow, attributes: *const c.GNUstepWMAttributes) void {
+pub fn wWindowUpdateGNUstepAttr(window: *c.WWindow, attributes: *const c.GNUstepWMAttributes) void {
     if (attributes.flags & c.GSExtraFlagsAttr == 0) return;
     const has_changes = attributes.extra_flags & c.GSDocumentEditedFlag != 0;
     if (window.client_flags.broken_close == has_changes) return;
     window.client_flags.broken_close = has_changes;
     // The description of a main window has no frame
-    if (window.frame != null) c.wWindowUpdateButtonImages(window);
+    if (window.frame != null) windowframe.wWindowUpdateButtonImages(window);
 }

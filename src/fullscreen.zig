@@ -4,6 +4,8 @@ const common = @import("common.zig");
 const focus = @import("focus.zig");
 const notifications = @import("notifications.zig");
 const stacking = @import("stacking.zig");
+const windowframe = @import("windowframe.zig");
+const windowplace = @import("windowplace.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
@@ -14,7 +16,7 @@ fn changed(window: *c.WWindow) void {
 
 fn begin(window: *c.WWindow) void {
     window.flags.fullscreen = true;
-    c.wWindowConfigureBorders(window);
+    windowframe.wWindowConfigureBorders(window);
     stacking.ChangeStackingLevel(window.frame.*.core, c.WMFullscreenLevel);
 }
 
@@ -29,7 +31,7 @@ fn saveGeometry(window: *c.WWindow) void {
 }
 
 fn cover(window: *c.WWindow, rect: c.WMRect) void {
-    c.wWindowConfigure(window, rect.pos.x, rect.pos.y, cast(c_int, rect.size.width), cast(c_int, rect.size.height));
+    windowplace.wWindowConfigure(window, rect.pos.x, rect.pos.y, cast(c_int, rect.size.width), cast(c_int, rect.size.height));
 }
 
 /// From the monitor with the top edge to that with the bottom edge, and so on. All of them
@@ -84,8 +86,8 @@ pub fn leave(window: *c.WWindow) void {
             c.WMNormalLevel);
     }
     const old = window.bfs_geometry;
-    c.wWindowConfigure(window, old.x, old.y, @bitCast(old.width), @bitCast(old.height));
-    c.wWindowConfigureBorders(window);
+    windowplace.wWindowConfigure(window, old.x, old.y, @bitCast(old.width), @bitCast(old.height));
+    windowframe.wWindowConfigureBorders(window);
     changed(window);
 
     const screen: *c.WScreen = window.screen_ptr;

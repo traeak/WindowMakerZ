@@ -19,7 +19,11 @@ const cursors = @import("x11/cursors.zig");
 const focus = @import("focus.zig");
 const framewin = @import("framewin.zig");
 const keyboard = @import("x11/keyboard.zig");
+const manage = @import("manage.zig");
 const stacking = @import("stacking.zig");
+const unmanage = @import("unmanage.zig");
+const windowframe = @import("windowframe.zig");
+const windowplace = @import("windowplace.zig");
 const xinerama = @import("xinerama.zig");
 const render = @import("render");
 const ui = @import("ui");
@@ -149,11 +153,11 @@ pub const DialogWindow = struct {
         if (dialog.panel.hasFields()) dialog.input = .init(dialog.outer);
         if (dialog.owner != c.None) properties.setTransientFor(dialog.outer, dialog.owner);
 
-        const managed = c.wManageInternalWindow(screen, dialog.outer, dialog.owner, title, x, y, w, h);
+        const managed = manage.wManageInternalWindow(screen, dialog.outer, dialog.owner, title, x, y, w, h);
         dialog.managed = managed;
         // Selected whenever the window is mapped
         managed.*.event_mask = outer_events | dialog.input.events();
-        c.wWindowMap(managed);
+        windowplace.wWindowMap(managed);
         // It could not have the focus before
         if (dialog.takes_focus) focus.wSetFocusTo(screen, managed);
     }
@@ -176,7 +180,7 @@ pub const DialogWindow = struct {
         managed.user_flags.no_close_button = false;
         managed.defined_user_flags.no_close_button = true;
         if (@hasDecl(c, "XKB_BUTTON_HINT")) framewin.wFrameWindowHideButton(managed.frame, c.WFF_LANGUAGE_BUTTON);
-        c.wWindowUpdateButtonImages(managed);
+        windowframe.wWindowUpdateButtonImages(managed);
         framewin.wFrameWindowShowButton(managed.frame, c.WFF_RIGHT_BUTTON);
         managed.frame.*.on_click_right = clickClose;
     }
@@ -204,7 +208,7 @@ pub const DialogWindow = struct {
         dialog.setHint(null, 0);
         dialog.input.deinit();
         closeMenu(dialog);
-        if (dialog.managed) |managed| c.wUnmanageWindow(managed, c.False, c.False);
+        if (dialog.managed) |managed| unmanage.wUnmanageWindow(managed, c.False, c.False);
         dialog.managed = null;
         if (dialog.picture) |picture| picture.release();
         dialog.picture = null;

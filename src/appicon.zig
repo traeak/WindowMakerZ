@@ -28,7 +28,10 @@ const drawers = @import("drawers.zig");
 const events = @import("x11/events.zig");
 const iconpaint = @import("iconpaint.zig");
 const icons = @import("icon.zig");
+const menupaint = @import("menupaint.zig");
+const menus = @import("menu.zig");
 const wdefaults = @import("wdefaults.zig");
+const workspaces = @import("workspace.zig");
 const xinerama = @import("xinerama.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
@@ -325,21 +328,21 @@ fn openMenu(application: *Application, x: c_int, y: c_int) *c.WMenu {
     const menu: *c.WMenu = screen.icon_menu;
     menu.entries[1].*.text = @constCast(if (application.flags.hidden) tr("Unhide") else tr("Hide"));
     menu.flags.realized = false;
-    c.wMenuRealize(menu);
+    menupaint.wMenuRealize(menu);
     for (menu.entries[0..@intCast(menu.entry_no)]) |entry| entry.*.clientdata = application;
 
     const width = menu.frame.*.core.*.width;
-    c.wMenuMapAt(menu, @max(0, @min(x - @divTrunc(width, 2), screen.scr_width - width)), y, c.False);
+    menus.wMenuMapAt(menu, @max(0, @min(x - @divTrunc(width, 2), screen.scr_width - width)), y, c.False);
     return menu;
 }
 
 fn createMenu(screen: *Screen) *c.WMenu {
-    const menu: *c.WMenu = c.wMenuCreate(screen, null, c.False);
-    _ = c.wMenuInsertCallback(menu, -1, tr("Unhide Here"), unhideHere, null);
-    _ = c.wMenuInsertCallback(menu, -1, tr("Hide"), hideOrUnhide, null);
-    _ = c.wMenuInsertCallback(menu, -1, tr("Launch"), launch, null);
-    _ = c.wMenuInsertCallback(menu, -1, tr("Set Icon..."), chooseImage, null);
-    _ = c.wMenuInsertCallback(menu, -1, tr("Kill"), kill, null);
+    const menu: *c.WMenu = menus.wMenuCreate(screen, null, c.False);
+    _ = menus.wMenuInsertCallback(menu, -1, tr("Unhide Here"), unhideHere, null);
+    _ = menus.wMenuInsertCallback(menu, -1, tr("Hide"), hideOrUnhide, null);
+    _ = menus.wMenuInsertCallback(menu, -1, tr("Launch"), launch, null);
+    _ = menus.wMenuInsertCallback(menu, -1, tr("Set Icon..."), chooseImage, null);
+    _ = menus.wMenuInsertCallback(menu, -1, tr("Kill"), kill, null);
     return menu;
 }
 
@@ -355,7 +358,7 @@ fn hideOrUnhide(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
     const application = applicationOf(entry);
     if (application.flags.hidden) {
         const leader = application.main_window;
-        c.wWorkspaceChange(menu.*.menu.*.screen_ptr, application.last_workspace);
+        workspaces.wWorkspaceChange(menu.*.menu.*.screen_ptr, application.last_workspace);
         // It may have quit meanwhile
         hide.wUnhideApplication(objects.wApplicationOf(leader), c.False, c.False);
     } else hide.wHideApplication(application);
@@ -488,7 +491,7 @@ fn unhide(icon: *AppIcon, event: *const c.WEvent) void {
 
     const is_here = has(event, c.ShiftMask);
     if (!is_here and application.last_workspace != screen.current_workspace)
-        c.wWorkspaceChange(screen, application.last_workspace);
+        workspaces.wWorkspaceChange(screen, application.last_workspace);
     // It may have quit meanwhile
     if (objects.wApplicationOf(leader) == null) return;
     hide.wUnhideApplication(objects.wApplicationOf(leader), @intFromBool(event.button == c.Button2), @intFromBool(is_here));

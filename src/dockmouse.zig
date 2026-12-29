@@ -20,8 +20,10 @@ const hide = @import("hide.zig");
 const iconpaint = @import("iconpaint.zig");
 const icons = @import("icon.zig");
 const input = @import("x11/input.zig");
+const menus = @import("menu.zig");
 const screens = @import("screen.zig");
 const slide = @import("slide.zig");
+const workspaces = @import("workspace.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -67,7 +69,7 @@ fn pressed(descriptor: [*c]c.WObjDescriptor, press: [*c]c.WEvent) callconv(.c) v
     if (icon.editing or c.w_global.program.state == c.WSTATE_MODAL) return;
 
     screen.last_dock = dock;
-    if (dock.menu.*.flags.mapped) c.wMenuUnmap(dock.menu);
+    if (dock.menu.*.flags.mapped) menus.wMenuUnmap(dock.menu);
 
     const is_main = icon.xindex == 0 and icon.yindex == 0;
     const is_clip = dock.type == c.WM_CLIP;
@@ -94,16 +96,16 @@ fn pressed(descriptor: [*c]c.WObjDescriptor, press: [*c]c.WEvent) callconv(.c) v
                 return common.warning(@src(), "pointer grab failed for dockicon menu", .{});
             dockmenu.open(dock, icon, event);
         },
-        c.Button4 => if (is_clip) c.wWorkspaceRelativeChange(screen, 1),
-        c.Button5 => if (is_clip) c.wWorkspaceRelativeChange(screen, -1),
+        c.Button4 => if (is_clip) workspaces.wWorkspaceRelativeChange(screen, 1),
+        c.Button5 => if (is_clip) workspaces.wWorkspaceRelativeChange(screen, -1),
         else => {},
     }
 }
 
 fn openWorkspaceMenu(screen: *Screen, event: *c.WEvent) void {
-    if (screen.clip_ws_menu == null) screen.clip_ws_menu = c.wWorkspaceMenuMake(screen, c.False);
+    if (screen.clip_ws_menu == null) screen.clip_ws_menu = workspaces.wWorkspaceMenuMake(screen, c.False);
     const menu: *c.WMenu = screen.clip_ws_menu orelse return;
-    c.wWorkspaceMenuUpdate(screen, menu);
+    workspaces.wWorkspaceMenuUpdate(screen, menu);
     dockmenu.show(menu, dockmenu.centered(screen, menu, event), event);
 }
 
@@ -138,7 +140,7 @@ fn goTo(icon: *AppIcon, event: *const c.WEvent) void {
     const leader = icon.icon.*.owner.*.main_window;
     const application: *c.WApplication = objects.wApplicationOf(leader).?;
     const comes_here = has(event, c.ShiftMask);
-    if (!comes_here and application.last_workspace != screen.current_workspace) c.wWorkspaceChange(screen, application.last_workspace);
+    if (!comes_here and application.last_workspace != screen.current_workspace) workspaces.wWorkspaceChange(screen, application.last_workspace);
     // It may quit during the change of the workspace, and again here
     hide.wUnhideApplication(objects.wApplicationOf(leader), @intFromBool(event.button == c.Button2), @intFromBool(comes_here));
     if (hasModifier(event) and objects.wApplicationOf(leader) != null) hide.wHideOtherApplications(icon.icon.*.owner);
@@ -196,11 +198,11 @@ fn hold(screen: *Screen, press: *const c.WEvent) void {
     const cycles = c.wPreferences.ws_cycle != 0;
     switch (button) {
         .forward => if (current < last or (can_add and current < c.MAX_WORKSPACES - 1)) {
-            c.wWorkspaceChange(screen, current + 1);
-        } else if (cycles) c.wWorkspaceChange(screen, 0),
+            workspaces.wWorkspaceChange(screen, current + 1);
+        } else if (cycles) workspaces.wWorkspaceChange(screen, 0),
         .back => if (current > 0) {
-            c.wWorkspaceChange(screen, current - 1);
-        } else if (cycles) c.wWorkspaceChange(screen, last),
+            workspaces.wWorkspaceChange(screen, current - 1);
+        } else if (cycles) workspaces.wWorkspaceChange(screen, last),
         .none => {},
     }
     iconpaint.wIconPaint(screen.clip_icon.*.icon);

@@ -16,7 +16,7 @@ const windowclicks = @import("windowclicks.zig");
 const Window = c.WWindow;
 
 /// The one with this window of a program, or with this frame.
-export fn wWindowFor(id: c.Window) ?*Window {
+pub fn wWindowFor(id: c.Window) ?*Window {
     if (id == c.None) return null;
     const object: *const c.WObjDescriptor = objects.wObjectOf(id) orelse return null;
     switch (object.parent_type) {
@@ -30,7 +30,7 @@ export fn wWindowFor(id: c.Window) ?*Window {
 }
 
 /// Without anything. wWindowDestroy() frees it.
-pub export fn wWindowCreate() *Window {
+pub fn wWindowCreate() *Window {
     const window: *Window = common.create(Window);
     common.retain(window);
     const object = &window.client_descriptor;
@@ -61,14 +61,14 @@ pub fn lastFrom(window: *Window) *Window {
 }
 
 /// Whether it is still among the windows of the screen. What handles other events may lose it.
-export fn wWindowIsThere(screen: *const c.WScreen, wanted: ?*const Window) c.Bool {
+pub fn wWindowIsThere(screen: *const c.WScreen, wanted: ?*const Window) c.Bool {
     var next: ?*const Window = screen.focused_window;
     while (next) |window| : (next = window.prev) if (window == wanted) return c.True;
     return c.False;
 }
 
 /// Another window hides it completely.
-export fn wWindowIsFullyCovered(window: *const Window) c.Bool {
+pub fn wWindowIsFullyCovered(window: *const Window) c.Bool {
     const screen: *const c.WScreen = window.screen_ptr;
     const rect: Rect = .of(window);
     var next: ?*const Window = screen.focused_window;
@@ -82,7 +82,7 @@ export fn wWindowIsFullyCovered(window: *const Window) c.Bool {
 }
 
 /// They touch each other and can be seen together.
-export fn wWindowObscuresWindow(window: *const Window, other: *const Window) c.Bool {
+pub fn wWindowObscuresWindow(window: *const Window, other: *const Window) c.Bool {
     if (!isOmnipresent(window) and !isOmnipresent(other) and window.frame.*.workspace != other.frame.*.workspace) return c.False;
     const a: Rect = .of(window);
     const b: Rect = .of(other);
@@ -103,20 +103,20 @@ const Rect = struct {
     }
 };
 
-export fn wWindowSetOmnipresent(window: *Window, wanted: c.Bool) void {
+pub fn wWindowSetOmnipresent(window: *Window, wanted: c.Bool) void {
     if (window.flags.omnipresent == (wanted != 0)) return;
     window.flags.omnipresent = wanted != 0;
     notifications.changed_state.tell(.{ .window = window, .is_omnipresent = true });
 }
 
 /// The user can find it with this key.
-pub export fn wWindowSetMark(window: *Window, label: [*:0]const u8) void {
+pub fn wWindowSetMark(window: *Window, label: [*:0]const u8) void {
     wWindowUnsetMark(window);
     window.mark_key_label = common.copyText(label);
     switchmenu.UpdateSwitchMenu(window.screen_ptr, window, c.ACTION_CHANGE);
 }
 
-pub export fn wWindowUnsetMark(window: *Window) void {
+pub fn wWindowUnsetMark(window: *Window) void {
     if (window.mark_key_label == null) return;
     common.free(window.mark_key_label);
     window.mark_key_label = null;
@@ -125,7 +125,7 @@ pub export fn wWindowUnsetMark(window: *Window) void {
 
 // Which keys and clicks we get and not the program
 
-pub export fn wWindowSetKeyGrabs(window: *const Window) void {
+pub fn wWindowSetKeyGrabs(window: *const Window) void {
     const frame = window.frame.*.core.*.window;
     for (&c.wKeyBindings, 0..) |key, i| {
         // The last one is only for the middle of a sequence
@@ -136,7 +136,7 @@ pub export fn wWindowSetKeyGrabs(window: *const Window) void {
 }
 
 /// Depends on the focus.
-pub export fn wWindowResetMouseGrabs(window: *const Window) void {
+pub fn wWindowResetMouseGrabs(window: *const Window) void {
     const client = window.client_win;
     input.wUngrabButtons(client);
     if (!hasAttribute(window, "no_bind_mouse")) {

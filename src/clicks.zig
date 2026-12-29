@@ -9,8 +9,11 @@ const switchmenu = @import("switchmenu.zig");
 const balloon = @import("balloon.zig");
 const events = @import("x11/events.zig");
 const input = @import("x11/input.zig");
+const menus = @import("menu.zig");
 const objects = @import("x11/objects.zig");
 const startup = @import("startup.zig");
+const windowfocus = @import("windowfocus.zig");
+const workspaces = @import("workspace.zig");
 const c = common.c;
 
 /// Whether it belongs to the click before. The next one starts from the beginning then.
@@ -79,14 +82,14 @@ fn onRootWindow(screen: *c.WScreen, event: *c.WEvent) void {
 
 fn turn(screen: *c.WScreen, action: c_int, forward: bool) void {
     switch (action) {
-        c.WA_SWITCH_WORKSPACES => c.wWorkspaceRelativeChange(screen, if (forward) 1 else -1),
+        c.WA_SWITCH_WORKSPACES => workspaces.wWorkspaceRelativeChange(screen, if (forward) 1 else -1),
         c.WA_SWITCH_WINDOWS => focusNeighbour(screen, forward),
         else => {},
     }
 }
 
 fn focusNeighbour(screen: *c.WScreen, forward: bool) void {
-    if (forward) c.wWindowFocusNext(screen.focused_window, c.True) else c.wWindowFocusPrev(screen.focused_window, c.True);
+    if (forward) windowfocus.wWindowFocusNext(screen.focused_window, c.True) else windowfocus.wWindowFocusPrev(screen.focused_window, c.True);
 }
 
 fn act(screen: *c.WScreen, event: *c.WEvent, action: c_int) void {
@@ -104,8 +107,8 @@ fn act(screen: *c.WScreen, event: *c.WEvent, action: c_int) void {
             switchmenu.OpenSwitchMenu(screen, event.x_root, event.y_root, c.False);
             if (screen.switch_menu) |menu| giveTo(menu, event);
         },
-        c.WA_MOVE_PREVWORKSPACE => c.wWorkspaceRelativeChange(screen, -1),
-        c.WA_MOVE_NEXTWORKSPACE => c.wWorkspaceRelativeChange(screen, 1),
+        c.WA_MOVE_PREVWORKSPACE => workspaces.wWorkspaceRelativeChange(screen, -1),
+        c.WA_MOVE_NEXTWORKSPACE => workspaces.wWorkspaceRelativeChange(screen, 1),
         c.WA_MOVE_PREVWINDOW => focusNeighbour(screen, false),
         c.WA_MOVE_NEXTWINDOW => focusNeighbour(screen, true),
         else => {},
@@ -114,7 +117,7 @@ fn act(screen: *c.WScreen, event: *c.WEvent, action: c_int) void {
 
 fn closeRootMenu(screen: *c.WScreen) void {
     const menu = screen.root_menu orelse return;
-    c.wMenuDestroy(menu, c.True);
+    menus.wMenuDestroy(menu, c.True);
     screen.root_menu = null;
     // A new one, with its shortcuts
     rootmenu.wRootMenuReparse(screen);

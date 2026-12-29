@@ -20,7 +20,11 @@ const stacking = @import("stacking.zig");
 const superfluous = @import("superfluous.zig");
 const x11_client = @import("x11/client.zig");
 const applications = @import("application.zig");
+const attributes_zig = @import("attributes.zig");
 const framewin = @import("framewin.zig");
+const windowframe = @import("windowframe.zig");
+const windowplace = @import("windowplace.zig");
+const windows = @import("window.zig");
 const c = common.c;
 const gpa = common.gpa;
 const hasAttribute = common.hasAttribute;
@@ -105,8 +109,8 @@ fn moveAndResize(window: *Window, request: *const x11_client.ConfigureRequest) v
     if (x != window.frame_x or width != window.client.width) window.flags.maximized &= ~maximized_width;
     if (y != window.frame_y or height != window.client.height) window.flags.maximized &= ~maximized_height;
 
-    c.wWindowConstrainSize(window, &width, &height);
-    c.wWindowConfigure(window, x, y, @bitCast(width), @bitCast(height));
+    windowplace.wWindowConstrainSize(window, &width, &height);
+    windowplace.wWindowConfigure(window, x, y, @bitCast(width), @bitCast(height));
 
     // While it is maximized, this is the place where it goes back to
     if (window.flags.maximized & other_width == 0) {
@@ -151,7 +155,7 @@ pub fn wClientCheckProperty(window: *Window, property: c.Atom) void {
         else => if (property == atoms.wm.protocols) {
             properties.PropGetProtocols(window.client_win, &window.protocols);
             window.client_flags.kill_close = !window.protocols.DELETE_WINDOW;
-            if (window.frame != null) c.wWindowUpdateButtonImages(window);
+            if (window.frame != null) windowframe.wWindowUpdateButtonImages(window);
         } else if (property == atoms.wm.colormap_windows) {
             GetColormapWindows(window);
             colormap.wColormapInstallForWindow(window.screen_ptr, window);
@@ -161,7 +165,7 @@ pub fn wClientCheckProperty(window: *Window, property: c.Atom) void {
             var attributes: [*c]c.GNUstepWMAttributes = undefined;
             if (properties.PropGetGNUstepWMAttr(window.client_win, &attributes) != 0) {
                 defer c.free(attributes);
-                c.wWindowUpdateGNUstepAttr(window, attributes);
+                attributes_zig.wWindowUpdateGNUstepAttr(window, attributes);
             }
         } else windowhints.changed(window, property),
     }
@@ -172,7 +176,7 @@ fn nameChanged(window: *Window) void {
     if (window.flags.net_has_title) return;
     const name = properties.wGetName(window.client_win);
     defer if (name != null) common.free(name);
-    c.wWindowUpdateName(window, name);
+    windowframe.wWindowUpdateName(window, name);
 }
 
 /// The icon of the program knows how to start it.
@@ -238,11 +242,11 @@ fn ownerChanged(window: *Window) void {
     // The title bar of the owner only shows it while the window has the focus. Otherwise
     // it may show it for another dialog
     if (window.flags.focused) {
-        if (@as(?*Window, c.wWindowFor(window.transient_for))) |owner| if (owner.flags.semi_focused) {
+        if (@as(?*Window, windows.wWindowFor(window.transient_for))) |owner| if (owner.flags.semi_focused) {
             owner.flags.semi_focused = false;
             showFocus(owner, c.WS_UNFOCUSED);
         };
-        if (@as(?*Window, c.wWindowFor(new))) |owner| if (!owner.flags.semi_focused) {
+        if (@as(?*Window, windows.wWindowFor(new))) |owner| if (!owner.flags.semi_focused) {
             owner.flags.semi_focused = true;
             showFocus(owner, c.WS_PFOCUSED);
         };
@@ -254,7 +258,7 @@ fn ownerChanged(window: *Window) void {
     if (hasAttribute(window, "no_miniaturizable") == is_dialog) return;
     window.client_flags.no_miniaturizable = is_dialog;
     window.client_flags.no_miniaturize_button = is_dialog;
-    if (window.frame != null) c.wWindowConfigureBorders(window);
+    if (window.frame != null) windowframe.wWindowConfigureBorders(window);
 }
 
 /// GNUstep draws its title bars itself.

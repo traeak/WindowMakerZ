@@ -33,10 +33,14 @@ const input = @import("x11/input.zig");
 const shade = @import("shade.zig");
 const x11_client = @import("x11/client.zig");
 const appicons = @import("appicon.zig");
+const attributes_zig = @import("attributes.zig");
 const framepaint = @import("framepaint.zig");
 const framewin = @import("framewin.zig");
 const objects = @import("x11/objects.zig");
 const wdefaults = @import("wdefaults.zig");
+const window_zig = @import("window.zig");
+const windowframe = @import("windowframe.zig");
+const windowplace = @import("windowplace.zig");
 
 const Attribute = struct {
     /// In the configuration.
@@ -561,7 +565,7 @@ const Inspector = struct {
         // It can have gone away in the meantime
         if (inspector.closed) return;
 
-        const chosen: ?*c.WWindow = c.wWindowFor(event.subwindow);
+        const chosen: ?*c.WWindow = window_zig.wWindowFor(event.subwindow);
         if (chosen) |other| if (!other.flags.internal_window and other != window and !other.flags.inspector_open) {
             const managed = inspector.dialog.managed.?;
             open(other, .{ managed.frame_x, managed.frame_y }, .specification) catch common.oom();
@@ -699,11 +703,11 @@ const Inspector = struct {
             if (has_no_keys)
                 input.wUngrabKeys(frame.*.core.*.window)
             else
-                c.wWindowSetKeyGrabs(window);
+                window_zig.wWindowSetKeyGrabs(window);
         }
-        if (common.hasAttribute(window, "no_bind_mouse") != had_no_mouse) c.wWindowResetMouseGrabs(window);
+        if (common.hasAttribute(window, "no_bind_mouse") != had_no_mouse) window_zig.wWindowResetMouseGrabs(window);
 
-        c.wWindowConfigureBorders(window);
+        windowframe.wWindowConfigureBorders(window);
         framepaint.wFrameWindowPaint(frame);
         windowstates.tellActions(window);
         // Not emulate_appicon, that would probably cause problems
@@ -768,7 +772,7 @@ const Inspector = struct {
         window.client_flags = std.mem.zeroes(c.WWindowAttributes);
         var level: c_int = 0;
         var workspace: c_int = 0;
-        c.wWindowSetupInitialAttributes(window, &level, &workspace);
+        attributes_zig.wWindowSetupInitialAttributes(window, &level, &workspace);
 
         inline for (window_attributes, inspector.window_switches) |attribute, widget| widget.setSelected(common.hasAttribute(window, attribute.field));
         inline for (advanced_options, inspector.advanced_switches) |attribute, widget| widget.setSelected(common.hasAttribute(window, attribute.field));
@@ -904,7 +908,7 @@ pub fn wShowInspectorForWindow(window: *c.WWindow) void {
 pub fn wHideInspectorForWindow(window: *c.WWindow) void {
     const inspector = Inspector.of(window) orelse return;
     const managed = inspector.dialog.managed orelse return;
-    c.wWindowUnmap(managed);
+    windowplace.wWindowUnmap(managed);
     managed.flags.hidden = true;
     client.wClientSetState(managed, c.IconicState, c.None);
 }

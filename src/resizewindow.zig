@@ -10,6 +10,8 @@ const geometryview = @import("geometryview.zig");
 const input = @import("x11/input.zig");
 const Rect = @import("freespace.zig").Rect;
 const selectwindows = @import("selectwindows.zig");
+const windowplace = @import("windowplace.zig");
+const x11_client = @import("x11/client.zig");
 const settings = &c.wPreferences;
 
 /// The edges that move.
@@ -189,7 +191,7 @@ const Resize = struct {
 
     fn configure(resize: *const Resize) void {
         const rect = resize.rect;
-        c.wWindowConfigure(resize.window, drag.int(rect.x), drag.int(rect.y), drag.int(rect.w), drag.int(rect.h - resize.bars));
+        windowplace.wWindowConfigure(resize.window, drag.int(rect.x), drag.int(rect.y), drag.int(rect.w), drag.int(rect.h - resize.bars));
     }
 
     fn start(resize: *Resize, event: *const c.WEvent) void {
@@ -242,6 +244,6 @@ const Resize = struct {
         input.wUngrabServer();
         drag.forgetMaximized(resize.window, resize.rect.w != resize.before.w, resize.rect.h != resize.before.h);
         resize.configure();
-        c.wWindowSynthConfigureNotify(resize.window);
+        x11_client.wWindowSynthConfigureNotify(resize.window);
     }
 };

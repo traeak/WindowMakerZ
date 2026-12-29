@@ -8,6 +8,7 @@ const setting = @import("setting.zig");
 const effects = @import("settingeffects.zig");
 const shortcuts = @import("settingshortcuts.zig");
 const backgrounds = @import("backgrounds.zig");
+const workspaces = @import("workspace.zig");
 const c = common.c;
 const proplist = @import("base").proplist;
 const Plist = proplist.PropList;
@@ -513,7 +514,7 @@ fn show(screen: *c.WScreen, refresh: Refresh) void {
     }
 
     if (refresh.workspace_menu) {
-        for ([_]?*c.WMenu{ screen.workspace_menu, screen.clip_ws_menu }) |maybe| if (maybe) |menu| c.wWorkspaceMenuUpdate(screen, menu);
+        for ([_]?*c.WMenu{ screen.workspace_menu, screen.clip_ws_menu }) |maybe| if (maybe) |menu| workspaces.wWorkspaceMenuUpdate(screen, menu);
         for ([_]?*c.WMenu{ screen.workspace_submenu, screen.clip_submenu }) |maybe| if (maybe) |menu| {
             menu.flags.realized = false;
         };

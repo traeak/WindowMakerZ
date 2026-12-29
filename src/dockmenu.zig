@@ -19,7 +19,10 @@ const shortName = @import("appicon.zig").shortName;
 const slots = @import("dockslots.zig");
 const x11_client = @import("x11/client.zig");
 const appicons = @import("appicon.zig");
+const menupaint = @import("menupaint.zig");
+const menus = @import("menu.zig");
 const objects = @import("x11/objects.zig");
+const workspace_zig = @import("workspace.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -111,7 +114,7 @@ fn renameWorkspace(_: *Menu, entry: *Entry) void {
     defer common.free(name);
     var message: [128]u8 = undefined;
     _ = c.snprintf(&message, message.len, tr("Type the name for workspace %i:"), number + 1);
-    if (askForText(screen, tr("Rename Workspace"), @ptrCast(&message), &name)) c.wWorkspaceRename(screen, number, name);
+    if (askForText(screen, tr("Rename Workspace"), @ptrCast(&message), &name)) workspace_zig.wWorkspaceRename(screen, number, name);
 }
 
 fn toggleOmnipresent(_: *Menu, entry: *Entry) void {
@@ -187,7 +190,7 @@ fn keepIcons(_: *Menu, entry: *Entry) void {
 
 fn select(menu: *Menu, entry: *Entry) void {
     icon_zig.wIconSelect(iconOf(entry).icon);
-    c.wMenuPaint(menu);
+    menupaint.wMenuPaint(menu);
 }
 
 /// Or none, if some are.
@@ -198,7 +201,7 @@ fn selectAll(menu: *Menu, entry: *Entry) void {
     if (selected.items.len == 0) {
         for (programsOf(dock)) |maybe| if (maybe) |icon| icon_zig.wIconSelect(icon.icon);
     } else for (selected.items) |icon| icon_zig.wIconSelect(icon.icon);
-    c.wMenuPaint(menu);
+    menupaint.wMenuPaint(menu);
 }
 
 /// All that are in no dock, as long as there is room.
@@ -265,7 +268,7 @@ fn hideOrUnhide(_: *Menu, entry: *Entry) void {
     const leader = icon.icon.*.owner.*.main_window;
     const application: *c.WApplication = objects.wApplicationOf(leader).?;
     if (!application.flags.hidden) return hide.wHideApplication(application);
-    c.wWorkspaceChange(screenOf(icon), application.last_workspace);
+    workspace_zig.wWorkspaceChange(screenOf(icon), application.last_workspace);
     // It may have quit meanwhile
     hide.wUnhideApplication(objects.wApplicationOf(leader), c.False, c.False);
 }
@@ -326,21 +329,21 @@ fn toggleLowered(menu: *Menu, entry: *Entry) void {
     const dock = dockOf(entry);
     dock_file.toggleLowered(dock);
     entry.flags.indicator_on = !dock.lowered;
-    c.wMenuPaint(menu);
+    menupaint.wMenuPaint(menu);
 }
 
 fn toggleCollapsed(menu: *Menu, entry: *Entry) void {
     const dock = dockOf(entry);
     dock_file.toggleCollapsed(dock);
     entry.flags.indicator_on = dock.collapsed;
-    c.wMenuPaint(menu);
+    menupaint.wMenuPaint(menu);
 }
 
 fn toggleAutoCollapse(menu: *Menu, entry: *Entry) void {
     const dock = dockOf(entry);
     dock.auto_collapse = !dock.auto_collapse;
     entry.flags.indicator_on = dock.auto_collapse;
-    c.wMenuPaint(menu);
+    menupaint.wMenuPaint(menu);
 }
 
 /// Not for the dock.
@@ -348,7 +351,7 @@ fn toggleAutoRaise(menu: *Menu, entry: *Entry) void {
     const dock = dockOf(entry);
     dock.auto_raise_lower = !dock.auto_raise_lower;
     entry.flags.indicator_on = dock.auto_raise_lower;
-    c.wMenuPaint(menu);
+    menupaint.wMenuPaint(menu);
 }
 
 /// Either the clips do it, or one of the drawers. The menus are adapted when they open.
@@ -358,7 +361,7 @@ fn toggleAttracting(menu: *Menu, entry: *Entry) void {
     const starts = !dock.attract_icons;
     dock.attract_icons = starts;
     entry.flags.indicator_on = starts;
-    c.wMenuPaint(menu);
+    menupaint.wMenuPaint(menu);
     if (!starts) return;
 
     const is_drawer = dock.type == c.WM_DRAWER;
@@ -411,17 +414,17 @@ pub fn create(screen: *Screen, kind: c_int) *Menu {
     };
     if (shared) |known| if (known.* != null) return known.*;
 
-    const menu: *Menu = c.wMenuCreate(screen, null, c.False);
+    const menu: *Menu = menus.wMenuCreate(screen, null, c.False);
     if (shared == null) {
         const options = add(menu, tr("Dock position"), null);
         if (screen.dock_pos_menu == null) screen.dock_pos_menu = createPositions(screen);
-        c.wMenuEntrySetCascade(menu, options, screen.dock_pos_menu);
+        menus.wMenuEntrySetCascade(menu, options, screen.dock_pos_menu);
         if (!c.wPreferences.flags.nodrawer) _ = add(menu, tr("Add a drawer"), callback(addDrawer));
     } else {
         const is_clip = kind == c.WM_CLIP;
         const options = add(menu, if (is_clip) tr("Clip Options") else tr("Drawer options"), null);
         if (screen.clip_options == null) screen.clip_options = createOptions(screen);
-        c.wMenuEntrySetCascade(menu, options, screen.clip_options);
+        menus.wMenuEntrySetCascade(menu, options, screen.clip_options);
         if (is_clip) _ = addVarying(menu, tr("Rename Workspace"), callback(renameWorkspace));
         _ = addMarked(menu, tr("Selected"), callback(select), c.MI_CHECK, true);
         _ = addVarying(menu, tr("Select All Icons"), callback(selectAll));
@@ -429,7 +432,7 @@ pub fn create(screen: *Screen, kind: c_int) *Menu {
         if (is_clip) {
             const workspaces = addVarying(menu, tr("Move Icon To"), null);
             screen.clip_submenu = createWorkspaces(screen);
-            c.wMenuEntrySetCascade(menu, workspaces, screen.clip_submenu);
+            menus.wMenuEntrySetCascade(menu, workspaces, screen.clip_submenu);
         }
         _ = addVarying(menu, tr("Remove Icon"), callback(removeIcons));
         _ = add(menu, tr("Attract Icons"), callback(attractIcons));
@@ -444,7 +447,7 @@ pub fn create(screen: *Screen, kind: c_int) *Menu {
 }
 
 fn add(menu: *Menu, text: [*:0]const u8, function: ?*const Callback) *Entry {
-    return c.wMenuInsertCallback(menu, -1, text, function, null);
+    return menus.wMenuInsertCallback(menu, -1, text, function, null);
 }
 
 /// It gets one of several texts later, which nobody frees.
@@ -469,11 +472,11 @@ fn addMarked(menu: *Menu, text: [*:0]const u8, function: *const Callback, kind: 
 
 fn realize(menu: *Menu) void {
     menu.flags.realized = false;
-    c.wMenuRealize(menu);
+    menupaint.wMenuRealize(menu);
 }
 
 fn createPositions(screen: *Screen) *Menu {
-    const menu: *Menu = c.wMenuCreate(screen, null, c.False);
+    const menu: *Menu = menus.wMenuCreate(screen, null, c.False);
     _ = addMarked(menu, tr("Normal"), callback(putAmongWindows), c.MI_DIAMOND, false);
     _ = addMarked(menu, tr("Auto raise & lower"), callback(raiseAndLower), c.MI_DIAMOND, false);
     _ = addMarked(menu, tr("Keep on Top"), callback(keepOnTop), c.MI_DIAMOND, false);
@@ -482,7 +485,7 @@ fn createPositions(screen: *Screen) *Menu {
 }
 
 fn createOptions(screen: *Screen) *Menu {
-    const menu: *Menu = c.wMenuCreate(screen, null, c.False);
+    const menu: *Menu = menus.wMenuCreate(screen, null, c.False);
     _ = addMarked(menu, tr("Keep on Top"), callback(toggleLowered), c.MI_CHECK, true);
     _ = addMarked(menu, tr("Collapsed"), callback(toggleCollapsed), c.MI_CHECK, true);
     _ = addMarked(menu, tr("Autocollapse"), callback(toggleAutoCollapse), c.MI_CHECK, true);
@@ -493,8 +496,8 @@ fn createOptions(screen: *Screen) *Menu {
 }
 
 fn createWorkspaces(screen: *Screen) *Menu {
-    const menu: *Menu = c.wMenuCreate(screen, null, c.False);
-    _ = c.wMenuInsertCallback(menu, -1, "", callback(moveToWorkspace), screen.clip_icon);
+    const menu: *Menu = menus.wMenuCreate(screen, null, c.False);
+    _ = menus.wMenuInsertCallback(menu, -1, "", callback(moveToWorkspace), screen.clip_icon);
     realize(menu);
     return menu;
 }
@@ -517,7 +520,7 @@ const Walk = struct {
     }
 
     fn enable(walk: Walk, yes: bool) void {
-        c.wMenuSetEnabled(walk.menu, walk.index, @intFromBool(yes));
+        menus.wMenuSetEnabled(walk.menu, walk.index, @intFromBool(yes));
     }
 
     fn mark(walk: *Walk, dock: *Dock, on: bool) void {
@@ -559,7 +562,7 @@ pub fn centered(screen: *const Screen, menu: *const Menu, event: *const c.WEvent
 
 /// The button can stay pressed to choose an entry.
 pub fn show(menu: *Menu, x: c_int, event: *c.WEvent) void {
-    c.wMenuMapAt(menu, x, event.y_root + 2, c.False);
+    menus.wMenuMapAt(menu, x, event.y_root + 2, c.False);
     event.send_event = c.True;
     const descriptor = &menu.menu.*.descriptor;
     descriptor.handle_mousedown.?(descriptor, event);
@@ -637,12 +640,12 @@ fn updateWorkspaces(menu: *Menu, icon: *AppIcon) void {
             }
             entry.clientdata = icon;
         } else {
-            _ = c.wMenuInsertCallback(menu, -1, name, callback(moveToWorkspace), icon);
+            _ = menus.wMenuInsertCallback(menu, -1, name, callback(moveToWorkspace), icon);
             menu.flags.realized = false;
         }
-        c.wMenuSetEnabled(menu, number, @intFromBool(number != screen.current_workspace));
+        menus.wMenuSetEnabled(menu, number, @intFromBool(number != screen.current_workspace));
     }
-    if (!menu.flags.realized) c.wMenuRealize(menu);
+    if (!menu.flags.realized) menupaint.wMenuRealize(menu);
 }
 
 fn updateProgramPart(walk: *Walk, icon: *AppIcon) void {

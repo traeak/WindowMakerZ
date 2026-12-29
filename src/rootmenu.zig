@@ -60,7 +60,10 @@ const arrange = @import("arrange.zig");
 const commands = @import("commands.zig");
 const input = @import("x11/input.zig");
 const keytree = @import("keytree.zig");
+const menus = @import("menu.zig");
 const screens = @import("screen.zig");
+const windows = @import("window.zig");
+const workspaces = @import("workspace.zig");
 const modified = @import("defaults.zig").modified;
 const c = common.c;
 const gpa = common.gpa;
@@ -173,7 +176,7 @@ fn bindAgain(screen: *c.WScreen) void {
     var next: ?*c.WWindow = screen.focused_window;
     while (next) |window| : (next = window.prev) {
         input.wUngrabKeys(window.frame.*.core.*.window);
-        if (!common.hasAttribute(window, "no_bind_keys")) c.wWindowSetKeyGrabs(window);
+        if (!common.hasAttribute(window, "no_bind_keys")) windows.wWindowSetKeyGrabs(window);
     }
 }
 
@@ -292,13 +295,13 @@ const simple_commands: std.StaticStringMap(*const Callback) = .initComptime(.{
 // Entries
 
 fn createMenu(screen: *c.WScreen, title: ?[*:0]const u8, is_main: bool) *c.WMenu {
-    const menu: *c.WMenu = c.wMenuCreate(screen, title, @intFromBool(is_main));
+    const menu: *c.WMenu = menus.wMenuCreate(screen, title, @intFromBool(is_main));
     menu.on_destroy = removeShortcuts;
     return menu;
 }
 
 fn add(menu: *c.WMenu, title: ?[*:0]const u8, callback: ?*const Callback, data: ?*anyopaque) *c.WMenuEntry {
-    return c.wMenuInsertCallback(menu, -1, title, callback, data);
+    return menus.wMenuInsertCallback(menu, -1, title, callback, data);
 }
 
 /// The entry frees the text.
@@ -310,7 +313,7 @@ fn addWithText(menu: *c.WMenu, title: ?[*:0]const u8, callback: *const Callback,
 
 fn addSubmenu(menu: *c.WMenu, title: ?[*:0]const u8, submenu: *c.WMenu) *c.WMenuEntry {
     const entry = add(menu, title, null, null);
-    c.wMenuEntrySetCascade(menu, entry, submenu);
+    menus.wMenuEntrySetCascade(menu, entry, submenu);
     return entry;
 }
 
@@ -319,7 +322,7 @@ fn addLater(menu: *c.WMenu, title: ?[*:0]const u8, callback: *const Callback, pa
     const path: [*:0]u8 = if (base.files.find(c.DEF_CONFIG_PATHS, span(parameter))) |found| found.ptr else common.copyText(parameter);
     const submenu = createMenu(screenOf(menu), title, false);
     const entry = addWithText(menu, title, callback, path);
-    c.wMenuEntrySetCascade(menu, entry, submenu);
+    menus.wMenuEntrySetCascade(menu, entry, submenu);
     return entry;
 }
 
@@ -330,11 +333,11 @@ fn addWorkspaces(menu: *c.WMenu, title: ?[*:0]const u8) ?*c.WMenuEntry {
         return null;
     }
     screen.flags.added_workspace_menu = true;
-    const submenu: *c.WMenu = c.wWorkspaceMenuMake(screen, c.True);
+    const submenu: *c.WMenu = workspaces.wWorkspaceMenuMake(screen, c.True);
     submenu.on_destroy = forgetWorkspaces;
     screen.workspace_menu = submenu;
     const entry = addSubmenu(menu, title, submenu);
-    c.wWorkspaceMenuUpdate(screen, submenu);
+    workspaces.wWorkspaceMenuUpdate(screen, submenu);
     return entry;
 }
 
@@ -350,7 +353,7 @@ fn addWindows(menu: *c.WMenu, title: ?[*:0]const u8) ?*c.WMenuEntry {
         return null;
     }
     screen.flags.added_windows_menu = true;
-    const submenu: *c.WMenu = c.wMenuCreate(screen, tr("Window List"), c.False);
+    const submenu: *c.WMenu = menus.wMenuCreate(screen, tr("Window List"), c.False);
     submenu.on_destroy = forgetWindows;
     screen.switch_menu = submenu;
     var next: ?*c.WWindow = screen.focused_window;
@@ -487,8 +490,8 @@ fn submenuOf(menu: *const c.WMenu, entry: *const c.WMenuEntry) ?*c.WMenu {
 }
 
 fn replaceSubmenu(menu: *c.WMenu, entry: *c.WMenuEntry, submenu: *c.WMenu) void {
-    c.wMenuEntryRemoveCascade(menu, entry);
-    c.wMenuEntrySetCascade(menu, entry, submenu);
+    menus.wMenuEntryRemoveCascade(menu, entry);
+    menus.wMenuEntrySetCascade(menu, entry, submenu);
 }
 
 /// OPEN_MENU
@@ -728,7 +731,7 @@ fn readText(screen: *c.WScreen, name: [*:0]const u8, file: *c.FILE) ?*c.WMenu {
     }
     const menu = createMenu(screen, line.title, true);
     if (readItems(menu, parser)) return menu;
-    c.wMenuDestroy(menu, c.True);
+    menus.wMenuDestroy(menu, c.True);
     return null;
 }
 
@@ -739,7 +742,7 @@ fn readItems(menu: *c.WMenu, parser: *Parser) bool {
         if (has(line, "END")) return true;
         if (has(line, "MENU")) {
             const submenu = createMenu(screenOf(menu), line.title, false);
-            if (readItems(submenu, parser)) _ = addSubmenu(menu, line.title, submenu) else c.wMenuDestroy(submenu, c.True);
+            if (readItems(submenu, parser)) _ = addSubmenu(menu, line.title, submenu) else menus.wMenuDestroy(submenu, c.True);
         } else addItem(menu, .{
             .title = line.title,
             .shortcut = if (line.shortcut) |shortcut| shortcut.ptr else null,
@@ -932,7 +935,7 @@ fn createRootMenu(screen: *c.WScreen) ?*c.WMenu {
 }
 
 fn replaceRootMenu(screen: *c.WScreen, menu: *c.WMenu) void {
-    if (@as(?*c.WMenu, screen.root_menu)) |old| c.wMenuDestroy(old, c.True);
+    if (@as(?*c.WMenu, screen.root_menu)) |old| menus.wMenuDestroy(old, c.True);
     screen.root_menu = menu;
 }
 
@@ -955,11 +958,11 @@ pub fn OpenRootMenu(screen: *c.WScreen, x: c_int, y: c_int, keyboard: c_int) voi
     resetFlags(screen);
     if (@as(?*c.WMenu, screen.root_menu)) |menu| if (menu.flags.mapped) {
         if (!menu.flags.buttoned) {
-            c.wMenuUnmap(menu);
+            menus.wMenuUnmap(menu);
             return;
         }
         stacking.wRaiseFrame(menu.frame.*.core);
-        if (keyboard != 0) c.wMenuMapAt(menu, 0, 0, c.True) else c.wMenuMapCopyAt(menu, x - halfWidth(menu), y);
+        if (keyboard != 0) menus.wMenuMapAt(menu, 0, 0, c.True) else menus.wMenuMapAt(menu.brother, x - halfWidth(menu), y, c.False);
         return;
     };
 
@@ -979,11 +982,11 @@ pub fn OpenRootMenu(screen: *c.WScreen, x: c_int, y: c_int, keyboard: c_int) voi
 
     const menu: *c.WMenu = screen.root_menu;
     if (keyboard != 0 and x == 0 and y == 0) {
-        c.wMenuMapAt(menu, 0, 0, keyboard);
+        menus.wMenuMapAt(menu, 0, 0, keyboard);
     } else {
         const in_center = keyboard != 0 and x == @divTrunc(screen.scr_width, 2) and y == @divTrunc(screen.scr_height, 2);
         const above: c_int = if (in_center) @divTrunc(menu.frame.*.core.*.height, 2) else 0;
-        c.wMenuMapAt(menu, x - halfWidth(menu), y - above, keyboard);
+        menus.wMenuMapAt(menu, x - halfWidth(menu), y - above, keyboard);
     }
 
     if (screen.flags.root_menu_changed_shortcuts) {
@@ -997,7 +1000,7 @@ fn halfWidth(menu: *const c.WMenu) c_int {
 }
 
 fn createDefaultMenu(screen: *c.WScreen) *c.WMenu {
-    const menu: *c.WMenu = c.wMenuCreate(screen, tr("Commands"), c.True);
+    const menu: *c.WMenu = menus.wMenuCreate(screen, tr("Commands"), c.True);
     _ = add(menu, "XTerm", execute, @constCast("xterm"));
     _ = add(menu, "rxvt", execute, @constCast("rxvt"));
     _ = add(menu, tr("Restart"), restart, null);

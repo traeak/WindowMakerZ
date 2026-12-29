@@ -13,6 +13,7 @@ const miniaturize = @import("miniaturize.zig");
 const objects = @import("x11/objects.zig");
 const stacking = @import("stacking.zig");
 const startup = @import("startup.zig");
+const windows = @import("window.zig");
 const c = common.c;
 const tr = common.tr;
 
@@ -20,7 +21,7 @@ pub fn received(event: *c.WEvent) void {
     const atoms = &c.w_global.atom;
     const kind = event.message_type;
     const first = event.data.l[0];
-    const maybe: ?*c.WWindow = c.wWindowFor(event.window);
+    const maybe: ?*c.WWindow = windows.wWindowFor(event.window);
 
     if (kind == atoms.wm.change_state and event.format == 32 and first == c.IconicState) {
         const window = maybe orelse return;

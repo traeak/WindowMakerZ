@@ -163,7 +163,7 @@ pub fn wClientKill(window: *const Window) void {
 }
 
 /// The size and position on the screen, which the program cannot find out by itself.
-export fn wWindowSynthConfigureNotify(window: *const Window) void {
+pub fn wWindowSynthConfigureNotify(window: *const Window) void {
     const frame: *const c.WFrameWindow = window.frame;
     var event = std.mem.zeroes(c.XEvent);
     event.xconfigure = .{
@@ -356,7 +356,7 @@ pub fn wClientIsShaped(client: c.Window) c.Bool {
 }
 
 /// The frame takes the shape of the window, with the title bar and the resize bar.
-export fn wWindowSetShape(window: *const Window) void {
+pub fn wWindowSetShape(window: *const Window) void {
     if (!has_shape) return;
     const frame: *const c.WFrameWindow = window.frame;
     const core: *const c.WCoreWindow = frame.core;
@@ -389,7 +389,7 @@ fn bar(core: *const c.WCoreWindow, y: c_int, height: c_int) c.XRectangle {
     return .{ .x = -1, .y = @truncate(y), .width = @truncate(@as(c_uint, @bitCast(core.width + 2))), .height = @truncate(@as(c_uint, @bitCast(height + 1))) };
 }
 
-export fn wWindowClearShape(window: *const Window) void {
+pub fn wWindowClearShape(window: *const Window) void {
     if (!has_shape) return;
     const frame: *const c.WFrameWindow = window.frame;
     c.XShapeCombineMask(c.dpy, frame.core.*.window, c.ShapeBounding, 0, frame.top_width, c.None, c.ShapeSet);

@@ -18,6 +18,10 @@ const present = @import("x11/present.zig");
 const Other = @import("resistance.zig").Other;
 const Others = @import("resistance.zig").Others;
 const selectwindows = @import("selectwindows.zig");
+const windowplace = @import("windowplace.zig");
+const windows = @import("window.zig");
+const workspaces = @import("workspace.zig");
+const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
 const Point = freespace.Point;
 const Rect = freespace.Rect;
@@ -189,7 +193,7 @@ const Move = struct {
         const y = window.frame_y;
         maximize.wUnmaximizeWindow(window);
         const left = @mulAdd(f32, -part, @floatFromInt(core.*.width), x);
-        c.wWindowMove(window, std.math.lossyCast(c_int, left), y);
+        windowplace.wWindowMove(window, std.math.lossyCast(c_int, left), y);
         move.rect.x = window.frame_x;
         move.rect.y = window.frame_y;
         move.wanted = .{ .x = window.frame_x, .y = window.frame_y };
@@ -208,7 +212,7 @@ const Move = struct {
         if (move.hasNoDisplay()) input.wUngrabServer();
         move.toggle();
         if (move.changeWorkspace()) {
-            if (c.wWindowIsThere(move.screen, move.window) == 0) {
+            if (windows.wWindowIsThere(move.screen, move.window) == 0) {
                 move.giveUp();
                 return false;
             }
@@ -297,11 +301,11 @@ const Move = struct {
             events.wWaitForServer();
             drag.moveWindows(window, move.rect.x - window.frame_x, move.rect.y - window.frame_y);
         }
-        if (!@hasDecl(c, "CONFIGURE_WINDOW_WHILE_MOVING")) c.wWindowSynthConfigureNotify(window);
+        if (!@hasDecl(c, "CONFIGURE_WINDOW_WHILE_MOVING")) x11_client.wWindowSynthConfigureNotify(window);
         input.wUngrabKeyboard();
         input.wUngrabServer();
         if (!move.is_opaque) {
-            c.wWindowChangeWorkspace(window, screen.current_workspace);
+            windowplace.wWindowChangeWorkspace(window, screen.current_workspace);
             focus.wSetFocusTo(screen, window);
         }
         // They would change the focus
@@ -330,7 +334,7 @@ const Move = struct {
             // Whoever insists gets a new one
             if (move.old_pointer.x == move.pointer.x and settings.ws_advance != 0) move.countRubs();
             if (@abs(move.rubs) > 2) {
-                _ = c.wWorkspaceNew(screen);
+                _ = workspaces.wWorkspaceNew(screen);
                 return move.cross(screen.current_workspace + 1, .right);
             }
         }
@@ -354,10 +358,10 @@ const Move = struct {
         if (move.is_opaque) {
             // It should not disappear in between
             window.flags.changing_workspace = true;
-            c.wWindowChangeWorkspace(window, workspace);
+            windowplace.wWindowChangeWorkspace(window, workspace);
         }
-        c.wWorkspaceChange(screen, workspace);
-        if (c.wWindowIsThere(screen, window) == 0) return true;
+        workspaces.wWorkspaceChange(screen, workspace);
+        if (windows.wWindowIsThere(screen, window) == 0) return true;
         window.flags.changing_workspace = false;
 
         const distance = screen.scr_width - 20;

@@ -41,7 +41,7 @@ pub fn wShadeWindow(window: *c.WWindow) void {
 
     framewin.wFrameWindowResize(frame, frame.*.core.*.width, frame.*.top_width - 1);
     window.client.y = @truncate(@as(i64, window.frame_y) - window.client.height + frame.*.top_width);
-    c.wWindowSynthConfigureNotify(window);
+    x11_client.wWindowSynthConfigureNotify(window);
     changed(window);
 
     // Those that came during the animation
@@ -59,7 +59,7 @@ pub fn wUnshadeWindow(window: *c.WWindow) void {
     window.flags.skip_next_animation = false;
     framewin.wFrameWindowResize(frame, frame.*.core.*.width, @intCast(fullHeight(window)));
     window.client.y = window.frame_y + frame.*.top_width;
-    c.wWindowSynthConfigureNotify(window);
+    x11_client.wWindowSynthConfigureNotify(window);
 
     // The program did not have the focus while the window was shaded
     if (window.flags.focused) focus.wSetFocusTo(window.screen_ptr, window);

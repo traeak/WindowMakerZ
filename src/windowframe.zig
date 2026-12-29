@@ -11,6 +11,7 @@ const c = common.c;
 const hasAttribute = common.hasAttribute;
 const has_language = @import("framepaint.zig").has_language;
 const windowclicks = @import("windowclicks.zig");
+const windowplace = @import("windowplace.zig");
 const x11_client = @import("x11/client.zig");
 
 const Window = c.WWindow;
@@ -86,18 +87,18 @@ pub fn settingsChanged(window: *Window, changes: notifications.Appearance) void 
     if (frame.titlebar == null and frame.resizebar == null) return;
 
     if (changes.font) {
-        c.wWindowConfigureBorders(window);
+        wWindowConfigureBorders(window);
         if (window.flags.shaded) {
             framewin.wFrameWindowResize(frame, frame.core.*.width, frame.top_width - 1);
             window.client.y = window.frame_y -% @as(c_int, @bitCast(window.client.height)) +% frame.top_width;
-            c.wWindowSynthConfigureNotify(window);
+            x11_client.wWindowSynthConfigureNotify(window);
         }
     }
     if (changes.textures) frame.flags.need_texture_remake = true;
     if (changes.textures or changes.colors) framepaint.wFrameWindowPaint(frame);
 }
 
-export fn wWindowUpdateName(window: *Window, title: ?[*:0]const u8) void {
+pub fn wWindowUpdateName(window: *Window, title: ?[*:0]const u8) void {
     if (window.frame == null) return;
     // The program may have removed it
     if (framewin.wFrameWindowChangeTitle(window.frame, title orelse c.DEF_WINDOW_TITLE) != 0) {
@@ -112,7 +113,7 @@ export fn wWindowUpdateName(window: *Window, title: ?[*:0]const u8) void {
 
 // The buttons
 
-export fn wWindowUpdateButtonImages(window: *Window) void {
+pub fn wWindowUpdateButtonImages(window: *Window) void {
     if (!common.hasTitlebar(window)) return;
     const screen: *c.WScreen = window.screen_ptr;
     const frame: *Frame = window.frame;
@@ -166,7 +167,7 @@ fn setImage(button: *[*c]c.WPixmap, image: ?*c.WPixmap) void {
 }
 
 /// After a change of what the window has.
-pub export fn wWindowConfigureBorders(window: *Window) void {
+pub fn wWindowConfigureBorders(window: *Window) void {
     const frame: *Frame = window.frame orelse return;
     var parts: c_int = c.WFF_LEFT_BUTTON | c.WFF_RIGHT_BUTTON;
     if (has_language and c.wPreferences.modelock != 0) parts |= c.WFF_LANGUAGE_BUTTON;
@@ -182,18 +183,18 @@ pub export fn wWindowConfigureBorders(window: *Window) void {
         // The program stays where it is
         const y = window.frame_y +% old_height -% frame.top_width;
         x11_client.wClientMove(window, 0, frame.top_width);
-        c.wWindowConfigure(window, window.frame_x, y, @bitCast(window.client.width), @bitCast(window.client.height));
+        windowplace.wWindowConfigure(window, window.frame_x, y, @bitCast(window.client.width), @bitCast(window.client.height));
     }
 
     const appear = buttonsWhere(window, true);
     if (appear != 0) {
-        c.wWindowUpdateButtonImages(window);
+        wWindowUpdateButtonImages(window);
         framewin.wFrameWindowShowButton(frame, appear);
     }
     const disappear = buttonsWhere(window, false);
     if (disappear != 0) framewin.wFrameWindowHideButton(frame, disappear);
 
-    if (window.flags.shaped and c.w_global.xext.shape.supported != 0) c.wWindowSetShape(window);
+    if (window.flags.shaped and c.w_global.xext.shape.supported != 0) x11_client.wWindowSetShape(window);
 }
 
 /// Those that should appear, or those that should disappear.

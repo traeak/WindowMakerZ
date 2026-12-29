@@ -12,6 +12,7 @@ const keyboard = @import("x11/keyboard.zig");
 const present = @import("x11/present.zig");
 const slide_zig = @import("slide.zig");
 const textures = @import("texture.zig");
+const workspaces = @import("workspace.zig");
 const render = @import("render");
 const Canvas = render.Canvas;
 const Image = render.Image;
@@ -145,7 +146,7 @@ fn choose(map: *Map) void {
             const pressed = map.pressed orelse continue;
             map.pressed = null;
             if (map.workspaceAt(event.x, event.y) != pressed) continue;
-            return c.wWorkspaceChange(map.screen, pressed);
+            return workspaces.wWorkspaceChange(map.screen, pressed);
         } else {
             events.wHandleEvent(&event);
         }

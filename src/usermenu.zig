@@ -20,6 +20,8 @@ const std = @import("std");
 const common = @import("common.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
+const menupaint = @import("menupaint.zig");
+const menus = @import("menu.zig");
 const files = @import("base").files;
 const plist = @import("plist.zig");
 const proplist = @import("base").proplist;
@@ -91,7 +93,7 @@ fn itemAt(array: *const PropList, index: usize) ?*PropList {
 
 fn createMenu(screen: *c.WScreen, description: *const PropList) ?*c.WMenu {
     const title = description.textAt(0) orelse return null;
-    const menu: *c.WMenu = c.wMenuCreateForApp(screen, title, c.True) orelse return null;
+    const menu: *c.WMenu = menus.wMenuCreateForApp(screen, title, c.True);
 
     for (description.items().?[1..], 1..) |item, i| {
         const number = cast(c_int, i);
@@ -101,7 +103,7 @@ fn createMenu(screen: *c.WScreen, description: *const PropList) ?*c.WMenu {
                 common.warning(@src(), tr("menu \"%s\" of the user: the submenu in entry %d has no title"), .{ title.ptr, number });
                 continue;
             };
-            c.wMenuEntrySetCascade(menu, c.wMenuInsertCallback(menu, -1, submenu.frame.*.title, null, null), submenu);
+            menus.wMenuEntrySetCascade(menu, menus.wMenuInsertCallback(menu, -1, submenu.frame.*.title, null, null), submenu);
             continue;
         }
         const text = item.textAt(0);
@@ -116,7 +118,7 @@ fn createMenu(screen: *c.WScreen, description: *const PropList) ?*c.WMenu {
             continue;
         };
 
-        const entry: *c.WMenuEntry = c.wMenuInsertCallback(menu, -1, text.?, Command.chosen, command);
+        const entry: *c.WMenuEntry = menus.wMenuInsertCallback(menu, -1, text.?, Command.chosen, command);
         entry.free_cdata = Command.destroy;
         if (shortcut.?.text()) |shown| entry.rtext = shortcuts.show(shown);
         if (itemAt(item, 3)) |instances| if (instances.items()) |list| {
@@ -154,7 +156,7 @@ pub fn wUserMenuRefreshInstances(maybe: ?*c.WMenu, window: *c.WWindow) void {
         const submenu: *c.WMenu = menu.cascades[i];
         wUserMenuRefreshInstances(if (submenu.flags.brother) submenu.brother else submenu, window);
     }
-    if (changed) c.wMenuPaint(menu);
+    if (changed) menupaint.wMenuPaint(menu);
 }
 
 fn contains(list: *const PropList, wanted: [*:0]const u8) bool {

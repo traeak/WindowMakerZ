@@ -34,6 +34,9 @@ const events = @import("x11/events.zig");
 const objects = @import("x11/objects.zig");
 const screenshot = @import("screenshot.zig");
 const startup = @import("startup.zig");
+const window_zig = @import("window.zig");
+const windowplace = @import("windowplace.zig");
+const workspaces = @import("workspace.zig");
 
 /// The window is the one that had the focus when the key was pressed. Most commands are only
 /// for a window that has it and is visible.
@@ -57,7 +60,7 @@ pub fn run(command: c_int, screen: *c.WScreen, window: ?*c.WWindow, event: *c.WE
             // Not the one that has the focus
             var under: c.Window = undefined;
             if (input.wQueryPointer(screen, &under, null, null, null) == 0) return;
-            if (@as(?*c.WWindow, c.wWindowFor(under))) |found| stacking.wRaiseLowerFrame(found.frame.*.core);
+            if (@as(?*c.WWindow, window_zig.wWindowFor(under))) |found| stacking.wRaiseLowerFrame(found.frame.*.core);
         },
         c.WKBD_WORKSPACEMAP => if (c.wPreferences.enable_workspace_pager != 0) workspacemap.StartWorkspaceMap(screen),
         c.WKBD_FOCUSNEXT => cycling.StartWindozeCycle(window, event, c.True, c.False),
@@ -70,16 +73,16 @@ pub fn run(command: c_int, screen: *c.WScreen, window: ?*c.WWindow, event: *c.WE
         c.WKBD_FOCUSDOWN => focus.toDirection(screen, .down),
         c.WKBD_WORKSPACE1...c.WKBD_WORKSPACE10 => {
             const number = inThisLayer(screen, command - c.WKBD_WORKSPACE1);
-            if (mayGoTo(screen, number)) c.wWorkspaceChange(screen, number);
+            if (mayGoTo(screen, number)) workspaces.wWorkspaceChange(screen, number);
         },
-        c.WKBD_NEXTWORKSPACE => c.wWorkspaceRelativeChange(screen, 1),
-        c.WKBD_PREVWORKSPACE => c.wWorkspaceRelativeChange(screen, -1),
-        c.WKBD_LASTWORKSPACE => c.wWorkspaceChange(screen, screen.last_workspace),
+        c.WKBD_NEXTWORKSPACE => workspaces.wWorkspaceRelativeChange(screen, 1),
+        c.WKBD_PREVWORKSPACE => workspaces.wWorkspaceRelativeChange(screen, -1),
+        c.WKBD_LASTWORKSPACE => workspaces.wWorkspaceChange(screen, screen.last_workspace),
         c.WKBD_NEXTWSLAYER => {
             const number = screen.current_workspace + layer;
-            if (hasNextLayer(screen) and mayGoTo(screen, number)) c.wWorkspaceChange(screen, number);
+            if (hasNextLayer(screen) and mayGoTo(screen, number)) workspaces.wWorkspaceChange(screen, number);
         },
-        c.WKBD_PREVWSLAYER => if (screen.current_workspace >= layer) c.wWorkspaceChange(screen, screen.current_workspace - layer),
+        c.WKBD_PREVWSLAYER => if (screen.current_workspace >= layer) workspaces.wWorkspaceChange(screen, screen.current_workspace - layer),
         c.WKBD_WINDOW1...c.WKBD_WINDOW10 => windowShortcut(screen, window, @intCast(command - c.WKBD_WINDOW1)),
         c.WKBD_SWITCH_SCREEN => pointToNextMonitor(screen),
         c.WKBD_RUN => commands.ExecuteInputCommand(screen, common.tr("exec %A(Run, Type command:)")),
@@ -140,7 +143,7 @@ fn forFocused(command: c_int, screen: *c.WScreen, window: *c.WWindow, event: *co
         c.WKBD_KEEP_AT_BOTTOM => toggleLevel(screen, core, c.WMSunkenLevel),
         c.WKBD_OMNIPRESENT => {
             winmenu.CloseWindowMenu(screen);
-            c.wWindowSetOmnipresent(window, @intFromBool(!window.flags.omnipresent));
+            window_zig.wWindowSetOmnipresent(window, @intFromBool(!window.flags.omnipresent));
         },
         c.WKBD_RAISE => {
             winmenu.CloseWindowMenu(screen);
@@ -164,7 +167,7 @@ fn forFocused(command: c_int, screen: *c.WScreen, window: *c.WWindow, event: *co
         c.WKBD_SELECT => toggleSelected(window),
         c.WKBD_RELAUNCH => _ = main.RelaunchWindow(window),
         c.WKBD_MARK_SET => marks.wait(screen, c.MARK_CAPTURE_SET),
-        c.WKBD_MARK_UNSET => if (window.mark_key_label != null) c.wWindowUnsetMark(window),
+        c.WKBD_MARK_UNSET => if (window.mark_key_label != null) window_zig.wWindowUnsetMark(window),
         c.WKBD_MARK_SWAP => marks.wait(screen, c.MARK_CAPTURE_SWAP),
         else => return false,
     }
@@ -208,14 +211,14 @@ fn forWindow(command: c_int, screen: *c.WScreen, window: *c.WWindow) bool {
         c.WKBD_MOVE_WORKSPACE1...c.WKBD_MOVE_WORKSPACE10 => {
             const number = inThisLayer(screen, command - c.WKBD_MOVE_WORKSPACE1);
             if (!mayGoTo(screen, number)) return true;
-            c.wWorkspaceMake(screen, number - screen.workspace_count + 1);
-            c.wWindowChangeWorkspace(window, number);
+            workspaces.wWorkspaceMake(screen, number - screen.workspace_count + 1);
+            windowplace.wWindowChangeWorkspace(window, number);
         },
-        c.WKBD_MOVE_NEXTWORKSPACE => c.wWindowChangeWorkspaceRelative(window, 1),
-        c.WKBD_MOVE_PREVWORKSPACE => c.wWindowChangeWorkspaceRelative(window, -1),
-        c.WKBD_MOVE_LASTWORKSPACE => c.wWindowChangeWorkspace(window, screen.last_workspace),
-        c.WKBD_MOVE_NEXTWSLAYER => if (hasNextLayer(screen)) c.wWindowChangeWorkspace(window, screen.current_workspace + layer),
-        c.WKBD_MOVE_PREVWSLAYER => if (screen.current_workspace >= layer) c.wWindowChangeWorkspace(window, screen.current_workspace - layer),
+        c.WKBD_MOVE_NEXTWORKSPACE => windowplace.wWindowChangeWorkspaceRelative(window, 1),
+        c.WKBD_MOVE_PREVWORKSPACE => windowplace.wWindowChangeWorkspaceRelative(window, -1),
+        c.WKBD_MOVE_LASTWORKSPACE => windowplace.wWindowChangeWorkspace(window, screen.last_workspace),
+        c.WKBD_MOVE_NEXTWSLAYER => if (hasNextLayer(screen)) windowplace.wWindowChangeWorkspace(window, screen.current_workspace + layer),
+        c.WKBD_MOVE_PREVWSLAYER => if (screen.current_workspace >= layer) windowplace.wWindowChangeWorkspace(window, screen.current_workspace - layer),
         c.WKBD_MOVE_12_TO_6_HEAD => maximize.moveToNextMonitor(window, .clockwise),
         c.WKBD_MOVE_6_TO_12_HEAD => maximize.moveToNextMonitor(window, .counterclockwise),
         else => return false,
@@ -273,8 +276,8 @@ fn showWindows(screen: *c.WScreen, windows: *windowlist.Handle) void {
     while (i > 0) {
         i -= 1;
         const window = list[i];
-        if (c.wWindowIsThere(screen, window) == 0) continue;
-        if (several) c.wWindowChangeWorkspace(window, workspace);
+        if (window_zig.wWindowIsThere(screen, window) == 0) continue;
+        if (several) windowplace.wWindowChangeWorkspace(window, workspace);
         if (focus.wMakeWindowVisible(window) != 0 and several) focus.wSelectWindow(window, c.True);
     }
 

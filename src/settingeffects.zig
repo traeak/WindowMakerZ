@@ -13,6 +13,7 @@ const docks = @import("dock.zig");
 const imagefile = @import("imagefile.zig");
 const screens = @import("screen.zig");
 const texture_zig = @import("texture.zig");
+const workspaces = @import("workspace.zig");
 const cast = common.cast;
 const tr = common.tr;
 const c = common.c;
@@ -91,7 +92,7 @@ pub fn arrangeIcons(screen: *Screen) Refresh {
 
 pub fn showStickyIcons(screen: *Screen) Refresh {
     if (screen.workspaces != null) {
-        c.wWorkspaceForceChange(screen, screen.current_workspace);
+        workspaces.wWorkspaceForceChange(screen, screen.current_workspace);
         arrange.wArrangeIcons(screen, c.False);
     }
     return .{};

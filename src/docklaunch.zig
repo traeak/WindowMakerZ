@@ -23,6 +23,7 @@ const names = @import("names.zig");
 const xinerama = @import("xinerama.zig");
 const appicons = @import("appicon.zig");
 const objects = @import("x11/objects.zig");
+const savedstates = @import("savedstates.zig");
 const wdefaults = @import("wdefaults.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -120,7 +121,7 @@ fn execute(icon: *AppIcon, command: [*:0]const u8, saved: ?*c.WSavedState) c.pid
         });
         break :new state;
     };
-    c.wWindowAddSavedState(icon.wm_instance, icon.wm_class, line, pid, state);
+    savedstates.wWindowAddSavedState(icon.wm_instance, icon.wm_class, line, pid, state);
     loop.wAddDeathHandler(pid, ended, screen);
     return pid;
 }

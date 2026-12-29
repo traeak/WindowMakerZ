@@ -18,6 +18,7 @@ const programsettings = @import("programsettings.zig");
 const resizewindow = @import("resizewindow.zig");
 const shade = @import("shade.zig");
 const stacking = @import("stacking.zig");
+const windowplace = @import("windowplace.zig");
 const winmenu = @import("winmenu.zig");
 const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
@@ -218,8 +219,8 @@ fn resizeBy(window: *Window, dw: c_int, dh: c_int) void {
     if (!common.isResizable(window)) return;
     var width = window.client.width +% @as(c_uint, @bitCast(dw));
     var height = window.client.height +% @as(c_uint, @bitCast(dh));
-    c.wWindowConstrainSize(window, &width, &height);
-    c.wWindowConfigure(window, window.frame_x, window.frame_y, @bitCast(width), @bitCast(height));
+    windowplace.wWindowConstrainSize(window, &width, &height);
+    windowplace.wWindowConfigure(window, window.frame_x, window.frame_y, @bitCast(width), @bitCast(height));
 }
 
 // The buttons in the title bar

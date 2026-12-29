@@ -13,6 +13,7 @@ const keyboard = @import("x11/keyboard.zig");
 const outline = @import("x11/outline.zig");
 const xinerama = @import("xinerama.zig");
 const arrange = @import("arrange.zig");
+const windowplace = @import("windowplace.zig");
 const Point = freespace.Point;
 const Rect = freespace.Rect;
 
@@ -50,11 +51,11 @@ fn reachable(place: i64, size: i64, end: i64) i64 {
 pub fn moveWindows(window: *c.WWindow, dx: i64, dy: i64) void {
     const selected = windowlist.windows(window.screen_ptr.*.selected_windows);
     if (selected.len == 0) {
-        return c.wWindowMove(window, int(window.frame_x + dx), int(window.frame_y + dy));
+        return windowplace.wWindowMove(window, int(window.frame_x + dx), int(window.frame_y + dy));
     }
     for (selected) |one| {
         const rect = moved(one, dx, dy);
-        c.wWindowMove(one, int(rect.x), int(rect.y));
+        windowplace.wWindowMove(one, int(rect.x), int(rect.y));
     }
 }
 
@@ -62,7 +63,7 @@ pub fn moveWindows(window: *c.WWindow, dx: i64, dy: i64) void {
 pub fn constrain(window: *c.WWindow, width: i64, height: i64, bars: i64) freespace.Size {
     var w: c_uint = @bitCast(int(width));
     var h: c_uint = @bitCast(int(height - bars));
-    c.wWindowConstrainSize(window, &w, &h);
+    windowplace.wWindowConstrainSize(window, &w, &h);
     return .{ .w = @as(c_int, @bitCast(w)), .h = @as(c_int, @bitCast(h)) + bars };
 }
 

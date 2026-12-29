@@ -42,9 +42,9 @@ see `eventqueue.h`. The connection itself is in `display.zig`: code outside of `
 must not use it, although `wm.h` declares it for all of it. Types and numbers of X, such as `Window` and `ButtonPress`, are used everywhere.
 
 The headers in `src` are what is left of the C code. `wm.h` has all of them, and the Zig
-files see them as `c`. They have the structures, such as `WScreen` and `WWindow`, and
-functions of other Zig files that are still exported for them. One by one the functions
-move out: then they are imported from their file, and the header goes away.
+files see them as `c`. They only have structures, such as `WScreen` and `WWindow`,
+numbers, and the few variables that all files share. Functions are imported from the Zig
+file that has them.
 
 `wrlib` has the images and their files. Only its `x11.zig` talks to the server;
 screens have to be TrueColor.

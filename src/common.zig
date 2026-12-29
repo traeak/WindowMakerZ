@@ -7,6 +7,7 @@ const builtin = @import("builtin");
 /// The headers of the window manager.
 pub const c = @import("c");
 pub const cast = @import("cast").cast;
+const menus = @import("menu.zig");
 
 /// C code may free this memory with free().
 pub const gpa = std.heap.c_allocator;
@@ -91,7 +92,7 @@ pub fn fatal(src: std.builtin.SourceLocation, format: [*:0]const u8, args: anyty
     send(src, .fatal, format, args);
 }
 
-/// Like WFLAGP(): what the user wants matters more than what the program wants.
+/// What the user wants matters more than what the program wants.
 pub fn hasAttribute(window: *const c.WWindow, comptime name: []const u8) bool {
     return if (@field(window.defined_user_flags, name)) @field(window.user_flags, name) else @field(window.client_flags, name);
 }
@@ -104,7 +105,7 @@ pub fn isOmnipresent(window: *const c.WWindow) bool {
 /// A menu that became narrower may be out of reach on the left.
 pub fn keepMenuReachable(menu: *c.WMenu) void {
     const leftmost = menu.frame.*.top_width + 5 - cast(c_int, menu.frame.*.core.*.width);
-    if (menu.frame_x < leftmost) c.wMenuMove(menu, leftmost, menu.frame_y, c.False);
+    if (menu.frame_x < leftmost) menus.wMenuMove(menu, leftmost, menu.frame_y, c.False);
 }
 
 pub fn isMovable(window: *const c.WWindow) bool {

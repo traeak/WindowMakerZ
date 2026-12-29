@@ -12,7 +12,10 @@ const resizewindow = @import("resizewindow.zig");
 const showdesktop = @import("showdesktop.zig");
 const startup = @import("startup.zig");
 const windowicon = @import("windowicon.zig");
+const windowplace = @import("windowplace.zig");
+const windows = @import("window.zig");
 const windowstates = @import("windowstates.zig");
+const workspaces = @import("workspace.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
 const atom = ewmh.atom;
@@ -21,7 +24,7 @@ const hasAttribute = common.hasAttribute;
 /// Returns whether the message was one of these.
 pub fn received(event: *const c.WEvent) bool {
     if (@as(?*c.WScreen, startup.wScreenForWindow(event.window))) |screen| if (forScreen(screen, event)) return true;
-    const window: *c.WWindow = c.wWindowFor(event.window) orelse return false;
+    const window: *c.WWindow = windows.wWindowFor(event.window) orelse return false;
     return forWindow(window, event);
 }
 
@@ -33,7 +36,7 @@ fn forScreen(screen: *c.WScreen, event: *const c.WEvent) bool {
     const kind = event.message_type;
     const first = event.data.l[0];
     if (kind == atom(.current_desktop)) {
-        c.wWorkspaceChange(screen, @truncate(first));
+        workspaces.wWorkspaceChange(screen, @truncate(first));
     } else if (kind == atom(.number_of_desktops)) {
         setWorkspaceCount(screen, first);
     } else if (kind == atom(.showing_desktop)) {
@@ -46,11 +49,11 @@ fn forScreen(screen: *c.WScreen, event: *const c.WEvent) bool {
 
 fn setWorkspaceCount(screen: *c.WScreen, wanted: c_long) void {
     const count = screen.workspace_count;
-    if (wanted > count) return c.wWorkspaceMake(screen, @truncate(wanted -% count));
+    if (wanted > count) return workspaces.wWorkspaceMake(screen, @truncate(wanted -% count));
     var number = count - 1;
     while (number >= wanted) : (number -= 1) {
         // There may be windows on it
-        if (c.wWorkspaceDelete(screen, number) == 0) return pagerinfo.tellCount(screen);
+        if (workspaces.wWorkspaceDelete(screen, number) == 0) return pagerinfo.tellCount(screen);
     }
 }
 
@@ -90,13 +93,13 @@ fn activate(window: *c.WWindow, source: c_long) void {
         !hasAttribute(window, "focus_across_wksp")) return;
     showdesktop.bringBack(screen);
     // That handles other events, and this window can go away
-    if (c.wWindowIsThere(screen, window) != 0) _ = focus.wMakeWindowVisible(window);
+    if (windows.wWindowIsThere(screen, window) != 0) _ = focus.wMakeWindowVisible(window);
 }
 
 fn moveToWorkspace(window: *c.WWindow, wanted: c_long) void {
-    if (wanted == -1) return c.wWindowSetOmnipresent(window, c.True);
-    if (common.isOmnipresent(window)) c.wWindowSetOmnipresent(window, c.False);
-    c.wWindowChangeWorkspace(window, @truncate(wanted));
+    if (wanted == -1) return windows.wWindowSetOmnipresent(window, c.True);
+    if (common.isOmnipresent(window)) windows.wWindowSetOmnipresent(window, c.False);
+    windowplace.wWindowChangeWorkspace(window, @truncate(wanted));
 }
 
 /// Programs that draw their own title bar let us do it when the user drags that.

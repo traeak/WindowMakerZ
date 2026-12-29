@@ -33,7 +33,7 @@ pub const Saved = struct {
 var first: ?*Saved = null;
 
 /// Copies the texts and takes the state, which free() can free.
-pub export fn wWindowAddSavedState(instance: ?[*:0]const u8, class: ?[*:0]const u8, command: ?[*:0]const u8, process: c.pid_t, state: *c.WSavedState) void {
+pub fn wWindowAddSavedState(instance: ?[*:0]const u8, class: ?[*:0]const u8, command: ?[*:0]const u8, process: c.pid_t, state: *c.WSavedState) void {
     const saved = gpa.create(Saved) catch common.oom();
     saved.* = .{
         .instance = copy(instance),
@@ -116,7 +116,7 @@ pub fn beforeRestart(window: c.Window) ?c.WSavedState {
     return state;
 }
 
-export fn wWindowSaveState(window: *const c.WWindow) void {
+pub fn wWindowSaveState(window: *const c.WWindow) void {
     const atoms = &c.w_global.atom.wmaker;
     const flags = &window.flags;
     const core: *const c.WCoreWindow = window.frame.*.core;

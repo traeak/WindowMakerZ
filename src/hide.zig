@@ -16,6 +16,8 @@ const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
 const iconpaint = @import("iconpaint.zig");
 const objects = @import("x11/objects.zig");
+const window_zig = @import("window.zig");
+const windowplace = @import("windowplace.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
@@ -37,7 +39,7 @@ fn isAnimated(window: *const Window) bool {
 }
 
 fn isThere(screen: *const c.WScreen, window: *const Window) bool {
-    return c.wWindowIsThere(screen, window) != 0;
+    return window_zig.wWindowIsThere(screen, window) != 0;
 }
 
 /// The one that lost the focus first.
@@ -59,7 +61,7 @@ fn hideWindow(window: *Window, app_icon: *const c.WAppIcon, animate: bool) void 
 
     if (window.flags.inspector_open) inspector.wHideInspectorForWindow(window);
     window.flags.hidden = true;
-    c.wWindowUnmap(window);
+    windowplace.wWindowUnmap(window);
     client.wClientSetState(window, c.IconicState, app_icon.icon.*.icon_win);
     miniaturize.repaint();
     if (animate and isAnimated(window) and !window.flags.skip_next_animation) {
@@ -83,7 +85,7 @@ fn showFrom(window: *Window, maybe: ?*const c.WAppIcon) void {
     const screen: *c.WScreen = window.screen_ptr;
     window.flags.hidden = false;
     // Its monitor may be gone
-    c.wWindowSnapToHead(window);
+    windowplace.wWindowSnapToHead(window);
 
     const core = window.frame.*.core;
     if (maybe) |app_icon| if (isAnimated(window)) {
@@ -167,7 +169,7 @@ pub fn wUnhideApplication(maybe: ?*Application, all: c.Bool, bring_here: c.Bool)
 
             if (window.flags.miniaturized) {
                 showIcon(screen, window, is_here);
-                if (is_here) c.wWindowChangeWorkspace(window, screen.current_workspace);
+                if (is_here) windowplace.wWindowChangeWorkspace(window, screen.current_workspace);
                 window.flags.hidden = false;
                 if (all != 0 and window.frame.*.workspace == screen.current_workspace) {
                     miniaturize.wDeiconifyWindow(window);
@@ -182,7 +184,7 @@ pub fn wUnhideApplication(maybe: ?*Application, all: c.Bool, bring_here: c.Bool)
                 }
                 if (isThere(screen, window)) changed(window);
             } else if (window.flags.shaded) {
-                if (is_here) c.wWindowChangeWorkspace(window, screen.current_workspace);
+                if (is_here) windowplace.wWindowChangeWorkspace(window, screen.current_workspace);
                 window.flags.hidden = false;
                 stacking.wRaiseFrame(window.frame.*.core);
                 if (window.frame.*.workspace == screen.current_workspace) {
@@ -191,12 +193,12 @@ pub fn wUnhideApplication(maybe: ?*Application, all: c.Bool, bring_here: c.Bool)
                 }
                 changed(window);
             } else if (window.flags.hidden) {
-                if (is_here) c.wWindowChangeWorkspace(window, screen.current_workspace);
+                if (is_here) windowplace.wWindowChangeWorkspace(window, screen.current_workspace);
                 showFrom(window, if (animate) application.app_icon else null);
                 animate = false;
             } else {
                 if (is_here and window.frame.*.workspace != screen.current_workspace) {
-                    c.wWindowChangeWorkspace(window, screen.current_workspace);
+                    windowplace.wWindowChangeWorkspace(window, screen.current_workspace);
                 }
                 stacking.wRaiseFrame(window.frame.*.core);
             }

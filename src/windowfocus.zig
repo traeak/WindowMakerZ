@@ -7,6 +7,7 @@ const framewin = @import("framewin.zig");
 const keyboard = @import("x11/keyboard.zig");
 const notifications = @import("notifications.zig");
 const screens = @import("screen.zig");
+const windowplace = @import("windowplace.zig");
 const c = common.c;
 const windows = @import("window.zig");
 const winmenu = @import("winmenu.zig");
@@ -14,19 +15,19 @@ const winmenu = @import("winmenu.zig");
 const Window = c.WWindow;
 
 /// The user has chosen it from a list.
-pub export fn wWindowSingleFocus(maybe: ?*Window) void {
+pub fn wWindowSingleFocus(maybe: ?*Window) void {
     const window = maybe orelse return;
     if (focus.wMakeWindowVisible(window) == 0) return;
     const core = window.frame.*.core;
     var x = window.frame_x;
     var y = window.frame_y;
     if (screens.wScreenBringInside(window.screen_ptr, &x, &y, core.*.width, core.*.height) != 0) {
-        c.wWindowConfigure(window, x, y, @bitCast(window.client.width), @bitCast(window.client.height));
+        windowplace.wWindowConfigure(window, x, y, @bitCast(window.client.width), @bitCast(window.client.height));
     }
 }
 
 /// The one that had it longest ago.
-export fn wWindowFocusPrev(maybe: ?*Window, same_workspace: c.Bool) void {
+pub fn wWindowFocusPrev(maybe: ?*Window, same_workspace: c.Bool) void {
     const window = maybe orelse return;
     if (window.prev == null) return;
     var next: ?*Window = windows.lastFrom(window);
@@ -37,7 +38,7 @@ export fn wWindowFocusPrev(maybe: ?*Window, same_workspace: c.Bool) void {
 }
 
 /// The one that had it before.
-export fn wWindowFocusNext(maybe: ?*Window, same_workspace: c.Bool) void {
+pub fn wWindowFocusNext(maybe: ?*Window, same_workspace: c.Bool) void {
     const window = maybe orelse return;
     var next: ?*Window = window.prev;
     if (same_workspace != 0) {
@@ -47,24 +48,24 @@ export fn wWindowFocusNext(maybe: ?*Window, same_workspace: c.Bool) void {
 }
 
 /// It has the focus now, and `before` has lost it. The owner of a dialog keeps half of it.
-export fn wWindowFocus(window: *Window, before: ?*Window) void {
+pub fn wWindowFocus(window: *Window, before: ?*Window) void {
     if (@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) {
         if (c.wPreferences.modelock != 0) keyboard.wUseLanguage(window.frame.*.languagemode);
     }
     window.flags.semi_focused = false;
     show(window, c.WS_FOCUSED);
     window.flags.focused = true;
-    c.wWindowResetMouseGrabs(window);
+    windows.wWindowResetMouseGrabs(window);
     notifications.changed_focus.tell(window);
 
     const old = before orelse return;
     if (old == window) return;
-    const owner: ?*Window = c.wWindowFor(window.transient_for);
+    const owner: ?*Window = windows.wWindowFor(window.transient_for);
     if (owner == old) {
         old.flags.semi_focused = true;
         return wWindowUnfocus(old);
     }
-    const old_owner: ?*Window = c.wWindowFor(old.transient_for);
+    const old_owner: ?*Window = windows.wWindowFor(old.transient_for);
     const known = owner orelse return wWindowUnfocus(old);
     if (old_owner == window) return wWindowUnfocus(old);
     if (old_owner == known) {
@@ -79,12 +80,12 @@ export fn wWindowFocus(window: *Window, before: ?*Window) void {
     wWindowUnfocus(old);
 }
 
-pub export fn wWindowUnfocus(window: *Window) void {
+pub fn wWindowUnfocus(window: *Window) void {
     winmenu.CloseWindowMenu(window.screen_ptr);
     show(window, if (window.flags.semi_focused) c.WS_PFOCUSED else c.WS_UNFOCUSED);
 
     if (window.transient_for != c.None and window.transient_for != window.screen_ptr.*.root_win) {
-        const owner: ?*Window = c.wWindowFor(window.transient_for);
+        const owner: ?*Window = windows.wWindowFor(window.transient_for);
         if (owner) |known| if (known.flags.semi_focused) {
             known.flags.semi_focused = false;
             if (known.flags.mapped or known.flags.shaded) {
@@ -94,7 +95,7 @@ pub export fn wWindowUnfocus(window: *Window) void {
         };
     }
     window.flags.focused = false;
-    c.wWindowResetMouseGrabs(window);
+    windows.wWindowResetMouseGrabs(window);
     notifications.changed_focus.tell(window);
 }
 

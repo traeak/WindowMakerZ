@@ -22,12 +22,13 @@ const winmenu = @import("winmenu.zig");
 const x11_client = @import("x11/client.zig");
 const applications = @import("application.zig");
 const framewin = @import("framewin.zig");
+const window_zig = @import("window.zig");
 
 const Window = c.WWindow;
 
 /// The window goes back to the root window with `restore`. `destroyed` means that it does
 /// not exist anymore.
-export fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) void {
+pub fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) void {
     const screen: *c.WScreen = window.screen_ptr;
     const frame: *c.WFrameWindow = window.frame;
     if (window.flags.inspector_open) inspector.wCloseInspectorForWindow(window);
@@ -64,14 +65,14 @@ export fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) v
     };
 
     windowhints.wNETCleanupFrameExtents(window);
-    c.wWindowDestroy(window);
+    wWindowDestroy(window);
     events.wSendRequests();
 }
 
 /// It has to lose that too.
 fn ownerWithHalfFocus(window: *const Window) ?*Window {
     if (window.transient_for == window.screen_ptr.*.root_win) return null;
-    const owner: *Window = c.wWindowFor(window.transient_for) orelse return null;
+    const owner: *Window = window_zig.wWindowFor(window.transient_for) orelse return null;
     if (!owner.flags.semi_focused) return null;
     owner.flags.semi_focused = false;
     return owner;
@@ -89,7 +90,7 @@ fn removeFromList(screen: *c.WScreen, window: *Window) void {
 fn nextFocus(screen: *c.WScreen, window: *const Window) ?*Window {
     switch (c.wPreferences.focus_mode) {
         c.WKF_CLICK => {
-            const owner: ?*Window = c.wWindowFor(window.transient_for);
+            const owner: ?*Window = window_zig.wWindowFor(window.transient_for);
             if (owner) |known| if (known.flags.mapped and !hasAttribute(known, "no_focusable")) return known;
             return findFocusable(screen, true) orelse findFocusable(screen, false);
         },
@@ -97,7 +98,7 @@ fn nextFocus(screen: *c.WScreen, window: *const Window) ?*Window {
             // Without any window, the root window needs the focus for the shortcuts
             var below: c.Window = undefined;
             if (input.wQueryPointer(screen, &below, null, null, null) == 0) return null;
-            const found: ?*Window = c.wWindowFor(below);
+            const found: ?*Window = window_zig.wWindowFor(below);
             return if (found == window) null else found;
         },
         else => return null,
@@ -114,7 +115,7 @@ fn findFocusable(screen: *const c.WScreen, in_list: bool) ?*Window {
 }
 
 /// Frees everything that belongs to it.
-pub export fn wWindowDestroy(window: *Window) void {
+pub fn wWindowDestroy(window: *Window) void {
     const screen: *c.WScreen = window.screen_ptr;
     if (screen.cmap_window == window) screen.cmap_window = null;
     notifications.window_appearance.remove(window);
@@ -123,7 +124,7 @@ pub export fn wWindowDestroy(window: *Window) void {
         windowlist.remove(windows.*, window);
         if (windowlist.windows(windows.*).len == 0) windowlist.free(windows);
     }
-    c.wWindowUnsetMark(window);
+    window_zig.wWindowUnsetMark(window);
     leaders.leave(window);
 
     common.free(window.normal_hints);

@@ -7,6 +7,7 @@ const icons = @import("icon.zig");
 const imagefile = @import("imagefile.zig");
 const plist = @import("plist.zig");
 const appicons = @import("appicon.zig");
+const workspaces = @import("workspace.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
 const c = common.c;
@@ -119,7 +120,7 @@ pub fn wDefaultFillAttributes(
 /// Returns -1 if the user has not chosen one. There may be no such workspace.
 pub fn wDefaultGetStartWorkspace(screen: *c.WScreen, instance: ?[*:0]const u8, class: ?[*:0]const u8) c_int {
     const name = Settings.of(instance, class, true).text("StartWorkspace") orelse return -1;
-    return if (name.len == 0) -1 else c.wGetWorkspaceNumber(screen, name);
+    return if (name.len == 0) -1 else workspaces.wGetWorkspaceNumber(screen, name);
 }
 
 // Icons

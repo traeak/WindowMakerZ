@@ -8,6 +8,8 @@ const focus = @import("focus.zig");
 const miniaturize = @import("miniaturize.zig");
 const properties = @import("x11/properties.zig");
 const stacking = @import("stacking.zig");
+const window_zig = @import("window.zig");
+const workspaces = @import("workspace.zig");
 const c = common.c;
 const gpa = common.gpa;
 const Window = c.WWindow;
@@ -48,7 +50,7 @@ pub fn show(screen: *c.WScreen) void {
 }
 
 fn isThere(screen: *const c.WScreen, window: *const Window) bool {
-    return c.wWindowIsThere(screen, window) != 0;
+    return window_zig.wWindowIsThere(screen, window) != 0;
 }
 
 /// Those of the list that are still there, from top to bottom.
@@ -56,7 +58,7 @@ fn byStacking(screen: *c.WScreen, windows: []const *Window) std.ArrayList(*Windo
     var sorted: std.ArrayList(*Window) = .empty;
     var cores = Levels.of(screen).fromTop();
     while (cores.next()) |core| {
-        const window: *Window = c.wWindowFor(core.window) orelse continue;
+        const window: *Window = window_zig.wWindowFor(core.window) orelse continue;
         if (std.mem.findScalar(*Window, windows, window) != null) sorted.append(gpa, window) catch common.oom();
     }
     return sorted;
@@ -95,7 +97,7 @@ pub fn bringBack(screen: *c.WScreen) void {
         if (isThere(screen, window) and !window.flags.miniaturized) stacking.wRaiseFrame(window.frame.*.core);
     }
 
-    if (workspace != screen.current_workspace) c.wWorkspaceChange(screen, workspace);
+    if (workspace != screen.current_workspace) workspaces.wWorkspaceChange(screen, workspace);
 
     // The last one can be on another workspace, if that was changed meanwhile
     for (windows) |window| if (isThere(screen, window) and window.flags.mapped) {

@@ -9,6 +9,7 @@ const keytree = @import("keytree.zig");
 const rootmenu = @import("rootmenu.zig");
 const setting = @import("setting.zig");
 const shortcuts = @import("shortcuts.zig");
+const windows = @import("window.zig");
 const tr = common.tr;
 const c = common.c;
 const gpa = common.gpa;
@@ -84,7 +85,7 @@ pub fn use(screen: *c.WScreen, number: usize, shortcut: c.WShortKey) Refresh {
     var next: ?*c.WWindow = screen.focused_window;
     while (next) |w| : (next = w.prev) {
         input.wUngrabKeys(w.frame.*.core.*.window);
-        if (!common.hasAttribute(w, "no_bind_keys")) c.wWindowSetKeyGrabs(w);
+        if (!common.hasAttribute(w, "no_bind_keys")) windows.wWindowSetKeyGrabs(w);
     }
 
     // The menus of the workspaces show these

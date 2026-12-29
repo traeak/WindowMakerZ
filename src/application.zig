@@ -12,7 +12,9 @@ const properties = @import("x11/properties.zig");
 const x11_client = @import("x11/client.zig");
 const appicons = @import("appicon.zig");
 const docklaunch = @import("docklaunch.zig");
+const unmanage = @import("unmanage.zig");
 const wdefaults = @import("wdefaults.zig");
+const windows = @import("window.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -20,7 +22,7 @@ const gpa = common.gpa;
 /// attributes of the whole program.
 fn describeMainWindow(screen: *c.WScreen, window: c.Window) ?*c.WWindow {
     if (x11_client.wListenToLeader(window) == 0) return null;
-    const main: *c.WWindow = c.wWindowCreate();
+    const main: *c.WWindow = windows.wWindowCreate();
     main.screen_ptr = screen;
     main.client_win = window;
     main.main_window = window;
@@ -48,7 +50,7 @@ pub fn wApplicationCreate(window: *c.WWindow) ?*c.WApplication {
     const description = describeMainWindow(screen, main_window) orelse return null;
     description.fake_group = window.fake_group;
     description.net_icon_image = c.RRetainImage(window.net_icon_image);
-    if (@as(?*c.WWindow, c.wWindowFor(main_window))) |leader| leader.main_window = main_window;
+    if (@as(?*c.WWindow, windows.wWindowFor(main_window))) |leader| leader.main_window = main_window;
 
     const application = gpa.create(c.WApplication) catch common.oom();
     application.* = std.mem.zeroInit(c.WApplication, .{
@@ -87,8 +89,8 @@ pub fn wApplicationDestroy(maybe: ?*c.WApplication) void {
     appicons.removeAppIconFor(application);
 
     const description: *c.WWindow = application.main_window_desc;
-    const managed: ?*c.WWindow = c.wWindowFor(description.client_win);
-    c.wWindowDestroy(description);
+    const managed: ?*c.WWindow = windows.wWindowFor(description.client_win);
+    unmanage.wWindowDestroy(description);
     // That also forgot the window that we manage, because it is the same for X
     if (managed) |window| objects.wObjectAdd(window.client_win, &window.client_descriptor);
     gpa.destroy(application);

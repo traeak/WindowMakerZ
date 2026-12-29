@@ -7,6 +7,8 @@ const ewmh = @import("ewmh.zig");
 const framepaint = @import("framepaint.zig");
 const properties = @import("x11/properties.zig");
 const stacking = @import("stacking.zig");
+const windowframe = @import("windowframe.zig");
+const windows = @import("window.zig");
 const windowstates = @import("windowstates.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
@@ -46,7 +48,7 @@ pub fn levelOf(window: *const c.WWindow) c_int {
         .menu, .dropdown_menu, .popup_menu, .combo => level = c.WMSubmenuLevel,
         .notification => level = c.WMPopUpLevel,
         .dialog => if (window.transient_for != c.None) {
-            const owner: ?*c.WWindow = c.wWindowFor(window.transient_for);
+            const owner: ?*c.WWindow = windows.wWindowFor(window.transient_for);
             if (owner != null and owner.?.flags.fullscreen) level = c.WMFullscreenLevel;
         },
         .utility, .splash, .tooltip, .dnd, .normal => {},
@@ -133,7 +135,7 @@ pub fn update(window: *c.WWindow) void {
     const level = read(window);
     if (window.frame == null) return;
     if (level) |known| stacking.ChangeStackingLevel(window.frame.*.core, known);
-    c.wWindowConfigureBorders(window);
+    windowframe.wWindowConfigureBorders(window);
     framepaint.wFrameWindowPaint(window.frame);
     windowstates.tellActions(window);
 }

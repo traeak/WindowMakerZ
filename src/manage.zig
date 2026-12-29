@@ -31,13 +31,15 @@ const xinerama = @import("xinerama.zig");
 const applications = @import("application.zig");
 const framewin = @import("framewin.zig");
 const screens = @import("screen.zig");
+const unmanage = @import("unmanage.zig");
 const wdefaults = @import("wdefaults.zig");
+const windowplace = @import("windowplace.zig");
 const settings = &c.wPreferences;
 
 const Window = c.WWindow;
 
 /// A window of a program. Null if nobody should manage it, or if it is gone already.
-export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
+pub fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
     input.wGrabServer();
     properties.wAskForProperties(id);
     var info: c.WWindowInfo = undefined;
@@ -52,7 +54,7 @@ export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
         return null;
     }
 
-    const window: *Window = c.wWindowCreate();
+    const window: *Window = windows.wWindowCreate();
     var title: ?[*:0]u8 = windowhints.wNETWMGetWindowName(id);
     if (title != null) window.flags.net_has_title = true else title = properties.wGetName(id);
 
@@ -66,7 +68,7 @@ export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
 
     var level: c_int = undefined;
     var workspace: c_int = -1;
-    c.wWindowSetupInitialAttributes(window, &level, &workspace);
+    attributes.wWindowSetupInitialAttributes(window, &level, &workspace);
     findLeader(window, withdraw);
 
     setInitialState(window);
@@ -92,16 +94,16 @@ export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
         place.width = state.w;
         place.height = state.h;
     }
-    c.wWindowConstrainSize(window, &place.width, &place.height);
+    windowplace.wWindowConstrainSize(window, &place.width, &place.height);
     const placed = place.choose(screen, window, owner, old_size);
     windowtypes.wNETWMPositionSplash(window, &place.x, &place.y, @bitCast(place.width), @bitCast(place.height));
     if (window.flags.urgent and !isOmnipresent(window)) window.flags.omnipresent = true;
 
     addFrame(window, level, workspace, place, &info);
     if (!placed) place.addFrame(screen, window);
-    c.wWindowConfigure(window, place.x, place.y, @bitCast(place.width), @bitCast(place.height));
+    windowplace.wWindowConfigure(window, place.x, place.y, @bitCast(place.width), @bitCast(place.height));
     // It has another parent now
-    c.wWindowSynthConfigureNotify(window);
+    x11_client.wWindowSynthConfigureNotify(window);
 
     const raise = window.main_window != c.None and joinApplication(window, workspace);
     windowframe.listenToCore(window);
@@ -118,7 +120,7 @@ export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
     if (raise) stacking.wRaiseFrame(window.frame.*.core);
 
     // The application has to be there for this
-    c.wWindowUpdateName(window, title);
+    windowframe.wWindowUpdateName(window, title);
     if (title != null) common.free(title);
     input.wUngrabServer();
 
@@ -130,8 +132,8 @@ export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
             focus.wSetFocusTo(screen, window);
         }
     }
-    c.wWindowResetMouseGrabs(window);
-    if (!hasAttribute(window, "no_bind_keys")) c.wWindowSetKeyGrabs(window);
+    windows.wWindowResetMouseGrabs(window);
+    if (!hasAttribute(window, "no_bind_keys")) windows.wWindowSetKeyGrabs(window);
     notifications.managed.tell(window);
     colormap.wColormapInstallForWindow(screen, screen.cmap_window);
     notifications.observe(&notifications.window_appearance, window, windowframe.settingsChanged);
@@ -140,7 +142,7 @@ export fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
     if (withdraw) {
         flags.mapped = false;
         client_zig.wClientSetState(window, c.WithdrawnState, c.None);
-        c.wUnmanageWindow(window, c.True, c.False);
+        unmanage.wUnmanageWindow(window, c.True, c.False);
         return null;
     }
     return window;
@@ -201,7 +203,7 @@ fn readOwner(screen: *const c.WScreen, window: *Window) ?*Window {
         window.transient_for = screen.root_win;
         return null;
     }
-    const owner: *Window = c.wWindowFor(window.transient_for) orelse return null;
+    const owner: *Window = windows.wWindowFor(window.transient_for) orelse return null;
     if (owner.main_window != c.None) window.main_window = owner.main_window;
     return owner;
 }
@@ -266,7 +268,7 @@ fn restoreStates(screen: *c.WScreen, window: *Window, saved: ?*const savedstates
 
     const session_mark: ?[*:0]const u8 = if (session) |state| state.mark_key else null;
     const restart_mark: ?[*:0]const u8 = if (restart) |state| state.mark_key else null;
-    if (session_mark orelse restart_mark) |mark| c.wWindowSetMark(window, mark);
+    if (session_mark orelse restart_mark) |mark| windows.wWindowSetMark(window, mark);
 }
 
 fn lowBits(directions: c_int) u16 {
@@ -410,7 +412,7 @@ fn addFrame(window: *Window, level: c_int, workspace: c_int, place: Place, info:
     if (common.hasBorder(window)) parts |= c.WFF_BORDER;
     const frame = windowframe.create(window, level, place.rect(), parts, info);
     windowhints.wNETWMCheckInitialFrameState(window);
-    c.wWindowUpdateButtonImages(window);
+    windowframe.wWindowUpdateButtonImages(window);
     windowframe.hideButtons(window);
     windowframe.listen(window);
     windowframe.listenToButtons(window);
@@ -421,7 +423,7 @@ fn addFrame(window: *Window, level: c_int, workspace: c_int, place: Place, info:
 /// Whether other windows of it have appeared.
 fn joinApplication(window: *Window, workspace: c_int) bool {
     // Not all leaders know that they are
-    const leader: ?*Window = c.wWindowFor(window.main_window);
+    const leader: ?*Window = windows.wWindowFor(window.main_window);
     if (leader) |known| if (known.main_window == c.None) {
         known.main_window = known.client_win;
     };
@@ -456,11 +458,11 @@ fn show(screen: *const c.WScreen, window: *Window) void {
     if (settings.superfluous != 0 and settings.no_animations == 0 and !screen.flags.startup and !is_dialog and can_wait) {
         superfluous.DoWindowBirth(window);
     }
-    c.wWindowMap(window);
+    windowplace.wWindowMap(window);
 }
 
 /// One of our own dialogs. `owner` can be None.
-export fn wManageInternalWindow(
+pub fn wManageInternalWindow(
     screen: *c.WScreen,
     id: c.Window,
     owner: c.Window,
@@ -470,7 +472,7 @@ export fn wManageInternalWindow(
     width: c_int,
     height: c_int,
 ) *Window {
-    const window: *Window = c.wWindowCreate();
+    const window: *Window = windows.wWindowCreate();
     notifications.observe(&notifications.window_appearance, window, windowframe.settingsChanged);
     window.flags.internal_window = true;
     const client = &window.client_flags;
@@ -490,25 +492,25 @@ export fn wManageInternalWindow(
     const frame = windowframe.create(window, c.WMFloatingLevel, place.rect(), c.WFF_RIGHT_BUTTON | c.WFF_BORDER | c.WFF_TITLEBAR, null);
     objects.wObjectAdd(id, &window.client_descriptor);
     _ = framewin.wFrameWindowChangeTitle(frame, title);
-    c.wWindowUpdateButtonImages(window);
+    windowframe.wWindowUpdateButtonImages(window);
     framewin.wFrameWindowHideButton(frame, c.WFF_RIGHT_BUTTON);
     windowframe.listen(window);
     frame.workspace = @truncate(screen.current_workspace);
     window.client.y +%= frame.top_width;
 
     x11_client.wClientEnterFrame(window);
-    c.wWindowConfigure(window, x, y, width, height);
+    windowplace.wWindowConfigure(window, x, y, width, height);
     windowframe.listenToCore(window);
     x11_client.wClientLower(window);
     cores.wCoreMapChildren(frame.core);
 
-    const parent: ?*const Window = if (owner != screen.root_win) c.wWindowFor(owner) else null;
+    const parent: ?*const Window = if (owner != screen.root_win) windows.wWindowFor(owner) else null;
     frame.core.*.stacking.*.child_of = if (parent) |known| known.frame.*.core else null;
     windows.addToList(screen, window);
 
     framewin.wFrameWindowChangeState(frame, c.WS_UNFOCUSED);
     focus.wSetFocusTo(screen, window);
-    c.wWindowResetMouseGrabs(window);
-    c.wWindowSetKeyGrabs(window);
+    windows.wWindowResetMouseGrabs(window);
+    windows.wWindowSetKeyGrabs(window);
     return window;
 }

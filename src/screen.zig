@@ -31,8 +31,11 @@ const selection = @import("x11/selection.zig");
 const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
 const docks = @import("dock.zig");
+const menus = @import("menu.zig");
 const pixmaps = @import("pixmap.zig");
+const savedstates = @import("savedstates.zig");
 const wdefaults = @import("wdefaults.zig");
+const workspaces = @import("workspace.zig");
 const xinerama = @import("xinerama.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
@@ -66,7 +69,7 @@ pub fn init(number: c_int) ?*c.WScreen {
     screen.dock_shadow = cores.wCoreCreateShadow(screen, c.wPreferences.icon_size);
     screen.workspace_name = present.wCreatePopup(screen, 0, screen.icon_back_texture.*.normal);
     ewmh.start(screen);
-    _ = c.wWorkspaceNew(screen);
+    _ = workspaces.wWorkspaceNew(screen);
     createPixmaps(screen);
 
     properties.wSetIconSizes(screen.root_win, 8, c.wPreferences.icon_size - 4);
@@ -289,7 +292,7 @@ fn rectOf(x: c_int, y: c_int, width: c_int, height: c_int) c.WMRect {
 /// Brings back the dock, the clip, the drawers and the workspaces.
 pub fn restoreState(screen: *c.WScreen) void {
     rootmenu.OpenRootMenu(screen, -10000, -10000, c.False);
-    c.wMenuUnmap(screen.root_menu);
+    menus.wMenuUnmap(screen.root_menu);
 
     const state = readState(screen);
     screen.session_state = plist.forC(state);
@@ -304,7 +307,7 @@ pub fn restoreState(screen: *c.WScreen) void {
         }
         dockstate.wDrawersRestoreState(screen);
     }
-    c.wWorkspaceRestoreState(screen);
+    workspaces.wWorkspaceRestoreState(screen);
     wScreenUpdateUsableArea(screen);
 }
 
@@ -335,7 +338,7 @@ pub fn wScreenSaveState(screen: *c.WScreen) void {
     const old = plist.sessionOf(screen) orelse return;
 
     var next: ?*c.WWindow = screen.focused_window;
-    while (next) |window| : (next = window.prev) c.wWindowSaveState(window);
+    while (next) |window| : (next = window.prev) savedstates.wWindowSaveState(window);
 
     const flags = &c.wPreferences.flags;
     if (flags.noupdates) return;
@@ -359,7 +362,7 @@ pub fn wScreenSaveState(screen: *c.WScreen) void {
             keep(new, old, "Workspace");
         }
     }
-    c.wMenuSaveState(screen);
+    menus.wMenuSaveState(screen);
 
     const path = statePath(screen);
     defer common.gpa.free(path);

@@ -9,9 +9,11 @@ const balloon = @import("balloon.zig");
 const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const main = @import("main.zig");
+const menus = @import("menu.zig");
 const objects = @import("x11/objects.zig");
 const stacking = @import("stacking.zig");
 const startup = @import("startup.zig");
+const windows = @import("window.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
@@ -25,7 +27,7 @@ pub fn entered(event: *c.WEvent) void {
     const object: ?*c.WObjDescriptor = objects.wObjectOf(event.window);
     if (object) |known| if (known.handle_enternotify) |handle| handle(known, event);
 
-    if (@as(?*c.WWindow, c.wWindowFor(event.window))) |window| {
+    if (@as(?*c.WWindow, windows.wWindowFor(event.window))) |window| {
         const in_frame = window.frame.*.core.*.window == event.window;
         if (c.wPreferences.focus_mode == c.WKF_SLOPPY and in_frame and !screen.flags.doing_alt_tab) follow(screen, window);
         if (c.wPreferences.colormap_mode == c.WCM_POINTER) {
@@ -56,7 +58,7 @@ fn follow(screen: *c.WScreen, window: *c.WWindow) void {
 
 fn raise(screen: *c.WScreen) void {
     screen.autoRaiseTimer = 0;
-    const window: *c.WWindow = c.wWindowFor(screen.autoRaiseWindow) orelse return;
+    const window: *c.WWindow = windows.wWindowFor(screen.autoRaiseWindow) orelse return;
     if (window.flags.destroyed or !window.flags.focused) return;
     stacking.wRaiseFrame(window.frame.*.core);
     // Another window may be under the pointer now
@@ -79,7 +81,7 @@ pub fn moved(event: *const c.WEvent) void {
         const at_edge = x <= monitor.x + 1 or x >= monitor.x + monitor.width - 2 or
             y <= monitor.y + 1 or y >= monitor.y + monitor.height - 2;
         if (!screen.flags.jump_back_pending and !at_edge) return;
-        if (@as(?*c.WMenu, c.wMenuUnderPointer(screen))) |menu| c.wMenuScroll(menu);
+        if (@as(?*c.WMenu, menus.wMenuUnderPointer(screen))) |menu| menus.wMenuScroll(menu);
     }
 }
 

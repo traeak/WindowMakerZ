@@ -10,6 +10,7 @@ const keyboard = @import("x11/keyboard.zig");
 const stacking = @import("stacking.zig");
 const startup = @import("startup.zig");
 const switchpanel = @import("switchpanel.zig");
+const windowfocus = @import("windowfocus.zig");
 const c = common.c;
 
 const Panel = switchpanel.Panel;
@@ -33,7 +34,7 @@ const Cycle = struct {
         const new = window orelse return;
         // The focused window may be above one that has the whole screen
         if (cycle.focused.flags.fullscreen) stacking.ChangeStackingLevel(cycle.focused.frame.*.core, c.WMNormalLevel);
-        c.wWindowFocus(new, cycle.focused);
+        windowfocus.wWindowFocus(new, cycle.focused);
         cycle.focused = new;
         if (c.wPreferences.circ_raise == 0) return;
         stacking.CommitStacking(cycle.screen);

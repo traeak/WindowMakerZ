@@ -19,12 +19,17 @@ const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
 const applications = @import("application.zig");
 const docklaunch = @import("docklaunch.zig");
+const manage = @import("manage.zig");
 const objects = @import("x11/objects.zig");
 const startup = @import("startup.zig");
+const unmanage = @import("unmanage.zig");
+const windowplace = @import("windowplace.zig");
+const windows = @import("window.zig");
+const workspaces = @import("workspace.zig");
 const c = common.c;
 
 fn known(window: c.Window) ?*c.WWindow {
-    return c.wWindowFor(window);
+    return windows.wWindowFor(window);
 }
 
 /// The program wants to show the window.
@@ -32,7 +37,7 @@ pub fn mapRequested(parent: c.Window, window: c.Window) void {
     if (known(window)) |managed| return showAgain(managed);
 
     const screen: *c.WScreen = startup.wScreenForRootWindow(parent).?;
-    const maybe: ?*c.WWindow = c.wManageWindow(screen, window);
+    const maybe: ?*c.WWindow = manage.wManageWindow(screen, window);
     // The dock may have started the program. That matters for programs that were docked by force
     if (screen.last_dock) |dock| {
         const leader = if (maybe) |managed| managed.main_window else c.None;
@@ -49,13 +54,13 @@ pub fn mapRequested(parent: c.Window, window: c.Window) void {
         flags.skip_next_animation = true;
         shade.wShadeWindow(managed);
         // It handles other events, and so does the next one
-        if (c.wWindowIsThere(screen, managed) == 0) return;
+        if (windows.wWindowIsThere(screen, managed) == 0) return;
     }
     if (flags.miniaturized) {
         flags.miniaturized = false;
         flags.skip_next_animation = true;
         miniaturize.wIconifyWindow(managed);
-        if (c.wWindowIsThere(screen, managed) == 0) return;
+        if (windows.wWindowIsThere(screen, managed) == 0) return;
     }
     if (flags.fullscreen) {
         flags.fullscreen = false;
@@ -76,14 +81,14 @@ fn showAgain(window: *c.WWindow) void {
 
     const leader = window.main_window;
     const application: *c.WApplication = objects.wApplicationOf(leader) orelse return hide.showWindow(window);
-    c.wWorkspaceChange(window.screen_ptr, application.last_workspace);
+    workspaces.wWorkspaceChange(window.screen_ptr, application.last_workspace);
     // It may have quit meanwhile
     hide.wUnhideApplication(objects.wApplicationOf(leader), c.False, c.False);
 }
 
 pub fn destroyed(parent: c.Window, window: c.Window) void {
     const maybe_screen: ?*c.WScreen = startup.wScreenForRootWindow(parent);
-    if (known(window)) |managed| c.wUnmanageWindow(managed, c.False, c.True);
+    if (known(window)) |managed| unmanage.wUnmanageWindow(managed, c.False, c.True);
     if (maybe_screen) |screen| forgetLeader(screen, window);
 
     const application: *c.WApplication = objects.wApplicationOf(window) orelse return;
@@ -119,7 +124,7 @@ pub fn mapped(window: c.Window) void {
     if (managed.flags.miniaturized) return miniaturize.wDeiconifyWindow(managed);
     input.wGrabServer();
     defer input.wUngrabServer();
-    c.wWindowMap(managed);
+    windowplace.wWindowMap(managed);
     client.wClientSetState(managed, c.NormalState, c.None);
 }
 
@@ -142,10 +147,10 @@ pub fn unmapped(parent: c.Window, window: c.Window, sent: bool) void {
     flags.mapped = false;
     switch (dispatch.wFateOf(managed.client_win)) {
         // It must not go back to the root window
-        .taken => c.wUnmanageWindow(managed, c.False, c.False),
+        .taken => unmanage.wUnmanageWindow(managed, c.False, c.False),
         .withdrawn => {
             client.wClientSetState(managed, c.WithdrawnState, c.None);
-            c.wUnmanageWindow(managed, c.True, c.False);
+            unmanage.wUnmanageWindow(managed, c.True, c.False);
         },
         else => {},
     }

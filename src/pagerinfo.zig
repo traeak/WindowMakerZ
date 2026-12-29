@@ -8,7 +8,9 @@ const Levels = @import("levels.zig").Levels;
 const ewmh = @import("ewmh.zig");
 const properties = @import("x11/properties.zig");
 const reserved = @import("reserved.zig");
+const window_zig = @import("window.zig");
 const windowstates = @import("windowstates.zig");
+const workspaces = @import("workspace.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -104,7 +106,7 @@ fn tellStacking(screen: *c.WScreen, leave_out: ?*const c.WWindow) void {
     defer windows.deinit(gpa);
     var cores = Levels.of(screen).fromTop();
     while (cores.next()) |core| {
-        const window: *c.WWindow = c.wWindowFor(core.window) orelse continue;
+        const window: *c.WWindow = window_zig.wWindowFor(core.window) orelse continue;
         if (window != leave_out) windows.append(gpa, window.client_win) catch common.oom();
     }
     std.mem.reverse(c.Window, windows.items);
@@ -150,7 +152,7 @@ pub fn takeNames(screen: *c.WScreen) void {
     var number: c_int = 0;
     while (number < screen.workspace_count and at < size) : (number += 1) {
         const name: [*:0]const u8 = @ptrCast(names + at);
-        if (std.mem.orderZ(u8, name, screen.workspaces[@intCast(number)].*.name) != .eq) c.wWorkspaceRename(screen, number, name);
+        if (std.mem.orderZ(u8, name, screen.workspaces[@intCast(number)].*.name) != .eq) workspaces.wWorkspaceRename(screen, number, name);
         at += std.mem.len(name) + 1;
     }
 }

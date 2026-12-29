@@ -9,6 +9,9 @@ const keyboard = @import("x11/keyboard.zig");
 const c = common.c;
 const keys = @import("keys.zig");
 const shortcuts = @import("shortcuts.zig");
+const windowplace = @import("windowplace.zig");
+const windows = @import("window.zig");
+const workspaces = @import("workspace.zig");
 
 /// The next key is for the mark.
 pub fn wait(screen: *c.WScreen, mode: u8) void {
@@ -34,7 +37,7 @@ pub fn keyPressed(screen: *c.WScreen, event: *c.WEvent, modifiers: c_uint) void 
     switch (mode) {
         c.MARK_CAPTURE_BRING => {
             if (marked.frame.*.workspace != screen.current_workspace) {
-                c.wWindowChangeWorkspace(marked, screen.current_workspace);
+                windowplace.wWindowChangeWorkspace(marked, screen.current_workspace);
             }
             _ = focus.wMakeWindowVisible(marked);
         },
@@ -62,7 +65,7 @@ fn set(screen: *c.WScreen, event: *const c.WEvent, modifiers: c_uint, label: [:0
     if (withMark(window.prev, label) != null) {
         return common.warning(@src(), "window mark: label '%s' is already used by another window, mark not assigned", .{label.ptr});
     }
-    c.wWindowSetMark(window, label.ptr);
+    windows.wWindowSetMark(window, label.ptr);
 }
 
 /// The focused window and the other one change places, sizes and workspaces.
@@ -76,16 +79,16 @@ fn swap(screen: *c.WScreen, other: *c.WWindow) void {
 
     // First the workspaces, because the size matters only for windows that are shown
     if (here.workspace != there.workspace) {
-        c.wWindowChangeWorkspace(window, there.workspace);
-        c.wWindowChangeWorkspace(other, here.workspace);
+        windowplace.wWindowChangeWorkspace(window, there.workspace);
+        windowplace.wWindowChangeWorkspace(other, here.workspace);
     }
     there.give(window);
     here.give(other);
 
     // The user stays with the window
     if (here.workspace != there.workspace) {
-        c.wWorkspaceChange(screen, there.workspace);
-        if (c.wWindowIsThere(screen, window) == 0) return;
+        workspaces.wWorkspaceChange(screen, there.workspace);
+        if (windows.wWindowIsThere(screen, window) == 0) return;
     }
     focus.wSetFocusTo(screen, window);
 }
@@ -108,6 +111,6 @@ const Place = struct {
     }
 
     fn give(place: Place, window: *c.WWindow) void {
-        c.wWindowConfigure(window, place.x, place.y, place.width, place.height);
+        windowplace.wWindowConfigure(window, place.x, place.y, place.width, place.height);
     }
 };

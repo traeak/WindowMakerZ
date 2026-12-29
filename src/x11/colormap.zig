@@ -4,6 +4,7 @@
 const common = @import("../common.zig");
 const c = common.c;
 const events = @import("events.zig");
+const windows = @import("../window.zig");
 
 /// The one of the window that has the focus now, or of the screen without one.
 pub fn wColormapInstallForWindow(screen: *c.WScreen, focused: ?*c.WWindow) void {
@@ -37,7 +38,7 @@ pub fn wColormapAllowClientInstallation(screen: *c.WScreen, starting: c.Bool) vo
 /// Takes all of these events that there are. It does not insist when somebody has
 /// installed another one, or things like screen savers would not work.
 pub fn changed(event: *c.XEvent) void {
-    var concerned: ?*c.WWindow = c.wWindowFor(event.xcolormap.window);
+    var concerned: ?*c.WWindow = windows.wWindowFor(event.xcolormap.window);
     const screen: *c.WScreen = (concerned orelse return).screen_ptr;
     var reinstall = false;
     while (true) {
@@ -52,7 +53,7 @@ pub fn changed(event: *c.XEvent) void {
             }
         }
         if (!events.take(c.ColormapNotify, c.None, event)) break;
-        concerned = c.wWindowFor(event.xcolormap.window);
+        concerned = windows.wWindowFor(event.xcolormap.window);
     }
     if (reinstall and screen.current_colormap != c.None and !screen.flags.colormap_stuff_blocked) install(screen);
 }

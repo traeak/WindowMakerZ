@@ -14,6 +14,7 @@ const framepaint = @import("framepaint.zig");
 const framewin = @import("framewin.zig");
 const input = @import("x11/input.zig");
 const keyboard_zig = @import("x11/keyboard.zig");
+const menupaint = @import("menupaint.zig");
 const notifications = @import("notifications.zig");
 const objects = @import("x11/objects.zig");
 const pixmaps = @import("pixmap.zig");
@@ -27,6 +28,7 @@ const rootmenu = @import("rootmenu.zig");
 const stacking = @import("stacking.zig");
 const switchmenu = @import("switchmenu.zig");
 const winmenu = @import("winmenu.zig");
+const workspaces = @import("workspace.zig");
 const xinerama = @import("xinerama.zig");
 const PropList = @import("base").proplist.PropList;
 
@@ -116,7 +118,7 @@ const Area = struct {
 // Creating
 
 /// Without a title there is no title bar.
-export fn wMenuCreate(screen: *c.WScreen, title: ?[*:0]const u8, main_menu: c_int) *c.WMenu {
+pub fn wMenuCreate(screen: *c.WScreen, title: ?[*:0]const u8, main_menu: c_int) *c.WMenu {
     const menu = createOne(screen, title, main_menu != 0);
     const copy = createOne(screen, title, main_menu != 0);
     observe(copy);
@@ -128,7 +130,7 @@ export fn wMenuCreate(screen: *c.WScreen, title: ?[*:0]const u8, main_menu: c_in
 }
 
 /// The root menu of a program.
-export fn wMenuCreateForApp(screen: *c.WScreen, title: ?[*:0]const u8, main_menu: c_int) *c.WMenu {
+pub fn wMenuCreateForApp(screen: *c.WScreen, title: ?[*:0]const u8, main_menu: c_int) *c.WMenu {
     const menu = wMenuCreate(screen, title, main_menu);
     menu.flags.app_menu = true;
     menu.brother.*.flags.app_menu = true;
@@ -202,7 +204,7 @@ fn stopObserving(menu: *c.WMenu) void {
 fn entriesLookDifferent(menu: *c.WMenu, changes: notifications.Appearance) void {
     if (!menu.flags.realized) return;
     if (changes.font) realizeAgain(menu);
-    if (changes.textures or changes.colors) c.wMenuPaint(menu);
+    if (changes.textures or changes.colors) menupaint.wMenuPaint(menu);
 }
 
 fn titleLooksDifferent(menu: *c.WMenu, changes: notifications.Appearance) void {
@@ -214,13 +216,13 @@ fn titleLooksDifferent(menu: *c.WMenu, changes: notifications.Appearance) void {
 
 fn realizeAgain(menu: *c.WMenu) void {
     menu.flags.realized = false;
-    c.wMenuRealize(menu);
+    menupaint.wMenuRealize(menu);
 }
 
 // Entries
 
 /// With a negative index it is the last one. The caller has to call wMenuRealize() at the end.
-export fn wMenuInsertCallback(menu: *c.WMenu, index: c_int, text: ?[*:0]const u8, callback: ?*const Callback, data: ?*anyopaque) *c.WMenuEntry {
+pub fn wMenuInsertCallback(menu: *c.WMenu, index: c_int, text: ?[*:0]const u8, callback: ?*const Callback, data: ?*anyopaque) *c.WMenuEntry {
     const copy: *c.WMenu = menu.brother;
     menu.flags.realized = false;
     copy.flags.realized = false;
@@ -253,7 +255,7 @@ export fn wMenuInsertCallback(menu: *c.WMenu, index: c_int, text: ?[*:0]const u8
 }
 
 /// Gives the entry a submenu.
-export fn wMenuEntrySetCascade(menu: *c.WMenu, entry: *c.WMenuEntry, submenu: *c.WMenu) void {
+pub fn wMenuEntrySetCascade(menu: *c.WMenu, entry: *c.WMenuEntry, submenu: *c.WMenu) void {
     const copy: *c.WMenu = menu.brother;
     if (entry.cascade >= 0) {
         menu.flags.realized = false;
@@ -275,7 +277,7 @@ export fn wMenuEntrySetCascade(menu: *c.WMenu, entry: *c.WMenuEntry, submenu: *c
         each.flags.lowered = true;
         stacking.ChangeStackingLevel(each.frame.*.core, c.WMNormalLevel);
     };
-    if (!menu.flags.realized) c.wMenuRealize(menu);
+    if (!menu.flags.realized) menupaint.wMenuRealize(menu);
 }
 
 fn growSubmenus(menu: *c.WMenu) void {
@@ -284,7 +286,7 @@ fn growSubmenus(menu: *c.WMenu) void {
 }
 
 /// Destroys the submenu of the entry, if there is one.
-export fn wMenuEntryRemoveCascade(menu: *c.WMenu, entry: *c.WMenuEntry) void {
+pub fn wMenuEntryRemoveCascade(menu: *c.WMenu, entry: *c.WMenuEntry) void {
     const submenu = submenuOf(menu, entry) orelse return;
     wMenuDestroy(submenu, c.True);
     const place: usize = @intCast(entry.cascade);
@@ -293,7 +295,7 @@ export fn wMenuEntryRemoveCascade(menu: *c.WMenu, entry: *c.WMenuEntry) void {
     entry.cascade = -1;
 }
 
-export fn wMenuRemoveItem(either: *c.WMenu, index: c_int) void {
+pub fn wMenuRemoveItem(either: *c.WMenu, index: c_int) void {
     const menu = originalOf(either);
     if (index >= menu.entry_no) return;
     const place: usize = @intCast(index);
@@ -322,12 +324,12 @@ fn freeEntry(entry: *c.WMenuEntry) void {
     gpa.destroy(entry);
 }
 
-export fn wMenuSetEnabled(menu: *c.WMenu, index: c_int, enable: c_int) void {
+pub fn wMenuSetEnabled(menu: *c.WMenu, index: c_int, enable: c_int) void {
     if (index >= menu.entry_no) return;
     entriesOf(menu)[@intCast(index)].flags.enabled = enable != 0;
     const is_selected = @intFromBool(index == menu.selected_entry);
-    c.wMenuPaintEntry(menu, index, is_selected);
-    c.wMenuPaintEntry(menu.brother, index, is_selected);
+    menupaint.wMenuPaintEntry(menu, index, is_selected);
+    menupaint.wMenuPaintEntry(menu.brother, index, is_selected);
 }
 
 // Destroying
@@ -351,7 +353,7 @@ const loops = struct {
 };
 
 /// With its copy, and if `recurse` with its submenus.
-export fn wMenuDestroy(menu: *c.WMenu, recurse: c_int) void {
+pub fn wMenuDestroy(menu: *c.WMenu, recurse: c_int) void {
     if (loops.running == 0) return free(menu, recurse != 0);
     takeAway(menu);
     loops.destroyed.append(gpa, menu) catch common.oom();
@@ -385,7 +387,7 @@ fn free(menu: *c.WMenu, recurse: bool) void {
         if (recurse) for (submenusOf(menu)) |submenu| free(originalOf(submenu orelse continue), true);
         common.free(menu.entries);
     }
-    c.wMenuReleaseSurface(menu);
+    menupaint.wMenuReleaseSurface(menu);
     common.free(menu.cascades);
     cores.wCoreDestroy(menu.menu);
     framewin.wFrameWindowDestroy(menu.frame);
@@ -397,8 +399,8 @@ fn free(menu: *c.WMenu, recurse: bool) void {
 
 /// If it is open already, this selects the first entry. With the keyboard it returns when the
 /// user is done with the menu.
-export fn wMenuMapAt(menu: *c.WMenu, x: c_int, y: c_int, keyboard: c_int) void {
-    if (!menu.flags.realized) c.wMenuRealize(menu);
+pub fn wMenuMapAt(menu: *c.WMenu, x: c_int, y: c_int, keyboard: c_int) void {
+    if (!menu.flags.realized) menupaint.wMenuRealize(menu);
     if (menu.flags.mapped) {
         select(menu, 0);
     } else {
@@ -418,8 +420,8 @@ export fn wMenuMapAt(menu: *c.WMenu, x: c_int, y: c_int, keyboard: c_int) void {
 }
 
 /// The root menu of a program has its own place.
-export fn wMenuMap(menu: *c.WMenu) void {
-    if (!menu.flags.realized) c.wMenuRealize(menu);
+pub fn wMenuMap(menu: *c.WMenu) void {
+    if (!menu.flags.realized) menupaint.wMenuRealize(menu);
     if (menu.flags.app_menu and menu.parent == null) {
         menu.frame_x = screenOf(menu).app_menu_x;
         menu.frame_y = screenOf(menu).app_menu_y;
@@ -430,19 +432,19 @@ export fn wMenuMap(menu: *c.WMenu) void {
 
 fn show(menu: *c.WMenu) void {
     menu.flags.mapped = true;
-    c.wMenuPaint(menu);
+    menupaint.wMenuPaint(menu);
     cores.wCoreMap(menu.frame.*.core);
     stacking.wRaiseFrame(menu.frame.*.core);
 }
 
 /// Closes its submenus too, but not those that were torn off.
-export fn wMenuUnmap(menu: *c.WMenu) void {
+pub fn wMenuUnmap(menu: *c.WMenu) void {
     cores.wCoreUnmap(menu.frame.*.core);
     if (menu.flags.titled and menu.flags.buttoned) framewin.wFrameWindowHideButton(menu.frame, c.WFF_RIGHT_BUTTON);
     menu.flags.buttoned = false;
     menu.flags.mapped = false;
     menu.flags.open_to_left = false;
-    c.wMenuReleaseSurface(menu);
+    menupaint.wMenuReleaseSurface(menu);
     if (menu.flags.shaded) unshade(menu);
     for (submenusOf(menu)) |maybe| {
         const submenu = maybe orelse continue;
@@ -452,7 +454,7 @@ export fn wMenuUnmap(menu: *c.WMenu) void {
 }
 
 /// If `submenus`, what is open below the menu comes with it.
-export fn wMenuMove(menu: *c.WMenu, x: c_int, y: c_int, submenus: c_int) void {
+pub fn wMenuMove(menu: *c.WMenu, x: c_int, y: c_int, submenus: c_int) void {
     menu.frame_x = x;
     menu.frame_y = y;
     cores.wCoreMove(menu.frame.*.core, x, y);
@@ -533,7 +535,7 @@ fn select(menu: *c.WMenu, index: c_int) void {
     if (old == index) return;
     menu.selected_entry = @intCast(index);
     if (old >= 0) {
-        c.wMenuPaintEntry(menu, old, c.False);
+        menupaint.wMenuPaintEntry(menu, old, c.False);
         if (submenuOf(menu, entriesOf(menu)[@intCast(old)])) |submenu| {
             if (!submenu.flags.buttoned) wMenuUnmap(submenu);
         }
@@ -541,7 +543,7 @@ fn select(menu: *c.WMenu, index: c_int) void {
     if (index < 0) return;
     const entry = entriesOf(menu)[@intCast(index)];
     if (entry.cascade >= 0 and entry.flags.enabled and !openSubmenu(menu, index)) return;
-    c.wMenuPaintEntry(menu, index, c.True);
+    menupaint.wMenuPaintEntry(menu, index, c.True);
 }
 
 /// False if it was open already.
@@ -557,7 +559,7 @@ fn openSubmenu(menu: *c.WMenu, index: c_int) bool {
     }
     const submenu = submenuOf(menu, entry) orelse return true;
     if (submenu.flags.mapped) return false;
-    if (!submenu.flags.realized) c.wMenuRealize(submenu);
+    if (!submenu.flags.realized) menupaint.wMenuRealize(submenu);
 
     var x = menu.frame_x + widthOf(menu);
     const x_on_left = menu.frame_x - widthOf(submenu);
@@ -591,7 +593,7 @@ fn blink(menu: *c.WMenu) void {
     const index = menu.selected_entry;
     for (0..c.MENU_BLINK_COUNT) |_| {
         for ([_]c_int{ c.False, c.True }) |selected| {
-            c.wMenuPaintEntry(menu, index, selected);
+            menupaint.wMenuPaintEntry(menu, index, selected);
             events.wWaitForServer();
             common.sleep(c.MENU_BLINK_DELAY);
         }
@@ -766,7 +768,7 @@ fn underPointer(screen: *c.WScreen) ?Hit {
     return .{ .menu = menu, .y = y };
 }
 
-export fn wMenuUnderPointer(screen: *c.WScreen) ?*c.WMenu {
+pub fn wMenuUnderPointer(screen: *c.WScreen) ?*c.WMenu {
     var window: c.Window = undefined;
     _ = input.wQueryPointer(screen, &window, null, null, null);
     return menuWith(window);
@@ -886,7 +888,7 @@ fn renameWorkspace(screen: *c.WScreen, number: c_int) void {
     var name: [*c]u8 = common.copyText(screen.workspaces[@intCast(number)].*.name);
     defer common.free(name);
     if (@as(?*c.WMenu, screen.root_menu)) |menu| wMenuUnmap(menu);
-    if (dialogs.wInputDialog(screen, tr("Rename Workspace"), &buffer, &name) != 0) c.wWorkspaceRename(screen, number, name);
+    if (dialogs.wInputDialog(screen, tr("Rename Workspace"), &buffer, &name) != 0) workspaces.wWorkspaceRename(screen, number, name);
 }
 
 /// The same press goes on in the menu of the window.
@@ -1087,7 +1089,7 @@ const JumpBack = struct {
 };
 
 /// The pointer is in an open menu and at an edge of the screen. Returns when that is over.
-export fn wMenuScroll(first: *c.WMenu) void {
+pub fn wMenuScroll(first: *c.WMenu) void {
     loops.enter();
     defer loops.leave();
     const all = outermost(first);
@@ -1255,7 +1257,7 @@ fn closeClicked(_: [*c]c.WCoreWindow, data: ?*anyopaque, _: [*c]c.WEvent) callco
 //
 //     "Menus": {"\\Applications\\Editors": ["100,200", "lowered"]}
 
-export fn wMenuSaveState(screen: *c.WScreen) void {
+pub fn wMenuSaveState(screen: *c.WScreen) void {
     const menus = plist.newDictionary();
     defer menus.release();
     saveIfTornOff(menus, screen.switch_menu, "SwitchMenu");
@@ -1301,7 +1303,7 @@ fn titleOf(menu: *const c.WMenu) []const u8 {
     return std.mem.span(@as([*:0]const u8, menu.frame.*.title));
 }
 
-export fn wMenuRestoreState(screen: *c.WScreen) void {
+pub fn wMenuRestoreState(screen: *c.WScreen) void {
     const menus = (plist.sessionOf(screen) orelse return).get("Menus") orelse return;
     if (menus.get("SwitchMenu")) |info| if (Place.parse(info)) |place| {
         switchmenu.OpenSwitchMenu(screen, place.x, place.y, c.False);

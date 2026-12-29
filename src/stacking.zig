@@ -10,6 +10,7 @@ const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
 const stack = @import("stack.zig");
+const window_zig = @import("window.zig");
 const x11_client = @import("x11/client.zig");
 const x11_window_zig = @import("x11/window.zig");
 const Core = c.WCoreWindow;
@@ -42,7 +43,7 @@ fn tellOrderChanged(screen: *c.WScreen) void {
 }
 
 fn tellMoved(core: *const Core) void {
-    const window: *c.WWindow = c.wWindowFor(core.window) orelse return;
+    const window: *c.WWindow = window_zig.wWindowFor(core.window) orelse return;
     notifications.changed_stacking.tell(window);
 }
 
@@ -115,7 +116,7 @@ pub fn wRaiseLowerFrame(core: *Core) void {
     while (next) |other| : (next = stack.above(other)) {
         if (other.descriptor.parent_type != c.WCLASS_WINDOW) continue;
         const other_window: *c.WWindow = @ptrCast(@alignCast(other.descriptor.parent));
-        if (c.wWindowObscuresWindow(other_window, window) != 0 and other_window.flags.mapped) return wRaiseFrame(core);
+        if (window_zig.wWindowObscuresWindow(other_window, window) != 0 and other_window.flags.mapped) return wRaiseFrame(core);
     }
     wLowerFrame(core);
 }

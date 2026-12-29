@@ -14,6 +14,8 @@ const cast = common.cast;
 const gpa = common.gpa;
 const plist = @import("plist.zig");
 const properties = @import("x11/properties.zig");
+const savedstates = @import("savedstates.zig");
+const workspace_zig = @import("workspace.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
 const getText = plist.getText;
@@ -106,7 +108,7 @@ fn workspaceWithName(screen: *c.WScreen, name: [*:0]const u8) c_int {
     for (workspaces(screen), 0..) |workspace, i| {
         if (same(workspace.*.name, name)) return @intCast(i);
     }
-    return c.wGetWorkspaceNumber(screen, name);
+    return workspace_zig.wGetWorkspaceNumber(screen, name);
 }
 
 /// The clip of a workspace has the name of the workspace, a drawer that of its icon.
@@ -251,7 +253,7 @@ fn restore(screen: *c.WScreen, saved: *const PropList) void {
 
     const pid = start(screen, command);
     if (pid > 0) {
-        c.wWindowAddSavedState(name.instance, name.class, command, pid, state);
+        savedstates.wWindowAddSavedState(name.instance, name.class, command, pid, state);
     } else {
         common.free(state.mark_key);
         gpa.destroy(state);
@@ -264,5 +266,5 @@ pub fn wSessionRestoreLastWorkspace(screen: *c.WScreen) void {
     const name = getText(session, workspace_key);
     proplist.case_sensitive = false;
     const workspace = workspaceWithName(screen, name orelse return);
-    if (workspace >= 0 and workspace != screen.current_workspace and workspace < screen.workspace_count) c.wWorkspaceChange(screen, workspace);
+    if (workspace >= 0 and workspace != screen.current_workspace and workspace < screen.workspace_count) workspace_zig.wWorkspaceChange(screen, workspace);
 }

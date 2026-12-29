@@ -14,6 +14,7 @@ const loop = @import("loop.zig");
 const main = @import("main.zig");
 const properties = @import("x11/properties.zig");
 const startup = @import("startup.zig");
+const unmanage = @import("unmanage.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -73,7 +74,7 @@ fn releaseWindows(screen: *c.WScreen) void {
             if (current.descriptor.parent_type != c.WCLASS_WINDOW) continue;
             const window: *c.WWindow = @ptrCast(@alignCast(current.descriptor.parent));
             const client = window.client_win;
-            c.wUnmanageWindow(window, @intFromBool(!window.flags.internal_window), c.False);
+            unmanage.wUnmanageWindow(window, @intFromBool(!window.flags.internal_window), c.False);
             x11_client.wMapWindowAgain(client);
         }
     }

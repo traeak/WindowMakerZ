@@ -15,6 +15,7 @@ const keycommands = @import("keycommands.zig");
 const keytree = @import("keytree.zig");
 const marks = @import("marks.zig");
 const startup = @import("startup.zig");
+const windows = @import("window.zig");
 
 const shortcut = &c.w_global.shortcut;
 
@@ -69,7 +70,7 @@ fn run(key: *const c.WKeyNode, screen: *c.WScreen, event: *c.WEvent, position: ?
         // The menu was read again, and the actions and the position are gone
         if (version != shortcut.tree_version) return;
         // The window may be gone too
-        if (window) |focused| if (c.wWindowIsThere(screen, focused) == 0) {
+        if (window) |focused| if (windows.wWindowIsThere(screen, focused) == 0) {
             window = null;
         };
     }

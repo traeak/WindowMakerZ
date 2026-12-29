@@ -17,6 +17,9 @@ const x11_client = @import("x11/client.zig");
 const applications = @import("application.zig");
 const framewin = @import("framewin.zig");
 const objects = @import("x11/objects.zig");
+const windowfocus = @import("windowfocus.zig");
+const windows = @import("window.zig");
+const workspaces = @import("workspace.zig");
 const c = common.c;
 const cast = common.cast;
 const hasAttribute = common.hasAttribute;
@@ -48,12 +51,12 @@ pub fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
 
     const window = wanted orelse {
         input.wFocusNothing(screen);
-        if (before) |old| c.wWindowUnfocus(old);
+        if (before) |old| windowfocus.wWindowUnfocus(old);
         if (old_application) |old| deactivate(old);
         return;
     };
 
-    if (old_screen != screen) if (before) |old| c.wWindowUnfocus(old);
+    if (old_screen != screen) if (before) |old| windowfocus.wWindowUnfocus(old);
 
     const had_focus = window.flags.focused;
     const application: ?*c.WApplication = objects.wApplicationOf(window.main_window);
@@ -69,7 +72,7 @@ pub fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
         // It may have been lowered when it lost the focus
         if (window.flags.fullscreen) stacking.ChangeStackingLevel(window.frame.*.core, c.WMFullscreenLevel);
     }
-    c.wWindowFocus(window, head);
+    windowfocus.wWindowFocus(window, head);
 
     if (application) |known| {
         if (!had_focus) {
@@ -129,7 +132,7 @@ pub fn toDirection(screen: *c.WScreen, direction: heads.Direction) void {
         if (!window.flags.mapped or hasAttribute(window, "no_focusable")) continue;
         if (window.frame == null or window.frame.*.workspace != screen.current_workspace) continue;
         // One cannot see it, and it will not be raised
-        if (c.wPreferences.circ_raise == 0 and c.wWindowIsFullyCovered(window) != 0) continue;
+        if (c.wPreferences.circ_raise == 0 and windows.wWindowIsFullyCovered(window) != 0) continue;
 
         const middle = middleOf(window);
         const x = middle.x - start.x;
@@ -159,8 +162,8 @@ pub fn toDirection(screen: *c.WScreen, direction: heads.Direction) void {
 pub fn wMakeWindowVisible(window: *c.WWindow) c.Bool {
     const screen: *c.WScreen = window.screen_ptr;
     if (window.frame.*.workspace != screen.current_workspace) {
-        c.wWorkspaceChange(screen, window.frame.*.workspace);
-        if (c.wWindowIsThere(screen, window) == 0) return c.False;
+        workspaces.wWorkspaceChange(screen, window.frame.*.workspace);
+        if (windows.wWindowIsThere(screen, window) == 0) return c.False;
     }
     if (window.flags.shaded) shade.wUnshadeWindow(window);
 
@@ -175,7 +178,7 @@ pub fn wMakeWindowVisible(window: *c.WWindow) c.Bool {
     }
     if (window.flags.miniaturized) {
         miniaturize.wDeiconifyWindow(window);
-        return c.wWindowIsThere(screen, window);
+        return windows.wWindowIsThere(screen, window);
     }
     if (!hasAttribute(window, "no_focusable")) wSetFocusTo(screen, window);
     stacking.wRaiseFrame(window.frame.*.core);

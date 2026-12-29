@@ -36,13 +36,11 @@
 #define UrgencyHint (1L << 8)
 #endif
 
-
 #define BORDER_TOP	1
 #define BORDER_BOTTOM	2
 #define BORDER_LEFT	4
 #define BORDER_RIGHT	8
 #define BORDER_ALL	(1|2|4|8)
-
 
 #define CLIENT_EVENTS (StructureNotifyMask | PropertyChangeMask\
     | EnterWindowMask | LeaveWindowMask | ColormapChangeMask \
@@ -51,7 +49,6 @@
 typedef enum {
     WFM_PASSIVE, WFM_NO_INPUT, WFM_LOCALLY_ACTIVE, WFM_GLOBALLY_ACTIVE
 } FocusMode;
-
 
 /*
  * window attribute flags.
@@ -78,13 +75,6 @@ typedef enum {
  * if defined window_flag then window_flag else client_flag
  *
  */
-
-#define WFLAGP(wwin, FLAG)	((wwin)->defined_user_flags.FLAG \
-    ? (wwin)->user_flags.FLAG \
-    : (wwin)->client_flags.FLAG)
-
-#define WSETUFLAG(wwin, FLAG, VAL)	(wwin)->user_flags.FLAG = (VAL),\
-    (wwin)->defined_user_flags.FLAG = 1
 
 typedef struct {
     /* OpenStep */
@@ -149,8 +139,6 @@ typedef struct {
 
 } WWindowAttributes;
 
-
-
 /*
  * Window manager protocols that both the client as we understand.
  */
@@ -162,7 +150,6 @@ typedef struct {
     bool MINIATURIZE_WINDOW;
 } WProtocols;
 
-
 /*
  * Structure used for storing fake window group information
  */
@@ -172,7 +159,6 @@ typedef struct WFakeGroupLeader {
     Window origLeader;
     int retainCount;
 } WFakeGroupLeader;
-
 
 /*
  * Stores client window information. Each client window has its
@@ -305,14 +291,6 @@ typedef struct WWindow {
 	char *mark_key_label;		/* Vim-like Window Marking */
 } WWindow;
 
-#define HAS_TITLEBAR(w)		(!(WFLAGP((w), no_titlebar) || (w)->flags.fullscreen))
-#define HAS_RESIZEBAR(w)	(!(WFLAGP((w), no_resizebar) || (w)->flags.fullscreen))
-#define HAS_BORDER(w)		(!(WFLAGP((w), no_border) || (w)->flags.fullscreen))
-#define IS_MOVABLE(w)		(!(WFLAGP((w), no_movable) || (w)->flags.fullscreen))
-#define IS_RESIZABLE(w)		(!(WFLAGP((w), no_resizable) || (w)->flags.fullscreen))
-#define IS_OMNIPRESENT(w)	((w)->flags.omnipresent | WFLAGP(w, omnipresent))
-#define WINDOW_LEVEL(w)		((w)->frame->core->stacking->window_level)
-
 /*
  * Changes to this must update savedstates.zig
  */
@@ -329,79 +307,5 @@ typedef struct WSavedState {
     unsigned window_shortcuts; /* mask like 1<<shortcut_number */
 	char *mark_key;	/* serialised mark key label */
 } WSavedState;
-
-void wWindowDestroy(WWindow *wwin);
-WWindow *wWindowCreate(void);
-
-#ifdef USE_XSHAPE
-void wWindowSetShape(WWindow *wwin);
-void wWindowClearShape(WWindow *wwin);
-#endif
-
-WWindow *wManageWindow(WScreen *scr, Window window);
-
-void wUnmanageWindow(WWindow *wwin, Bool restore, Bool destroyed);
-
-void wWindowSingleFocus(WWindow *wwin);
-/* Whether it is still among the windows of the screen. What handles other events may lose it */
-Bool wWindowIsThere(const WScreen *scr, const WWindow *wwin);
-
-void wWindowFocusPrev(WWindow *wwin, Bool inSameWorkspace);
-void wWindowFocusNext(WWindow *wwin, Bool inSameWorkspace);
-void wWindowFocus(WWindow *wwin, WWindow *owin);
-void wWindowUnfocus(WWindow *wwin);
-
-void wWindowUpdateName(WWindow *wwin, const char *newTitle);
-void wWindowConstrainSize(WWindow *wwin, unsigned int *nwidth, unsigned int *nheight);
-void wWindowCropSize(WWindow *wwin, unsigned int maxw, unsigned int maxh,
-                     unsigned int *nwidth, unsigned int *nheight);
-void wWindowConfigure(WWindow *wwin, int req_x, int req_y,
-                      int req_width, int req_height);
-
-void wWindowMove(WWindow *wwin, int req_x, int req_y);
-void wWindowSnapToHead(WWindow *wwin);
-
-void wWindowSynthConfigureNotify(WWindow *wwin);
-
-WWindow *wWindowFor(Window window);
-
-
-void wWindowConfigureBorders(WWindow *wwin);
-
-void wWindowUpdateButtonImages(WWindow *wwin);
-
-void wWindowSaveState(WWindow *wwin);
-
-void wWindowChangeWorkspace(WWindow *wwin, int workspace);
-void wWindowChangeWorkspaceRelative(WWindow *wwin, int amount);
-
-void wWindowSetKeyGrabs(WWindow *wwin);
-
-void wWindowResetMouseGrabs(WWindow *wwin);
-
-WWindow *wManageInternalWindow(WScreen *scr, Window window, Window owner,
-                               const char *title, int x, int y,
-                               int width, int height);
-
-void wWindowSetupInitialAttributes(WWindow *wwin, int *level, int *workspace);
-
-void wWindowUpdateGNUstepAttr(WWindow *wwin, GNUstepWMAttributes *attr);
-
-void wWindowMap(WWindow *wwin);
-
-void wWindowUnmap(WWindow *wwin);
-
-/* Takes the state, see savedstates.zig */
-void wWindowAddSavedState(const char *instance, const char *class, const char *command,
-                          pid_t pid, WSavedState *state);
-
-Bool wWindowIsFullyCovered(WWindow *wwin);
-Bool wWindowObscuresWindow(WWindow *wwin, WWindow *obscured);
-
-void wWindowSetOmnipresent(WWindow *wwin, Bool flag);
-
-/* Vim-like window marking management */
-void wWindowSetMark(WWindow *wwin, const char *label);
-void wWindowUnsetMark(WWindow *wwin);
 
 #endif

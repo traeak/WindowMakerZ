@@ -7,6 +7,7 @@ const icons = @import("icon.zig");
 const properties = @import("x11/properties.zig");
 const reserved = @import("reserved.zig");
 const showdesktop = @import("showdesktop.zig");
+const windowframe = @import("windowframe.zig");
 const windowicon = @import("windowicon.zig");
 const windowstates = @import("windowstates.zig");
 const windowtypes = @import("windowtypes.zig");
@@ -80,7 +81,7 @@ fn updateName(window: *c.WWindow) void {
     window.flags.net_has_title = good != null;
     // Without it the old property counts
     const name = good orelse properties.wGetName(window.client_win);
-    c.wWindowUpdateName(window, name);
+    windowframe.wWindowUpdateName(window, name);
     if (name) |known| common.free(known);
 }
 

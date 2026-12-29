@@ -16,6 +16,8 @@ const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
 const events = @import("x11/events.zig");
 const icons = @import("icon.zig");
+const windowplace = @import("windowplace.zig");
+const windows = @import("window.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
@@ -80,7 +82,7 @@ fn hideDialogsOf(owner: *Window, first: *const Window) void {
         if (!window.flags.mapped and !screen.flags.startup and !window.flags.shaded) continue;
         hideDialogsOf(window, first);
         window.flags.miniaturized = true;
-        if (window.flags.shaded) cores.wCoreUnmap(window.frame.*.core) else c.wWindowUnmap(window);
+        if (window.flags.shaded) cores.wCoreUnmap(window.frame.*.core) else windowplace.wWindowUnmap(window);
         client.wClientSetState(window, c.IconicState, c.None);
         changed(window);
     }
@@ -93,7 +95,7 @@ fn showDialogsOf(owner: *Window) void {
         if (!window.flags.miniaturized or window.icon != null) continue;
         showDialogsOf(window);
         window.flags.miniaturized = false;
-        if (window.flags.shaded) cores.wCoreMap(window.frame.*.core) else c.wWindowMap(window);
+        if (window.flags.shaded) cores.wCoreMap(window.frame.*.core) else windowplace.wWindowMap(window);
         window.flags.semi_focused = false;
         client.wClientSetState(window, c.NormalState, c.None);
         changed(window);
@@ -110,7 +112,7 @@ fn ownerOf(first: ?*Window) ?*Window {
     // Programs can make circles of them
     var left = next.screen_ptr.*.window_count + 1;
     while (next.transient_for != c.None and left > 0) : (left -= 1) {
-        next = c.wWindowFor(next.transient_for) orelse return null;
+        next = windows.wWindowFor(next.transient_for) orelse return null;
     }
     if (left != 0) return next;
     common.warning(@src(), tr("window \"%s\" has a severely broken WM_TRANSIENT_FOR hint"), .{next.frame.*.title});
@@ -124,7 +126,7 @@ pub fn wIconifyWindow(window: *Window) void {
     // The program may have closed it already
     if (x11_client.wGetPlace(window.client_win, &place.x, &place.y, &place.width, &place.height) == 0) return;
     if (window.flags.miniaturized) return;
-    if (isDialog(window)) if (@as(?*Window, c.wWindowFor(window.transient_for))) |owner| if (owner.flags.miniaturized) return;
+    if (isDialog(window)) if (@as(?*Window, windows.wWindowFor(window.transient_for))) |owner| if (owner.flags.miniaturized) return;
 
     const is_here = window.frame.*.workspace == screen.current_workspace;
     // Creating the icon may take a while
@@ -138,7 +140,7 @@ pub fn wIconifyWindow(window: *Window) void {
 
     if (is_here) {
         input.wUngrabPointer();
-        c.wWindowUnmap(window);
+        windowplace.wWindowUnmap(window);
         // So that the server knows what has to be painted before the animation
         events.wWaitForServer();
         client.wClientSetState(window, c.IconicState, if (hasMiniwindow(window)) window.icon.*.icon_win else c.None);
@@ -159,7 +161,7 @@ pub fn wIconifyWindow(window: *Window) void {
         // Those that came during the animation
         if (@hasDecl(c, "USE_ANIMATIONS") and !screen.flags.startup) {
             events.wHandlePendingEvents();
-            if (c.wWindowIsThere(screen, window) == 0) return;
+            if (windows.wWindowIsThere(screen, window) == 0) return;
         }
     }
 
@@ -228,12 +230,12 @@ pub fn wDeiconifyWindow(window: *Window) void {
 
     // It was hidden to show the desktop of another workspace
     const stays_there = window.flags.net_show_desktop and window.frame.*.workspace != screen.current_workspace;
-    if (!stays_there) c.wWindowChangeWorkspace(window, screen.current_workspace);
+    if (!stays_there) windowplace.wWindowChangeWorkspace(window, screen.current_workspace);
     if (!window.flags.miniaturized) return;
 
     if (isDialog(window)) if (ownerOf(window)) |owner| if (owner.flags.miniaturized) {
         wDeiconifyWindow(owner);
-        if (c.wWindowIsThere(screen, window) == 0) return;
+        if (windows.wWindowIsThere(screen, window) == 0) return;
         focus.wSetFocusTo(screen, window);
         stacking.wRaiseFrame(window.frame.*.core);
         return;
@@ -246,7 +248,7 @@ pub fn wDeiconifyWindow(window: *Window) void {
         cores.wCoreUnmap(window.icon.*.core);
     }
     // Its monitor may be gone
-    c.wWindowSnapToHead(window);
+    windowplace.wWindowSnapToHead(window);
 
     if (!stays_there) {
         if (target(window)) |from| zoom.animate(screen, from, rectOf(window));
@@ -271,7 +273,7 @@ pub fn wDeiconifyWindow(window: *Window) void {
         // Those that came during the animation
         if (@hasDecl(c, "USE_ANIMATIONS") and !screen.flags.startup) {
             events.wHandlePendingEvents();
-            if (c.wWindowIsThere(screen, window) == 0) return;
+            if (windows.wWindowIsThere(screen, window) == 0) return;
         }
     }
 

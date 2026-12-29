@@ -5,11 +5,14 @@ const std = @import("std");
 const common = @import("common.zig");
 const fonts = @import("fonts.zig");
 const icons = @import("icon.zig");
+const menupaint = @import("menupaint.zig");
+const menus = @import("menu.zig");
 const notifications = @import("notifications.zig");
 const objects = @import("x11/objects.zig");
 const shortcuts = @import("shortcuts.zig");
 const stacking = @import("stacking.zig");
 const wdefaults = @import("wdefaults.zig");
+const windowfocus = @import("windowfocus.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -101,12 +104,12 @@ fn setIndicator(entry: *c.WMenuEntry, kind: u8) void {
 }
 
 fn windowChosen(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
-    c.wWindowSingleFocus(windowOf(entry));
+    windowfocus.wWindowSingleFocus(windowOf(entry));
 }
 
 fn add(menu: *c.WMenu, screen: *c.WScreen, window: *c.WWindow) void {
     const title = titleOf(screen, window, c.MAX_MENU_TEXT_LENGTH + 6);
-    const entry: *c.WMenuEntry = c.wMenuInsertCallback(menu, placeFor(menu, window), title, windowChosen, window);
+    const entry: *c.WMenuEntry = menus.wMenuInsertCallback(menu, placeFor(menu, window), title, windowChosen, window);
     common.free(title);
     entry.icon = iconFor(screen, window);
     entry.rtext = common.allocate(u8, longest_right_text).ptr;
@@ -133,9 +136,9 @@ fn move(menu: *c.WMenu, index: usize, screen: *c.WScreen, window: *c.WWindow) vo
     entry.rtext = null;
     entry.icon = null;
     const place = placeFor(menu, window);
-    c.wMenuRemoveItem(menu, @intCast(index));
+    menus.wMenuRemoveItem(menu, @intCast(index));
 
-    const new: *c.WMenuEntry = c.wMenuInsertCallback(menu, place, old.text, windowChosen, window);
+    const new: *c.WMenuEntry = menus.wMenuInsertCallback(menu, place, old.text, windowChosen, window);
     common.free(old.text);
     new.rtext = old.rtext;
     new.icon = old.icon;
@@ -166,7 +169,7 @@ pub fn UpdateSwitchMenu(screen: *c.WScreen, window: *c.WWindow, action: c_int) v
         sizeChanged(menu);
     } else if (indexOf(menu, window)) |index| switch (action) {
         c.ACTION_REMOVE => {
-            c.wMenuRemoveItem(menu, @intCast(index));
+            menus.wMenuRemoveItem(menu, @intCast(index));
             sizeChanged(menu);
         },
         c.ACTION_CHANGE => {
@@ -183,11 +186,11 @@ pub fn UpdateSwitchMenu(screen: *c.WScreen, window: *c.WWindow, action: c_int) v
         c.ACTION_CHANGE_STATE => showState(menu.entries[index], window),
         else => {},
     };
-    c.wMenuPaint(menu);
+    menupaint.wMenuPaint(menu);
 }
 
 fn sizeChanged(menu: *c.WMenu) void {
-    c.wMenuRealize(menu);
+    menupaint.wMenuRealize(menu);
     common.keepMenuReachable(menu);
 }
 
@@ -200,25 +203,25 @@ pub fn OpenSwitchMenu(screen: *c.WScreen, x: c_int, y: c_int, keyboard: c_int) v
         const core = menu.frame.*.core;
         const left = x - @divTrunc(cast(c_int, core.*.width), 2);
         if (!menu.flags.mapped) {
-            c.wMenuMapAt(menu, left, if (at_center) y - @divTrunc(cast(c_int, core.*.height), 2) else y, keyboard);
+            menus.wMenuMapAt(menu, left, if (at_center) y - @divTrunc(cast(c_int, core.*.height), 2) else y, keyboard);
         } else if (!menu.flags.buttoned) {
-            c.wMenuUnmap(menu);
+            menus.wMenuUnmap(menu);
         } else {
             stacking.wRaiseFrame(core);
-            if (keyboard != 0) c.wMenuMapAt(menu, 0, 0, c.True) else c.wMenuMapAt(menu.brother, left, y, c.False);
+            if (keyboard != 0) menus.wMenuMapAt(menu, 0, 0, c.True) else menus.wMenuMapAt(menu.brother, left, y, c.False);
         }
         return;
     }
 
-    const menu: *c.WMenu = c.wMenuCreate(screen, common.tr("Windows"), c.True);
+    const menu: *c.WMenu = menus.wMenuCreate(screen, common.tr("Windows"), c.True);
     screen.switch_menu = menu;
     var next: ?*c.WWindow = screen.focused_window;
     while (next) |window| : (next = window.prev) UpdateSwitchMenu(screen, window, c.ACTION_ADD);
-    if (!menu.flags.realized) c.wMenuRealize(menu);
+    if (!menu.flags.realized) menupaint.wMenuRealize(menu);
 
-    if (keyboard != 0 and x == 0 and y == 0) return c.wMenuMapAt(menu, 0, 0, keyboard);
+    if (keyboard != 0 and x == 0 and y == 0) return menus.wMenuMapAt(menu, 0, 0, keyboard);
     const core = menu.frame.*.core;
-    c.wMenuMapAt(menu, x - @divTrunc(cast(c_int, core.*.width), 2), if (at_center) y - @divTrunc(cast(c_int, core.*.height), 2) else y, keyboard);
+    menus.wMenuMapAt(menu, x - @divTrunc(cast(c_int, core.*.width), 2), if (at_center) y - @divTrunc(cast(c_int, core.*.height), 2) else y, keyboard);
 }
 
 /// Something that happens to windows.
@@ -244,7 +247,7 @@ fn workspaceRenamed(name: notifications.WorkspaceName) void {
         writeRightText(menu.entries[i], screen, window);
         menu.flags.realized = false;
     }
-    if (!menu.flags.realized) c.wMenuRealize(menu);
+    if (!menu.flags.realized) menupaint.wMenuRealize(menu);
 }
 
 pub fn InitializeSwitchMenu() void {

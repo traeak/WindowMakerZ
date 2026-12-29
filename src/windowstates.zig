@@ -11,6 +11,7 @@ const properties = @import("x11/properties.zig");
 const shade = @import("shade.zig");
 const stacking = @import("stacking.zig");
 const switchmenu = @import("switchmenu.zig");
+const windows = @import("window.zig");
 const windowtypes = @import("windowtypes.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
@@ -89,7 +90,7 @@ pub fn tellActions(window: *c.WWindow) void {
 pub fn startWith(window: *c.WWindow, state: c.Atom) void {
     const flags = &window.flags;
     if (state == atom(.wm_state_sticky)) {
-        if (!flags.omnipresent) c.wWindowSetOmnipresent(window, c.True);
+        if (!flags.omnipresent) windows.wWindowSetOmnipresent(window, c.True);
     } else if (state == atom(.wm_state_shaded)) {
         flags.shaded = true;
     } else if (state == atom(.wm_state_skip_taskbar)) {
@@ -120,7 +121,7 @@ pub fn request(window: *c.WWindow, action: c_int, first: c.Atom, second: c.Atom)
     for ([_]c.Atom{ first, second }, 0..) |state, i| {
         if (i > 0 and state == c.None) break;
         change(window, state, action);
-        if (c.wWindowIsThere(screen, window) == 0) return;
+        if (windows.wWindowIsThere(screen, window) == 0) return;
     }
 
     const now = window.flags.maximized;
@@ -140,7 +141,7 @@ fn change(window: *c.WWindow, state: c.Atom, action: c_int) void {
     const flags = &window.flags;
     if (state == atom(.wm_state_sticky)) {
         const wanted = if (action == toggle) @intFromBool(!isOmnipresent(window)) else action;
-        if (wanted != @intFromBool(flags.omnipresent)) c.wWindowSetOmnipresent(window, wanted);
+        if (wanted != @intFromBool(flags.omnipresent)) windows.wWindowSetOmnipresent(window, wanted);
     } else if (state == atom(.wm_state_shaded)) {
         if (wants(action, flags.shaded)) shade.wShadeWindow(window) else shade.wUnshadeWindow(window);
     } else if (state == atom(.wm_state_skip_taskbar)) {

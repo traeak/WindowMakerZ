@@ -41,7 +41,7 @@ const Fading = struct {
     }
 };
 
-export fn wWorkspaceNameShow(screen: *c.WScreen, workspace: c_int) void {
+pub fn wWorkspaceNameShow(screen: *c.WScreen, workspace: c_int) void {
     if (c.wPreferences.workspace_name_display_position == c.WD_NONE or screen.workspace_count < 2) return;
     const window = screen.workspace_name;
     if (screen.workspace_name_timer != 0) {

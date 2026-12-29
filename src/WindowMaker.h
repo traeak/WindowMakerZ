@@ -32,7 +32,6 @@
 #include "keytree.h"
 #include "eventqueue.h"
 
-
 typedef unsigned long WMPixel;
 
 /* See plist.zig */
@@ -69,7 +68,6 @@ typedef enum {
 	WCLASS_TEXT_INPUT = 8,
 	WCLASS_FRAME = 9
 } WClassType;
-
 
 /*
  * generic window levels (a superset of the N*XTSTEP ones)
@@ -189,14 +187,12 @@ typedef enum {
 #define ACTION_CHANGE_WORKSPACE	3
 #define ACTION_CHANGE_STATE	4
 
-
 /* speeds */
 #define SPEED_ULTRAFAST 0
 #define SPEED_FAST	1
 #define SPEED_MEDIUM	2
 #define SPEED_SLOW	3
 #define SPEED_ULTRASLOW 4
-
 
 /* window states */
 #define WS_FOCUSED	0
@@ -207,7 +203,6 @@ typedef enum {
 #define CLIP_NORMAL	0
 #define CLIP_COLLAPSED	1
 
-
 /* icon yard position */
 #define	IY_VERT		1
 #define	IY_HORIZ	0
@@ -215,7 +210,6 @@ typedef enum {
 #define	IY_BOTTOM	0
 #define	IY_RIGHT	4
 #define	IY_LEFT		0
-
 
 /* menu styles */
 #define MS_NORMAL		0
@@ -271,21 +265,9 @@ typedef enum {
 	WSTATE_MODAL		= 5
 } wprog_state;
 
-
-#define WCHECK_STATE(chk_state)	(w_global.program.state == (chk_state))
-
-
-#define WCHANGE_STATE(nstate) {\
-		if (w_global.program.state == WSTATE_NORMAL		\
-		    || (nstate) != WSTATE_MODAL)			\
-			w_global.program.state = (nstate);		\
-}
-
-
 /* Flags for the Window Maker state when restarting/crash situations */
 #define WFLAGS_NONE       (0)
 #define WFLAGS_CRASHED    (1<<0)
-
 
 typedef struct {
 	int x1, y1;

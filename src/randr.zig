@@ -9,6 +9,7 @@ const reserved = @import("reserved.zig");
 const arrange = @import("arrange.zig");
 const docks = @import("dock.zig");
 const screens = @import("screen.zig");
+const windowplace = @import("windowplace.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -106,7 +107,7 @@ fn bringWindowsInside(screen: *c.WScreen) void {
         const inside = for (heads) |head| {
             if (contains(rectOf(head), rect)) break true;
         } else false;
-        if (!inside) c.wWindowSnapToHead(window);
+        if (!inside) windowplace.wWindowSnapToHead(window);
     }
 }
 

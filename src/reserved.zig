@@ -5,6 +5,7 @@ const common = @import("common.zig");
 const ewmh = @import("ewmh.zig");
 const properties = @import("x11/properties.zig");
 const screens = @import("screen.zig");
+const windows = @import("window.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
@@ -57,7 +58,7 @@ pub fn freeArea(screen: *c.WScreen, head: c_int) ?c.WArea {
     var top: c_int = 0;
     var bottom: c_int = 0;
     for (data.areas.items) |area| {
-        if (xinerama.wWindowTouchesHead(c.wWindowFor(area.window), head) == 0) continue;
+        if (xinerama.wWindowTouchesHead(windows.wWindowFor(area.window), head) == 0) continue;
         left = @max(left, area.left);
         right = @max(right, area.right);
         top = @max(top, area.top);

@@ -37,7 +37,7 @@ fn entriesOf(menu: *const c.WMenu) []const *c.WMenuEntry {
 }
 
 /// Finds out how large the menu has to be.
-export fn wMenuRealize(menu: *c.WMenu) void {
+pub fn wMenuRealize(menu: *c.WMenu) void {
     realize(menu.brother);
     realize(menu);
 }
@@ -83,7 +83,7 @@ fn realize(menu: *c.WMenu) void {
 }
 
 /// Paints all of the menu, if it is on the screen.
-export fn wMenuPaint(menu: *c.WMenu) void {
+pub fn wMenuPaint(menu: *c.WMenu) void {
     if (!menu.flags.mapped or !menu.flags.realized) return;
     const width = menu.menu.*.width;
     const height = menu.menu.*.height;
@@ -104,7 +104,7 @@ export fn wMenuPaint(menu: *c.WMenu) void {
 }
 
 /// For a menu that leaves the screen.
-export fn wMenuReleaseSurface(menu: *c.WMenu) void {
+pub fn wMenuReleaseSurface(menu: *c.WMenu) void {
     const surface = Surface.of(menu) orelse return;
     surface.picture.release();
     surface.background.release();
@@ -114,7 +114,7 @@ export fn wMenuReleaseSurface(menu: *c.WMenu) void {
 }
 
 /// Paints one entry again. Does nothing if the menu is not on the screen.
-export fn wMenuPaintEntry(menu: *c.WMenu, index: c_int, selected: c_int) void {
+pub fn wMenuPaintEntry(menu: *c.WMenu, index: c_int, selected: c_int) void {
     const surface = Surface.of(menu) orelse return;
     if (!menu.flags.realized or index < 0 or index >= menu.entry_no) return;
     const area = entryArea(menu, cast(usize, index));

@@ -7,6 +7,8 @@ const heads = @import("heads.zig");
 const notifications = @import("notifications.zig");
 const placement = @import("placement.zig");
 const shade = @import("shade.zig");
+const windowplace = @import("windowplace.zig");
+const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
@@ -125,10 +127,10 @@ pub fn wMaximizeWindow(window: *Window, requested: c_int, wanted_head: c_int) vo
     else
         cast(u16, wanted);
 
-    c.wWindowConstrainSize(window, &place.width, &place.height);
-    c.wWindowCropSize(window, unsigned(area.x2 - area.x1), unsigned(area.y2 - area.y1), &place.width, &place.height);
-    c.wWindowConfigure(window, place.x, place.y, @bitCast(place.width), @bitCast(place.height));
-    c.wWindowSynthConfigureNotify(window);
+    windowplace.wWindowConstrainSize(window, &place.width, &place.height);
+    windowplace.wWindowCropSize(window, unsigned(area.x2 - area.x1), unsigned(area.y2 - area.y1), &place.width, &place.height);
+    windowplace.wWindowConfigure(window, place.x, place.y, @bitCast(place.width), @bitCast(place.height));
+    x11_client.wWindowSynthConfigureNotify(window);
     changed(window);
 }
 
@@ -313,8 +315,8 @@ pub fn wUnmaximizeWindow(window: *Window) void {
     }
     window.flags.maximized = 0;
     window.flags.old_maximized = 0;
-    c.wWindowConfigure(window, place.x, place.y, @bitCast(place.width), @bitCast(place.height));
-    c.wWindowSynthConfigureNotify(window);
+    windowplace.wWindowConfigure(window, place.x, place.y, @bitCast(place.width), @bitCast(place.height));
+    x11_client.wWindowSynthConfigureNotify(window);
     changed(window);
 }
 
@@ -343,7 +345,7 @@ pub fn moveToNextMonitor(window: *Window, order: Order) void {
     const y = inside(to.y1 +% (window.frame_y -% from.y1), to.y1, to.y2, height);
 
     window.flags.maximized = 0;
-    c.wWindowConfigure(window, x, y, width, height);
+    windowplace.wWindowConfigure(window, x, y, width, height);
 }
 
 /// At least where it begins.

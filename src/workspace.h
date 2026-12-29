@@ -21,27 +21,10 @@
 #ifndef WMWORKSPACE_H_
 #define WMWORKSPACE_H_
 
-
-
 typedef struct WWorkspace {
     char *name;
     struct WDock *clip;
     RImage *map;
 } WWorkspace;
-
-void wWorkspaceMake(WScreen *scr, int count);
-int wWorkspaceNew(WScreen *scr);
-int wGetWorkspaceNumber(WScreen *scr, const char *value);
-Bool wWorkspaceDelete(WScreen *scr, int workspace);
-void wWorkspaceChange(WScreen *scr, int workspace);
-void wWorkspaceForceChange(WScreen *scr, int workspace);
-WMenu *wWorkspaceMenuMake(WScreen *scr, Bool titled);
-void wWorkspaceMenuUpdate(WScreen *scr, WMenu *menu);
-void wWorkspaceRestoreState(WScreen *scr);
-void wWorkspaceRename(WScreen *scr, int workspace, const char *name);
-void wWorkspaceRelativeChange(WScreen *scr, int amount);
-
-/* In workspacename.zig */
-void wWorkspaceNameShow(WScreen *scr, int workspace);
 
 #endif
