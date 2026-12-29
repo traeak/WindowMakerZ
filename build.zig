@@ -37,7 +37,6 @@ const Context = struct {
         for (first) |dir| m.addIncludePath(dir);
         m.addIncludePath(cx.gen);
         m.addIncludePath(cx.gen.path(cx.b, "wraster"));
-        m.addIncludePath(cx.b.path("WINGs"));
         return m;
     }
 
@@ -49,7 +48,7 @@ const Context = struct {
 /// The module c of the utilities.
 fn utilityHeaders(b: *Build, cx: Context, path: []const u8) *Module {
     const headers = b.addTranslateC(.{ .root_source_file = b.path(path), .target = cx.target, .optimize = cx.optimize });
-    for ([_]LazyPath{ cx.gen.path(b, "src"), cx.gen, cx.gen.path(b, "wraster"), b.path("WINGs") }) |dir| headers.addIncludePath(dir);
+    for ([_]LazyPath{ cx.gen.path(b, "src"), cx.gen, cx.gen.path(b, "wraster") }) |dir| headers.addIncludePath(dir);
     headers.defineCMacro("_GNU_SOURCE", "1");
     return headers.createModule();
 }
@@ -187,11 +186,6 @@ pub fn build(b: *Build) void {
     const base_m = b.createModule(.{ .root_source_file = b.path("lib/base/base.zig"), .target = target, .optimize = optimize, .link_libc = true });
     base_m.addImport("cast", cast_m);
     base_m.addImport("config", config_c);
-    const wutil_m = cx.module(&.{});
-    wutil_m.root_source_file = b.path("WINGs/wutil.zig");
-    wutil_m.addImport("cast", cast_m);
-    wutil_m.addImport("base", base_m);
-    pkg(wutil_m, &.{"x11"});
 
     const wmlib_m = cx.module(&.{});
     sources(wmlib_m, b, "wmlib", &wmlib_sources, &.{});
@@ -223,7 +217,7 @@ pub fn build(b: *Build) void {
         .target = target,
         .optimize = optimize,
     });
-    for ([_]LazyPath{ cx.gen.path(b, "src"), b.path("src"), cx.gen, cx.gen.path(b, "wraster"), b.path("WINGs") }) |dir| {
+    for ([_]LazyPath{ cx.gen.path(b, "src"), b.path("src"), cx.gen, cx.gen.path(b, "wraster") }) |dir| {
         wm_headers.addIncludePath(dir);
     }
     wm_headers.defineCMacro("HAVE_CONFIG_H", "1");
@@ -240,7 +234,6 @@ pub fn build(b: *Build) void {
     wmaker_m.addImport("fontsettings", fontsettings_m);
     wmaker_m.addImport("fontnames", fontnames_m);
     pkg(wmaker_m, &.{ "x11", "x11-xcb", "xcb", "xcb-res", "xext", "xrandr", "xinerama", "xrender", "xft", "fontconfig" });
-    wmaker_m.addImport("wutil", wutil_m);
     wmaker_m.addImport("base", base_m);
     wmaker_m.linkLibrary(wraster);
     const wmaker = b.addExecutable(.{ .name = "wmaker", .root_module = wmaker_m });
@@ -267,7 +260,6 @@ pub fn build(b: *Build) void {
         m.addImport("c", if (u.headers) |path| utilityHeaders(b, cx, path) else util_c);
         pkg(m, u.libs);
         if (u.wraster) m.linkLibrary(wraster);
-        m.addImport("wutil", wutil_m);
         m.addImport("base", base_m);
         b.installArtifact(b.addExecutable(.{ .name = u.name, .root_module = m }));
     }
@@ -285,7 +277,7 @@ pub fn build(b: *Build) void {
         .link_libc = true,
         .imports = &.{.{ .name = "c", .module = wm_c }},
     });
-    for ([_]LazyPath{ cx.gen.path(b, "src"), b.path("src"), cx.gen, cx.gen.path(b, "wraster"), b.path("WINGs") }) |dir| {
+    for ([_]LazyPath{ cx.gen.path(b, "src"), b.path("src"), cx.gen, cx.gen.path(b, "wraster") }) |dir| {
         structs_m.addIncludePath(dir);
     }
     sources(structs_m, b, "test", &.{"structs.c"}, &.{});
@@ -333,14 +325,13 @@ pub fn build(b: *Build) void {
         .link_libc = true,
         .imports = &.{
             .{ .name = "c", .module = util_c },
-            .{ .name = "wutil", .module = wutil_m },
             .{ .name = "base", .module = base_m },
         },
     });
     const autostart_m = b.createModule(.{ .root_source_file = b.path("WPrefs.app/autostart.zig"), .target = target, .optimize = optimize, .link_libc = true });
     const observers_m = b.createModule(.{ .root_source_file = b.path("src/observers.zig"), .target = target, .optimize = optimize });
     const slots_m = b.createModule(.{ .root_source_file = b.path("src/slots.zig"), .target = target, .optimize = optimize });
-    for ([_]*Module{ util_m, base_m, autostart_m, processes_m, observers_m, slots_m, windowsize_m, structs_m, wutil_m, wraster_m, cast_m, image_m, render_m, ui_m, freespace_m, heads_m, stack_m, levels_m, directions_m, iconchoice_m, resistance_m, classname_m, corners_m, shorten_m, programsettings_m }) |m| {
+    for ([_]*Module{ util_m, base_m, autostart_m, processes_m, observers_m, slots_m, windowsize_m, structs_m, wraster_m, cast_m, image_m, render_m, ui_m, freespace_m, heads_m, stack_m, levels_m, directions_m, iconchoice_m, resistance_m, classname_m, corners_m, shorten_m, programsettings_m }) |m| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 

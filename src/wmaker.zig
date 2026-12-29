@@ -3,9 +3,6 @@
 pub const main = @import("main.zig").main;
 
 comptime {
-    // Its functions for C
-    _ = @import("wutil");
-
     _ = @import("aboutpanels.zig");
     _ = @import("appicon.zig");
     _ = @import("application.zig");

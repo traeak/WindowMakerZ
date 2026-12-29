@@ -48,11 +48,10 @@ screens have to be TrueColor.
 `render` draws into images in memory and `ui` has the widgets of the dialogs;
 both know nothing about X. `src/x11/present.zig` puts the images on a window.
 
-`WINGs` has what is left of the old widget library: WUtil, with
-hash tables for programs that use the C headers.
+`WINGs` has what is left of the old widget library: translations of messages that
+the programs share, and the pictures of the file and colour panels of WPrefs.
 `lib/base` has what all programs share, such as messages, texts, timers, property lists,
-text menus and the paths of files. `wmaker` and the tools in `util` have both built in, WPrefs
-uses only `lib/base`.
+text menus and the paths of files.
 
 ## Tests
 
@@ -75,6 +74,6 @@ To update a catalogue to the current sources, here German in `po`:
 
 For `WINGs/po` and `WPrefs.app/po`, include the messages in the Zig files, too:
 
-    xgettext -L C --add-comments --keyword=_ --keyword=N_ --keyword=tr -o /tmp/WINGs.pot WINGs/*.zig lib/base/*.zig
+    xgettext -L C --add-comments --keyword=_ --keyword=N_ --keyword=tr -o /tmp/WINGs.pot lib/base/*.zig
     xgettext -L C --add-comments --keyword --keyword=wingsText --keyword=forWings --join-existing -o /tmp/WINGs.pot WPrefs.app/*.zig lib/fontnames.zig
     xgettext -L C --add-comments --keyword=_ --keyword=N_ --keyword=tr -o /tmp/WPrefs.pot WPrefs.app/*.c WPrefs.app/*.zig

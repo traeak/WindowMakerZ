@@ -27,7 +27,6 @@
 #include "WindowMaker.h"
 #include <sys/types.h>
 
-#include <WINGs/WUtil.h>
 #include <wraster.h>
 
 #define PRINT_SCREEN 1

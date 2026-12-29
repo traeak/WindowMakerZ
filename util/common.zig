@@ -3,11 +3,6 @@
 const std = @import("std");
 const base = @import("base");
 
-comptime {
-    // Its functions for C
-    _ = @import("wutil");
-}
-
 /// The headers.
 pub const c = @import("c");
 

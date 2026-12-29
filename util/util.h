@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <getopt.h>
+#include <limits.h>
 #include <locale.h>
 #include <poll.h>
 #include <stdio.h>
@@ -18,7 +19,6 @@
 #ifdef USE_XINERAMA
 #include <X11/extensions/Xinerama.h>
 #endif
-#include <WINGs/WUtil.h>
 #include <wraster.h>
 
 /* MB_CUR_MAX is a function call in some systems, and a variable in others */

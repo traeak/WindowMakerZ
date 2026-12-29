@@ -27,13 +27,16 @@
 #include "wconfig.h"
 #include <assert.h>
 #include <limits.h>
-#include <WINGs/WUtil.h>
+#include <X11/Xlib.h>
 #include <wraster.h>
 #include "keytree.h"
 #include "eventqueue.h"
 
 
 typedef unsigned long WMPixel;
+
+/* See plist.zig */
+typedef struct W_PropList WMPropList;
 
 /* See timers.zig. 0 if there is none */
 typedef uintptr_t WTimer;
