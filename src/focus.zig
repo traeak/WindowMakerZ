@@ -168,7 +168,7 @@ pub fn wMakeWindowVisible(window: *c.WWindow) c.Bool {
     if (window.flags.shaded) shade.wUnshadeWindow(window);
 
     if (window.flags.hidden) {
-        if (@as(?*c.WApplication, objects.wApplicationOf(window.main_window))) |application| {
+        if (objects.wApplicationOf(window.main_window)) |application| {
             // So that this one gets the focus
             application.last_focused = window;
             hide.wUnhideApplication(application, c.False, c.False);

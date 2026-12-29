@@ -165,7 +165,7 @@ pub fn propertyChanged(window: c.Window, property: c.Atom) void {
         if (x11_client.wWindowExists(managed.client_win) == 0) return;
         client.wClientCheckProperty(managed, property);
     }
-    if (@as(?*c.WApplication, objects.wApplicationOf(window))) |application| {
+    if (objects.wApplicationOf(window)) |application| {
         client.wClientCheckProperty(application.main_window_desc, property);
     }
 }
@@ -174,5 +174,5 @@ pub fn propertyChanged(window: c.Window, property: c.Atom) void {
 pub fn focused(window: c.Window) void {
     if (known(window)) |managed| {
         if (!managed.flags.focused) focus.wSetFocusTo(managed.screen_ptr, if (managed.flags.mapped) managed else null);
-    } else if (@as(?*c.WScreen, startup.wScreenForWindow(window))) |screen| focus.wSetFocusTo(screen, null);
+    } else if (startup.wScreenForWindow(window)) |screen| focus.wSetFocusTo(screen, null);
 }

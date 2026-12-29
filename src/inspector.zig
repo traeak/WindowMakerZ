@@ -746,7 +746,7 @@ const Inspector = struct {
             if (icon == null) continue;
             if (use_file) {
                 _ = icon_zig.wIconChangeImageFile(icon, file.?);
-            } else if (@as(?*c.RImage, icon_zig.get_rimage_icon_from_wm_hints(icon))) |image| {
+            } else if (icon_zig.get_rimage_icon_from_wm_hints(icon)) |image| {
                 icon_zig.set_icon_image_from_image(icon, image);
                 iconpaint.wIconPaint(icon);
             } else {

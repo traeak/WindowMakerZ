@@ -242,11 +242,11 @@ fn ownerChanged(window: *Window) void {
     // The title bar of the owner only shows it while the window has the focus. Otherwise
     // it may show it for another dialog
     if (window.flags.focused) {
-        if (@as(?*Window, windows.wWindowFor(window.transient_for))) |owner| if (owner.flags.semi_focused) {
+        if (windows.wWindowFor(window.transient_for)) |owner| if (owner.flags.semi_focused) {
             owner.flags.semi_focused = false;
             showFocus(owner, c.WS_UNFOCUSED);
         };
-        if (@as(?*Window, windows.wWindowFor(new))) |owner| if (!owner.flags.semi_focused) {
+        if (windows.wWindowFor(new)) |owner| if (!owner.flags.semi_focused) {
             owner.flags.semi_focused = true;
             showFocus(owner, c.WS_PFOCUSED);
         };
@@ -277,7 +277,7 @@ fn menuChanged(window: *Window) void {
     if (window.fake_group) |group| {
         applications.wApplicationDestroy(application);
         endGroup(screen, group);
-        if (@as(?*c.WApplication, objects.wApplicationOf(window.main_window))) |new| new.menu = appmenu.wAppMenuGet(screen, window.main_window);
+        if (objects.wApplicationOf(window.main_window)) |new| new.menu = appmenu.wAppMenuGet(screen, window.main_window);
         if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
     } else application.menu = appmenu.wAppMenuGet(screen, window.main_window);
 

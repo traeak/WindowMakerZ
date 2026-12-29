@@ -68,7 +68,7 @@ fn iconFor(screen: *c.WScreen, window: *c.WWindow) ?*c.WPixmap {
 
 /// The icon of the program if it has one, else that of the window.
 fn findImage(screen: *c.WScreen, window: *c.WWindow, size: c_int) ?*c.RImage {
-    if (@as(?*c.WApplication, objects.wApplicationOf(window.main_window))) |application| {
+    if (objects.wApplicationOf(window.main_window)) |application| {
         if (application.app_icon) |app_icon| if (app_icon.*.icon) |icon| {
             if (icon.*.file_image) |image| return c.RRetainImage(image);
         };

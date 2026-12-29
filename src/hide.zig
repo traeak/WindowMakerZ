@@ -308,7 +308,7 @@ pub fn showAll(screen: *c.WScreen) void {
 
 fn show(window: *Window) void {
     if (window.flags.hidden and !window.flags.miniaturized) {
-        if (@as(?*Application, objects.wApplicationOf(window.main_window))) |application| {
+        if (objects.wApplicationOf(window.main_window)) |application| {
             return wUnhideApplication(application, c.False, c.False);
         }
     } else if (!window.flags.miniaturized) return;

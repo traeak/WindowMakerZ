@@ -23,7 +23,7 @@ const hasAttribute = common.hasAttribute;
 
 /// Returns whether the message was one of these.
 pub fn received(event: *const c.WEvent) bool {
-    if (@as(?*c.WScreen, startup.wScreenForWindow(event.window))) |screen| if (forScreen(screen, event)) return true;
+    if (startup.wScreenForWindow(event.window)) |screen| if (forScreen(screen, event)) return true;
     const window: *c.WWindow = windows.wWindowFor(event.window) orelse return false;
     return forWindow(window, event);
 }

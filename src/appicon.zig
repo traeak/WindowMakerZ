@@ -198,7 +198,7 @@ fn findInDocks(screen: *Screen, main_window: c.Window) ?*AppIcon {
 
 fn findInDock(maybe: ?*Dock, main_window: c.Window) ?*AppIcon {
     const dock = maybe orelse return null;
-    if (@as(?*AppIcon, docklaunch.wDockFindIconForWindow(dock, main_window))) |icon| return icon;
+    if (docklaunch.wDockFindIconForWindow(dock, main_window)) |icon| return icon;
     docklaunch.wDockTrackWindowLaunch(dock, main_window);
     return docklaunch.wDockFindIconForWindow(dock, main_window);
 }
@@ -465,7 +465,7 @@ pub fn appIconMouseDown(descriptor: [*c]c.WObjDescriptor, pressed: [*c]c.WEvent)
         return;
     }
     switch (event.button) {
-        c.Button2 => if (@as(?*Application, objects.wApplicationOf(icon.icon.*.owner.*.main_window))) |application| launchAgain(application),
+        c.Button2 => if (objects.wApplicationOf(icon.icon.*.owner.*.main_window)) |application| launchAgain(application),
         c.Button3 => {
             const application: *Application = objects.wApplicationOf(icon.icon.*.owner.*.main_window) orelse return;
             if (event.send_event != 0 and input.wGrabPointer(icon.icon.*.core.*.window, c.True, input.drag_events, c.WCUR_NORMAL) == 0)

@@ -39,7 +39,7 @@ pub fn wApplicationCreate(window: *c.WWindow) ?*c.WApplication {
     if (main_window == c.None or main_window == screen.root_win) return null;
     if (x11_client.wWindowExists(main_window) == 0) return null;
 
-    if (@as(?*c.WApplication, objects.wApplicationOf(main_window))) |known| {
+    if (objects.wApplicationOf(main_window)) |known| {
         known.refcount += 1;
         if (known.app_icon) |icon| {
             if (icon.*.docked and icon.*.relaunching and known.main_window_desc.*.fake_group != null) docklaunch.wDockFinishLaunch(icon);
@@ -50,7 +50,7 @@ pub fn wApplicationCreate(window: *c.WWindow) ?*c.WApplication {
     const description = describeMainWindow(screen, main_window) orelse return null;
     description.fake_group = window.fake_group;
     description.net_icon_image = c.RRetainImage(window.net_icon_image);
-    if (@as(?*c.WWindow, windows.wWindowFor(main_window))) |leader| leader.main_window = main_window;
+    if (windows.wWindowFor(main_window)) |leader| leader.main_window = main_window;
 
     const application = gpa.create(c.WApplication) catch common.oom();
     application.* = std.mem.zeroInit(c.WApplication, .{

@@ -151,7 +151,7 @@ pub fn get_icon_filename(
     return if (use_default != 0) get_default_image_path() else null;
 }
 
-pub fn get_default_image_path() ?[*:0]u8 {
+fn get_default_image_path() ?[*:0]u8 {
     return find(wDefaultGetIconFile(null, null, c.True));
 }
 

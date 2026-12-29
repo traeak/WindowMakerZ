@@ -305,7 +305,7 @@ fn showWindows(screen: *c.WScreen, number: c_int) ?*c.WWindow {
             }
         } else if (isOmnipresent(window)) {
             window.frame.*.workspace = @intCast(number);
-            if (@as(?*c.WApplication, objects.wApplicationOf(window.main_window))) |application| application.last_workspace = number;
+            if (objects.wApplicationOf(window.main_window)) |application| application.last_workspace = number;
             if (omnipresent == null and isShown(window)) omnipresent = window;
         } else {
             if (isShown(window) and !window.flags.changing_workspace) hidden.append(gpa, window) catch common.oom();

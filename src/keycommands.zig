@@ -60,7 +60,7 @@ pub fn run(command: c_int, screen: *c.WScreen, window: ?*c.WWindow, event: *c.WE
             // Not the one that has the focus
             var under: c.Window = undefined;
             if (input.wQueryPointer(screen, &under, null, null, null) == 0) return;
-            if (@as(?*c.WWindow, window_zig.wWindowFor(under))) |found| stacking.wRaiseLowerFrame(found.frame.*.core);
+            if (window_zig.wWindowFor(under)) |found| stacking.wRaiseLowerFrame(found.frame.*.core);
         },
         c.WKBD_WORKSPACEMAP => if (c.wPreferences.enable_workspace_pager != 0) workspacemap.StartWorkspaceMap(screen),
         c.WKBD_FOCUSNEXT => cycling.StartWindozeCycle(window, event, c.True, c.False),

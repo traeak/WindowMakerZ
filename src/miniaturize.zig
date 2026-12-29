@@ -126,7 +126,7 @@ pub fn wIconifyWindow(window: *Window) void {
     // The program may have closed it already
     if (x11_client.wGetPlace(window.client_win, &place.x, &place.y, &place.width, &place.height) == 0) return;
     if (window.flags.miniaturized) return;
-    if (isDialog(window)) if (@as(?*Window, windows.wWindowFor(window.transient_for))) |owner| if (owner.flags.miniaturized) return;
+    if (isDialog(window)) if (windows.wWindowFor(window.transient_for)) |owner| if (owner.flags.miniaturized) return;
 
     const is_here = window.frame.*.workspace == screen.current_workspace;
     // Creating the icon may take a while
