@@ -6,6 +6,7 @@ const common = @import("../common.zig");
 const c = common.c;
 const tr = common.tr;
 const events = @import("events.zig");
+const global = @import("../global.zig");
 const preferences = @import("../preferences.zig");
 const properties = @import("properties.zig");
 const shutdown = @import("../shutdown.zig");
@@ -56,7 +57,7 @@ pub fn wBecomeManager(screen: *c.WScreen) c.Bool {
 pub fn wStopManaging(screen: *const c.WScreen) void {
     _ = c.XSelectInput(c.dpy, screen.root_win, c.NoEventMask);
     if (@hasDecl(c, "USE_RANDR")) {
-        if (c.w_global.xext.randr.supported != 0) c.XRRSelectInput(c.dpy, screen.root_win, 0);
+        if (global.xext.randr.supported != 0) c.XRRSelectInput(c.dpy, screen.root_win, 0);
     }
     if (screen.info_window != c.None) _ = c.XDestroyWindow(c.dpy, screen.info_window);
 }

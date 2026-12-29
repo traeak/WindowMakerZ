@@ -6,6 +6,7 @@ const common = @import("common.zig");
 const events = @import("x11/events.zig");
 const c = common.c;
 const fonts = @import("fonts.zig");
+const global = @import("global.zig");
 const paint = @import("paint.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
@@ -126,8 +127,8 @@ fn choose(map: *Map) void {
     }
 
     // Changing to another workspace takes no picture meanwhile
-    c.w_global.process_workspacemap_event = c.True;
-    defer c.w_global.process_workspacemap_event = c.False;
+    global.process_workspacemap_event = c.True;
+    defer global.process_workspacemap_event = c.False;
     while (true) {
         var event: c.WEvent = undefined;
         events.wWaitForEvent(c.KeyPressMask | c.KeyReleaseMask | c.ExposureMask | c.PointerMotionMask |
@@ -157,7 +158,7 @@ fn choose(map: *Map) void {
 fn closes(key: *c.WEvent) bool {
     if (key.keycode == keyboard.wKeycodeOf(c.XK_Escape)) return true;
     const binding = c.wKeyBindings[c.WKBD_WORKSPACEMAP];
-    return binding.keycode != 0 and binding.keycode == key.keycode and binding.modifier == key.state & c.w_global.shortcut.modifiers_mask;
+    return binding.keycode != 0 and binding.keycode == key.keycode and binding.modifier == key.state & global.shortcut.modifiers_mask;
 }
 
 fn pageFor(map: *const Map, key: *c.WEvent) ?i32 {

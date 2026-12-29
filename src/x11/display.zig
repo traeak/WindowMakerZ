@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const global = @import("../global.zig");
 const c = common.c;
 const tr = common.tr;
 
@@ -44,7 +45,7 @@ pub fn wUseLocaleForInput() void {
 // Extensions
 
 pub fn wFindExtensions() void {
-    const known = &c.w_global.xext;
+    const known = &global.xext;
     var first_error: c_int = undefined;
     if (@hasDecl(c, "USE_XSHAPE")) known.shape.supported = c.XShapeQueryExtension(dpy, &known.shape.event_base, &first_error);
     if (@hasDecl(c, "USE_RANDR")) known.randr.supported = @intFromBool(findRandR(&known.randr.event_base));

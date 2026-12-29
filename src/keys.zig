@@ -5,6 +5,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const dialogwindow = @import("dialogwindow.zig");
 const framepaint = @import("framepaint.zig");
+const global = @import("global.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const timers = @import("timers.zig");
@@ -18,7 +19,7 @@ const preferences = @import("preferences.zig");
 const startup = @import("startup.zig");
 const windows = @import("window.zig");
 
-const shortcut = &c.w_global.shortcut;
+const shortcut = &global.shortcut;
 
 pub fn pressed(event: *c.WEvent) void {
     // The pointer may be on a screen that is not ours, but the key is for us
@@ -137,14 +138,14 @@ fn timedOut(_: @TypeOf(shortcut)) void {
 
 /// The keys may have other codes now.
 pub fn keyboardChanged() void {
-    for (0..@intCast(c.w_global.screen_count)) |i| {
-        settings.readShortcuts(startup.wScreenWithNumber(@intCast(i)).?, plist.of(c.w_global.domain.wmaker.*.dictionary));
+    for (0..@intCast(global.screen_count)) |i| {
+        settings.readShortcuts(startup.wScreenWithNumber(@intCast(i)).?, plist.of(global.domain.wmaker.*.dictionary));
     }
 }
 
 /// The user has chosen another language, which belongs to the window from now on.
 pub fn languageChanged() void {
-    for (0..@intCast(c.w_global.screen_count)) |i| {
+    for (0..@intCast(global.screen_count)) |i| {
         const screen: *c.WScreen = startup.wScreenWithNumber(@intCast(i)).?;
         const window: *c.WWindow = screen.focused_window orelse continue;
         if (!window.flags.focused) continue;

@@ -16,6 +16,7 @@ const stacking = @import("stacking.zig");
 const x11_client = @import("x11/client.zig");
 const applications = @import("application.zig");
 const framewin = @import("framewin.zig");
+const global = @import("global.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
 const windowfocus = @import("windowfocus.zig");
@@ -40,14 +41,14 @@ fn deactivate(application: *c.WApplication) void {
 
 /// The window becomes the head of the list of windows. Without one nothing has the focus.
 pub fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
-    const time = c.w_global.timestamp.last_event;
+    const time = global.timestamp.last_event;
     const head: ?*c.WWindow = screen.focused_window;
-    if (screen.flags.ignore_focus_events or isLater(c.w_global.timestamp.focus_change, time)) return;
+    if (screen.flags.ignore_focus_events or isLater(global.timestamp.focus_change, time)) return;
 
     const old_screen = last_screen orelse screen;
     last_screen = old_screen;
     const before: ?*c.WWindow = old_screen.focused_window;
-    c.w_global.timestamp.focus_change = time;
+    global.timestamp.focus_change = time;
     const old_application: ?*c.WApplication = if (before) |old| objects.wApplicationOf(old.main_window) else null;
 
     const window = wanted orelse {
@@ -96,7 +97,7 @@ fn give(screen: *c.WScreen, window: *c.WWindow, time: c.Time) void {
         else => {},
     }
     events.wSendRequests();
-    if (window.protocols.TAKE_FOCUS) x11_client.wClientSendProtocol(window, c.w_global.atom.wm.take_focus, time);
+    if (window.protocols.TAKE_FOCUS) x11_client.wClientSendProtocol(window, global.atom.wm.take_focus, time);
     events.wWaitForServer();
 }
 

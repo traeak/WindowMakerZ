@@ -22,6 +22,7 @@ const x11_client = @import("x11/client.zig");
 const applications = @import("application.zig");
 const attributes_zig = @import("attributes.zig");
 const framewin = @import("framewin.zig");
+const global = @import("global.zig");
 const preferences = @import("preferences.zig");
 const windowframe = @import("windowframe.zig");
 const windowplace = @import("windowplace.zig");
@@ -35,7 +36,7 @@ const Window = c.WWindow;
 pub fn wClientSetState(window: *Window, state: c_int, icon: c.Window) void {
     window.state = state;
     const numbers = [2]c_long{ state, @bitCast(icon) };
-    properties.wSetNumbers(window.client_win, c.w_global.atom.wm.state, c.w_global.atom.wm.state, &numbers, numbers.len);
+    properties.wSetNumbers(window.client_win, global.atom.wm.state, global.atom.wm.state, &numbers, numbers.len);
 }
 
 /// The corner or edge that stays where it is when the frame comes around the window:
@@ -139,7 +140,7 @@ fn heightAbove(window: *const Window) c_int {
 /// A property has changed. The window can also be the description of the main window of a
 /// program. That one has no frame.
 pub fn wClientCheckProperty(window: *Window, property: c.Atom) void {
-    const atoms = &c.w_global.atom;
+    const atoms = &global.atom;
     switch (property) {
         c.XA_WM_NAME => nameChanged(window),
         c.XA_WM_ICON_NAME => if (window.icon) |icon| {
@@ -383,7 +384,7 @@ pub fn GetColormapWindows(window: *Window) void {
     window.cmap_window_no = 0;
     window.cmap_windows = @ptrCast(properties.wGetNumbers(
         window.client_win,
-        c.w_global.atom.wm.colormap_windows,
+        global.atom.wm.colormap_windows,
         c.XA_WINDOW,
         0,
         &window.cmap_window_no,

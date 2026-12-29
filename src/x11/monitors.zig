@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const global = @import("../global.zig");
 const preferences = @import("../preferences.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -253,7 +254,7 @@ fn resize(screen: *const c.WScreen, w: c_int, h: c_int) void {
 /// From now on wMonitorsChanged() is called when something changes. Returns False if
 /// the server cannot do that.
 pub fn watch(screen: *c.WScreen) c.Bool {
-    if (c.w_global.xext.randr.supported == 0) return c.False;
+    if (global.xext.randr.supported == 0) return c.False;
     const outputs = gpa.create(Outputs) catch common.oom();
     outputs.* = .{};
     screen.randr_state = outputs;

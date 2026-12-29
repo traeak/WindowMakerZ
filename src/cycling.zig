@@ -5,6 +5,7 @@ const common = @import("common.zig");
 const cores = @import("x11/window.zig");
 const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
+const global = @import("global.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const preferences = @import("preferences.zig");
@@ -125,7 +126,7 @@ const Outcome = enum {
 
 fn isKey(command: usize, event: *const c.WEvent) bool {
     // Without Caps Lock and the like
-    const modifiers = event.state & c.w_global.shortcut.modifiers_mask;
+    const modifiers = event.state & global.shortcut.modifiers_mask;
     const binding = &c.wKeyBindings[command];
     return binding.keycode == event.keycode and binding.modifier == modifiers;
 }

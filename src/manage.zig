@@ -30,6 +30,7 @@ const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
 const applications = @import("application.zig");
 const framewin = @import("framewin.zig");
+const global = @import("global.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const unmanage = @import("unmanage.zig");
@@ -218,7 +219,7 @@ fn findLeader(window: *Window, withdraw: bool) void {
     const client = &window.client_flags;
     if (window.flags.is_gnustep or window.flags.is_dockapp) client.shared_appicon = false;
     if (main == c.None) return;
-    if (properties.wHasProperty(main, c.w_global.atom.wmaker.menu) != 0) client.shared_appicon = false;
+    if (properties.wHasProperty(main, global.atom.wmaker.menu) != 0) client.shared_appicon = false;
     const application: ?*const c.WApplication = objects.wApplicationOf(main);
     if (application) |known| if (known.app_icon != null) {
         client.shared_appicon = false;

@@ -6,6 +6,7 @@ const cores = @import("x11/window.zig");
 const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const framewin = @import("framewin.zig");
+const global = @import("global.zig");
 const notifications = @import("notifications.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
@@ -112,7 +113,7 @@ pub fn wWindowConfigure(window: *Window, wanted_x: c_int, wanted_y: c_int, wante
     }
     setPlace(window, x, y);
 
-    if (resizes and window.flags.shaped and c.w_global.xext.shape.supported != 0) x11_client.wWindowSetShape(window);
+    if (resizes and window.flags.shaped and global.xext.shape.supported != 0) x11_client.wWindowSetShape(window);
     if (!resizes) x11_client.wWindowSynthConfigureNotify(window);
     windowhints.wNETFrameExtents(window);
     events.wSendRequests();

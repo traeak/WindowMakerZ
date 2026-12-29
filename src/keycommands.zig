@@ -31,6 +31,7 @@ const xinerama = @import("xinerama.zig");
 const commands = @import("commands.zig");
 const docks = @import("dock.zig");
 const events = @import("x11/events.zig");
+const global = @import("global.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
 const screenshot = @import("screenshot.zig");
@@ -128,7 +129,7 @@ fn forFocused(command: c_int, screen: *c.WScreen, window: *c.WWindow, event: *co
         c.WKBD_MINIATURIZE => if (!hasAttribute(window, "no_miniaturizable")) {
             winmenu.CloseWindowMenu(screen);
             if (window.protocols.MINIATURIZE_WINDOW) {
-                x11_client.wClientSendProtocol(window, c.w_global.atom.gnustep.wm_miniaturize_window, event.time);
+                x11_client.wClientSendProtocol(window, global.atom.gnustep.wm_miniaturize_window, event.time);
             } else miniaturize.wIconifyWindow(window);
         },
         c.WKBD_HIDE => {
@@ -163,7 +164,7 @@ fn forFocused(command: c_int, screen: *c.WScreen, window: *c.WWindow, event: *co
         },
         c.WKBD_CLOSE => if (!hasAttribute(window, "no_closable")) {
             winmenu.CloseWindowMenu(screen);
-            if (window.protocols.DELETE_WINDOW) x11_client.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, event.time);
+            if (window.protocols.DELETE_WINDOW) x11_client.wClientSendProtocol(window, global.atom.wm.delete_window, event.time);
         },
         c.WKBD_SELECT => toggleSelected(window),
         c.WKBD_RELAUNCH => _ = main.RelaunchWindow(window),
@@ -303,7 +304,7 @@ fn middleOfMonitor(screen: *c.WScreen) Point {
 fn pointToNextMonitor(screen: *c.WScreen) void {
     var total: c_int = 0;
     var current: c_int = 0;
-    for (0..@intCast(c.w_global.screen_count)) |i| {
+    for (0..@intCast(global.screen_count)) |i| {
         const other: *c.WScreen = startup.wScreenWithNumber(@intCast(i)).?;
         const count = xinerama.wXineramaHeads(other);
         if (other == screen) {
@@ -315,7 +316,7 @@ fn pointToNextMonitor(screen: *c.WScreen) void {
     if (total <= 1) return;
 
     var next = @rem(current + 1, total);
-    for (0..@intCast(c.w_global.screen_count)) |i| {
+    for (0..@intCast(global.screen_count)) |i| {
         const other: *c.WScreen = startup.wScreenWithNumber(@intCast(i)).?;
         const count = xinerama.wXineramaHeads(other);
         if (next < count) {

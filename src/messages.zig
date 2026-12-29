@@ -8,6 +8,7 @@ const colormap = @import("x11/colormap.zig");
 const dragdrop = @import("x11/dragdrop.zig");
 const events = @import("x11/events.zig");
 const framewin = @import("framewin.zig");
+const global = @import("global.zig");
 const hide_zig = @import("hide.zig");
 const miniaturize = @import("miniaturize.zig");
 const objects = @import("x11/objects.zig");
@@ -18,7 +19,7 @@ const c = common.c;
 const tr = common.tr;
 
 pub fn received(event: *c.WEvent) void {
-    const atoms = &c.w_global.atom;
+    const atoms = &global.atom;
     const kind = event.message_type;
     const first = event.data.l[0];
     const maybe: ?*c.WWindow = windows.wWindowFor(event.window);

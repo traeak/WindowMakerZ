@@ -19,6 +19,7 @@ const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
 const applications = @import("application.zig");
 const docklaunch = @import("docklaunch.zig");
+const global = @import("global.zig");
 const manage = @import("manage.zig");
 const objects = @import("x11/objects.zig");
 const startup = @import("startup.zig");
@@ -157,7 +158,7 @@ pub fn unmapped(parent: c.Window, window: c.Window, sent: bool) void {
 }
 
 pub fn propertyChanged(window: c.Window, property: c.Atom) void {
-    for (0..@intCast(c.w_global.screen_count)) |i| {
+    for (0..@intCast(global.screen_count)) |i| {
         const screen: *c.WScreen = startup.wScreenWithNumber(@intCast(i)).?;
         if (screen.root_win == window) return requests.rootPropertyChanged(screen, property);
     }

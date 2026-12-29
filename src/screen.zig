@@ -31,6 +31,7 @@ const selection = @import("x11/selection.zig");
 const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
 const docks = @import("dock.zig");
+const global = @import("global.zig");
 const menus = @import("menu.zig");
 const pixmaps = @import("pixmap.zig");
 const preferences = @import("preferences.zig");
@@ -64,7 +65,7 @@ pub fn init(number: c_int) ?*c.WScreen {
         return null;
     }
     outline.wInitOutline(screen);
-    defaults.readSettings(screen, plist.of(c.w_global.domain.wmaker.*.dictionary));
+    defaults.readSettings(screen, plist.of(global.domain.wmaker.*.dictionary));
 
     input.wInitFocus(screen);
     screen.dock_shadow = cores.wCoreCreateShadow(screen, preferences.icon_size);
@@ -76,7 +77,7 @@ pub fn init(number: c_int) ?*c.WScreen {
     properties.wSetIconSizes(screen.root_win, 8, preferences.icon_size - 4);
     properties.PropSetWMakerProtocols(screen.root_win);
     // Programs recognize us by it
-    const noticeboard = c.w_global.atom.wmaker.noticeboard;
+    const noticeboard = global.atom.wmaker.noticeboard;
     for ([_]c.Window{ screen.info_window, screen.root_win }) |window|
         properties.wSetNumber(window, noticeboard, c.XA_WINDOW, @bitCast(screen.info_window));
 
@@ -315,7 +316,7 @@ pub fn restoreState(screen: *c.WScreen) void {
 fn readState(screen: *const c.WScreen) *PropList {
     if (readFile(statePath(screen))) |state| return state;
     // There may have been only one screen before
-    if (c.w_global.screen_count > 1) {
+    if (global.screen_count > 1) {
         if (readFile(paths.ofDomain("WMState"))) |state| return state;
     }
     return plist.newDictionary();
@@ -328,7 +329,7 @@ fn readFile(path: [:0]u8) ?*PropList {
 
 /// Free it.
 fn statePath(screen: *const c.WScreen) [:0]u8 {
-    if (c.w_global.screen_count == 1) return paths.ofDomain("WMState");
+    if (global.screen_count == 1) return paths.ofDomain("WMState");
     var buffer: [24]u8 = undefined;
     const domain = std.fmt.bufPrintSentinel(&buffer, "WMState.{d}", .{screen.screen}, 0) catch unreachable;
     return paths.ofDomain(domain);

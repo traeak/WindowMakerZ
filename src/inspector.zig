@@ -36,6 +36,7 @@ const appicons = @import("appicon.zig");
 const attributes_zig = @import("attributes.zig");
 const framepaint = @import("framepaint.zig");
 const framewin = @import("framewin.zig");
+const global = @import("global.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
 const wdefaults = @import("wdefaults.zig");
@@ -836,7 +837,7 @@ const Inspector = struct {
             try gpa.dupeSentinel(u8, paint.textOf(if (isChosen(inspector.instance)) window.wm_instance else window.wm_class), 0);
         defer gpa.free(name);
 
-        const domain = c.w_global.domain.window_attr;
+        const domain = global.domain.window_attr;
         const all = plist.of(domain.*.dictionary).?;
 
         proplist.case_sensitive = true;

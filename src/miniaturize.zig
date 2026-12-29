@@ -15,6 +15,7 @@ const x11_client = @import("x11/client.zig");
 const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
 const events = @import("x11/events.zig");
+const global = @import("global.zig");
 const icons = @import("icon.zig");
 const preferences = @import("preferences.zig");
 const windowplace = @import("windowplace.zig");
@@ -226,8 +227,8 @@ fn giveFocusAway(window: *Window) void {
 /// that.
 pub fn wDeiconifyWindow(window: *Window) void {
     const screen: *c.WScreen = window.screen_ptr;
-    c.w_global.ignore_workspace_change = c.True;
-    defer c.w_global.ignore_workspace_change = c.False;
+    global.ignore_workspace_change = c.True;
+    defer global.ignore_workspace_change = c.False;
 
     // It was hidden to show the desktop of another workspace
     const stays_there = window.flags.net_show_desktop and window.frame.*.workspace != screen.current_workspace;

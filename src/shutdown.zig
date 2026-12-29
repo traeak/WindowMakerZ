@@ -8,6 +8,7 @@ const ewmh = @import("ewmh.zig");
 const managed = @import("screen.zig");
 const colormap = @import("x11/colormap.zig");
 const events = @import("x11/events.zig");
+const global = @import("global.zig");
 const input = @import("x11/input.zig");
 const inspector = @import("inspector.zig");
 const loop = @import("loop.zig");
@@ -25,7 +26,7 @@ pub const Mode = enum { exit, kill, restart };
 /// Only returns for a restart.
 pub fn Shutdown(mode: Mode) void {
     var number: c_int = 0;
-    while (number < c.w_global.screen_count) : (number += 1) {
+    while (number < global.screen_count) : (number += 1) {
         const screen: *c.WScreen = startup.wScreenWithNumber(number) orelse continue;
         if (screen.helper_pid != 0) _ = std.c.kill(screen.helper_pid, .KILL);
         managed.wScreenSaveState(screen);
@@ -85,7 +86,7 @@ fn closeWindows(screen: *c.WScreen) void {
     var next: ?*c.WWindow = screen.focused_window;
     while (next) |window| : (next = window.prev) {
         if (window.protocols.DELETE_WINDOW)
-            x11_client.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, c.w_global.timestamp.last_event)
+            x11_client.wClientSendProtocol(window, global.atom.wm.delete_window, global.timestamp.last_event)
         else
             x11_client.wClientKill(window);
     }

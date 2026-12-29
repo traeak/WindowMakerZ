@@ -5,6 +5,7 @@ const common = @import("../common.zig");
 const c = common.c;
 const gpa = common.gpa;
 const events = @import("events.zig");
+const global = @import("../global.zig");
 const inputmethod = @import("inputmethod.zig");
 const wAtom = @import("properties.zig").wAtom;
 
@@ -17,7 +18,7 @@ pub const Buffer = [2 * longest]u8;
 
 /// What is selected in the window can be pasted elsewhere.
 pub fn own(window: c.Window) void {
-    _ = c.XSetSelectionOwner(c.dpy, c.XA_PRIMARY, window, c.w_global.timestamp.last_event);
+    _ = c.XSetSelectionOwner(c.dpy, c.XA_PRIMARY, window, global.timestamp.last_event);
 }
 
 /// The answer comes as an event, see receive().
@@ -26,7 +27,7 @@ pub fn request(window: c.Window) void {
 }
 
 fn requestAs(window: c.Window, target: c.Atom) void {
-    _ = c.XConvertSelection(c.dpy, c.XA_PRIMARY, target, wAtom("WM_DIALOG_SELECTION"), window, c.w_global.timestamp.last_event);
+    _ = c.XConvertSelection(c.dpy, c.XA_PRIMARY, target, wAtom("WM_DIALOG_SELECTION"), window, global.timestamp.last_event);
 }
 
 /// The text for a SelectionNotify event, if there is any.

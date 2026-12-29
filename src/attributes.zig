@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const global = @import("global.zig");
 const motif = @import("motif.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
@@ -128,7 +129,7 @@ fn useGnustep(client: *Attributes, wanted: *const c.GNUstepWMAttributes) void {
 
 /// Programs with GTK draw their own title bar and want none from us.
 fn ignoreGtk(window: *c.WWindow) void {
-    if (properties.wHasProperty(window.client_win, c.w_global.atom.desktop.gtk_object_path) == 0) return;
+    if (properties.wHasProperty(window.client_win, global.atom.desktop.gtk_object_path) == 0) return;
     const client = &window.client_flags;
     client.no_titlebar = false;
     client.no_close_button = false;

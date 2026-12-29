@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const global = @import("global.zig");
 const iconpaint = @import("iconpaint.zig");
 const icons = @import("icon.zig");
 const paths = @import("base").paths;
@@ -149,7 +150,7 @@ fn replace(domain: *Domain, dictionary: *Plist) void {
 }
 
 fn checkSettings() void {
-    const domain: *Domain = c.w_global.domain.wmaker;
+    const domain: *Domain = global.domain.wmaker;
     domain.timestamp = changed(domain) orelse return;
     const dictionary = readAgain(domain) orelse return;
     for (0..screenCount()) |i| if (screenAt(i)) |screen| readSettings(screen, dictionary);
@@ -158,12 +159,12 @@ fn checkSettings() void {
 
 /// Only looks at what is new, unless they are read for the first time.
 pub fn readSettings(screen: *c.WScreen, dictionary: ?*Plist) void {
-    const old = plist.of(c.w_global.domain.wmaker.*.dictionary);
+    const old = plist.of(global.domain.wmaker.*.dictionary);
     settings.read(screen, dictionary, if (old != dictionary) old else null);
 }
 
 fn checkAttributes() void {
-    const domain: *Domain = c.w_global.domain.window_attr;
+    const domain: *Domain = global.domain.window_attr;
     domain.timestamp = changed(domain) orelse return;
     const dictionary = read: {
         // The names of programs are not the same in capitals
@@ -197,7 +198,7 @@ fn updateIcons(screen: *c.WScreen) void {
 }
 
 fn checkMenu() void {
-    const domain: *Domain = c.w_global.domain.root_menu;
+    const domain: *Domain = global.domain.root_menu;
     domain.timestamp = changed(domain) orelse return;
     if (readFile(domain)) |menu| {
         // A text is the name of a file with the menu
@@ -215,7 +216,7 @@ fn checkMenu() void {
 }
 
 fn screenCount() usize {
-    return @intCast(c.w_global.screen_count);
+    return @intCast(global.screen_count);
 }
 
 fn screenAt(index: usize) ?*c.WScreen {

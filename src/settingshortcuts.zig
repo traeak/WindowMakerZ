@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const global = @import("global.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const keys = @import("keys.zig");
@@ -112,7 +113,7 @@ pub fn rebuildTree() void {
     keys.wCancelKeyChain();
     keytree.wKeyTreeDestroy(c.wKeyTreeRoot);
     c.wKeyTreeRoot = null;
-    c.w_global.shortcut.tree_version +%= 1;
+    global.shortcut.tree_version +%= 1;
 
     for (&c.wKeyBindings, 0..) |shortcut, number| {
         // It only has a meaning after the first key of a chain

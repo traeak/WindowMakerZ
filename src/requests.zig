@@ -5,6 +5,7 @@ const common = @import("common.zig");
 const ewmh = @import("ewmh.zig");
 const focus = @import("focus.zig");
 const fullscreen = @import("fullscreen.zig");
+const global = @import("global.zig");
 const input = @import("x11/input.zig");
 const movewindow = @import("movewindow.zig");
 const pagerinfo = @import("pagerinfo.zig");
@@ -64,7 +65,7 @@ fn forWindow(window: *c.WWindow, event: *const c.WEvent) bool {
         activate(window, data[0]);
     } else if (kind == atom(.close_window)) {
         if (!hasAttribute(window, "no_closable") and window.protocols.DELETE_WINDOW) {
-            x11_client.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, c.w_global.timestamp.last_event);
+            x11_client.wClientSendProtocol(window, global.atom.wm.delete_window, global.timestamp.last_event);
         }
     } else if (kind == atom(.wm_state)) {
         windowstates.request(window, @truncate(data[0]), @bitCast(data[1]), @bitCast(data[2]));

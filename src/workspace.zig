@@ -18,6 +18,7 @@ const backgrounds = @import("backgrounds.zig");
 const cores = @import("x11/window.zig");
 const docks = @import("dock.zig");
 const events = @import("x11/events.zig");
+const global = @import("global.zig");
 const iconpaint = @import("iconpaint.zig");
 const menupaint = @import("menupaint.zig");
 const menus = @import("menu.zig");
@@ -121,7 +122,7 @@ fn newClip(screen: *c.WScreen) *c.WDock {
 pub fn wWorkspaceDelete(screen: *c.WScreen, number: c_int) c.Bool {
     if (number <= 0) return c.False;
     // The user answers a question about an icon, maybe about one in the clip of the workspace
-    if (c.w_global.program.state == c.WSTATE_MODAL) return c.False;
+    if (global.program.state == .modal) return c.False;
     const workspace: *c.WWorkspace = screen.workspaces[@intCast(number)];
 
     var next: ?*c.WWindow = screen.focused_window;
@@ -211,7 +212,7 @@ pub fn wWorkspaceChange(screen: *c.WScreen, number: c_int) void {
 
 pub fn wWorkspaceRelativeChange(screen: *c.WScreen, amount: c_int) void {
     // A window that is still flying to its place would land in the new workspace
-    if (c.w_global.ignore_workspace_change != 0) return;
+    if (global.ignore_workspace_change != 0) return;
     const wanted = screen.current_workspace + amount;
     const count = screen.workspace_count;
     if (amount < 0) {
@@ -234,7 +235,7 @@ pub fn wWorkspaceRelativeChange(screen: *c.WScreen, amount: c_int) void {
 /// Also if it is the current one.
 pub fn wWorkspaceForceChange(screen: *c.WScreen, number: c_int) void {
     if (number >= c.MAX_WORKSPACES or number < 0) return;
-    if (preferences.enable_workspace_pager != 0 and c.w_global.process_workspacemap_event == 0) workspacemap.wWorkspaceMapUpdate(screen);
+    if (preferences.enable_workspace_pager != 0 and global.process_workspacemap_event == 0) workspacemap.wWorkspaceMapUpdate(screen);
     backgrounds.SendHelperMessage(screen, 'C', number + 1, null);
     wWorkspaceMake(screen, number - screen.workspace_count + 1);
     docks.wClipUpdateForWorkspaceChange(screen, number);

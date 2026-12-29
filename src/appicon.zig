@@ -26,6 +26,7 @@ const docklaunch = @import("docklaunch.zig");
 const dockslots = @import("dockslots.zig");
 const drawers = @import("drawers.zig");
 const events = @import("x11/events.zig");
+const global = @import("global.zig");
 const iconpaint = @import("iconpaint.zig");
 const icons = @import("icon.zig");
 const menupaint = @import("menupaint.zig");
@@ -303,7 +304,7 @@ fn useImage(file: [*:0]const u8, instance: ?[*:0]const u8, class: ?[*:0]const u8
     defer common.free(name);
     const program = std.mem.span(name);
 
-    const all = plist.of(c.w_global.domain.window_attr.*.dictionary).?;
+    const all = plist.of(global.domain.window_attr.*.dictionary).?;
     const attributes = all.get(program) orelse new: {
         const attributes: *PropList = .create(.{ .dictionary = .empty });
         defer attributes.release();
@@ -314,7 +315,7 @@ fn useImage(file: [*:0]const u8, instance: ?[*:0]const u8, class: ?[*:0]const u8
     const value: *PropList = .createString(std.mem.span(file));
     defer value.release();
     attributes.set("Icon", value);
-    if (!preferences.flags.noupdates) plist.save(c.w_global.domain.window_attr);
+    if (!preferences.flags.noupdates) plist.save(global.domain.window_attr);
 }
 
 // The menu
@@ -402,10 +403,10 @@ fn chooseImage(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
 }
 
 fn kill(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
-    const state = &c.w_global.program.state;
-    if (state.* != c.WSTATE_NORMAL) return;
-    state.* = c.WSTATE_MODAL;
-    defer state.* = c.WSTATE_NORMAL;
+    const state = &global.program.state;
+    if (state.* != .normal) return;
+    state.* = .modal;
+    defer state.* = .normal;
 
     const application = applicationOf(entry);
     const question = std.fmt.allocPrintSentinel(gpa, "{s}{s}", .{
@@ -458,7 +459,7 @@ pub fn appIconMouseDown(descriptor: [*c]c.WObjDescriptor, pressed: [*c]c.WEvent)
     const event: *c.WEvent = pressed;
     const icon = iconOf(descriptor);
     const screen = screenOf(icon);
-    if (icon.editing or c.w_global.program.state == c.WSTATE_MODAL) return;
+    if (icon.editing or global.program.state == .modal) return;
 
     if (clicks.IsDoubleClick(screen, event) != 0) {
         // The first click was enough for the other buttons

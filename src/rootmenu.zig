@@ -58,6 +58,7 @@ const stacking = @import("stacking.zig");
 const aboutpanels = @import("aboutpanels.zig");
 const arrange = @import("arrange.zig");
 const commands = @import("commands.zig");
+const global = @import("global.zig");
 const input = @import("x11/input.zig");
 const keytree = @import("keytree.zig");
 const menus = @import("menu.zig");
@@ -594,7 +595,7 @@ fn expanded(arena: std.mem.Allocator, name: [:0]const u8) [:0]const u8 {
 
 /// For the locale de_AT.UTF-8 it is menu.de_AT.UTF-8, menu.de_AT or menu.de.
 fn translated(arena: std.mem.Allocator, path: []const u8) ?[:0]const u8 {
-    var locale: []const u8 = span(@as(?[*:0]const u8, c.w_global.locale) orelse return null);
+    var locale: []const u8 = span(@as(?[*:0]const u8, global.locale) orelse return null);
     if (existing(arena, path, locale)) |found| return found;
     for ([_]u8{ '.', '_' }) |separator| {
         locale = locale[0 .. std.mem.findScalar(u8, locale, separator) orelse continue];
@@ -896,7 +897,7 @@ fn createFromFile(screen: *c.WScreen, name_in_menu: [:0]const u8) ?*c.WMenu {
         common.err(@src(), tr("could not access menu \"%s\" referenced in WMRootMenu"), .{path.ptr});
         return null;
     };
-    const timestamp = @max(modified(stat), c.w_global.domain.root_menu.*.timestamp);
+    const timestamp = @max(modified(stat), global.domain.root_menu.*.timestamp);
     if (@as(?*c.WMenu, screen.root_menu)) |old| if (timestamp <= old.timestamp) return null;
     if (is_default)
         common.warning(@src(), tr("using default menu file \"%s\" as the menu referenced in WMRootMenu could not be found "), .{path.ptr});
@@ -926,7 +927,7 @@ fn readFile(screen: *c.WScreen, path: [*:0]const u8) ?*c.WMenu {
 
 /// As the user wants it now. Null if the one that we have is up to date, or after a warning.
 fn createRootMenu(screen: *c.WScreen) ?*c.WMenu {
-    const domain = c.w_global.domain.root_menu;
+    const domain = global.domain.root_menu;
     const definition = plist.of(domain.*.dictionary) orelse return null;
     if (definition.items() == null) return createFrom(screen, definition);
     if (@as(?*c.WMenu, screen.root_menu)) |old| if (old.timestamp == domain.*.timestamp) return null;
@@ -948,7 +949,7 @@ fn resetFlags(screen: *c.WScreen) void {
 
 /// The user may have changed WMRootMenu. The caller has to call rebuildTree().
 pub fn wRootMenuReparse(screen: *c.WScreen) void {
-    if (c.w_global.domain.root_menu.*.dictionary == null) return;
+    if (global.domain.root_menu.*.dictionary == null) return;
     resetFlags(screen);
     if (createRootMenu(screen)) |menu| replaceRootMenu(screen, menu);
     if (screen.flags.root_menu_changed_shortcuts) bindAgain(screen);

@@ -5,6 +5,7 @@ const std = @import("std");
 const common = @import("../common.zig");
 const c = common.c;
 const events = @import("events.zig");
+const global = @import("../global.zig");
 const preferences = @import("../preferences.zig");
 const Window = c.WWindow;
 
@@ -186,13 +187,13 @@ pub fn wWindowSynthConfigureNotify(window: *const Window) void {
 
 /// A message of WM_PROTOCOLS.
 pub fn wClientSendProtocol(window: *const Window, protocol: c.Atom, time: c.Time) void {
-    events.sendMessage(window.client_win, c.w_global.atom.wm.protocols, .{ @bitCast(protocol), @bitCast(time), 0, 0, 0 });
+    events.sendMessage(window.client_win, global.atom.wm.protocols, .{ @bitCast(protocol), @bitCast(time), 0, 0, 0 });
     _ = c.XSync(c.dpy, c.False);
 }
 
 /// A message of the menu of a program.
 pub fn wSendMenuMessage(window: c.Window, what: c_int, tag: c_int) void {
-    events.sendMessage(window, c.w_global.atom.wmaker.menu, .{ @bitCast(c.w_global.timestamp.last_event), what, tag, 0, 0 });
+    events.sendMessage(window, global.atom.wmaker.menu, .{ @bitCast(global.timestamp.last_event), what, tag, 0, 0 });
     _ = c.XFlush(c.dpy);
 }
 
@@ -333,7 +334,7 @@ pub fn wIconWindowWantsClicks(icon: *const c.WIcon) c.Bool {
 
 /// Also asks for an event when that changes.
 pub fn wClientIsShaped(client: c.Window) c.Bool {
-    if (!has_shape or c.w_global.xext.shape.supported == 0) return c.False;
+    if (!has_shape or global.xext.shape.supported == 0) return c.False;
     c.XShapeSelectInput(c.dpy, client, c.ShapeNotifyMask);
     var shaped: c.Bool = c.False;
     var clipped: c.Bool = undefined;

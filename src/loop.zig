@@ -12,6 +12,7 @@ const defaults = @import("defaults.zig");
 const files = @import("base").files;
 const shortcuts = @import("settingshortcuts.zig");
 const events = @import("x11/events.zig");
+const global = @import("global.zig");
 const main = @import("main.zig");
 const preferences = @import("preferences.zig");
 const handlers = @import("base").handlers;
@@ -106,14 +107,14 @@ fn leaveIfAsked() void {
         .restart => {
             common.warning(@src(), "got signal %i - restarting", .{sig});
             leaving = true;
-            c.w_global.program.state = c.WSTATE_RESTARTING;
+            global.program.state = .restarting;
             shutdown.Shutdown(.restart);
             main.Restart(null, c.True);
         },
         .exit => {
             common.warning(@src(), "got signal %i - exiting...", .{sig});
             leaving = true;
-            c.w_global.program.state = c.WSTATE_EXITING;
+            global.program.state = .exiting;
             shutdown.Shutdown(.exit);
         },
         .abort => {

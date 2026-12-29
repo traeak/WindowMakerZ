@@ -5,6 +5,7 @@ const std = @import("std");
 const common = @import("../common.zig");
 const c = common.c;
 const cursors = @import("cursors.zig");
+const global = @import("../global.zig");
 const properties = @import("properties.zig");
 
 /// What a loop wants to know while something is dragged.
@@ -218,13 +219,13 @@ pub fn wListenToRoot(screen: *const c.WScreen) void {
         c.SubstructureNotifyMask | c.PointerMotionMask | c.SubstructureRedirectMask |
         c.ButtonPressMask | c.ButtonReleaseMask | c.KeyPressMask | c.KeyReleaseMask);
 
-    if (c.w_global.xext.xkb.supported != 0) {
+    if (global.xext.xkb.supported != 0) {
         const changes: c_uint = c.XkbNewKeyboardNotifyMask |
             if (@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) c.XkbIndicatorStateNotifyMask | c.XkbStateNotifyMask else 0;
         _ = c.XkbSelectEvents(c.dpy, c.XkbUseCoreKbd, changes, changes);
     }
     if (@hasDecl(c, "USE_RANDR")) {
-        if (c.w_global.xext.randr.supported != 0)
+        if (global.xext.randr.supported != 0)
             c.XRRSelectInput(c.dpy, screen.root_win, c.RRScreenChangeNotifyMask | c.RRCrtcChangeNotifyMask | c.RROutputChangeNotifyMask);
     }
 }

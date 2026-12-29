@@ -10,6 +10,7 @@ const dialogwindow = @import("dialogwindow.zig");
 const DialogWindow = dialogwindow.DialogWindow;
 const Scale = dialogwindow.Scale;
 const fonts = @import("fonts.zig");
+const global = @import("global.zig");
 const paint = @import("paint.zig");
 const render = @import("render");
 const ui = @import("ui");
@@ -164,7 +165,7 @@ fn description(allocator: std.mem.Allocator, screen: *c.WScreen) error{OutOfMemo
     }
     if (@hasDecl(c, "USE_RANDR")) {
         try add(allocator, &text, "\nRandR: ");
-        try add(allocator, &text, if (c.w_global.xext.randr.supported != 0) tr("supported") else tr("unsupported"));
+        try add(allocator, &text, if (global.xext.randr.supported != 0) tr("supported") else tr("unsupported"));
     }
     return text.items;
 }

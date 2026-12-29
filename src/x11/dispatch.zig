@@ -13,6 +13,7 @@ const colormap = @import("colormap.zig");
 const dialogwindow = @import("../dialogwindow.zig");
 const dragdrop = @import("dragdrop.zig");
 const events = @import("events.zig");
+const global = @import("../global.zig");
 const manager = @import("manager.zig");
 const objects = @import("objects.zig");
 const preferences = @import("../preferences.zig");
@@ -75,7 +76,7 @@ fn noteTime(event: *c.WEvent) void {
         c.SelectionClear, c.SelectionRequest, c.SelectionNotify => {},
         else => return,
     }
-    c.w_global.timestamp.last_event = event.time;
+    global.timestamp.last_event = event.time;
     if (@hasDecl(c, "USE_DOCK_XDND") and event.type == c.SelectionNotify) dragdrop.receive(&event.x11.xselection);
 }
 
@@ -137,7 +138,7 @@ pub fn wFateOf(window: c.Window) Fate {
 // Extensions. Their events have no fixed numbers.
 
 fn extension(event: *c.WEvent) void {
-    const known = &c.w_global.xext;
+    const known = &global.xext;
     const kind = event.type;
     if (@hasDecl(c, "USE_XSHAPE")) {
         if (known.shape.supported != 0 and kind == known.shape.event_base + c.ShapeNotify) shapeChanged(&event.x11);

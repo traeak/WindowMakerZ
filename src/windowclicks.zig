@@ -5,6 +5,7 @@ const common = @import("common.zig");
 const directions_zig = @import("directions.zig");
 const focus = @import("focus.zig");
 const framepaint = @import("framepaint.zig");
+const global = @import("global.zig");
 const hide = @import("hide.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
@@ -33,7 +34,7 @@ fn windowOf(data: ?*anyopaque) *Window {
 
 /// Without the state of keys like NumLock. The menu of the window disappears.
 fn begin(window: *Window, event: *c.WEvent) void {
-    event.state &= c.w_global.shortcut.modifiers_mask;
+    event.state &= global.shortcut.modifiers_mask;
     winmenu.CloseWindowMenu(window.screen_ptr);
 }
 
@@ -83,7 +84,7 @@ pub fn titlePressed(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callco
             _ = movewindow.wMouseMoveWindow(window, event);
         },
         c.Button3 => {
-            if (event.state != 0 or window.flags.internal_window or c.w_global.program.state == c.WSTATE_MODAL) return;
+            if (event.state != 0 or window.flags.internal_window or global.program.state == .modal) return;
             if (!grab(event, frame.titlebar, c.False)) return;
             winmenu.OpenWindowMenu(window, event.x_root, window.frame_y + frame.top_width, c.False);
             // The user can keep the button and choose with it
@@ -123,7 +124,7 @@ fn wheelButton(setting: [:0]const u8) ?c_uint {
 pub fn titleDoubleClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callconv(.c) void {
     const window = windowOf(data);
     const event: *c.WEvent = event_;
-    event.state &= c.w_global.shortcut.modifiers_mask;
+    event.state &= global.shortcut.modifiers_mask;
     const button = event.button;
     if (button == c.Button1) {
         enlarge(window, event.state);
@@ -230,7 +231,7 @@ fn isMouseButton(event: *const c.WEvent) bool {
 }
 
 fn askToClose(window: *const Window) void {
-    x11_client.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, c.w_global.timestamp.last_event);
+    x11_client.wClientSendProtocol(window, global.atom.wm.delete_window, global.timestamp.last_event);
 }
 
 pub fn closeClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callconv(.c) void {
@@ -258,7 +259,7 @@ pub fn miniaturizeClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) 
     begin(window, event);
     if (!isMouseButton(event)) return;
     if (window.protocols.MINIATURIZE_WINDOW and event.state == 0) {
-        x11_client.wClientSendProtocol(window, c.w_global.atom.gnustep.wm_miniaturize_window, c.w_global.timestamp.last_event);
+        x11_client.wClientSendProtocol(window, global.atom.gnustep.wm_miniaturize_window, global.timestamp.last_event);
     } else if (event.state & c.ControlMask != 0 or event.button == c.Button3) {
         const application = objects.wApplicationOf(window.main_window);
         if (application != null and !hasAttribute(window, "no_appicon")) hide.wHideApplication(application);

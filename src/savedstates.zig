@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const global = @import("global.zig");
 const names = @import("names.zig");
 const properties = @import("x11/properties.zig");
 const windowlist = @import("windowlist.zig");
@@ -93,7 +94,7 @@ pub fn forgetProcess(process: c.pid_t) void {
 
 /// Free the mark with free().
 pub fn beforeRestart(window: c.Window) ?c.WSavedState {
-    const atoms = &c.w_global.atom.wmaker;
+    const atoms = &global.atom.wmaker;
     const data = properties.wTakeNumbers(window, atoms.state, atoms.state, 10, null) orelse return null;
     defer common.free(data);
     var state: c.WSavedState = .{
@@ -117,7 +118,7 @@ pub fn beforeRestart(window: c.Window) ?c.WSavedState {
 }
 
 pub fn wWindowSaveState(window: *const c.WWindow) void {
-    const atoms = &c.w_global.atom.wmaker;
+    const atoms = &global.atom.wmaker;
     const flags = &window.flags;
     const core: *const c.WCoreWindow = window.frame.*.core;
     const old = &window.old_geometry;

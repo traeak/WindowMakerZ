@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const global = @import("../global.zig");
 const c = common.c;
 const gpa = common.gpa;
 const cast = common.cast;
@@ -457,7 +458,7 @@ pub fn wGetTransientFor(window: c.Window, owner: *c.Window) c.Bool {
 }
 
 pub fn PropGetClientLeader(window: c.Window) c.Window {
-    return readWindow(window, c.w_global.atom.wm.client_leader) orelse c.None;
+    return readWindow(window, global.atom.wm.client_leader) orelse c.None;
 }
 
 fn readWindow(window: c.Window, name: c.Atom) ?c.Window {
@@ -468,9 +469,9 @@ fn readWindow(window: c.Window, name: c.Atom) ?c.Window {
 
 pub fn PropGetProtocols(window: c.Window, protocols: *c.WProtocols) void {
     protocols.* = std.mem.zeroes(c.WProtocols);
-    const numbers = readNumbers(window, c.w_global.atom.wm.protocols, c.XA_ATOM, 0, false) orelse return;
+    const numbers = readNumbers(window, global.atom.wm.protocols, c.XA_ATOM, 0, false) orelse return;
     defer gpa.free(numbers);
-    const atoms = &c.w_global.atom;
+    const atoms = &global.atom;
     for (numbers) |number| {
         const protocol: c.Atom = @bitCast(number);
         if (protocol == atoms.wm.take_focus) {
@@ -486,7 +487,7 @@ pub fn PropGetProtocols(window: c.Window, protocols: *c.WProtocols) void {
 }
 
 pub fn PropGetGNUstepWMAttr(window: c.Window, result: *[*c]c.GNUstepWMAttributes) c.Bool {
-    const name = c.w_global.atom.gnustep.wm_attr;
+    const name = global.atom.gnustep.wm_attr;
     const numbers = readNumbers(window, name, name, 9, false) orelse return c.False;
     defer gpa.free(numbers);
     const attributes = gpa.create(c.GNUstepWMAttributes) catch common.oom();
@@ -511,7 +512,7 @@ fn bits(number: c_long) c.CARD32 {
 
 /// WM_STATE, or -1.
 pub fn PropGetWindowState(window: c.Window) c_int {
-    const name = c.w_global.atom.wm.state;
+    const name = global.atom.wm.state;
     const numbers = readNumbers(window, name, name, 1, false) orelse return -1;
     defer gpa.free(numbers);
     return @truncate(numbers[0]);
@@ -519,14 +520,14 @@ pub fn PropGetWindowState(window: c.Window) c_int {
 
 /// What we understand, for programs that ask.
 pub fn PropSetWMakerProtocols(root: c.Window) void {
-    const atoms = &c.w_global.atom.wmaker;
+    const atoms = &global.atom.wmaker;
     const protocols = [_]c.Atom{ atoms.menu, atoms.wm_function, atoms.noticeboard };
     wSetNumbers(root, atoms.wm_protocols, c.XA_ATOM, &protocols, protocols.len);
 }
 
 pub fn PropCleanUp(root: c.Window) void {
-    wDeleteProperty(root, c.w_global.atom.wmaker.wm_protocols);
-    wDeleteProperty(root, c.w_global.atom.wmaker.noticeboard);
+    wDeleteProperty(root, global.atom.wmaker.wm_protocols);
+    wDeleteProperty(root, global.atom.wmaker.noticeboard);
     wDeleteProperty(root, c.XA_WM_ICON_SIZE);
 }
 
@@ -549,5 +550,5 @@ pub fn PropSetIconTileHint(screen: *const c.WScreen, image: *const c.RImage) voi
             pixels[i * 4 + 3] = 255;
         }
     }
-    wSetText(screen.info_window, c.w_global.atom.wmaker.icon_tile, wAtom("_RGBA_IMAGE"), data.ptr, cast(c_int, data.len));
+    wSetText(screen.info_window, global.atom.wmaker.icon_tile, wAtom("_RGBA_IMAGE"), data.ptr, cast(c_int, data.len));
 }

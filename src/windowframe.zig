@@ -3,6 +3,7 @@
 const common = @import("common.zig");
 const framepaint = @import("framepaint.zig");
 const framewin = @import("framewin.zig");
+const global = @import("global.zig");
 const iconpaint = @import("iconpaint.zig");
 const icons = @import("icon.zig");
 const notifications = @import("notifications.zig");
@@ -195,7 +196,7 @@ pub fn wWindowConfigureBorders(window: *Window) void {
     const disappear = buttonsWhere(window, false);
     if (disappear != 0) framewin.wFrameWindowHideButton(frame, disappear);
 
-    if (window.flags.shaped and c.w_global.xext.shape.supported != 0) x11_client.wWindowSetShape(window);
+    if (window.flags.shaped and global.xext.shape.supported != 0) x11_client.wWindowSetShape(window);
 }
 
 /// Those that should appear, or those that should disappear.

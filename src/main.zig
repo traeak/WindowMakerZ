@@ -7,6 +7,7 @@ const Arguments = base.words.Arguments;
 const common = @import("common.zig");
 const dialogs = @import("dialogs.zig");
 const display_zig = @import("x11/display.zig");
+const global = @import("global.zig");
 const keyboard = @import("x11/keyboard.zig");
 const loop = @import("loop.zig");
 const monitor = @import("monitor.zig");
@@ -22,7 +23,6 @@ const tr = common.tr;
 const eql = std.mem.eql;
 const span = std.mem.span;
 
-export var w_global: c.struct_wmaker_global_variables = std.mem.zeroes(c.struct_wmaker_global_variables);
 /// C compilers rely on this alignment for arrays: the ABI promises it.
 export var wKeyBindings: [c.WKBD_LAST]c.WShortKey align(16) = std.mem.zeroes([c.WKBD_LAST]c.WShortKey);
 /// Without the directory.
@@ -38,10 +38,10 @@ var restart_arguments: ?[:null]?[*:0]const u8 = null;
 var several_screens = true;
 
 pub export fn main(count: c_int, arguments: [*c][*c]u8) c_int {
-    c.w_global.program.state = c.WSTATE_NORMAL;
-    c.w_global.timestamp.last_event = c.CurrentTime;
-    c.w_global.timestamp.focus_change = c.CurrentTime;
-    c.w_global.shortcut.modifiers_mask = 0xff;
+    global.program.state = .normal;
+    global.timestamp.last_event = c.CurrentTime;
+    global.timestamp.focus_change = c.CurrentTime;
+    global.shortcut.modifiers_mask = 0xff;
 
     // The process that watches over the window manager also needs what follows
     base.start(arguments[0]);
@@ -203,7 +203,7 @@ fn readOptions(argv: []const [*:0]const u8) void {
             .global_defaults_path => printPath(c.PKGCONFDIR),
             .user_config_path => printPath(paths.userConfig()),
             .user_state_path => printPath(paths.userState()),
-            .locale => c.w_global.locale = options.value(),
+            .locale => global.locale = options.value(),
             .display => display_name = options.value(),
             .visual_id => {
                 const list = options.value();
@@ -303,7 +303,7 @@ fn manageWindows(argv: []const [*:0]const u8) noreturn {
 
     keyboard.wReadModifiers();
     startup.manageScreens(!several_screens);
-    if (c.w_global.screen_count == 1) several_screens = false;
+    if (global.screen_count == 1) several_screens = false;
 
     loop.wRunInitScript();
     loop.EventLoop();
@@ -325,30 +325,30 @@ fn createConfiguration() void {
 }
 
 fn chooseLocale() void {
-    if (c.w_global.locale != null) {
-        _ = c.setenv("LANG", c.w_global.locale, 1);
+    if (global.locale != null) {
+        _ = c.setenv("LANG", global.locale, 1);
         // These would count more
         _ = c.unsetenv("LC_ALL");
         _ = c.unsetenv("LC_MESSAGES");
     } else {
         // The same order as for the messages
         for ([_][*:0]const u8{ "LC_ALL", "LC_MESSAGES", "LANG" }) |name| {
-            c.w_global.locale = std.c.getenv(name);
-            if (c.w_global.locale != null and c.w_global.locale[0] != 0) break;
+            global.locale = std.c.getenv(name);
+            if (global.locale != null and global.locale[0] != 0) break;
         }
     }
     _ = std.c.setlocale(.ALL, "");
     if (@hasDecl(c, "I18N")) display_zig.wUseLocaleForInput();
 
     // For the files of the menu
-    if (c.w_global.locale == null) return;
-    const locale = span(@as([*:0]const u8, c.w_global.locale));
+    if (global.locale == null) return;
+    const locale = span(@as([*:0]const u8, global.locale));
     if (locale.len == 0 or eql(u8, locale, "C") or eql(u8, locale, "POSIX")) {
-        c.w_global.locale = null;
+        global.locale = null;
         return;
     }
     const name = std.mem.sliceTo(locale, '.');
-    c.w_global.locale = (gpa.dupeSentinel(u8, name, 0) catch common.oom()).ptr;
+    global.locale = (gpa.dupeSentinel(u8, name, 0) catch common.oom()).ptr;
 }
 
 fn hasScreen(display: [*:0]const u8) bool {
@@ -370,7 +370,7 @@ pub fn Exit(status: c_int) noreturn {
 /// Gives the windows back before the end.
 pub fn wAbort(dump_core: c.Bool) callconv(.c) noreturn {
     var number: c_int = 0;
-    while (number < c.w_global.screen_count) : (number += 1) {
+    while (number < global.screen_count) : (number += 1) {
         if (startup.wScreenWithNumber(number)) |screen| shutdown.RestoreDesktop(screen);
     }
     _ = c.printf(tr("%s aborted.\n"), program_name);

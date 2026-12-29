@@ -7,6 +7,7 @@ const dialogs = @import("dialogs.zig");
 const directions_zig = @import("directions.zig");
 const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
+const global = @import("global.zig");
 const hide = @import("hide.zig");
 const icons = @import("icon.zig");
 const inspector = @import("inspector.zig");
@@ -223,7 +224,7 @@ fn commandChosen(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
         .miniaturize => if (window.flags.miniaturized) {
             miniaturize.wDeiconifyWindow(window);
         } else if (window.protocols.MINIATURIZE_WINDOW) {
-            x11_client.wClientSendProtocol(window, c.w_global.atom.gnustep.wm_miniaturize_window, c.w_global.timestamp.last_event);
+            x11_client.wClientSendProtocol(window, global.atom.gnustep.wm_miniaturize_window, global.timestamp.last_event);
         } else {
             miniaturize.wIconifyWindow(window);
         },
@@ -237,7 +238,7 @@ fn commandChosen(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
         },
         .attributes => inspector.wShowInspectorForWindow(window),
         .launch => _ = main.RelaunchWindow(window),
-        .close => x11_client.wClientSendProtocol(window, c.w_global.atom.wm.delete_window, c.w_global.timestamp.last_event),
+        .close => x11_client.wClientSendProtocol(window, global.atom.wm.delete_window, global.timestamp.last_event),
         .kill => {
             // It may close while we ask
             common.retain(window);

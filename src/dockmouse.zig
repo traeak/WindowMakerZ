@@ -16,6 +16,7 @@ const arrange = @import("arrange.zig");
 const clicks = @import("clicks.zig");
 const cores = @import("x11/window.zig");
 const events = @import("x11/events.zig");
+const global = @import("global.zig");
 const hide = @import("hide.zig");
 const iconpaint = @import("iconpaint.zig");
 const icons = @import("icon.zig");
@@ -67,7 +68,7 @@ fn pressed(descriptor: [*c]c.WObjDescriptor, press: [*c]c.WEvent) callconv(.c) v
     const icon = iconOf(descriptor);
     const dock: *Dock = icon.dock;
     const screen = screenOf(icon);
-    if (icon.editing or c.w_global.program.state == c.WSTATE_MODAL) return;
+    if (icon.editing or global.program.state == .modal) return;
 
     screen.last_dock = dock;
     if (dock.menu.*.flags.mapped) menus.wMenuUnmap(dock.menu);

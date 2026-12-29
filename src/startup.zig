@@ -22,6 +22,7 @@ const docklaunch = @import("docklaunch.zig");
 const docks = @import("dock.zig");
 const errors = @import("x11/errors.zig");
 const events = @import("x11/events.zig");
+const global = @import("global.zig");
 const hide = @import("hide.zig");
 const input = @import("x11/input.zig");
 const loop = @import("loop.zig");
@@ -39,11 +40,11 @@ const cast = common.cast;
 const gpa = common.gpa;
 const tr = common.tr;
 
-/// The ones that we manage, c.w_global.screen_count of them.
+/// The ones that we manage, global.screen_count of them.
 var screens: []*c.WScreen = &.{};
 
 fn known() []const *c.WScreen {
-    return screens[0..cast(usize, c.w_global.screen_count)];
+    return screens[0..cast(usize, global.screen_count)];
 }
 
 pub fn wScreenWithNumber(number: c_int) ?*c.WScreen {
@@ -68,9 +69,9 @@ fn withRoot(root: c.Window) ?*c.WScreen {
 }
 
 const Atom = struct { [*:0]const u8, *c.Atom };
-const wm = &c.w_global.atom.wm;
-const wmaker = &c.w_global.atom.wmaker;
-const gnustep = &c.w_global.atom.gnustep;
+const wm = &global.atom.wm;
+const wmaker = &global.atom.wmaker;
+const gnustep = &global.atom.gnustep;
 
 const atoms = [_]Atom{
     .{ "WM_STATE", &wm.state },
@@ -96,7 +97,7 @@ const atoms = [_]Atom{
     .{ c.GNUSTEP_WM_MINIATURIZE_WINDOW, &gnustep.wm_miniaturize_window },
     .{ c.GNUSTEP_TITLEBAR_STATE, &gnustep.titlebar_state },
 
-    .{ "_GTK_APPLICATION_OBJECT_PATH", &c.w_global.atom.desktop.gtk_object_path },
+    .{ "_GTK_APPLICATION_OBJECT_PATH", &global.atom.desktop.gtk_object_path },
 
     .{ "WM_IGNORE_FOCUS_EVENTS", &wm.ignore_focus_events },
 
@@ -113,7 +114,7 @@ fn findAtoms() void {
 
 /// Does not return if there is nothing to manage.
 pub fn manageScreens(default_screen_only: bool) void {
-    const shortcut = &c.w_global.shortcut;
+    const shortcut = &global.shortcut;
     // CapsLock, NumLock and ScrollLock do not matter for shortcuts
     shortcut.modifiers_mask = 0xff & ~@as(c_uint, c.LockMask) & ~input.wFindLockModifiers();
     shortcut.curpos = null;
@@ -143,7 +144,7 @@ pub fn manageScreens(default_screen_only: bool) void {
 }
 
 fn readSettings() void {
-    const domains = &c.w_global.domain;
+    const domains = &global.domain;
     domains.wmaker = defaults.open("WindowMaker", true);
     checkDomain(domains.wmaker);
     // What does not change until a restart, and is the same for all screens
@@ -177,7 +178,7 @@ fn checkDomain(domain: *const c.WDDomain) void {
 
 fn findExtensions() void {
     display.wFindExtensions();
-    if (c.w_global.xext.xkb.supported != 0) return;
+    if (global.xext.xkb.supported != 0) return;
     if (!@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) {
         common.warning(@src(), tr("XKB is not supported."), .{});
     } else if (preferences.modelock != 0) {
@@ -190,7 +191,7 @@ fn initScreens(default_only: bool) void {
     windowclicks.readWheelButtons();
     const count = if (default_only) 1 else cast(usize, display.wScreenCount());
     screens = gpa.alloc(*c.WScreen, count) catch common.oom();
-    c.w_global.screen_count = 0;
+    global.screen_count = 0;
     for (0..count) |i| {
         const number = if (count == 1) display.wDefaultScreen() else cast(c_int, i);
         const screen: *c.WScreen = managed.init(number) orelse {
@@ -202,7 +203,7 @@ fn initScreens(default_only: bool) void {
             continue;
         };
         screens[known().len] = screen;
-        c.w_global.screen_count += 1;
+        global.screen_count += 1;
     }
 }
 

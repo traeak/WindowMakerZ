@@ -21,6 +21,7 @@ const miniaturize = @import("miniaturize.zig");
 const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
 const events = @import("x11/events.zig");
+const global = @import("global.zig");
 const iconpaint = @import("iconpaint.zig");
 const imagefile = @import("imagefile.zig");
 const objects = @import("x11/objects.zig");
@@ -347,7 +348,7 @@ fn pressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) v
     const window: *Window = icon.owner;
     const button = event.*.button;
 
-    if (c.w_global.program.state == c.WSTATE_MODAL) return;
+    if (global.program.state == .modal) return;
     // The wheel
     if (button > c.Button3) return;
     if (clicks.IsDoubleClick(core.*.screen_ptr, event) != 0) return miniaturize.wDeiconifyWindow(window);

@@ -12,6 +12,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const cores = @import("x11/window.zig");
+const global = @import("global.zig");
 const menus = @import("menu.zig");
 const preferences = @import("preferences.zig");
 const properties = @import("x11/properties.zig");
@@ -145,7 +146,7 @@ fn shortened(text: [*:0]const u8, buffer: *Text) [*:0]const u8 {
 pub fn wAppMenuGet(screen: *c.WScreen, window: c.Window) ?*c.WMenu {
     var list: [*c][*c]u8 = undefined;
     var count: c_int = undefined;
-    if (properties.wGetStrings(window, c.w_global.atom.wmaker.menu, &list, &count) == 0) return null;
+    if (properties.wGetStrings(window, global.atom.wmaker.menu, &list, &count) == 0) return null;
     defer properties.wFreeStrings(list);
     if (count < 1) return null;
     if (!std.mem.eql(u8, std.mem.span(list[0]), "WMMenu 0")) {

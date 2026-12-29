@@ -19,6 +19,7 @@ const shortName = @import("appicon.zig").shortName;
 const slots = @import("dockslots.zig");
 const x11_client = @import("x11/client.zig");
 const appicons = @import("appicon.zig");
+const global = @import("global.zig");
 const menupaint = @import("menupaint.zig");
 const menus = @import("menu.zig");
 const objects = @import("x11/objects.zig");
@@ -47,17 +48,17 @@ const Icons = std.ArrayList(*AppIcon);
 /// docks stay. Programs can end, and their icons with them if they are not docked or only
 /// attracted: use common.retain() for an icon and look at `destroyed`.
 pub const Question = struct {
-    before: @TypeOf(c.w_global.program.state),
+    before: @TypeOf(global.program.state),
 
     pub fn begin() Question {
-        const state = &c.w_global.program.state;
+        const state = &global.program.state;
         const before = state.*;
-        if (before == c.WSTATE_NORMAL) state.* = c.WSTATE_MODAL;
+        if (before == .normal) state.* = .modal;
         return .{ .before = before };
     }
 
     pub fn end(question: Question) void {
-        c.w_global.program.state = question.before;
+        global.program.state = question.before;
     }
 };
 
@@ -275,10 +276,10 @@ fn hideOrUnhide(_: *Menu, entry: *Entry) void {
 }
 
 fn kill(menu: *Menu, entry: *Entry) void {
-    const state = &c.w_global.program.state;
-    if (state.* != c.WSTATE_NORMAL) return;
-    state.* = c.WSTATE_MODAL;
-    defer state.* = c.WSTATE_NORMAL;
+    const state = &global.program.state;
+    if (state.* != .normal) return;
+    state.* = .modal;
+    defer state.* = .normal;
 
     const icon = iconOf(entry);
     const screen: *Screen = menu.menu.*.screen_ptr;

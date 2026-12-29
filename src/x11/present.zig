@@ -5,6 +5,7 @@ const std = @import("std");
 const common = @import("../common.zig");
 const c = common.c;
 const colors = @import("colors.zig");
+const global = @import("../global.zig");
 const render = @import("render");
 const Image = render.Image;
 
@@ -92,7 +93,7 @@ pub fn wIsBitmap(drawable: c.Drawable) c.Bool {
 /// the threshold. Without an image it is a rectangle again.
 pub fn setShape(window: c.Window, image: ?*const Image, threshold: u8) void {
     if (!@hasDecl(c, "USE_XSHAPE")) return;
-    if (c.w_global.xext.shape.supported == 0) return;
+    if (global.xext.shape.supported == 0) return;
     const from = image orelse return c.XShapeCombineMask(c.dpy, window, c.ShapeBounding, 0, 0, c.None, c.ShapeSet);
     const stride = (from.w() + 7) / 8;
     const bits = common.gpa.alloc(u8, stride * from.h()) catch common.oom();
@@ -232,7 +233,7 @@ pub fn wRepaintScreen(screen: *const c.WScreen) void {
 pub fn ignoreFocusEvents(screen: *c.WScreen, ignore: bool) void {
     var event = std.mem.zeroes(c.XEvent);
     event.xclient.type = c.ClientMessage;
-    event.xclient.message_type = c.w_global.atom.wm.ignore_focus_events;
+    event.xclient.message_type = global.atom.wm.ignore_focus_events;
     event.xclient.format = 32;
     event.xclient.data.l[0] = @intFromBool(ignore);
     _ = c.XSendEvent(c.dpy, screen.info_window, c.True, c.EnterWindowMask, &event);
