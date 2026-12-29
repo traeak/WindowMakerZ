@@ -64,14 +64,14 @@ fn obey(data: *const [20]u8) void {
 
 /// The message can be about a program or about one of its windows.
 fn hide(window: c.Window, maybe: ?*c.WWindow, function: c_long) void {
-    const application: ?*c.WApplication = c.wApplicationOf(window);
+    const application: ?*c.WApplication = objects.wApplicationOf(window);
     switch (function) {
         c.WMFHideOtherApplications => if (application) |known| {
             hide_zig.wHideOtherApplications(known.main_window_desc);
         } else if (maybe) |managed| hide_zig.wHideOtherApplications(managed),
         c.WMFHideApplication => if (application) |known| {
             hide_zig.wHideApplication(known);
-        } else if (maybe) |managed| hide_zig.wHideApplication(c.wApplicationOf(managed.main_window)),
+        } else if (maybe) |managed| hide_zig.wHideApplication(objects.wApplicationOf(managed.main_window)),
         else => {},
     }
 }

@@ -5,9 +5,12 @@ const std = @import("std");
 const common = @import("common.zig");
 const cores = @import("x11/window.zig");
 const dock_file = @import("dock.zig");
+const icon_zig = @import("icon.zig");
 const slots = @import("dockslots.zig");
 const places = @import("slots.zig");
 const slide_zig = @import("slide.zig");
+const appicons = @import("appicon.zig");
+const wdefaults = @import("wdefaults.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -127,7 +130,7 @@ pub fn add(screen: *Screen) void {
 pub fn destroy(drawer: *Dock) void {
     const screen: *Screen = drawer.screen_ptr;
     const main = mainIcon(drawer);
-    c.wDefaultPurgeInfo(main.wm_instance, main.wm_class);
+    wdefaults.wDefaultPurgeInfo(main.wm_instance, main.wm_class);
 
     var icons: std.ArrayList(*AppIcon) = .empty;
     defer icons.deinit(gpa);
@@ -144,7 +147,7 @@ pub fn destroy(drawer: *Dock) void {
         } else if (!icon.destroyed) dock_file.takeAllOut(drawer, icons.items);
     } else if (icons.items.len > 0) dock_file.takeAllOut(drawer, icons.items);
 
-    c.wAppIconDestroy(main);
+    appicons.wAppIconDestroy(main);
     remove(screen, drawer);
     if (screen.attracting_drawer == @as([*c]Dock, drawer)) screen.attracting_drawer = null;
     dock_file.free(drawer);
@@ -163,7 +166,7 @@ pub fn swap(screen: *Screen, x: c_int) void {
             useSide(drawer, icon);
             icon.x_pos = position(x, icon.xindex);
             // With the new tile
-            if (icon == mainIcon(drawer)) c.wIconUpdate(icon.icon);
+            if (icon == mainIcon(drawer)) icon_zig.wIconUpdate(icon.icon);
             cores.wCoreMove(coreOf(icon), icon.x_pos, icon.y_pos);
         };
     }

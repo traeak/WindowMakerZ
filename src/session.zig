@@ -6,6 +6,7 @@ const Arguments = @import("base").words.Arguments;
 const common = @import("common.zig");
 const main = @import("main.zig");
 const names = @import("names.zig");
+const objects = @import("x11/objects.zig");
 const windowlist = @import("windowlist.zig");
 const c = common.c;
 const cast = common.cast;
@@ -136,7 +137,7 @@ pub fn wSessionSaveState(screen: *c.WScreen) void {
         const can_differ = id == c.None and common.hasAttribute(window, "shared_appicon");
         if (std.mem.findScalar(c.Window, saved.items, id) != null and !can_differ) continue;
         if (common.hasAttribute(window, "dont_save_session")) continue;
-        const state = describe(window, c.wApplicationOf(window.main_window)) orelse continue;
+        const state = describe(window, objects.wApplicationOf(window.main_window)) orelse continue;
         list.add(state);
         saved.append(gpa, id) catch common.oom();
     }

@@ -4,18 +4,20 @@
 const std = @import("std");
 const common = @import("common.zig");
 const cores = @import("x11/window.zig");
+const iconpaint = @import("iconpaint.zig");
 const present = @import("x11/present.zig");
 const stacking = @import("stacking.zig");
 const timers = @import("timers.zig");
 const xinerama = @import("xinerama.zig");
 const zoom = @import("zoom.zig");
+const applications = @import("application.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
 
 /// What the icon looks like, but pale.
 pub fn wShowGhostIcon(icon: *c.WIcon, window: c.Window) void {
-    const image: *c.RImage = c.wIconRenderPicture(icon) orelse return;
+    const image: *c.RImage = iconpaint.wIconRenderPicture(icon) orelse return;
     defer c.RReleaseImage(image);
     c.RClearImage(image, &.{ .red = 0xff, .green = 0xff, .blue = 0xff, .alpha = 200 });
     present.wShowImage(icon.core.*.screen_ptr, window, image);
@@ -70,7 +72,7 @@ const Bounce = struct {
     }
 };
 
-export fn wAppBounce(application: *c.WApplication) void {
+pub fn wAppBounce(application: *c.WApplication) void {
     const wanted = &c.wPreferences;
     if (wanted.no_animations != 0 or wanted.do_not_make_appicons_bounce != 0) return;
     if (application.flags.bouncing) return;
@@ -106,7 +108,7 @@ fn move(bounce: *Bounce) void {
     stacking.CommitStackingForWindow(core);
     application.flags.bouncing = false;
     timers.stop(&bounce.timer);
-    c.wApplicationDestroy(application);
+    applications.wApplicationDestroy(application);
     gpa.destroy(bounce);
 }
 
@@ -135,7 +137,7 @@ fn directionOf(app_icon: *c.WAppIcon) Direction {
 
 const urgent_delay = 3000; // ms
 
-export fn wAppBounceWhileUrgent(maybe: ?*c.WApplication) void {
+pub fn wAppBounceWhileUrgent(maybe: ?*c.WApplication) void {
     const application = maybe orelse return;
     if (!isUrgent(application)) return timers.stop(&application.urgent_bounce_timer);
     if (application.urgent_bounce_timer != 0) return;

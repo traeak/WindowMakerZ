@@ -18,8 +18,12 @@ const slide = @import("slide.zig");
 const stacking = @import("stacking.zig");
 const commands = @import("commands.zig");
 const cores = @import("x11/window.zig");
+const iconpaint = @import("iconpaint.zig");
 const names = @import("names.zig");
 const xinerama = @import("xinerama.zig");
+const appicons = @import("appicon.zig");
+const objects = @import("x11/objects.zig");
+const wdefaults = @import("wdefaults.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -34,8 +38,8 @@ const screenOf = dock_file.screenOf;
 
 /// Also saves the image, for the time when the program does not run.
 pub fn paint(icon: *AppIcon) void {
-    c.wIconPaint(icon.icon);
-    if (!dock_file.isMainClipIcon(icon) and !drawers.isMainIcon(icon)) c.save_appicon(icon);
+    iconpaint.wIconPaint(icon.icon);
+    if (!dock_file.isMainClipIcon(icon) and !drawers.isMainIcon(icon)) appicons.save_appicon(icon);
 }
 
 fn paintLater(icon: *AppIcon) void {
@@ -59,7 +63,7 @@ pub fn launch(icon: *AppIcon, kind: Kind) void {
     }
     if (icon.wm_instance != null or icon.wm_class != null) {
         var attributes = std.mem.zeroes(c.WWindowAttributes);
-        c.wDefaultFillAttributes(icon.wm_instance, icon.wm_class, &attributes, null, c.True);
+        wdefaults.wDefaultFillAttributes(icon.wm_instance, icon.wm_class, &attributes, null, c.True);
         // Then it will show an icon that we recognize
         if (!attributes.no_appicon and (kind == .drop or !icon.buggy_app)) icon.launching = true else icon.running = false;
     }
@@ -276,7 +280,7 @@ export fn wDockTrackWindowLaunch(dock: *Dock, window: c.Window) void {
 fn arrived(dock: *Dock, icon: *AppIcon, window: c.Window, program: Program) void {
     if (!icon.relaunching) {
         // It has no icon of its own, so we would not know when it ends
-        if (c.wApplicationOf(window) == null) {
+        if (objects.wApplicationOf(window) == null) {
             icon.forced_dock = true;
             icon.running = false;
         }
@@ -294,16 +298,16 @@ fn arrived(dock: *Dock, icon: *AppIcon, window: c.Window, program: Program) void
 /// From where the icon would be if it was not docked.
 fn slideIn(dock: *const Dock, icon: *const AppIcon, program: Program) void {
     const screen: *Screen = dock.screen_ptr;
-    const copy: *AppIcon = c.wAppIconCreateForDock(screen, null, program.instance, program.class, c.TILE_NORMAL);
-    defer c.wAppIconDestroy(copy);
+    const copy: *AppIcon = appicons.wAppIconCreateForDock(screen, null, program.instance, program.class, c.TILE_NORMAL);
+    defer appicons.wAppIconDestroy(copy);
     var x: c_int = 0;
     var y: c_int = 0;
     placement.PlaceIcon(screen, &x, &y, xinerama.wGetHeadForWindow(copy.icon.*.owner));
-    c.wAppIconMove(copy, x, y);
+    appicons.wAppIconMove(copy, x, y);
     if (dock.lowered) stacking.wLowerFrame(coreOf(copy));
     cores.wCoreMap(coreOf(copy));
     copy.launching = true;
-    c.wIconPaint(copy.icon);
+    iconpaint.wIconPaint(copy.icon);
     slide.slide_window(coreOf(copy).window, x, y, icon.x_pos, icon.y_pos);
     cores.wCoreUnmap(coreOf(copy));
 }

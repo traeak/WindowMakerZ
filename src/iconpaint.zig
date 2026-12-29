@@ -5,6 +5,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const c = common.c;
 const fonts = @import("fonts.zig");
+const objects = @import("x11/objects.zig");
 const paint = @import("paint.zig");
 const present = @import("x11/present.zig");
 const render = @import("render");
@@ -12,7 +13,7 @@ const Canvas = render.Canvas;
 const Color = render.Color;
 const Image = render.Image;
 
-export fn wIconPaint(icon: ?*c.WIcon) void {
+pub fn wIconPaint(icon: ?*c.WIcon) void {
     const painted = icon orelse return;
     const core: *c.WCoreWindow = painted.core orelse return;
     const image = renderPicture(painted) orelse return;
@@ -34,7 +35,7 @@ export fn wIconPaint(icon: ?*c.WIcon) void {
 }
 
 /// Only the tile and the picture on it. The caller has to release it.
-export fn wIconRenderPicture(icon: *c.WIcon) ?*c.RImage {
+pub fn wIconRenderPicture(icon: *c.WIcon) ?*c.RImage {
     return @ptrCast(renderPicture(icon));
 }
 
@@ -129,7 +130,7 @@ fn drawAppIcon(aicon: *const c.WAppIcon, canvas: Canvas) void {
 
 fn isHidden(aicon: *const c.WAppIcon) bool {
     const owner: *c.WWindow = aicon.icon.*.owner orelse return false;
-    const application: *c.WApplication = c.wApplicationOf(owner.main_window) orelse return false;
+    const application: *c.WApplication = objects.wApplicationOf(owner.main_window) orelse return false;
     return application.flags.hidden;
 }
 

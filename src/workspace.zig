@@ -17,6 +17,8 @@ const arrange = @import("arrange.zig");
 const backgrounds = @import("backgrounds.zig");
 const cores = @import("x11/window.zig");
 const events = @import("x11/events.zig");
+const iconpaint = @import("iconpaint.zig");
+const objects = @import("x11/objects.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -187,7 +189,7 @@ export fn wWorkspaceRename(screen: *c.WScreen, number: c_int, text: [*:0]const u
         replaceText(&entry.text, name);
         c.wMenuRealize(menu);
     }
-    if (screen.clip_icon) |icon| c.wIconPaint(icon.*.icon);
+    if (screen.clip_icon) |icon| iconpaint.wIconPaint(icon.*.icon);
     notifications.workspace_renamed.tell(.{ .screen = screen, .workspace = number });
 }
 
@@ -244,14 +246,14 @@ export fn wWorkspaceForceChange(screen: *c.WScreen, number: c_int) void {
 
     // The icons of several workspaces could lie on top of each other
     if (c.wPreferences.sticky_icons == 0) arrange.wArrangeIcons(screen, c.False);
-    if (screen.dock) |dock| c.wIconPaint(dock.*.icon_array[0].*.icon);
+    if (screen.dock) |dock| iconpaint.wIconPaint(dock.*.icon_array[0].*.icon);
     const clip = screen.workspaces[@intCast(number)].*.clip;
     if (hasClips() and (clip.*.auto_collapse or clip.*.auto_raise_lower)) {
         // Then it notices if the pointer is on it
         cores.wCoreUnmap(screen.clip_icon.*.icon.*.core);
         cores.wCoreMap(screen.clip_icon.*.icon.*.core);
     } else if (screen.clip_icon) |icon| {
-        c.wIconPaint(icon.*.icon);
+        iconpaint.wIconPaint(icon.*.icon);
     }
     c.wScreenUpdateUsableArea(screen);
     pagerinfo.tellSize(screen);
@@ -296,7 +298,7 @@ fn showWindows(screen: *c.WScreen, number: c_int) ?*c.WWindow {
             }
         } else if (isOmnipresent(window)) {
             window.frame.*.workspace = @intCast(number);
-            if (@as(?*c.WApplication, c.wApplicationOf(window.main_window))) |application| application.last_workspace = number;
+            if (@as(?*c.WApplication, objects.wApplicationOf(window.main_window))) |application| application.last_workspace = number;
             if (omnipresent == null and isShown(window)) omnipresent = window;
         } else {
             if (isShown(window) and !window.flags.changing_workspace) hidden.append(gpa, window) catch common.oom();

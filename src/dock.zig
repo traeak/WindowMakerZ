@@ -14,8 +14,12 @@ const slots = @import("dockslots.zig");
 const stacking_zig = @import("stacking.zig");
 const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
+const icon_zig = @import("icon.zig");
+const iconpaint = @import("iconpaint.zig");
 const names = @import("names.zig");
 const xinerama = @import("xinerama.zig");
+const appicons = @import("appicon.zig");
+const objects = @import("x11/objects.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -116,9 +120,9 @@ pub fn createMainIcon(screen: *Screen, kind: c_int, name: ?[*:0]const u8) *AppIc
     if (kind == c.WM_CLIP and screen.clip_icon != null) return screen.clip_icon;
 
     const icon: *AppIcon = switch (kind) {
-        c.WM_CLIP => c.wAppIconCreateForDock(screen, null, "Logo", "WMClip", c.TILE_CLIP),
-        c.WM_DRAWER => c.wAppIconCreateForDock(screen, null, name orelse drawers.newName(screen), "WMDrawer", c.TILE_DRAWER),
-        else => c.wAppIconCreateForDock(screen, null, "Logo", "WMDock", c.TILE_NORMAL),
+        c.WM_CLIP => appicons.wAppIconCreateForDock(screen, null, "Logo", "WMClip", c.TILE_CLIP),
+        c.WM_DRAWER => appicons.wAppIconCreateForDock(screen, null, name orelse drawers.newName(screen), "WMDrawer", c.TILE_DRAWER),
+        else => appicons.wAppIconCreateForDock(screen, null, "Logo", "WMDock", c.TILE_NORMAL),
     };
     icon.xindex = 0;
     icon.yindex = 0;
@@ -159,7 +163,7 @@ pub fn free(dock: *Dock) void {
 
 /// The icon goes to the others if its program runs, or else it is destroyed.
 pub fn takeOut(dock: *Dock, icon: *AppIcon) void {
-    const stays = icon.running and c.wApplicationOf(icon.main_window) != null;
+    const stays = icon.running and objects.wApplicationOf(icon.main_window) != null;
     const is_hidden = !dock.mapped or dock.collapsed;
     wDockDetach(dock, icon);
     if (!stays) return;
@@ -244,9 +248,9 @@ export fn wDockAttachIcon(dock: *Dock, icon: *AppIcon, column: c_int, row: c_int
     place(dock, icon, column, row);
     mouse.listen(icon);
     putUnderPrevious(dock, free_entry);
-    c.wAppIconMove(icon, icon.x_pos, icon.y_pos);
-    c.wIconPaint(icon.icon);
-    c.save_appicon(icon);
+    appicons.wAppIconMove(icon, icon.x_pos, icon.y_pos);
+    iconpaint.wIconPaint(icon.icon);
+    appicons.save_appicon(icon);
     if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(dock.screen_ptr, c.True);
 
     if (has_drops) proposeCommand(&icon.dnd_command, icon.command, "%d");
@@ -284,7 +288,7 @@ pub export fn wDockMoveIconBetweenDocks(from: *Dock, maybe: ?*Dock, icon: *AppIc
     to.icon_count += 1;
     icon.dock = to;
 
-    if (icon.icon.*.selected) c.wIconSelect(icon.icon);
+    if (icon.icon.*.selected) icon_zig.wIconSelect(icon.icon);
     // In these it is one to keep
     if (icon.command != null and to.type != c.WM_CLIP) {
         icon.attracted = false;
@@ -293,7 +297,7 @@ pub export fn wDockMoveIconBetweenDocks(from: *Dock, maybe: ?*Dock, icon: *AppIc
     if (from.auto_collapse or from.auto_raise_lower) mouse.left(from);
     place(to, icon, column, row);
     putUnderPrevious(to, free_entry);
-    c.wIconPaint(icon.icon);
+    iconpaint.wIconPaint(icon.icon);
     return c.True;
 }
 
@@ -309,7 +313,7 @@ export fn wDockDetach(dock: *Dock, icon: *AppIcon) void {
     icon.attracted = false;
     icon.auto_launch = false;
     image.shadowed = false;
-    if (image.selected) c.wIconSelect(image);
+    if (image.selected) icon_zig.wIconSelect(image);
     forget(&icon.command);
     if (has_drops) forget(&icon.dnd_command);
     forget(&icon.paste_command);
@@ -318,24 +322,24 @@ export fn wDockDetach(dock: *Dock, icon: *AppIcon) void {
     icon.xindex = -1;
     icon.yindex = -1;
     dock.icon_count -= 1;
-    c.remove_cache_icon(image.file);
+    icon_zig.remove_cache_icon(image.file);
 
-    const application: ?*c.WApplication = c.wApplicationOf(icon.main_window);
+    const application: ?*c.WApplication = objects.wApplicationOf(icon.main_window);
     if (!icon.running or application == null) {
         // One that should not have an icon runs without the dock knowing
         if (application) |known| if (known.app_icon == @as([*c]AppIcon, icon)) {
             known.app_icon = null;
         };
-        c.wAppIconDestroy(icon);
+        appicons.wAppIconDestroy(icon);
     } else {
         const descriptor = &image.core.*.descriptor;
-        descriptor.handle_mousedown = c.appIconMouseDown;
+        descriptor.handle_mousedown = appicons.appIconMouseDown;
         descriptor.handle_enternotify = null;
         descriptor.handle_leavenotify = null;
         descriptor.parent_type = c.WCLASS_APPICON;
         descriptor.parent = icon;
         stacking_zig.ChangeStackingLevel(image.core, c.NORMAL_ICON_LEVEL);
-        c.wIconPaint(image);
+        iconpaint.wIconPaint(image);
         if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(dock.screen_ptr, c.True);
     }
     if (dock.auto_collapse or dock.auto_raise_lower) mouse.left(dock);
@@ -365,7 +369,7 @@ pub export fn wClipMakeIconOmnipresent(icon: *AppIcon, omnipresent: c_int) c_int
     const screen = screenOf(icon);
     if ((screen.dock != null and icon.dock == screen.dock) or isMainClipIcon(icon)) return c.WO_NOT_APPLICABLE;
     if (icon.omnipresent == (omnipresent != 0)) return c.WO_SUCCESS;
-    defer c.wIconPaint(icon.icon);
+    defer iconpaint.wIconPaint(icon.icon);
 
     if (omnipresent == 0) {
         icon.omnipresent = false;

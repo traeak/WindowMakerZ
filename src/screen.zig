@@ -31,6 +31,7 @@ const selection = @import("x11/selection.zig");
 const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
 const pixmaps = @import("pixmap.zig");
+const wdefaults = @import("wdefaults.zig");
 const xinerama = @import("xinerama.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
@@ -171,7 +172,7 @@ fn shared(pixmap: ?*c.WPixmap) ?*c.WPixmap {
 
 /// The icon that the dialogs show.
 export fn create_logo_image(screen: *c.WScreen) void {
-    const image = c.get_icon_image(screen, "Logo", "WMPanel", 128) orelse {
+    const image = wdefaults.get_icon_image(screen, "Logo", "WMPanel", 128) orelse {
         common.warning(@src(), tr("could not load logo image for panels: %s"), .{c.RMessageForError(c.RErrorCode)});
         return;
     };

@@ -10,6 +10,7 @@ const keyboard = @import("x11/keyboard.zig");
 const maximize = @import("maximize.zig");
 const miniaturize = @import("miniaturize.zig");
 const movewindow = @import("movewindow.zig");
+const objects = @import("x11/objects.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 const programsettings = @import("programsettings.zig");
@@ -257,7 +258,7 @@ pub fn miniaturizeClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) 
     if (window.protocols.MINIATURIZE_WINDOW and event.state == 0) {
         x11_client.wClientSendProtocol(window, c.w_global.atom.gnustep.wm_miniaturize_window, c.w_global.timestamp.last_event);
     } else if (event.state & c.ControlMask != 0 or event.button == c.Button3) {
-        const application = c.wApplicationOf(window.main_window);
+        const application = objects.wApplicationOf(window.main_window);
         if (application != null and !hasAttribute(window, "no_appicon")) hide.wHideApplication(application);
     } else if (event.state == 0) {
         miniaturize.wIconifyWindow(window);

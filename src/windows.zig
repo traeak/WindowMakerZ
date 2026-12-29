@@ -17,6 +17,8 @@ const miniaturize = @import("miniaturize.zig");
 const shade = @import("shade.zig");
 const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
+const applications = @import("application.zig");
+const objects = @import("x11/objects.zig");
 const c = common.c;
 
 fn known(window: c.Window) ?*c.WWindow {
@@ -58,7 +60,7 @@ pub fn mapRequested(parent: c.Window, window: c.Window) void {
         fullscreen.enter(managed);
     }
     if (flags.hidden) {
-        const application = c.wApplicationOf(managed.main_window);
+        const application = objects.wApplicationOf(managed.main_window);
         flags.hidden = false;
         flags.skip_next_animation = true;
         if (application != null) hide.wHideApplication(application);
@@ -71,10 +73,10 @@ fn showAgain(window: *c.WWindow) void {
     if (!window.flags.hidden) return;
 
     const leader = window.main_window;
-    const application: *c.WApplication = c.wApplicationOf(leader) orelse return hide.showWindow(window);
+    const application: *c.WApplication = objects.wApplicationOf(leader) orelse return hide.showWindow(window);
     c.wWorkspaceChange(window.screen_ptr, application.last_workspace);
     // It may have quit meanwhile
-    hide.wUnhideApplication(c.wApplicationOf(leader), c.False, c.False);
+    hide.wUnhideApplication(objects.wApplicationOf(leader), c.False, c.False);
 }
 
 pub fn destroyed(parent: c.Window, window: c.Window) void {
@@ -82,7 +84,7 @@ pub fn destroyed(parent: c.Window, window: c.Window) void {
     if (known(window)) |managed| c.wUnmanageWindow(managed, c.False, c.True);
     if (maybe_screen) |screen| forgetLeader(screen, window);
 
-    const application: *c.WApplication = c.wApplicationOf(window) orelse return;
+    const application: *c.WApplication = objects.wApplicationOf(window) orelse return;
     if (window == application.main_window) {
         application.refcount = 0;
         var next: ?*c.WWindow = application.main_window_desc.*.screen_ptr.*.focused_window;
@@ -90,7 +92,7 @@ pub fn destroyed(parent: c.Window, window: c.Window) void {
             if (member.main_window == window) member.main_window = c.None;
         }
     }
-    c.wApplicationDestroy(application);
+    applications.wApplicationDestroy(application);
 }
 
 /// The programs that share an icon have a leader that we made.
@@ -156,7 +158,7 @@ pub fn propertyChanged(window: c.Window, property: c.Atom) void {
         if (x11_client.wWindowExists(managed.client_win) == 0) return;
         client.wClientCheckProperty(managed, property);
     }
-    if (@as(?*c.WApplication, c.wApplicationOf(window))) |application| {
+    if (@as(?*c.WApplication, objects.wApplicationOf(window))) |application| {
         client.wClientCheckProperty(application.main_window_desc, property);
     }
 }

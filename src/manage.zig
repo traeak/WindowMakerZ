@@ -28,6 +28,8 @@ const windows = @import("window.zig");
 const windowtypes = @import("windowtypes.zig");
 const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
+const applications = @import("application.zig");
+const wdefaults = @import("wdefaults.zig");
 const settings = &c.wPreferences;
 
 const Window = c.WWindow;
@@ -180,7 +182,7 @@ fn readProperties(screen: *c.WScreen, window: *Window, id: c.Window, info: *cons
         }
         if (hints.flags & c.XUrgencyHint != 0) {
             flags.urgent = true;
-            c.wAppBounceWhileUrgent(c.wApplicationOf(window.main_window));
+            superfluous.wAppBounceWhileUrgent(objects.wApplicationOf(window.main_window));
         }
     }
     properties.PropGetProtocols(id, &window.protocols);
@@ -213,7 +215,7 @@ fn findLeader(window: *Window, withdraw: bool) void {
     if (window.flags.is_gnustep or window.flags.is_dockapp) client.shared_appicon = false;
     if (main == c.None) return;
     if (properties.wHasProperty(main, c.w_global.atom.wmaker.menu) != 0) client.shared_appicon = false;
-    const application: ?*const c.WApplication = c.wApplicationOf(main);
+    const application: ?*const c.WApplication = objects.wApplicationOf(main);
     if (application) |known| if (known.app_icon != null) {
         client.shared_appicon = false;
     };
@@ -271,7 +273,7 @@ fn lowBits(directions: c_int) u16 {
 
 fn sessionWorkspace(screen: *c.WScreen, window: *const Window, state: *const c.WSavedState) c_int {
     if (isOmnipresent(window)) return screen.current_workspace;
-    const wanted = c.wDefaultGetStartWorkspace(screen, window.wm_instance, window.wm_class);
+    const wanted = wdefaults.wDefaultGetStartWorkspace(screen, window.wm_instance, window.wm_class);
     if (wanted >= 0 and wanted < screen.workspace_count) return wanted;
     return if (state.workspace >= screen.workspace_count) screen.current_workspace else state.workspace;
 }
@@ -280,7 +282,7 @@ fn sessionWorkspace(screen: *c.WScreen, window: *const Window, state: *const c.W
 fn startWorkspace(screen: *c.WScreen, window: *const Window, owner: ?*const Window, known: c_int) c_int {
     const count = screen.workspace_count;
     if (known >= 0) return @rem(known, count);
-    const wanted = c.wDefaultGetStartWorkspace(screen, window.wm_instance, window.wm_class);
+    const wanted = wdefaults.wDefaultGetStartWorkspace(screen, window.wm_instance, window.wm_class);
     if (wanted >= 0 and wanted < count and !isOmnipresent(window)) return wanted;
     if (settings.open_transients_with_parent != 0) if (owner) |parent| return parent.frame.*.workspace;
     return screen.current_workspace;
@@ -422,7 +424,7 @@ fn joinApplication(window: *Window, workspace: c_int) bool {
         known.main_window = known.client_win;
     };
 
-    const application: *c.WApplication = c.wApplicationCreate(window) orelse return false;
+    const application: *c.WApplication = applications.wApplicationCreate(window) orelse return false;
     application.last_workspace = workspace;
     var appeared = false;
     if (window.flags.hidden) {
@@ -436,7 +438,7 @@ fn joinApplication(window: *Window, workspace: c_int) bool {
             appeared = true;
         }
     }
-    c.wAppBounce(application);
+    superfluous.wAppBounce(application);
     return appeared;
 }
 

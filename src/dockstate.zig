@@ -10,6 +10,7 @@ const drawers = @import("drawers.zig");
 const mouse = @import("dockmouse.zig");
 const slots = @import("dockslots.zig");
 const stacking = @import("stacking.zig");
+const appicons = @import("appicon.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -170,7 +171,7 @@ fn restoreIcon(screen: *Screen, state: *const PropList, kind: c_int, index: c_in
     if (name.isEmpty()) return null;
     if (std.mem.eql(u8, command, "-")) return null;
 
-    const icon: *AppIcon = c.wAppIconCreateForDock(screen, command, name.instance, name.class, c.TILE_NORMAL);
+    const icon: *AppIcon = appicons.wAppIconCreateForDock(screen, command, name.instance, name.class, c.TILE_NORMAL);
     mouse.listen(icon);
     restoreCommands(icon, state);
     icon.auto_launch = iconFlag(state, "AutoLaunch");
@@ -285,7 +286,7 @@ fn restorePrograms(dock: *Dock, state: *const PropList) void {
     } else if (mainIcon(dock) != default) {
         // The clip can be a part of the dock
         if (dock_file.isMainClipIcon(default)) screen.clip_icon = mainIcon(dock);
-        c.wAppIconDestroy(default);
+        appicons.wAppIconDestroy(default);
     }
 }
 

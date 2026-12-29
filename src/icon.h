@@ -17,7 +17,6 @@
  *  with this program; if not, see <https://www.gnu.org/licenses/>.
  */
 
-
 #ifndef WMICON_H_
 #define WMICON_H_
 
@@ -57,28 +56,4 @@ typedef struct WIcon {
 	WTimer		blink_timer;	/* moves the dashes of a selected one */
 } WIcon;
 
-WIcon *icon_create_for_dock(WScreen *scr, const char *command, const char *wm_instance, const char *wm_class, int tile);
-WIcon *icon_create_for_wwindow(WWindow *wwin);
-
-void set_icon_image_from_database(WIcon *icon, const char *wm_instance, const char *wm_class, const char *command);
-void wIconDestroy(WIcon *icon);
-void wIconPaint(WIcon *icon);
-RImage *wIconRenderPicture(WIcon *icon);
-void wIconUpdate(WIcon *icon);
-void wIconSelect(WIcon *icon);
-void wIconChangeTitle(WIcon *icon, WWindow *wwin);
-
-int wIconChangeImageFile(WIcon *icon, const char *file);
-
-RImage *wIconValidateIconSize(RImage *icon, int max_size);
-RImage *get_rimage_icon_from_wm_hints(WIcon *icon);
-
-char *wIconStore(WIcon *icon);
-char *get_name_for_instance_class(const char *wm_instance, const char *wm_class);
-
-void wIconSetHighlited(WIcon *icon, Bool flag);
-void set_icon_image_from_image(WIcon *icon, RImage *image);
-void set_icon_minipreview(WIcon *icon, RImage *image);
-
-void remove_cache_icon(char *filename);
 #endif /* WMICON_H_ */

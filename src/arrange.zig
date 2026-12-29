@@ -3,6 +3,7 @@
 const common = @import("common.zig");
 const slide = @import("slide.zig");
 const xinerama = @import("xinerama.zig");
+const appicons = @import("appicon.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -72,7 +73,7 @@ pub fn wArrangeIcons(screen: *c.WScreen, all: c.Bool) void {
         {
             slide.slide_window(icon.icon.*.core.*.window, icon.x_pos, icon.y_pos, place.x, place.y);
         }
-        c.wAppIconMove(icon, place.x, place.y);
+        appicons.wAppIconMove(icon, place.x, place.y);
     }
 
     var miniwindow: ?*c.WWindow = screen.focused_window;

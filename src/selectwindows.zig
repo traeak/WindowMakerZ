@@ -3,6 +3,7 @@
 const common = @import("common.zig");
 const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
+const icons = @import("icon.zig");
 const input = @import("x11/input.zig");
 const outline = @import("x11/outline.zig");
 const windowlist = @import("windowlist.zig");
@@ -14,8 +15,7 @@ pub fn unselectAll(screen: *c.WScreen) void {
         const left = windowlist.windows(screen.selected_windows);
         if (left.len == 0) break;
         const window = left[0];
-        const icon: ?*c.WIcon = window.icon;
-        if (window.flags.miniaturized and icon != null and icon.?.selected) c.wIconSelect(icon);
+        if (window.flags.miniaturized) if (@as(?*c.WIcon, window.icon)) |icon| if (icon.selected) icons.wIconSelect(icon);
         focus.wSelectWindow(window, c.False);
     }
     windowlist.free(&screen.selected_windows);

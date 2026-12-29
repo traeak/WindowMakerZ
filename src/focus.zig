@@ -14,6 +14,8 @@ const input = @import("x11/input.zig");
 const shade = @import("shade.zig");
 const stacking = @import("stacking.zig");
 const x11_client = @import("x11/client.zig");
+const applications = @import("application.zig");
+const objects = @import("x11/objects.zig");
 const c = common.c;
 const cast = common.cast;
 const hasAttribute = common.hasAttribute;
@@ -28,7 +30,7 @@ fn isLater(time: c.Time, other: c.Time) bool {
 
 fn deactivate(application: *c.WApplication) void {
     appmenu.wAppMenuUnmap(application.menu);
-    if (c.wPreferences.highlight_active_app != 0) c.wApplicationDeactivate(application);
+    if (c.wPreferences.highlight_active_app != 0) applications.wApplicationDeactivate(application);
 }
 
 /// The window becomes the head of the list of windows. Without one nothing has the focus.
@@ -41,7 +43,7 @@ pub fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
     last_screen = old_screen;
     const before: ?*c.WWindow = old_screen.focused_window;
     c.w_global.timestamp.focus_change = time;
-    const old_application: ?*c.WApplication = if (before) |old| c.wApplicationOf(old.main_window) else null;
+    const old_application: ?*c.WApplication = if (before) |old| objects.wApplicationOf(old.main_window) else null;
 
     const window = wanted orelse {
         input.wFocusNothing(screen);
@@ -53,7 +55,7 @@ pub fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
     if (old_screen != screen) if (before) |old| c.wWindowUnfocus(old);
 
     const had_focus = window.flags.focused;
-    const application: ?*c.WApplication = c.wApplicationOf(window.main_window);
+    const application: ?*c.WApplication = objects.wApplicationOf(window.main_window);
     if (application) |known| known.last_workspace = window.frame.*.workspace;
 
     const is_focusable = !hasAttribute(window, "no_focusable");
@@ -74,7 +76,7 @@ pub fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
             // Only with the mouse, not with Alt+Tab
             if (window.flags.mapped) appmenu.wAppMenuMap(known.menu, window);
         }
-        if (c.wPreferences.highlight_active_app != 0) c.wApplicationActivate(known);
+        if (c.wPreferences.highlight_active_app != 0) applications.wApplicationActivate(known);
     }
     events.wSendRequests();
     last_screen = screen;
@@ -162,7 +164,7 @@ pub fn wMakeWindowVisible(window: *c.WWindow) c.Bool {
     if (window.flags.shaded) shade.wUnshadeWindow(window);
 
     if (window.flags.hidden) {
-        if (@as(?*c.WApplication, c.wApplicationOf(window.main_window))) |application| {
+        if (@as(?*c.WApplication, objects.wApplicationOf(window.main_window))) |application| {
             // So that this one gets the focus
             application.last_focused = window;
             hide.wUnhideApplication(application, c.False, c.False);

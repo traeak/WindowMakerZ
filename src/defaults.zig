@@ -2,6 +2,8 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const iconpaint = @import("iconpaint.zig");
+const icons = @import("icon.zig");
 const paths = @import("base").paths;
 const plist = @import("plist.zig");
 const rootmenu = @import("rootmenu.zig");
@@ -178,17 +180,17 @@ fn checkAttributes() void {
 fn updateIcons(screen: *c.WScreen) void {
     var next_icon: ?*c.WAppIcon = screen.app_icon_list;
     while (next_icon) |icon| : (next_icon = icon.next) {
-        _ = c.wIconChangeImageFile(icon.icon, null);
-        c.wIconPaint(icon.icon);
+        _ = icons.wIconChangeImageFile(icon.icon, null);
+        iconpaint.wIconPaint(icon.icon);
     }
-    if (screen.clip_icon != null) c.wIconPaint(screen.clip_icon.*.icon);
+    if (screen.clip_icon != null) iconpaint.wIconPaint(screen.clip_icon.*.icon);
 
     var next_drawer: ?*c.WDrawerChain = screen.drawers;
-    while (next_drawer) |drawer| : (next_drawer = drawer.next) c.wIconPaint(drawer.adrawer.*.icon_array[0].*.icon);
+    while (next_drawer) |drawer| : (next_drawer = drawer.next) iconpaint.wIconPaint(drawer.adrawer.*.icon_array[0].*.icon);
 
     var next_window: ?*c.WWindow = screen.focused_window;
     while (next_window) |window| : (next_window = window.prev) {
-        if (window.icon != null and window.flags.miniaturized) _ = c.wIconChangeImageFile(window.icon, null);
+        if (window.icon != null and window.flags.miniaturized) _ = icons.wIconChangeImageFile(window.icon, null);
     }
 }
 

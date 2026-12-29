@@ -4,7 +4,9 @@ const common = @import("common.zig");
 const cores = @import("x11/window.zig");
 const ewmh = @import("ewmh.zig");
 const iconchoice = @import("iconchoice.zig");
+const icons = @import("icon.zig");
 const miniaturize = @import("miniaturize.zig");
+const objects = @import("x11/objects.zig");
 const properties = @import("x11/properties.zig");
 const stacking = @import("stacking.zig");
 const c = common.c;
@@ -49,15 +51,15 @@ pub fn read(window: c.Window) ?*c.RImage {
     const numbers = properties.wGetNumbers(window, atom(.wm_icon), c.XA_CARDINAL, 2, &count) orelse return null;
     defer common.free(numbers);
     const image = bestImage(numbers[0..cast(usize, count)], wantedSize()) orelse return null;
-    return c.wIconValidateIconSize(image, c.wPreferences.icon_size);
+    return icons.wIconValidateIconSize(image, c.wPreferences.icon_size);
 }
 
 pub fn update(window: *c.WWindow) void {
     if (window.net_icon_image != null) c.RReleaseImage(window.net_icon_image);
     window.net_icon_image = read(window.client_win);
-    if (window.icon != null) c.wIconUpdate(window.icon);
-    const application: *c.WApplication = c.wApplicationOf(window.main_window) orelse return;
-    if (application.app_icon != null) c.wIconUpdate(application.app_icon.*.icon);
+    if (window.icon != null) icons.wIconUpdate(window.icon);
+    const application: *c.WApplication = objects.wApplicationOf(window.main_window) orelse return;
+    if (application.app_icon != null) icons.wIconUpdate(application.app_icon.*.icon);
 }
 
 /// A panel can show the icons of miniaturized windows itself.
@@ -86,6 +88,6 @@ fn removeIcon(window: *c.WWindow) void {
     if (!icon.mapped) return;
     cores.wCoreUnmap(icon.core);
     stacking.RemoveFromStackList(icon.core);
-    c.wIconDestroy(icon);
+    icons.wIconDestroy(icon);
     window.icon = null;
 }

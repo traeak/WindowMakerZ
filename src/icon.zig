@@ -21,7 +21,10 @@ const miniaturize = @import("miniaturize.zig");
 const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
 const events = @import("x11/events.zig");
+const iconpaint = @import("iconpaint.zig");
 const imagefile = @import("imagefile.zig");
+const objects = @import("x11/objects.zig");
+const wdefaults = @import("wdefaults.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -32,12 +35,12 @@ const Window = c.WWindow;
 /// Between the image and the edge.
 const image_border = 3;
 
-export fn icon_create_for_wwindow(window: *Window) *Icon {
+pub fn icon_create_for_wwindow(window: *Window) *Icon {
     const icon = create(window.screen_ptr, window.icon_x, window.icon_y);
     icon.owner = window;
     if (window.wm_hints != null and window.wm_hints.*.flags & c.IconWindowHint != 0) {
         // The icon of the application may already have that window
-        const application: ?*c.WApplication = if (window.client_win == window.main_window) c.wApplicationOf(window.client_win) else null;
+        const application: ?*c.WApplication = if (window.client_win == window.main_window) objects.wApplicationOf(window.client_win) else null;
         if (application == null or application.?.app_icon == null) icon.icon_win = window.wm_hints.*.icon_window;
     }
     icon.show_title = !@hasDecl(c, "NO_MINIWINDOW_TITLES");
@@ -48,7 +51,7 @@ export fn icon_create_for_wwindow(window: *Window) *Icon {
     return icon;
 }
 
-export fn icon_create_for_dock(
+pub fn icon_create_for_dock(
     screen: *c.WScreen,
     command: [*c]const u8,
     instance: [*c]const u8,
@@ -86,10 +89,10 @@ fn finish(icon: *Icon) void {
 }
 
 fn settingsChanged(icon: *Icon, _: void) void {
-    c.wIconPaint(icon);
+    iconpaint.wIconPaint(icon);
 }
 
-export fn wIconDestroy(icon: *Icon) void {
+pub fn wIconDestroy(icon: *Icon) void {
     notifications.icon_appearance.remove(icon);
     timers.stop(&icon.blink_timer);
     if (icon.icon_win != c.None) {
@@ -104,7 +107,7 @@ export fn wIconDestroy(icon: *Icon) void {
 }
 
 /// The name for the icon, or that of the window if there is none.
-export fn wIconChangeTitle(changed: ?*Icon, owner: ?*Window) void {
+pub fn wIconChangeTitle(changed: ?*Icon, owner: ?*Window) void {
     const icon = changed orelse return;
     const window = (owner orelse return).client_win;
     if (icon.icon_name != null) common.free(icon.icon_name);
@@ -120,7 +123,7 @@ export fn wIconChangeTitle(changed: ?*Icon, owner: ?*Window) void {
 }
 
 /// Makes it smaller if it does not fit. Takes the image and returns the one to use.
-export fn wIconValidateIconSize(original: ?*Image, max_size: c_int) ?*Image {
+pub fn wIconValidateIconSize(original: ?*Image, max_size: c_int) ?*Image {
     const image = original orelse return null;
     // The size can come from the settings
     const limit = max_size +% image_border;
@@ -142,23 +145,23 @@ fn scaled(length: c_int, size: c_int, longest: c_int) c_int {
 }
 
 /// Returns 0 if there is no such image.
-export fn wIconChangeImageFile(icon: *Icon, file: [*c]const u8) c_int {
+pub fn wIconChangeImageFile(icon: *Icon, file: [*c]const u8) c_int {
     if (file == null) return 1;
     const path = imagefile.FindImage(c.wPreferences.icon_path, file);
     if (path == null) return 0;
-    const image = c.get_rimage_from_file(icon.core.*.screen_ptr, path, c.wPreferences.icon_size);
+    const image = wdefaults.get_rimage_from_file(icon.core.*.screen_ptr, path, c.wPreferences.icon_size);
     if (image == null) {
         common.free(path);
         return 0;
     }
     set_icon_image_from_image(icon, image);
     icon.file = path;
-    c.wIconPaint(icon);
+    iconpaint.wIconPaint(icon);
     return 1;
 }
 
 /// Free it.
-export fn get_name_for_instance_class(instance: ?[*:0]const u8, class: ?[*:0]const u8) ?[*:0]u8 {
+pub fn get_name_for_instance_class(instance: ?[*:0]const u8, class: ?[*:0]const u8) ?[*:0]u8 {
     if (instance == null or class == null) return common.copyText(instance orelse class orelse return null);
     return (std.fmt.allocPrintSentinel(gpa, "{s}.{s}", .{ instance.?, class.? }, 0) catch common.oom()).ptr;
 }
@@ -179,7 +182,7 @@ fn exists(path: [:0]const u8) bool {
 /// Saves the icon that the program supplies, if that did not happen before.
 /// Returns the name of the file, without the directory, or null if there is no
 /// such icon or if it fails. Free it.
-export fn wIconStore(icon: *Icon) ?[*:0]u8 {
+pub fn wIconStore(icon: *Icon) ?[*:0]u8 {
     const window: *Window = icon.owner orelse return null;
     const directory = cachePath() orelse return null;
     defer gpa.free(directory);
@@ -206,28 +209,28 @@ fn save(icon: *Icon, window: *Window, path: [:0]const u8) bool {
 }
 
 /// Only if it is one of those that wIconStore() saved.
-export fn remove_cache_icon(file: ?[*:0]const u8) void {
+pub fn remove_cache_icon(file: ?[*:0]const u8) void {
     const path = file orelse return;
     const directory = cachePath() orelse return;
     defer gpa.free(directory);
     if (std.mem.startsWith(u8, std.mem.span(path), directory)) _ = std.c.unlink(path);
 }
 
-export fn wIconSetHighlited(icon: *Icon, flag: c.Bool) void {
+pub fn wIconSetHighlited(icon: *Icon, flag: c.Bool) void {
     const highlighted = flag != 0;
     if (icon.highlighted == highlighted) return;
     icon.highlighted = highlighted;
-    c.wIconPaint(icon);
+    iconpaint.wIconPaint(icon);
 }
 
 /// Selects it, or not any more if it was.
-export fn wIconSelect(icon: *Icon) void {
+pub fn wIconSelect(icon: *Icon) void {
     icon.selected = !icon.selected;
     if (icon.selected) {
         icon.step = 0;
         if (c.wPreferences.dont_blink == 0) blinkLater(icon);
     } else timers.stop(&icon.blink_timer);
-    c.wIconPaint(icon);
+    iconpaint.wIconPaint(icon);
 }
 
 fn blinkLater(icon: *Icon) void {
@@ -236,7 +239,7 @@ fn blinkLater(icon: *Icon) void {
 
 fn blink(icon: *Icon) void {
     icon.step = (icon.step -% 1) & 7; // The dashes repeat after 8 pixels
-    c.wIconPaint(icon);
+    iconpaint.wIconPaint(icon);
     blinkLater(icon);
 }
 
@@ -248,23 +251,23 @@ fn forgetImage(icon: *Icon) void {
 }
 
 /// Takes the image.
-export fn set_icon_image_from_image(changed: ?*Icon, image: ?*Image) void {
+pub fn set_icon_image_from_image(changed: ?*Icon, image: ?*Image) void {
     const icon = changed orelse return;
     forgetImage(icon);
     icon.file_image = image;
 }
 
 /// What the user wants for this program. Without that the image stays.
-export fn set_icon_image_from_database(icon: *Icon, instance: [*c]const u8, class: [*c]const u8, command: [*c]const u8) void {
-    const file = c.get_icon_filename(instance, class, command, c.False);
+pub fn set_icon_image_from_database(icon: *Icon, instance: [*c]const u8, class: [*c]const u8, command: [*c]const u8) void {
+    const file = wdefaults.get_icon_filename(instance, class, command, c.False);
     if (file == null) return;
     forgetImage(icon);
     icon.file = file;
-    icon.file_image = c.get_rimage_from_file(icon.core.*.screen_ptr, file, c.wPreferences.icon_size);
+    icon.file_image = wdefaults.get_rimage_from_file(icon.core.*.screen_ptr, file, c.wPreferences.icon_size);
 }
 
 /// Does not take the image.
-export fn set_icon_minipreview(icon: *Icon, image: *Image) void {
+pub fn set_icon_minipreview(icon: *Icon, image: *Image) void {
     const size: c_uint = @bitCast(c.wPreferences.minipreview_size -% 2 * c.MINIPREVIEW_BORDER);
     const preview = c.RSmoothScaleImage(image, size, size);
     if (preview == null) return;
@@ -273,7 +276,7 @@ export fn set_icon_minipreview(icon: *Icon, image: *Image) void {
 }
 
 /// After something changed that the image depends on.
-export fn wIconUpdate(icon: *Icon) void {
+pub fn wIconUpdate(icon: *Icon) void {
     const owner: ?*Window = icon.owner;
     if (owner != null and common.hasAttribute(owner.?, "always_user_icon")) {
         useOwnImage(icon);
@@ -291,14 +294,14 @@ export fn wIconUpdate(icon: *Icon) void {
     }
 
     if (icon.icon_win != c.None) takeWindow(icon);
-    c.wIconPaint(icon);
+    iconpaint.wIconPaint(icon);
 }
 
 /// The one it has, or the default one.
 fn useOwnImage(icon: *Icon) void {
     if (icon.file_image != null) return;
     const screen: *c.WScreen = icon.core.*.screen_ptr;
-    if (screen.def_icon_rimage == null) screen.def_icon_rimage = c.get_default_image(screen);
+    if (screen.def_icon_rimage == null) screen.def_icon_rimage = wdefaults.get_default_image(screen);
     forgetImage(icon);
     icon.file_image = c.RRetainImage(screen.def_icon_rimage);
 }
@@ -312,7 +315,7 @@ fn takeWindow(icon: *Icon) void {
 }
 
 /// The caller has to release it.
-export fn get_rimage_icon_from_wm_hints(hinted: ?*Icon) ?*Image {
+pub fn get_rimage_icon_from_wm_hints(hinted: ?*Icon) ?*Image {
     const icon = hinted orelse return null;
     const window: *Window = icon.owner orelse return null;
     const hints: *c.XWMHints = window.wm_hints orelse return null;
@@ -334,7 +337,7 @@ fn iconOf(descriptor: [*c]c.WObjDescriptor) *Icon {
 }
 
 fn exposed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) void {
-    if (event.*.count == 0) c.wIconPaint(iconOf(descriptor));
+    if (event.*.count == 0) iconpaint.wIconPaint(iconOf(descriptor));
 }
 
 fn pressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) void {

@@ -3,8 +3,10 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const icons = @import("icon.zig");
 const imagefile = @import("imagefile.zig");
 const plist = @import("plist.zig");
+const appicons = @import("appicon.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
 const c = common.c;
@@ -97,7 +99,7 @@ fn get(dictionary: ?*PropList, name: [:0]const u8) ?*PropList {
 
 /// Puts the attributes into flags, and which ones there are into defined, if that is
 /// not null. With use_default that is all of them.
-export fn wDefaultFillAttributes(
+pub fn wDefaultFillAttributes(
     instance: ?[*:0]const u8,
     class: ?[*:0]const u8,
     flags: *c.WWindowAttributes,
@@ -115,7 +117,7 @@ export fn wDefaultFillAttributes(
 }
 
 /// Returns -1 if the user has not chosen one. There may be no such workspace.
-export fn wDefaultGetStartWorkspace(screen: *c.WScreen, instance: ?[*:0]const u8, class: ?[*:0]const u8) c_int {
+pub fn wDefaultGetStartWorkspace(screen: *c.WScreen, instance: ?[*:0]const u8, class: ?[*:0]const u8) c_int {
     const name = Settings.of(instance, class, true).text("StartWorkspace") orelse return -1;
     return if (name.len == 0) -1 else c.wGetWorkspaceNumber(screen, name);
 }
@@ -123,7 +125,7 @@ export fn wDefaultGetStartWorkspace(screen: *c.WScreen, instance: ?[*:0]const u8
 // Icons
 
 /// The name of the file as it is in the settings. Do not free it.
-export fn wDefaultGetIconFile(instance: ?[*:0]const u8, class: ?[*:0]const u8, use_default: c.Bool) ?[*:0]u8 {
+pub fn wDefaultGetIconFile(instance: ?[*:0]const u8, class: ?[*:0]const u8, use_default: c.Bool) ?[*:0]u8 {
     // The crash dialog may ask before the settings are read
     if (c.w_global.domain.window_attr == null) return null;
     const file = Settings.of(instance, class, use_default != 0).text("Icon") orelse return null;
@@ -131,7 +133,7 @@ export fn wDefaultGetIconFile(instance: ?[*:0]const u8, class: ?[*:0]const u8, u
 }
 
 /// The path of the icon. If there is none, the program at command may bring one along.
-export fn get_icon_filename(
+pub fn get_icon_filename(
     instance: ?[*:0]const u8,
     class: ?[*:0]const u8,
     command: ?[*:0]const u8,
@@ -139,7 +141,7 @@ export fn get_icon_filename(
 ) ?[*:0]u8 {
     if (find(wDefaultGetIconFile(instance, class, use_default))) |path| return path;
     if (command) |program| {
-        c.wApplicationExtractDirPackIcon(program, instance, class);
+        appicons.wApplicationExtractDirPackIcon(program, instance, class);
         if (wDefaultGetIconFile(instance, class, c.False)) |file| {
             if (find(file)) |path| return path;
             common.warning(@src(), tr("icon \"%s\" doesn't exist, check your config files"), .{file});
@@ -148,7 +150,7 @@ export fn get_icon_filename(
     return if (use_default != 0) get_default_image_path() else null;
 }
 
-export fn get_default_image_path() ?[*:0]u8 {
+pub fn get_default_image_path() ?[*:0]u8 {
     return find(wDefaultGetIconFile(null, null, c.True));
 }
 
@@ -156,15 +158,15 @@ fn find(file: ?[*:0]u8) ?[*:0]u8 {
     return imagefile.FindImage(c.wPreferences.icon_path, file orelse return null);
 }
 
-export fn get_rimage_from_file(screen: *c.WScreen, path: ?[*:0]const u8, max_size: c_int) ?*c.RImage {
+pub fn get_rimage_from_file(screen: *c.WScreen, path: ?[*:0]const u8, max_size: c_int) ?*c.RImage {
     const file = path orelse return null;
     const image = c.RLoadImage(screen.rcontext, file, 0);
     if (image == null)
         common.warning(@src(), tr("error loading image file \"%s\": %s"), .{ file, c.RMessageForError(c.RErrorCode) });
-    return c.wIconValidateIconSize(image, max_size);
+    return icons.wIconValidateIconSize(image, max_size);
 }
 
-export fn get_default_image(screen: *c.WScreen) ?*c.RImage {
+pub fn get_default_image(screen: *c.WScreen) ?*c.RImage {
     const path = get_default_image_path() orelse return null;
     defer common.free(path);
     return get_rimage_from_file(screen, path, c.wPreferences.icon_size) orelse {
@@ -173,7 +175,7 @@ export fn get_default_image(screen: *c.WScreen) ?*c.RImage {
     };
 }
 
-export fn get_icon_image(screen: *c.WScreen, instance: ?[*:0]const u8, class: ?[*:0]const u8, max_size: c_int) ?*c.RImage {
+pub fn get_icon_image(screen: *c.WScreen, instance: ?[*:0]const u8, class: ?[*:0]const u8, max_size: c_int) ?*c.RImage {
     const path = get_icon_filename(instance, class, null, c.True);
     defer common.free(path);
     return get_rimage_from_file(screen, path, max_size);
@@ -183,7 +185,7 @@ export fn get_icon_image(screen: *c.WScreen, instance: ?[*:0]const u8, class: ?[
 
 /// Without a file the program has no icon of its own any more. The same goes for the
 /// one that all windows have.
-export fn wDefaultChangeIcon(instance: ?[*:0]const u8, class: ?[*:0]const u8, file: ?[*:0]const u8) void {
+pub fn wDefaultChangeIcon(instance: ?[*:0]const u8, class: ?[*:0]const u8, file: ?[*:0]const u8) void {
     proplist.case_sensitive = true;
     defer proplist.case_sensitive = false;
     const all = plist.of(c.w_global.domain.window_attr.*.dictionary).?;
@@ -213,7 +215,7 @@ fn isDefaultIcon(all: *const PropList, file: []const u8) bool {
 }
 
 /// Forgets all settings of a program.
-export fn wDefaultPurgeInfo(instance: ?[*:0]const u8, class: ?[*:0]const u8) void {
+pub fn wDefaultPurgeInfo(instance: ?[*:0]const u8, class: ?[*:0]const u8) void {
     proplist.case_sensitive = true;
     defer proplist.case_sensitive = false;
     const name = nameOf(instance, class);

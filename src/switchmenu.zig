@@ -4,9 +4,12 @@
 const std = @import("std");
 const common = @import("common.zig");
 const fonts = @import("fonts.zig");
+const icons = @import("icon.zig");
 const notifications = @import("notifications.zig");
+const objects = @import("x11/objects.zig");
 const shortcuts = @import("shortcuts.zig");
 const stacking = @import("stacking.zig");
+const wdefaults = @import("wdefaults.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -54,7 +57,7 @@ fn placeFor(menu: *const c.WMenu, window: *const c.WWindow) c_int {
 
 fn iconFor(screen: *c.WScreen, window: *c.WWindow) ?*c.WPixmap {
     const size = @max(fonts.get(screen.menu_entry_font).height + 2, 12);
-    const image = c.wIconValidateIconSize(findImage(screen, window, size) orelse return null, size) orelse return null;
+    const image = icons.wIconValidateIconSize(findImage(screen, window, size) orelse return null, size) orelse return null;
     const pixmap = gpa.create(c.WPixmap) catch common.oom();
     pixmap.* = std.mem.zeroInit(c.WPixmap, .{ .picture = image, .width = image.*.width, .height = image.*.height });
     return pixmap;
@@ -62,7 +65,7 @@ fn iconFor(screen: *c.WScreen, window: *c.WWindow) ?*c.WPixmap {
 
 /// The icon of the program if it has one, else that of the window.
 fn findImage(screen: *c.WScreen, window: *c.WWindow, size: c_int) ?*c.RImage {
-    if (@as(?*c.WApplication, c.wApplicationOf(window.main_window))) |application| {
+    if (@as(?*c.WApplication, objects.wApplicationOf(window.main_window))) |application| {
         if (application.app_icon) |app_icon| if (app_icon.*.icon) |icon| {
             if (icon.*.file_image) |image| return c.RRetainImage(image);
         };
@@ -70,7 +73,7 @@ fn findImage(screen: *c.WScreen, window: *c.WWindow, size: c_int) ?*c.RImage {
     if (!common.hasAttribute(window, "always_user_icon")) {
         if (window.net_icon_image) |image| return c.RRetainImage(image);
     }
-    return c.get_icon_image(screen, window.wm_instance, window.wm_class, size);
+    return wdefaults.get_icon_image(screen, window.wm_instance, window.wm_class, size);
 }
 
 /// The title as it fits. No more than `limit` bytes are measured, with the zero at the end.

@@ -30,6 +30,7 @@ const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
 const commands = @import("commands.zig");
 const events = @import("x11/events.zig");
+const objects = @import("x11/objects.zig");
 
 /// The window is the one that had the focus when the key was pressed. Most commands are only
 /// for a window that has it and is visible.
@@ -124,7 +125,7 @@ fn forFocused(command: c_int, screen: *c.WScreen, window: *c.WWindow, event: *co
             } else miniaturize.wIconifyWindow(window);
         },
         c.WKBD_HIDE => {
-            const application: ?*c.WApplication = c.wApplicationOf(window.main_window);
+            const application: ?*c.WApplication = objects.wApplicationOf(window.main_window);
             winmenu.CloseWindowMenu(screen);
             if (application) |known| if (!hasAttribute(known.main_window_desc, "no_appicon")) hide.wHideApplication(known);
         },

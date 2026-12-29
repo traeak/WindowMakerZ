@@ -26,10 +26,15 @@ const windowstates = @import("windowstates.zig");
 const client = @import("client.zig");
 const cores = @import("x11/window.zig");
 const events = @import("x11/events.zig");
+const icon_zig = @import("icon.zig");
+const iconpaint = @import("iconpaint.zig");
 const imagefile = @import("imagefile.zig");
 const input = @import("x11/input.zig");
 const shade = @import("shade.zig");
 const x11_client = @import("x11/client.zig");
+const appicons = @import("appicon.zig");
+const objects = @import("x11/objects.zig");
+const wdefaults = @import("wdefaults.zig");
 
 const Attribute = struct {
     /// In the configuration.
@@ -288,7 +293,7 @@ const Inspector = struct {
         const panel = &inspector.dialog.panel;
         const font = fonts.system(.normal, 0);
         const has_name = window.wm_class != null or window.wm_instance != null;
-        const application = c.wApplicationOf(window.main_window);
+        const application = objects.wApplicationOf(window.main_window);
 
         const button_w = @divTrunc(w - 2 * scale.x(15) - 2 * scale.x(10), 3);
         var place: render.Rect = .{ .x = scale.x(15), .y = h - scale.y(40), .w = button_w, .h = scale.y(28) };
@@ -339,7 +344,7 @@ const Inspector = struct {
                 240,
                 20,
                 &application_attributes,
-                application.*.main_window_desc,
+                application.?.main_window_desc,
             );
             inspector.application_switches = switches;
             const emulates = common.hasAttribute(window, "emulate_appicon");
@@ -468,7 +473,7 @@ const Inspector = struct {
         inspector.file = try panel.addField(
             .{ .x = inner_x, .y = y + scale.y(105), .w = inner_w, .h = scale.y(20) },
             font,
-            paint.textOf(c.wDefaultGetIconFile(window.wm_instance, window.wm_class, c.False)),
+            paint.textOf(wdefaults.wDefaultGetIconFile(window.wm_instance, window.wm_class, c.False)),
             true,
         );
         inspector.file.key_filter = .{ .context = @ptrCast(inspector), .call = useKey };
@@ -503,7 +508,7 @@ const Inspector = struct {
 
     /// As the index of the item for it.
     fn savedWorkspace(screen: *c.WScreen, instance: [*c]const u8, class: [*c]const u8) usize {
-        const number = c.wDefaultGetStartWorkspace(screen, instance, class);
+        const number = wdefaults.wDefaultGetStartWorkspace(screen, instance, class);
         return if (number >= 0 and number < screen.workspace_count) @intCast(number + 1) else 0;
     }
 
@@ -600,7 +605,7 @@ const Inspector = struct {
 
     /// The one in the configuration.
     fn showSavedIcon(inspector: *Inspector, instance: [*c]const u8, class: [*c]const u8) error{OutOfMemory}!bool {
-        try inspector.file.setText(paint.textOf(c.wDefaultGetIconFile(instance, class, c.False)));
+        try inspector.file.setText(paint.textOf(wdefaults.wDefaultGetIconFile(instance, class, c.False)));
         return inspector.showIcon();
     }
 
@@ -709,11 +714,11 @@ const Inspector = struct {
     fn applyToApplication(inspector: *Inspector) error{OutOfMemory}!bool {
         const window = inspector.window;
         const switches = inspector.application_switches orelse return true;
-        var application = c.wApplicationOf(window.main_window);
+        var application = objects.wApplicationOf(window.main_window);
         if (application == null) return true;
-        const leader = application.*.main_window_desc;
+        const leader = application.?.main_window_desc;
         inline for (application_attributes, switches) |attribute, widget| set(leader, attribute.field, widget.isSelected());
-        if (common.hasAttribute(leader, "no_appicon")) c.unpaint_app_icon(application) else c.paint_app_icon(application);
+        if (common.hasAttribute(leader, "no_appicon")) appicons.unpaint_app_icon(application) else appicons.paint_app_icon(application);
 
         const file = try inspector.fileName();
         defer if (file) |name| gpa.free(name);
@@ -726,20 +731,20 @@ const Inspector = struct {
             if (inspector.closed) return false;
             set(window, "always_user_icon", false);
             inspector.always_user_icon.setSelected(false);
-            application = c.wApplicationOf(window.main_window);
+            application = objects.wApplicationOf(window.main_window);
             if (application == null) return true;
         }
         const use_file = common.hasAttribute(window, "always_user_icon");
-        const app_icon = application.*.app_icon;
+        const app_icon = application.?.app_icon;
         for ([_][*c]c.WIcon{ if (app_icon != null) app_icon.*.icon else null, window.icon }) |icon| {
             if (icon == null) continue;
             if (use_file) {
-                _ = c.wIconChangeImageFile(icon, file.?);
-            } else if (@as(?*c.RImage, c.get_rimage_icon_from_wm_hints(icon))) |image| {
-                c.set_icon_image_from_image(icon, image);
-                c.wIconPaint(icon);
+                _ = icon_zig.wIconChangeImageFile(icon, file.?);
+            } else if (@as(?*c.RImage, icon_zig.get_rimage_icon_from_wm_hints(icon))) |image| {
+                icon_zig.set_icon_image_from_image(icon, image);
+                iconpaint.wIconPaint(icon);
             } else {
-                c.wIconUpdate(icon);
+                icon_zig.wIconUpdate(icon);
             }
         }
         return true;
@@ -765,14 +770,14 @@ const Inspector = struct {
 
         inline for (window_attributes, inspector.window_switches) |attribute, widget| widget.setSelected(common.hasAttribute(window, attribute.field));
         inline for (advanced_options, inspector.advanced_switches) |attribute, widget| widget.setSelected(common.hasAttribute(window, attribute.field));
-        const application = c.wApplicationOf(window.main_window);
+        const application = objects.wApplicationOf(window.main_window);
         if (inspector.application_switches) |switches| if (application != null) {
-            const leader = application.*.main_window_desc;
+            const leader = application.?.main_window_desc;
             inline for (application_attributes, switches) |attribute, widget| widget.setSelected(common.hasAttribute(leader, attribute.field));
         };
         inspector.always_user_icon.setSelected(common.hasAttribute(window, "always_user_icon"));
         inspector.workspace.choose(savedWorkspace(window.screen_ptr, instance, class));
-        try inspector.file.setText(paint.textOf(c.wDefaultGetIconFile(instance, class, c.False)));
+        try inspector.file.setText(paint.textOf(wdefaults.wDefaultGetIconFile(instance, class, c.False)));
 
         // The window has to be what its flags say
         _ = try inspector.apply();
@@ -853,7 +858,7 @@ const Inspector = struct {
         inline for (advanced_options, inspector.advanced_switches) |attribute, widget| {
             if (entry.put(own, attribute.key, yes(widget), true)) has_own = true;
         }
-        const application = c.wApplicationOf(window.main_window);
+        const application = objects.wApplicationOf(window.main_window);
         if (inspector.application_switches) |switches| if (application != null) {
             inline for (application_attributes, switches) |attribute, widget| {
                 if (entry.put(shared, attribute.key, yes(widget), true)) has_shared = true;
@@ -863,7 +868,7 @@ const Inspector = struct {
         const leader: ?[:0]u8 = if (window.fake_group != null)
             try gpa.dupeSentinel(u8, paint.textOf(window.fake_group.*.identifier), 0)
         else if (window.main_window != window.client_win and application != null)
-            try nameOf(application.*.main_window_desc)
+            try nameOf(application.?.main_window_desc)
         else
             null;
         defer if (leader) |string| gpa.free(string);

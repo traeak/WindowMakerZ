@@ -12,8 +12,11 @@ const Scale = dialogwindow.Scale;
 const fonts = @import("fonts.zig");
 const IconChooser = @import("iconchooser.zig").IconChooser;
 const iconfile = @import("iconfile.zig");
+const iconpaint = @import("iconpaint.zig");
+const icons = @import("icon.zig");
 const imagefile = @import("imagefile.zig");
 const paint = @import("paint.zig");
+const wdefaults = @import("wdefaults.zig");
 const xinerama = @import("xinerama.zig");
 const render = @import("render");
 const ui = @import("ui");
@@ -145,7 +148,7 @@ const DockSettings = struct {
         settings.file = try panel.addField(
             .{ .x = 2 * x, .y = y + scale.y(20), .w = scale.x(180), .h = scale.y(20) },
             font,
-            paint.textOf(c.wDefaultGetIconFile(icon.wm_instance, icon.wm_class, c.False)),
+            paint.textOf(wdefaults.wDefaultGetIconFile(icon.wm_instance, icon.wm_class, c.False)),
             true,
         );
         settings.browse = try panel.addButton(
@@ -239,9 +242,9 @@ const DockSettings = struct {
         const icon = settings.icon;
         const file = try nonEmpty(settings.file);
         defer if (file) |name| common.free(name);
-        if (c.wIconChangeImageFile(icon.icon, file orelse null) != 0) {
-            c.wIconPaint(icon.icon);
-            c.wDefaultChangeIcon(icon.wm_instance, icon.wm_class, file orelse null);
+        if (icons.wIconChangeImageFile(icon.icon, file orelse null) != 0) {
+            iconpaint.wIconPaint(icon.icon);
+            wdefaults.wDefaultChangeIcon(icon.wm_instance, icon.wm_class, file orelse null);
         } else {
             var buffer: [1024]u8 = undefined;
             _ = c.snprintf(&buffer, buffer.len, tr("Could not open specified icon file: %s"), @as([*:0]const u8, file orelse ""));

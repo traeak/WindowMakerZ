@@ -18,7 +18,6 @@
  *  with this program; if not, see <https://www.gnu.org/licenses/>.
  */
 
-
 #ifndef WMAPPICON_H_
 #define WMAPPICON_H_
 
@@ -71,22 +70,5 @@ typedef struct WAppIcon {
 					  * set by app */
 	bool lock;		 /* do not allow to be destroyed */
 } WAppIcon;
-
-WAppIcon *wAppIconCreateForDock(WScreen *scr, const char *command, const char *wm_instance,
-				const char *wm_class, int tile);
-Bool wHandleAppIconMove(WAppIcon *aicon, WEvent *event);
-
-void wAppIconDestroy(WAppIcon *aicon);
-void wAppIconMove(WAppIcon *aicon, int x, int y);
-void create_appicon_for_application(WApplication *wapp, WWindow *wwin);
-void removeAppIconFor(WApplication * wapp);
-void save_appicon(WAppIcon *aicon);
-void paint_app_icon(WApplication *wapp);
-void unpaint_app_icon(WApplication *wapp);
-void wApplicationExtractDirPackIcon(const char *path, const char *wm_instance,
-				    const char *wm_class);
-WAppIcon *wAppIconFor(Window window);
-
-void appIconMouseDown(WObjDescriptor * desc, WEvent * event);
 
 #endif

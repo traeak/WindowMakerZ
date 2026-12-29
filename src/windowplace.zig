@@ -6,6 +6,7 @@ const cores = @import("x11/window.zig");
 const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const notifications = @import("notifications.zig");
+const objects = @import("x11/objects.zig");
 const windowhints = @import("windowhints.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
@@ -161,7 +162,7 @@ pub export fn wWindowChangeWorkspace(window: *Window, workspace: c_int) void {
             c.wWindowMap(window);
         }
     } else if ((flags.mapped or flags.shaded or icon_changes) and !isOmnipresent(window) and !flags.changing_workspace) {
-        const application: ?*c.WApplication = c.wApplicationOf(window.main_window);
+        const application: ?*c.WApplication = objects.wApplicationOf(window.main_window);
         if (application) |known| known.last_workspace = workspace;
         if (flags.miniaturized) {
             showIcon(window, false);

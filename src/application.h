@@ -17,7 +17,6 @@
  *  with this program; if not, see <https://www.gnu.org/licenses/>.
  */
 
-
 #ifndef WMAPPLICATION_H_
 #define WMAPPLICATION_H_
 
@@ -42,13 +41,4 @@ typedef struct WApplication {
     } flags;
 } WApplication;
 
-
-WApplication *wApplicationCreate(struct WWindow *wwin);
-WApplication *wApplicationOf(Window window);
-void wApplicationDestroy(WApplication *wapp);
-
-void wAppBounce(WApplication *);
-void wAppBounceWhileUrgent(WApplication *);
-void wApplicationActivate(WApplication *);
-void wApplicationDeactivate(WApplication *);
 #endif

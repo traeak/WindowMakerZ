@@ -11,11 +11,14 @@ const objects = @import("x11/objects.zig");
 const slots = @import("dockslots.zig");
 const superfluous_zig = @import("superfluous.zig");
 const aboutpanels = @import("aboutpanels.zig");
+const appicons = @import("appicon.zig");
 const arrange = @import("arrange.zig");
 const clicks = @import("clicks.zig");
 const cores = @import("x11/window.zig");
 const events = @import("x11/events.zig");
 const hide = @import("hide.zig");
+const iconpaint = @import("iconpaint.zig");
+const icons = @import("icon.zig");
 const input = @import("x11/input.zig");
 const slide = @import("slide.zig");
 const c = common.c;
@@ -74,11 +77,11 @@ fn pressed(descriptor: [*c]c.WObjDescriptor, press: [*c]c.WEvent) callconv(.c) v
     switch (event.button) {
         c.Button1 => {
             if (hasModifier(event)) dock_file.wDockLower(dock) else dock_file.wDockRaise(dock);
-            if (has(event, c.ShiftMask) and !dock_file.isMainClipIcon(icon) and dock.type != c.WM_DOCK) return c.wIconSelect(icon.icon);
+            if (has(event, c.ShiftMask) and !dock_file.isMainClipIcon(icon) and dock.type != c.WM_DOCK) return icons.wIconSelect(icon.icon);
             if (is_main) {
                 const has_buttons = is_clip or (dock.type == c.WM_DOCK and c.wPreferences.flags.clip_merged_in_dock);
                 if (button != .none and has_buttons) hold(screen, event) else moveDock(dock, icon, event);
-            } else if (c.wHandleAppIconMove(icon, event) == 0 and c.wPreferences.single_click != 0) open(icon, event);
+            } else if (appicons.wHandleAppIconMove(icon, event) == 0 and c.wPreferences.single_click != 0) open(icon, event);
         },
         c.Button2 => if (dock_file.isMainClipIcon(icon)) {
             openWorkspaceMenu(screen, event);
@@ -132,12 +135,12 @@ fn open(icon: *AppIcon, event: *const c.WEvent) void {
 fn goTo(icon: *AppIcon, event: *const c.WEvent) void {
     const screen = screenOf(icon);
     const leader = icon.icon.*.owner.*.main_window;
-    const application: *c.WApplication = c.wApplicationOf(leader);
+    const application: *c.WApplication = objects.wApplicationOf(leader).?;
     const comes_here = has(event, c.ShiftMask);
     if (!comes_here and application.last_workspace != screen.current_workspace) c.wWorkspaceChange(screen, application.last_workspace);
     // It may quit during the change of the workspace, and again here
-    hide.wUnhideApplication(c.wApplicationOf(leader), @intFromBool(event.button == c.Button2), @intFromBool(comes_here));
-    if (hasModifier(event) and c.wApplicationOf(leader) != null) hide.wHideOtherApplications(icon.icon.*.owner);
+    hide.wUnhideApplication(objects.wApplicationOf(leader), @intFromBool(event.button == c.Button2), @intFromBool(comes_here));
+    if (hasModifier(event) and objects.wApplicationOf(leader) != null) hide.wHideOtherApplications(icon.icon.*.owner);
 }
 
 // The buttons in the corners of the clip
@@ -159,7 +162,7 @@ const Button = enum {
     fn show(button: Button, screen: *Screen, clip: *Dock) void {
         clip.lclip_button_pushed = button == .back;
         clip.rclip_button_pushed = button == .forward;
-        c.wIconPaint(screen.clip_icon.*.icon);
+        iconpaint.wIconPaint(screen.clip_icon.*.icon);
     }
 };
 
@@ -199,7 +202,7 @@ fn hold(screen: *Screen, press: *const c.WEvent) void {
         } else if (cycles) c.wWorkspaceChange(screen, last),
         .none => {},
     }
-    c.wIconPaint(screen.clip_icon.*.icon);
+    iconpaint.wIconPaint(screen.clip_icon.*.icon);
 }
 
 // Moving all of them

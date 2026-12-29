@@ -4,7 +4,9 @@
 const std = @import("std");
 const common = @import("common.zig");
 const motif = @import("motif.zig");
+const objects = @import("x11/objects.zig");
 const properties = @import("x11/properties.zig");
+const wdefaults = @import("wdefaults.zig");
 const windowhints = @import("windowhints.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
@@ -18,7 +20,7 @@ fn hasOwner(window: *const c.WWindow) bool {
 
 /// `workspace` stays the same if the program has no wish.
 pub export fn wWindowSetupInitialAttributes(window: *c.WWindow, level: *c_int, workspace: *c_int) void {
-    c.wDefaultFillAttributes(window.wm_instance, window.wm_class, &window.user_flags, null, c.True);
+    wdefaults.wDefaultFillAttributes(window.wm_instance, window.wm_class, &window.user_flags, null, c.True);
     window.defined_user_flags = window.user_flags;
 
     const client = &window.client_flags;
@@ -47,7 +49,7 @@ pub export fn wWindowSetupInitialAttributes(window: *c.WWindow, level: *c_int, w
     }
 
     // Again, now only what is set for this window
-    c.wDefaultFillAttributes(window.wm_instance, window.wm_class, &window.user_flags, &window.defined_user_flags, c.False);
+    wdefaults.wDefaultFillAttributes(window.wm_instance, window.wm_class, &window.user_flags, &window.defined_user_flags, c.False);
     const user = &window.user_flags;
     const defined = &window.defined_user_flags;
     if (user.ignore_decoration_changes) {
@@ -60,7 +62,7 @@ pub export fn wWindowSetupInitialAttributes(window: *c.WWindow, level: *c_int, w
     // Some do not go together
     if (user.no_appicon and defined.no_appicon) user.emulate_appicon = false;
     if (window.main_window != c.None) {
-        const application: ?*const c.WApplication = c.wApplicationOf(window.main_window);
+        const application: ?*const c.WApplication = objects.wApplicationOf(window.main_window);
         if (application) |known| if (!known.flags.emulated) {
             user.emulate_appicon = false;
         };

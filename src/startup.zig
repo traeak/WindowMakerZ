@@ -24,6 +24,7 @@ const hide = @import("hide.zig");
 const input = @import("x11/input.zig");
 const loop = @import("loop.zig");
 const miniaturize = @import("miniaturize.zig");
+const objects = @import("x11/objects.zig");
 const shade = @import("shade.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
@@ -312,7 +313,7 @@ fn hideAgain(screen: *c.WScreen) void {
     var next: ?*c.WWindow = screen.focused_window;
     while (next) |window| : (next = window.prev) {
         if (!window.flags.hidden) continue;
-        const application = c.wApplicationOf(window.main_window);
+        const application = objects.wApplicationOf(window.main_window);
         window.flags.hidden = false;
         if (application != null) hide.wHideApplication(application);
     }

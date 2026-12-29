@@ -11,11 +11,15 @@ const dock_file = @import("dock.zig");
 const docksettings = @import("docksettings.zig");
 const drawers = @import("drawers.zig");
 const hide = @import("hide.zig");
+const icon_zig = @import("icon.zig");
+const iconpaint = @import("iconpaint.zig");
 const launching = @import("docklaunch.zig");
 const slide = @import("slide.zig");
 const shortName = @import("appicon.zig").shortName;
 const slots = @import("dockslots.zig");
 const x11_client = @import("x11/client.zig");
+const appicons = @import("appicon.zig");
+const objects = @import("x11/objects.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -118,7 +122,7 @@ fn toggleOmnipresent(_: *Menu, entry: *Entry) void {
     for (icons.items) |icon| {
         if (dock_file.wClipMakeIconOmnipresent(icon, @intFromBool(!icon.omnipresent)) == c.WO_FAILED) {
             failed += 1;
-        } else if (icon.icon.*.selected) c.wIconSelect(icon.icon);
+        } else if (icon.icon.*.selected) icon_zig.wIconSelect(icon.icon);
     }
     if (failed == 0) return;
     const message = if (failed > 1)
@@ -169,20 +173,20 @@ fn keepIcons(_: *Menu, entry: *Entry) void {
     }
     for (icons.items) |icon| {
         const image: *c.WIcon = icon.icon;
-        if (image.selected) c.wIconSelect(image);
+        if (image.selected) icon_zig.wIconSelect(image);
         if (icon.attracted and icon.command != null) {
             icon.attracted = false;
             if (image.shadowed) {
                 image.shadowed = false;
-                c.wIconPaint(image);
+                iconpaint.wIconPaint(image);
             }
         }
-        c.save_appicon(icon);
+        appicons.save_appicon(icon);
     }
 }
 
 fn select(menu: *Menu, entry: *Entry) void {
-    c.wIconSelect(iconOf(entry).icon);
+    icon_zig.wIconSelect(iconOf(entry).icon);
     c.wMenuPaint(menu);
 }
 
@@ -192,8 +196,8 @@ fn selectAll(menu: *Menu, entry: *Entry) void {
     var selected = selectedOf(dock);
     defer selected.deinit(gpa);
     if (selected.items.len == 0) {
-        for (programsOf(dock)) |maybe| if (maybe) |icon| c.wIconSelect(icon.icon);
-    } else for (selected.items) |icon| c.wIconSelect(icon.icon);
+        for (programsOf(dock)) |maybe| if (maybe) |icon| icon_zig.wIconSelect(icon.icon);
+    } else for (selected.items) |icon| icon_zig.wIconSelect(icon.icon);
     c.wMenuPaint(menu);
 }
 
@@ -253,17 +257,17 @@ fn openSettings(_: *Menu, entry: *Entry) void {
 }
 
 fn unhideHere(_: *Menu, entry: *Entry) void {
-    hide.wUnhideApplication(c.wApplicationOf(iconOf(entry).icon.*.owner.*.main_window), c.False, c.True);
+    hide.wUnhideApplication(objects.wApplicationOf(iconOf(entry).icon.*.owner.*.main_window), c.False, c.True);
 }
 
 fn hideOrUnhide(_: *Menu, entry: *Entry) void {
     const icon = iconOf(entry);
     const leader = icon.icon.*.owner.*.main_window;
-    const application: *c.WApplication = c.wApplicationOf(leader);
+    const application: *c.WApplication = objects.wApplicationOf(leader).?;
     if (!application.flags.hidden) return hide.wHideApplication(application);
     c.wWorkspaceChange(screenOf(icon), application.last_workspace);
     // It may have quit meanwhile
-    hide.wUnhideApplication(c.wApplicationOf(leader), c.False, c.False);
+    hide.wUnhideApplication(objects.wApplicationOf(leader), c.False, c.False);
 }
 
 fn kill(menu: *Menu, entry: *Entry) void {
@@ -643,7 +647,7 @@ fn updateWorkspaces(menu: *Menu, icon: *AppIcon) void {
 
 fn updateProgramPart(walk: *Walk, icon: *AppIcon) void {
     const owner: ?*c.WWindow = icon.icon.*.owner;
-    const application: ?*c.WApplication = if (owner) |window| c.wApplicationOf(window.main_window) else null;
+    const application: ?*c.WApplication = if (owner) |window| objects.wApplicationOf(window.main_window) else null;
     const is_running = icon.running and owner != null;
     const is_hidden = application != null and application.?.flags.hidden;
 

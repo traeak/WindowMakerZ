@@ -8,12 +8,14 @@ const directions_zig = @import("directions.zig");
 const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const hide = @import("hide.zig");
+const icons = @import("icon.zig");
 const inspector = @import("inspector.zig");
 const windowlist = @import("windowlist.zig");
 const keyboardmove = @import("keyboardmove.zig");
 const main = @import("main.zig");
 const maximize = @import("maximize.zig");
 const miniaturize = @import("miniaturize.zig");
+const objects = @import("x11/objects.zig");
 const shade = @import("shade.zig");
 const shortcuts = @import("shortcuts.zig");
 const stacking = @import("stacking.zig");
@@ -221,10 +223,10 @@ fn commandChosen(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
             miniaturize.wIconifyWindow(window);
         },
         .shade => if (window.flags.shaded) shade.wUnshadeWindow(window) else shade.wShadeWindow(window),
-        .hide => hide.wHideApplication(c.wApplicationOf(window.main_window)),
+        .hide => hide.wHideApplication(objects.wApplicationOf(window.main_window)),
         .move_resize => keyboardmove.run(window),
         .select => if (window.flags.miniaturized) {
-            c.wIconSelect(window.icon);
+            icons.wIconSelect(window.icon);
         } else {
             focus.wSelectWindow(window, @intFromBool(!window.flags.selected));
         },
@@ -430,7 +432,7 @@ fn update(menu: *c.WMenu, window: *c.WWindow) void {
     setText(entryOf(menu, .shade), if (flags.shaded) tr("Unshade") else tr("Shade"));
     setText(entryOf(menu, .select), if (flags.selected) tr("Deselect") else tr("Select"));
 
-    const application: ?*c.WApplication = c.wApplicationOf(window.main_window);
+    const application: ?*c.WApplication = objects.wApplicationOf(window.main_window);
     enable(menu, .hide, if (application) |it| !hasAttribute(it.main_window_desc, "no_appicon") else false);
     enable(menu, .close, window.protocols.DELETE_WINDOW and !hasAttribute(window, "no_closable"));
     enable(menu, .miniaturize, !hasAttribute(window, "no_miniaturizable"));

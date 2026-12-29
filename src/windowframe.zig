@@ -1,6 +1,8 @@
 //! The frame around the window of a program: which parts it has, and what they show.
 
 const common = @import("common.zig");
+const iconpaint = @import("iconpaint.zig");
+const icons = @import("icon.zig");
 const notifications = @import("notifications.zig");
 const pixmaps = @import("pixmap.zig");
 const c = common.c;
@@ -101,8 +103,8 @@ export fn wWindowUpdateName(window: *Window, title: ?[*:0]const u8) void {
     }
     // A miniwindow shows it if there is no other name for the icon
     if (window.icon != null) {
-        c.wIconChangeTitle(window.icon, window);
-        c.wIconPaint(window.icon);
+        icons.wIconChangeTitle(window.icon, window);
+        iconpaint.wIconPaint(window.icon);
     }
 }
 

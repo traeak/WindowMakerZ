@@ -15,6 +15,7 @@ const x11_client = @import("x11/client.zig");
 const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
 const events = @import("x11/events.zig");
+const icons = @import("icon.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
@@ -163,7 +164,7 @@ pub fn wIconifyWindow(window: *Window) void {
     }
 
     // It may not be miniaturized anymore
-    if (window.flags.selected and hasMiniwindow(window) and window.icon != null) c.wIconSelect(window.icon);
+    if (window.flags.selected and hasMiniwindow(window) and window.icon != null) icons.wIconSelect(window.icon);
     changed(window);
     if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
 }
@@ -176,7 +177,7 @@ fn createIcon(window: *Window, place: Place) void {
     if (!window.flags.icon_moved) {
         placement.PlaceIcon(screen, &window.icon_x, &window.icon_y, xinerama.wGetHeadForWindow(window));
     }
-    window.icon = c.icon_create_for_wwindow(window);
+    window.icon = icons.icon_create_for_wwindow(window);
     window.icon.*.mapped = true;
     // Always, as the setting for it can change while there is an icon
     if (window.client_win == c.None or !window.flags.mapped) return;
@@ -188,7 +189,7 @@ fn createIcon(window: *Window, place: Place) void {
     const width = onScreen(x -% place.x, place.width, screen.scr_width);
     const height = onScreen(y -% place.y, place.height, screen.scr_height);
     if (@as(?*c.RImage, present.wGrabArea(screen, window.client_win, 0, 0, width, height))) |preview| {
-        c.set_icon_minipreview(window.icon, preview);
+        icons.set_icon_minipreview(window.icon, preview);
         c.RReleaseImage(preview);
         return;
     }
@@ -241,7 +242,7 @@ pub fn wDeiconifyWindow(window: *Window) void {
     window.flags.miniaturized = false;
     if (!stays_there and !window.flags.shaded) window.flags.mapped = true;
     if ((!stays_there or c.wPreferences.sticky_icons != 0) and hasMiniwindow(window) and window.icon != null) {
-        if (window.icon.*.selected) c.wIconSelect(window.icon);
+        if (window.icon.*.selected) icons.wIconSelect(window.icon);
         cores.wCoreUnmap(window.icon.*.core);
     }
     // Its monitor may be gone
@@ -261,7 +262,7 @@ pub fn wDeiconifyWindow(window: *Window) void {
     if (hasMiniwindow(window) and window.icon != null) {
         stacking.RemoveFromStackList(window.icon.*.core);
         focus.wSetFocusTo(screen, window);
-        c.wIconDestroy(window.icon);
+        icons.wIconDestroy(window.icon);
         window.icon = null;
     }
     if (!stays_there) {

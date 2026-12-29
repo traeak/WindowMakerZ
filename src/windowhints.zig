@@ -2,6 +2,8 @@
 
 const common = @import("common.zig");
 const ewmh = @import("ewmh.zig");
+const iconpaint = @import("iconpaint.zig");
+const icons = @import("icon.zig");
 const properties = @import("x11/properties.zig");
 const reserved = @import("reserved.zig");
 const showdesktop = @import("showdesktop.zig");
@@ -64,8 +66,8 @@ pub fn changed(window: *c.WWindow, property: c.Atom) void {
         updateName(window);
     } else if (property == atom(.wm_icon_name)) {
         if (window.icon == null) return;
-        c.wIconChangeTitle(window.icon, window);
-        c.wIconPaint(window.icon);
+        icons.wIconChangeTitle(window.icon, window);
+        iconpaint.wIconPaint(window.icon);
     } else if (property == atom(.wm_icon)) {
         windowicon.update(window);
     } else if (property == atom(.wm_window_opacity)) {

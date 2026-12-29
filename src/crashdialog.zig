@@ -13,6 +13,7 @@ const Scale = dialogwindow.Scale;
 const fonts = @import("fonts.zig");
 const iconfile = @import("iconfile.zig");
 const paint = @import("paint.zig");
+const wdefaults = @import("wdefaults.zig");
 const render = @import("render");
 const ui = @import("ui");
 
@@ -79,7 +80,7 @@ const CrashDialog = struct {
 };
 
 fn loadLogo(context: *c.RContext) ?*render.Image {
-    const path = c.get_icon_filename("Logo", "WMPanel", null, c.False) orelse return null;
+    const path = wdefaults.get_icon_filename("Logo", "WMPanel", null, c.False) orelse return null;
     defer common.free(path);
     return iconfile.load(context, path, ui.colors.gray, 64, 64);
 }

@@ -6,8 +6,11 @@ const common = @import("common.zig");
 const c = common.c;
 const gpa = common.gpa;
 const fonts = @import("fonts.zig");
+const icon_zig = @import("icon.zig");
+const objects = @import("x11/objects.zig");
 const paint = @import("paint.zig");
 const present = @import("x11/present.zig");
+const wdefaults = @import("wdefaults.zig");
 const xinerama = @import("xinerama.zig");
 const render = @import("render");
 const Canvas = render.Canvas;
@@ -233,15 +236,15 @@ fn iconOf(screen: *c.WScreen, window: *c.WWindow, size: i32, tile_size: i32) ?*c
     const image = own: {
         if (!common.hasAttribute(window, "always_user_icon")) {
             if (window.net_icon_image != null) break :own c.RRetainImage(window.net_icon_image);
-            const application: ?*c.WApplication = c.wApplicationOf(window.main_window);
+            const application: ?*c.WApplication = objects.wApplicationOf(window.main_window);
             if (application) |app| if (app.app_icon != null) {
                 const icon: ?*c.WIcon = app.app_icon.*.icon;
                 if (icon != null and icon.?.file_image != null) break :own c.RRetainImage(icon.?.file_image);
             };
         }
-        break :own c.get_icon_image(screen, window.wm_instance, window.wm_class, tile_size);
+        break :own wdefaults.get_icon_image(screen, window.wm_instance, window.wm_class, tile_size);
     };
-    return c.wIconValidateIconSize(image, size);
+    return icon_zig.wIconValidateIconSize(image, size);
 }
 
 // Painting

@@ -28,7 +28,7 @@ pub fn wObjectRemove(window: c.Window) void {
     _ = objects.remove(window);
 }
 
-export fn wApplicationOf(window: c.Window) ?*c.WApplication {
+pub fn wApplicationOf(window: c.Window) ?*c.WApplication {
     return applications.get(window);
 }
 

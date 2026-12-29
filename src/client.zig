@@ -11,11 +11,15 @@ const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
 const directions = @import("directions.zig");
 const focus = @import("focus.zig");
+const iconpaint = @import("iconpaint.zig");
+const icons = @import("icon.zig");
 const names = @import("names.zig");
 const objects = @import("x11/objects.zig");
 const properties = @import("x11/properties.zig");
 const stacking = @import("stacking.zig");
+const superfluous = @import("superfluous.zig");
 const x11_client = @import("x11/client.zig");
+const applications = @import("application.zig");
 const c = common.c;
 const gpa = common.gpa;
 const hasAttribute = common.hasAttribute;
@@ -133,8 +137,8 @@ pub fn wClientCheckProperty(window: *Window, property: c.Atom) void {
     switch (property) {
         c.XA_WM_NAME => nameChanged(window),
         c.XA_WM_ICON_NAME => if (window.icon) |icon| {
-            c.wIconChangeTitle(icon, window);
-            c.wIconPaint(icon);
+            icons.wIconChangeTitle(icon, window);
+            iconpaint.wIconPaint(icon);
         },
         c.XA_WM_COMMAND => commandChanged(window),
         c.XA_WM_HINTS => hintsChanged(window),
@@ -173,7 +177,7 @@ fn nameChanged(window: *Window) void {
 /// The icon of the program knows how to start it.
 fn commandChanged(window: *const Window) void {
     if (window.main_window == c.None) return;
-    const application: *c.WApplication = c.wApplicationOf(window.main_window) orelse return;
+    const application: *c.WApplication = objects.wApplicationOf(window.main_window) orelse return;
     const icon: *c.WAppIcon = application.app_icon orelse return;
     if (icon.docked) return;
     const command = names.GetCommandForWindow(window.main_window);
@@ -196,7 +200,7 @@ fn hintsChanged(window: *Window) void {
         if (new.flags & (c.IconPixmapHint | c.IconWindowHint) != 0 and !hasAttribute(window, "always_user_icon")) updateIcons(window);
     } else window.group_id = c.None;
     window.flags.urgent = if (hints) |new| new.flags & c.XUrgencyHint != 0 else false;
-    c.wAppBounceWhileUrgent(c.wApplicationOf(window.main_window));
+    superfluous.wAppBounceWhileUrgent(objects.wApplicationOf(window.main_window));
 }
 
 fn groupOf(maybe: ?*const c.XWMHints) c.Window {
@@ -207,16 +211,16 @@ fn groupOf(maybe: ?*const c.XWMHints) c.Window {
 /// The window now belongs to another program. The group counts more than the client leader.
 fn groupChanged(window: *Window, old: c.Window, new: c.Window) void {
     if (old == new) return;
-    if (old != c.None or window.client_leader != c.None) c.wApplicationDestroy(c.wApplicationOf(window.main_window));
+    if (old != c.None or window.client_leader != c.None) applications.wApplicationDestroy(objects.wApplicationOf(window.main_window));
     window.main_window = if (new != c.None) new else window.client_leader;
     window.group_id = new;
-    if (window.main_window != c.None) _ = c.wApplicationCreate(window);
+    if (window.main_window != c.None) _ = applications.wApplicationCreate(window);
 }
 
 fn updateIcons(window: *const Window) void {
-    if (window.flags.miniaturized) if (window.icon) |icon| c.wIconUpdate(icon);
-    const application: *const c.WApplication = c.wApplicationOf(window.main_window) orelse return;
-    if (application.app_icon) |icon| c.wIconUpdate(icon.*.icon);
+    if (window.flags.miniaturized) if (window.icon) |icon| icons.wIconUpdate(icon);
+    const application: *const c.WApplication = objects.wApplicationOf(window.main_window) orelse return;
+    if (application.app_icon) |icon| icons.wIconUpdate(icon.*.icon);
 }
 
 /// WM_TRANSIENT_FOR has changed: whether this is a dialog, and of which window.
@@ -260,15 +264,15 @@ fn showFocus(window: *const Window, state: c_int) void {
 /// The menu that the program supplies.
 fn menuChanged(window: *Window) void {
     const screen: *c.WScreen = window.screen_ptr;
-    const application: *c.WApplication = c.wApplicationOf(window.main_window) orelse return;
+    const application: *c.WApplication = objects.wApplicationOf(window.main_window) orelse return;
     if (application.menu) |menu| {
         appmenu.wAppMenuDestroy(menu);
         application.menu = null;
     }
     if (window.fake_group) |group| {
-        c.wApplicationDestroy(application);
+        applications.wApplicationDestroy(application);
         endGroup(screen, group);
-        if (@as(?*c.WApplication, c.wApplicationOf(window.main_window))) |new| new.menu = appmenu.wAppMenuGet(screen, window.main_window);
+        if (@as(?*c.WApplication, objects.wApplicationOf(window.main_window))) |new| new.menu = appmenu.wAppMenuGet(screen, window.main_window);
         if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
     } else application.menu = appmenu.wAppMenuGet(screen, window.main_window);
 
@@ -292,7 +296,7 @@ fn endGroup(screen: *c.WScreen, group: *c.WFakeGroupLeader) void {
             window.client_win
         else
             c.None;
-        if (window.main_window != c.None) _ = c.wApplicationCreate(window);
+        if (window.main_window != c.None) _ = applications.wApplicationCreate(window);
     }
     if (group.leader != c.None) x11_client.wDestroyFakeLeader(group.leader);
     group.retainCount = 0;

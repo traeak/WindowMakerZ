@@ -6,9 +6,12 @@ const common = @import("common.zig");
 const timers = @import("timers.zig");
 const usermenu = @import("usermenu.zig");
 const appmenu = @import("appmenu.zig");
+const icons = @import("icon.zig");
 const objects = @import("x11/objects.zig");
 const properties = @import("x11/properties.zig");
 const x11_client = @import("x11/client.zig");
+const appicons = @import("appicon.zig");
+const wdefaults = @import("wdefaults.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -22,18 +25,18 @@ fn describeMainWindow(screen: *c.WScreen, window: c.Window) ?*c.WWindow {
     main.main_window = window;
     main.wm_hints = properties.wGetHints(window);
     _ = properties.PropGetWMClass(window, &main.wm_class, &main.wm_instance);
-    c.wDefaultFillAttributes(main.wm_instance, main.wm_class, &main.user_flags, &main.defined_user_flags, c.True);
+    wdefaults.wDefaultFillAttributes(main.wm_instance, main.wm_class, &main.user_flags, &main.defined_user_flags, c.True);
     return main;
 }
 
 /// The program of a new window. NULL if the window names no main window that exists.
-export fn wApplicationCreate(window: *c.WWindow) ?*c.WApplication {
+pub fn wApplicationCreate(window: *c.WWindow) ?*c.WApplication {
     const screen: *c.WScreen = window.screen_ptr;
     const main_window = window.main_window;
     if (main_window == c.None or main_window == screen.root_win) return null;
     if (x11_client.wWindowExists(main_window) == 0) return null;
 
-    if (@as(?*c.WApplication, c.wApplicationOf(main_window))) |known| {
+    if (@as(?*c.WApplication, objects.wApplicationOf(main_window))) |known| {
         known.refcount += 1;
         if (known.app_icon) |icon| {
             if (icon.*.docked and icon.*.relaunching and known.main_window_desc.*.fake_group != null) c.wDockFinishLaunch(icon);
@@ -61,12 +64,12 @@ export fn wApplicationCreate(window: *c.WWindow) ?*c.WApplication {
     application.flags.emulated = common.hasAttribute(description, "emulate_appicon");
 
     objects.wApplicationAdd(main_window, application);
-    c.create_appicon_for_application(application, window);
+    appicons.create_appicon_for_application(application, window);
     return application;
 }
 
 /// One of its windows is gone. The program itself is, too, if it was the last one.
-export fn wApplicationDestroy(maybe: ?*c.WApplication) void {
+pub fn wApplicationDestroy(maybe: ?*c.WApplication) void {
     const application = maybe orelse return;
     application.refcount -= 1;
     if (application.refcount > 0) return;
@@ -80,7 +83,7 @@ export fn wApplicationDestroy(maybe: ?*c.WApplication) void {
 
     objects.wApplicationRemove(application.main_window);
     appmenu.wAppMenuDestroy(application.menu);
-    c.removeAppIconFor(application);
+    appicons.removeAppIconFor(application);
 
     const description: *c.WWindow = application.main_window_desc;
     const managed: ?*c.WWindow = c.wWindowFor(description.client_win);
@@ -90,10 +93,10 @@ export fn wApplicationDestroy(maybe: ?*c.WApplication) void {
     gpa.destroy(application);
 }
 
-export fn wApplicationActivate(application: *c.WApplication) void {
-    if (application.app_icon) |icon| c.wIconSetHighlited(icon.*.icon, c.True);
+pub fn wApplicationActivate(application: *c.WApplication) void {
+    if (application.app_icon) |icon| icons.wIconSetHighlited(icon.*.icon, c.True);
 }
 
-export fn wApplicationDeactivate(application: *c.WApplication) void {
-    if (application.app_icon) |icon| c.wIconSetHighlited(icon.*.icon, c.False);
+pub fn wApplicationDeactivate(application: *c.WApplication) void {
+    if (application.app_icon) |icon| icons.wIconSetHighlited(icon.*.icon, c.False);
 }

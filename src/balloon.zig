@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const timers = @import("timers.zig");
 const balloonpaint = @import("balloonpaint.zig");
+const objects = @import("x11/objects.zig");
 const present = @import("x11/present.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
@@ -148,7 +149,7 @@ fn describe(screen: *c.WScreen, app_icon: *c.WAppIcon, docked: bool) ?[*:0]u8 {
 /// Only known for programs that we had to group ourselves.
 fn countWindows(app_icon: *c.WAppIcon) c_uint {
     if (app_icon.main_window == c.None) return 0;
-    const application: *c.WApplication = c.wApplicationOf(app_icon.main_window) orelse return 0;
+    const application: *c.WApplication = objects.wApplicationOf(app_icon.main_window) orelse return 0;
     const leader: *c.WWindow = application.main_window_desc orelse return 0;
     const group: *c.WFakeGroupLeader = leader.fake_group orelse return 0;
     return @bitCast(group.retainCount - 1);

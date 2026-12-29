@@ -14,6 +14,8 @@ const shade = @import("shade.zig");
 const x11_client = @import("x11/client.zig");
 const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
+const iconpaint = @import("iconpaint.zig");
+const objects = @import("x11/objects.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
@@ -142,7 +144,7 @@ fn firstVisible(screen: *const c.WScreen) ?*Window {
 /// It shows whether the application is hidden.
 fn paintIcon(application: *const Application) void {
     if (!@hasDecl(c, "HIDDENDOT")) return;
-    if (application.app_icon != null) c.wIconPaint(application.app_icon.*.icon);
+    if (application.app_icon != null) iconpaint.wIconPaint(application.app_icon.*.icon);
 }
 
 /// With `all` those that are miniaturized or shaded too. That handles other events, and the
@@ -170,7 +172,7 @@ pub fn wUnhideApplication(maybe: ?*Application, all: c.Bool, bring_here: c.Bool)
                 if (all != 0 and window.frame.*.workspace == screen.current_workspace) {
                     miniaturize.wDeiconifyWindow(window);
                     // Any of them may be gone
-                    if (c.wApplicationOf(leader) != application) return;
+                    if (objects.wApplicationOf(leader) != application) return;
                     if (focused) |known| if (!isThere(screen, known)) {
                         focused = null;
                     };
@@ -284,7 +286,7 @@ pub fn wHideOtherApplications(maybe: ?*Window) void {
 fn hideOther(window: *Window, stays: *const Window) void {
     if (window.main_window == c.None or hasAttribute(window, "no_appicon")) return miniaturizeAtOnce(window);
     if (window.main_window == stays.main_window) return;
-    const application: *Application = c.wApplicationOf(window.main_window) orelse return miniaturizeAtOnce(window);
+    const application: *Application = objects.wApplicationOf(window.main_window) orelse return miniaturizeAtOnce(window);
     application.flags.skip_next_animation = true;
     wHideApplication(application);
 }
@@ -304,7 +306,7 @@ pub fn showAll(screen: *c.WScreen) void {
 
 fn show(window: *Window) void {
     if (window.flags.hidden and !window.flags.miniaturized) {
-        if (@as(?*Application, c.wApplicationOf(window.main_window))) |application| {
+        if (@as(?*Application, objects.wApplicationOf(window.main_window))) |application| {
             return wUnhideApplication(application, c.False, c.False);
         }
     } else if (!window.flags.miniaturized) return;

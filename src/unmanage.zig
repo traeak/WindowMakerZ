@@ -12,6 +12,7 @@ const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
 const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
+const icons = @import("icon.zig");
 const input = @import("x11/input.zig");
 const inspector = @import("inspector.zig");
 const objects = @import("x11/objects.zig");
@@ -19,6 +20,7 @@ const stacking = @import("stacking.zig");
 const windowhints = @import("windowhints.zig");
 const winmenu = @import("winmenu.zig");
 const x11_client = @import("x11/client.zig");
+const applications = @import("application.zig");
 
 const Window = c.WWindow;
 
@@ -32,7 +34,7 @@ export fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) v
     if (screen.bfs_focused_window == window) screen.bfs_focused_window = null;
 
     // Of a leader we still want to know when it is destroyed
-    if (destroyed == 0) x11_client.wClientLetGo(window, @intFromBool(c.wApplicationOf(window.client_win) != null));
+    if (destroyed == 0) x11_client.wClientLetGo(window, @intFromBool(objects.wApplicationOf(window.client_win) != null));
     cores.wCoreUnmap(frame.core);
     x11_client.wClientUnmap(window);
     focus.wSelectWindow(window, c.False);
@@ -52,12 +54,12 @@ export fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) v
         focus.wSetFocusTo(screen, next);
     }
 
-    const old: ?*c.WApplication = c.wApplicationOf(window.main_window);
+    const old: ?*c.WApplication = objects.wApplicationOf(window.main_window);
     const first: ?*const Window = screen.focused_window;
-    const current: ?*c.WApplication = if (first) |known| c.wApplicationOf(known.main_window) else null;
+    const current: ?*c.WApplication = if (first) |known| objects.wApplicationOf(known.main_window) else null;
     if (old) |application| if (application != current) {
         appmenu.wAppMenuUnmap(application.menu);
-        if (c.wPreferences.highlight_active_app != 0) c.wApplicationDeactivate(application);
+        if (c.wPreferences.highlight_active_app != 0) applications.wApplicationDeactivate(application);
     };
 
     windowhints.wNETCleanupFrameExtents(window);
@@ -133,7 +135,7 @@ pub export fn wWindowDestroy(window: *Window) void {
     if (window.frame != null) c.wFrameWindowDestroy(window.frame);
     if (window.icon != null) {
         stacking.RemoveFromStackList(window.icon.*.core);
-        c.wIconDestroy(window.icon);
+        icons.wIconDestroy(window.icon);
         if (c.wPreferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
     }
     if (window.net_icon_image != null) c.RReleaseImage(window.net_icon_image);
