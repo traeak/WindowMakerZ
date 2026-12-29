@@ -76,6 +76,7 @@ fn isNewStyle() bool {
     return c.wPreferences.new_style == c.TS_NEW;
 }
 
+/// `like` is the window of a program, which can have other colours than ours, or null.
 pub fn wFrameWindowCreate(
     screen: *c.WScreen,
     level: c_int,
