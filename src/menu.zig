@@ -153,7 +153,7 @@ fn createOne(screen: *c.WScreen, title: ?[*:0]const u8, is_main: bool) *c.WMenu 
     receiveClicks(frame.core, menu);
     c.wFrameWindowHideButton(frame, c.WFF_RIGHT_BUTTON);
     if (title) |text| {
-        frame.title = c.wstrdup(text);
+        frame.title = common.copyText(text);
         frame.on_mousedown_titlebar = titlePressed;
         frame.on_dblclick_titlebar = titleDoubleClicked;
     }
@@ -226,7 +226,7 @@ export fn wMenuInsertCallback(menu: *c.WMenu, index: c_int, text: ?[*:0]const u8
     const entry = gpa.create(c.WMenuEntry) catch common.oom();
     entry.* = std.mem.zeroInit(c.WMenuEntry, .{
         .order = place,
-        .text = c.wstrdup(text),
+        .text = common.copyText(text.?),
         .cascade = -1,
         .clientdata = data,
         .callback = callback,
@@ -579,7 +579,7 @@ fn blink(menu: *c.WMenu) void {
         for ([_]c_int{ c.False, c.True }) |selected| {
             c.wMenuPaintEntry(menu, index, selected);
             c.wWaitForServer();
-            c.wusleep(c.MENU_BLINK_DELAY);
+            common.sleep(c.MENU_BLINK_DELAY);
         }
     }
 }
@@ -590,7 +590,7 @@ fn close(menu: *c.WMenu) void {
     if (!menu.flags.brother and (menu.flags.buttoned or isProgramRoot(menu))) return;
     select(menu, -1);
     c.wWaitForServer();
-    c.wusleep(c.MENU_BLINK_DELAY / 2);
+    common.sleep(c.MENU_BLINK_DELAY / 2);
     wMenuUnmap(menu);
     var next: ?*c.WMenu = menu.parent;
     while (next) |parent| : (next = parent.parent) {
@@ -869,7 +869,7 @@ fn closeUnlessSelected(menu: *const c.WMenu, index: c_int, submenu: *c.WMenu) vo
 fn renameWorkspace(screen: *c.WScreen, number: c_int) void {
     var buffer: [128]u8 = undefined;
     _ = c.snprintf(&buffer, buffer.len, tr("Type the name for workspace %i:"), number + 1);
-    var name: [*c]u8 = c.wstrdup(screen.workspaces[@intCast(number)].*.name);
+    var name: [*c]u8 = common.copyText(screen.workspaces[@intCast(number)].*.name);
     defer c.wfree(name);
     if (@as(?*c.WMenu, screen.root_menu)) |menu| wMenuUnmap(menu);
     if (c.wInputDialog(screen, tr("Rename Workspace"), &buffer, &name) != 0) c.wWorkspaceRename(screen, number, name);

@@ -43,6 +43,25 @@ pub const Words = struct {
     }
 };
 
+/// The words of a command as the arguments of a program, for execvp().
+pub const Arguments = struct {
+    list: [:null]?[*:0]const u8,
+
+    pub fn of(command: []const u8) Arguments {
+        var words: Words = .{ .rest = command };
+        var buffer: std.ArrayList(u8) = .empty;
+        defer buffer.deinit(gpa);
+        var list: std.ArrayList(?[*:0]const u8) = .empty;
+        while (words.next(&buffer)) |word| list.append(gpa, common.dupe(word)) catch oom();
+        return .{ .list = list.toOwnedSliceSentinel(gpa, null) catch oom() };
+    }
+
+    pub fn free(arguments: Arguments) void {
+        for (arguments.list) |word| gpa.free(std.mem.span(word.?));
+        gpa.free(arguments.list);
+    }
+};
+
 /// Quotes the words that contain blanks. The caller frees it.
 pub fn join(words: []const []const u8) [:0]u8 {
     var line: std.ArrayList(u8) = .empty;
@@ -52,4 +71,30 @@ pub fn join(words: []const []const u8) [:0]u8 {
         line.print(gpa, "{s}{s}{s}{s}", .{ if (i > 0) " " else "", quote, word, quote }) catch oom();
     }
     return line.toOwnedSliceSentinel(gpa, 0) catch oom();
+}
+
+const testing = std.testing;
+
+fn expectWords(command: []const u8, expected: []const []const u8) !void {
+    const arguments: Arguments = .of(command);
+    defer arguments.free();
+    try testing.expectEqual(expected.len, arguments.list.len);
+    for (expected, arguments.list) |word, argument| try testing.expectEqualStrings(word, std.mem.span(argument.?));
+}
+
+test "commands" {
+    try expectWords("", &.{});
+    try expectWords(" \t ", &.{});
+    try expectWords("  xterm\t-e  sh ", &.{ "xterm", "-e", "sh" });
+    try expectWords("a \"b 'c\" 'd \"e' f\\ g h\"i j\"k", &.{ "a", "b 'c", "d \"e", "f g", "hi jk" });
+    try expectWords("'it\\'s' \"\\\"\" \\\\", &.{ "it's", "\"", "\\" });
+    try expectWords("open \"never closed", &.{ "open", "never closed" });
+    try expectWords("end\\", &.{"end"});
+    try expectWords("a '' b \"\"", &.{ "a", "", "b", "" });
+}
+
+test join {
+    const line = join(&.{ "xterm", "", "a b", "c" });
+    defer gpa.free(line);
+    try testing.expectEqualStrings("xterm \"a b\" c", line);
 }

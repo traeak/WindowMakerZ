@@ -1,9 +1,10 @@
 //! What windows and programs are called, and the commands that started them.
 
 const std = @import("std");
+const base = @import("base");
 const common = @import("common.zig");
 const classname = @import("classname.zig");
-const PropList = @import("base").proplist.PropList;
+const PropList = base.proplist.PropList;
 const c = common.c;
 const gpa = common.gpa;
 
@@ -63,8 +64,11 @@ export fn GetCommandForWindow(window: c.Window) ?[*:0]u8 {
     if (c.wGetCommand(window, &words, &count) == 0 or words == null) return null;
     defer c.wFreeStrings(words);
     if (count <= 0) return null;
-    const command: [*:0]u8 = c.wtokenjoin(words, count);
-    if (command[0] != 0) return command;
-    c.wfree(command);
+    const list = gpa.alloc([]const u8, @intCast(count)) catch common.oom();
+    defer gpa.free(list);
+    for (list, words) |*word, text| word.* = sliceOf(text) orelse "";
+    const command = base.words.join(list);
+    if (command.len > 0) return command.ptr;
+    gpa.free(command);
     return null;
 }

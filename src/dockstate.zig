@@ -141,9 +141,9 @@ fn complainAboutIcon(name: [*:0]const u8) void {
 /// Keeps what is there if it is missing.
 fn restoreCommands(icon: *AppIcon, state: *const PropList) void {
     if (has_drops) if (getText(state, "DropCommand")) |command| {
-        icon.dnd_command = c.wstrdup(command);
+        icon.dnd_command = common.copyText(command);
     };
-    if (getText(state, "PasteCommand")) |command| icon.paste_command = c.wstrdup(command);
+    if (getText(state, "PasteCommand")) |command| icon.paste_command = common.copyText(command);
 }
 
 fn iconFlag(state: *const PropList, name: [:0]const u8) bool {

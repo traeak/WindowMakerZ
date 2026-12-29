@@ -32,7 +32,7 @@ export fn wAppIconCreateForDock(
 ) *AppIcon {
     const icon = create(instance, class);
     addToList(screen, icon);
-    if (command) |text| icon.command = c.wstrdup(text);
+    if (command) |text| icon.command = common.copyText(text);
 
     const is_clip = c.wPreferences.flags.clip_merged_in_dock and class != null and std.mem.orderZ(u8, class.?, "WMDock") == .eq;
     attach(icon, c.icon_create_for_dock(screen, command, instance, class, if (is_clip) c.TILE_CLIP else tile));
@@ -50,8 +50,8 @@ fn create(instance: ?[*:0]const u8, class: ?[*:0]const u8) *AppIcon {
     const icon = gpa.create(AppIcon) catch common.oom();
     icon.* = std.mem.zeroInit(AppIcon, .{ .xindex = -1, .yindex = -1 });
     _ = c.wretain(icon);
-    if (class) |name| icon.wm_class = c.wstrdup(name);
-    if (instance) |name| icon.wm_instance = c.wstrdup(name);
+    if (class) |name| icon.wm_class = common.copyText(name);
+    if (instance) |name| icon.wm_instance = common.copyText(name);
     return icon;
 }
 

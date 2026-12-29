@@ -1,6 +1,7 @@
 //! What the Zig files of the window manager share.
 
 const std = @import("std");
+const base = @import("base");
 const builtin = @import("builtin");
 
 /// The headers of the window manager.
@@ -14,6 +15,15 @@ pub fn oom() noreturn {
     fatal(@src(), "out of memory", .{});
     std.process.exit(1);
 }
+
+/// For a structure of the headers. Free it with wfree().
+pub fn copyText(text: [*:0]const u8) [*:0]u8 {
+    return base.dupe(std.mem.span(text)).ptr;
+}
+
+/// Copies as much as fits, with the zero.
+pub const cut = base.cut;
+pub const sleep = base.sleep;
 
 extern "c" fn gettext(text: [*:0]const u8) [*:0]const u8;
 

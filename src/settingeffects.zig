@@ -399,7 +399,7 @@ pub fn Texts(
                     continue;
                 }
                 if (special == .none_is_empty and std.ascii.eqlIgnoreCase(text, "NONE")) continue;
-                place.* = c.wstrdup(text);
+                place.* = common.copyText(text);
             }
             return .{};
         }

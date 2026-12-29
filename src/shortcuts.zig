@@ -20,10 +20,16 @@ pub fn canonical(modifiers: c_uint, symbol: c.KeySym, buffer: []u8) ?[:0]const u
         .{ c.Mod4Mask, "Mod4+" },
         .{ c.Mod5Mask, "Mod5+" },
     }) |modifier| {
-        if (modifiers & modifier[0] != 0) _ = c.wstrlcat(buffer.ptr, modifier[1], buffer.len);
+        if (modifiers & modifier[0] != 0) append(buffer, modifier[1]);
     }
-    _ = c.wstrlcat(buffer.ptr, key, buffer.len);
+    append(buffer, key);
     return span(@as([*:0]const u8, @ptrCast(buffer)));
+}
+
+/// As much as fits.
+fn append(buffer: []u8, text: [*:0]const u8) void {
+    const start = std.mem.findScalar(u8, buffer, 0).?;
+    _ = common.cut(buffer[start..], span(text));
 }
 
 /// For menus: the user may have chosen other labels for the modifiers. For wfree(), or null
@@ -39,7 +45,7 @@ pub fn show(shortcut: [*:0]const u8) ?[*:0]u8 {
         rest[end] = 0;
         const name = rest[0..end :0];
         const modifier = c.wModifierNamed(name);
-        if (modifier < 0) return c.wstrdup("bug");
+        if (modifier < 0) return common.copyText("bug");
         const label: ?[*:0]const u8 = c.wModifierLabel(modifier);
         text.appendSlice(gpa, span(label orelse name.ptr)) catch common.oom();
         rest = rest[end + 1 ..];

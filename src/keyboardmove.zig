@@ -20,7 +20,7 @@ pub fn run(window: *c.WWindow) void {
     var change: Change = .init(window);
 
     c.wWaitForServer();
-    c.wusleep(10000);
+    common.sleep(10000);
     c.wGrabKeyboard(screen.root_win, c.False);
     if (!window.flags.selected) selectwindows.unselectAll(screen);
     c.wGrabServer();

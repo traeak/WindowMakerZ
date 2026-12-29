@@ -286,7 +286,7 @@ const Waiter = struct {
 
     fn call(context: *anyopaque, file: ?[:0]const u8) void {
         const waiter: *Waiter = @ptrCast(@alignCast(context));
-        if (file) |name| waiter.file = c.wstrdup(name);
+        if (file) |name| waiter.file = common.copyText(name);
         waiter.done = true;
     }
 };

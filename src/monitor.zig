@@ -20,7 +20,7 @@ pub fn listOtherManagers() void {
 }
 
 fn addManager(command: [*:0]const u8) void {
-    other_managers.append(gpa, c.wstrdup(command)) catch common.oom();
+    other_managers.append(gpa, common.copyText(command)) catch common.oom();
 }
 
 /// Starts this program again with one more argument. Returns the exit status.

@@ -92,7 +92,7 @@ const Parser = struct {
         data.* = .{ .window = self.window, .tag = @truncate(tag) };
         var text: Text = undefined;
         const entry: *c.WMenuEntry = c.wMenuInsertCallback(to, -1, shortened(rest(line, length), &text), itemChosen, data);
-        if (with_key) entry.rtext = c.wstrdup(&key);
+        if (with_key) entry.rtext = common.copyText(@ptrCast(&key));
         entry.free_cdata = c.free;
         self.next += 1;
     }

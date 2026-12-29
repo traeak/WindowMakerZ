@@ -393,7 +393,7 @@ export fn wFrameWindowChangeTitle(frame: *Frame, title: ?[*:0]const u8) c_int {
         if (std.mem.orderZ(u8, frame.title, new) == .eq) return 0;
         c.wfree(frame.title);
     }
-    frame.title = c.wstrdup(new);
+    frame.title = common.copyText(new);
     if (frame.titlebar != null) c.wFrameWindowPaint(frame);
     checkTitleSize(frame);
     return 1;

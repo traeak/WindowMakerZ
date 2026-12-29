@@ -2,6 +2,7 @@
 //! adapted to the icon each time it opens.
 
 const std = @import("std");
+const Arguments = @import("base").words.Arguments;
 const common = @import("common.zig");
 const leaders = @import("leaders.zig");
 const dock_file = @import("dock.zig");
@@ -96,7 +97,7 @@ fn meantBy(entry: *const Entry) Icons {
 fn renameWorkspace(_: *Menu, entry: *Entry) void {
     const screen: *Screen = dockOf(entry).screen_ptr;
     const number = screen.current_workspace;
-    var name: [*c]u8 = c.wstrdup(screen.workspaces[@intCast(number)].*.name);
+    var name: [*c]u8 = common.copyText(screen.workspaces[@intCast(number)].*.name);
     defer c.wfree(name);
     var message: [128]u8 = undefined;
     _ = c.snprintf(&message, message.len, tr("Type the name for workspace %i:"), number + 1);
@@ -298,12 +299,11 @@ fn groupOf(screen: *Screen, icon: *const AppIcon) [*c]c.WFakeGroupLeader {
 }
 
 fn questionFor(icon: *const AppIcon) [:0]u8 {
-    var words: [*c][*c]u8 = null;
-    var count: c_int = 0;
-    c.wtokensplit(if (icon.command != null) icon.command else @constCast(""), &words, &count);
-    defer c.wtokenfree(words, count);
+    const command: ?[*:0]const u8 = icon.command;
+    const words: Arguments = .of(std.mem.span(command orelse ""));
+    defer words.free();
     const instance: ?[*:0]const u8 = icon.wm_instance;
-    const name = if (count > 0) shortName(words[0]) else std.mem.span(instance orelse "");
+    const name = if (words.list.len > 0) shortName(words.list[0].?) else std.mem.span(instance orelse "");
     return std.fmt.allocPrintSentinel(gpa, "{s}{s}", .{
         name,
         tr(" will be forcibly closed.\nAny unsaved changes will be lost.\nPlease confirm."),
@@ -622,7 +622,7 @@ fn updateWorkspaces(menu: *Menu, icon: *AppIcon) void {
             const entry: *Entry = menu.entries[i];
             if (std.mem.orderZ(u8, entry.text, name) != .eq) {
                 c.wfree(entry.text);
-                entry.text = c.wstrdup(name);
+                entry.text = common.copyText(name);
                 menu.flags.realized = false;
             }
             entry.clientdata = icon;

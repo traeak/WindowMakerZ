@@ -76,6 +76,27 @@ pub fn exhausted() noreturn {
 
 pub const oom = exhausted;
 
+/// More than ten minutes must be a mistake, and does not wait at all.
+pub fn sleep(microseconds: c_uint) void {
+    if (microseconds > 10 * std.time.us_per_min) return;
+    io.sleep(.fromMicroseconds(microseconds), .awake) catch {};
+}
+
+/// Copies as much as fits, with the zero.
+pub fn cut(buffer: []u8, text: []const u8) [:0]u8 {
+    const len = @min(text.len, buffer.len - 1);
+    @memcpy(buffer[0..len], text[0..len]);
+    buffer[len] = 0;
+    return buffer[0..len :0];
+}
+
+test cut {
+    var buffer: [6]u8 = undefined;
+    try std.testing.expectEqualStrings("abc", cut(&buffer, "abc"));
+    try std.testing.expectEqualStrings("defgh", cut(&buffer, "defghi"));
+    try std.testing.expectEqualStrings("", cut(buffer[5..], "x"));
+}
+
 pub fn dupe(text: []const u8) [:0]u8 {
     return gpa.dupeSentinel(u8, text, 0) catch oom();
 }

@@ -107,7 +107,7 @@ export fn wWindowSetOmnipresent(window: *Window, wanted: c.Bool) void {
 /// The user can find it with this key.
 pub export fn wWindowSetMark(window: *Window, label: [*:0]const u8) void {
     wWindowUnsetMark(window);
-    window.mark_key_label = c.wstrdup(label);
+    window.mark_key_label = common.copyText(label);
     c.UpdateSwitchMenu(window.screen_ptr, window, c.ACTION_CHANGE);
 }
 

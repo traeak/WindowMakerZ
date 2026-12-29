@@ -146,7 +146,7 @@ export fn wIconChangeImageFile(icon: *Icon, file: [*c]const u8) c_int {
 
 /// Free it.
 export fn get_name_for_instance_class(instance: ?[*:0]const u8, class: ?[*:0]const u8) ?[*:0]u8 {
-    if (instance == null or class == null) return c.wstrdup(instance orelse class orelse return null);
+    if (instance == null or class == null) return common.copyText(instance orelse class orelse return null);
     return (std.fmt.allocPrintSentinel(gpa, "{s}.{s}", .{ instance.?, class.? }, 0) catch common.oom()).ptr;
 }
 

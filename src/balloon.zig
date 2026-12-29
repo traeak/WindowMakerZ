@@ -88,7 +88,7 @@ fn enteredFrame(object: *c.WObjDescriptor) void {
     if (frame.title == null or !frame.flags.incomplete_title) return;
     const balloon = Balloon.of(screen);
     balloon.height = if (titlebar) |bar| cast(c_int, bar.height) else 0;
-    balloon.text = c.wstrdup(frame.title);
+    balloon.text = common.copyText(frame.title);
     balloon.object = frame.core.*.window;
     showLater(screen);
 }
@@ -100,7 +100,7 @@ fn enteredMiniwindow(object: *c.WObjDescriptor) void {
     if (icon.icon_name == null) return wBalloonHide(screen);
     const balloon = Balloon.of(screen);
     balloon.height = cast(c_int, icon.core.*.height);
-    balloon.text = c.wstrdup(icon.icon_name);
+    balloon.text = common.copyText(icon.icon_name);
     // The icon may go away before the timer ends
     if (icon.mini_preview != null) balloon.preview = c.RRetainImage(icon.mini_preview);
     balloon.object = icon.core.*.window;
@@ -123,17 +123,17 @@ fn describe(screen: *c.WScreen, app_icon: *c.WAppIcon, docked: bool) ?[*:0]u8 {
     if (app_icon == @as(?*c.WAppIcon, screen.clip_icon)) {
         // There is not much space for the name of the workspace
         const name = screen.workspaces[@intCast(screen.current_workspace)].*.name;
-        return if (std.mem.span(name).len > 5) c.wstrdup(name) else null;
+        return if (std.mem.span(name).len > 5) common.copyText(name) else null;
     }
     const command: ?[*:0]const u8 = app_icon.command;
     const class: [*:0]const u8 = @as(?[*:0]const u8, app_icon.wm_class) orelse
-        return if (command) |text| c.wstrdup(text) else null;
+        return if (command) |text| common.copyText(text) else null;
     // A docked program can lack one of the names
     const instance: [*:0]const u8 = @as(?[*:0]const u8, app_icon.wm_instance) orelse class;
     // All programs of GNUstep have the same class
     const name = if (std.mem.eql(u8, std.mem.span(class), "GNUstep")) instance else class;
 
-    const line = command orelse return c.wstrdup(name);
+    const line = command orelse return common.copyText(name);
     const windows = if (docked) countWindows(app_icon) else 0;
     const text = if (windows > 0)
         std.fmt.allocPrintSentinel(gpa, "{d} {s}\n({s})", .{ windows, name, line }, 0)

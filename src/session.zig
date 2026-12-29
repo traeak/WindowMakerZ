@@ -2,6 +2,7 @@
 //! next time. Each one is a dictionary with its command and the state of its window.
 
 const std = @import("std");
+const Arguments = @import("base").words.Arguments;
 const common = @import("common.zig");
 const names = @import("names.zig");
 const windowlist = @import("windowlist.zig");
@@ -48,7 +49,7 @@ fn describe(window: *c.WWindow, application: ?*c.WApplication) ?*PropList {
 
     const command: [*c]u8 = c.GetCommandForWindow(source) orelse command: {
         const its_icon = icon orelse return null;
-        break :command c.wstrdup(its_icon.command orelse return null);
+        break :command common.copyText(its_icon.command orelse return null);
     };
     defer c.wfree(command);
 
@@ -60,7 +61,7 @@ fn describe(window: *c.WWindow, application: ?*c.WApplication) ?*PropList {
     if (!has_name) return null;
     if (class[0] == 0 and window.wm_class != null) {
         c.wfree(class);
-        class = c.wstrdup(window.wm_class);
+        class = common.copyText(window.wm_class);
     }
 
     const state = plist.newDictionary();
@@ -152,17 +153,10 @@ export fn wSessionClearState(screen: *c.WScreen) void {
 
 /// Without a shell. Returns 0 or less if it did not work.
 fn start(screen: *c.WScreen, command: [*:0]const u8) c.pid_t {
-    var words: [*c][*c]u8 = undefined;
-    var count: c_int = undefined;
-    c.wtokensplit(@constCast(command), &words, &count);
-    if (count == 0) {
-        c.wfree(@ptrCast(words));
-        return 0;
-    }
-    defer c.wtokenfree(words, count);
-    const arguments = gpa.allocSentinel(?[*:0]const u8, @intCast(count), null) catch common.oom();
-    defer gpa.free(arguments);
-    for (arguments, words[0..arguments.len]) |*argument, word| argument.* = word;
+    const words: Arguments = .of(std.mem.span(command));
+    defer words.free();
+    const arguments = words.list;
+    if (arguments.len == 0) return 0;
 
     const pid = std.c.fork();
     if (pid == 0) {
@@ -186,7 +180,7 @@ fn readState(screen: *c.WScreen, saved: *const PropList) *c.WSavedState {
         .window_shortcuts = getNumber(saved, "ShortcutMask", "%u"),
     });
     if (getText(saved, "MarkKey")) |label| {
-        if (label.len > 0) state.mark_key = c.wstrdup(label);
+        if (label.len > 0) state.mark_key = common.copyText(label);
     }
     if (getText(saved, "Geometry")) |text| {
         const complete = c.sscanf(text.ptr, "%ix%i+%i+%i", &state.w, &state.h, &state.x, &state.y) == 4;

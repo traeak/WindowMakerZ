@@ -78,7 +78,7 @@ export fn wExplode(core: *const c.WCoreWindow, x: c_int, y: c_int) void {
             }
         }
         _ = c.XFlush(c.dpy);
-        c.wusleep(c.MINIATURIZE_ANIMATION_DELAY_Z * 2);
+        common.sleep(c.MINIATURIZE_ANIMATION_DELAY_Z * 2);
     }
 }
 

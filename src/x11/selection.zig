@@ -84,7 +84,7 @@ export fn wSelectedText(screen: *const c.WScreen) ?[*:0]u8 {
     var size: c_int = 0;
     const data: [*:0]u8 = c.XFetchBuffer(c.dpy, &size, 0) orelse return null;
     defer _ = c.XFree(data);
-    return c.wstrdup(data);
+    return common.copyText(data);
 }
 
 /// Old programs exchange text with these. They can turn them only if there are all.
@@ -133,5 +133,5 @@ fn askOwner(screen: *const c.WScreen) ?[*:0]u8 {
         common.warning(@src(), "invalid data in text selection", .{});
         return null;
     }
-    return c.wstrdup(data orelse return null);
+    return common.copyText(data orelse return null);
 }

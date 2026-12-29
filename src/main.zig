@@ -2,6 +2,7 @@
 //! Also starts other programs, and other window managers.
 
 const std = @import("std");
+const Arguments = @import("base").words.Arguments;
 const common = @import("common.zig");
 const monitor = @import("monitor.zig");
 const paths = @import("base").paths;
@@ -376,7 +377,7 @@ extern "c" fn execvp(file: [*:0]const u8, arguments: [*:null]const ?[*:0]const u
 /// Becomes another window manager, or starts Window Maker again if there is no command.
 /// Returns if that fails.
 export fn Restart(manager: ?[*:0]u8, exit_on_failure: c.Bool) void {
-    const words = Words.of(manager orelse "");
+    const words = Arguments.of(if (manager) |command| span(command) else "");
     defer words.free();
     c.wCloseDisplay();
     if (words.list.len > 0) {
@@ -391,28 +392,6 @@ export fn Restart(manager: ?[*:0]u8, exit_on_failure: c.Bool) void {
     }
     if (exit_on_failure != 0) c.exit(7);
 }
-
-/// A command, without the quotes.
-const Words = struct {
-    list: [:null]?[*:0]const u8,
-    split: ?[*][*:0]u8,
-
-    fn of(command: [*:0]const u8) Words {
-        var split: ?[*][*:0]u8 = null;
-        var count: c_int = 0;
-        c.wtokensplit(@constCast(command), @ptrCast(&split), &count);
-        const list = gpa.allocSentinel(?[*:0]const u8, cast(usize, count), null) catch common.oom();
-        if (split) |all| for (list, all) |*copy, word| {
-            copy.* = word;
-        };
-        return .{ .list = list, .split = split };
-    }
-
-    fn free(words: Words) void {
-        c.wtokenfree(@ptrCast(words.split), cast(c_int, words.list.len));
-        gpa.free(words.list);
-    }
-};
 
 // Programs
 
@@ -455,8 +434,8 @@ const Started = struct {
             gpa.destroy(started);
         }
         if (status != cannot_execute) return;
-        const text = c.wstrconcat(tr("Could not execute command: "), started.command);
-        defer c.wfree(text);
+        const text = std.fmt.allocPrintSentinel(gpa, "{s}{s}", .{ tr("Could not execute command: "), started.command }, 0) catch common.oom();
+        defer gpa.free(text);
         _ = c.wMessageDialog(started.screen, tr("Error"), text, tr("OK"), null, null);
     }
 };
@@ -472,7 +451,7 @@ export fn ExecuteShellCommand(screen: *c.WScreen, command: [*:0]const u8) void {
         common.err(@src(), "could not execute %s -c %s", .{ arguments[0].?, command });
         std.c._exit(cannot_execute);
     }
-    Started.watch(pid, screen, c.wstrdup(command));
+    Started.watch(pid, screen, common.copyText(command));
 }
 
 /// Returns null after a message if that was not possible.
@@ -503,7 +482,7 @@ export fn RelaunchWindow(window_or_null: ?*c.WWindow) c.Bool {
             "cannot relaunch the application because no WM_COMMAND property is set", .{});
         return c.False;
     };
-    const words = Words.of(command);
+    const words = Arguments.of(span(command));
     defer words.free();
     const pid = fork() orelse {
         c.wfree(command);

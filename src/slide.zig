@@ -60,7 +60,7 @@ export fn slide_windows(windows: [*]const c.Window, count: c_int, from_x: c_int,
 
         moveRow(row, whole(x), whole(y));
         c.wSendRequests();
-        c.wusleep(@max(1, speed.delay) * 1000);
+        common.sleep(@max(1, speed.delay) * 1000);
         if (c.time(null) - start > c.MAX_ANIMATION_TIME) break;
     }
     moveRow(row, to_x, to_y);

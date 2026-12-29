@@ -45,7 +45,7 @@ pub export fn wWindowAddSavedState(instance: ?[*:0]const u8, class: ?[*:0]const 
 }
 
 fn copy(text: ?[*:0]const u8) ?[*:0]u8 {
-    return if (text) |known| c.wstrdup(known) else null;
+    return if (text) |known| common.copyText(known) else null;
 }
 
 /// The one for a window with this command and this class, or null.

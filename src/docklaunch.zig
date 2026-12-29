@@ -2,6 +2,7 @@
 //! the icon when it does.
 
 const std = @import("std");
+const Arguments = @import("base").words.Arguments;
 const common = @import("common.zig");
 const timers = @import("timers.zig");
 const dock_file = @import("dock.zig");
@@ -80,7 +81,7 @@ fn execute(icon: *AppIcon, command: [*:0]const u8, saved: ?*c.WSavedState) c.pid
     const screen = screenOf(icon);
     // It may ask the user, and the icon may get another command in the settings meanwhile
     const line: [*c]u8 = line: {
-        const copy = c.wstrdup(command);
+        const copy = common.copyText(command);
         defer c.wfree(copy);
         const question: menus.Question = .begin();
         defer question.end();
@@ -115,15 +116,10 @@ const failure = 111;
 extern "c" fn execvp(file: [*:0]const u8, arguments: [*:null]const ?[*:0]const u8) c_int;
 
 fn start(screen: *Screen, line: [*:0]const u8) c.pid_t {
-    var words: [*c][*c]u8 = null;
-    var count: c_int = 0;
-    c.wtokensplit(@constCast(line), &words, &count);
-    defer c.wtokenfree(words, count);
-    if (count == 0) return 0;
-
-    const arguments = gpa.allocSentinel(?[*:0]const u8, @intCast(count), null) catch common.oom();
-    defer gpa.free(arguments);
-    for (arguments, words[0..arguments.len]) |*argument, word| argument.* = word;
+    const words: Arguments = .of(std.mem.span(line));
+    defer words.free();
+    const arguments = words.list;
+    if (arguments.len == 0) return 0;
 
     const pid = std.c.fork();
     if (pid != 0) return pid;

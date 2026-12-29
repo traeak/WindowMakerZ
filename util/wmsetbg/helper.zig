@@ -11,6 +11,7 @@
 //! the background for all that have no other one.
 
 const std = @import("std");
+const base = @import("base");
 const common = @import("../common.zig");
 const show = @import("show.zig").show;
 const Texture = @import("texture.zig").Texture;
@@ -33,7 +34,7 @@ const Helper = struct {
         switch (kind) {
             'K' => return error.Ended,
             'P' => {
-                const dirs = c.wstrdup(message.ptr + 1);
+                const dirs = base.dupe(message[1..]);
                 if (helper.has_own_dirs) c.wfree(@constCast(helper.dirs));
                 helper.dirs = dirs;
                 helper.has_own_dirs = true;

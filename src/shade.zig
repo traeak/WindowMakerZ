@@ -87,7 +87,7 @@ fn rollUp(window: *c.WWindow) void {
         c.wCoreResize(core, width, @intCast(height));
         c.wSendRequests();
         if (c.time(null) - start > c.MAX_ANIMATION_TIME) break;
-        c.wusleep(if (speed.delay > 0) speed.delay * 1000 else 10);
+        common.sleep(if (speed.delay > 0) speed.delay * 1000 else 10);
         height -= step;
         y -= step;
     }
@@ -109,7 +109,7 @@ fn unroll(window: *c.WWindow) void {
         c.wCoreResize(core, width, @intCast(height));
         c.wClientMove(window, 0, y);
         c.wSendRequests();
-        c.wusleep(if (speed.delay > 0) speed.delay * 2000 / 3 else 10);
+        common.sleep(if (speed.delay > 0) speed.delay * 2000 / 3 else 10);
         height += step;
         y += step;
         if (c.time(null) - start > c.MAX_ANIMATION_TIME) break;

@@ -34,9 +34,8 @@ const Key = struct {
 
     fn parse(text: [*:0]const u8) ?Key {
         var buffer: [c.MAX_SHORTCUT_LENGTH]u8 = undefined;
-        _ = c.wstrlcpy(&buffer, text, buffer.len);
         var modifiers: c_uint = 0;
-        var name: [*:0]u8 = @ptrCast(&buffer);
+        var name: [*:0]u8 = common.cut(&buffer, std.mem.span(text));
         while (std.mem.findScalar(u8, std.mem.span(name), '+')) |plus| {
             name[plus] = 0;
             const modifier = c.wModifierNamed(name);

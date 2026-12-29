@@ -85,7 +85,7 @@ pub fn share(window: *c.WWindow) void {
     if (class == null or class[0] == 0) {
         c.wfree(class);
         const has_own = window.wm_class != null and window.wm_class[0] != 0;
-        class = c.wstrdup(if (has_own) window.wm_class else "default");
+        class = common.copyText(if (has_own) window.wm_class else "default");
     }
 
     const name: [*:0]u8 = c.StrConcatDot(instance, class);

@@ -356,7 +356,7 @@ fn readName(window: c.Window, name: c.Atom) ?[*:0]u8 {
     defer c.XFreeStringList(list);
     if (count < 1 or list[0] == null) return text.ptr;
     defer gpa.free(text);
-    return c.wstrdup(list[0]);
+    return common.copyText(list[0]);
 }
 
 fn fromLatin1(text: []const u8) [:0]u8 {
@@ -372,15 +372,15 @@ fn fromLatin1(text: []const u8) [:0]u8 {
 /// "default" for both, and False, if the window has none. Free them in any case.
 export fn PropGetWMClass(window: c.Window, class: *[*c]u8, instance: *[*c]u8) c.Bool {
     const text = readText(window, c.XA_WM_CLASS, c.XA_STRING, false) orelse {
-        instance.* = c.wstrdup("default");
-        class.* = c.wstrdup("default");
+        instance.* = common.copyText("default");
+        class.* = common.copyText("default");
         return c.False;
     };
     defer gpa.free(text);
     const first = std.mem.span(text.ptr);
     const second: [*:0]const u8 = if (first.len < text.len) text.ptr + first.len + 1 else "";
-    instance.* = c.wstrdup(first.ptr);
-    class.* = c.wstrdup(second);
+    instance.* = common.copyText(first.ptr);
+    class.* = common.copyText(second);
     return c.True;
 }
 

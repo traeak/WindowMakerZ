@@ -12,6 +12,7 @@ pub const proplist = @import("proplist.zig");
 pub const words = @import("words.zig");
 
 pub const AbortHandler = common.AbortHandler;
+pub const cut = common.cut;
 pub const dupe = common.dupe;
 pub const err = common.err;
 pub const exhausted = common.exhausted;
@@ -19,11 +20,13 @@ pub const fatal = common.fatal;
 pub const gpa = common.gpa;
 pub const io = common.io;
 pub const setAbortHandler = common.setAbortHandler;
+pub const sleep = common.sleep;
 pub const start = common.start;
 pub const tr = common.tr;
 pub const warning = common.warning;
 
 test {
+    _ = common;
     _ = @import("migrate.zig");
     _ = files;
     _ = handlers;

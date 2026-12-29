@@ -85,7 +85,7 @@ fn turn(
         c.wGrabServer();
         c.wTogglePolygon(screen, &points);
         c.wSendRequests();
-        c.wusleep(how.delay);
+        common.sleep(how.delay);
         c.wTogglePolygon(screen, &points);
         c.wUngrabServer();
         box = box.plus(step);
@@ -143,7 +143,7 @@ fn zoom(screen: *c.WScreen, from: Rect, to: Rect) void {
     for (0..steps + 1) |_| {
         for (boxes) |box| toggle(screen, box);
         c.wSendRequests();
-        c.wusleep(c.MINIATURIZE_ANIMATION_DELAY_Z);
+        common.sleep(c.MINIATURIZE_ANIMATION_DELAY_Z);
         for (boxes) |box| toggle(screen, box);
         @memmove(boxes[0 .. boxes.len - 1], boxes[1..]);
         boxes[boxes.len - 1] = boxes[boxes.len - 1].plus(step);

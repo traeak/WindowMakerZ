@@ -54,7 +54,7 @@ fn fitting(name: []const u8) []const u8 {
 
 fn replaceText(text: *[*c]u8, new: [*:0]const u8) void {
     c.wfree(text.*);
-    text.* = c.wstrdup(new);
+    text.* = common.copyText(new);
 }
 
 // Making and removing them

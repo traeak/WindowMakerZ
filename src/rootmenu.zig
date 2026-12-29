@@ -77,8 +77,7 @@ const Shortcut = struct {
         const shortcut = gpa.create(Shortcut) catch common.oom();
         shortcut.* = .{ .menu = menu, .entry = entry };
         var buffer: [c.MAX_SHORTCUT_LENGTH]u8 = undefined;
-        _ = c.wstrlcpy(&buffer, text, buffer.len);
-        var words = std.mem.tokenizeScalar(u8, span(@as([*:0]u8, @ptrCast(&buffer))), ' ');
+        var words = std.mem.tokenizeScalar(u8, common.cut(&buffer, span(text)), ' ');
         while (words.next()) |word| {
             if (shortcut.addKey(source, text, word)) continue;
             shortcut.destroy();
@@ -299,7 +298,7 @@ fn addSubmenu(menu: *c.WMenu, title: ?[*:0]const u8, submenu: *c.WMenu) *c.WMenu
 
 /// The submenu is empty until it opens.
 fn addLater(menu: *c.WMenu, title: ?[*:0]const u8, callback: *const Callback, parameter: [*:0]const u8) *c.WMenuEntry {
-    const path: [*:0]u8 = if (base.files.find(c.DEF_CONFIG_PATHS, span(parameter))) |found| found.ptr else c.wstrdup(parameter);
+    const path: [*:0]u8 = if (base.files.find(c.DEF_CONFIG_PATHS, span(parameter))) |found| found.ptr else common.copyText(parameter);
     const submenu = createMenu(screenOf(menu), title, false);
     const entry = addWithText(menu, title, callback, path);
     c.wMenuEntrySetCascade(menu, entry, submenu);
@@ -365,7 +364,10 @@ fn addItem(menu: *c.WMenu, item: Item, source: [*:0]const u8) void {
         };
         if (opens_menu) break :with_parameter addLater(menu, item.title, openMenu, parameter);
         if (opens_plist) break :with_parameter addLater(menu, item.title, openPlistMenu, parameter);
-        const text = if (eql(u8, command, "EXEC")) c.wstrconcat("exec ", parameter) else c.wstrdup(parameter);
+        const text = if (eql(u8, command, "EXEC"))
+            (std.fmt.allocPrintSentinel(common.gpa, "exec {s}", .{parameter}, 0) catch common.oom()).ptr
+        else
+            common.copyText(parameter);
         break :with_parameter addWithText(menu, item.title, execute, text);
     } else if (simple_commands.get(command)) |callback|
         add(menu, item.title, callback, null)
@@ -374,7 +376,7 @@ fn addItem(menu: *c.WMenu, item: Item, source: [*:0]const u8) void {
         const callback = if (eql(u8, command, "EXIT")) &exit else &shutdown;
         break :end add(menu, item.title, callback, if (quick) @ptrFromInt(c.M_QUICK) else null);
     } else if (eql(u8, command, "RESTART"))
-        addWithText(menu, item.title, restart, if (item.parameter) |program| c.wstrdup(program) else null)
+        addWithText(menu, item.title, restart, if (item.parameter) |program| common.copyText(program) else null)
     else if (eql(u8, command, "WORKSPACE_MENU"))
         addWorkspaces(menu, item.title) orelse return
     else if (eql(u8, command, "WINDOWS_MENU"))

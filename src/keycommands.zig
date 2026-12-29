@@ -232,7 +232,7 @@ fn windowShortcut(screen: *c.WScreen, maybe: ?*c.WWindow, number: usize) void {
         } else windowlist.add(windows, window);
         // Shows the user that it worked
         for (0..2) |i| {
-            if (i > 0) _ = c.wusleep(3000);
+            if (i > 0) common.sleep(3000);
             toggleSelected(window);
             c.wSendRequests();
         }

@@ -165,7 +165,7 @@ fn enable(menu: *c.WMenu, command: Command, yes: bool) void {
 
 fn setText(entry: *c.WMenuEntry, text: [*:0]const u8) void {
     c.wfree(entry.text);
-    entry.text = c.wstrdup(text);
+    entry.text = common.copyText(text);
 }
 
 fn shortcutOf(key: usize) ?[*:0]u8 {
@@ -274,7 +274,7 @@ fn shortcutChosen(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
     // It flashes
     c.wSelectWindow(window, @intFromBool(!window.flags.selected));
     c.wSendRequests();
-    c.wusleep(3000);
+    common.sleep(3000);
     c.wSelectWindow(window, @intFromBool(!window.flags.selected));
     c.wSendRequests();
 }
@@ -326,13 +326,13 @@ fn makeWorkspaceMenu(screen: *c.WScreen) *c.WMenu {
 fn updateWorkspaces(menu: *c.WMenu) void {
     const screen: *c.WScreen = menu.frame.*.screen_ptr;
     for (screen.workspaces[0..@intCast(screen.workspace_count)], 0..) |workspace, i| {
-        var name: [c.MAX_WORKSPACENAME_WIDTH + 1]u8 = undefined;
-        _ = c.wstrlcpy(&name, workspace.*.name, name.len);
+        var buffer: [c.MAX_WORKSPACENAME_WIDTH + 1]u8 = undefined;
+        const name = common.cut(&buffer, std.mem.span(workspace.*.name));
         if (i >= menu.entry_no) {
-            _ = append(menu, @ptrCast(&name), workspaceChosen);
+            _ = append(menu, name, workspaceChosen);
             menu.flags.realized = false;
         } else if (std.mem.orderZ(u8, menu.entries[i].*.text, workspace.*.name) != .eq) {
-            setText(menu.entries[i], @ptrCast(&name));
+            setText(menu.entries[i], name);
             menu.flags.realized = false;
         }
         // The keys are for the ten workspaces around the current one
