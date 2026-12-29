@@ -160,11 +160,11 @@ pub const IconChooser = struct {
         chooser.directories.paint();
     }
 
-    /// Of the shortcuts for the home directory and so on.
+    /// Of the shortcuts for the home directory and so on. If one of them means nothing, there is no such folder.
     fn expand(path: []const u8) error{OutOfMemory}![:0]u8 {
         const own = try gpa.dupeSentinel(u8, path, 0);
         defer gpa.free(own);
-        return files.expand(own) orelse error.OutOfMemory;
+        return files.expand(own) orelse gpa.dupeSentinel(u8, path, 0);
     }
 
     fn chooseRow(chooser: *IconChooser, list: *ui.Widget) void {
