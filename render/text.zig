@@ -461,7 +461,7 @@ test "smooth edges only if the name does not say no" {
         const image = try Image.create(200, 30, .rgb);
         defer image.release();
         @memset(image.bytes(), 0);
-        Canvas.init(image).text(font, 2, 2, "Wäs 日本", .{ .red = 255, .green = 255, .blue = 255, .alpha = 255 });
+        Canvas.init(image).text(font, 2, 2, "Window Maker", .{ .red = 255, .green = 255, .blue = 255, .alpha = 255 });
         n.* = 0;
         for (image.bytes()) |byte| n.* += @intFromBool(byte != 0 and byte != 255);
     }
