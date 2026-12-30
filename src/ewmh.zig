@@ -225,7 +225,7 @@ fn describeUs(screen: *screens.Screen) void {
     const name = "WindowMaker " ++ c.VERSION;
     properties.wSetText(window, atom(.wm_name), atom(.utf8_string), name, name.len);
     properties.wSetNumber(window, atom(.wm_pid), c.XA_CARDINAL, std.c.getpid());
-    properties.wSetClass(window, @constCast("wmaker"), @constCast("WindowMaker"));
+    properties.wSetClass(window, "wmaker", "WindowMaker");
 }
 
 /// Names for a property.

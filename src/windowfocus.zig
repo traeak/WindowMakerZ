@@ -85,7 +85,7 @@ pub fn wWindowUnfocus(window: *Window) void {
     winmenu.CloseWindowMenu(window.screen_ptr);
     show(window, if (window.flags.semi_focused) .semi_focused else .unfocused);
 
-    if (window.transient_for != c.None and window.transient_for != window.screen_ptr.*.root_win) {
+    if (window.transient_for != c.None and window.transient_for != window.screen_ptr.root_win) {
         const owner: ?*Window = windows.wWindowFor(window.transient_for);
         if (owner) |known| if (known.flags.semi_focused) {
             known.flags.semi_focused = false;

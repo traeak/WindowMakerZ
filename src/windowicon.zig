@@ -58,7 +58,7 @@ pub fn read(window: c.Window) ?*c.RImage {
 }
 
 pub fn update(window: *windows.Window) void {
-    if (window.net_icon_image != null) c.RReleaseImage(window.net_icon_image);
+    if (window.net_icon_image) |image| c.RReleaseImage(image);
     window.net_icon_image = read(window.client_win);
     if (window.icon) |icon| icons.wIconUpdate(icon);
     const application: *applications.Application = objects.wApplicationOf(window.main_window) orelse return;

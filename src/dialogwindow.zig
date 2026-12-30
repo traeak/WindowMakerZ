@@ -160,7 +160,7 @@ pub const DialogWindow = struct {
         const managed = manage.wManageInternalWindow(screen, dialog.outer, dialog.owner, title, x, y, w, h);
         dialog.managed = managed;
         // Selected whenever the window is mapped
-        managed.*.event_mask = outer_events | dialog.input.events();
+        managed.event_mask = outer_events | dialog.input.events();
         windowplace.wWindowMap(managed);
         // It could not have the focus before
         if (dialog.takes_focus) focus.wSetFocusTo(screen, managed);

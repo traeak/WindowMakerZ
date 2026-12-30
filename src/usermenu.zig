@@ -133,8 +133,9 @@ fn createMenu(screen: *screens.Screen, description: *const PropList) ?*menus.Men
 /// NULL if there is none for this program.
 pub fn wUserMenuGet(screen: *screens.Screen, maybe: ?*windows.Window) ?*menus.Menu {
     const window = maybe orelse return null;
-    if (window.wm_instance == null or window.wm_class == null) return null;
-    const name = std.fmt.allocPrintSentinel(gpa, "{s}.{s}.menu", .{ window.wm_instance, window.wm_class }, 0) catch common.oom();
+    const instance = window.wm_instance orelse return null;
+    const class = window.wm_class orelse return null;
+    const name = std.fmt.allocPrintSentinel(gpa, "{s}.{s}.menu", .{ instance, class }, 0) catch common.oom();
     defer gpa.free(name);
     const path = files.find(c.DEF_USER_MENU_PATHS, name) orelse return null;
     defer gpa.free(path);
@@ -149,7 +150,7 @@ pub fn wUserMenuRefreshInstances(maybe: ?*menus.Menu, window: *windows.Window) v
     var changed = false;
     for (menu.entries.items) |entry| {
         const instances = entry.instances orelse continue;
-        const enabled = contains(instances, window.wm_instance);
+        const enabled = contains(instances, window.wm_instance.?);
         if (enabled != entry.flags.enabled) changed = true;
         entry.flags.enabled = enabled;
     }

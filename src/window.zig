@@ -31,120 +31,117 @@ pub const FocusMode = enum(c_uint) { passive, no_input, locally_active, globally
 /// A window of a client, or one of our dialogs.
 pub const Window = struct {
     /// The list by focus: prev had it before.
-    prev: ?*Window,
-    next: ?*Window,
+    prev: ?*Window = null,
+    next: ?*Window = null,
     /// See retain() in common.zig.
-    references: c_int,
-    screen_ptr: [*c]screens.Screen,
+    references: c_int = 1,
+    screen_ptr: *screens.Screen,
     /// What the user has set.
-    user_flags: attributes.Attributes,
+    user_flags: attributes.Attributes = none,
     /// Which of them.
-    defined_user_flags: attributes.Attributes,
+    defined_user_flags: attributes.Attributes = none,
     /// What the client wants, or the defaults.
-    client_flags: attributes.Attributes,
+    client_flags: attributes.Attributes = none,
     /// If it is open.
-    inspector: ?*inspector_zig.Inspector,
-    frame: ?*framewin.Frame,
+    inspector: ?*inspector_zig.Inspector = null,
+    /// The description of a program has none, see application.zig.
+    frame: ?*framewin.Frame = null,
     /// On the screen.
-    frame_x: c_int,
-    frame_y: c_int,
+    frame_x: c_int = 0,
+    frame_y: c_int = 0,
     /// Before it was maximized or the like.
-    old_geometry: Place,
+    old_geometry: Place = .{},
     /// Before it became fullscreen.
-    bfs_geometry: Place,
-    maximus_x: c_int,
-    maximus_y: c_int,
+    bfs_geometry: Place = .{},
+    maximus_x: c_int = 0,
+    maximus_y: c_int = 0,
     /// What the client had.
-    old_border_width: c_short,
-    client_win: c.Window,
+    old_border_width: c_short = 0,
+    client_win: c.Window = c.None,
     client_descriptor: objects.Object,
     /// Relative to the root window.
-    client: Place,
-    normal_hints: [*c]c.XSizeHints,
-    /// Can be null.
-    wm_hints: [*c]c.XWMHints,
-    wm_instance: [*c]u8,
-    wm_class: [*c]u8,
+    client: Place = .{},
+    /// Null for our dialogs, and mostly for descriptions.
+    normal_hints: ?*c.XSizeHints = null,
+    /// Null if the client has none.
+    wm_hints: ?*c.XWMHints = null,
+    /// Null for our dialogs.
+    wm_instance: ?[*:0]u8 = null,
+    wm_class: ?[*:0]u8 = null,
     /// Null for other programs.
-    wm_gnustep_attr: [*c]gnustep.Attributes,
-    /// Of ICCCM.
-    state: c_int,
-    transient_for: c.Window,
+    wm_gnustep_attr: ?*gnustep.Attributes = null,
+    transient_for: c.Window = c.None,
     /// So that several programs have one icon.
-    fake_group: [*c]leaders.Group,
-    group_id: c.Window,
-    client_leader: c.Window,
+    fake_group: ?*leaders.Group = null,
+    group_id: c.Window = c.None,
+    client_leader: c.Window = c.None,
     /// Of the application.
-    main_window: c.Window,
+    main_window: c.Window = c.None,
     /// The one that it had before it got a shared icon.
-    orig_main_window: c.Window,
-    cmap_window_no: c_int,
-    cmap_windows: [*c]c.Window,
-    /// For _NET_WM_MOVERESIZE.
-    moveresize: MoveResize,
+    orig_main_window: c.Window = c.None,
+    /// Those that have their own colors.
+    cmap_windows: []c.Window = &.{},
+    /// What the client has asked for with _NET_WM_MOVERESIZE, while that goes on: see
+    /// ewmh.moveresize.
+    asked_drag: ?c_int = null,
     /// What the client understands.
-    protocols: properties.Protocols,
-    focus_mode: FocusMode,
+    protocols: properties.Protocols = .{},
+    focus_mode: FocusMode = .passive,
     /// What we have asked for.
-    event_mask: c_long,
-    flags: Flags,
+    event_mask: c_long = 0,
+    flags: Flags = .{},
     /// Null if it is not miniaturized.
-    icon: ?*icons.Icon,
-    icon_x: c_int,
-    icon_y: c_int,
-    icon_w: c_int,
-    icon_h: c_int,
+    icon: ?*icons.Icon = null,
+    icon_x: c_int = 0,
+    icon_y: c_int = 0,
+    icon_w: c_int = 0,
+    icon_h: c_int = 0,
     /// What the client provides.
-    net_icon_image: [*c]c.RImage,
-    type: c.Atom,
+    net_icon_image: ?*c.RImage = null,
+    type: c.Atom = c.None,
     /// See marks.zig.
-    mark_key_label: [*c]u8,
+    mark_key_label: ?[*:0]u8 = null,
 
-    pub const Place = extern struct {
-        x: c_int,
-        y: c_int,
-        width: c_uint,
-        height: c_uint,
+    const none = std.mem.zeroes(attributes.Attributes);
+
+    pub const Place = struct {
+        x: c_int = 0,
+        y: c_int = 0,
+        width: c_uint = 0,
+        height: c_uint = 0,
     };
 
-    pub const MoveResize = extern struct {
-        /// 1 while it goes on.
-        active: c_int,
-        /// 0 to 7.
-        resize_edge: c_int,
-    };
-
-    pub const Flags = extern struct {
-        mapped: bool,
-        focused: bool,
-        miniaturized: bool,
-        hidden: bool,
-        shaded: bool,
-        maximized: u16,
-        old_maximized: u16,
-        fullscreen: bool,
-        fullscreen_monitors: [4]c_long,
-        omnipresent: bool,
-        semi_focused: bool,
-        urgent: bool,
-        shaped: bool,
-        is_gnustep: bool,
-        is_dockapp: bool,
+    pub const Flags = struct {
+        mapped: bool = false,
+        focused: bool = false,
+        miniaturized: bool = false,
+        hidden: bool = false,
+        shaded: bool = false,
+        maximized: u16 = 0,
+        old_maximized: u16 = 0,
+        fullscreen: bool = false,
+        fullscreen_monitors: [4]c_long = @splat(0),
+        omnipresent: bool = false,
+        semi_focused: bool = false,
+        urgent: bool = false,
+        shaped: bool = false,
+        is_gnustep: bool = false,
+        is_dockapp: bool = false,
         /// By the user.
-        icon_moved: bool,
-        selected: bool,
-        skip_next_animation: bool,
-        internal_window: bool,
-        changing_workspace: bool,
-        inspector_open: bool,
-        destroyed: bool,
-        menu_open_for_me: bool,
-        obscured: bool,
-        net_skip_pager: bool,
-        net_handle_icon: bool,
-        net_show_desktop: bool,
+        icon_moved: bool = false,
+        selected: bool = false,
+        skip_next_animation: bool = false,
+        internal_window: bool = false,
+        changing_workspace: bool = false,
+        inspector_open: bool = false,
+        destroyed: bool = false,
+        menu_open_for_me: bool = false,
+        obscured: bool = false,
+        net_skip_pager: bool = false,
+        net_handle_icon: bool = false,
+        net_show_desktop: bool = false,
         /// The name is from _NET_WM_NAME.
-        net_has_title: bool,
+        net_has_title: bool = false,
     };
 };
 
@@ -160,11 +157,12 @@ pub fn wWindowFor(id: c.Window) ?*Window {
 }
 
 /// Without anything. wWindowDestroy() frees it.
-pub fn wWindowCreate() *Window {
+pub fn wWindowCreate(screen: *screens.Screen) *Window {
     const window = common.gpa.create(Window) catch common.oom();
-    const object: objects.Object = .{ .owner = .{ .window = window }, .handle_mousedown = windowclicks.pressed };
-    window.* = std.mem.zeroInit(Window, .{ .client_descriptor = object });
-    common.retain(window);
+    window.* = .{
+        .screen_ptr = screen,
+        .client_descriptor = .{ .owner = .{ .window = window }, .handle_mousedown = windowclicks.pressed },
+    };
     return window;
 }
 
@@ -244,8 +242,7 @@ pub fn wWindowSetMark(window: *Window, label: [*:0]const u8) void {
 }
 
 pub fn wWindowUnsetMark(window: *Window) void {
-    if (window.mark_key_label == null) return;
-    common.free(window.mark_key_label);
+    common.free(window.mark_key_label orelse return);
     window.mark_key_label = null;
     switchmenu.UpdateSwitchMenu(window.screen_ptr, window, switchmenu.news.renamed);
 }

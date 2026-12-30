@@ -126,7 +126,7 @@ pub fn wClientEnterFrame(window: *const Window) void {
 pub fn wClientRestore(window: *const Window) void {
     const screen: *const screens.Screen = window.screen_ptr;
     const frame: *const framewin.Frame = window.frame.?;
-    const y = switch (window.normal_hints.*.win_gravity) {
+    const y = switch (window.normal_hints.?.win_gravity) {
         c.SouthWestGravity, c.SouthGravity, c.SouthEastGravity => window.frame_y +% frame.top_width +% frame.bottom_width,
         c.StaticGravity => window.frame_y +% frame.top_width,
         else => window.frame_y,

@@ -123,11 +123,11 @@ const Move = struct {
                 },
                 c.ButtonPress => {},
                 c.ButtonRelease => {
-                    if (window.moveresize.active == 0 and event.button != move.press.button) continue;
+                    if (window.asked_drag == null and event.button != move.press.button) continue;
                     if (move.started) move.finish(&event);
-                    if (window.moveresize.active != 0) {
+                    if (window.asked_drag != null) {
                         input.wUngrabPointer();
-                        window.moveresize.active = 0;
+                        window.asked_drag = null;
                     }
                     return .done;
                 },

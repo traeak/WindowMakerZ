@@ -29,7 +29,7 @@ pub fn int(number: i64) c_int {
 
 /// A window without a border has one while it is selected.
 pub fn borderOf(window: *const windows.Window) i64 {
-    return if (window.flags.selected or common.hasBorder(window)) window.screen_ptr.*.frame_border_width else 0;
+    return if (window.flags.selected or common.hasBorder(window)) window.screen_ptr.frame_border_width else 0;
 }
 
 /// Without the border.
@@ -54,7 +54,7 @@ fn reachable(place: i64, size: i64, end: i64) i64 {
 
 /// Moves all selected windows, or this one if there are none.
 pub fn moveWindows(window: *windows.Window, dx: i64, dy: i64) void {
-    const selected = windowlist.windows(window.screen_ptr.*.selected_windows);
+    const selected = windowlist.windows(window.screen_ptr.selected_windows);
     if (selected.len == 0) {
         return windowplace.wWindowMove(window, int(window.frame_x + dx), int(window.frame_y + dy));
     }
@@ -104,7 +104,7 @@ fn toggleLine(screen: *const screens.Screen, x: i64, w: i64, y: i64) void {
 
 /// Those of all windows that moveWindows() would move.
 pub fn toggleOutlines(window: *const windows.Window, dx: i64, dy: i64) void {
-    const selected = window.screen_ptr.*.selected_windows;
+    const selected = window.screen_ptr.selected_windows;
     if (selected == null) {
         var rect = rectOf(window);
         rect.x += dx;
@@ -201,7 +201,7 @@ pub fn startSize(window: *windows.Window, rect: Rect) void {
 pub fn showSize(window: *const windows.Window, rect: Rect, at_right: bool) void {
     const screen: *const screens.Screen = window.screen_ptr;
     const frame: *const framewin.Frame = window.frame.?;
-    const hints: *const c.XSizeHints = window.normal_hints;
+    const hints = window.normal_hints.?;
     const height = rect.h - frame.top_width - frame.bottom_width;
     const columns = int(@divTrunc(rect.w - hints.base_width, hints.width_inc));
     const rows = int(@divTrunc(height - hints.base_height, hints.height_inc));
@@ -255,7 +255,7 @@ pub fn isShift(event: *const events.Event) bool {
 
 /// The monitor where the window is, if icons have to follow it to another one.
 pub fn monitorOf(window: *windows.Window) ?c_int {
-    if (preferences.auto_arrange_icons == 0 or window.screen_ptr.*.xine_info.count <= 1) return null;
+    if (preferences.auto_arrange_icons == 0 or window.screen_ptr.xine_info.count <= 1) return null;
     return xinerama.wGetHeadForWindow(window);
 }
 

@@ -75,18 +75,15 @@ pub fn find(window: c.Window) ?*Saved {
     if (first == null) return null;
     const command = names.GetCommandForWindow(window) orelse return null;
     defer common.free(command);
-    var class: [*c]u8 = null;
-    var instance: [*c]u8 = null;
-    const has_class = properties.PropGetWMClass(window, &class, &instance) != 0;
-    defer common.free(class);
-    defer common.free(instance);
-    if (!has_class) return null;
+    const name = properties.PropGetWMClass(window);
+    defer name.free();
+    if (!name.is_known) return null;
 
     var next = first;
     while (next) |saved| : (next = saved.next) {
         // The leader may have another class
-        if (saved.instance != null and names.WMStrEqual(instance, saved.instance) == 0) continue;
-        if (saved.class != null and names.WMStrEqual(class, saved.class) == 0) continue;
+        if (saved.instance != null and names.WMStrEqual(name.instance, saved.instance) == 0) continue;
+        if (saved.class != null and names.WMStrEqual(name.class, saved.class) == 0) continue;
         if (names.WMStrEqual(command, saved.command) != 0) return saved;
     }
     return null;
@@ -143,7 +140,7 @@ pub fn wWindowSaveState(window: *const window_zig.Window) void {
     const old = &window.old_geometry;
     const own_size = flags.maximized == 0;
     var shortcuts: c_long = 0;
-    for (window.screen_ptr.*.shortcutWindows, 0..) |windows, i| {
+    for (window.screen_ptr.shortcutWindows, 0..) |windows, i| {
         if (windowlist.has(windows, window)) shortcuts |= @as(c_long, 1) << @intCast(i);
     }
     const data = [10]c_long{
@@ -160,8 +157,7 @@ pub fn wWindowSaveState(window: *const window_zig.Window) void {
     };
     properties.wSetNumbers(window.client_win, atoms.state, atoms.state, &data, data.len);
 
-    const mark: ?[*:0]const u8 = window.mark_key_label;
-    if (mark) |label| {
+    if (window.mark_key_label) |label| {
         properties.wSetText(window.client_win, atoms.mark_key, c.XA_STRING, label, @intCast(std.mem.len(label)));
     } else {
         properties.wDeleteProperty(window.client_win, atoms.mark_key);

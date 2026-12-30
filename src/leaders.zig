@@ -91,16 +91,15 @@ fn lead(leader: c.Window, hints: *c.XWMHints) void {
 /// itself counts.
 pub fn share(window: *windows.Window) void {
     const screen: *screens.Screen = window.screen_ptr;
-    var class: [*c]u8 = null;
-    var instance: [*c]u8 = null;
-    _ = properties.PropGetWMClass(window.main_window, &class, &instance);
-    defer common.free(class);
-    defer common.free(instance);
-    if (class == null or class[0] == 0) {
-        common.free(class);
-        const has_own = window.wm_class != null and window.wm_class[0] != 0;
-        class = common.copyText(if (has_own) window.wm_class else "default");
-    }
+    const its_name = properties.PropGetWMClass(window.main_window);
+    defer its_name.free();
+    const instance = its_name.instance;
+    const class: [*:0]const u8 = if (its_name.class[0] != 0)
+        its_name.class
+    else if (window.wm_class) |own|
+        (if (own[0] != 0) own else "default")
+    else
+        "default";
 
     const name: [*:0]u8 = names.StrConcatDot(instance, class);
     const group = find(screen, name) orelse {
@@ -138,7 +137,7 @@ fn join(group: *Group, window: *windows.Window) void {
 }
 
 /// A window that nobody sees, with the properties of the original leader.
-fn create(screen: *const screens.Screen, original: c.Window, instance: [*c]u8, class: [*c]u8) c.Window {
+fn create(screen: *const screens.Screen, original: c.Window, instance: [*:0]const u8, class: [*:0]const u8) c.Window {
     const leader = x11_client.wCreateFakeLeader(screen);
     properties.wSetClass(leader, instance, class);
 
@@ -157,7 +156,7 @@ fn create(screen: *const screens.Screen, original: c.Window, instance: [*c]u8, c
 }
 
 pub fn leave(window: *windows.Window) void {
-    const group: *Group = window.fake_group orelse return;
+    const group = window.fake_group orelse return;
     if (group.retainCount <= 0) return;
     group.retainCount -= 1;
     if (group.retainCount != 0 or group.leader == c.None) return;

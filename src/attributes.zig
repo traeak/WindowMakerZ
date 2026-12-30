@@ -71,7 +71,7 @@ pub const Attributes = extern struct {
 
 /// Not the root window, which some programs use to say that it belongs to all of theirs.
 fn hasOwner(window: *const windows.Window) bool {
-    return window.transient_for != c.None and window.transient_for != window.screen_ptr.*.root_win;
+    return window.transient_for != c.None and window.transient_for != window.screen_ptr.root_win;
 }
 
 /// `workspace` stays the same if the program has no wish.
@@ -86,14 +86,13 @@ pub fn wWindowSetupInitialAttributes(window: *windows.Window, level: *c_int, wor
         client.no_miniaturizable = true;
         client.no_miniaturize_button = true;
     }
-    const hints: *const c.XSizeHints = window.normal_hints;
+    const hints = window.normal_hints.?;
     if (hints.flags & (c.PMinSize | c.PMaxSize) != 0 and hints.min_width == hints.max_width and hints.min_height == hints.max_height) {
         client.no_resizable = true;
         client.no_resizebar = true;
     }
 
-    const gnustep: ?*const gnustep_zig.Attributes = window.wm_gnustep_attr;
-    if (gnustep) |wanted| {
+    if (window.wm_gnustep_attr) |wanted| {
         useGnustep(client, wanted);
         level.* = if (wanted.flags & gnustep_zig.given.window_level == 0)
             windowlevels.normal
@@ -154,7 +153,7 @@ fn useHints(window: *windows.Window, level: *c_int, workspace: *c_int) void {
         const owner: ?*const windows.Window = windows.wWindowFor(window.transient_for);
         if (owner) |known| level.* = @max(level.*, known.frame.?.core.stacking.?.window_level);
     }
-    if (wanted_workspace >= 0) workspace.* = @rem(wanted_workspace, window.screen_ptr.*.workspace_count);
+    if (wanted_workspace >= 0) workspace.* = @rem(wanted_workspace, window.screen_ptr.workspace_count);
 }
 
 fn useGnustep(client: *Attributes, wanted: *const gnustep_zig.Attributes) void {
@@ -191,7 +190,7 @@ fn ignoreGtk(window: *windows.Window) void {
 
 /// How the program gets the focus.
 pub fn focusMode(window: *const windows.Window) windows.FocusMode {
-    const hints: *const c.XWMHints = window.wm_hints orelse return .passive;
+    const hints = window.wm_hints orelse return .passive;
     if (hints.flags & c.InputHint == 0) return .passive;
     const takes = window.protocols.TAKE_FOCUS;
     if (hints.input == c.True) return if (takes) .locally_active else .passive;

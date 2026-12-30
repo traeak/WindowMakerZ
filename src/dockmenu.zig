@@ -300,7 +300,7 @@ fn kill(menu: *Menu, entry: *Entry) void {
 }
 
 /// The windows of a program without a leader.
-fn groupOf(screen: *Screen, icon: *const AppIcon) [*c]leaders.Group {
+fn groupOf(screen: *Screen, icon: *const AppIcon) ?*leaders.Group {
     if (icon.icon.owner) |owner| return owner.fake_group;
     for (leaders.all(screen)) |group| {
         if (group.leader == icon.main_window) return group;

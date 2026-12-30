@@ -37,8 +37,7 @@ const hasAttribute = common.hasAttribute;
 const Window = windows.Window;
 
 /// WM_STATE: withdrawn, normal or iconic.
-pub fn wClientSetState(window: *Window, state: c_int, icon: c.Window) void {
-    window.state = state;
+pub fn wClientSetState(window: *const Window, state: c_int, icon: c.Window) void {
     const numbers = [2]c_long{ state, @bitCast(icon) };
     properties.wSetNumbers(window.client_win, global.atom.wm.state, global.atom.wm.state, &numbers, numbers.len);
 }
@@ -46,7 +45,7 @@ pub fn wClientSetState(window: *Window, state: c_int, icon: c.Window) void {
 /// The corner or edge that stays where it is when the frame comes around the window:
 /// -1 for the left or upper one, 1 for the right or lower one, 0 for the middle.
 pub fn wClientGetGravityOffsets(window: *const Window, x: *c_int, y: *c_int) void {
-    x.*, y.* = switch (window.normal_hints.*.win_gravity) {
+    x.*, y.* = switch (window.normal_hints.?.win_gravity) {
         c.ForgetGravity, c.CenterGravity, c.StaticGravity => .{ 0, 0 },
         c.NorthGravity => .{ 0, -1 },
         c.NorthEastGravity => .{ 1, -1 },
@@ -104,7 +103,7 @@ fn moveAndResize(window: *Window, request: *const x11_client.ConfigureRequest) v
     var width: c_uint = @bitCast(if (mask & c.CWWidth != 0) request.width else frame.core.width);
     var height: c_uint = @bitCast(if (mask & c.CWHeight != 0) request.height else frame.core.height -% frame.top_width -% frame.bottom_width);
 
-    if (window.flags.mapped and window.moveresize.active == 0 and mask & (c.CWX | c.CWY) != 0 and
+    if (window.flags.mapped and window.asked_drag == null and mask & (c.CWX | c.CWY) != 0 and
         @abs(x -% window.frame_x) < smallest_move and @abs(y -% window.frame_y) < smallest_move)
     {
         x = window.frame_x;
@@ -168,9 +167,8 @@ pub fn wClientCheckProperty(window: *Window, property: c.Atom) void {
         } else if (property == atoms.wmaker.menu) {
             menuChanged(window);
         } else if (property == atoms.gnustep.wm_attr) {
-            var attributes: [*c]gnustep.Attributes = undefined;
-            if (properties.PropGetGNUstepWMAttr(window.client_win, &attributes) != 0) {
-                defer c.free(attributes);
+            if (properties.PropGetGNUstepWMAttr(window.client_win)) |attributes| {
+                defer gpa.destroy(attributes);
                 attributes_zig.wWindowUpdateGNUstepAttr(window, attributes);
             }
         } else windowhints.changed(window, property),
@@ -200,7 +198,7 @@ fn commandChanged(window: *const Window) void {
 fn hintsChanged(window: *Window) void {
     const hints: ?*c.XWMHints = properties.wGetHints(window.client_win);
     const old_group = groupOf(window.wm_hints);
-    if (window.wm_hints != null) common.free(window.wm_hints);
+    common.free(window.wm_hints);
     window.wm_hints = hints;
 
     // A shared icon stays shared. And the description of a program belongs to it, whatever
@@ -241,7 +239,7 @@ fn ownerChanged(window: *Window) void {
         new = c.None;
     } else if (new == c.None or new == window.client_win) {
         // Of all windows of the program
-        new = window.screen_ptr.*.root_win;
+        new = window.screen_ptr.root_win;
     }
     if (new == window.transient_for) return;
 
@@ -338,12 +336,8 @@ pub fn wClientGetNormalHints(
 }
 
 fn readNormalHints(window: *Window, wanted: ?Place) void {
-    if (window.normal_hints == null) {
-        const new = gpa.create(c.XSizeHints) catch common.oom();
-        new.* = std.mem.zeroes(c.XSizeHints);
-        window.normal_hints = new;
-    }
-    const hints: *c.XSizeHints = window.normal_hints;
+    const hints = window.normal_hints orelse common.create(c.XSizeHints);
+    window.normal_hints = hints;
     const screen: *const screens.Screen = window.screen_ptr;
     var old: c_int = 0;
     if (properties.PropGetNormalHints(window.client_win, hints, &old) == 0) hints.flags = 0;
@@ -385,13 +379,7 @@ fn readNormalHints(window: *Window, wanted: ?Place) void {
 
 /// The windows that have their own colors.
 pub fn GetColormapWindows(window: *Window) void {
-    if (window.cmap_windows != null) common.free(window.cmap_windows);
-    window.cmap_window_no = 0;
-    window.cmap_windows = @ptrCast(properties.wGetNumbers(
-        window.client_win,
-        global.atom.wm.colormap_windows,
-        c.XA_WINDOW,
-        0,
-        &window.cmap_window_no,
-    ));
+    gpa.free(window.cmap_windows);
+    const numbers = properties.readNumbers(window.client_win, global.atom.wm.colormap_windows, c.XA_WINDOW, 0, false);
+    window.cmap_windows = if (numbers) |known| @ptrCast(known) else &.{};
 }

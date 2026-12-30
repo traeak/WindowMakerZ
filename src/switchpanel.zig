@@ -217,8 +217,7 @@ fn focusOf(window: *windows.Window) Focus {
 
 fn sameClass(a: *const windows.Window, b: ?*const windows.Window) bool {
     const other = b orelse return false;
-    if (a.wm_class == null or other.wm_class == null) return false;
-    return std.mem.eql(u8, paint.textOf(a.wm_class), paint.textOf(other.wm_class));
+    return std.mem.orderZ(u8, a.wm_class orelse return false, other.wm_class orelse return false) == .eq;
 }
 
 /// Those that had the focus last come first.
@@ -240,7 +239,7 @@ fn listWindows(screen: *screens.Screen, include_unmapped: bool, class_only: bool
 fn iconOf(screen: *screens.Screen, window: *windows.Window, size: i32, tile_size: i32) ?*c.RImage {
     const image = own: {
         if (!common.hasAttribute(window, "always_user_icon")) {
-            if (window.net_icon_image != null) break :own c.RRetainImage(window.net_icon_image);
+            if (window.net_icon_image) |own| break :own c.RRetainImage(own);
             const application: ?*applications.Application = objects.wApplicationOf(window.main_window);
             if (application) |app| if (app.app_icon) |app_icon| {
                 if (app_icon.icon.file_image) |icon| break :own c.RRetainImage(icon);

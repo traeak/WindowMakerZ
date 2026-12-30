@@ -39,7 +39,7 @@ fn rectOf(core: *const cores.Core, x: c_int, y: c_int) zoom.Rect {
 }
 
 fn isAnimated(window: *const Window) bool {
-    return @hasDecl(c, "USE_ANIMATIONS") and !window.screen_ptr.*.flags.startup and preferences.no_animations == 0;
+    return @hasDecl(c, "USE_ANIMATIONS") and !window.screen_ptr.flags.startup and preferences.no_animations == 0;
 }
 
 fn isThere(screen: *const screens.Screen, window: *const Window) bool {

@@ -93,11 +93,11 @@ pub fn wMouseResizeWindow(window: *windows.Window, press: *const events.Event) v
             c.MotionNotify => resize.follow(&event),
             c.ButtonPress => {},
             c.ButtonRelease => {
-                if (window.moveresize.active == 0 and event.button != press.button) continue;
+                if (window.asked_drag == null and event.button != press.button) continue;
                 if (resize.started) resize.finish();
-                if (window.moveresize.active != 0) {
+                if (window.asked_drag != null) {
                     input.wUngrabPointer();
-                    window.moveresize.active = 0;
+                    window.asked_drag = null;
                 }
                 return;
             },
@@ -132,7 +132,7 @@ const Resize = struct {
             .screen = window.screen_ptr,
             .press = press,
             .is_opaque = preferences.opaque_resize != 0,
-            .sides = if (window.moveresize.active != 0) .wanted(window.moveresize.resize_edge) else .{},
+            .sides = if (window.asked_drag) |direction| .wanted(direction) else .{},
             .bars = @as(i64, frame.top_width) + frame.bottom_width,
             .before = rect,
             .rect = rect,
@@ -201,7 +201,7 @@ const Resize = struct {
     fn start(resize: *Resize, event: *const events.Event) void {
         const window = resize.window;
         // Or else the program has chosen them
-        if (window.moveresize.active == 0) {
+        if (window.asked_drag == null) {
             var x: c_int = undefined;
             var y: c_int = undefined;
             cores.wCoreFromScreen(window.frame.?.core, resize.press.x_root, resize.press.y_root, &x, &y);

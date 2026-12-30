@@ -65,19 +65,13 @@ fn describe(window: *window_zig.Window, application: ?*application_zig.Applicati
     };
     defer common.free(command);
 
-    var class: [*c]u8 = null;
-    var instance: [*c]u8 = null;
-    const has_name = properties.PropGetWMClass(source, &class, &instance) != 0;
-    defer common.free(class);
-    defer common.free(instance);
-    if (!has_name) return null;
-    if (class[0] == 0 and window.wm_class != null) {
-        common.free(class);
-        class = common.copyText(window.wm_class);
-    }
+    const its_name = properties.PropGetWMClass(source);
+    defer its_name.free();
+    if (!its_name.is_known) return null;
+    const class: [*:0]const u8 = if (its_name.class[0] == 0) window.wm_class orelse its_name.class else its_name.class;
 
     const state = plist.newDictionary();
-    const name = names.EscapeWM_CLASS(instance, if (class[0] != 0) class else null);
+    const name = names.EscapeWM_CLASS(its_name.instance, if (class[0] != 0) class else null);
     defer common.free(name);
     putText(state, "Name", name);
     putText(state, "Command", command);
@@ -98,7 +92,7 @@ fn describe(window: *window_zig.Window, application: ?*application_zig.Applicati
 /// One bit for each number that selects the window.
 fn shortcutsOf(window: *window_zig.Window) c_uint {
     var mask: c_uint = 0;
-    for (window.screen_ptr.*.shortcutWindows, 0..) |windows, i| {
+    for (window.screen_ptr.shortcutWindows, 0..) |windows, i| {
         if (windowlist.has(windows, window)) mask |= @as(c_uint, 1) << @intCast(i);
     }
     return mask;

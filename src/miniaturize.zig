@@ -45,14 +45,14 @@ fn rectOf(window: *const Window) zoom.Rect {
 /// Where the icon is. Null if there should be no animation.
 fn target(window: *const Window) ?zoom.Rect {
     if (!@hasDecl(c, "USE_ANIMATIONS")) return null;
-    if (window.screen_ptr.*.flags.startup or preferences.no_animations != 0) return null;
+    if (window.screen_ptr.flags.startup or preferences.no_animations != 0) return null;
     if (window.flags.skip_next_animation or window.icon == null) return null;
 
     if (window.flags.net_handle_icon) {
         return .{ .x = window.icon_x, .y = window.icon_y, .width = window.icon_w, .height = window.icon_h };
     }
     if (preferences.disable_miniwindows != 0) {
-        return .{ .x = 0, .y = 0, .width = window.screen_ptr.*.scr_width, .height = window.screen_ptr.*.scr_height };
+        return .{ .x = 0, .y = 0, .width = window.screen_ptr.scr_width, .height = window.screen_ptr.scr_height };
     }
     const core = window.icon.?.core;
     return .{ .x = window.icon_x, .y = window.icon_y, .width = core.width, .height = core.height };
@@ -92,7 +92,7 @@ fn hideDialogsOf(owner: *Window, first: *const Window) void {
 }
 
 fn showDialogsOf(owner: *Window) void {
-    var next: ?*Window = owner.screen_ptr.*.focused_window;
+    var next: ?*Window = owner.screen_ptr.focused_window;
     while (next) |window| : (next = window.prev) {
         if (!isDialogOf(window, owner)) continue;
         if (!window.flags.miniaturized or window.icon != null) continue;
@@ -106,14 +106,14 @@ fn showDialogsOf(owner: *Window) void {
 }
 
 fn isDialog(window: *const Window) bool {
-    return window.transient_for != c.None and window.transient_for != window.screen_ptr.*.root_win;
+    return window.transient_for != c.None and window.transient_for != window.screen_ptr.root_win;
 }
 
 /// The owner, or its owner if that is a dialog too, and so on.
 fn ownerOf(first: ?*Window) ?*Window {
     var next = first orelse return null;
     // Programs can make circles of them
-    var left = next.screen_ptr.*.window_count + 1;
+    var left = next.screen_ptr.window_count + 1;
     while (next.transient_for != c.None and left > 0) : (left -= 1) {
         next = windows.wWindowFor(next.transient_for) orelse return null;
     }

@@ -57,12 +57,12 @@ pub fn wManageWindow(screen: *screens.Screen, id: c.Window) ?*Window {
         return null;
     }
 
-    const window: *Window = windows.wWindowCreate();
+    const window = windows.wWindowCreate(screen);
     var title: ?[*:0]u8 = windowhints.wNETWMGetWindowName(id);
     if (title != null) window.flags.net_has_title = true else title = properties.wGetName(id);
 
     // Those of the dock only pass through here
-    var withdraw = readProperties(screen, window, id, &info);
+    var withdraw = readProperties(window, id, &info);
     const owner = readOwner(screen, window);
     window.focus_mode = attributes.focusMode(window);
     var place: Place = undefined;
@@ -88,7 +88,7 @@ pub fn wManageWindow(screen: *screens.Screen, id: c.Window) ?*Window {
     // A dialog of a window that is not miniaturized
     if (owner) |known| if (!known.flags.miniaturized and window.flags.miniaturized and !withdraw) {
         window.flags.miniaturized = false;
-        if (window.wm_hints != null) window.wm_hints.*.initial_state = c.NormalState;
+        if (window.wm_hints) |hints| hints.initial_state = c.NormalState;
     };
     workspace = startWorkspace(screen, window, owner, workspace);
 
@@ -152,29 +152,28 @@ pub fn wManageWindow(screen: *screens.Screen, id: c.Window) ?*Window {
 }
 
 /// Whether it does not want to be shown, because it is for the dock.
-fn readProperties(screen: *screens.Screen, window: *Window, id: c.Window, info: *const x11_client.Info) bool {
+fn readProperties(window: *Window, id: c.Window, info: *const x11_client.Info) bool {
     const flags = &window.flags;
     objects.wObjectAdd(id, &window.client_descriptor);
     flags.shaped = x11_client.wClientIsShaped(id) != 0;
-    _ = properties.PropGetWMClass(id, &window.wm_class, &window.wm_instance);
+    const name = properties.PropGetWMClass(id);
+    window.wm_class = name.class;
+    window.wm_instance = name.instance;
     window.client_win = id;
-    window.screen_ptr = screen;
     window.old_border_width = @truncate(info.border_width);
     x11_client.wClientTakeOver(window);
 
-    if (window.wm_class != null) {
-        const class = std.mem.span(@as([*:0]const u8, window.wm_class));
-        flags.is_dockapp = std.mem.eql(u8, class, "DockApp");
-        flags.is_gnustep = std.mem.eql(u8, class, "GNUstep");
-        if (!flags.is_dockapp) flags.fullscreen_monitors[0] = -1;
-    }
-    if (properties.PropGetGNUstepWMAttr(id, &window.wm_gnustep_attr) == 0) window.wm_gnustep_attr = null;
+    const class = std.mem.span(name.class);
+    flags.is_dockapp = std.mem.eql(u8, class, "DockApp");
+    flags.is_gnustep = std.mem.eql(u8, class, "GNUstep");
+    if (!flags.is_dockapp) flags.fullscreen_monitors[0] = -1;
+    window.wm_gnustep_attr = properties.PropGetGNUstepWMAttr(id);
 
     window.client_leader = properties.PropGetClientLeader(id);
     if (window.client_leader != c.None) window.main_window = window.client_leader;
     window.group_id = c.None;
     window.wm_hints = properties.wGetHints(id);
-    if (@as(?*const c.XWMHints, window.wm_hints)) |hints| {
+    if (window.wm_hints) |hints| {
         if (hints.flags & c.StateHint != 0) {
             if (hints.initial_state == c.IconicState) {
                 flags.miniaturized = true;
@@ -310,7 +309,7 @@ const Place = struct {
     fn choose(place: *Place, screen: *screens.Screen, window: *Window, owner: ?*const Window, old_size: ?*const savedstates.State) bool {
         const flags = &window.flags;
         const by_hand = preferences.window_placement == preferences.placement.manual;
-        const wishes = window.normal_hints.*.flags;
+        const wishes = window.normal_hints.?.flags;
         var where: c_int = undefined;
         if (old_size) |state| {
             place.x = state.x;
@@ -402,7 +401,7 @@ const Place = struct {
         const frame: *const framewin.Frame = window.frame.?;
         if (y > 0) {
             place.y -%= @as(c_int, frame.top_width) + frame.bottom_width;
-        } else if (window.normal_hints.*.win_gravity == c.StaticGravity) {
+        } else if (window.normal_hints.?.win_gravity == c.StaticGravity) {
             place.y -%= frame.top_width;
         }
     }
@@ -451,7 +450,7 @@ fn joinApplication(window: *Window, workspace: c_int) bool {
 
 fn show(screen: *const screens.Screen, window: *Window) void {
     // Some programs crash if this comes later
-    const hints: ?*const c.XWMHints = window.wm_hints;
+    const hints = window.wm_hints;
     const has_wish = hints != null and hints.?.flags & c.StateHint != 0;
     client_zig.wClientSetState(window, if (has_wish) hints.?.initial_state else c.NormalState, c.None);
 
@@ -475,7 +474,7 @@ pub fn wManageInternalWindow(
     width: c_int,
     height: c_int,
 ) *Window {
-    const window: *Window = windows.wWindowCreate();
+    const window = windows.wWindowCreate(screen);
     notifications.observe(&notifications.window_appearance, window, windowframe.settingsChanged);
     window.flags.internal_window = true;
     const client = &window.client_flags;
@@ -485,7 +484,6 @@ pub fn wManageInternalWindow(
     client.no_miniaturizable = true;
     window.focus_mode = .passive;
     window.client_win = id;
-    window.screen_ptr = screen;
     window.transient_for = owner;
     window.client = .{ .x = x, .y = y, .width = @bitCast(width), .height = @bitCast(height) };
     window.frame_x = x;

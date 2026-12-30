@@ -122,7 +122,7 @@ pub fn wWindowUpdateButtonImages(window: *Window) void {
     if (!common.hasTitlebar(window)) return;
     const screen: *screens.Screen = window.screen_ptr;
     const frame = window.frame.?;
-    const own: ?*const gnustep.Attributes = window.wm_gnustep_attr;
+    const own = window.wm_gnustep_attr;
 
     if (!hasAttribute(window, "no_miniaturize_button")) {
         const image: ?*pixmaps.Pixmap = if (own) |known|

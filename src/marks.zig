@@ -62,7 +62,7 @@ pub fn keyPressed(screen: *screens.Screen, event: *events.Event, modifiers: c_ui
 fn withMark(first: ?*windows.Window, label: [:0]const u8) ?*windows.Window {
     var next = first;
     while (next) |window| : (next = window.prev) {
-        const mark: [*:0]const u8 = window.mark_key_label orelse continue;
+        const mark = window.mark_key_label orelse continue;
         if (std.mem.eql(u8, std.mem.span(mark), label)) return window;
     }
     return null;

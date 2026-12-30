@@ -14,15 +14,15 @@ pub fn wColormapInstallForWindow(screen: *screens.Screen, focused: ?*windows.Win
 
     // A program can say which of its windows need one, the most important one first
     var done = false;
-    if (focused) |window| if (window.cmap_windows != null) {
-        var i: usize = @intCast(window.cmap_window_no);
+    if (focused) |window| {
+        var i = window.cmap_windows.len;
         while (i > 0) {
             i -= 1;
             const part = window.cmap_windows[i];
             if (part == window.client_win) done = true;
             use(screen, colormapOf(part));
         }
-    };
+    }
     if (!done) use(screen, colormapOf(if (focused) |window| window.client_win else screen.root_win));
     _ = c.XSync(display.dpy, c.False);
 }
@@ -47,7 +47,7 @@ pub fn changed(event: *c.XEvent) void {
         if (concerned) |window| {
             const change = event.xcolormap;
             if (change.new != 0) {
-                if (window == screen.cmap_window and window.cmap_window_no == 0)
+                if (window == screen.cmap_window and window.cmap_windows.len == 0)
                     screen.current_colormap = colormapOf(window.client_win) orelse screen.current_colormap;
                 reinstall = true;
             } else if (change.state == c.ColormapInstalled and change.colormap == screen.current_colormap) {

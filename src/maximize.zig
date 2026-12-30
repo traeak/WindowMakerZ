@@ -225,7 +225,7 @@ const Others = struct {
 
     /// Those that had the focus before it.
     fn of(window: *const Window) Others {
-        return .{ .next = window.prev, .workspace = window.screen_ptr.*.current_workspace };
+        return .{ .next = window.prev, .workspace = window.screen_ptr.current_workspace };
     }
 
     fn edges(others: *Others) ?Edges {
@@ -247,7 +247,7 @@ fn withoutOverlap(window: *Window, area: geometry.Area) Place {
         break :start .from(old.x, old.y, @bitCast(old.width), @bitCast(old.height));
     } else .of(window);
 
-    var around: c_int = if (common.hasBorder(window)) 2 * window.screen_ptr.*.frame_border_width else 0;
+    var around: c_int = if (common.hasBorder(window)) 2 * window.screen_ptr.frame_border_width else 0;
     if (common.hasTitlebar(window)) around += window.frame.?.top_width;
     if (common.hasResizebar(window)) around += window.frame.?.bottom_width;
 

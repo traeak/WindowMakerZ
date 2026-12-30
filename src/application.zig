@@ -43,12 +43,13 @@ pub const Application = struct {
 /// attributes of the whole program.
 fn describeMainWindow(screen: *screens.Screen, window: c.Window) ?*windows.Window {
     if (x11_client.wListenToLeader(window) == 0) return null;
-    const main: *windows.Window = windows.wWindowCreate();
-    main.screen_ptr = screen;
+    const main = windows.wWindowCreate(screen);
     main.client_win = window;
     main.main_window = window;
     main.wm_hints = properties.wGetHints(window);
-    _ = properties.PropGetWMClass(window, &main.wm_class, &main.wm_instance);
+    const name = properties.PropGetWMClass(window);
+    main.wm_class = name.class;
+    main.wm_instance = name.instance;
     wdefaults.wDefaultFillAttributes(main.wm_instance, main.wm_class, &main.user_flags, &main.defined_user_flags, c.True);
     return main;
 }
@@ -70,7 +71,7 @@ pub fn wApplicationCreate(window: *windows.Window) ?*Application {
 
     const description = describeMainWindow(screen, main_window) orelse return null;
     description.fake_group = window.fake_group;
-    description.net_icon_image = c.RRetainImage(window.net_icon_image);
+    if (window.net_icon_image) |image| description.net_icon_image = c.RRetainImage(image);
     if (windows.wWindowFor(main_window)) |leader| leader.main_window = main_window;
 
     const application = gpa.create(Application) catch common.oom();

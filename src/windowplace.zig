@@ -48,7 +48,7 @@ pub fn wWindowConstrainSize(window: *const Window, width: *c_uint, height: *c_ui
         .max = .{ .w = @as(i64, screen.scr_width) * 2, .h = @as(i64, screen.scr_height) * 2 },
         .fallback = .{ .w = screen.scr_width - 2 * icon, .h = screen.scr_height - 2 * icon },
     };
-    if (@as(?*const c.XSizeHints, window.normal_hints)) |hints| {
+    if (window.normal_hints) |hints| {
         limits.min = .{ .w = @max(1, hints.min_width), .h = @max(1, hints.min_height) };
         limits.max = .{ .w = @min(limits.max.w, hints.max_width), .h = @min(limits.max.h, hints.max_height) };
         if (hints.flags & c.PAspect != 0 and hints.min_aspect.x > 0) limits.ratio = .{
@@ -67,7 +67,7 @@ pub fn wWindowConstrainSize(window: *const Window, width: *c_uint, height: *c_ui
 
 /// Not larger than this, and as many steps as the program wants.
 pub fn wWindowCropSize(window: *const Window, max_width: c_uint, max_height: c_uint, width: *c_uint, height: *c_uint) void {
-    const hints: ?*const c.XSizeHints = window.normal_hints;
+    const hints = window.normal_hints;
     width.* = windowsize.crop(
         width.*,
         max_width,
@@ -104,7 +104,7 @@ pub fn wWindowConfigure(window: *Window, wanted_x: c_int, wanted_y: c_int, wante
             framewin.wFrameWindowConfigure(frame, x, y, width, height +% frame.top_width +% frame.bottom_width);
         }
         // With another gravity, X has moved it inside of the frame
-        if (window.normal_hints != null and window.normal_hints.*.win_gravity != c.NorthWestGravity) {
+        if (window.normal_hints != null and window.normal_hints.?.win_gravity != c.NorthWestGravity) {
             x11_client.wClientMove(window, 0, frame.top_width);
         }
         if (height <= core.height and width <= core.width) x11_client.wClientResize(window, width, height);
@@ -122,7 +122,7 @@ pub fn wWindowConfigure(window: *Window, wanted_x: c_int, wanted_y: c_int, wante
 }
 
 fn setPlace(window: *Window, x: c_int, y: c_int) void {
-    const border = if (common.hasBorder(window)) window.screen_ptr.*.frame_border_width else 0;
+    const border = if (common.hasBorder(window)) window.screen_ptr.frame_border_width else 0;
     window.frame_x = x;
     window.frame_y = y;
     window.client.x = x +% border;
@@ -143,7 +143,7 @@ pub fn wWindowMove(window: *Window, wanted_x: c_int, wanted_y: c_int) void {
 /// Its monitor may be gone.
 pub fn wWindowSnapToHead(window: *Window) void {
     const core: *const cores.Core = window.frame.?.core;
-    const border = if (common.hasBorder(window)) window.screen_ptr.*.frame_border_width else 0;
+    const border = if (common.hasBorder(window)) window.screen_ptr.frame_border_width else 0;
     var x = window.frame_x -% border;
     var y = window.frame_y -% border;
     if (screens.wScreenBringInside(window.screen_ptr, &x, &y, core.width +% 2 * border, core.height +% 2 * border) != 0) {

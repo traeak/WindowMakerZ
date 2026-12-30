@@ -260,10 +260,11 @@ const Program = struct {
 
 /// Looks for an icon with the same command first, then for any with the name.
 pub fn wDockTrackWindowLaunch(dock: *Dock, window: c.Window) void {
-    var program: Program = .{};
-    defer for ([_][*c]u8{ program.instance, program.class, program.command }) |text| common.free(text);
-    if (properties.PropGetWMClass(window, &program.class, &program.instance) == 0) return;
-    program.command = names.GetCommandForWindow(window);
+    const name = properties.PropGetWMClass(window);
+    defer name.free();
+    if (!name.is_known) return;
+    const program: Program = .{ .instance = name.instance, .class = name.class, .command = names.GetCommandForWindow(window) };
+    defer common.free(program.command);
 
     for ([_]bool{ false, true }) |any_command| for (iconsOf(dock), 0..) |maybe, i| {
         const icon = maybe orelse continue;

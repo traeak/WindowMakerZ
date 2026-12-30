@@ -72,7 +72,7 @@ pub fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) void
 
 /// It has to lose that too.
 fn ownerWithHalfFocus(window: *const Window) ?*Window {
-    if (window.transient_for == window.screen_ptr.*.root_win) return null;
+    if (window.transient_for == window.screen_ptr.root_win) return null;
     const owner: *Window = window_zig.wWindowFor(window.transient_for) orelse return null;
     if (!owner.flags.semi_focused) return null;
     owner.flags.semi_focused = false;
@@ -133,7 +133,7 @@ pub fn wWindowDestroy(window: *Window) void {
     common.free(window.wm_instance);
     common.free(window.wm_class);
     common.free(window.wm_gnustep_attr);
-    common.free(window.cmap_windows);
+    common.gpa.free(window.cmap_windows);
     objects.wObjectRemove(window.client_win);
     if (window.frame) |frame| framewin.wFrameWindowDestroy(frame);
     if (window.icon) |icon| {
@@ -141,6 +141,6 @@ pub fn wWindowDestroy(window: *Window) void {
         icons.wIconDestroy(icon);
         if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
     }
-    if (window.net_icon_image != null) c.RReleaseImage(window.net_icon_image);
+    if (window.net_icon_image) |image| c.RReleaseImage(image);
     common.release(window);
 }

@@ -545,8 +545,8 @@ pub const Inspector = struct {
             &title,
             title.len,
             tr("Inspecting  %s.%s"),
-            @as([*c]const u8, if (window.wm_instance != null) window.wm_instance else "?"),
-            @as([*c]const u8, if (window.wm_class != null) window.wm_class else "?"),
+            window.wm_instance orelse "?",
+            window.wm_class orelse "?",
         );
         _ = framewin.wFrameWindowChangeTitle(inspector.dialog.managed.?.frame.?, @ptrCast(&title));
     }
@@ -558,7 +558,7 @@ pub const Inspector = struct {
     /// Lets the user click on another window to inspect.
     fn selectWindow(inspector: *Inspector, _: *ui.Widget) void {
         const window = inspector.window;
-        const root = window.screen_ptr.*.root_win;
+        const root = window.screen_ptr.root_win;
         if (input.wGrabPointer(root, c.True, c.ButtonPressMask, cursors.shapes.select) == 0) {
             common.warning(@src(), "could not grab mouse pointer", .{});
             return;
@@ -595,8 +595,8 @@ pub const Inspector = struct {
         const window = inspector.window;
         inspector.chooser = .open(
             window.screen_ptr,
-            if (window.wm_instance != null) window.wm_instance else null,
-            if (window.wm_class != null) window.wm_class else null,
+            window.wm_instance,
+            window.wm_class,
             .{ .context = @ptrCast(inspector), .call = takeIcon },
         );
     }
@@ -770,8 +770,8 @@ pub const Inspector = struct {
     fn readAgain(inspector: *Inspector) error{OutOfMemory}!void {
         const window = inspector.window;
         const both = isChosen(inspector.both);
-        const instance: [*c]const u8 = if (both or isChosen(inspector.instance)) window.wm_instance else null;
-        const class: [*c]const u8 = if (both or isChosen(inspector.class)) window.wm_class else null;
+        const instance = if (both or isChosen(inspector.instance)) window.wm_instance else null;
+        const class = if (both or isChosen(inspector.class)) window.wm_class else null;
 
         window.defined_user_flags = std.mem.zeroes(attributes_zig.Attributes);
         window.user_flags = std.mem.zeroes(attributes_zig.Attributes);
@@ -877,8 +877,8 @@ pub const Inspector = struct {
             }
         };
 
-        const leader: ?[:0]u8 = if (window.fake_group != null)
-            try gpa.dupeSentinel(u8, paint.textOf(window.fake_group.*.identifier), 0)
+        const leader: ?[:0]u8 = if (window.fake_group) |group|
+            try gpa.dupeSentinel(u8, paint.textOf(group.identifier), 0)
         else if (window.main_window != window.client_win and application != null)
             try nameOf(application.?.main_window_desc)
         else

@@ -76,11 +76,11 @@ const image_border = 3;
 pub fn icon_create_for_wwindow(window: *Window) *Icon {
     const icon = create(window.screen_ptr, window.icon_x, window.icon_y);
     icon.owner = window;
-    if (window.wm_hints != null and window.wm_hints.*.flags & c.IconWindowHint != 0) {
+    if (window.wm_hints) |hints| if (hints.flags & c.IconWindowHint != 0) {
         // The icon of the application may already have that window
         const application: ?*applications.Application = if (window.client_win == window.main_window) objects.wApplicationOf(window.client_win) else null;
-        if (application == null or application.?.app_icon == null) icon.icon_win = window.wm_hints.*.icon_window;
-    }
+        if (application == null or application.?.app_icon == null) icon.icon_win = hints.icon_window;
+    };
     icon.show_title = !@hasDecl(c, "NO_MINIWINDOW_TITLES");
     wIconChangeTitle(icon, window);
     icon.tile_type = .normal;
@@ -237,8 +237,8 @@ pub fn wIconStore(icon: *Icon) ?[*:0]u8 {
 }
 
 fn save(icon: *Icon, window: *Window, path: [:0]const u8) bool {
-    const image: *Image = (if (window.net_icon_image != null)
-        c.RRetainImage(window.net_icon_image)
+    const image: *Image = (if (window.net_icon_image) |own|
+        c.RRetainImage(own)
     else
         imageFromHints(icon, window)) orelse return false;
     defer c.RReleaseImage(image);
@@ -322,7 +322,7 @@ pub fn wIconUpdate(icon: *Icon) void {
         forgetImage(icon);
         icon.file_image = c.RRetainImage(owner.?.net_icon_image);
     } else {
-        if (owner != null and owner.?.wm_hints != null and owner.?.wm_hints.*.flags & c.IconPixmapHint != 0) {
+        if (owner != null and owner.?.wm_hints != null and owner.?.wm_hints.?.flags & c.IconPixmapHint != 0) {
             forgetImage(icon);
             icon.file_image = get_rimage_icon_from_wm_hints(icon);
         }
@@ -354,7 +354,7 @@ fn takeWindow(icon: *Icon) void {
 pub fn get_rimage_icon_from_wm_hints(hinted: ?*Icon) ?*Image {
     const icon = hinted orelse return null;
     const window: *Window = icon.owner orelse return null;
-    const hints: *c.XWMHints = window.wm_hints orelse return null;
+    const hints = window.wm_hints orelse return null;
     if (hints.icon_pixmap == c.None or x11_client.wWindowExists(hints.icon_pixmap) == 0) {
         hints.flags &= ~@as(c_long, c.IconPixmapHint);
         return null;
@@ -363,7 +363,7 @@ pub fn get_rimage_icon_from_wm_hints(hinted: ?*Icon) ?*Image {
 }
 
 fn imageFromHints(icon: *Icon, window: *Window) ?*Image {
-    const hints: *const c.XWMHints = window.wm_hints orelse return null;
+    const hints = window.wm_hints orelse return null;
     if (hints.flags & c.IconPixmapHint == 0 or hints.icon_pixmap == c.None) return null;
     return present.wGrabAll(icon.core.screen_ptr, hints.icon_pixmap, if (hints.flags & c.IconMaskHint != 0) hints.icon_mask else c.None);
 }
@@ -392,7 +392,7 @@ fn pressed(object: *objects.Object, event: *events.Event) void {
     } else if (button == c.Button3) {
         winmenu.OpenMiniwindowMenu(window, event.x_root, event.y_root);
         // The button can stay pressed to choose an entry
-        return menus.keepPressed(window.screen_ptr.*.window_menu.?, event);
+        return menus.keepPressed(window.screen_ptr.window_menu.?, event);
     }
 
     const moved = drag(core, window, event);

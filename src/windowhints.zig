@@ -106,7 +106,7 @@ pub fn wNETWMGetPidForWindow(window: c.Window) c_int {
 /// Tells the program how much larger the frame is than its window.
 pub fn wNETFrameExtents(window: *windows.Window) void {
     const frame = window.frame.?;
-    const border: c_long = if (common.hasBorder(window)) window.screen_ptr.*.frame_border_width else 0;
+    const border: c_long = if (common.hasBorder(window)) window.screen_ptr.frame_border_width else 0;
     const titlebar: c_long = if (frame.titlebar) |bar| bar.height else 0;
     const resizebar: c_long = if (frame.resizebar) |bar| bar.height else 0;
     const extents = [4]c_long{ border, border, border + titlebar, border + resizebar };

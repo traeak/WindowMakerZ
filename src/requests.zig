@@ -114,10 +114,10 @@ fn moveOrResize(window: *windows.Window, data: *const [5]c_long) void {
     const button: c_int = @truncate(data[3]);
     const frame = window.frame.?.core.window;
     if (direction == ewmh.moveresize.cancel) {
-        if (window.moveresize.active != 0) input.wSendButtonRelease(frame, @bitCast(button), x, y);
+        if (window.asked_drag != null) input.wSendButtonRelease(frame, @bitCast(button), x, y);
         return;
     }
-    if (window.moveresize.active != 0) return;
+    if (window.asked_drag != null) return;
 
     // The button may be released already
     var pressed: c_uint = undefined;
@@ -137,8 +137,7 @@ fn moveOrResize(window: *windows.Window, data: *const [5]c_long) void {
 
     const events = c.ButtonReleaseMask | c.PointerMotionMask | c.ButtonPressMask;
     if (input.wGrabPointer(frame, c.False, events, cursors.shapes.normal) == 0) return;
-    window.moveresize.active = 1;
-    window.moveresize.resize_edge = direction;
+    window.asked_drag = direction;
 
     var event: events_zig.Event = .{
         .type = c.MotionNotify,

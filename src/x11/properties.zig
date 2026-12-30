@@ -15,12 +15,12 @@ const gpa = common.gpa;
 const cast = common.cast;
 
 /// The protocols that both the client and we understand.
-pub const Protocols = extern struct {
-    TAKE_FOCUS: bool,
-    DELETE_WINDOW: bool,
-    SAVE_YOURSELF: bool,
+pub const Protocols = struct {
+    TAKE_FOCUS: bool = false,
+    DELETE_WINDOW: bool = false,
+    SAVE_YOURSELF: bool = false,
     /// Of GNUstep.
-    MINIATURIZE_WINDOW: bool,
+    MINIATURIZE_WINDOW: bool = false,
 };
 
 const Property = struct {
@@ -367,24 +367,33 @@ fn fromLatin1(text: []const u8) [:0]u8 {
     return result[0..length :0];
 }
 
-/// "default" for both, and False, if the window has none. Free them in any case.
-pub fn PropGetWMClass(window: c.Window, class: *[*c]u8, instance: *[*c]u8) c.Bool {
+/// The names of the program that a window belongs to.
+pub const Class = struct {
+    instance: [*:0]u8,
+    class: [*:0]u8,
+    /// Or else both are "default".
+    is_known: bool,
+
+    pub fn free(name: Class) void {
+        common.free(name.instance);
+        common.free(name.class);
+    }
+};
+
+/// Free it in any case.
+pub fn PropGetWMClass(window: c.Window) Class {
     const text = readText(window, c.XA_WM_CLASS, c.XA_STRING, false) orelse {
-        instance.* = common.copyText("default");
-        class.* = common.copyText("default");
-        return c.False;
+        return .{ .instance = common.copyText("default"), .class = common.copyText("default"), .is_known = false };
     };
     defer gpa.free(text);
     const first = std.mem.span(text.ptr);
     const second: [*:0]const u8 = if (first.len < text.len) text.ptr + first.len + 1 else "";
-    instance.* = common.copyText(first.ptr);
-    class.* = common.copyText(second);
-    return c.True;
+    return .{ .instance = common.copyText(first.ptr), .class = common.copyText(second), .is_known = true };
 }
 
-pub fn wSetClass(window: c.Window, instance: [*c]u8, class: [*c]u8) void {
+pub fn wSetClass(window: c.Window, instance: [*c]const u8, class: [*c]const u8) void {
     changed(window, c.XA_WM_CLASS);
-    var hint: c.XClassHint = .{ .res_name = instance, .res_class = class };
+    var hint: c.XClassHint = .{ .res_name = @constCast(instance), .res_class = @constCast(class) };
     _ = c.XSetClassHint(display.dpy, window, &hint);
 }
 
@@ -480,7 +489,7 @@ fn readWindow(window: c.Window, name: c.Atom) ?c.Window {
 }
 
 pub fn PropGetProtocols(window: c.Window, protocols: *Protocols) void {
-    protocols.* = std.mem.zeroes(Protocols);
+    protocols.* = .{};
     const numbers = readNumbers(window, global.atom.wm.protocols, c.XA_ATOM, 0, false) orelse return;
     defer gpa.free(numbers);
     const atoms = &global.atom;
@@ -498,9 +507,9 @@ pub fn PropGetProtocols(window: c.Window, protocols: *Protocols) void {
     }
 }
 
-pub fn PropGetGNUstepWMAttr(window: c.Window, result: *[*c]gnustep.Attributes) c.Bool {
+pub fn PropGetGNUstepWMAttr(window: c.Window) ?*gnustep.Attributes {
     const name = global.atom.gnustep.wm_attr;
-    const numbers = readNumbers(window, name, name, 9, false) orelse return c.False;
+    const numbers = readNumbers(window, name, name, 9, false) orelse return null;
     defer gpa.free(numbers);
     const attributes = gpa.create(gnustep.Attributes) catch common.oom();
     attributes.* = .{
@@ -514,8 +523,7 @@ pub fn PropGetGNUstepWMAttr(window: c.Window, result: *[*c]gnustep.Attributes) c
         .close_mask = @bitCast(numbers[7]),
         .extra_flags = bits(numbers[8]),
     };
-    result.* = attributes;
-    return c.True;
+    return attributes;
 }
 
 fn bits(number: c_long) c.CARD32 {

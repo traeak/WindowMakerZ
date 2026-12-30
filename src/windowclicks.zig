@@ -91,7 +91,7 @@ pub fn titlePressed(_: *Core, data: ?*anyopaque, event: *events.Event) void {
             if (!grab(event, frame.titlebar.?, c.False)) return;
             winmenu.OpenWindowMenu(window, event.x_root, window.frame_y + frame.top_width, c.False);
             // The user can keep the button and choose with it
-            menus.keepPressed(window.screen_ptr.*.window_menu.?, event);
+            menus.keepPressed(window.screen_ptr.window_menu.?, event);
         },
         else => return,
     }
@@ -199,7 +199,7 @@ const Step = struct {
     fn of(window: *const Window) Step {
         const wanted = preferences.resize_increment;
         var step: Step = .{};
-        if (@as(?*const c.XSizeHints, window.normal_hints)) |hints| {
+        if (window.normal_hints) |hints| {
             step = .{ .width = roundUp(wanted, hints.width_inc), .height = roundUp(wanted, hints.height_inc) };
         }
         return if (isSmall(step.width) and isSmall(step.height)) .{ .width = wanted, .height = wanted } else step;

@@ -156,7 +156,7 @@ fn stillUrgent(application: *applications.Application) void {
 
 fn isUrgent(application: *applications.Application) bool {
     const leader: *windows.Window = application.main_window_desc;
-    var next: ?*windows.Window = leader.screen_ptr.*.focused_window;
+    var next: ?*windows.Window = leader.screen_ptr.focused_window;
     while (next) |window| : (next = window.prev) {
         if (window.main_window == application.main_window and window.flags.urgent) return true;
     }

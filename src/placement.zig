@@ -117,7 +117,7 @@ fn withFrame(window: *const windows.Window, size: Size) Size {
         if (common.hasResizebar(window)) all.h += c.RESIZEBAR_HEIGHT;
     }
     if (common.hasBorder(window)) {
-        const border: i64 = window.screen_ptr.*.frame_border_width;
+        const border: i64 = window.screen_ptr.frame_border_width;
         all.w += 2 * border;
         all.h += 2 * border;
     }

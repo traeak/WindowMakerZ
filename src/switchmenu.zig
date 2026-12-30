@@ -37,8 +37,8 @@ const longest_right_text = c.MAX_WORKSPACENAME_WIDTH + keybindings.text_size + 1
 
 fn isGnustepMenu(window: *const windows.Window) bool {
     const attributes = window.wm_gnustep_attr orelse return false;
-    return attributes.*.flags & gnustep.given.window_level != 0 and
-        (attributes.*.window_level == gnustep.level.main_menu or attributes.*.window_level == gnustep.level.submenu);
+    return attributes.flags & gnustep.given.window_level != 0 and
+        (attributes.window_level == gnustep.level.main_menu or attributes.window_level == gnustep.level.submenu);
 }
 
 fn windowOf(entry: *const menus.Entry) *windows.Window {

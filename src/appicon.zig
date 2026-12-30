@@ -211,7 +211,7 @@ pub fn wAppIconMove(icon: *AppIcon, x: c_int, y: c_int) void {
 /// An application has its first window.
 pub fn create_appicon_for_application(application: *Application, window: *Window) void {
     // Not only for a dialog
-    if (window.transient_for != c.None and window.transient_for != window.screen_ptr.*.root_win) return;
+    if (window.transient_for != c.None and window.transient_for != window.screen_ptr.root_win) return;
 
     const icon = takeFromDock(application, window) orelse new: {
         const icon = createForWindow(application.main_window_desc);
@@ -235,7 +235,7 @@ fn takeFromDock(application: *Application, window: *Window) ?*AppIcon {
     icon.running = true;
     icon.icon.owner = leader;
     if (!hasAttribute(window, "always_user_icon")) {
-        const hints: ?*const c.XWMHints = leader.wm_hints;
+        const hints = leader.wm_hints;
         if (hints != null and hints.?.flags & c.IconWindowHint != 0) icon.icon.icon_win = hints.?.icon_window;
         icons.wIconUpdate(icon.icon);
     }
@@ -431,7 +431,7 @@ fn launch(_: *menus.Menu, entry: *menus.Entry) void {
 
 /// Not each window knows the command.
 fn launchAgain(application: *Application) void {
-    var next: ?*Window = application.main_window_desc.screen_ptr.*.focused_window;
+    var next: ?*Window = application.main_window_desc.screen_ptr.focused_window;
     while (next) |window| : (next = window.prev) if (window.prev == null) break;
     while (next) |window| {
         next = window.next;
@@ -483,7 +483,7 @@ fn kill(menu: *menus.Menu, entry: *menus.Entry) void {
         dialogs.wMessageDialog(menu.frame.screen_ptr, tr("Kill Application"), question, tr("Yes"), tr("No"), null) != dialogs.Answer.default) return;
 
     if (group != null) {
-        var next: ?*Window = leader.screen_ptr.*.focused_window;
+        var next: ?*Window = leader.screen_ptr.focused_window;
         while (next) |window| {
             next = window.prev;
             if (window.fake_group == group) x11_client.wClientKill(window);
