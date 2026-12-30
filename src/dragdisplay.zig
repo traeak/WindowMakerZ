@@ -2,7 +2,6 @@
 //! or its size.
 
 const common = @import("common.zig");
-const directions = @import("directions.zig");
 const windowlist = @import("windowlist.zig");
 const c = common.c;
 const heads = @import("heads.zig");
@@ -74,11 +73,10 @@ pub fn constrain(window: *windows.Window, width: i64, height: i64, bars: i64) fr
 
 /// After the user has chosen another width or height.
 pub fn forgetMaximized(window: *windows.Window, width: bool, height: bool) void {
-    const both = directions.maximus | directions.central;
-    var gone: u16 = 0;
-    if (width) gone |= directions.horizontal | directions.top | directions.bottom | both;
-    if (height) gone |= directions.vertical | directions.left | directions.right | both;
-    window.flags.maximized &= ~gone;
+    const maximized = &window.flags.maximized;
+    if (width) maximized.* = maximized.without(.{ .horizontal = true, .top = true, .bottom = true });
+    if (height) maximized.* = maximized.without(.{ .vertical = true, .left = true, .right = true });
+    if (width or height) maximized.* = maximized.without(.{ .maximus = true, .central = true });
 }
 
 // The outline. Drawing it again removes it.

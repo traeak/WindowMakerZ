@@ -11,7 +11,6 @@ const attributes = @import("attributes.zig");
 const client_zig = @import("client.zig");
 const colormap = @import("x11/colormap.zig");
 const cores = @import("x11/window.zig");
-const directions_zig = @import("directions.zig");
 const focus = @import("focus.zig");
 const hide = @import("hide.zig");
 const input = @import("x11/input.zig");
@@ -231,7 +230,7 @@ fn findLeader(window: *Window, withdraw: bool) void {
 fn setInitialState(window: *Window) void {
     const flags = &window.flags;
     if (hasAttribute(window, "start_miniaturized") and !hasAttribute(window, "no_miniaturizable")) flags.miniaturized = true;
-    if (hasAttribute(window, "start_maximized") and common.isResizable(window)) flags.maximized = directions_zig.vertical | directions_zig.horizontal;
+    if (hasAttribute(window, "start_maximized") and common.isResizable(window)) flags.maximized = .both;
     windowhints.wNETWMCheckInitialClientState(window);
 }
 
@@ -243,7 +242,7 @@ fn restoreStates(screen: *screens.Screen, window: *Window, saved: ?*const saveds
         if (state.hidden > 0) flags.hidden = true;
         if (state.shaded > 0 and !hasAttribute(window, "no_shadeable")) flags.shaded = true;
         if (state.miniaturized > 0 and !hasAttribute(window, "no_miniaturizable")) flags.miniaturized = true;
-        if (state.maximized > 0) flags.maximized = lowBits(state.maximized);
+        if (state.maximized > 0) flags.maximized = .fromNumber(state.maximized);
         workspace.* = sessionWorkspace(screen, window, state);
     };
 
@@ -254,8 +253,8 @@ fn restoreStates(screen: *screens.Screen, window: *Window, saved: ?*const saveds
         flags.shaded = state.shaded != 0;
         flags.hidden = state.hidden != 0;
         flags.miniaturized = state.miniaturized != 0;
-        flags.maximized = lowBits(state.maximized);
-        if (flags.maximized != 0) window.old_geometry = .{ .x = state.x, .y = state.y, .width = state.w, .height = state.h };
+        flags.maximized = .fromNumber(state.maximized);
+        if (flags.maximized.any()) window.old_geometry = .{ .x = state.x, .y = state.y, .width = state.w, .height = state.h };
         workspace.* = state.workspace;
     }
 
@@ -271,10 +270,6 @@ fn restoreStates(screen: *screens.Screen, window: *Window, saved: ?*const saveds
     const session_mark: ?[*:0]const u8 = if (session) |state| state.mark_key else null;
     const restart_mark: ?[*:0]const u8 = if (restart) |state| state.mark_key else null;
     if (session_mark orelse restart_mark) |mark| windows.wWindowSetMark(window, mark);
-}
-
-fn lowBits(directions: c_int) u16 {
-    return @truncate(@as(c_uint, @bitCast(directions)));
 }
 
 fn sessionWorkspace(screen: *screens.Screen, window: *const Window, state: *const savedstates.State) c_int {
@@ -320,7 +315,7 @@ const Place = struct {
             return true;
         }
         if ((window.transient_for == c.None or !by_hand) and !screen.flags.startup and
-            !flags.miniaturized and flags.maximized == 0 and wishes & (c.USPosition | c.PPosition) == 0)
+            !flags.miniaturized and !flags.maximized.any() and wishes & (c.USPosition | c.PPosition) == 0)
         {
             if (owner != null and owner.?.flags.mapped) {
                 place.putOn(screen, owner.?);

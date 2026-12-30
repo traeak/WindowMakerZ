@@ -1,7 +1,6 @@
 //! What the programs ask for their windows: the size and the place, and the properties
 //! that they change. See x11/client.zig for what we do with the windows.
 
-const std = @import("std");
 const common = @import("common.zig");
 const notifications = @import("notifications.zig");
 const windowhints = @import("windowhints.zig");
@@ -9,7 +8,7 @@ const colormap = @import("x11/colormap.zig");
 const appmenu = @import("appmenu.zig");
 const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
-const directions = @import("directions.zig");
+const Directions = @import("directions.zig").Directions;
 const focus = @import("focus.zig");
 const iconpaint = @import("iconpaint.zig");
 const icons = @import("icon.zig");
@@ -84,12 +83,12 @@ fn restack(window: *Window, request: *const x11_client.ConfigureRequest) void {
 }
 
 /// The states of a window that end when its width changes, or its height.
-const maximized_width: u16 = directions.horizontal | directions.top | directions.bottom | directions.maximus | directions.central;
-const maximized_height: u16 = directions.vertical | directions.left | directions.right | directions.maximus | directions.central;
+const maximized_width: Directions = .{ .horizontal = true, .top = true, .bottom = true, .maximus = true, .central = true };
+const maximized_height: Directions = .{ .vertical = true, .left = true, .right = true, .maximus = true, .central = true };
 
 /// Those in which it does not have its own width or height.
-const other_width: u16 = directions.horizontal | directions.left | directions.right | directions.maximus | directions.central;
-const other_height: u16 = directions.vertical | directions.top | directions.bottom | directions.maximus | directions.central;
+const other_width: Directions = .{ .horizontal = true, .left = true, .right = true, .maximus = true, .central = true };
+const other_height: Directions = .{ .vertical = true, .top = true, .bottom = true, .maximus = true, .central = true };
 
 /// Some programs, like VirtualBox, correct the place of their windows by a pixel or two
 /// again and again. That is ignored.
@@ -110,23 +109,25 @@ fn moveAndResize(window: *Window, request: *const x11_client.ConfigureRequest) v
         y = window.frame_y;
     }
 
-    const maximized = window.flags.maximized;
-    if (x != window.frame_x or width != window.client.width) window.flags.maximized &= ~maximized_width;
-    if (y != window.frame_y or height != window.client.height) window.flags.maximized &= ~maximized_height;
+    const before = window.flags.maximized;
+    var maximized = before;
+    if (x != window.frame_x or width != window.client.width) maximized = maximized.without(maximized_width);
+    if (y != window.frame_y or height != window.client.height) maximized = maximized.without(maximized_height);
+    window.flags.maximized = maximized;
 
     windowplace.wWindowConstrainSize(window, &width, &height);
     windowplace.wWindowConfigure(window, x, y, @bitCast(width), @bitCast(height));
 
     // While it is maximized, this is the place where it goes back to
-    if (window.flags.maximized & other_width == 0) {
+    if (!window.flags.maximized.hasAny(other_width)) {
         window.old_geometry.x = x;
         window.old_geometry.width = width;
     }
-    if (window.flags.maximized & other_height == 0) {
+    if (!window.flags.maximized.hasAny(other_height)) {
         window.old_geometry.y = y;
         window.old_geometry.height = height;
     }
-    if (window.flags.maximized != maximized) notifications.changed_state.tell(.{ .window = window });
+    if (!window.flags.maximized.is(before)) notifications.changed_state.tell(.{ .window = window });
 }
 
 /// How much of the frame is above the place that the program means. With gravity to the

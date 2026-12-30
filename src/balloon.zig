@@ -14,7 +14,6 @@ const framewin = @import("framewin.zig");
 const icons = @import("icon.zig");
 const screens = @import("screen.zig");
 const appicons = @import("appicon.zig");
-const leaders = @import("leaders.zig");
 const window_zig = @import("window.zig");
 const workspaces = @import("workspace.zig");
 const c = common.c;

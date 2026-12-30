@@ -4,7 +4,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const dialogs = @import("dialogs.zig");
-const directions_zig = @import("directions.zig");
+const Directions = @import("directions.zig").Directions;
 const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const global = @import("global.zig");
@@ -138,30 +138,29 @@ const Maximization = enum(usize) {
         };
     }
 
-    const Properties = struct { indicator: menus.Sign, key: c_int, directions: c_int };
+    const Properties = struct { indicator: menus.Sign, key: c_int, directions: Directions };
 
     fn properties(way: Maximization) Properties {
         return switch (way) {
-            .vertical => .{ .indicator = .snap_vertically, .key = keybindings.maximize_vertically, .directions = directions_zig.vertical },
-            .horizontal => .{ .indicator = .snap_horizontally, .key = keybindings.maximize_horizontally, .directions = directions_zig.horizontal },
-            .central => .{ .indicator = .central, .key = keybindings.central, .directions = directions_zig.central },
-            .left_half => .{ .indicator = .snap_left, .key = keybindings.maximize_left, .directions = directions_zig.vertical | directions_zig.left },
-            .right_half => .{ .indicator = .snap_right, .key = keybindings.maximize_right, .directions = directions_zig.vertical | directions_zig.right },
-            .top_half => .{ .indicator = .snap_top, .key = keybindings.maximize_top, .directions = directions_zig.horizontal | directions_zig.top },
-            .bottom_half => .{ .indicator = .snap_bottom, .key = keybindings.maximize_bottom, .directions = directions_zig.horizontal | directions_zig.bottom },
-            .top_left => .{ .indicator = .snap_top_left, .key = keybindings.maximize_top_left, .directions = directions_zig.left | directions_zig.top },
-            .top_right => .{ .indicator = .snap_top_right, .key = keybindings.maximize_top_right, .directions = directions_zig.right | directions_zig.top },
-            .bottom_left => .{ .indicator = .snap_bottom_left, .key = keybindings.maximize_bottom_left, .directions = directions_zig.left | directions_zig.bottom },
-            .bottom_right => .{ .indicator = .snap_bottom_right, .key = keybindings.maximize_bottom_right, .directions = directions_zig.right | directions_zig.bottom },
-            .tiled => .{ .indicator = .tiled, .key = keybindings.maximus, .directions = directions_zig.maximus },
+            .vertical => .{ .indicator = .snap_vertically, .key = keybindings.maximize_vertically, .directions = .{ .vertical = true } },
+            .horizontal => .{ .indicator = .snap_horizontally, .key = keybindings.maximize_horizontally, .directions = .{ .horizontal = true } },
+            .central => .{ .indicator = .central, .key = keybindings.central, .directions = .{ .central = true } },
+            .left_half => .{ .indicator = .snap_left, .key = keybindings.maximize_left, .directions = .{ .vertical = true, .left = true } },
+            .right_half => .{ .indicator = .snap_right, .key = keybindings.maximize_right, .directions = .{ .vertical = true, .right = true } },
+            .top_half => .{ .indicator = .snap_top, .key = keybindings.maximize_top, .directions = .{ .horizontal = true, .top = true } },
+            .bottom_half => .{ .indicator = .snap_bottom, .key = keybindings.maximize_bottom, .directions = .{ .horizontal = true, .bottom = true } },
+            .top_left => .{ .indicator = .snap_top_left, .key = keybindings.maximize_top_left, .directions = .{ .left = true, .top = true } },
+            .top_right => .{ .indicator = .snap_top_right, .key = keybindings.maximize_top_right, .directions = .{ .right = true, .top = true } },
+            .bottom_left => .{ .indicator = .snap_bottom_left, .key = keybindings.maximize_bottom_left, .directions = .{ .left = true, .bottom = true } },
+            .bottom_right => .{ .indicator = .snap_bottom_right, .key = keybindings.maximize_bottom_right, .directions = .{ .right = true, .bottom = true } },
+            .tiled => .{ .indicator = .tiled, .key = keybindings.maximus, .directions = .{ .maximus = true } },
         };
     }
 
     /// The key that takes back what `maximized` says of a window.
-    fn keyFor(maximized: c_int) c_int {
-        const directions = maximized & ~@as(c_int, directions_zig.ignore_monitors | directions_zig.keyboard);
+    fn keyFor(maximized: Directions) c_int {
         for (std.enums.values(Maximization)) |way| {
-            if (way.properties().directions == directions) return way.properties().key;
+            if (way.properties().directions.is(maximized)) return way.properties().key;
         }
         return keybindings.maximize;
     }
@@ -217,10 +216,10 @@ fn commandChosen(menu: *menus.Menu, entry: *menus.Entry) void {
     CloseWindowMenu(screen);
 
     switch (@as(Command, @fromBackingInt(entry.order))) {
-        .maximize => if (window.flags.maximized != 0) {
+        .maximize => if (window.flags.maximized.any()) {
             maximize.wUnmaximizeWindow(window);
         } else {
-            maximize.wMaximizeWindow(window, directions_zig.vertical | directions_zig.horizontal, xinerama.wGetHeadForWindow(window));
+            maximize.wMaximizeWindow(window, .both, null);
         },
         .miniaturize => if (window.flags.miniaturized) {
             miniaturize.wDeiconifyWindow(window);
@@ -274,7 +273,7 @@ fn toggleLevel(window: *window_zig.Window, level: c_int) void {
 }
 
 fn maximizationChosen(_: *menus.Menu, entry: *menus.Entry) void {
-    maximize.handleMaximize(windowOf(entry), @as(Maximization, @fromBackingInt(entry.order)).properties().directions);
+    maximize.handleMaximize(windowOf(entry), @as(Maximization, @fromBackingInt(entry.order)).properties().directions, .mouse);
 }
 
 fn workspaceChosen(_: *menus.Menu, entry: *menus.Entry) void {
@@ -434,7 +433,7 @@ fn update(menu: *menus.Menu, window: *window_zig.Window) void {
     updateShortcuts(submenuOf(menu, .options), window);
 
     const flags = &window.flags;
-    setText(entryOf(menu, .maximize), if (flags.maximized != 0) tr("Unmaximize") else tr("Maximize"));
+    setText(entryOf(menu, .maximize), if (flags.maximized.any()) tr("Unmaximize") else tr("Maximize"));
     setText(entryOf(menu, .miniaturize), if (flags.miniaturized) tr("Deminiaturize") else tr("Miniaturize"));
     setText(entryOf(menu, .shade), if (flags.shaded) tr("Unshade") else tr("Shade"));
     setText(entryOf(menu, .select), if (flags.selected) tr("Deselect") else tr("Select"));

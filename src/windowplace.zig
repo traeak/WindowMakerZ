@@ -55,7 +55,7 @@ pub fn wWindowConstrainSize(window: *const Window, width: *c_uint, height: *c_ui
             .min = .{ .w = hints.min_aspect.x, .h = hints.min_aspect.y },
             .max = .{ .w = hints.max_aspect.x, .h = hints.max_aspect.y },
         };
-        if (window.flags.maximized == 0) {
+        if (!window.flags.maximized.any()) {
             limits.step = .{ .w = hints.width_inc, .h = hints.height_inc };
             limits.base = .{ .w = hints.base_width, .h = hints.base_height };
         }

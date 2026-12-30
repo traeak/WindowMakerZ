@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const cursors = @import("x11/cursors.zig");
+const Directions = @import("directions.zig").Directions;
 const events = @import("x11/events.zig");
 const input = @import("x11/input.zig");
 const keybindings = @import("keybindings.zig");
@@ -117,8 +118,9 @@ pub const Window = struct {
         miniaturized: bool = false,
         hidden: bool = false,
         shaded: bool = false,
-        maximized: u16 = 0,
-        old_maximized: u16 = 0,
+        maximized: Directions = .none,
+        /// Maximus stays here while the window is maximized in another way.
+        old_maximized: Directions = .none,
         fullscreen: bool = false,
         fullscreen_monitors: [4]c_long = @splat(0),
         omnipresent: bool = false,

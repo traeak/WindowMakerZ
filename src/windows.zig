@@ -15,7 +15,6 @@ const maximize = @import("maximize.zig");
 const miniaturize = @import("miniaturize.zig");
 const shade = @import("shade.zig");
 const x11_client = @import("x11/client.zig");
-const xinerama = @import("xinerama.zig");
 const applications = @import("application.zig");
 const docklaunch = @import("docklaunch.zig");
 const global = @import("global.zig");
@@ -49,7 +48,7 @@ pub fn mapRequested(parent: c.Window, window: c.Window) void {
     client.wClientSetState(managed, c.NormalState, c.None);
     const flags = &managed.flags;
     // These have an effect only if the window is not in that state yet
-    if (flags.maximized != 0) maximize.wMaximizeWindow(managed, flags.maximized, xinerama.wGetHeadForWindow(managed));
+    if (flags.maximized.any()) maximize.wMaximizeWindow(managed, flags.maximized, null);
     if (flags.shaded) {
         flags.shaded = false;
         flags.skip_next_animation = true;

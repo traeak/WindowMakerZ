@@ -10,7 +10,6 @@ const names = @import("names.zig");
 const objects = @import("x11/objects.zig");
 const windowlist = @import("windowlist.zig");
 const c = common.c;
-const cast = common.cast;
 const gpa = common.gpa;
 const plist = @import("plist.zig");
 const properties = @import("x11/properties.zig");
@@ -78,7 +77,7 @@ fn describe(window: *window_zig.Window, application: ?*application_zig.Applicati
     putText(state, workspace_key, workspace_zig.at(screen, window.frame.?.workspace).name);
     putBool(state, "Shaded", window.flags.shaded);
     putBool(state, "Miniaturized", window.flags.miniaturized);
-    print(state, "Maximized", "0x{X:0>4}", .{cast(c_uint, window.flags.maximized)});
+    print(state, "Maximized", "0x{X:0>4}", .{window.flags.maximized.toNumber()});
     putBool(state, "Hidden", window.flags.hidden);
     print(state, "ShortcutMask", "{d}", .{shortcutsOf(window)});
     print(state, "Geometry", "{d}x{d}+{d}+{d}", .{ window.client.width, window.client.height, window.frame_x, window.frame_y });

@@ -2,7 +2,7 @@
 
 const common = @import("common.zig");
 const cycling = @import("cycling.zig");
-const directions = @import("directions.zig");
+const Directions = @import("directions.zig").Directions;
 const windowlist = @import("windowlist.zig");
 const keyboardmove = @import("keyboardmove.zig");
 const selectwindows = @import("selectwindows.zig");
@@ -124,7 +124,7 @@ fn forFocused(command: c_int, screen: *screens.Screen, window: *window_zig.Windo
     if (maximizing(command)) |wanted| {
         if (!isResizable(window)) return true;
         winmenu.CloseWindowMenu(screen);
-        maximize.handleMaximize(window, wanted.directions | directions.keyboard);
+        maximize.handleMaximize(window, wanted.directions, .keyboard);
         if (wanted.moves_pointer) focus.movePointerTo(window);
         return true;
     }
@@ -181,23 +181,23 @@ fn forFocused(command: c_int, screen: *screens.Screen, window: *window_zig.Windo
     return true;
 }
 
-const Maximizing = struct { directions: c_int, moves_pointer: bool = true };
+const Maximizing = struct { directions: Directions, moves_pointer: bool = true };
 
 fn maximizing(command: c_int) ?Maximizing {
     return switch (command) {
-        keybindings.maximize => .{ .directions = directions.vertical | directions.horizontal, .moves_pointer = false },
-        keybindings.maximize_vertically => .{ .directions = directions.vertical, .moves_pointer = false },
-        keybindings.maximize_horizontally => .{ .directions = directions.horizontal },
-        keybindings.central => .{ .directions = directions.central },
-        keybindings.maximize_left => .{ .directions = directions.vertical | directions.left },
-        keybindings.maximize_right => .{ .directions = directions.vertical | directions.right },
-        keybindings.maximize_top => .{ .directions = directions.horizontal | directions.top },
-        keybindings.maximize_bottom => .{ .directions = directions.horizontal | directions.bottom },
-        keybindings.maximize_top_left => .{ .directions = directions.left | directions.top },
-        keybindings.maximize_top_right => .{ .directions = directions.right | directions.top },
-        keybindings.maximize_bottom_left => .{ .directions = directions.left | directions.bottom },
-        keybindings.maximize_bottom_right => .{ .directions = directions.right | directions.bottom },
-        keybindings.maximus => .{ .directions = directions.maximus, .moves_pointer = false },
+        keybindings.maximize => .{ .directions = .both, .moves_pointer = false },
+        keybindings.maximize_vertically => .{ .directions = .{ .vertical = true }, .moves_pointer = false },
+        keybindings.maximize_horizontally => .{ .directions = .{ .horizontal = true } },
+        keybindings.central => .{ .directions = .{ .central = true } },
+        keybindings.maximize_left => .{ .directions = .{ .vertical = true, .left = true } },
+        keybindings.maximize_right => .{ .directions = .{ .vertical = true, .right = true } },
+        keybindings.maximize_top => .{ .directions = .{ .horizontal = true, .top = true } },
+        keybindings.maximize_bottom => .{ .directions = .{ .horizontal = true, .bottom = true } },
+        keybindings.maximize_top_left => .{ .directions = .{ .left = true, .top = true } },
+        keybindings.maximize_top_right => .{ .directions = .{ .right = true, .top = true } },
+        keybindings.maximize_bottom_left => .{ .directions = .{ .left = true, .bottom = true } },
+        keybindings.maximize_bottom_right => .{ .directions = .{ .right = true, .bottom = true } },
+        keybindings.maximus => .{ .directions = .{ .maximus = true }, .moves_pointer = false },
         else => null,
     };
 }

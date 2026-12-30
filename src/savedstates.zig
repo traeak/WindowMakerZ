@@ -138,7 +138,7 @@ pub fn wWindowSaveState(window: *const window_zig.Window) void {
     const flags = &window.flags;
     const core: *const cores.Core = window.frame.?.core;
     const old = &window.old_geometry;
-    const own_size = flags.maximized == 0;
+    const own_size = !flags.maximized.any();
     var shortcuts: c_long = 0;
     for (window.screen_ptr.shortcutWindows, 0..) |windows, i| {
         if (windowlist.has(windows, window)) shortcuts |= @as(c_long, 1) << @intCast(i);
@@ -148,7 +148,7 @@ pub fn wWindowSaveState(window: *const window_zig.Window) void {
         @intFromBool(flags.miniaturized),
         @intFromBool(flags.shaded),
         @intFromBool(flags.hidden),
-        flags.maximized,
+        flags.maximized.toNumber(),
         if (own_size) window.frame_x else old.x,
         if (own_size) window.frame_y else old.y,
         if (own_size) core.width else old.width,

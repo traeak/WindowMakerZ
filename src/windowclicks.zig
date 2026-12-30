@@ -4,7 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const cores = @import("x11/window.zig");
 const cursors = @import("x11/cursors.zig");
-const directions_zig = @import("directions.zig");
+const Directions = @import("directions.zig").Directions;
 const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const framepaint = @import("framepaint.zig");
@@ -28,7 +28,6 @@ const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
 const winmenu = @import("winmenu.zig");
 const x11_client = @import("x11/client.zig");
-const xinerama = @import("xinerama.zig");
 
 const Window = windows.Window;
 const Core = cores.Core;
@@ -142,24 +141,24 @@ pub fn titleDoubleClicked(_: *Core, data: ?*anyopaque, event: *events.Event) voi
 /// Or shades it. Another double click does the opposite.
 fn enlarge(window: *Window, state: c_uint) void {
     if (preferences.double_click_fullscreen != 0) {
-        if (state == 0) toggleMaximized(window, directions_zig.vertical | directions_zig.horizontal);
+        if (state == 0) toggleMaximized(window, .both);
         return;
     }
     if (state == 0 and !hasAttribute(window, "no_shadeable")) {
         if (window.flags.shaded) shade.wUnshadeWindow(window) else shade.wShadeWindow(window);
     }
-    var directions: c_int = 0;
-    if (state & c.ControlMask != 0) directions |= directions_zig.vertical;
+    var directions: Directions = .none;
+    if (state & c.ControlMask != 0) directions.vertical = true;
     if (state & c.ShiftMask != 0) {
-        directions |= directions_zig.horizontal;
+        directions.horizontal = true;
         if (state & c.ControlMask == 0) toggleSelection(window);
     }
-    if (directions != 0 and common.isResizable(window)) toggleMaximized(window, directions);
+    if (directions.any() and common.isResizable(window)) toggleMaximized(window, directions);
 }
 
-fn toggleMaximized(window: *Window, directions: c_int) void {
-    const wanted = directions ^ window.flags.maximized;
-    if (wanted != 0) maximize.wMaximizeWindow(window, wanted, xinerama.wGetHeadForWindow(window)) else maximize.wUnmaximizeWindow(window);
+fn toggleMaximized(window: *Window, directions: Directions) void {
+    const wanted = directions.difference(window.flags.maximized);
+    if (wanted.any()) maximize.wMaximizeWindow(window, wanted, null) else maximize.wUnmaximizeWindow(window);
 }
 
 /// Inside of the window, with a modifier or because it does not have the focus.

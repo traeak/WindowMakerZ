@@ -14,8 +14,8 @@ const windows = @import("window.zig");
 const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
-const cast = common.cast;
 const hasAttribute = common.hasAttribute;
+const Directions = directions.Directions;
 const Window = windows.Window;
 
 /// The numbers may come from programs and settings, so all of this wraps.
@@ -68,29 +68,23 @@ fn geometryBefore(window: *Window) Place {
 /// The user moved or resized the window. That counts for the direction in which it is not
 /// maximized.
 pub fn update_saved_geometry(window: *Window) void {
-    const now: c_int = window.flags.maximized;
-    if (now == 0 or now & directions.maximus != 0) return;
-    const across = now & directions.horizontal != 0;
-    const upright = now & directions.vertical != 0;
-    if (across and upright) return;
-    if (across) saveGeometry(window, .{ .y = true });
-    if (upright) saveGeometry(window, .{ .x = true });
+    const now = window.flags.maximized;
+    if (now.maximus or (now.horizontal and now.vertical)) return;
+    if (now.horizontal) saveGeometry(window, .{ .y = true });
+    if (now.vertical) saveGeometry(window, .{ .x = true });
 }
 
-/// The monitor matters only if the user did not do this with the mouse.
-pub fn wMaximizeWindow(window: *Window, requested: c_int, wanted_head: c_int) void {
+/// On the monitor with the pointer if `wanted_head` is null.
+pub fn wMaximizeWindow(window: *Window, wanted: Directions, wanted_head: ?c_int) void {
     if (!common.isResizable(window)) return;
     const screen: *screens.Screen = window.screen_ptr;
     const borders: c_int = if (common.hasBorder(window)) screen.frame_border_width * 2 else 0;
     const covers_all = hasAttribute(window, "full_maximize");
 
     if (preferences.drag_maximized_window == preferences.maximized_drag.no_move) window.client_flags.no_movable = true;
-    if (window.flags.maximized == 0) saveGeometry(window, .{ .x = true, .y = true, .width = true, .height = true });
+    if (!window.flags.maximized.any()) saveGeometry(window, .{ .x = true, .y = true, .width = true, .height = true });
 
-    const head = if (requested & (directions.ignore_monitors | directions.keyboard) == 0)
-        xinerama.wGetHeadForPointerLocation(screen)
-    else
-        wanted_head;
+    const head = wanted_head orelse xinerama.wGetHeadForPointerLocation(screen);
     var whole: geometry.Area = .{ .x1 = 0, .y1 = 0, .x2 = screen.scr_width, .y2 = screen.scr_height };
     const usable = xinerama.wGetUsableAreaForHead(screen, head, &whole, c.True);
     const area = if (covers_all) whole else usable;
@@ -100,13 +94,12 @@ pub fn wMaximizeWindow(window: *Window, requested: c_int, wanted_head: c_int) vo
         shade.wUnshadeWindow(window);
     }
 
-    const wanted = requested & directions.all;
     const frame = window.frame.?;
     const top: c_int = frame.top_width;
     const bottom: c_int = frame.bottom_width;
 
     var place: Place = undefined;
-    if (wanted & directions.maximus != 0) {
+    if (wanted.maximus) {
         place = withoutOverlap(window, area);
         place.width -%= unsigned(borders);
         place.height -%= unsigned(borders);
@@ -116,19 +109,16 @@ pub fn wMaximizeWindow(window: *Window, requested: c_int, wanted_head: c_int) vo
         }
         window.maximus_x = place.x;
         window.maximus_y = place.y;
-        window.flags.old_maximized |= directions.maximus;
+        window.flags.old_maximized.maximus = true;
     } else {
         place = placeFor(window, wanted, area, borders);
-        if (wanted & directions.vertical != 0 and covers_all and place.y == 0) place.y -= top;
+        if (wanted.vertical and covers_all and place.y == 0) place.y -= top;
     }
-    if (!covers_all and wanted != directions.maximus and wanted != directions.horizontal) {
+    if (!covers_all and !wanted.is(.{ .maximus = true }) and !wanted.is(.{ .horizontal = true })) {
         place.height -%= unsigned(top + bottom);
     }
 
-    window.flags.maximized = if (wanted == 0 and window.flags.old_maximized & directions.maximus != 0)
-        directions.maximus
-    else
-        cast(u16, wanted);
+    window.flags.maximized = if (!wanted.any() and window.flags.old_maximized.maximus) .{ .maximus = true } else wanted;
 
     windowplace.wWindowConstrainSize(window, &place.width, &place.height);
     windowplace.wWindowCropSize(window, unsigned(area.x2 - area.x1), unsigned(area.y2 - area.y1), &place.width, &place.height);
@@ -137,8 +127,7 @@ pub fn wMaximizeWindow(window: *Window, requested: c_int, wanted_head: c_int) vo
     changed(window);
 }
 
-fn placeFor(window: *const Window, wanted: c_int, area: geometry.Area, borders: c_int) Place {
-    const d = directions;
+fn placeFor(window: *const Window, wanted: Directions, area: geometry.Area, borders: c_int) Place {
     const old = window.old_geometry;
     const frame = window.frame.?;
     const core = frame.core;
@@ -150,7 +139,7 @@ fn placeFor(window: *const Window, wanted: c_int, area: geometry.Area, borders: 
     const old_height = if (old.height != 0) old.height else unsigned(core.height);
 
     var place: Place = undefined;
-    if (wanted & d.central != 0) {
+    if (wanted.central) {
         // At the edge if it is too large
         if (core.height > height) {
             place.y = area.y1;
@@ -167,30 +156,30 @@ fn placeFor(window: *const Window, wanted: c_int, area: geometry.Area, borders: 
             place.x = area.x1 +% half_width -% half(place.width);
         }
     }
-    if (wanted & (d.horizontal | d.left | d.right | d.maximus | d.central) == 0) {
+    if (!wanted.hasAny(.{ .horizontal = true, .left = true, .right = true, .maximus = true, .central = true })) {
         place.width = old_width;
         place.x = if (old.x != 0) old.x else window.frame_x;
     }
-    if (wanted & (d.vertical | d.top | d.bottom | d.maximus | d.central) == 0) {
+    if (!wanted.hasAny(.{ .vertical = true, .top = true, .bottom = true, .maximus = true, .central = true })) {
         place.height = old_height;
         place.y = if (old.y != 0) old.y else window.frame_y;
     }
 
-    if (wanted & (d.left | d.right) != 0) {
+    if (wanted.left or wanted.right) {
         place.width = unsigned(half_width - borders);
-        place.x = if (wanted & d.left != 0) area.x1 else area.x1 + half_width;
-        if (wanted & d.central != 0) place.y = area.y1 +% half_height -% half(old.height);
+        place.x = if (wanted.left) area.x1 else area.x1 + half_width;
+        if (wanted.central) place.y = area.y1 +% half_height -% half(old.height);
     }
-    if (wanted & (d.top | d.bottom) != 0) {
+    if (wanted.top or wanted.bottom) {
         place.height = unsigned(half_height - borders);
-        place.y = if (wanted & d.top != 0) area.y1 else area.y1 + half_height;
-        if (wanted & d.central != 0) place.x = area.x1 +% half_width -% half(old.width);
+        place.y = if (wanted.top) area.y1 else area.y1 + half_height;
+        if (wanted.central) place.x = area.x1 +% half_width -% half(old.width);
     }
-    if (wanted & d.horizontal != 0) {
+    if (wanted.horizontal) {
         place.width = unsigned(width - borders);
         place.x = area.x1;
     }
-    if (wanted & d.vertical != 0) {
+    if (wanted.vertical) {
         place.height = unsigned(height - borders);
         place.y = area.y1;
     }
@@ -242,7 +231,7 @@ const Others = struct {
 /// As large as possible without overlapping other windows, except those that it overlaps
 /// already.
 fn withoutOverlap(window: *Window, area: geometry.Area) Place {
-    const start: Edges = if (window.flags.maximized != 0) start: {
+    const start: Edges = if (window.flags.maximized.any()) start: {
         const old = geometryBefore(window);
         break :start .from(old.x, old.y, @bitCast(old.width), @bitCast(old.height));
     } else .of(window);
@@ -275,35 +264,37 @@ fn withoutOverlap(window: *Window, area: geometry.Area) Place {
     };
 }
 
+/// With the keyboard, the window stays on its monitor. With the mouse, it goes to the one with
+/// the pointer.
+pub const By = enum { keyboard, mouse };
+
 /// The user asked for these directions, which can also end some of them.
-pub fn handleMaximize(window: *Window, asked: c_int) void {
-    const current: c_int = window.flags.maximized;
-    const requested = asked & directions.all;
-    const how = asked & ~directions.all;
-    const head = xinerama.wGetHeadForWindow(window);
+pub fn handleMaximize(window: *Window, requested: Directions, by: By) void {
+    const current = window.flags.maximized;
+    const own_head = xinerama.wGetHeadForWindow(window);
+    const head = if (by == .keyboard) own_head else null;
     const alternate = preferences.alt_half_maximize != 0;
 
-    if (requested != current) return switch (directions.change(current, requested, alternate)) {
+    if (!requested.is(current)) return switch (directions.change(current, requested, alternate)) {
         .unmaximize => wUnmaximizeWindow(window),
-        .maximize => |wanted| wMaximizeWindow(window, wanted | how, head),
-        .maximize_here => |wanted| wMaximizeWindow(window, wanted | directions.keyboard, head),
+        .maximize => |wanted| wMaximizeWindow(window, wanted, head),
+        .maximize_here => |wanted| wMaximizeWindow(window, wanted, own_head),
     };
 
     // The same again
-    if (window.flags.old_maximized & directions.maximus != 0 and requested & directions.maximus == 0) {
-        return wMaximizeWindow(window, directions.maximus | how, head);
+    if (window.flags.old_maximized.maximus and !requested.maximus) {
+        return wMaximizeWindow(window, .{ .maximus = true }, head);
     }
-    const everything = directions.horizontal | directions.vertical;
-    if (alternate and current & everything == everything) return wUnmaximizeWindow(window);
+    if (alternate and current.hasAll(.both)) return wUnmaximizeWindow(window);
     if (preferences.move_half_max_between_heads != 0) if (directions.beyond(current)) |next| {
-        const other = xinerama.wGetHeadRelativeToCurrentHead(window.screen_ptr, head, next.direction);
-        if (other != -1) return wMaximizeWindow(window, next.becomes | how | directions.keyboard, other);
+        const other = xinerama.wGetHeadRelativeToCurrentHead(window.screen_ptr, own_head, next.direction);
+        if (other != -1) return wMaximizeWindow(window, next.becomes, other);
     };
     if (!alternate) wUnmaximizeWindow(window);
 }
 
 pub fn wUnmaximizeWindow(window: *Window) void {
-    if (window.flags.maximized == 0) return;
+    if (!window.flags.maximized.any()) return;
     if (window.flags.shaded) {
         window.flags.skip_next_animation = true;
         shade.wUnshadeWindow(window);
@@ -311,13 +302,13 @@ pub fn wUnmaximizeWindow(window: *Window) void {
     if (preferences.drag_maximized_window == preferences.maximized_drag.no_move) window.client_flags.no_movable = false;
 
     var place = geometryBefore(window);
-    if (window.flags.maximized & directions.maximus != 0) {
+    if (window.flags.maximized.maximus) {
         // As far as it was moved since
         place.x +%= window.frame_x -% window.maximus_x;
         place.y +%= window.frame_y -% window.maximus_y;
     }
-    window.flags.maximized = 0;
-    window.flags.old_maximized = 0;
+    window.flags.maximized = .none;
+    window.flags.old_maximized = .none;
     windowplace.wWindowConfigure(window, place.x, place.y, @bitCast(place.width), @bitCast(place.height));
     x11_client.wWindowSynthConfigureNotify(window);
     changed(window);
@@ -347,7 +338,7 @@ pub fn moveToNextMonitor(window: *Window, order: Order) void {
     const x = inside(to.x1 +% (window.frame_x -% from.x1), to.x1, to.x2, width);
     const y = inside(to.y1 +% (window.frame_y -% from.y1), to.y1, to.y2, height);
 
-    window.flags.maximized = 0;
+    window.flags.maximized = .none;
     windowplace.wWindowConfigure(window, x, y, width, height);
 }
 

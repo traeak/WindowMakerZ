@@ -2,7 +2,7 @@
 //! and changes them if they ask for it. Also what one may do with a window.
 
 const common = @import("common.zig");
-const directions = @import("directions.zig");
+const Directions = @import("directions.zig").Directions;
 const ewmh = @import("ewmh.zig");
 const fullscreen = @import("fullscreen.zig");
 const maximize_zig = @import("maximize.zig");
@@ -15,7 +15,6 @@ const stacking = @import("stacking.zig");
 const switchmenu = @import("switchmenu.zig");
 const windows = @import("window.zig");
 const windowtypes = @import("windowtypes.zig");
-const xinerama = @import("xinerama.zig");
 const c = common.c;
 const atom = ewmh.atom;
 const hasAttribute = common.hasAttribute;
@@ -39,8 +38,8 @@ pub fn tell(window: *windows.Window, moved: bool) void {
     var states: ewmh.List(15) = .{};
     if (is_everywhere) states.add(.wm_state_sticky);
     if (flags.shaded) states.add(.wm_state_shaded);
-    if (flags.maximized & directions.horizontal != 0) states.add(.wm_state_maximized_horz);
-    if (flags.maximized & directions.vertical != 0) states.add(.wm_state_maximized_vert);
+    if (flags.maximized.horizontal) states.add(.wm_state_maximized_horz);
+    if (flags.maximized.vertical) states.add(.wm_state_maximized_vert);
     if (hasAttribute(window, "skip_window_list")) states.add(.wm_state_skip_taskbar);
     if (flags.net_skip_pager) states.add(.wm_state_skip_pager);
     if ((flags.hidden or flags.miniaturized) and !flags.net_show_desktop) {
@@ -100,9 +99,9 @@ pub fn startWith(window: *windows.Window, state: c.Atom) void {
     } else if (state == atom(.wm_state_skip_pager)) {
         flags.net_skip_pager = true;
     } else if (state == atom(.wm_state_maximized_vert)) {
-        flags.maximized |= directions.vertical;
+        flags.maximized.vertical = true;
     } else if (state == atom(.wm_state_maximized_horz)) {
-        flags.maximized |= directions.horizontal;
+        flags.maximized.horizontal = true;
     } else if (state == atom(.wm_state_hidden)) {
         flags.miniaturized = true;
     } else if (state == atom(.wm_state_fullscreen)) {
@@ -127,11 +126,11 @@ pub fn request(window: *windows.Window, action: c_int, first: c.Atom, second: c.
     }
 
     const now = window.flags.maximized;
-    if (now != maximized) {
-        if (now == 0) {
+    if (!now.is(maximized)) {
+        if (!now.any()) {
             window.flags.maximized = maximized;
             maximize_zig.wUnmaximizeWindow(window);
-        } else maximize_zig.wMaximizeWindow(window, now, xinerama.wGetHeadForWindow(window));
+        } else maximize_zig.wMaximizeWindow(window, now, null);
     }
     tell(window, false);
 }
@@ -155,9 +154,9 @@ fn change(window: *windows.Window, state: c.Atom, action: c_int) void {
     } else if (state == atom(.wm_state_skip_pager)) {
         flags.net_skip_pager = wants(action, flags.net_skip_pager);
     } else if (state == atom(.wm_state_maximized_vert)) {
-        maximize(window, directions.vertical, action);
+        maximize(window, .{ .vertical = true }, action);
     } else if (state == atom(.wm_state_maximized_horz)) {
-        maximize(window, directions.horizontal, action);
+        maximize(window, .{ .horizontal = true }, action);
     } else if (state == atom(.wm_state_hidden)) {
         if (wants(action, flags.miniaturized)) miniaturize.wIconifyWindow(window) else miniaturize.wDeiconifyWindow(window);
     } else if (state == atom(.wm_state_fullscreen)) {
@@ -177,8 +176,8 @@ fn wants(action: c_int, now: bool) bool {
     return if (action == toggle) !now else action != 0;
 }
 
-fn maximize(window: *windows.Window, direction: c_int, action: c_int) void {
-    const now: c_int = window.flags.maximized;
-    const wanted = if (wants(action, now & direction != 0)) now | direction else now & ~direction;
-    maximize_zig.wMaximizeWindow(window, wanted, xinerama.wGetHeadForWindow(window));
+fn maximize(window: *windows.Window, direction: Directions, action: c_int) void {
+    const now = window.flags.maximized;
+    const wanted = if (wants(action, now.hasAll(direction))) now.with(direction) else now.without(direction);
+    maximize_zig.wMaximizeWindow(window, wanted, null);
 }

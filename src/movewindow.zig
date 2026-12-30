@@ -4,7 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const cores = @import("x11/window.zig");
 const cursors = @import("x11/cursors.zig");
-const directions_zig = @import("directions.zig");
+const Directions = @import("directions.zig").Directions;
 const c = common.c;
 const gpa = common.gpa;
 const drag = @import("dragdisplay.zig");
@@ -170,11 +170,11 @@ const Move = struct {
 
     fn start(move: *Move) void {
         const window = move.window;
-        if (window.flags.maximized != 0) switch (preferences.drag_maximized_window) {
+        if (window.flags.maximized.any()) switch (preferences.drag_maximized_window) {
             preferences.maximized_drag.restore => move.restoreSize(),
             preferences.maximized_drag.unmaximize => {
-                window.flags.maximized = 0;
-                window.flags.old_maximized = 0;
+                window.flags.maximized = .none;
+                window.flags.old_maximized = .none;
             },
             else => {},
         };
@@ -296,7 +296,7 @@ const Move = struct {
         if (move.snap != .none) {
             move.toggle();
             move.toggleSnap();
-            maximize.handleMaximize(window, move.snap.directions());
+            maximize.handleMaximize(window, move.snap.directions(), .mouse);
             move.snap = .none;
         } else if (!move.is_opaque) {
             move.toggle();
@@ -485,20 +485,17 @@ const Snap = enum {
         return rect;
     }
 
-    fn directions(snap: Snap) c_int {
+    fn directions(snap: Snap) Directions {
         return switch (snap) {
-            .none => 0,
-            .left => directions_zig.vertical | directions_zig.left,
-            .right => directions_zig.vertical | directions_zig.right,
-            .top => if (preferences.snap_to_top_maximizes_fullscreen != 0)
-                directions_zig.horizontal | directions_zig.vertical
-            else
-                directions_zig.horizontal | directions_zig.top,
-            .bottom => directions_zig.horizontal | directions_zig.bottom,
-            .top_left => directions_zig.top | directions_zig.left,
-            .top_right => directions_zig.top | directions_zig.right,
-            .bottom_left => directions_zig.bottom | directions_zig.left,
-            .bottom_right => directions_zig.bottom | directions_zig.right,
+            .none => .none,
+            .left => .{ .vertical = true, .left = true },
+            .right => .{ .vertical = true, .right = true },
+            .top => if (preferences.snap_to_top_maximizes_fullscreen != 0) .both else .{ .horizontal = true, .top = true },
+            .bottom => .{ .horizontal = true, .bottom = true },
+            .top_left => .{ .top = true, .left = true },
+            .top_right => .{ .top = true, .right = true },
+            .bottom_left => .{ .bottom = true, .left = true },
+            .bottom_right => .{ .bottom = true, .right = true },
         };
     }
 };
