@@ -499,7 +499,7 @@ pub fn restoreState(screen: *Screen) void {
     const state = readState(screen);
     screen.session_state = state;
     const flags = &preferences.flags;
-    if (!flags.nodock) screen.dock = dockstate.restoreDock(screen, state.get("Dock"), docks.kinds.dock);
+    if (!flags.nodock) screen.dock = dockstate.restoreDock(screen, state.get("Dock"), .dock);
     if (!flags.noclip) screen.clip_icon = dockstate.restoreClipIcon(screen, state.get("Clip"));
     if (!flags.nodrawer) {
         if (!screen.dock.?.on_right_side) {

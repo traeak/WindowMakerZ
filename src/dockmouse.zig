@@ -75,7 +75,7 @@ fn pressed(descriptor: [*c]objects.Object, press: [*c]events.Event) callconv(.c)
     if (dock.menu.flags.mapped) menus.wMenuUnmap(dock.menu);
 
     const is_main = icon.xindex == 0 and icon.yindex == 0;
-    const is_clip = dock.type == dock_file.kinds.clip;
+    const is_clip = dock.type == .clip;
     const button: Button = .at(event.x, event.y);
     // The buttons of the clip react to each click
     if (clicks.IsDoubleClick(screen, event) != 0 and !(is_clip and is_main and button != .none)) return open(icon, event);
@@ -83,16 +83,16 @@ fn pressed(descriptor: [*c]objects.Object, press: [*c]events.Event) callconv(.c)
     switch (event.button) {
         c.Button1 => {
             if (hasModifier(event)) dock_file.wDockLower(dock) else dock_file.wDockRaise(dock);
-            if (has(event, c.ShiftMask) and !dock_file.isMainClipIcon(icon) and dock.type != dock_file.kinds.dock) return icons.wIconSelect(icon.icon);
+            if (has(event, c.ShiftMask) and !dock_file.isMainClipIcon(icon) and dock.type != .dock) return icons.wIconSelect(icon.icon);
             if (is_main) {
-                const has_buttons = is_clip or (dock.type == dock_file.kinds.dock and preferences.flags.clip_merged_in_dock);
+                const has_buttons = is_clip or (dock.type == .dock and preferences.flags.clip_merged_in_dock);
                 if (button != .none and has_buttons) hold(screen, event) else moveDock(dock, icon, event);
-            } else if (appicons.wHandleAppIconMove(icon, event) == 0 and preferences.single_click != 0) open(icon, event);
+            } else if (!appicons.wHandleAppIconMove(icon, event) and preferences.single_click != 0) open(icon, event);
         },
         c.Button2 => if (dock_file.isMainClipIcon(icon)) {
             openWorkspaceMenu(screen, event);
         } else if (is_clip and has(event, c.ShiftMask)) {
-            _ = dock_file.wClipMakeIconOmnipresent(icon, @intFromBool(!icon.omnipresent));
+            _ = dock_file.wClipMakeIconOmnipresent(icon, !icon.omnipresent);
         } else if (!icon.running or has(event, c.ControlMask)) launching.launch(icon, .paste),
         c.Button3 => {
             if (event.send_event != 0 and input.wGrabPointer(coreOf(icon).window, c.True, input.drag_events, cursors.shapes.normal) == 0)
@@ -134,7 +134,7 @@ fn open(icon: *AppIcon, event: *const events.Event) void {
         dock_file.toggleCollapsed(dock);
     } else if (icon.command != null) {
         if (can_launch) launching.launch(icon, .click);
-    } else if (icon.xindex == 0 and icon.yindex == 0 and dock.type == dock_file.kinds.dock) aboutpanels.wShowInfoPanel(screen);
+    } else if (icon.xindex == 0 and icon.yindex == 0 and dock.type == .dock) aboutpanels.wShowInfoPanel(screen);
 }
 
 /// To the workspace where the program was used last, or it comes here.
@@ -231,7 +231,7 @@ fn moveDock(dock: *Dock, main: *AppIcon, press: *const events.Event) void {
     };
     // It may change until the end
     const superfluous = preferences.superfluous != 0;
-    if (dock.type == dock_file.kinds.drawer) move.showShadow(superfluous);
+    if (dock.type == .drawer) move.showShadow(superfluous);
 
     while (true) {
         var event: events.Event = undefined;
@@ -246,7 +246,7 @@ fn moveDock(dock: *Dock, main: *AppIcon, press: *const events.Event) void {
         }
     }
     input.wUngrabPointer();
-    if (dock.type == dock_file.kinds.drawer) move.dropDrawer();
+    if (dock.type == .drawer) move.dropDrawer();
     if (superfluous) cores.wCoreSetBackground(move.screen.dock_shadow.?, .{ .red = 255, .green = 255, .blue = 255, .alpha = 255 });
 }
 
@@ -287,11 +287,11 @@ const Move = struct {
         move.x = event.x_root - press.x;
         move.y = event.y_root - press.y;
         switch (dock.type) {
-            dock_file.kinds.clip => {
+            .clip => {
                 _ = screens.wScreenKeepInside(move.screen, &move.x, &move.y, size, size);
                 dock_file.move(dock, move.x, move.y);
             },
-            dock_file.kinds.dock => {
+            .dock => {
                 const is_right = if (move.was_right) event.x_root >= move.old_x - size else event.x_root > move.old_x + 2 * size;
                 if (is_right != dock.on_right_side) {
                     dock.on_right_side = is_right;
@@ -302,11 +302,11 @@ const Move = struct {
                 dock_file.move(dock, dock.x_pos, move.y);
                 if (preferences.flags.wrap_appicons_in_dock) move.wrap();
             },
-            else => {
+            .drawer => {
                 const real_dock: *Dock = move.screen.dock.?;
                 var column: c_int = undefined;
                 var row: c_int = undefined;
-                if (slots.wDockSnapIcon(real_dock, move.main, move.x, move.y, &column, &row, c.True) != 0) {
+                if (slots.wDockSnapIcon(real_dock, move.main, move.x, move.y, &column, &row, true)) {
                     move.shadow_x = position(real_dock.x_pos, column);
                     move.shadow_y = position(real_dock.y_pos, row);
                     cores.wCoreMove(move.screen.dock_shadow.?, move.shadow_x, move.shadow_y);
@@ -379,7 +379,7 @@ fn startTimer(timer: *timers.Timer, delay: c_int, comptime function: fn (*Dock) 
 
 /// The drawers are raised together with the dock.
 fn raisedWith(dock: *Dock) *Dock {
-    return if (dock.type == dock_file.kinds.drawer) dock.screen_ptr.dock.? else dock;
+    return if (dock.type == .drawer) dock.screen_ptr.dock.? else dock;
 }
 
 fn entered(descriptor: [*c]objects.Object, _: [*c]events.Event) callconv(.c) void {
@@ -389,7 +389,7 @@ fn entered(descriptor: [*c]objects.Object, _: [*c]events.Event) callconv(.c) voi
     const raised = raisedWith(dock);
     timers.stop(&raised.auto_lower_magic);
     if (raised.auto_raise_lower) startTimer(&raised.auto_raise_magic, preferences.clip_auto_raise_delay, raise, raised);
-    if (dock.type == dock_file.kinds.dock) return;
+    if (dock.type == .dock) return;
     timers.stop(&dock.auto_collapse_magic);
     if (dock.auto_collapse) startTimer(&dock.auto_expand_magic, preferences.clip_auto_expand_delay, expand, dock);
 }
@@ -412,7 +412,7 @@ pub fn left(dock: *Dock) void {
     const raised = raisedWith(dock);
     timers.stop(&raised.auto_raise_magic);
     if (raised.auto_raise_lower) startTimer(&raised.auto_lower_magic, preferences.clip_auto_lower_delay, lower, raised);
-    if (dock.type == dock_file.kinds.dock) return;
+    if (dock.type == .dock) return;
     timers.stop(&dock.auto_expand_magic);
     if (dock.auto_collapse) startTimer(&dock.auto_collapse_magic, preferences.clip_auto_collapse_delay, collapse, dock);
 }

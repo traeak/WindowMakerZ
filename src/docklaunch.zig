@@ -114,7 +114,7 @@ fn execute(icon: *AppIcon, command: [*:0]const u8, saved: ?*savedstates.State) c
     }
     const state = saved orelse new: {
         const state = gpa.create(savedstates.State) catch common.oom();
-        const is_everywhere = icon.dock == screen.dock or icon.dock.?.type == dock_file.kinds.drawer or icon.omnipresent;
+        const is_everywhere = icon.dock == screen.dock or icon.dock.?.type == .drawer or icon.omnipresent;
         state.* = std.mem.zeroInit(savedstates.State, .{
             .workspace = if (is_everywhere) -1 else screen.current_workspace,
             .hidden = -1,
@@ -294,7 +294,7 @@ fn arrived(dock: *Dock, icon: *AppIcon, window: c.Window, program: Program) void
 /// From where the icon would be if it was not docked.
 fn slideIn(dock: *const Dock, icon: *const AppIcon, program: Program) void {
     const screen: *Screen = dock.screen_ptr;
-    const copy: *AppIcon = appicons.wAppIconCreateForDock(screen, null, program.instance, program.class, icons.tiles.normal);
+    const copy: *AppIcon = appicons.wAppIconCreateForDock(screen, null, program.instance, program.class, .normal);
     defer appicons.wAppIconDestroy(copy);
     var x: c_int = 0;
     var y: c_int = 0;

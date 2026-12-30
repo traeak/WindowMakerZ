@@ -119,9 +119,9 @@ pub fn wApplicationDestroy(maybe: ?*Application) void {
 }
 
 pub fn wApplicationActivate(application: *Application) void {
-    if (application.app_icon) |icon| icons.wIconSetHighlited(icon.icon, c.True);
+    if (application.app_icon) |icon| icons.wIconSetHighlited(icon.icon, true);
 }
 
 pub fn wApplicationDeactivate(application: *Application) void {
-    if (application.app_icon) |icon| icons.wIconSetHighlited(icon.icon, c.False);
+    if (application.app_icon) |icon| icons.wIconSetHighlited(icon.icon, false);
 }

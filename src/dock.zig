@@ -40,8 +40,7 @@ pub const Dock = struct {
     /// An empty slot has null.
     icon_array: []?*AppIcon,
     icon_count: c_int,
-    /// See kinds.
-    type: c_int,
+    type: Kind,
     auto_expand_magic: timers.Timer = 0,
     auto_collapse_magic: timers.Timer = 0,
     auto_raise_magic: timers.Timer = 0,
@@ -65,18 +64,10 @@ pub const Dock = struct {
     }
 };
 
-pub const kinds = struct {
-    pub const dock: c_int = 0;
-    pub const clip: c_int = 1;
-    pub const drawer: c_int = 2;
-};
+pub const Kind = enum { dock, clip, drawer };
 
 /// Of making an icon omnipresent.
-pub const outcome = struct {
-    pub const failed: c_int = 0;
-    pub const not_applicable: c_int = 1;
-    pub const success: c_int = 2;
-};
+pub const Outcome = enum { failed, not_applicable, success };
 
 pub const AppIcon = appicons.AppIcon;
 pub const Screen = screens.Screen;
@@ -130,11 +121,11 @@ pub fn currentClip(screen: *const Screen) ?*Dock {
 // Their life
 
 /// The name is for a drawer that we know already.
-pub fn wDockCreate(screen: *Screen, kind: c_int, name: ?[*:0]const u8) *Dock {
+pub fn wDockCreate(screen: *Screen, kind: Kind, name: ?[*:0]const u8) *Dock {
     const max_icons = switch (kind) {
-        kinds.clip => c.DOCK_MAX_ICONS,
-        kinds.drawer => @divTrunc(screen.scr_width, iconSize()),
-        else => @divTrunc(screen.scr_height, iconSize()),
+        .clip => c.DOCK_MAX_ICONS,
+        .drawer => @divTrunc(screen.scr_width, iconSize()),
+        .dock => @divTrunc(screen.scr_height, iconSize()),
     };
     const icons = gpa.alloc(?*AppIcon, @intCast(max_icons)) catch common.oom();
     @memset(icons, null);
@@ -149,7 +140,7 @@ pub fn wDockCreate(screen: *Screen, kind: c_int, name: ?[*:0]const u8) *Dock {
         .y_pos = icon.y_pos,
         .icon_array = icons,
         .icon_count = 1,
-        .on_right_side = kind != kinds.drawer or screen.dock.?.on_right_side,
+        .on_right_side = kind != .drawer or screen.dock.?.on_right_side,
         .lowered = true,
         .menu = undefined, // Below
     };
@@ -158,7 +149,7 @@ pub fn wDockCreate(screen: *Screen, kind: c_int, name: ?[*:0]const u8) *Dock {
     cores.wCoreMove(coreOf(icon), icon.x_pos, icon.y_pos);
     dock.menu = dockmenu.create(screen, kind);
 
-    if (kind == kinds.drawer) {
+    if (kind == .drawer) {
         drawers.append(screen, dock);
         dock.auto_collapse = true;
         // Unlike a clip, it never disappears with its workspace
@@ -168,22 +159,22 @@ pub fn wDockCreate(screen: *Screen, kind: c_int, name: ?[*:0]const u8) *Dock {
 }
 
 /// There is only one for all clips.
-pub fn createMainIcon(screen: *Screen, kind: c_int, name: ?[*:0]const u8) *AppIcon {
-    if (kind == kinds.clip) if (screen.clip_icon) |icon| return icon;
+pub fn createMainIcon(screen: *Screen, kind: Kind, name: ?[*:0]const u8) *AppIcon {
+    if (kind == .clip) if (screen.clip_icon) |icon| return icon;
 
     const icon: *AppIcon = switch (kind) {
-        kinds.clip => appicons.wAppIconCreateForDock(screen, null, "Logo", "WMClip", icon_zig.tiles.clip),
-        kinds.drawer => appicons.wAppIconCreateForDock(screen, null, name orelse drawers.newName(screen), "WMDrawer", icon_zig.tiles.drawer),
-        else => appicons.wAppIconCreateForDock(screen, null, "Logo", "WMDock", icon_zig.tiles.normal),
+        .clip => appicons.wAppIconCreateForDock(screen, null, "Logo", "WMClip", .clip),
+        .drawer => appicons.wAppIconCreateForDock(screen, null, name orelse drawers.newName(screen), "WMDrawer", .drawer),
+        .dock => appicons.wAppIconCreateForDock(screen, null, "Logo", "WMDock", .normal),
     };
     icon.xindex = 0;
     icon.yindex = 0;
     mouse.listen(icon);
     cores.wCoreMap(coreOf(icon));
-    icon.x_pos = if (kind == kinds.dock) xOnSide(screen, true) else 0;
+    icon.x_pos = if (kind == .dock) xOnSide(screen, true) else 0;
     icon.y_pos = 0;
     icon.docked = true;
-    if (kind == kinds.clip or (kind == kinds.dock and preferences.flags.clip_merged_in_dock)) screen.clip_icon = icon;
+    if (kind == .clip or (kind == .dock and preferences.flags.clip_merged_in_dock)) screen.clip_icon = icon;
     return icon;
 }
 
@@ -275,21 +266,21 @@ fn putUnderPrevious(dock: *const Dock, index: usize) void {
 }
 
 /// For one that is in no dock. Returns whether it is now.
-pub fn wDockAttachIcon(dock: *Dock, icon: *AppIcon, column: c_int, row: c_int) c.Bool {
+pub fn wDockAttachIcon(dock: *Dock, icon: *AppIcon, column: c_int, row: c_int) bool {
     icon.editing = false;
     // "Keep Icon" asks for the command of an attracted one
-    if (!findCommand(icon) and (dock.type == kinds.dock or !icon.attracted)) switch (askForCommand(icon, tr("Dock Icon"))) {
+    if (!findCommand(icon) and (dock.type == .dock or !icon.attracted)) switch (askForCommand(icon, tr("Dock Icon"))) {
         .told => {},
-        .gone => return c.False,
+        .gone => return false,
         .cancelled => {
-            if (dock.type != kinds.clip) return c.False;
+            if (dock.type != .clip) return false;
             icon.attracted = true;
             icon.icon.shadowed = true;
         },
     };
 
     // It may have become full while we asked
-    const free_entry = indexOf(dock, null) orelse return c.False;
+    const free_entry = indexOf(dock, null) orelse return false;
     dock.icon_array[free_entry] = icon;
     dock.icon_count += 1;
     icon.dock = dock;
@@ -307,7 +298,7 @@ pub fn wDockAttachIcon(dock: *Dock, icon: *AppIcon, column: c_int, row: c_int) c
 
     if (has_drops) proposeCommand(&icon.dnd_command, icon.command, "%d");
     proposeCommand(&icon.paste_command, icon.command, "%s");
-    return c.True;
+    return true;
 }
 
 fn proposeCommand(target: *?[*:0]u8, command: ?[*:0]const u8, argument: []const u8) void {
@@ -322,17 +313,17 @@ pub fn wDockReattachIcon(dock: *Dock, icon: *AppIcon, column: c_int, row: c_int)
 }
 
 /// Returns whether it is there now.
-pub fn wDockMoveIconBetweenDocks(from: *Dock, maybe: ?*Dock, icon: *AppIcon, column: c_int, row: c_int) c.Bool {
-    const to = maybe orelse return c.False;
-    if (from == to) return c.True;
+pub fn wDockMoveIconBetweenDocks(from: *Dock, maybe: ?*Dock, icon: *AppIcon, column: c_int, row: c_int) bool {
+    const to = maybe orelse return false;
+    if (from == to) return true;
 
     // The other ones can have icons without a command. It would not be clear which icon is
     // meant if there are many
-    if (to.type == kinds.dock and !findCommand(icon) and askForCommand(icon, tr("Dock Icon")) != .told) return c.False;
-    if (to.type != kinds.clip) _ = wClipMakeIconOmnipresent(icon, c.False);
+    if (to.type == .dock and !findCommand(icon) and askForCommand(icon, tr("Dock Icon")) != .told) return false;
+    if (to.type != .clip) _ = wClipMakeIconOmnipresent(icon, false);
 
     // It may have become full while we asked, or have too many icons that are on all workspaces
-    if (to.icon_count >= to.maxIcons()) return c.False;
+    if (to.icon_count >= to.maxIcons()) return false;
     from.icon_array[indexOf(from, icon).?] = null;
     from.icon_count -= 1;
     const free_entry = indexOf(to, null).?;
@@ -342,7 +333,7 @@ pub fn wDockMoveIconBetweenDocks(from: *Dock, maybe: ?*Dock, icon: *AppIcon, col
 
     if (icon.icon.selected) icon_zig.wIconSelect(icon.icon);
     // In these it is one to keep
-    if (icon.command != null and to.type != kinds.clip) {
+    if (icon.command != null and to.type != .clip) {
         icon.attracted = false;
         icon.icon.shadowed = false;
     }
@@ -350,14 +341,14 @@ pub fn wDockMoveIconBetweenDocks(from: *Dock, maybe: ?*Dock, icon: *AppIcon, col
     place(to, icon, column, row);
     putUnderPrevious(to, free_entry);
     iconpaint.wIconPaint(icon.icon);
-    return c.True;
+    return true;
 }
 
 /// Destroys the icon if its program does not run.
 pub fn wDockDetach(dock: *Dock, icon: *AppIcon) void {
     if (icon.panel) |panel| docksettings.DestroyDockAppSettingsPanel(panel);
     // It has to know its dock for this
-    _ = wClipMakeIconOmnipresent(icon, c.False);
+    _ = wClipMakeIconOmnipresent(icon, false);
 
     const image: *icon_zig.Icon = icon.icon;
     icon.docked = false;
@@ -417,13 +408,13 @@ fn canBeOmnipresent(icon: *const AppIcon) bool {
     return true;
 }
 
-pub fn wClipMakeIconOmnipresent(icon: *AppIcon, omnipresent: c_int) c_int {
+pub fn wClipMakeIconOmnipresent(icon: *AppIcon, omnipresent: bool) Outcome {
     const screen = screenOf(icon);
-    if ((screen.dock != null and icon.dock == screen.dock) or isMainClipIcon(icon)) return outcome.not_applicable;
-    if (icon.omnipresent == (omnipresent != 0)) return outcome.success;
+    if ((screen.dock != null and icon.dock == screen.dock) or isMainClipIcon(icon)) return .not_applicable;
+    if (icon.omnipresent == omnipresent) return .success;
     defer iconpaint.wIconPaint(icon.icon);
 
-    if (omnipresent == 0) {
+    if (!omnipresent) {
         icon.omnipresent = false;
         var link = &screen.global_icons;
         while (link.*) |found| : (link = &found.next) if (found.aicon == icon) {
@@ -432,15 +423,15 @@ pub fn wClipMakeIconOmnipresent(icon: *AppIcon, omnipresent: c_int) c_int {
             screen.global_icon_count -= 1;
             break;
         };
-        return outcome.success;
+        return .success;
     }
-    if (!canBeOmnipresent(icon)) return outcome.failed;
+    if (!canBeOmnipresent(icon)) return .failed;
     icon.omnipresent = true;
     const new = gpa.create(appicons.Chain) catch common.oom();
     new.* = .{ .aicon = icon, .next = screen.global_icons };
     screen.global_icons = new;
     screen.global_icon_count += 1;
-    return outcome.success;
+    return .success;
 }
 
 pub fn wClipUpdateForWorkspaceChange(screen: *Screen, number: c_int) void {
@@ -515,7 +506,7 @@ pub fn toggleLowered(dock: *Dock) void {
         useLevel(dock, icon);
         if (dock.lowered) stacking_zig.wLowerFrame(coreOf(icon));
     };
-    if (dock.type != kinds.dock) return;
+    if (dock.type != .dock) return;
     var others: drawers.Iterator = .of(dock);
     while (others.next()) |drawer| toggleLowered(drawer);
     screens.wScreenUpdateUsableArea(dock.screen_ptr);

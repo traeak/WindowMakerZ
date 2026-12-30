@@ -112,10 +112,9 @@ pub fn wWindowTouchesHead(window: ?*window_zig.Window, head: c_int) c.Bool {
     return touches(w.screen_ptr, w.frame_x, w.frame_y, frame.core, head);
 }
 
-pub fn wAppIconTouchesHead(icon: ?*appicons.AppIcon, head: c_int) c.Bool {
-    const i = icon orelse return c.False;
-    const core = i.icon.core;
-    return touches(core.screen_ptr, i.x_pos, i.y_pos, core, head);
+pub fn wAppIconTouchesHead(icon: *const appicons.AppIcon, head: c_int) bool {
+    const core = icon.icon.core;
+    return touches(core.screen_ptr, icon.x_pos, icon.y_pos, core, head) != 0;
 }
 
 fn touches(screen: *const screen_zig.Screen, x: c_int, y: c_int, core: *const cores.Core, head: c_int) c.Bool {
@@ -172,7 +171,7 @@ pub fn wGetUsableAreaForHead(screen: *screen_zig.Screen, head: c_int, total: ?*g
     const dock: *const docks.Dock = screen.dock.?;
     const offset = preferences.icon_size + c.DOCK_EXTRA_SPACE;
     if (preferences.no_window_over_dock != 0) {
-        if (wAppIconTouchesHead(docks.mainIcon(dock), head) != 0) {
+        if (wAppIconTouchesHead(docks.mainIcon(dock), head)) {
             if (dock.on_right_side) area.x2 -= offset else area.x1 += offset;
         }
     } else if (preferences.no_window_over_icons != 0 and preferences.icon_yard & preferences.yard.vertical != 0) {

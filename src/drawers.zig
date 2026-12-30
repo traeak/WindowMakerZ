@@ -41,7 +41,7 @@ pub const Iterator = struct {
 
     /// Those that belong to it: none if it is not the dock itself.
     pub fn of(dock: *const Dock) Iterator {
-        return if (dock.type == dock_file.kinds.dock) .all(dock.screen_ptr) else .{ .link = null };
+        return if (dock.type == .dock) .all(dock.screen_ptr) else .{ .link = null };
     }
 
     pub fn next(iterator: *Iterator) ?*Dock {
@@ -88,11 +88,7 @@ pub fn newName(screen: *const Screen) [*:0]const u8 {
 
 pub fn isMainIcon(icon: *const AppIcon) bool {
     const dock: *const Dock = icon.dock orelse return false;
-    return dock.type == dock_file.kinds.drawer and mainIcon(dock) == icon;
-}
-
-pub fn wIsADrawer(icon: ?*const AppIcon) c_int {
-    return @intFromBool(isMainIcon(icon orelse return 0));
+    return dock.type == .drawer and mainIcon(dock) == icon;
 }
 
 /// The drawer that is there instead of an icon of the dock.
@@ -124,7 +120,7 @@ pub fn add(screen: *Screen) void {
     if (dock.icon_count + screen.drawer_count >= dock.maxIcons()) return;
     const row = freeRow(dock) orelse return;
 
-    const drawer = dock_file.wDockCreate(screen, dock_file.kinds.drawer, null);
+    const drawer = dock_file.wDockCreate(screen, .drawer, null);
     drawer.lowered = dock.lowered;
     drawer.auto_raise_lower = dock.auto_raise_lower;
     dock_file.useLevel(drawer, mainIcon(drawer));
@@ -146,7 +142,7 @@ pub fn destroy(drawer: *Dock) void {
         common.retain(icon);
         defer common.release(icon);
         const row = @divTrunc(drawer.y_pos -% screen.dock.?.y_pos, iconSize());
-        if (dock_file.wDockMoveIconBetweenDocks(drawer, screen.dock, icon, 0, row) != 0) {
+        if (dock_file.wDockMoveIconBetweenDocks(drawer, screen.dock, icon, 0, row)) {
             cores.wCoreMove(coreOf(icon), drawer.x_pos, drawer.y_pos);
             cores.wCoreMap(coreOf(icon));
         } else if (!icon.destroyed) dock_file.takeAllOut(drawer, icons.items);
@@ -220,10 +216,6 @@ pub fn slide(icons: []const *AppIcon, to_left: bool) void {
     slide_zig.slide_windows(windows.ptr, cast(c_int, icons.len), from, leftmost.y_pos, leftmost.x_pos, leftmost.y_pos);
 }
 
-pub fn wSlideAppicons(icons: [*]const *AppIcon, count: c_int, to_left: c_int) void {
-    if (count > 0) slide(icons[0..@intCast(count)], to_left != 0);
-}
-
 /// Those that are further away than this.
 fn slideBehind(drawer: *Dock, column: c_int) void {
     var behind: std.ArrayList(*AppIcon) = .empty;
@@ -235,8 +227,8 @@ fn slideBehind(drawer: *Dock, column: c_int) void {
 }
 
 /// The icon that is moved is not above the drawer any more.
-pub fn wDrawerFillTheGap(drawer: *Dock, moving: *AppIcon, was_there: c.Bool) void {
-    const hole = columnOfHole(drawer, moving, was_there != 0);
+pub fn wDrawerFillTheGap(drawer: *Dock, moving: *AppIcon, was_there: bool) void {
+    const hole = columnOfHole(drawer, moving, was_there);
     var behind: std.ArrayList(*AppIcon) = .empty;
     defer behind.deinit(gpa);
     for (programsOf(drawer)) |maybe| if (maybe) |icon| {

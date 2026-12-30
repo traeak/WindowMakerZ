@@ -73,12 +73,12 @@ fn describeIcon(icon: *AppIcon) *PropList {
 
 fn describe(dock: *Dock) *PropList {
     const list = plist.newArray();
-    const icons = if (dock.type == dock_file.kinds.dock) iconsOf(dock) else dock_file.programsOf(dock);
+    const icons = if (dock.type == .dock) iconsOf(dock) else dock_file.programsOf(dock);
     for (icons) |maybe| if (maybe) |icon| if (!icon.attracted) list.add(describeIcon(icon));
 
     const state = newDictionary();
     plist.put(state, applications, list);
-    if (dock.type == dock_file.kinds.dock) {
+    if (dock.type == .dock) {
         // Each height of the screen has its own
         var buffer: [64]u8 = undefined;
         plist.put(state, nameForHeight(&buffer, dock.screen_ptr), list.retain());
@@ -88,7 +88,7 @@ fn describe(dock: *Dock) *PropList {
         putBool(state, "AutoCollapse", dock.auto_collapse);
         putBool(state, "AutoAttractIcons", dock.attract_icons);
     }
-    if (dock.type != dock_file.kinds.drawer) {
+    if (dock.type != .drawer) {
         putBool(state, "Lowered", dock.lowered);
         putBool(state, "AutoRaiseLower", dock.auto_raise_lower);
     }
@@ -167,14 +167,14 @@ fn dockFlag(state: *const PropList, name: [:0]const u8) bool {
 }
 
 /// It has the row `index` if its place is unknown.
-fn restoreIcon(screen: *Screen, state: *const PropList, kind: c_int, index: c_int) ?*AppIcon {
+fn restoreIcon(screen: *Screen, state: *const PropList, kind: dock_file.Kind, index: c_int) ?*AppIcon {
     const command = getText(state, "Command") orelse return null;
     const name = names.parseWindowName(state.get("Name") orelse return null, "dock");
     defer name.free();
     if (name.isEmpty()) return null;
     if (std.mem.eql(u8, command, "-")) return null;
 
-    const icon: *AppIcon = appicons.wAppIconCreateForDock(screen, command, name.instance, name.class, icon_zig.tiles.normal);
+    const icon: *AppIcon = appicons.wAppIconCreateForDock(screen, command, name.instance, name.class, .normal);
     mouse.listen(icon);
     restoreCommands(icon, state);
     icon.auto_launch = iconFlag(state, "AutoLaunch");
@@ -183,12 +183,12 @@ fn restoreIcon(screen: *Screen, state: *const PropList, kind: c_int, index: c_in
     icon.buggy_app = iconFlag(state, "BuggyApplication");
     if (getText(state, "Position")) |text| {
         if (c.sscanf(text.ptr, "%hi,%hi", &icon.xindex, &icon.yindex) != 2) complainAboutIcon("Position");
-        if (kind == dock_file.kinds.dock) icon.xindex = 0;
+        if (kind == .dock) icon.xindex = 0;
     } else {
         icon.yindex = @truncate(index);
         icon.xindex = 0;
     }
-    const omnipresent = kind == dock_file.kinds.clip and iconFlag(state, "Omnipresent");
+    const omnipresent = kind == .clip and iconFlag(state, "Omnipresent");
     icon.omnipresent = omnipresent;
     icon.running = false;
     icon.docked = true;
@@ -209,7 +209,7 @@ fn show(dock: *Dock, icon: *AppIcon) void {
 
 /// The main icon, which is the same for all clips.
 pub fn restoreClipIcon(screen: *Screen, maybe: ?*const PropList) *AppIcon {
-    const icon = dock_file.createMainIcon(screen, dock_file.kinds.clip, null);
+    const icon = dock_file.createMainIcon(screen, .clip, null);
     const state = maybe orelse return icon;
     if (state.get("Position")) |value| {
         if (value.text()) |text| {
@@ -226,7 +226,7 @@ fn keepOnScreen(screen: *Screen, x: *c_int, y: *c_int) void {
 }
 
 /// For the dock and for a clip.
-pub fn restoreDock(screen: *Screen, maybe: ?*const PropList, kind: c_int) *Dock {
+pub fn restoreDock(screen: *Screen, maybe: ?*const PropList, kind: dock_file.Kind) *Dock {
     const dock = dock_file.wDockCreate(screen, kind, null);
     const state = maybe orelse return dock;
     if (state.get("Position")) |value| {
@@ -234,7 +234,7 @@ pub fn restoreDock(screen: *Screen, maybe: ?*const PropList, kind: c_int) *Dock 
             if (c.sscanf(text.ptr, "%i,%i", &dock.x_pos, &dock.y_pos) != 2) complain("Position");
             var x = dock.x_pos;
             keepOnScreen(screen, &x, &dock.y_pos);
-            if (kind == dock_file.kinds.clip) {
+            if (kind == .clip) {
                 dock.x_pos = std.math.clamp(dock.x_pos, 0, @max(0, screen.scr_width - iconSize()));
             } else goToSide(dock);
         } else complain("Position");
@@ -268,7 +268,7 @@ fn restorePrograms(dock: *Dock, state: *const PropList) void {
 
     // The first one of the dock is its main icon, which can also be a program
     const default = mainIcon(dock);
-    const is_dock = dock.type == dock_file.kinds.dock;
+    const is_dock = dock.type == .dock;
     if (is_dock) dock.icon_count = 0;
     for (states) |its_state| {
         if (dock.icon_count >= dock.maxIcons()) {
@@ -301,7 +301,7 @@ pub fn wDrawersRestoreState(screen: *Screen) void {
 
 fn restoreDrawer(screen: *Screen, state: *const PropList) void {
     const dock: *const Dock = screen.dock.?;
-    const drawer = dock_file.wDockCreate(screen, dock_file.kinds.drawer, if (getText(state, "Name")) |name| name.ptr else null);
+    const drawer = dock_file.wDockCreate(screen, .drawer, if (getText(state, "Name")) |name| name.ptr else null);
     const main = mainIcon(drawer);
     restoreCommands(main, state);
     if (getText(state, "Position")) |text| {
@@ -331,7 +331,7 @@ fn restoreDrawer(screen: *Screen, state: *const PropList) void {
             common.warning(@src(), tr("there are too many icons stored in drawer. Ignoring what doesn't fit"), .{});
             break;
         }
-        const icon = restoreIcon(screen, its_state, dock_file.kinds.drawer, drawer.icon_count) orelse continue;
+        const icon = restoreIcon(screen, its_state, .drawer, drawer.icon_count) orelse continue;
         drawer.icon_array[@intCast(drawer.icon_count)] = icon;
         // The dock may be on the other side now
         drawers.useSide(drawer, icon);

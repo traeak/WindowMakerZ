@@ -59,7 +59,7 @@ pub const DockSettings = struct {
         const h: c_int = settings.dialog.panel.image.height;
         const middle = head.pos.x + @divTrunc(@as(c_int, @intCast(head.size.width)), 2);
         const bottom = head.pos.y + @as(c_int, @intCast(head.size.height));
-        const x = if (icon.dock != null and icon.dock.?.type == docks.kinds.dock)
+        const x = if (icon.dock != null and icon.dock.?.type == .dock)
             (if (icon.dock.?.on_right_side) middle else middle - w - scale.x(2))
         else
             head.pos.x + @divTrunc(@as(c_int, @intCast(head.size.width)) - w, 2);
@@ -246,7 +246,7 @@ pub const DockSettings = struct {
         const icon = settings.icon;
         const file = try nonEmpty(settings.file);
         defer if (file) |name| common.free(name);
-        if (icons.wIconChangeImageFile(icon.icon, file orelse null) != 0) {
+        if (icons.wIconChangeImageFile(icon.icon, file orelse null)) {
             iconpaint.wIconPaint(icon.icon);
             wdefaults.wDefaultChangeIcon(icon.wm_instance, icon.wm_class, file orelse null);
         } else {

@@ -120,7 +120,7 @@ fn toggleOmnipresent(_: *Menu, entry: *Entry) void {
     defer icons.deinit(gpa);
     var failed: usize = 0;
     for (icons.items) |icon| {
-        if (dock_file.wClipMakeIconOmnipresent(icon, @intFromBool(!icon.omnipresent)) == dock_file.outcome.failed) {
+        if (dock_file.wClipMakeIconOmnipresent(icon, !icon.omnipresent) == .failed) {
             failed += 1;
         } else if (icon.icon.selected) icon_zig.wIconSelect(icon.icon);
     }
@@ -141,7 +141,7 @@ fn removeIcons(_: *Menu, entry: *Entry) void {
     defer icons.deinit(gpa);
     if (icons.items.len > 0) {
         for (icons.items) |icon| common.retain(icon);
-        const title = if (dock.type == dock_file.kinds.clip) tr("Workspace Clip") else tr("Drawer");
+        const title = if (dock.type == .clip) tr("Workspace Clip") else tr("Drawer");
         const confirmed = confirms(dock.screen_ptr, title, tr("All selected icons will be removed!"));
         // Some programs may have ended meanwhile
         var count: usize = 0;
@@ -159,7 +159,7 @@ fn removeIcons(_: *Menu, entry: *Entry) void {
         icons.append(gpa, clicked) catch common.oom();
     }
     dock_file.takeAllOut(dock, icons.items);
-    if (dock.type == dock_file.kinds.drawer) drawers.closeGaps(dock);
+    if (dock.type == .drawer) drawers.closeGaps(dock);
 }
 
 /// Those that are only there because they were attracted.
@@ -208,7 +208,7 @@ fn attractIcons(_: *Menu, entry: *Entry) void {
     while (next) |icon| : (next = icon.next) {
         var column: c_int = undefined;
         var row: c_int = undefined;
-        if (icon.docked or slots.wDockFindFreeSlot(dock, &column, &row) == 0) continue;
+        if (icon.docked or !slots.wDockFindFreeSlot(dock, &column, &row)) continue;
         const x = position(dock.x_pos, column);
         const y = position(dock.y_pos, row);
         if (icon.x_pos != x or icon.y_pos != y) slide.move_window(coreOf(icon).window, icon.x_pos, icon.y_pos, x, y);
@@ -231,7 +231,7 @@ fn moveToWorkspace(_: *Menu, entry: *Entry) void {
     for (icons.items) |icon| {
         var column: c_int = undefined;
         var row: c_int = undefined;
-        if (slots.wDockFindFreeSlot(to, &column, &row) == 0) continue;
+        if (!slots.wDockFindFreeSlot(to, &column, &row)) continue;
         _ = dock_file.wDockMoveIconBetweenDocks(from, to, icon, column, row);
         cores.wCoreUnmap(coreOf(icon));
     }
@@ -361,7 +361,7 @@ fn toggleAttracting(menu: *Menu, entry: *Entry) void {
     menupaint.wMenuPaint(menu);
     if (!starts) return;
 
-    const is_drawer = dock.type == dock_file.kinds.drawer;
+    const is_drawer = dock.type == .drawer;
     if (is_drawer and !preferences.flags.noclip) {
         for (screen.workspaces[0..@intCast(screen.workspace_count)]) |workspace| workspace.*.clip.?.attract_icons = false;
     }
@@ -403,11 +403,11 @@ fn keepOnTop(_: *Menu, entry: *Entry) void {
 // Making them
 
 /// The order is that in which they are adapted.
-pub fn create(screen: *Screen, kind: c_int) *Menu {
+pub fn create(screen: *Screen, kind: dock_file.Kind) *Menu {
     const shared = switch (kind) {
-        dock_file.kinds.clip => &screen.clip_menu,
-        dock_file.kinds.drawer => &screen.drawer_menu,
-        else => null,
+        .clip => &screen.clip_menu,
+        .drawer => &screen.drawer_menu,
+        .dock => null,
     };
     if (shared) |known| if (known.*) |menu| return menu;
 
@@ -418,7 +418,7 @@ pub fn create(screen: *Screen, kind: c_int) *Menu {
         menus.wMenuEntrySetCascade(menu, options, screen.dock_pos_menu.?);
         if (!preferences.flags.nodrawer) _ = add(menu, tr("Add a drawer"), addDrawer);
     } else {
-        const is_clip = kind == dock_file.kinds.clip;
+        const is_clip = kind == .clip;
         const options = add(menu, if (is_clip) tr("Clip Options") else tr("Drawer options"), null);
         if (screen.clip_options == null) screen.clip_options = createOptions(screen);
         menus.wMenuEntrySetCascade(menu, options, screen.clip_options.?);
@@ -534,7 +534,7 @@ pub fn open(dock: *Dock, icon: *AppIcon, event: *events.Event) void {
     const menu = dock.menu;
     // After the options
     var walk: Walk = .{ .menu = menu, .index = 1 };
-    if (dock.type == dock_file.kinds.dock) {
+    if (dock.type == .dock) {
         updatePositions(screen.dock_pos_menu.?, dock);
         if (!preferences.flags.nodrawer) {
             _ = walk.nextFor(icon);
@@ -544,7 +544,7 @@ pub fn open(dock: *Dock, icon: *AppIcon, event: *events.Event) void {
     updateProgramPart(&walk, icon);
     realize(menu);
 
-    const x = if (dock.type != dock_file.kinds.dock)
+    const x = if (dock.type != .dock)
         centered(screen, menu, event)
     else if (dock.on_right_side)
         dock.x_pos + iconSize() - menu.frame.core.width - 3
@@ -576,7 +576,7 @@ fn updatePositions(menu: *Menu, dock: *Dock) void {
 }
 
 fn updateOptions(menu: *Menu, dock: *Dock) void {
-    const is_clip = dock.type == dock_file.kinds.clip;
+    const is_clip = dock.type == .clip;
     var walk: Walk = .{ .menu = menu };
     walk.mark(dock, !dock.lowered);
     walk.enable(is_clip);
@@ -590,7 +590,7 @@ fn updateOptions(menu: *Menu, dock: *Dock) void {
 
 fn updateClipPart(walk: *Walk, dock: *Dock, icon: *AppIcon) void {
     const screen: *Screen = dock.screen_ptr;
-    const is_clip = dock.type == dock_file.kinds.clip;
+    const is_clip = dock.type == .clip;
     const is_main_clip = dock_file.isMainClipIcon(icon);
     updateOptions(screen.clip_options.?, dock);
     var selected = selectedOf(dock);

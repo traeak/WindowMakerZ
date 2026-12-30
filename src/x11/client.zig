@@ -321,8 +321,8 @@ pub fn wDestroyFakeLeader(leader: c.Window) void {
 }
 
 /// Put the window that a program supplies as its icon in the middle of ours.
-/// Returns False if it is gone.
-pub fn wIconTakeWindow(icon: *const icons.Icon) c.Bool {
+/// Returns false if it is gone.
+pub fn wIconTakeWindow(icon: *const icons.Icon) bool {
     const window = icon.icon_win;
     var root: c.Window = undefined;
     var x: c_int = undefined;
@@ -331,7 +331,7 @@ pub fn wIconTakeWindow(icon: *const icons.Icon) c.Bool {
     var height: c_uint = undefined;
     var border: c_uint = undefined;
     var depth: c_uint = undefined;
-    if (c.XGetGeometry(display.dpy, window, &root, &x, &y, &width, &height, &border, &depth) == 0) return c.False;
+    if (c.XGetGeometry(display.dpy, window, &root, &x, &y, &width, &height, &border, &depth) == 0) return false;
     const size: c_int = preferences.icon_size;
     _ = c.XSetWindowBorderWidth(display.dpy, window, 0);
     _ = c.XReparentWindow(
@@ -343,7 +343,7 @@ pub fn wIconTakeWindow(icon: *const icons.Icon) c.Bool {
     );
     _ = c.XMapWindow(display.dpy, window);
     _ = c.XAddToSaveSet(display.dpy, window);
-    return c.True;
+    return true;
 }
 
 pub fn wIconReturnWindow(icon: *const icons.Icon, x: c_int, y: c_int) void {
@@ -353,10 +353,10 @@ pub fn wIconReturnWindow(icon: *const icons.Icon, x: c_int, y: c_int) void {
 }
 
 /// Whether the program handles clicks in the window of the icon itself.
-pub fn wIconWindowWantsClicks(icon: *const icons.Icon) c.Bool {
+pub fn wIconWindowWantsClicks(icon: *const icons.Icon) bool {
     var attributes: c.XWindowAttributes = undefined;
-    if (c.XGetWindowAttributes(display.dpy, icon.icon_win, &attributes) == 0) return c.False;
-    return @intFromBool(attributes.all_event_masks & c.ButtonPressMask != 0);
+    if (c.XGetWindowAttributes(display.dpy, icon.icon_win, &attributes) == 0) return false;
+    return attributes.all_event_masks & c.ButtonPressMask != 0;
 }
 
 /// Also asks for an event when that changes.

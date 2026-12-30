@@ -47,7 +47,7 @@ pub const Icon = struct {
     /// Where the picture is from.
     file: ?[*:0]u8 = null,
     file_image: ?*c.RImage = null,
-    tile_type: u8 = 0,
+    tile_type: Tile = .normal,
     show_title: bool = false,
     selected: bool = false,
     /// Of the dashes around a selected one.
@@ -62,11 +62,7 @@ pub const Icon = struct {
 };
 
 /// What is behind the picture of an icon.
-pub const tiles = struct {
-    pub const normal: c_int = 0;
-    pub const clip: c_int = 1;
-    pub const drawer: c_int = 2;
-};
+pub const Tile = enum { normal, clip, drawer };
 
 pub const preview_border: c_int = 1;
 
@@ -86,7 +82,7 @@ pub fn icon_create_for_wwindow(window: *Window) *Icon {
     }
     icon.show_title = !@hasDecl(c, "NO_MINIWINDOW_TITLES");
     wIconChangeTitle(icon, window);
-    icon.tile_type = tiles.normal;
+    icon.tile_type = .normal;
     set_icon_image_from_database(icon, window.wm_instance, window.wm_class, null);
     finish(icon);
     return icon;
@@ -97,10 +93,10 @@ pub fn icon_create_for_dock(
     command: [*c]const u8,
     instance: [*c]const u8,
     class: [*c]const u8,
-    tile: c_int,
+    tile: Tile,
 ) *Icon {
     const icon = create(screen, 0, 0);
-    icon.tile_type = @intCast(tile);
+    icon.tile_type = tile;
     set_icon_image_from_database(icon, instance, class, command);
     finish(icon);
     return icon;
@@ -185,20 +181,20 @@ fn scaled(length: c_int, size: c_int, longest: c_int) c_int {
     return @max(1, @divTrunc(length *% size, longest));
 }
 
-/// Returns 0 if there is no such image.
-pub fn wIconChangeImageFile(icon: *Icon, file: [*c]const u8) c_int {
-    if (file == null) return 1;
+/// Returns false if there is no such image.
+pub fn wIconChangeImageFile(icon: *Icon, file: [*c]const u8) bool {
+    if (file == null) return true;
     const path = imagefile.FindImage(preferences.icon_path, file);
-    if (path == null) return 0;
+    if (path == null) return false;
     const image = wdefaults.get_rimage_from_file(icon.core.screen_ptr, path, preferences.icon_size);
     if (image == null) {
         common.free(path);
-        return 0;
+        return false;
     }
     set_icon_image_from_image(icon, image);
     icon.file = path;
     iconpaint.wIconPaint(icon);
-    return 1;
+    return true;
 }
 
 /// Free it.
@@ -257,8 +253,7 @@ pub fn remove_cache_icon(file: ?[*:0]const u8) void {
     if (std.mem.startsWith(u8, std.mem.span(path), directory)) _ = std.c.unlink(path);
 }
 
-pub fn wIconSetHighlited(icon: *Icon, flag: c.Bool) void {
-    const highlighted = flag != 0;
+pub fn wIconSetHighlited(icon: *Icon, highlighted: bool) void {
     if (icon.highlighted == highlighted) return;
     icon.highlighted = highlighted;
     iconpaint.wIconPaint(icon);
@@ -348,10 +343,10 @@ fn useOwnImage(icon: *Icon) void {
 }
 
 fn takeWindow(icon: *Icon) void {
-    if (x11_client.wIconTakeWindow(icon) == 0)
+    if (!x11_client.wIconTakeWindow(icon))
         return common.warning(@src(), "Drawable invalid, skip reparenting dock app to icon.", .{});
     // The program would get the clicks that move the icon
-    if (x11_client.wIconWindowWantsClicks(icon) != 0)
+    if (x11_client.wIconWindowWantsClicks(icon))
         input.wGrabButton(icon.core.window, c.Button1, @bitCast(preferences.modifier_mask), c.ButtonPressMask, cursors.shapes.arrow);
 }
 

@@ -41,7 +41,7 @@ pub fn wIconPaint(icon: ?*icons.Icon) void {
     if (appIconOf(core)) |aicon| {
         if (aicon == core.screen_ptr.clip_icon)
             drawClip(aicon, canvas)
-        else if (drawers.wIsADrawer(aicon) != 0)
+        else if (drawers.isMainIcon(aicon))
             drawDrawer(aicon, canvas)
         else
             drawAppIcon(aicon, canvas);
@@ -66,9 +66,9 @@ fn appIconOf(core: *const cores.Core) ?*appicons.AppIcon {
 fn renderPicture(icon: *const icons.Icon) ?*Image {
     const screen: *const screens.Screen = icon.core.screen_ptr;
     const tile: ?*c.RImage = switch (icon.tile_type) {
-        icons.tiles.clip => screen.clip_tile,
-        icons.tiles.drawer => screen.drawer_tile,
-        else => screen.icon_tile,
+        .clip => screen.clip_tile,
+        .drawer => screen.drawer_tile,
+        .normal => screen.icon_tile,
     };
     const image: *c.RImage = c.RCloneImage(tile orelse screen.icon_tile) orelse return null;
 
