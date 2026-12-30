@@ -13,6 +13,7 @@ const proplist = @import("base").proplist;
 const settings = @import("settings.zig");
 const startup = @import("startup.zig");
 const appicons = @import("appicon.zig");
+const docks = @import("dock.zig");
 const drawers = @import("drawers.zig");
 const windows = @import("window.zig");
 const tr = common.tr;
@@ -198,14 +199,14 @@ fn updateIcons(screen: *screens.Screen) void {
         _ = icons.wIconChangeImageFile(icon.icon, null);
         iconpaint.wIconPaint(icon.icon);
     }
-    if (screen.clip_icon != null) iconpaint.wIconPaint(screen.clip_icon.*.icon);
+    if (screen.clip_icon) |icon| iconpaint.wIconPaint(icon.icon);
 
     var next_drawer: ?*drawers.Chain = screen.drawers;
-    while (next_drawer) |drawer| : (next_drawer = drawer.next) iconpaint.wIconPaint(drawer.adrawer.*.icon_array[0].*.icon);
+    while (next_drawer) |drawer| : (next_drawer = drawer.next) iconpaint.wIconPaint(docks.mainIcon(drawer.adrawer).icon);
 
     var next_window: ?*windows.Window = screen.focused_window;
     while (next_window) |window| : (next_window = window.prev) {
-        if (window.icon != null and window.flags.miniaturized) _ = icons.wIconChangeImageFile(window.icon, null);
+        if (window.icon != null and window.flags.miniaturized) _ = icons.wIconChangeImageFile(window.icon.?, null);
     }
 }
 

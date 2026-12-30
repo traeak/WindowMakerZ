@@ -232,7 +232,7 @@ fn commandChosen(menu: *menus.Menu, entry: *menus.Entry) void {
         .hide => hide.wHideApplication(objects.wApplicationOf(window.main_window)),
         .move_resize => keyboardmove.run(window),
         .select => if (window.flags.miniaturized) {
-            if (window.icon != null) icons.wIconSelect(window.icon);
+            if (window.icon) |icon| icons.wIconSelect(icon);
         } else {
             focus.wSelectWindow(window, @intFromBool(!window.flags.selected));
         },

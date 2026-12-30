@@ -38,7 +38,7 @@ const isOmnipresent = common.isOmnipresent;
 
 pub const Workspace = extern struct {
     name: [*c]u8,
-    clip: [*c]docks.Dock,
+    clip: ?*docks.Dock,
     map: [*c]c.RImage,
 };
 
@@ -121,9 +121,9 @@ pub fn wWorkspaceNew(screen: *screens.Screen) c_int {
 
 /// All clips share an icon. It stays with the one that is shown.
 fn newClip(screen: *screens.Screen) *docks.Dock {
-    const shown = if (screen.clip_icon) |icon| icon.*.dock else null;
+    const shown = if (screen.clip_icon) |icon| icon.dock else null;
     const clip = docks.wDockCreate(screen, docks.kinds.clip, null);
-    if (shown) |dock| screen.clip_icon.*.dock = dock;
+    if (shown) |dock| screen.clip_icon.?.dock = dock;
     return clip;
 }
 
@@ -152,7 +152,7 @@ pub fn wWorkspaceDelete(screen: *screens.Screen, number: c_int) c.Bool {
         if (number >= screen.workspace_count) return c.True;
     }
 
-    if (hasClips()) docks.wDockDestroy(workspace.clip);
+    if (hasClips()) docks.wDockDestroy(workspace.clip.?);
     common.free(workspace.name);
     if (workspace.map) |map| c.RReleaseImage(map);
     gpa.destroy(workspace);
@@ -208,7 +208,7 @@ pub fn wWorkspaceRename(screen: *screens.Screen, number: c_int, text: [*:0]const
         replaceText(&entry.text, name);
         menupaint.wMenuRealize(menu);
     }
-    if (screen.clip_icon) |icon| iconpaint.wIconPaint(icon.*.icon);
+    if (screen.clip_icon) |icon| iconpaint.wIconPaint(icon.icon);
     notifications.workspace_renamed.tell(.{ .screen = screen, .workspace = number });
 }
 
@@ -265,14 +265,14 @@ pub fn wWorkspaceForceChange(screen: *screens.Screen, number: c_int) void {
 
     // The icons of several workspaces could lie on top of each other
     if (preferences.sticky_icons == 0) arrange.wArrangeIcons(screen, c.False);
-    if (screen.dock) |dock| iconpaint.wIconPaint(dock.*.icon_array[0].*.icon);
+    if (screen.dock) |dock| iconpaint.wIconPaint(docks.mainIcon(dock).icon);
     const clip = screen.workspaces[@intCast(number)].*.clip;
-    if (hasClips() and (clip.*.auto_collapse or clip.*.auto_raise_lower)) {
+    if (hasClips() and (clip.?.auto_collapse or clip.?.auto_raise_lower)) {
         // Then it notices if the pointer is on it
-        cores.wCoreUnmap(screen.clip_icon.*.icon.*.core.?);
-        cores.wCoreMap(screen.clip_icon.*.icon.*.core.?);
+        cores.wCoreUnmap(screen.clip_icon.?.icon.core);
+        cores.wCoreMap(screen.clip_icon.?.icon.core);
     } else if (screen.clip_icon) |icon| {
-        iconpaint.wIconPaint(icon.*.icon);
+        iconpaint.wIconPaint(icon.icon);
     }
     screens.wScreenUpdateUsableArea(screen);
     pagerinfo.tellSize(screen);
@@ -313,7 +313,7 @@ fn showWindows(screen: *screens.Screen, number: c_int) ?*windows.Window {
             }
             if (ownMiniwindow(window)) |icon| {
                 icon.mapped = true;
-                cores.wCoreMap(icon.core.?);
+                cores.wCoreMap(icon.core);
             }
         } else if (isOmnipresent(window)) {
             window.frame.?.workspace = @intCast(number);
@@ -322,7 +322,7 @@ fn showWindows(screen: *screens.Screen, number: c_int) ?*windows.Window {
         } else {
             if (isShown(window) and !window.flags.changing_workspace) hidden.append(gpa, window) catch common.oom();
             if (ownMiniwindow(window)) |icon| {
-                cores.wCoreUnmap(icon.core.?);
+                cores.wCoreUnmap(icon.core);
                 icon.mapped = false;
             }
         }
@@ -485,17 +485,17 @@ fn restoreClip(screen: *screens.Screen, number: usize, state: ?*const PropList) 
 
     // restoreDock() only marks the icons that are on all workspaces, because the clip
     // was not in its place yet. The first workspace has them until another one is shown
-    const first: *docks.Dock = screen.workspaces[0].*.clip;
+    const first: *docks.Dock = screen.workspaces[0].*.clip.?;
     var moved: c_int = 0;
-    for (clip.icon_array[0..@intCast(clip.max_icons)]) |*place| {
-        const icon: *appicons.AppIcon = place.* orelse continue;
+    for (docks.iconsOf(clip)) |*place| {
+        const icon = place.* orelse continue;
         if (!icon.omnipresent) continue;
         icon.omnipresent = false;
         if (docks.wClipMakeIconOmnipresent(icon, c.True) != docks.outcome.success or number == 0) continue;
         place.* = null;
         clip.icon_count -= 1;
         moved += 1;
-        const free = for (first.icon_array[0..@intCast(first.max_icons)]) |*other| {
+        const free = for (docks.iconsOf(first)) |*other| {
             if (other.* == null) break other;
         } else unreachable; // They all have different places
         free.* = icon;

@@ -80,9 +80,9 @@ fn iconFor(screen: *screens.Screen, window: *windows.Window) ?*pixmaps.Pixmap {
 /// The icon of the program if it has one, else that of the window.
 fn findImage(screen: *screens.Screen, window: *windows.Window, size: c_int) ?*c.RImage {
     if (objects.wApplicationOf(window.main_window)) |application| {
-        if (application.app_icon) |app_icon| if (app_icon.*.icon) |icon| {
-            if (icon.*.file_image) |image| return c.RRetainImage(image);
-        };
+        if (application.app_icon) |app_icon| {
+            if (app_icon.icon.file_image) |image| return c.RRetainImage(image);
+        }
     }
     if (!common.hasAttribute(window, "always_user_icon")) {
         if (window.net_icon_image) |image| return c.RRetainImage(image);

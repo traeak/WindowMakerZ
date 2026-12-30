@@ -87,7 +87,7 @@ pub const Screen = extern struct {
     selected_windows: windowlist.Handle,
     /// Those that we made.
     leaders: ?*leaders.List,
-    app_icon_list: [*c]appicons.AppIcon,
+    app_icon_list: ?*appicons.AppIcon,
     /// The stacking order.
     levels: ?*levels_zig.Levels,
     window_count: c_int,
@@ -168,12 +168,12 @@ pub const Screen = extern struct {
     icon_menu: ?*menus.Menu,
     /// Of window_menu.
     workspace_submenu: ?*menus.Menu,
-    dock: [*c]docks.Dock,
+    dock: ?*docks.Dock,
     dock_pos_menu: ?*menus.Menu,
     /// Where an icon goes when it is dropped.
     dock_shadow: ?*cores.Core,
     /// The main icon of the clip, or of the dock if they are merged.
-    clip_icon: [*c]appicons.AppIcon,
+    clip_icon: ?*appicons.AppIcon,
     clip_menu: ?*menus.Menu,
     /// The workspaces for an icon of the clip.
     clip_submenu: ?*menus.Menu,
@@ -181,14 +181,14 @@ pub const Screen = extern struct {
     /// The workspaces.
     clip_ws_menu: ?*menus.Menu,
     drawer_menu: ?*menus.Menu,
-    last_dock: [*c]docks.Dock,
+    last_dock: ?*docks.Dock,
     /// Those of the clip that are on all workspaces.
-    global_icons: [*c]appicons.Chain,
+    global_icons: ?*appicons.Chain,
     global_icon_count: c_int,
-    drawers: [*c]drawers_zig.Chain,
+    drawers: ?*drawers_zig.Chain,
     drawer_count: c_int,
     /// Takes new icons by itself. Can be null.
-    attracting_drawer: [*c]docks.Dock,
+    attracting_drawer: ?*docks.Dock,
     /// Of wrlib.
     rcontext: [*c]c.RContext,
     /// For the dialogs. Can be null.
@@ -502,7 +502,7 @@ pub fn restoreState(screen: *Screen) void {
     if (!flags.nodock) screen.dock = dockstate.restoreDock(screen, state.get("Dock"), docks.kinds.dock);
     if (!flags.noclip) screen.clip_icon = dockstate.restoreClipIcon(screen, state.get("Clip"));
     if (!flags.nodrawer) {
-        if (!screen.dock.*.on_right_side) {
+        if (!screen.dock.?.on_right_side) {
             // Without a dock, when the settings were read, it was made for the right side
             c.RReleaseImage(screen.drawer_tile);
             screen.drawer_tile = docks.wDrawerMakeTile(screen, screen.icon_tile);

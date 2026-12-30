@@ -57,8 +57,8 @@ fn lastOf(screen: *const screens.Screen) ?*Window {
 fn hideWindow(window: *Window, app_icon: *const appicons.AppIcon, animate: bool) void {
     if (window.flags.miniaturized) {
         if (window.icon != null) {
-            cores.wCoreUnmap(window.icon.*.core.?);
-            window.icon.*.mapped = false;
+            cores.wCoreUnmap(window.icon.?.core);
+            window.icon.?.mapped = false;
         }
         window.flags.hidden = true;
         return changed(window);
@@ -67,13 +67,13 @@ fn hideWindow(window: *Window, app_icon: *const appicons.AppIcon, animate: bool)
     if (window.flags.inspector_open) inspector.wHideInspectorForWindow(window);
     window.flags.hidden = true;
     windowplace.wWindowUnmap(window);
-    client.wClientSetState(window, c.IconicState, app_icon.icon.*.icon_win);
+    client.wClientSetState(window, c.IconicState, app_icon.icon.icon_win);
     miniaturize.repaint();
     if (animate and isAnimated(window) and !window.flags.skip_next_animation) {
         zoom.animate(
             window.screen_ptr,
             rectOf(window.frame.?.core, window.frame_x, window.frame_y),
-            rectOf(app_icon.icon.*.core.?, app_icon.x_pos, app_icon.y_pos),
+            rectOf(app_icon.icon.core, app_icon.x_pos, app_icon.y_pos),
         );
     }
     window.flags.skip_next_animation = false;
@@ -96,7 +96,7 @@ fn showFrom(window: *Window, maybe: ?*const appicons.AppIcon) void {
     if (maybe) |app_icon| if (isAnimated(window)) {
         zoom.animate(
             screen,
-            rectOf(app_icon.icon.*.core.?, app_icon.x_pos, app_icon.y_pos),
+            rectOf(app_icon.icon.core, app_icon.x_pos, app_icon.y_pos),
             rectOf(core, window.frame_x, window.frame_y),
         );
     };
@@ -126,7 +126,7 @@ pub fn wHideApplication(maybe: ?*Application) void {
     while (next) |window| : (next = window.prev) {
         if (window.main_window != application.main_window) continue;
         if (window.flags.focused) had_focus = true;
-        if (@as(?*appicons.AppIcon, application.app_icon)) |app_icon| {
+        if (application.app_icon) |app_icon| {
             hideWindow(window, app_icon, animate);
             animate = false;
         }
@@ -151,7 +151,7 @@ fn firstVisible(screen: *const screens.Screen) ?*Window {
 /// It shows whether the application is hidden.
 fn paintIcon(application: *const Application) void {
     if (!@hasDecl(c, "HIDDENDOT")) return;
-    if (application.app_icon != null) iconpaint.wIconPaint(application.app_icon.*.icon);
+    if (application.app_icon) |icon| iconpaint.wIconPaint(icon.icon);
 }
 
 /// With `all` those that are miniaturized or shaded too. That handles other events, and the
@@ -232,13 +232,13 @@ fn showIcon(screen: *screens.Screen, window: *Window, is_here: bool) void {
         var x: c_int = undefined;
         var y: c_int = undefined;
         placement.PlaceIcon(screen, &x, &y, xinerama.wGetHeadForWindow(window));
-        if (window.icon_x != x or window.icon_y != y) cores.wCoreMove(icon.core.?, x, y);
+        if (window.icon_x != x or window.icon_y != y) cores.wCoreMove(icon.core, x, y);
         window.icon_x = x;
         window.icon_y = y;
-        cores.wCoreMap(icon.core.?);
+        cores.wCoreMap(icon.core);
         icon.mapped = true;
     }
-    stacking.wRaiseFrame(icon.core.?);
+    stacking.wRaiseFrame(icon.core);
 }
 
 fn canBeHidden(screen: *const screens.Screen, window: *const Window) bool {

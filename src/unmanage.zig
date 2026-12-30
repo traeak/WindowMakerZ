@@ -136,9 +136,9 @@ pub fn wWindowDestroy(window: *Window) void {
     common.free(window.cmap_windows);
     objects.wObjectRemove(window.client_win);
     if (window.frame) |frame| framewin.wFrameWindowDestroy(frame);
-    if (window.icon != null) {
-        stacking.RemoveFromStackList(window.icon.*.core.?);
-        icons.wIconDestroy(window.icon);
+    if (window.icon) |icon| {
+        stacking.RemoveFromStackList(icon.core);
+        icons.wIconDestroy(icon);
         if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
     }
     if (window.net_icon_image != null) c.RReleaseImage(window.net_icon_image);

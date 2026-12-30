@@ -56,65 +56,65 @@ const Window = windows.Window;
 const has_drops = @hasDecl(c, "USE_DOCK_XDND");
 
 /// The icon of a program.
-pub const AppIcon = extern struct {
-    xindex: c_short,
-    yindex: c_short,
-    next: [*c]AppIcon,
-    prev: [*c]AppIcon,
-    icon: [*c]icons.Icon,
+pub const AppIcon = struct {
+    xindex: c_short = -1,
+    yindex: c_short = -1,
+    next: ?*AppIcon = null,
+    prev: ?*AppIcon = null,
+    icon: *icons.Icon,
     /// On the screen.
-    x_pos: c_int,
-    y_pos: c_int,
+    x_pos: c_int = 0,
+    y_pos: c_int = 0,
     /// Starts the program.
-    command: [*c]u8,
+    command: ?[*:0]u8 = null,
     /// If something is dropped on the icon.
-    dnd_command: [*c]u8,
+    dnd_command: ?[*:0]u8 = null,
     /// If something is pasted.
-    paste_command: [*c]u8,
-    wm_class: [*c]u8,
-    wm_instance: [*c]u8,
+    paste_command: ?[*:0]u8 = null,
+    wm_class: ?[*:0]u8 = null,
+    wm_instance: ?[*:0]u8 = null,
     /// See retain() in common.zig.
-    references: c_int,
+    references: c_int = 0,
     /// Until it looks normal again.
-    launch_timer: timers.Timer,
+    launch_timer: timers.Timer = 0,
     /// Of a program that the dock has started.
-    pid: c.pid_t,
-    main_window: c.Window,
+    pid: c.pid_t = 0,
+    main_window: c.Window = c.None,
     /// Null if it is not docked.
-    dock: [*c]dock_zig.Dock,
+    dock: ?*Dock = null,
     /// With its settings, if it is open.
-    panel: ?*docksettings.DockSettings,
-    docked: bool,
+    panel: ?*docksettings.DockSettings = null,
+    docked: bool = false,
     /// On all workspaces, if it is in the clip.
-    omnipresent: bool,
+    omnipresent: bool = false,
     /// The clip has taken it by itself.
-    attracted: bool,
-    launching: bool,
-    running: bool,
+    attracted: bool = false,
+    launching: bool = false,
+    running: bool = false,
     /// A second instance is starting.
-    relaunching: bool,
-    forced_dock: bool,
+    relaunching: bool = false,
+    forced_dock: bool = false,
     /// Together with the window manager.
-    auto_launch: bool,
-    remote_start: bool,
-    updated: bool,
+    auto_launch: bool = false,
+    remote_start: bool = false,
+    updated: bool = false,
     /// The settings are open.
-    editing: bool,
+    editing: bool = false,
     /// It starts because something was dropped on it.
-    drop_launch: bool,
+    drop_launch: bool = false,
     /// It starts because something was pasted.
-    paste_launch: bool,
-    destroyed: bool,
+    paste_launch: bool = false,
+    destroyed: bool = false,
     /// The dock should not rely on the hints of the program.
-    buggy_app: bool,
+    buggy_app: bool = false,
     /// It must not be destroyed.
-    lock: bool,
+    lock: bool = false,
 };
 
 /// A list of them.
-pub const Chain = extern struct {
-    aicon: [*c]AppIcon,
-    next: [*c]Chain,
+pub const Chain = struct {
+    aicon: *AppIcon,
+    next: ?*Chain,
 };
 
 // Their life
@@ -126,41 +126,36 @@ pub fn wAppIconCreateForDock(
     class: ?[*:0]const u8,
     tile: c_int,
 ) *AppIcon {
-    const icon = create(instance, class);
+    const is_clip = preferences.flags.clip_merged_in_dock and class != null and std.mem.orderZ(u8, class.?, "WMDock") == .eq;
+    const image = icons.icon_create_for_dock(screen, command, instance, class, if (is_clip) icons.tiles.clip else tile);
+    const icon = create(image, instance, class);
     addToList(screen, icon);
     if (command) |text| icon.command = common.copyText(text);
-
-    const is_clip = preferences.flags.clip_merged_in_dock and class != null and std.mem.orderZ(u8, class.?, "WMDock") == .eq;
-    attach(icon, icons.icon_create_for_dock(screen, command, instance, class, if (is_clip) icons.tiles.clip else tile));
     return icon;
 }
 
 fn createForWindow(leader: *Window) *AppIcon {
-    const icon = create(leader.wm_instance, leader.wm_class);
-    attach(icon, icons.icon_create_for_wwindow(leader));
-    icon.icon.*.show_title = false;
-    return icon;
-}
-
-fn create(instance: ?[*:0]const u8, class: ?[*:0]const u8) *AppIcon {
-    const icon = gpa.create(AppIcon) catch common.oom();
-    icon.* = std.mem.zeroInit(AppIcon, .{ .xindex = -1, .yindex = -1 });
-    common.retain(icon);
-    if (class) |name| icon.wm_class = common.copyText(name);
-    if (instance) |name| icon.wm_instance = common.copyText(name);
+    const icon = create(icons.icon_create_for_wwindow(leader), leader.wm_instance, leader.wm_class);
+    icon.icon.show_title = false;
     return icon;
 }
 
 /// The dock changes some of it.
-fn attach(icon: *AppIcon, image: *icons.Icon) void {
-    icon.icon = image;
-    const core = image.core.?;
+fn create(image: *icons.Icon, instance: ?[*:0]const u8, class: ?[*:0]const u8) *AppIcon {
+    const icon = gpa.create(AppIcon) catch common.oom();
+    icon.* = .{ .icon = image };
+    common.retain(icon);
+    if (class) |name| icon.wm_class = common.copyText(name);
+    if (instance) |name| icon.wm_instance = common.copyText(name);
+
+    const core = image.core;
     if (has_drops) dragdrop.wAllowDrops(core.window);
     core.descriptor.handle_mousedown = appIconMouseDown;
     core.descriptor.handle_expose = exposed;
     core.descriptor.parent_type = .app_icon;
     core.descriptor.parent = icon;
     stacking.AddToStackList(core);
+    return icon;
 }
 
 /// Who called common.retain() can still read it after that.
@@ -168,7 +163,7 @@ pub fn wAppIconDestroy(icon: *AppIcon) void {
     const screen = screenOf(icon);
     // It may still wait to be painted after a launch
     timers.stop(&icon.launch_timer);
-    stacking.RemoveFromStackList(icon.icon.*.core.?);
+    stacking.RemoveFromStackList(icon.icon.core);
     icons.wIconDestroy(icon.icon);
     common.free(icon.command);
     if (has_drops) common.free(icon.dnd_command);
@@ -181,35 +176,35 @@ pub fn wAppIconDestroy(icon: *AppIcon) void {
 }
 
 fn screenOf(icon: *const AppIcon) *Screen {
-    return icon.icon.*.core.?.screen_ptr;
+    return icon.icon.core.screen_ptr;
 }
 
 fn addToList(screen: *Screen, icon: *AppIcon) void {
     icon.prev = null;
     icon.next = screen.app_icon_list;
-    if (icon.next != null) icon.next.*.prev = icon;
+    if (icon.next) |next| next.prev = icon;
     screen.app_icon_list = icon;
 }
 
 /// It does not have to be there.
 fn removeFromList(screen: *Screen, icon: *AppIcon) void {
-    if (screen.app_icon_list == @as([*c]AppIcon, icon)) {
+    if (screen.app_icon_list == icon) {
         screen.app_icon_list = icon.next;
-        if (icon.next != null) icon.next.*.prev = null;
+        if (icon.next) |next| next.prev = null;
     } else {
-        if (icon.next != null) icon.next.*.prev = icon.prev;
-        if (icon.prev != null) icon.prev.*.next = icon.next;
+        if (icon.next) |next| next.prev = icon.prev;
+        if (icon.prev) |prev| prev.next = icon.next;
     }
     icon.prev = null;
     icon.next = null;
 }
 
 fn isInList(screen: *const Screen, icon: *AppIcon) bool {
-    return icon.next != null or icon.prev != null or screen.app_icon_list == @as([*c]AppIcon, icon);
+    return icon.next != null or icon.prev != null or screen.app_icon_list == icon;
 }
 
 pub fn wAppIconMove(icon: *AppIcon, x: c_int, y: c_int) void {
-    cores.wCoreMove(icon.icon.*.core.?, x, y);
+    cores.wCoreMove(icon.icon.core, x, y);
     icon.x_pos = x;
     icon.y_pos = y;
 }
@@ -241,10 +236,10 @@ fn takeFromDock(application: *Application, window: *Window) ?*AppIcon {
     const leader: *Window = application.main_window_desc;
     if (hasAttribute(leader, "no_appicon")) return icon;
     icon.running = true;
-    icon.icon.*.owner = leader;
+    icon.icon.owner = leader;
     if (!hasAttribute(window, "always_user_icon")) {
         const hints: ?*const c.XWMHints = leader.wm_hints;
-        if (hints != null and hints.?.flags & c.IconWindowHint != 0) icon.icon.*.icon_win = hints.?.icon_window;
+        if (hints != null and hints.?.flags & c.IconWindowHint != 0) icon.icon.icon_win = hints.?.icon_window;
         icons.wIconUpdate(icon.icon);
     }
     return icon;
@@ -258,8 +253,8 @@ fn findInDocks(screen: *Screen, main_window: c.Window) ?*AppIcon {
         if (findInDock(screen.workspaces[i].*.clip, main_window)) |icon| return icon;
     }
     var next = screen.drawers;
-    while (next != null) : (next = next.*.next) {
-        if (findInDock(next.*.adrawer, main_window)) |icon| return icon;
+    while (next) |link| : (next = link.next) {
+        if (findInDock(link.adrawer, main_window)) |icon| return icon;
     }
     return null;
 }
@@ -281,21 +276,21 @@ pub fn paint_app_icon(maybe: ?*Application) void {
     if (icon.docked) return;
 
     const is_new = !isInList(screen, icon);
-    const attracting: ?*Dock = if (screen.attracting_drawer != null) screen.attracting_drawer else currentClip(screen);
+    const attracting: ?*Dock = screen.attracting_drawer orelse currentClip(screen);
     var x: c_int = 0;
     var y: c_int = 0;
     if (attracting != null and attracting.?.attract_icons and dockslots.wDockFindFreeSlot(attracting.?, &x, &y) != 0) {
         icon.attracted = true;
-        icon.icon.*.shadowed = true;
+        icon.icon.shadowed = true;
         _ = dock_zig.wDockAttachIcon(attracting.?, icon, x, y);
     } else if (is_new) {
         placement.PlaceIcon(screen, &x, &y, xinerama.wGetHeadForWindow(leader));
         wAppIconMove(icon, x, y);
-        stacking.wLowerFrame(icon.icon.*.core.?);
+        stacking.wLowerFrame(icon.icon.core);
     }
     if (is_new and !hasAttribute(leader, "no_appicon")) addToList(screen, icon);
 
-    if (attracting == null or !icon.attracted or !attracting.?.collapsed) cores.wCoreMap(icon.icon.*.core.?);
+    if (attracting == null or !icon.attracted or !attracting.?.collapsed) cores.wCoreMap(icon.icon.core);
     if (preferences.auto_arrange_icons != 0 and !icon.attracted) arrange.wArrangeIcons(screen, c.True);
 }
 
@@ -310,7 +305,7 @@ pub fn unpaint_app_icon(maybe: ?*Application) void {
     if (icon.docked) return;
     const screen: *Screen = application.main_window_desc.*.screen_ptr;
     const clip = currentClip(screen);
-    if (clip == null or !icon.attracted or !clip.?.collapsed) cores.wCoreUnmap(icon.icon.*.core.?);
+    if (clip == null or !icon.attracted or !clip.?.collapsed) cores.wCoreUnmap(icon.icon.core);
 
     // Or there would be a hole when the icons are arranged
     removeFromList(screen, icon);
@@ -333,8 +328,8 @@ pub fn removeAppIconFor(application: *Application) void {
         icons.wIconUpdate(image);
     } else if (icon.docked) {
         icon.running = false;
-        if (icon.dock.*.type == dock_zig.kinds.drawer) drawers.wDrawerFillTheGap(icon.dock, icon, c.True);
-        dock_zig.wDockDetach(icon.dock, icon);
+        if (icon.dock.?.type == dock_zig.kinds.drawer) drawers.wDrawerFillTheGap(icon.dock.?, icon, c.True);
+        dock_zig.wDockDetach(icon.dock.?, icon);
     } else wAppIconDestroy(icon);
     application.app_icon = null;
     if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(application.main_window_desc.*.screen_ptr, c.True);
@@ -477,7 +472,7 @@ fn kill(menu: *menus.Menu, entry: *menus.Entry) void {
 
     const application = applicationOf(entry);
     const question = std.fmt.allocPrintSentinel(gpa, "{s}{s}", .{
-        shortName(application.app_icon.*.wm_instance),
+        shortName(application.app_icon.?.wm_instance),
         tr(" will be forcibly closed.\nAny unsaved changes will be lost.\nPlease confirm."),
     }, 0) catch common.oom();
     defer gpa.free(question);
@@ -534,10 +529,10 @@ pub fn appIconMouseDown(descriptor: [*c]objects.Object, pressed: [*c]events.Even
         return;
     }
     switch (event.button) {
-        c.Button2 => if (objects.wApplicationOf(icon.icon.*.owner.*.main_window)) |application| launchAgain(application),
+        c.Button2 => if (objects.wApplicationOf(icon.icon.owner.?.main_window)) |application| launchAgain(application),
         c.Button3 => {
-            const application: *Application = objects.wApplicationOf(icon.icon.*.owner.*.main_window) orelse return;
-            if (event.send_event != 0 and input.wGrabPointer(icon.icon.*.core.?.window, c.True, input.drag_events, cursors.shapes.normal) == 0)
+            const application: *Application = objects.wApplicationOf(icon.icon.owner.?.main_window) orelse return;
+            if (event.send_event != 0 and input.wGrabPointer(icon.icon.core.window, c.True, input.drag_events, cursors.shapes.normal) == 0)
                 return common.warning(@src(), "pointer grab failed for appicon menu", .{});
             const menu = openMenu(application, event.x_root, event.y_root);
             // The button can stay pressed to choose an entry
@@ -553,7 +548,7 @@ pub fn appIconMouseDown(descriptor: [*c]objects.Object, pressed: [*c]events.Even
 
 fn unhide(icon: *AppIcon, event: *const events.Event) void {
     const screen = screenOf(icon);
-    const owner: *Window = icon.icon.*.owner;
+    const owner: *Window = icon.icon.owner.?;
     const leader = owner.main_window;
     const application: *Application = objects.wApplicationOf(leader).?;
     if (has(event, c.ControlMask)) return launchAgain(application);
@@ -572,7 +567,7 @@ fn unhide(icon: *AppIcon, event: *const events.Event) void {
 pub fn wHandleAppIconMove(icon: *AppIcon, press: *events.Event) c.Bool {
     if (preferences.flags.noupdates and icon.dock != null) return c.False;
 
-    const core = icon.icon.*.core.?;
+    const core = icon.icon.core;
     if (!has(press, preferences.modifier_mask)) {
         stacking.wRaiseFrame(core);
     } else if (icon.dock == null) stacking.wLowerFrame(core); // Else the user wants to take it out of the dock
@@ -657,7 +652,7 @@ const Move = struct {
         if (!isDockable(icon)) return move;
         if (home) |dock| move.add(dock);
         var next = screen.drawers;
-        while (next != null) : (next = next.*.next) move.addOther(next.*.adrawer);
+        while (next) |link| : (next = link.next) move.addOther(link.adrawer);
         if (!preferences.flags.nodock) move.addOther(screen.dock);
         if (!preferences.flags.noclip) move.addOther(currentClip(screen));
         return move;
@@ -667,7 +662,7 @@ const Move = struct {
         if (icon.dock != null) return true;
         const flags = &preferences.flags;
         if (flags.nodock and flags.noclip and flags.nodrawer) return false;
-        const owner: *const Window = icon.icon.*.owner orelse return false;
+        const owner: *const Window = icon.icon.owner orelse return false;
         return owner.wm_class != null or owner.wm_instance != null;
     }
 
@@ -683,7 +678,7 @@ const Move = struct {
     fn showShadow(move: *Move) void {
         const shadow = move.screen.dock_shadow.?;
         const size: c_uint = @bitCast(preferences.icon_size);
-        cores.wCorePlaceUnder(shadow, move.icon.icon.*.core.?);
+        cores.wCorePlaceUnder(shadow, move.icon.icon.core);
         cores.wCoreMoveResize(shadow, move.icon.x_pos, move.icon.y_pos, size, size);
         if (move.superfluous) superfluous.wShowGhostIcon(move.icon.icon, shadow.window);
         if (move.home != null) cores.wCoreMap(shadow);
@@ -738,7 +733,7 @@ const Move = struct {
         if (dock.auto_raise_lower) {
             dock_zig.wDockRaise(dock);
             // The icon stays above it
-            stacking.wRaiseFrame(move.icon.icon.*.core.?);
+            stacking.wRaiseFrame(move.icon.icon.core);
         }
     }
 
@@ -768,7 +763,7 @@ const Move = struct {
     /// Returns whether it was in a dock and still is.
     fn drop(move: *Move, dock: *Dock) bool {
         const icon = move.icon;
-        slide.slide_window(icon.icon.*.core.?.window, move.x, move.y, move.shadow_x, move.shadow_y);
+        slide.slide_window(icon.icon.core.window, move.x, move.y, move.shadow_x, move.shadow_y);
         cores.wCoreUnmap(move.screen.dock_shadow.?);
         if (move.home == dock) {
             dock_zig.wDockReattachIcon(dock, icon, move.column, move.row);
@@ -797,17 +792,17 @@ const Move = struct {
     }
 
     fn slideBack(move: *Move) void {
-        slide.slide_window(move.icon.icon.*.core.?.window, move.x, move.y, move.old_x, move.old_y);
+        slide.slide_window(move.icon.icon.core.window, move.x, move.y, move.old_x, move.old_y);
     }
 
     /// The icon goes back to its drawer.
     fn makeRoom(drawer: *Dock, icon: *AppIcon) void {
         var behind: std.ArrayList(*AppIcon) = .empty;
         defer behind.deinit(gpa);
-        for (drawer.icon_array[0..@intCast(drawer.max_icons)]) |other| {
-            if (other == null or other == @as([*c]AppIcon, icon)) continue;
-            if (@abs(other.*.xindex) >= @abs(icon.xindex)) behind.append(gpa, other) catch common.oom();
-        }
+        for (drawer.icon_array) |maybe| if (maybe) |other| {
+            if (other == icon) continue;
+            if (@abs(other.xindex) >= @abs(icon.xindex)) behind.append(gpa, other) catch common.oom();
+        };
         const count = cast(c_int, behind.items.len);
         const index: c_int = icon.xindex;
         const expected = drawer.icon_count - cast(c_int, @abs(index)) - 1;
@@ -823,8 +818,8 @@ const Move = struct {
         const icon = move.icon;
         if (move.superfluous and !icon.running and preferences.no_animations == 0) {
             // It has to look as usual for this
-            if (icon.icon.*.selected) icons.wIconSelect(icon.icon);
-            explosion.wExplode(icon.icon.*.core.?, move.x, move.y);
+            if (icon.icon.selected) icons.wIconSelect(icon.icon);
+            explosion.wExplode(icon.icon.core, move.x, move.y);
         }
         dock_zig.wDockDetach(home, icon);
         tidyUp(home);

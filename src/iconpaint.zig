@@ -32,14 +32,14 @@ pub const clip_look = struct {
 
 pub fn wIconPaint(icon: ?*icons.Icon) void {
     const painted = icon orelse return;
-    const core: *cores.Core = painted.core orelse return;
+    const core = painted.core;
     const image = renderPicture(painted) orelse return;
     defer image.release();
     const canvas: Canvas = .init(image);
 
     if (painted.show_title) drawTitle(painted, canvas);
     if (appIconOf(core)) |aicon| {
-        if (aicon == @as(?*appicons.AppIcon, core.screen_ptr.clip_icon))
+        if (aicon == core.screen_ptr.clip_icon)
             drawClip(aicon, canvas)
         else if (drawers.wIsADrawer(aicon) != 0)
             drawDrawer(aicon, canvas)
@@ -64,7 +64,7 @@ fn appIconOf(core: *const cores.Core) ?*appicons.AppIcon {
 }
 
 fn renderPicture(icon: *const icons.Icon) ?*Image {
-    const screen: *const screens.Screen = icon.core.?.screen_ptr;
+    const screen: *const screens.Screen = icon.core.screen_ptr;
     const tile: ?*c.RImage = switch (icon.tile_type) {
         icons.tiles.clip => screen.clip_tile,
         icons.tiles.drawer => screen.drawer_tile,
@@ -74,7 +74,7 @@ fn renderPicture(icon: *const icons.Icon) ?*Image {
 
     // The window of a dockapp covers the tile
     if (icon.icon_win == c.None and icon.file_image != null) {
-        const picture: *c.RImage = icon.file_image;
+        const picture: *c.RImage = icon.file_image.?;
         const size: c_int = preferences.icon_size;
         const above = if (icon.show_title) screen.icon_title_font.?.height else 0;
         const w = @min(size, picture.width);
@@ -104,7 +104,7 @@ fn renderPicture(icon: *const icons.Icon) ?*Image {
 }
 
 fn drawTitle(icon: *const icons.Icon, canvas: Canvas) void {
-    const screen: *const screens.Screen = icon.core.?.screen_ptr;
+    const screen: *const screens.Screen = icon.core.screen_ptr;
     const font = screen.icon_title_font.?;
     const back: *const textures.Solid = screen.icon_title_texture;
     const w = canvas.image.width;
@@ -115,7 +115,7 @@ fn drawTitle(icon: *const icons.Icon, canvas: Canvas) void {
     canvas.line(w - 1, 0, w - 1, bottom, paint.colorOf(back.dim));
 
     if (icon.icon_name == null) return;
-    const shortened = fonts.shorten(screen.icon_title_font.?, icon.icon_name, w - 4);
+    const shortened = fonts.shorten(screen.icon_title_font.?, icon.icon_name.?, w - 4);
     defer common.free(shortened);
     const title = paint.textOf(shortened);
     const length = font.width(title);
@@ -124,7 +124,7 @@ fn drawTitle(icon: *const icons.Icon, canvas: Canvas) void {
 }
 
 fn drawAppIcon(aicon: *const appicons.AppIcon, canvas: Canvas) void {
-    const screen: *const screens.Screen = aicon.icon.*.core.?.screen_ptr;
+    const screen: *const screens.Screen = aicon.icon.core.screen_ptr;
 
     if (@hasDecl(c, "WS_INDICATOR") and aicon.docked and screen.dock != null and aicon.dock == screen.dock and aicon.yindex == 0)
         drawWorkspaceNumber(screen, canvas);
@@ -146,7 +146,7 @@ fn drawAppIcon(aicon: *const appicons.AppIcon, canvas: Canvas) void {
 }
 
 fn isHidden(aicon: *const appicons.AppIcon) bool {
-    const owner: *windows.Window = aicon.icon.*.owner orelse return false;
+    const owner: *windows.Window = aicon.icon.owner orelse return false;
     const application: *applications.Application = objects.wApplicationOf(owner.main_window) orelse return false;
     return application.flags.hidden;
 }
@@ -179,7 +179,7 @@ fn drawStipple(canvas: Canvas) void {
 }
 
 fn drawClip(aicon: *const appicons.AppIcon, canvas: Canvas) void {
-    const screen: *const screens.Screen = aicon.icon.*.core.?.screen_ptr;
+    const screen: *const screens.Screen = aicon.icon.core.screen_ptr;
     const normal = paint.colorOf(screen.clip_title_color[clip_look.normal]);
     const size = canvas.image.width;
     const corner = @divTrunc(c.CLIP_BUTTON_SIZE * size, 64);
@@ -187,7 +187,7 @@ fn drawClip(aicon: *const appicons.AppIcon, canvas: Canvas) void {
     // There are no workspaces yet when the clip is created
     if (screen.workspace_count > 0) {
         const workspace: *const workspaces.Workspace = screen.workspaces[@intCast(screen.current_workspace)];
-        const collapsed = !preferences.flags.noclip and workspace.clip != null and workspace.clip.*.collapsed;
+        const collapsed = !preferences.flags.noclip and workspace.clip != null and workspace.clip.?.collapsed;
         const color = if (collapsed) paint.colorOf(screen.clip_title_color[clip_look.collapsed]) else normal;
         const font = screen.clip_title_font.?;
         if (preferences.show_clip_title != 0)
@@ -212,8 +212,8 @@ fn drawClip(aicon: *const appicons.AppIcon, canvas: Canvas) void {
 }
 
 fn drawDrawer(aicon: *const appicons.AppIcon, canvas: Canvas) void {
-    const screen: *const screens.Screen = aicon.icon.*.core.?.screen_ptr;
-    const dock: *const docks.Dock = aicon.dock;
+    const screen: *const screens.Screen = aicon.icon.core.screen_ptr;
+    const dock: *const docks.Dock = aicon.dock.?;
     const size = canvas.image.width;
     const middle = @divTrunc(size, 2);
     const color = paint.colorOf(screen.clip_title_color[if (dock.collapsed) clip_look.collapsed else clip_look.normal]);

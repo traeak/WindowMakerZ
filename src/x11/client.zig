@@ -337,7 +337,7 @@ pub fn wIconTakeWindow(icon: *const icons.Icon) c.Bool {
     _ = c.XReparentWindow(
         display.dpy,
         window,
-        icon.core.?.window,
+        icon.core.window,
         @divTrunc(size - @as(c_int, @intCast(width)), 2),
         @divTrunc(size - @as(c_int, @intCast(height)), 2),
     );
@@ -347,7 +347,7 @@ pub fn wIconTakeWindow(icon: *const icons.Icon) c.Bool {
 }
 
 pub fn wIconReturnWindow(icon: *const icons.Icon, x: c_int, y: c_int) void {
-    const screen: *const screens.Screen = icon.core.?.screen_ptr;
+    const screen: *const screens.Screen = icon.core.screen_ptr;
     _ = c.XUnmapWindow(display.dpy, icon.icon_win);
     _ = c.XReparentWindow(display.dpy, icon.icon_win, screen.root_win, x, y);
 }

@@ -242,9 +242,8 @@ fn iconOf(screen: *screens.Screen, window: *windows.Window, size: i32, tile_size
         if (!common.hasAttribute(window, "always_user_icon")) {
             if (window.net_icon_image != null) break :own c.RRetainImage(window.net_icon_image);
             const application: ?*applications.Application = objects.wApplicationOf(window.main_window);
-            if (application) |app| if (app.app_icon != null) {
-                const icon: ?*icon_zig.Icon = app.app_icon.*.icon;
-                if (icon != null and icon.?.file_image != null) break :own c.RRetainImage(icon.?.file_image);
+            if (application) |app| if (app.app_icon) |app_icon| {
+                if (app_icon.icon.file_image) |icon| break :own c.RRetainImage(icon);
             };
         }
         break :own wdefaults.get_icon_image(screen, window.wm_instance, window.wm_class, tile_size);

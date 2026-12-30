@@ -90,7 +90,7 @@ fn describe(window: *window_zig.Window, application: ?*application_zig.Applicati
     print(state, "Geometry", "{d}x{d}+{d}+{d}", .{ window.client.width, window.client.height, window.frame_x, window.frame_y });
     putText(state, "MarkKey", window.mark_key_label);
     if (icon) |its_icon| {
-        if (@as(?*docks.Dock, its_icon.dock)) |dock| putText(state, "Dock", nameOfDock(screen, dock));
+        if (its_icon.dock) |dock| putText(state, "Dock", nameOfDock(screen, dock));
     }
     return state;
 }
@@ -119,15 +119,15 @@ fn workspaceWithName(screen: *screens.Screen, name: [*:0]const u8) c_int {
 
 /// The clip of a workspace has the name of the workspace, a drawer that of its icon.
 fn nameOfDock(screen: *screens.Screen, dock: *docks.Dock) [*c]const u8 {
-    if (dock == @as(?*docks.Dock, screen.dock)) return "Dock";
+    if (dock == screen.dock) return "Dock";
     for (workspaces(screen)) |workspace| {
-        if (dock == @as(?*docks.Dock, workspace.*.clip)) return workspace.*.name;
+        if (dock == workspace.*.clip) return workspace.*.name;
     }
     var next: ?*drawers.Chain = screen.drawers;
     while (next) |drawer| : (next = drawer.next) {
-        if (dock == @as(?*docks.Dock, drawer.adrawer)) break;
+        if (dock == drawer.adrawer) break;
     }
-    return dock.icon_array[0].*.wm_instance;
+    return docks.mainIcon(dock).wm_instance;
 }
 
 pub fn wSessionSaveState(screen: *screens.Screen) void {
@@ -207,16 +207,16 @@ fn readState(screen: *screens.Screen, saved: *const PropList) *savedstates.State
 /// See nameOfDock(). Old versions wrote 0 for the dock, and numbers for the clips.
 fn dockWithName(screen: *screens.Screen, name: [*:0]const u8) ?*docks.Dock {
     if (std.ascii.eqlIgnoreCase(std.mem.span(name), "Dock")) {
-        if (@as(?*docks.Dock, screen.dock)) |dock| return dock;
+        if (screen.dock) |dock| return dock;
     }
     for (workspaces(screen)) |workspace| {
         if (!same(workspace.*.name, name)) continue;
-        if (@as(?*docks.Dock, workspace.*.clip)) |clip| return clip;
+        if (workspace.*.clip) |clip| return clip;
         break;
     }
     var next: ?*drawers.Chain = screen.drawers;
     while (next) |drawer| : (next = drawer.next) {
-        if (same(drawer.adrawer.*.icon_array[0].*.wm_instance, name)) return drawer.adrawer;
+        if (same(docks.mainIcon(drawer.adrawer).wm_instance, name)) return drawer.adrawer;
     }
 
     var number: c_int = undefined;
@@ -248,8 +248,8 @@ fn restore(screen: *screens.Screen, saved: *const PropList) void {
     const state = readState(screen, saved);
     if (getText(saved, "Dock")) |dock_name| {
         if (dockWithName(screen, dock_name)) |dock| {
-            for (dock.icon_array[0..@intCast(dock.max_icons)]) |maybe| {
-                const icon: *appicons.AppIcon = maybe orelse continue;
+            for (docks.iconsOf(dock)) |maybe| {
+                const icon = maybe orelse continue;
                 if (!same(name.instance, icon.wm_instance) or !same(name.class, icon.wm_class) or
                     !same(command, icon.command) or icon.launching) continue;
                 return docklaunch.wDockLaunchWithState(icon, state);

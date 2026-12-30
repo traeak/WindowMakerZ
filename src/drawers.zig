@@ -26,9 +26,9 @@ const position = dock_file.position;
 const programsOf = dock_file.programsOf;
 
 /// A list of them.
-pub const Chain = extern struct {
-    adrawer: [*c]dock_file.Dock,
-    next: [*c]Chain,
+pub const Chain = struct {
+    adrawer: *Dock,
+    next: ?*Chain,
 };
 
 /// All drawers.
@@ -52,8 +52,8 @@ pub const Iterator = struct {
 };
 
 pub fn append(screen: *Screen, drawer: *Dock) void {
-    var link: *[*c]Chain = &screen.drawers;
-    while (link.* != null) link = &link.*.*.next;
+    var link = &screen.drawers;
+    while (link.*) |other| link = &other.next;
     const new = gpa.create(Chain) catch common.oom();
     new.* = .{ .adrawer = drawer, .next = null };
     link.* = new;
@@ -61,11 +61,10 @@ pub fn append(screen: *Screen, drawer: *Dock) void {
 }
 
 fn remove(screen: *Screen, drawer: *Dock) void {
-    var link: *[*c]Chain = &screen.drawers;
-    while (link.* != null) : (link = &link.*.*.next) if (link.*.*.adrawer == @as([*c]Dock, drawer)) {
-        const found = link.*;
-        link.* = found.*.next;
-        gpa.destroy(@as(*Chain, found));
+    var link = &screen.drawers;
+    while (link.*) |found| : (link = &found.next) if (found.adrawer == drawer) {
+        link.* = found.next;
+        gpa.destroy(found);
         screen.drawer_count -= 1;
         return;
     };
@@ -80,7 +79,7 @@ pub fn newName(screen: *const Screen) [*:0]const u8 {
         const name = std.fmt.bufPrintSentinel(&static.buffer, "Drawer{d}", .{i}, 0) catch unreachable;
         var others: Iterator = .all(screen);
         while (others.next()) |drawer| {
-            if (std.mem.orderZ(u8, mainIcon(drawer).wm_instance, name) == .eq) break;
+            if (std.mem.orderZ(u8, mainIcon(drawer).wm_instance.?, name) == .eq) break;
         } else return name;
     }
     common.warning(@src(), "all names for drawers are in use", .{});
@@ -99,7 +98,7 @@ pub fn wIsADrawer(icon: ?*const AppIcon) c_int {
 /// The drawer that is there instead of an icon of the dock.
 pub fn inRow(screen: *const Screen, row: c_int) ?*Dock {
     var others: Iterator = .all(screen);
-    while (others.next()) |drawer| if (drawer.y_pos -% screen.dock.*.y_pos == row *% iconSize()) return drawer;
+    while (others.next()) |drawer| if (drawer.y_pos -% screen.dock.?.y_pos == row *% iconSize()) return drawer;
     return null;
 }
 
@@ -114,15 +113,15 @@ fn isFree(dock: *const Dock, row: c_int) bool {
 fn freeRow(dock: *const Dock) ?c_int {
     for ([_]c_int{ 1, -1 }) |direction| {
         var i: c_int = 1;
-        while (i < dock.max_icons) : (i += 1) if (isFree(dock, direction * i)) return direction * i;
+        while (i < dock.maxIcons()) : (i += 1) if (isFree(dock, direction * i)) return direction * i;
     }
     return null;
 }
 
 /// Nothing happens if there is no room.
 pub fn add(screen: *Screen) void {
-    const dock: *Dock = screen.dock;
-    if (dock.icon_count + screen.drawer_count >= dock.max_icons) return;
+    const dock: *Dock = screen.dock.?;
+    if (dock.icon_count + screen.drawer_count >= dock.maxIcons()) return;
     const row = freeRow(dock) orelse return;
 
     const drawer = dock_file.wDockCreate(screen, dock_file.kinds.drawer, null);
@@ -146,7 +145,7 @@ pub fn destroy(drawer: *Dock) void {
         // It may have to ask for the command, and the program may end meanwhile
         common.retain(icon);
         defer common.release(icon);
-        const row = @divTrunc(drawer.y_pos -% screen.dock.*.y_pos, iconSize());
+        const row = @divTrunc(drawer.y_pos -% screen.dock.?.y_pos, iconSize());
         if (dock_file.wDockMoveIconBetweenDocks(drawer, screen.dock, icon, 0, row) != 0) {
             cores.wCoreMove(coreOf(icon), drawer.x_pos, drawer.y_pos);
             cores.wCoreMap(coreOf(icon));
@@ -155,7 +154,7 @@ pub fn destroy(drawer: *Dock) void {
 
     appicons.wAppIconDestroy(main);
     remove(screen, drawer);
-    if (screen.attracting_drawer == @as([*c]Dock, drawer)) screen.attracting_drawer = null;
+    if (screen.attracting_drawer == drawer) screen.attracting_drawer = null;
     dock_file.free(drawer);
 }
 
@@ -166,7 +165,7 @@ pub fn swap(screen: *Screen, x: c_int) void {
 
     var others: Iterator = .all(screen);
     while (others.next()) |drawer| {
-        drawer.on_right_side = screen.dock.*.on_right_side;
+        drawer.on_right_side = screen.dock.?.on_right_side;
         drawer.x_pos = x;
         for (iconsOf(drawer)) |maybe| if (maybe) |icon| {
             useSide(drawer, icon);

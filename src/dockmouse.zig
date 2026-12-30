@@ -67,12 +67,12 @@ fn hasModifier(event: *const events.Event) bool {
 fn pressed(descriptor: [*c]objects.Object, press: [*c]events.Event) callconv(.c) void {
     const event: *events.Event = press;
     const icon = iconOf(descriptor);
-    const dock: *Dock = icon.dock;
+    const dock: *Dock = icon.dock.?;
     const screen = screenOf(icon);
     if (icon.editing or global.program.state == .modal) return;
 
     screen.last_dock = dock;
-    if (dock.menu.?.flags.mapped) menus.wMenuUnmap(dock.menu.?);
+    if (dock.menu.flags.mapped) menus.wMenuUnmap(dock.menu);
 
     const is_main = icon.xindex == 0 and icon.yindex == 0;
     const is_clip = dock.type == dock_file.kinds.clip;
@@ -114,9 +114,9 @@ fn openWorkspaceMenu(screen: *Screen, event: *events.Event) void {
 
 /// A double click, or a single one if the user prefers that.
 fn open(icon: *AppIcon, event: *const events.Event) void {
-    const dock: *Dock = icon.dock;
+    const dock: *Dock = icon.dock.?;
     const screen: *Screen = dock.screen_ptr;
-    if (icon.icon.*.owner != null and !has(event, c.ControlMask)) return goTo(icon, event);
+    if (icon.icon.owner != null and !has(event, c.ControlMask)) return goTo(icon, event);
     if (event.button != c.Button1) return;
 
     const can_launch = !icon.running or has(event, c.ControlMask);
@@ -140,13 +140,13 @@ fn open(icon: *AppIcon, event: *const events.Event) void {
 /// To the workspace where the program was used last, or it comes here.
 fn goTo(icon: *AppIcon, event: *const events.Event) void {
     const screen = screenOf(icon);
-    const leader = icon.icon.*.owner.*.main_window;
+    const leader = icon.icon.owner.?.main_window;
     const application: *applications.Application = objects.wApplicationOf(leader).?;
     const comes_here = has(event, c.ShiftMask);
     if (!comes_here and application.last_workspace != screen.current_workspace) workspaces.wWorkspaceChange(screen, application.last_workspace);
     // It may quit during the change of the workspace, and again here
     hide.wUnhideApplication(objects.wApplicationOf(leader), @intFromBool(event.button == c.Button2), @intFromBool(comes_here));
-    if (hasModifier(event) and objects.wApplicationOf(leader) != null) hide.wHideOtherApplications(icon.icon.*.owner);
+    if (hasModifier(event) and objects.wApplicationOf(leader) != null) hide.wHideOtherApplications(icon.icon.owner);
 }
 
 // The buttons in the corners of the clip
@@ -168,13 +168,13 @@ const Button = enum {
     fn show(button: Button, screen: *Screen, clip: *Dock) void {
         clip.lclip_button_pushed = button == .back;
         clip.rclip_button_pushed = button == .forward;
-        iconpaint.wIconPaint(screen.clip_icon.*.icon);
+        iconpaint.wIconPaint(screen.clip_icon.?.icon);
     }
 };
 
 /// Changes the workspace if the pointer is still above a button at the end.
 fn hold(screen: *Screen, press: *const events.Event) void {
-    const clip: *Dock = screen.clip_icon.*.dock;
+    const clip: *Dock = screen.clip_icon.?.dock.?;
     var button: Button = .at(press.x, press.y);
     button.show(screen, clip);
     while (true) {
@@ -208,7 +208,7 @@ fn hold(screen: *Screen, press: *const events.Event) void {
         } else if (cycles) workspaces.wWorkspaceChange(screen, last),
         .none => {},
     }
-    iconpaint.wIconPaint(screen.clip_icon.*.icon);
+    iconpaint.wIconPaint(screen.clip_icon.?.icon);
 }
 
 // Moving all of them
@@ -303,7 +303,7 @@ const Move = struct {
                 if (preferences.flags.wrap_appicons_in_dock) move.wrap();
             },
             else => {
-                const real_dock: *Dock = move.screen.dock;
+                const real_dock: *Dock = move.screen.dock.?;
                 var column: c_int = undefined;
                 var row: c_int = undefined;
                 if (slots.wDockSnapIcon(real_dock, move.main, move.x, move.y, &column, &row, c.True) != 0) {
@@ -334,7 +334,7 @@ const Move = struct {
     fn wrappedRow(move: *Move, icon: *const AppIcon) ?struct { index: c_int, y: c_int } {
         const dock = move.dock;
         if (slots.isOnScreen(move.screen, icon.x_pos, icon.y_pos)) return null;
-        const length = iconSize() * dock.max_icons;
+        const length = iconSize() * dock.maxIcons();
         const y = @rem(icon.y_pos +% length, length);
         const index = @divTrunc(y - dock.y_pos, iconSize());
         if (!slots.isOnScreen(move.screen, icon.x_pos, y)) return null;
@@ -379,7 +379,7 @@ fn startTimer(timer: *timers.Timer, delay: c_int, comptime function: fn (*Dock) 
 
 /// The drawers are raised together with the dock.
 fn raisedWith(dock: *Dock) *Dock {
-    return if (dock.type == dock_file.kinds.drawer) dock.screen_ptr.*.dock else dock;
+    return if (dock.type == dock_file.kinds.drawer) dock.screen_ptr.dock.? else dock;
 }
 
 fn entered(descriptor: [*c]objects.Object, _: [*c]events.Event) callconv(.c) void {
@@ -406,7 +406,7 @@ pub fn left(dock: *Dock) void {
     if (events.wTakeEvent(c.EnterNotify, c.None, &event) == 0) return;
     events.wPutBackEvent(&event);
     if (@as(?*objects.Object, objects.wObjectOf(event.window))) |descriptor| {
-        if (descriptor.parent_type == .dock_icon and iconOf(descriptor).dock == @as([*c]Dock, dock)) return;
+        if (descriptor.parent_type == .dock_icon and iconOf(descriptor).dock == dock) return;
     }
 
     const raised = raisedWith(dock);

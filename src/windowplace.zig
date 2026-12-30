@@ -186,7 +186,7 @@ pub fn wWindowChangeWorkspace(window: *Window, workspace: c_int) void {
 
 fn showIcon(window: *const Window, there: bool) void {
     const icon: *icons.Icon = window.icon orelse return;
-    if (there) cores.wCoreMap(icon.core.?) else cores.wCoreUnmap(icon.core.?);
+    if (there) cores.wCoreMap(icon.core) else cores.wCoreUnmap(icon.core);
     icon.mapped = there;
 }
 

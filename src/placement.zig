@@ -49,7 +49,7 @@ fn iconPosition(object: *const x11_window_zig.Core, workspace: c_int) ?Point {
         },
         .miniwindow => {
             const icon: *const icons.Icon = @ptrCast(@alignCast(parent));
-            const owner: *const windows.Window = icon.owner;
+            const owner: *const windows.Window = icon.owner.?;
             return if (isHere(owner, workspace) and icon.mapped) .{ .x = owner.icon_x, .y = owner.icon_y } else null;
         },
         .window => {
@@ -83,7 +83,7 @@ pub fn PlaceIcon(screen: *screens.Screen, x: *c_int, y: *c_int, head: c_int) voi
     // Not under the dock
     if (screen.dock) |dock| {
         const offset = size + c.DOCK_EXTRA_SPACE;
-        if (dock.*.on_right_side) area.x2 -= offset else area.x1 += offset;
+        if (dock.on_right_side) area.x2 -= offset else area.x1 += offset;
     }
     const place = freeSlot(screen, area, size) orelse Point{ .x = 0, .y = 0 };
     x.* = cast(c_int, place.x);

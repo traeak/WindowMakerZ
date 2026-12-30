@@ -231,7 +231,7 @@ fn groupChanged(window: *Window, old: c.Window, new: c.Window) void {
 fn updateIcons(window: *const Window) void {
     if (window.flags.miniaturized) if (window.icon) |icon| icons.wIconUpdate(icon);
     const application: *const applications.Application = objects.wApplicationOf(window.main_window) orelse return;
-    if (application.app_icon) |icon| icons.wIconUpdate(icon.*.icon);
+    if (application.app_icon) |icon| icons.wIconUpdate(icon.icon);
 }
 
 /// WM_TRANSIENT_FOR has changed: whether this is a dialog, and of which window.

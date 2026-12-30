@@ -114,7 +114,7 @@ fn execute(icon: *AppIcon, command: [*:0]const u8, saved: ?*savedstates.State) c
     }
     const state = saved orelse new: {
         const state = gpa.create(savedstates.State) catch common.oom();
-        const is_everywhere = icon.dock == screen.dock or icon.dock.*.type == dock_file.kinds.drawer or icon.omnipresent;
+        const is_everywhere = icon.dock == screen.dock or icon.dock.?.type == dock_file.kinds.drawer or icon.omnipresent;
         state.* = std.mem.zeroInit(savedstates.State, .{
             .workspace = if (is_everywhere) -1 else screen.current_workspace,
             .hidden = -1,
@@ -195,7 +195,7 @@ pub fn wDockLaunchWithState(maybe: ?*AppIcon, state: *savedstates.State) void {
     icon.paste_launch = false;
     common.retain(icon);
     defer common.release(icon);
-    icon.pid = execute(icon, icon.command, state);
+    icon.pid = execute(icon, icon.command.?, state);
     if (icon.destroyed or icon.pid <= 0 or icon.forced_dock or icon.buggy_app) return;
     icon.launching = true;
     paint(icon);
@@ -228,7 +228,7 @@ fn withWindow(dock: ?*Dock, window: c.Window) ?*AppIcon {
 pub fn receiveDrop(screen: *Screen, window: c.Window) void {
     const icon = iconWith(screen, window) orelse return;
     // Else the program in the icon should get it
-    if (icon.icon.*.icon_win == c.None) launch(icon, .drop);
+    if (icon.icon.icon_win == c.None) launch(icon, .drop);
 }
 
 // Windows of programs that may have an icon
@@ -298,7 +298,7 @@ fn slideIn(dock: *const Dock, icon: *const AppIcon, program: Program) void {
     defer appicons.wAppIconDestroy(copy);
     var x: c_int = 0;
     var y: c_int = 0;
-    placement.PlaceIcon(screen, &x, &y, xinerama.wGetHeadForWindow(copy.icon.*.owner));
+    placement.PlaceIcon(screen, &x, &y, xinerama.wGetHeadForWindow(copy.icon.owner));
     appicons.wAppIconMove(copy, x, y);
     if (dock.lowered) stacking.wLowerFrame(coreOf(copy));
     cores.wCoreMap(coreOf(copy));

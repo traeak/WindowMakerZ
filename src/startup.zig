@@ -227,17 +227,16 @@ fn restore(screen: *managed.Screen) void {
 
 fn launchDocked(screen: *managed.Screen) void {
     const flags = &preferences.flags;
-    if (!flags.nodock and screen.dock != null) launch(screen, screen.dock, 0);
+    if (!flags.nodock) if (screen.dock) |dock| launch(screen, dock, 0);
     if (!flags.noclip) {
         var i: c_int = 0;
         while (i < screen.workspace_count) : (i += 1) {
-            const clip = screen.workspaces[cast(usize, i)].*.clip;
-            if (clip != null) launch(screen, clip, i);
+            if (screen.workspaces[cast(usize, i)].*.clip) |clip| launch(screen, clip, i);
         }
     }
     if (!flags.nodrawer) {
-        var drawer = screen.drawers;
-        while (drawer != null) : (drawer = drawer.*.next) launch(screen, drawer.*.adrawer, 0);
+        var next = screen.drawers;
+        while (next) |drawer| : (next = drawer.next) launch(screen, drawer.adrawer, 0);
     }
 }
 

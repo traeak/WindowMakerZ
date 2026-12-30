@@ -60,9 +60,9 @@ pub fn read(window: c.Window) ?*c.RImage {
 pub fn update(window: *windows.Window) void {
     if (window.net_icon_image != null) c.RReleaseImage(window.net_icon_image);
     window.net_icon_image = read(window.client_win);
-    if (window.icon != null) icons.wIconUpdate(window.icon);
+    if (window.icon) |icon| icons.wIconUpdate(icon);
     const application: *applications.Application = objects.wApplicationOf(window.main_window) orelse return;
-    if (application.app_icon != null) icons.wIconUpdate(application.app_icon.*.icon);
+    if (application.app_icon) |icon| icons.wIconUpdate(icon.icon);
 }
 
 /// A panel can show the icons of miniaturized windows itself.
@@ -89,8 +89,8 @@ pub fn updatePlace(window: *windows.Window) void {
 fn removeIcon(window: *windows.Window) void {
     const icon: *icons.Icon = window.icon orelse return;
     if (!icon.mapped) return;
-    cores.wCoreUnmap(icon.core.?);
-    stacking.RemoveFromStackList(icon.core.?);
+    cores.wCoreUnmap(icon.core);
+    stacking.RemoveFromStackList(icon.core);
     icons.wIconDestroy(icon);
     window.icon = null;
 }

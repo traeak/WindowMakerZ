@@ -88,7 +88,7 @@ pub const Window = extern struct {
     event_mask: c_long,
     flags: Flags,
     /// Null if it is not miniaturized.
-    icon: [*c]icons.Icon,
+    icon: ?*icons.Icon,
     icon_x: c_int,
     icon_y: c_int,
     icon_w: c_int,

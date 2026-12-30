@@ -101,7 +101,7 @@ fn nameForHeight(buffer: []u8, screen: *const Screen) [:0]u8 {
 
 /// Keeps the icons for other heights of the screen, which are in the state from before.
 pub fn saveDock(screen: *Screen, maybe_old: ?*const PropList) void {
-    const state = describe(screen.dock);
+    const state = describe(screen.dock.?);
     if (maybe_old) |old| if (old.value == .dictionary) for (old.value.dictionary.keys(), old.value.dictionary.values()) |key, value| {
         const name = key.text() orelse continue;
         if (!std.ascii.startsWithIgnoreCase(name, applications) or state.get(name) != null) continue;
@@ -112,11 +112,11 @@ pub fn saveDock(screen: *Screen, maybe_old: ?*const PropList) void {
 
 /// The main icon.
 pub fn wClipSaveState(screen: *Screen) void {
-    plist.put(plist.sessionOf(screen).?, "Clip", describeIcon(screen.clip_icon));
+    plist.put(plist.sessionOf(screen).?, "Clip", describeIcon(screen.clip_icon.?));
 }
 
 pub fn describeClip(workspace: *const workspaces.Workspace) *PropList {
-    return describe(workspace.clip);
+    return describe(workspace.clip.?);
 }
 
 pub fn wDrawersSaveState(screen: *Screen) void {
@@ -271,7 +271,7 @@ fn restorePrograms(dock: *Dock, state: *const PropList) void {
     const is_dock = dock.type == dock_file.kinds.dock;
     if (is_dock) dock.icon_count = 0;
     for (states) |its_state| {
-        if (dock.icon_count >= dock.max_icons) {
+        if (dock.icon_count >= dock.maxIcons()) {
             common.warning(@src(), tr("there are too many icons stored in dock. Ignoring what doesn't fit"), .{});
             break;
         }
@@ -300,7 +300,7 @@ pub fn wDrawersRestoreState(screen: *Screen) void {
 }
 
 fn restoreDrawer(screen: *Screen, state: *const PropList) void {
-    const dock: *const Dock = screen.dock;
+    const dock: *const Dock = screen.dock.?;
     const drawer = dock_file.wDockCreate(screen, dock_file.kinds.drawer, if (getText(state, "Name")) |name| name.ptr else null);
     const main = mainIcon(drawer);
     restoreCommands(main, state);
@@ -309,7 +309,7 @@ fn restoreDrawer(screen: *Screen, state: *const PropList) void {
         var y: c_int = 0;
         if (c.sscanf(text.ptr, "%i,%i", &x, &y) != 2) complain("Position");
         // The screen may have been bigger before
-        const row = @min(@divTrunc(y -% dock.y_pos, iconSize()), dock.max_icons - 1);
+        const row = @min(@divTrunc(y -% dock.y_pos, iconSize()), dock.maxIcons() - 1);
         dock_file.move(drawer, dock.x_pos, position(dock.y_pos, row));
     } else complain("Position");
 
@@ -327,7 +327,7 @@ fn restoreDrawer(screen: *Screen, state: *const PropList) void {
 
     const list = its_dock.get(applications) orelse return;
     for (list.items() orelse return) |its_state| {
-        if (drawer.icon_count >= drawer.max_icons) {
+        if (drawer.icon_count >= drawer.maxIcons()) {
             common.warning(@src(), tr("there are too many icons stored in drawer. Ignoring what doesn't fit"), .{});
             break;
         }

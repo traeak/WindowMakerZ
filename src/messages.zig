@@ -91,7 +91,7 @@ fn passOn(event: *const events.Event) void {
     const object: *objects.Object = objects.wObjectOf(event.window) orelse return;
     const icon: *icons.Icon = switch (object.parent_type) {
         .miniwindow => @ptrCast(@alignCast(object.parent orelse return)),
-        .dock_icon, .app_icon => @as(*appicons.AppIcon, @ptrCast(@alignCast(object.parent))).icon orelse return,
+        .dock_icon, .app_icon => @as(*appicons.AppIcon, @ptrCast(@alignCast(object.parent))).icon,
         else => return,
     };
     const owner: *windows.Window = icon.owner orelse return;

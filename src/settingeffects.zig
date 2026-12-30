@@ -100,7 +100,7 @@ pub fn showStickyIcons(screen: *Screen) Refresh {
 }
 
 pub fn moveDock(screen: *Screen) Refresh {
-    if (screen.dock != null) docks.wDockSwap(screen.dock);
+    if (screen.dock) |dock| docks.wDockSwap(dock);
     return .{};
 }
 

@@ -747,8 +747,8 @@ pub const Inspector = struct {
         }
         const use_file = common.hasAttribute(window, "always_user_icon");
         const app_icon = application.?.app_icon;
-        for ([_][*c]icon_zig.Icon{ if (app_icon != null) app_icon.*.icon else null, window.icon }) |icon| {
-            if (icon == null) continue;
+        for ([_]?*icon_zig.Icon{ if (app_icon) |its_icon| its_icon.icon else null, window.icon }) |maybe| {
+            const icon = maybe orelse continue;
             if (use_file) {
                 _ = icon_zig.wIconChangeImageFile(icon, file.?);
             } else if (icon_zig.get_rimage_icon_from_wm_hints(icon)) |image| {

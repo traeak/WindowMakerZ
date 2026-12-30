@@ -19,7 +19,7 @@ pub fn unselectAll(screen: *screens.Screen) void {
         const left = windowlist.windows(screen.selected_windows);
         if (left.len == 0) break;
         const window = left[0];
-        if (window.flags.miniaturized) if (@as(?*icons.Icon, window.icon)) |icon| if (icon.selected) icons.wIconSelect(icon);
+        if (window.flags.miniaturized) if (window.icon) |icon| if (icon.selected) icons.wIconSelect(icon);
         focus.wSelectWindow(window, c.False);
     }
     windowlist.free(&screen.selected_windows);

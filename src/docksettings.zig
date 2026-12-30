@@ -47,7 +47,7 @@ pub const DockSettings = struct {
         settings.icon = icon;
         settings.closed = false;
         settings.chooser = null;
-        const screen = icon.icon.*.core.?.screen_ptr;
+        const screen = icon.icon.core.screen_ptr;
         const scale: Scale = .current();
         try settings.fill(screen, scale);
         icon.panel = settings;
@@ -59,8 +59,8 @@ pub const DockSettings = struct {
         const h: c_int = settings.dialog.panel.image.height;
         const middle = head.pos.x + @divTrunc(@as(c_int, @intCast(head.size.width)), 2);
         const bottom = head.pos.y + @as(c_int, @intCast(head.size.height));
-        const x = if (icon.dock != null and icon.dock.*.type == docks.kinds.dock)
-            (if (icon.dock.*.on_right_side) middle else middle - w - scale.x(2))
+        const x = if (icon.dock != null and icon.dock.?.type == docks.kinds.dock)
+            (if (icon.dock.?.on_right_side) middle else middle - w - scale.x(2))
         else
             head.pos.x + @divTrunc(@as(c_int, @intCast(head.size.width)) - w, 2);
         const y = if (icon.y_pos + h > bottom) bottom - h - 3 * scale.y(10) else icon.y_pos;
@@ -266,9 +266,9 @@ pub const DockSettings = struct {
         return true;
     }
 
-    fn replace(old: *[*c]u8, new: ?[*:0]u8) void {
+    fn replace(old: *?[*:0]u8, new: ?[*:0]u8) void {
         if (old.* != null) common.free(old.*);
-        old.* = new orelse null;
+        old.* = new;
     }
 
     /// A single "-" is none as well.

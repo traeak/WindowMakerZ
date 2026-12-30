@@ -107,21 +107,21 @@ fn enteredFrame(object: *objects.Object) void {
 
 fn enteredMiniwindow(object: *objects.Object) void {
     const icon: *icons.Icon = @ptrCast(@alignCast(object.parent));
-    const screen = icon.core.?.screen_ptr;
+    const screen = icon.core.screen_ptr;
 
     if (icon.icon_name == null) return wBalloonHide(screen);
     const balloon = Balloon.of(screen);
-    balloon.height = cast(c_int, icon.core.?.height);
-    balloon.text = common.copyText(icon.icon_name);
+    balloon.height = cast(c_int, icon.core.height);
+    balloon.text = common.copyText(icon.icon_name.?);
     // The icon may go away before the timer ends
     if (icon.mini_preview != null) balloon.preview = c.RRetainImage(icon.mini_preview);
-    balloon.object = icon.core.?.window;
+    balloon.object = icon.core.window;
     showSoon(screen, object.parent_type, .app_icon);
 }
 
 fn enteredAppIcon(object: *objects.Object) void {
     const app_icon: *appicons.AppIcon = @ptrCast(@alignCast(object.parent));
-    const core = app_icon.icon.*.core.?;
+    const core = app_icon.icon.core;
     const screen = core.screen_ptr;
     const balloon = Balloon.of(screen);
 
@@ -132,7 +132,7 @@ fn enteredAppIcon(object: *objects.Object) void {
 }
 
 fn describe(screen: *screens.Screen, app_icon: *appicons.AppIcon, docked: bool) ?[*:0]u8 {
-    if (app_icon == @as(?*appicons.AppIcon, screen.clip_icon)) {
+    if (app_icon == screen.clip_icon) {
         // There is not much space for the name of the workspace
         const name = screen.workspaces[@intCast(screen.current_workspace)].*.name;
         return if (std.mem.span(name).len > 5) common.copyText(name) else null;

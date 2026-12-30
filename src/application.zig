@@ -25,7 +25,7 @@ pub const Application = extern struct {
     main_window: c.Window = 0,
     main_window_desc: [*c]windows.Window = null,
     menu: ?*menus.Menu = null,
-    app_icon: [*c]appicons.AppIcon = null,
+    app_icon: ?*appicons.AppIcon = null,
     refcount: c_int = 0,
     /// The window that had the focus before the program was hidden.
     last_focused: [*c]windows.Window = null,
@@ -64,7 +64,7 @@ pub fn wApplicationCreate(window: *windows.Window) ?*Application {
     if (objects.wApplicationOf(main_window)) |known| {
         known.refcount += 1;
         if (known.app_icon) |icon| {
-            if (icon.*.docked and icon.*.relaunching and known.main_window_desc.*.fake_group != null) docklaunch.wDockFinishLaunch(icon);
+            if (icon.docked and icon.relaunching and known.main_window_desc.*.fake_group != null) docklaunch.wDockFinishLaunch(icon);
         }
         return known;
     }
@@ -119,9 +119,9 @@ pub fn wApplicationDestroy(maybe: ?*Application) void {
 }
 
 pub fn wApplicationActivate(application: *Application) void {
-    if (application.app_icon) |icon| icons.wIconSetHighlited(icon.*.icon, c.True);
+    if (application.app_icon) |icon| icons.wIconSetHighlited(icon.icon, c.True);
 }
 
 pub fn wApplicationDeactivate(application: *Application) void {
-    if (application.app_icon) |icon| icons.wIconSetHighlited(icon.*.icon, c.False);
+    if (application.app_icon) |icon| icons.wIconSetHighlited(icon.icon, c.False);
 }

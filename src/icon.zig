@@ -36,28 +36,29 @@ const c = common.c;
 const gpa = common.gpa;
 
 /// The window of an icon, for programs and for miniaturized windows.
-pub const Icon = extern struct {
-    core: ?*cores.Core,
-    owner: [*c]windows.Window,
+pub const Icon = struct {
+    core: *cores.Core,
+    /// Null for a docked program that does not run.
+    owner: ?*windows.Window = null,
     /// What the client calls it.
-    icon_name: [*c]u8,
+    icon_name: ?[*:0]u8 = null,
     /// What the client shows in it.
-    icon_win: c.Window,
+    icon_win: c.Window = c.None,
     /// Where the picture is from.
-    file: [*c]u8,
-    file_image: [*c]c.RImage,
-    tile_type: u8,
-    show_title: bool,
-    selected: bool,
+    file: ?[*:0]u8 = null,
+    file_image: ?*c.RImage = null,
+    tile_type: u8 = 0,
+    show_title: bool = false,
+    selected: bool = false,
     /// Of the dashes around a selected one.
-    step: u8,
-    shadowed: bool,
-    mapped: bool,
-    highlighted: bool,
+    step: u8 = 0,
+    shadowed: bool = false,
+    mapped: bool = false,
+    highlighted: bool = false,
     /// What the window contained.
-    mini_preview: [*c]c.RImage,
+    mini_preview: ?*c.RImage = null,
     /// Moves the dashes of a selected one.
-    blink_timer: timers.Timer,
+    blink_timer: timers.Timer = 0,
 };
 
 /// What is behind the picture of an icon.
@@ -109,7 +110,7 @@ fn create(screen: *screens.Screen, x: c_int, y: c_int) *Icon {
     const size = preferences.icon_size;
     const core: *cores.Core = cores.wCoreCreateTopLevel(screen, x, y, size, size, 0, null);
     const icon = gpa.create(Icon) catch common.oom();
-    icon.* = std.mem.zeroInit(Icon, .{ .core = core });
+    icon.* = .{ .core = core };
 
     // The icon of an application changes these
     core.descriptor.handle_mousedown = pressed;
@@ -142,7 +143,7 @@ pub fn wIconDestroy(icon: *Icon) void {
     if (icon.icon_name != null) common.free(icon.icon_name);
     if (icon.mini_preview != null) c.RReleaseImage(icon.mini_preview);
     forgetImage(icon);
-    cores.wCoreDestroy(icon.core.?);
+    cores.wCoreDestroy(icon.core);
     gpa.destroy(icon);
 }
 
@@ -153,10 +154,10 @@ pub fn wIconChangeTitle(changed: ?*Icon, owner: ?*Window) void {
     if (icon.icon_name != null) common.free(icon.icon_name);
 
     icon.icon_name = windowhints.iconName(window);
-    if (icon.icon_name != null and icon.icon_name[0] == 0) {
-        common.free(icon.icon_name);
+    if (icon.icon_name) |name| if (name[0] == 0) {
+        common.free(name);
         icon.icon_name = null;
-    }
+    };
     if (icon.icon_name == null) icon.icon_name = properties.wGetIconName(window);
     if (icon.icon_name == null) icon.icon_name = windowhints.wNETWMGetWindowName(window);
     if (icon.icon_name == null) icon.icon_name = properties.wGetName(window);
@@ -189,7 +190,7 @@ pub fn wIconChangeImageFile(icon: *Icon, file: [*c]const u8) c_int {
     if (file == null) return 1;
     const path = imagefile.FindImage(preferences.icon_path, file);
     if (path == null) return 0;
-    const image = wdefaults.get_rimage_from_file(icon.core.?.screen_ptr, path, preferences.icon_size);
+    const image = wdefaults.get_rimage_from_file(icon.core.screen_ptr, path, preferences.icon_size);
     if (image == null) {
         common.free(path);
         return 0;
@@ -303,7 +304,7 @@ pub fn set_icon_image_from_database(icon: *Icon, instance: [*c]const u8, class: 
     if (file == null) return;
     forgetImage(icon);
     icon.file = file;
-    icon.file_image = wdefaults.get_rimage_from_file(icon.core.?.screen_ptr, file, preferences.icon_size);
+    icon.file_image = wdefaults.get_rimage_from_file(icon.core.screen_ptr, file, preferences.icon_size);
 }
 
 /// Does not take the image.
@@ -340,7 +341,7 @@ pub fn wIconUpdate(icon: *Icon) void {
 /// The one it has, or the default one.
 fn useOwnImage(icon: *Icon) void {
     if (icon.file_image != null) return;
-    const screen = icon.core.?.screen_ptr;
+    const screen = icon.core.screen_ptr;
     if (screen.def_icon_rimage == null) screen.def_icon_rimage = wdefaults.get_default_image(screen);
     forgetImage(icon);
     icon.file_image = c.RRetainImage(screen.def_icon_rimage);
@@ -351,7 +352,7 @@ fn takeWindow(icon: *Icon) void {
         return common.warning(@src(), "Drawable invalid, skip reparenting dock app to icon.", .{});
     // The program would get the clicks that move the icon
     if (x11_client.wIconWindowWantsClicks(icon) != 0)
-        input.wGrabButton(icon.core.?.window, c.Button1, @bitCast(preferences.modifier_mask), c.ButtonPressMask, cursors.shapes.arrow);
+        input.wGrabButton(icon.core.window, c.Button1, @bitCast(preferences.modifier_mask), c.ButtonPressMask, cursors.shapes.arrow);
 }
 
 /// The caller has to release it.
@@ -369,7 +370,7 @@ pub fn get_rimage_icon_from_wm_hints(hinted: ?*Icon) ?*Image {
 fn imageFromHints(icon: *Icon, window: *Window) ?*Image {
     const hints: *const c.XWMHints = window.wm_hints orelse return null;
     if (hints.flags & c.IconPixmapHint == 0 or hints.icon_pixmap == c.None) return null;
-    return present.wGrabAll(icon.core.?.screen_ptr, hints.icon_pixmap, if (hints.flags & c.IconMaskHint != 0) hints.icon_mask else c.None);
+    return present.wGrabAll(icon.core.screen_ptr, hints.icon_pixmap, if (hints.flags & c.IconMaskHint != 0) hints.icon_mask else c.None);
 }
 
 fn iconOf(descriptor: [*c]objects.Object) *Icon {
@@ -382,8 +383,8 @@ fn exposed(descriptor: [*c]objects.Object, event: [*c]events.Event) callconv(.c)
 
 fn pressed(descriptor: [*c]objects.Object, event: [*c]events.Event) callconv(.c) void {
     const icon = iconOf(descriptor);
-    const core = icon.core.?;
-    const window: *Window = icon.owner;
+    const core = icon.core;
+    const window: *Window = icon.owner.?;
     const button = event.*.button;
 
     if (global.program.state == .modal) return;

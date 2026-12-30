@@ -44,7 +44,7 @@ fn placeOf(offset: c_int) c_int {
 pub fn wDockSnapIcon(dock: *Dock, icon: *AppIcon, x: c_int, y: c_int, column: *c_int, row: *c_int, redocking: c_int) c.Bool {
     if (preferences.flags.noupdates) return c.False;
     const stays = redocking != 0;
-    if (!stays and dock.icon_count >= dock.max_icons) return c.False;
+    if (!stays and dock.icon_count >= dock.maxIcons()) return c.False;
 
     const wanted: Place = .{ .x = placeOf(x -% dock.x_pos), .y = placeOf(y -% dock.y_pos) };
     if (!isOnScreen(dock.screen_ptr, position(dock.x_pos, wanted.x), position(dock.y_pos, wanted.y))) return c.False;
@@ -61,7 +61,7 @@ pub fn wDockSnapIcon(dock: *Dock, icon: *AppIcon, x: c_int, y: c_int, column: *c
 /// Also for the main icon of a drawer.
 fn inDock(dock: *Dock, icon: *AppIcon, wanted: Place, stays: bool, y: c_int) ?Place {
     const is_above = wanted.x == 0;
-    if (icon.dock != @as([*c]Dock, dock) and !is_above and !drawers.isMainIcon(icon)) return null;
+    if (icon.dock != dock and !is_above and !drawers.isMainIcon(icon)) return null;
     if (!stays and !is_above) return null;
     // The drawer gets it
     if (drawers.inRow(dock.screen_ptr, wanted.y) != null) return null;
@@ -149,31 +149,31 @@ pub fn wDockFindFreeSlot(dock: *Dock, column: *c_int, row: *c_int) c.Bool {
 fn freePlace(dock: *Dock) ?Place {
     const screen: *Screen = dock.screen_ptr;
     if (dock.type == dock_file.kinds.drawer) {
-        if (dock.icon_count >= dock.max_icons) return null;
+        if (dock.icon_count >= dock.maxIcons()) return null;
         return .{ .x = if (dock.on_right_side) -dock.icon_count else dock.icon_count, .y = 0 };
     }
     // Those that are on all workspaces are only in the clip of the current one
     const is_other_clip = dock.type == dock_file.kinds.clip and dock != dock_file.currentClip(screen);
     const others = if (is_other_clip) screen.global_icon_count else 0;
-    if (dock.icon_count + others >= dock.max_icons) return null;
+    if (dock.icon_count + others >= dock.maxIcons()) return null;
 
     var taken: std.ArrayList(Place) = .empty;
     defer taken.deinit(gpa);
     for (iconsOf(dock)) |maybe| if (maybe) |icon| taken.append(gpa, .{ .x = icon.xindex, .y = icon.yindex }) catch common.oom();
     var next: ?*appicons.Chain = screen.global_icons;
-    while (next) |link| : (next = link.next) taken.append(gpa, .{ .x = link.aicon.*.xindex, .y = link.aicon.*.yindex }) catch common.oom();
+    while (next) |link| : (next = link.next) taken.append(gpa, .{ .x = link.aicon.xindex, .y = link.aicon.yindex }) catch common.oom();
 
     const size = iconSize();
     if (dock.type == dock_file.kinds.clip) {
-        const has_dock_right = !preferences.flags.nodock and screen.dock != null and screen.dock.*.on_right_side;
+        const has_dock_right = !preferences.flags.nodock and screen.dock != null and screen.dock.?.on_right_side;
         const width = @max(if (has_dock_right) screen.scr_width - size else screen.scr_width, dock.x_pos);
         if (slots.Corner.at(dock.x_pos, dock.y_pos, width - size, screen.scr_height - size)) |corner| {
-            const columns = @min(dock.max_icons, @divTrunc(screen.scr_width, size));
-            const rows = @min(dock.max_icons, @divTrunc(screen.scr_height, size));
+            const columns = @min(dock.maxIcons(), @divTrunc(screen.scr_width, size));
+            const rows = @min(dock.maxIcons(), @divTrunc(screen.scr_height, size));
             if (corner.freePlace(taken.items, columns, rows)) |place| return place;
         }
     }
-    return slots.freePlaceAround(taken.items, dock.max_icons, @as(Around, .{ .dock = dock }));
+    return slots.freePlaceAround(taken.items, dock.maxIcons(), @as(Around, .{ .dock = dock }));
 }
 
 const Around = struct {
