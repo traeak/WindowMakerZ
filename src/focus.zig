@@ -104,8 +104,8 @@ fn give(screen: *screens.Screen, window: *windows.Window, time: c.Time) void {
 }
 
 fn moveToHead(screen: *screens.Screen, window: *windows.Window, head: ?*windows.Window) void {
-    if (window.prev != null) window.prev.*.next = window.next;
-    if (window.next != null) window.next.*.prev = window.prev;
+    if (window.prev) |prev| prev.next = window.next;
+    if (window.next) |next| next.prev = window.prev;
     window.prev = head;
     head.?.next = window;
     window.next = null;

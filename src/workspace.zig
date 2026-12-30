@@ -296,7 +296,7 @@ fn showWindows(screen: *screens.Screen, number: c_int) ?*windows.Window {
     var wanted: ?*windows.Window = null;
     var omnipresent: ?*windows.Window = null;
 
-    const focused: *windows.Window = screen.focused_window;
+    const focused: *windows.Window = screen.focused_window.?;
     if ((isOmnipresent(focused) and isShown(focused) and canHaveFocus(focused)) or focused.flags.changing_workspace) wanted = focused;
 
     var next: ?*windows.Window = focused;
@@ -347,7 +347,7 @@ fn focusOne(screen: *screens.Screen, maybe: ?*windows.Window) void {
         } else wanted = null;
     }
     // All windows may be gone by now
-    if (@as(?*windows.Window, screen.focused_window)) |window| {
+    if (screen.focused_window) |window| {
         if (wanted == null and window.flags.mapped) wanted = window;
     }
     if (preferences.focus_mode == preferences.focus.click) return focus.wSetFocusTo(screen, wanted);

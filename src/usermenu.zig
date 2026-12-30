@@ -83,7 +83,7 @@ const Command = struct {
 
     fn chosen(_: *menus.Menu, entry: *menus.Entry) void {
         const command: *const Command = @ptrCast(@alignCast(entry.clientdata));
-        const window = command.screen.focused_window.*.client_win;
+        const window = command.screen.focused_window.?.client_win;
         for (command.keys) |key| input.wSendKey(window, key.code, key.modifiers);
     }
 };

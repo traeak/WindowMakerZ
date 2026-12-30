@@ -47,7 +47,7 @@ pub fn changed(event: *c.XEvent) void {
         if (concerned) |window| {
             const change = event.xcolormap;
             if (change.new != 0) {
-                if (window == @as(?*windows.Window, @ptrCast(screen.cmap_window)) and window.cmap_window_no == 0)
+                if (window == screen.cmap_window and window.cmap_window_no == 0)
                     screen.current_colormap = colormapOf(window.client_win) orelse screen.current_colormap;
                 reinstall = true;
             } else if (change.state == c.ColormapInstalled and change.colormap == screen.current_colormap) {

@@ -80,9 +80,9 @@ fn ownerWithHalfFocus(window: *const Window) ?*Window {
 }
 
 fn removeFromList(screen: *screens.Screen, window: *Window) void {
-    if (window.prev != null) window.prev.*.next = window.next;
-    if (window.next != null) {
-        window.next.*.prev = window.prev;
+    if (window.prev) |prev| prev.next = window.next;
+    if (window.next) |next| {
+        next.prev = window.prev;
     } else {
         screen.focused_window = window.prev;
     }

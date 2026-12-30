@@ -28,10 +28,10 @@ const properties = @import("x11/properties.zig");
 pub const FocusMode = enum(c_uint) { passive, no_input, locally_active, globally_active };
 
 /// A window of a client, or one of our dialogs.
-pub const Window = extern struct {
+pub const Window = struct {
     /// The list by focus: prev had it before.
-    prev: [*c]Window,
-    next: [*c]Window,
+    prev: ?*Window,
+    next: ?*Window,
     /// See retain() in common.zig.
     references: c_int,
     screen_ptr: [*c]screens.Screen,
@@ -188,7 +188,7 @@ pub fn addToList(screen: *screens.Screen, window: *Window) void {
 
 pub fn lastFrom(window: *Window) *Window {
     var last = window;
-    while (last.prev != null) last = last.prev;
+    while (last.prev) |prev| last = prev;
     return last;
 }
 

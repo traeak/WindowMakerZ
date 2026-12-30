@@ -50,7 +50,7 @@ fn isThere(screen: *const screens.Screen, window: *const Window) bool {
 /// The one that lost the focus first.
 fn lastOf(screen: *const screens.Screen) ?*Window {
     var last: *Window = screen.focused_window orelse return null;
-    while (last.prev != null) last = last.prev;
+    while (last.prev) |prev| last = prev;
     return last;
 }
 
@@ -114,8 +114,7 @@ fn showFrom(window: *Window, maybe: ?*const appicons.AppIcon) void {
 
 pub fn wHideApplication(maybe: ?*Application) void {
     const application = maybe orelse return common.warning(@src(), "trying to hide a non grouped window", .{});
-    const leader: *Window = application.main_window_desc orelse
-        return common.warning(@src(), "group leader not found for window group", .{});
+    const leader: *Window = application.main_window_desc;
     const screen: *screens.Screen = leader.screen_ptr;
     const focused: *Window = screen.focused_window orelse return;
 
@@ -159,7 +158,7 @@ fn paintIcon(application: *const Application) void {
 pub fn wUnhideApplication(maybe: ?*Application, all: c.Bool, bring_here: c.Bool) void {
     const application = maybe orelse return;
     const leader = application.main_window;
-    const screen: *screens.Screen = application.main_window_desc.*.screen_ptr;
+    const screen: *screens.Screen = application.main_window_desc.screen_ptr;
     const is_here = bring_here != 0;
 
     var focused: ?*Window = null;

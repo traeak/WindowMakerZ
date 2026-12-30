@@ -23,12 +23,12 @@ const gpa = common.gpa;
 pub const Application = extern struct {
     /// Of the leader of the group.
     main_window: c.Window = 0,
-    main_window_desc: [*c]windows.Window = null,
+    main_window_desc: *windows.Window,
     menu: ?*menus.Menu = null,
     app_icon: ?*appicons.AppIcon = null,
     refcount: c_int = 0,
     /// The window that had the focus before the program was hidden.
-    last_focused: [*c]windows.Window = null,
+    last_focused: ?*windows.Window = null,
     /// Where it was used last.
     last_workspace: c_int = 0,
     urgent_bounce_timer: timers.Timer = 0,
@@ -64,7 +64,7 @@ pub fn wApplicationCreate(window: *windows.Window) ?*Application {
     if (objects.wApplicationOf(main_window)) |known| {
         known.refcount += 1;
         if (known.app_icon) |icon| {
-            if (icon.docked and icon.relaunching and known.main_window_desc.*.fake_group != null) docklaunch.wDockFinishLaunch(icon);
+            if (icon.docked and icon.relaunching and known.main_window_desc.fake_group != null) docklaunch.wDockFinishLaunch(icon);
         }
         return known;
     }

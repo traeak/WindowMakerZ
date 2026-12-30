@@ -158,7 +158,7 @@ fn describe(screen: *screens.Screen, app_icon: *appicons.AppIcon, docked: bool) 
 fn countWindows(app_icon: *appicons.AppIcon) c_uint {
     if (app_icon.main_window == c.None) return 0;
     const application: *applications.Application = objects.wApplicationOf(app_icon.main_window) orelse return 0;
-    const leader: *window_zig.Window = application.main_window_desc orelse return 0;
+    const leader: *window_zig.Window = application.main_window_desc;
     const group: *leaders.Group = leader.fake_group orelse return 0;
     return @bitCast(group.retainCount - 1);
 }

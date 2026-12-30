@@ -268,7 +268,7 @@ fn findInDock(maybe: ?*Dock, main_window: c.Window) ?*AppIcon {
 pub fn paint_app_icon(maybe: ?*Application) void {
     const application = maybe orelse return;
     const icon: *AppIcon = application.app_icon orelse return;
-    const leader: *Window = application.main_window_desc orelse return;
+    const leader: *Window = application.main_window_desc;
     const screen: *Screen = leader.screen_ptr;
     icon.main_window = application.main_window;
     if (icon.docked) return;
@@ -301,7 +301,7 @@ pub fn unpaint_app_icon(maybe: ?*Application) void {
     const application = maybe orelse return;
     const icon: *AppIcon = application.app_icon orelse return;
     if (icon.docked) return;
-    const screen: *Screen = application.main_window_desc.*.screen_ptr;
+    const screen: *Screen = application.main_window_desc.screen_ptr;
     const clip = currentClip(screen);
     if (clip == null or !icon.attracted or !clip.?.collapsed) cores.wCoreUnmap(icon.icon.core);
 
@@ -330,7 +330,7 @@ pub fn removeAppIconFor(application: *Application) void {
         dock_zig.wDockDetach(icon.dock.?, icon);
     } else wAppIconDestroy(icon);
     application.app_icon = null;
-    if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(application.main_window_desc.*.screen_ptr, c.True);
+    if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(application.main_window_desc.screen_ptr, c.True);
 }
 
 // Their images
@@ -380,7 +380,7 @@ fn useImage(file: [*:0]const u8, instance: ?[*:0]const u8, class: ?[*:0]const u8
 // The menu
 
 fn openMenu(application: *Application, x: c_int, y: c_int) *menus.Menu {
-    const screen: *Screen = application.main_window_desc.*.screen_ptr;
+    const screen: *Screen = application.main_window_desc.screen_ptr;
     const menu = screen.icon_menu orelse new: {
         const new = createMenu(screen);
         // From now on it is one of two that nobody frees
@@ -432,7 +432,7 @@ fn launch(_: *menus.Menu, entry: *menus.Entry) void {
 
 /// Not each window knows the command.
 fn launchAgain(application: *Application) void {
-    var next: ?*Window = application.main_window_desc.*.screen_ptr.*.focused_window;
+    var next: ?*Window = application.main_window_desc.screen_ptr.*.focused_window;
     while (next) |window| : (next = window.prev) if (window.prev == null) break;
     while (next) |window| {
         next = window.next;

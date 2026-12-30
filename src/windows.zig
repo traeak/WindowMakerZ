@@ -95,7 +95,7 @@ pub fn destroyed(parent: c.Window, window: c.Window) void {
     const application: *applications.Application = objects.wApplicationOf(window) orelse return;
     if (window == application.main_window) {
         application.refcount = 0;
-        var next: ?*windows.Window = application.main_window_desc.*.screen_ptr.*.focused_window;
+        var next: ?*windows.Window = application.main_window_desc.screen_ptr.*.focused_window;
         while (next) |member| : (next = member.prev) {
             if (member.main_window == window) member.main_window = c.None;
         }

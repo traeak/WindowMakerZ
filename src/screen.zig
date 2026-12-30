@@ -70,7 +70,7 @@ pub const Screen = extern struct {
     scr_height: c_int,
     root_win: c.Window,
     /// Its colormap is installed.
-    cmap_window: [*c]window_zig.Window,
+    cmap_window: ?*window_zig.Window,
     /// Only for x11/. Our windows can have another visual than the root window.
     depth: c_int,
     current_colormap: c.Colormap,
@@ -81,9 +81,9 @@ pub const Screen = extern struct {
     /// Has the focus when nobody else can have it.
     no_focus_win: c.Window,
     /// The first of the list of all windows.
-    focused_window: [*c]window_zig.Window,
+    focused_window: ?*window_zig.Window,
     /// Had the focus before another one became fullscreen.
-    bfs_focused_window: [*c]window_zig.Window,
+    bfs_focused_window: ?*window_zig.Window,
     selected_windows: windowlist.Handle,
     /// Those that we made.
     leaders: ?*leaders.List,
