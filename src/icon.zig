@@ -17,6 +17,7 @@ const winmenu = @import("winmenu.zig");
 const x11_client = @import("x11/client.zig");
 const clicks = @import("clicks.zig");
 const focus = @import("focus.zig");
+const menus = @import("menu.zig");
 const miniaturize = @import("miniaturize.zig");
 const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
@@ -111,8 +112,7 @@ fn create(screen: *screens.Screen, x: c_int, y: c_int) *Icon {
     // The icon of an application changes these
     core.descriptor.handle_mousedown = pressed;
     core.descriptor.handle_expose = exposed;
-    core.descriptor.parent_type = .miniwindow;
-    core.descriptor.parent = icon;
+    core.descriptor.owner = .{ .miniwindow = icon };
 
     const stacking = gpa.create(cores.Stacking) catch common.oom();
     stacking.* = .{ .window_level = windowlevels.icons };
@@ -368,19 +368,15 @@ fn imageFromHints(icon: *Icon, window: *Window) ?*Image {
     return present.wGrabAll(icon.core.screen_ptr, hints.icon_pixmap, if (hints.flags & c.IconMaskHint != 0) hints.icon_mask else c.None);
 }
 
-fn iconOf(descriptor: [*c]objects.Object) *Icon {
-    return @ptrCast(@alignCast(descriptor.*.parent));
+fn exposed(object: *objects.Object, event: *events.Event) void {
+    if (event.count == 0) iconpaint.wIconPaint(object.owner.miniwindow);
 }
 
-fn exposed(descriptor: [*c]objects.Object, event: [*c]events.Event) callconv(.c) void {
-    if (event.*.count == 0) iconpaint.wIconPaint(iconOf(descriptor));
-}
-
-fn pressed(descriptor: [*c]objects.Object, event: [*c]events.Event) callconv(.c) void {
-    const icon = iconOf(descriptor);
+fn pressed(object: *objects.Object, event: *events.Event) void {
+    const icon = object.owner.miniwindow;
     const core = icon.core;
     const window: *Window = icon.owner.?;
-    const button = event.*.button;
+    const button = event.button;
 
     if (global.program.state == .modal) return;
     // The wheel
@@ -388,17 +384,15 @@ fn pressed(descriptor: [*c]objects.Object, event: [*c]events.Event) callconv(.c)
     if (clicks.IsDoubleClick(core.screen_ptr, event) != 0) return miniaturize.wDeiconifyWindow(window);
 
     if (button == c.Button1) {
-        if (event.*.state & @as(c_uint, @bitCast(preferences.modifier_mask)) != 0) stacking_zig.wLowerFrame(core) else stacking_zig.wRaiseFrame(core);
-        if (event.*.state & c.ShiftMask != 0) {
+        if (event.state & @as(c_uint, @bitCast(preferences.modifier_mask)) != 0) stacking_zig.wLowerFrame(core) else stacking_zig.wRaiseFrame(core);
+        if (event.state & c.ShiftMask != 0) {
             wIconSelect(icon);
             focus.wSelectWindow(window, @intFromBool(!window.flags.selected));
         }
     } else if (button == c.Button3) {
-        winmenu.OpenMiniwindowMenu(window, event.*.x_root, event.*.y_root);
+        winmenu.OpenMiniwindowMenu(window, event.x_root, event.y_root);
         // The button can stay pressed to choose an entry
-        const menu = &window.screen_ptr.*.window_menu.?.menu.descriptor;
-        event.*.send_event = c.True;
-        return menu.handle_mousedown.?(menu, event);
+        return menus.keepPressed(window.screen_ptr.*.window_menu.?, event);
     }
 
     const moved = drag(core, window, event);

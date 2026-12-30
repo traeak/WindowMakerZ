@@ -7,7 +7,6 @@ const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
 const dialogwindow = @import("dialogwindow.zig");
-const docks = @import("dock.zig");
 const DialogWindow = dialogwindow.DialogWindow;
 const Scale = dialogwindow.Scale;
 const fonts = @import("fonts.zig");

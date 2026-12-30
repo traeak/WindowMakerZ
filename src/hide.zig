@@ -24,7 +24,6 @@ const applications = @import("application.zig");
 const screens = @import("screen.zig");
 const appicons = @import("appicon.zig");
 const icons = @import("icon.zig");
-const menus = @import("menu.zig");
 const c = common.c;
 const gpa = common.gpa;
 const hasAttribute = common.hasAttribute;

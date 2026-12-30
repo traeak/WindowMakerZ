@@ -46,12 +46,15 @@ pub fn listen(icon: *AppIcon) void {
     descriptor.handle_mousedown = pressed;
     descriptor.handle_enternotify = entered;
     descriptor.handle_leavenotify = leftIcon;
-    descriptor.parent_type = .dock_icon;
-    descriptor.parent = icon;
+    descriptor.owner = .{ .dock_icon = icon };
 }
 
-fn iconOf(descriptor: *const objects.Object) *AppIcon {
-    return @ptrCast(@alignCast(descriptor.parent));
+/// Null if the window is not an icon in a dock.
+fn dockOf(object: *const objects.Object) ?*Dock {
+    return switch (object.owner) {
+        .dock_icon => |icon| icon.dock,
+        else => null,
+    };
 }
 
 fn has(event: *const events.Event, modifiers: c_uint) bool {
@@ -64,9 +67,8 @@ fn hasModifier(event: *const events.Event) bool {
 
 // Clicks
 
-fn pressed(descriptor: [*c]objects.Object, press: [*c]events.Event) callconv(.c) void {
-    const event: *events.Event = press;
-    const icon = iconOf(descriptor);
+fn pressed(object: *objects.Object, event: *events.Event) void {
+    const icon = object.owner.dock_icon;
     const dock: *Dock = icon.dock.?;
     const screen = screenOf(icon);
     if (icon.editing or global.program.state == .modal) return;
@@ -382,9 +384,8 @@ fn raisedWith(dock: *Dock) *Dock {
     return if (dock.type == .drawer) dock.screen_ptr.dock.? else dock;
 }
 
-fn entered(descriptor: [*c]objects.Object, _: [*c]events.Event) callconv(.c) void {
-    if (descriptor.*.parent_type != .dock_icon) return;
-    const dock: *Dock = iconOf(descriptor).dock orelse return;
+fn entered(object: *objects.Object, _: *events.Event) void {
+    const dock = dockOf(object) orelse return;
 
     const raised = raisedWith(dock);
     timers.stop(&raised.auto_lower_magic);
@@ -394,9 +395,8 @@ fn entered(descriptor: [*c]objects.Object, _: [*c]events.Event) callconv(.c) voi
     if (dock.auto_collapse) startTimer(&dock.auto_expand_magic, preferences.clip_auto_expand_delay, expand, dock);
 }
 
-fn leftIcon(descriptor: [*c]objects.Object, _: [*c]events.Event) callconv(.c) void {
-    if (descriptor.*.parent_type != .dock_icon) return;
-    left(iconOf(descriptor).dock orelse return);
+fn leftIcon(object: *objects.Object, _: *events.Event) void {
+    left(dockOf(object) orelse return);
 }
 
 /// The pointer left an icon, maybe to another one of the dock.
@@ -405,9 +405,7 @@ pub fn left(dock: *Dock) void {
     // It is above a window that is gone, so it is still in the clip
     if (events.wTakeEvent(c.EnterNotify, c.None, &event) == 0) return;
     events.wPutBackEvent(&event);
-    if (@as(?*objects.Object, objects.wObjectOf(event.window))) |descriptor| {
-        if (descriptor.parent_type == .dock_icon and iconOf(descriptor).dock == dock) return;
-    }
+    if (objects.wObjectOf(event.window)) |object| if (dockOf(object) == dock) return;
 
     const raised = raisedWith(dock);
     timers.stop(&raised.auto_raise_magic);

@@ -15,7 +15,6 @@ const x11_window_zig = @import("x11/window.zig");
 const windowlevels = @import("windowlevels.zig");
 const windows = @import("window.zig");
 const xinerama = @import("xinerama.zig");
-const appicons = @import("appicon.zig");
 const icons = @import("icon.zig");
 const Area = freespace.Area;
 const Point = freespace.Point;
@@ -41,21 +40,16 @@ fn isHere(window: *const windows.Window, workspace: c_int) bool {
 
 /// Null if it is not an icon, and has none that the user has moved.
 fn iconPosition(object: *const x11_window_zig.Core, workspace: c_int) ?Point {
-    const parent = object.descriptor.parent;
-    switch (object.descriptor.parent_type) {
-        .app_icon => {
-            const icon: *const appicons.AppIcon = @ptrCast(@alignCast(parent));
-            return if (icon.docked) null else .{ .x = icon.x_pos, .y = icon.y_pos };
+    switch (object.descriptor.owner) {
+        .app_icon => |icon| return if (icon.docked) null else .{ .x = icon.x_pos, .y = icon.y_pos },
+        .miniwindow => |icon| {
+            const window = icon.owner.?;
+            return if (isHere(window, workspace) and icon.mapped) .{ .x = window.icon_x, .y = window.icon_y } else null;
         },
-        .miniwindow => {
-            const icon: *const icons.Icon = @ptrCast(@alignCast(parent));
-            const owner: *const windows.Window = icon.owner.?;
-            return if (isHere(owner, workspace) and icon.mapped) .{ .x = owner.icon_x, .y = owner.icon_y } else null;
-        },
-        .window => {
-            const window: *const windows.Window = @ptrCast(@alignCast(parent));
-            return if (window.flags.icon_moved and isHere(window, workspace)) .{ .x = window.icon_x, .y = window.icon_y } else null;
-        },
+        .window => |window| return if (window.flags.icon_moved and isHere(window, workspace))
+            .{ .x = window.icon_x, .y = window.icon_y }
+        else
+            null,
         else => return null,
     }
 }

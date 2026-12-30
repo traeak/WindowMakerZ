@@ -563,9 +563,7 @@ pub fn centered(screen: *const Screen, menu: *const Menu, event: *const events.E
 /// The button can stay pressed to choose an entry.
 pub fn show(menu: *Menu, x: c_int, event: *events.Event) void {
     menus.wMenuMapAt(menu, x, event.y_root + 2, false);
-    event.send_event = c.True;
-    const descriptor = &menu.menu.descriptor;
-    descriptor.handle_mousedown.?(descriptor, event);
+    menus.keepPressed(menu, event);
 }
 
 fn updatePositions(menu: *Menu, dock: *Dock) void {

@@ -150,8 +150,7 @@ fn create(image: *icons.Icon, instance: ?[*:0]const u8, class: ?[*:0]const u8) *
     if (has_drops) dragdrop.wAllowDrops(core.window);
     core.descriptor.handle_mousedown = appIconMouseDown;
     core.descriptor.handle_expose = exposed;
-    core.descriptor.parent_type = .app_icon;
-    core.descriptor.parent = icon;
+    core.descriptor.owner = .{ .app_icon = icon };
     stacking.AddToStackList(core);
     return icon;
 }
@@ -502,12 +501,8 @@ pub fn shortName(instance: ?[*:0]const u8) []const u8 {
 
 // The mouse
 
-fn iconOf(descriptor: [*c]objects.Object) *AppIcon {
-    return @ptrCast(@alignCast(descriptor.*.parent));
-}
-
-fn exposed(descriptor: [*c]objects.Object, event: [*c]events.Event) callconv(.c) void {
-    if (event.*.count == 0) iconpaint.wIconPaint(iconOf(descriptor).icon);
+fn exposed(object: *objects.Object, event: *events.Event) void {
+    if (event.count == 0) iconpaint.wIconPaint(object.owner.appIcon().?.icon);
 }
 
 fn has(event: *const events.Event, modifiers: c_uint) bool {
@@ -515,9 +510,8 @@ fn has(event: *const events.Event, modifiers: c_uint) bool {
 }
 
 /// Not for those in a dock.
-pub fn appIconMouseDown(descriptor: [*c]objects.Object, pressed: [*c]events.Event) callconv(.c) void {
-    const event: *events.Event = pressed;
-    const icon = iconOf(descriptor);
+pub fn appIconMouseDown(object: *objects.Object, event: *events.Event) void {
+    const icon = object.owner.app_icon;
     const screen = screenOf(icon);
     if (icon.editing or global.program.state == .modal) return;
 
@@ -534,8 +528,7 @@ pub fn appIconMouseDown(descriptor: [*c]objects.Object, pressed: [*c]events.Even
                 return common.warning(@src(), "pointer grab failed for appicon menu", .{});
             const menu = openMenu(application, event.x_root, event.y_root);
             // The button can stay pressed to choose an entry
-            event.send_event = c.True;
-            menu.menu.descriptor.handle_mousedown.?(&menu.menu.descriptor, event);
+            menus.keepPressed(menu, event);
         },
         else => {
             const moved = wHandleAppIconMove(icon, event);

@@ -280,8 +280,7 @@ fn createOne(screen: *screens.Screen, title: ?[*:0]const u8, is_main: bool, entr
 }
 
 fn receiveClicks(core: *cores.Core, menu: *Menu) void {
-    core.descriptor.parent = menu;
-    core.descriptor.parent_type = .menu;
+    core.descriptor.owner = .{ .menu = menu };
     core.descriptor.handle_mousedown = pressed;
 }
 
@@ -869,9 +868,11 @@ pub fn wMenuUnderPointer(screen: *screens.Screen) ?*Menu {
 
 fn menuWith(window: c.Window) ?*Menu {
     if (window == c.None) return null;
-    const descriptor: *objects.Object = objects.wObjectOf(window) orelse return null;
-    if (descriptor.parent_type != .menu) return null;
-    return @ptrCast(@alignCast(descriptor.parent));
+    const object = objects.wObjectOf(window) orelse return null;
+    return switch (object.owner) {
+        .menu => |menu| menu,
+        else => null,
+    };
 }
 
 const Target = union(enum) {
@@ -919,23 +920,32 @@ const LateSelection = struct {
     }
 };
 
-/// A button was pressed in the menu, or the menu has opened below a pressed button.
-fn pressed(descriptor: [*c]objects.Object, event: [*c]events.Event) callconv(.c) void {
+fn pressed(object: *objects.Object, event: *events.Event) void {
+    choose(object.owner.menu, event);
+}
+
+/// The menu has just opened, and the button that is still pressed can choose an entry.
+pub fn keepPressed(menu: *Menu, event: *events.Event) void {
+    event.send_event = c.True;
+    choose(menu, event);
+}
+
+/// Until the button is released.
+fn choose(first: *Menu, event: *events.Event) void {
     loops.enter();
     defer loops.leave();
-    const first: *Menu = @ptrCast(@alignCast(descriptor.*.parent));
     const old_x = outermost(first).frame_x;
     const old_y = outermost(first).frame_y;
     const wraps = preferences.wrap_menus != 0;
 
     var late: LateSelection = .{ .menu = first };
     defer timers.stop(&late.timer);
-    if (wraps and event.*.window == first.frame.core.window) {
+    if (wraps and event.window == first.frame.core.window) {
         late.is_new = true;
         late.start(preferences.dblclick_time);
     }
     stacking.wRaiseFrame(first.frame.core);
-    const closes = event.*.send_event != 0 or first.flags.brother;
+    const closes = event.send_event != 0 or first.flags.brother;
 
     const hit = underPointer(screenOf(first));
     var menu: ?*Menu = if (hit) |found| found.menu else first;
@@ -1009,8 +1019,7 @@ fn renameWorkspace(screen: *screens.Screen, number: c_int) void {
 fn openWindowMenu(window: *windows.Window, event: *events.Event) void {
     const screen: *screens.Screen = window.screen_ptr;
     winmenu.OpenWindowMenu2(window, event.x_root, event.y_root, c.False);
-    event.send_event = c.True;
-    pressed(&screen.window_menu.?.menu.descriptor, event);
+    keepPressed(screen.window_menu.?, event);
     input.wUngrabPointer();
 }
 
@@ -1301,7 +1310,7 @@ fn titleDoubleClicked(_: *cores.Core, data: ?*anyopaque, event: *events.Event) v
 fn titlePressed(_: *cores.Core, data: ?*anyopaque, event: *events.Event) void {
     const menu: *Menu = @ptrCast(@alignCast(data));
     if (menu.flags.brother) return;
-    if (event.*.button != c.Button1 and event.*.button != c.Button2) return;
+    if (event.button != c.Button1 and event.button != c.Button2) return;
     loops.enter();
     defer loops.leave();
 

@@ -33,8 +33,8 @@ pub fn pressed(event: *events.Event) void {
     if (preferences.disable_root_mouse == 0 and event.window == screen.root_win) onRootWindow(screen, event);
 
     // An action may have changed the window
-    const object: *objects.Object = objects.wObjectOf(event.subwindow) orelse objects.wObjectOf(event.window) orelse return;
-    switch (object.parent_type) {
+    const object = objects.wObjectOf(event.subwindow) orelse objects.wObjectOf(event.window) orelse return;
+    switch (object.owner) {
         // The click stopped the pointer
         .window => {
             events.wWaitForServer();

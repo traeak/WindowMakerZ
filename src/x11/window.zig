@@ -2,7 +2,6 @@
 //! icons and menus. The rest of the window manager should only know them as
 //! Core, and not talk to the X server about them.
 
-const std = @import("std");
 const common = @import("../common.zig");
 const c = common.c;
 const colors = @import("colors.zig");
@@ -33,7 +32,7 @@ pub const Core = struct {
     visual: [*c]c.Visual,
     depth: c_int,
     colormap: c.Colormap,
-    descriptor: objects.Object = std.mem.zeroes(objects.Object),
+    descriptor: objects.Object = .{},
     /// Not all windows have one.
     stacking: ?*Stacking = null,
 };
@@ -149,7 +148,7 @@ fn create(screen: *screens.Screen, window: c.Window, look: colors.Look, width: c
         .depth = look.depth,
         .colormap = look.colormap,
     };
-    core.descriptor.self = core;
+    core.descriptor.core = core;
     objects.wObjectAdd(window, &core.descriptor);
     return core;
 }

@@ -2,40 +2,51 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const appicons = @import("../appicon.zig");
 const application_zig = @import("../application.zig");
 const cores = @import("window.zig");
 const events = @import("events.zig");
+const framewin = @import("../framewin.zig");
+const icons = @import("../icon.zig");
+const menus = @import("../menu.zig");
+const window_zig = @import("../window.zig");
 const c = common.c;
 
 /// What a window belongs to.
-pub const Kind = enum(c_uint) {
+pub const Owner = union(enum) {
     unknown,
-    /// Of a client.
-    window,
-    menu,
-    app_icon,
-    /// Of the leader of a group.
-    dummy_window,
-    miniwindow,
-    dock_icon,
-    pager,
-    text_input,
-    frame,
+    /// The window of a client, or our frame around it.
+    window: *window_zig.Window,
+    menu: *menus.Menu,
+    app_icon: *appicons.AppIcon,
+    miniwindow: *icons.Icon,
+    /// An app icon in a dock.
+    dock_icon: *appicons.AppIcon,
+    /// A part of a frame.
+    frame: *framewin.Frame,
+
+    /// In a dock or not.
+    pub fn appIcon(owner: Owner) ?*appicons.AppIcon {
+        return switch (owner) {
+            .app_icon, .dock_icon => |icon| icon,
+            else => null,
+        };
+    }
 };
 
+pub const Kind = std.meta.Tag(Owner);
+
+pub const Handler = fn (object: *Object, event: *events.Event) void;
+
 /// What a window of the X server stands for, and who gets its events.
-pub const Object = extern struct {
-    /// What the handlers are for.
-    self: ?*anyopaque,
-    /// Event handlers.
-    handle_expose: ?*const fn (sender: [*c]Object, event: [*c]events.Event) callconv(.c) void,
-    handle_mousedown: ?*const fn (sender: [*c]Object, event: [*c]events.Event) callconv(.c) void,
-    handle_enternotify: ?*const fn (sender: [*c]Object, event: [*c]events.Event) callconv(.c) void,
-    handle_leavenotify: ?*const fn (sender: [*c]Object, event: [*c]events.Event) callconv(.c) void,
-    /// What the window belongs to.
-    parent_type: Kind,
-    /// A window, a menu or an icon, as parent_type says.
-    parent: ?*anyopaque,
+pub const Object = struct {
+    /// Null for the window of a client.
+    core: ?*cores.Core = null,
+    owner: Owner = .unknown,
+    handle_expose: ?*const Handler = null,
+    handle_mousedown: ?*const Handler = null,
+    handle_enternotify: ?*const Handler = null,
+    handle_leavenotify: ?*const Handler = null,
 };
 
 fn Table(comptime T: type) type {

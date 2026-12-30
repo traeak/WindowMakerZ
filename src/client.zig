@@ -74,9 +74,9 @@ pub fn wClientConfigure(maybe: ?*Window, request: *const x11_client.ConfigureReq
 fn restack(window: *Window, request: *const x11_client.ConfigureRequest) void {
     var above = request.above;
     if (request.value_mask & c.CWSibling != 0) {
-        if (@as(?*objects.Object, objects.wObjectOf(above))) |object| if (object.parent_type == .window) {
-            const sibling: *Window = @ptrCast(@alignCast(object.parent));
-            above = sibling.frame.?.core.window;
+        if (objects.wObjectOf(above)) |object| switch (object.owner) {
+            .window => |sibling| above = sibling.frame.?.core.window,
+            else => {},
         };
     }
     cores.wCoreStack(window.frame.?.core, @intCast(request.value_mask & (c.CWSibling | c.CWStackMode)), above, request.detail);

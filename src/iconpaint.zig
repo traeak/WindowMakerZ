@@ -12,7 +12,6 @@ const paint = @import("paint.zig");
 const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
 const applications = @import("application.zig");
-const cores = @import("x11/window.zig");
 const appicons = @import("appicon.zig");
 const docks = @import("dock.zig");
 const screens = @import("screen.zig");
@@ -38,7 +37,7 @@ pub fn wIconPaint(icon: ?*icons.Icon) void {
     const canvas: Canvas = .init(image);
 
     if (painted.show_title) drawTitle(painted, canvas);
-    if (appIconOf(core)) |aicon| {
+    if (core.descriptor.owner.appIcon()) |aicon| {
         if (aicon == core.screen_ptr.clip_icon)
             drawClip(aicon, canvas)
         else if (drawers.isMainIcon(aicon))
@@ -54,13 +53,6 @@ pub fn wIconPaint(icon: ?*icons.Icon) void {
 /// Only the tile and the picture on it. The caller has to release it.
 pub fn wIconRenderPicture(icon: *icons.Icon) ?*c.RImage {
     return @ptrCast(renderPicture(icon));
-}
-
-fn appIconOf(core: *const cores.Core) ?*appicons.AppIcon {
-    return switch (core.descriptor.parent_type) {
-        .app_icon, .dock_icon => @ptrCast(@alignCast(core.descriptor.parent)),
-        else => null,
-    };
 }
 
 fn renderPicture(icon: *const icons.Icon) ?*Image {

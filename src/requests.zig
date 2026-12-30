@@ -140,10 +140,12 @@ fn moveOrResize(window: *windows.Window, data: *const [5]c_long) void {
     window.moveresize.active = 1;
     window.moveresize.resize_edge = direction;
 
-    var event = std.mem.zeroes(events_zig.Event);
-    event.type = c.MotionNotify;
-    event.x_root = x;
-    event.y_root = y;
-    event.window = frame;
+    var event: events_zig.Event = .{
+        .type = c.MotionNotify,
+        .window = frame,
+        .x_root = x,
+        .y_root = y,
+        .x11 = std.mem.zeroes(c.XEvent),
+    };
     if (moves) _ = movewindow.wMouseMoveWindow(window, &event) else resizewindow.wMouseResizeWindow(window, &event);
 }

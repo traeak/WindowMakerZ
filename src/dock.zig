@@ -379,8 +379,7 @@ pub fn wDockDetach(dock: *Dock, icon: *AppIcon) void {
         descriptor.handle_mousedown = appicons.appIconMouseDown;
         descriptor.handle_enternotify = null;
         descriptor.handle_leavenotify = null;
-        descriptor.parent_type = .app_icon;
-        descriptor.parent = icon;
+        descriptor.owner = .{ .app_icon = icon };
         stacking_zig.ChangeStackingLevel(image.core, windowlevels.icons);
         iconpaint.wIconPaint(image);
         if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(dock.screen_ptr, c.True);

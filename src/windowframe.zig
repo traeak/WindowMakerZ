@@ -83,8 +83,7 @@ pub fn hideButtons(window: *Window) void {
 pub fn listenToCore(window: *Window) void {
     const object = &window.frame.?.core.descriptor;
     object.handle_mousedown = windowclicks.pressed;
-    object.parent = window;
-    object.parent_type = .window;
+    object.owner = .{ .window = window };
 }
 
 /// After a change of the settings.

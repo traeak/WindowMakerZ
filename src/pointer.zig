@@ -25,7 +25,7 @@ const Monitor = @import("corners.zig").Monitor;
 pub fn entered(event: *events.Event) void {
     const screen: *screens.Screen = startup.wScreenForRootWindow(event.root) orelse return;
 
-    const object: ?*objects.Object = objects.wObjectOf(event.window);
+    const object = objects.wObjectOf(event.window);
     if (object) |known| if (known.handle_enternotify) |handle| handle(known, event);
 
     if (windows.wWindowFor(event.window)) |window| {

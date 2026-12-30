@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const timers = @import("timers.zig");
 const balloonpaint = @import("balloonpaint.zig");
+const cores = @import("x11/window.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
@@ -75,27 +76,28 @@ pub fn wBalloonEnteredObject(screen: *screens.Screen, maybe: ?*objects.Object) v
         balloon.at_once = false;
         return;
     };
-    const wanted = switch (object.parent_type) {
+    const wanted = switch (object.owner) {
         .frame => preferences.window_balloon != 0,
         .dock_icon, .app_icon => preferences.appicon_balloon != 0,
         .miniwindow => preferences.miniwin_title_balloon != 0 or preferences.miniwin_preview_balloon != 0,
         else => false,
     };
-    if (wanted) switch (object.parent_type) {
-        .frame => enteredFrame(object),
-        .miniwindow => enteredMiniwindow(object),
-        else => enteredAppIcon(object),
+    if (wanted) switch (object.owner) {
+        .frame => |frame| enteredFrame(frame, object.core.?),
+        .miniwindow => |icon| enteredMiniwindow(icon),
+        .app_icon => |icon| enteredAppIcon(icon, .app_icon),
+        .dock_icon => |icon| enteredAppIcon(icon, .dock_icon),
+        else => unreachable,
     } else wBalloonHide(screen);
-    balloon.previous = object.parent_type;
+    balloon.previous = object.owner;
 }
 
 /// Only for titles that are too long for their title bar.
-fn enteredFrame(object: *objects.Object) void {
-    const frame: *framewin.Frame = @ptrCast(@alignCast(object.parent));
+fn enteredFrame(frame: *framewin.Frame, part: *const cores.Core) void {
     const screen = frame.core.screen_ptr;
     const titlebar = frame.titlebar;
 
-    if (@as(?*anyopaque, @ptrCast(titlebar)) != object.self or !frame.flags.is_client_window_frame) return wBalloonHide(screen);
+    if (titlebar != part or !frame.flags.is_client_window_frame) return wBalloonHide(screen);
     const title = frame.title orelse return;
     if (!frame.flags.incomplete_title) return;
     const balloon = Balloon.of(screen);
@@ -105,8 +107,7 @@ fn enteredFrame(object: *objects.Object) void {
     showLater(screen);
 }
 
-fn enteredMiniwindow(object: *objects.Object) void {
-    const icon: *icons.Icon = @ptrCast(@alignCast(object.parent));
+fn enteredMiniwindow(icon: *icons.Icon) void {
     const screen = icon.core.screen_ptr;
 
     if (icon.icon_name == null) return wBalloonHide(screen);
@@ -116,19 +117,18 @@ fn enteredMiniwindow(object: *objects.Object) void {
     // The icon may go away before the timer ends
     if (icon.mini_preview != null) balloon.preview = c.RRetainImage(icon.mini_preview);
     balloon.object = icon.core.window;
-    showSoon(screen, object.parent_type, .app_icon);
+    showSoon(screen, .miniwindow, .app_icon);
 }
 
-fn enteredAppIcon(object: *objects.Object) void {
-    const app_icon: *appicons.AppIcon = @ptrCast(@alignCast(object.parent));
+fn enteredAppIcon(app_icon: *appicons.AppIcon, kind: objects.Kind) void {
     const core = app_icon.icon.core;
     const screen = core.screen_ptr;
     const balloon = Balloon.of(screen);
 
-    balloon.text = describe(screen, app_icon, object.parent_type == .dock_icon) orelse return wBalloonHide(screen);
+    balloon.text = describe(screen, app_icon, kind == .dock_icon) orelse return wBalloonHide(screen);
     balloon.height = cast(c_int, core.height) - 2;
     balloon.object = core.window;
-    showSoon(screen, object.parent_type, .miniwindow);
+    showSoon(screen, kind, .miniwindow);
 }
 
 fn describe(screen: *screens.Screen, app_icon: *appicons.AppIcon, docked: bool) ?[*:0]u8 {

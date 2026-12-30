@@ -74,8 +74,10 @@ fn releaseWindows(screen: *managed.Screen) void {
         var next: ?*cores.Core = core;
         while (next) |current| {
             next = current.stacking.?.above;
-            if (current.descriptor.parent_type != .window) continue;
-            const window: *windows.Window = @ptrCast(@alignCast(current.descriptor.parent));
+            const window = switch (current.descriptor.owner) {
+                .window => |window| window,
+                else => continue,
+            };
             const client = window.client_win;
             unmanage.wUnmanageWindow(window, @intFromBool(!window.flags.internal_window), c.False);
             x11_client.wMapWindowAgain(client);

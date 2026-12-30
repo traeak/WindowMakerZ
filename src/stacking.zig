@@ -111,11 +111,13 @@ pub fn wLowerFrame(core: *Core) void {
 
 /// Raises the window if another one covers it, and lowers it if not.
 pub fn wRaiseLowerFrame(core: *Core) void {
-    const window: *window_zig.Window = @ptrCast(@alignCast(core.descriptor.parent));
+    const window = core.descriptor.owner.window;
     var next = stack.above(core);
     while (next) |other| : (next = stack.above(other)) {
-        if (other.descriptor.parent_type != .window) continue;
-        const other_window: *window_zig.Window = @ptrCast(@alignCast(other.descriptor.parent));
+        const other_window = switch (other.descriptor.owner) {
+            .window => |known| known,
+            else => continue,
+        };
         if (window_zig.wWindowObscuresWindow(other_window, window) != 0 and other_window.flags.mapped) return wRaiseFrame(core);
     }
     wLowerFrame(core);

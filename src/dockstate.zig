@@ -11,7 +11,6 @@ const mouse = @import("dockmouse.zig");
 const slots = @import("dockslots.zig");
 const stacking = @import("stacking.zig");
 const appicons = @import("appicon.zig");
-const icon_zig = @import("icon.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const workspaces = @import("workspace.zig");

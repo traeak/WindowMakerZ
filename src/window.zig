@@ -1,5 +1,6 @@
 //! The windows that we manage: finding them, and what does not fit elsewhere.
 
+const std = @import("std");
 const common = @import("common.zig");
 const cursors = @import("x11/cursors.zig");
 const events = @import("x11/events.zig");
@@ -150,26 +151,20 @@ pub const Window = struct {
 /// The one with this window of a program, or with this frame.
 pub fn wWindowFor(id: c.Window) ?*Window {
     if (id == c.None) return null;
-    const object: *const objects.Object = objects.wObjectOf(id) orelse return null;
-    switch (object.parent_type) {
-        .window => return @ptrCast(@alignCast(object.parent)),
-        .frame => {
-            const frame: *const framewin.Frame = @ptrCast(@alignCast(object.parent));
-            return if (frame.flags.is_client_window_frame) @ptrCast(@alignCast(frame.child)) else null;
-        },
-        else => return null,
-    }
+    const object = objects.wObjectOf(id) orelse return null;
+    return switch (object.owner) {
+        .window => |window| window,
+        .frame => |frame| if (frame.flags.is_client_window_frame) @ptrCast(@alignCast(frame.child)) else null,
+        else => null,
+    };
 }
 
 /// Without anything. wWindowDestroy() frees it.
 pub fn wWindowCreate() *Window {
-    const window: *Window = common.create(Window);
+    const window = common.gpa.create(Window) catch common.oom();
+    const object: objects.Object = .{ .owner = .{ .window = window }, .handle_mousedown = windowclicks.pressed };
+    window.* = std.mem.zeroInit(Window, .{ .client_descriptor = object });
     common.retain(window);
-    const object = &window.client_descriptor;
-    object.handle_mousedown = windowclicks.pressed;
-    object.parent = window;
-    object.self = window;
-    object.parent_type = .window;
     return window;
 }
 

@@ -14,34 +14,34 @@ const handlers = @import("base").handlers;
 /// What happened, for everybody outside of x11/. Fields that the kind of event does not have are 0.
 /// The numbers for the types, the buttons and the modifiers are those of X, which other systems
 /// can use as well.
-pub const Event = extern struct {
+pub const Event = struct {
     type: c_int,
     /// By another program, or passed on by us.
-    send_event: c_int,
+    send_event: c_int = 0,
     /// The one that gets the event.
-    window: c.Window,
-    root: c.Window,
+    window: c.Window = c.None,
+    root: c.Window = c.None,
     /// The one in it that has the pointer.
-    subwindow: c.Window,
-    time: c.Time,
+    subwindow: c.Window = c.None,
+    time: c.Time = 0,
     /// In the window.
-    x: c_int,
-    y: c_int,
+    x: c_int = 0,
+    y: c_int = 0,
     /// On the screen.
-    x_root: c_int,
-    y_root: c_int,
+    x_root: c_int = 0,
+    y_root: c_int = 0,
     /// Modifiers and buttons before the event.
-    state: c_uint,
-    button: c_uint,
-    keycode: c_uint,
+    state: c_uint = 0,
+    button: c_uint = 0,
+    keycode: c_uint = 0,
     /// Why the pointer or the focus moved.
-    mode: c_int,
-    detail: c_int,
+    mode: c_int = 0,
+    detail: c_int = 0,
     /// How many of the same kind follow.
-    count: c_int,
-    message_type: c.Atom,
-    format: c_int,
-    data: Data,
+    count: c_int = 0,
+    message_type: c.Atom = c.None,
+    format: c_int = 0,
+    data: Data = .{ .l = @splat(0) },
     /// Only for x11/. Other changes to an event do not get here.
     x11: c.XEvent,
 
@@ -143,13 +143,13 @@ pub fn take(kind: c_int, window: c.Window, event: *c.XEvent) bool {
 
 /// Fills in what everybody can use.
 pub fn describe(event: *Event) void {
-    const source = &event.x11;
-    const x11 = source.*;
-    event.* = std.mem.zeroes(Event);
-    source.* = x11;
-    event.type = x11.type;
-    event.send_event = x11.xany.send_event;
-    event.window = x11.xany.window;
+    const x11 = event.x11;
+    event.* = .{
+        .type = x11.type,
+        .send_event = x11.xany.send_event,
+        .window = x11.xany.window,
+        .x11 = x11,
+    };
     switch (x11.type) {
         c.KeyPress, c.KeyRelease => {
             place(event, x11.xkey);

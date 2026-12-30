@@ -17,9 +17,7 @@ const stacking = @import("stacking.zig");
 const startup = @import("startup.zig");
 const windows = @import("window.zig");
 const applications = @import("application.zig");
-const icons = @import("icon.zig");
 const screens = @import("screen.zig");
-const appicons = @import("appicon.zig");
 const c = common.c;
 const tr = common.tr;
 
@@ -88,10 +86,10 @@ fn hide(window: c.Window, maybe: ?*windows.Window, function: c_long) void {
 /// Not in any standard, but drag and drop of OffiX needs it: the frame of an icon got the
 /// message, but it was meant for the window in the icon.
 fn passOn(event: *const events.Event) void {
-    const object: *objects.Object = objects.wObjectOf(event.window) orelse return;
-    const icon: *icons.Icon = switch (object.parent_type) {
-        .miniwindow => @ptrCast(@alignCast(object.parent orelse return)),
-        .dock_icon, .app_icon => @as(*appicons.AppIcon, @ptrCast(@alignCast(object.parent))).icon,
+    const object = objects.wObjectOf(event.window) orelse return;
+    const icon = switch (object.owner) {
+        .miniwindow => |icon| icon,
+        .dock_icon, .app_icon => |app_icon| app_icon.icon,
         else => return,
     };
     const owner: *windows.Window = icon.owner orelse return;

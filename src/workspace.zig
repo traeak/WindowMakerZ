@@ -30,7 +30,6 @@ const screens = @import("screen.zig");
 const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
 const workspacename = @import("workspacename.zig");
-const appicons = @import("appicon.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;

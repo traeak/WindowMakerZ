@@ -319,12 +319,9 @@ fn destroy(window: *?*Core) void {
     window.* = null;
 }
 
-const ObjectHandler = fn ([*c]objects.Object, [*c]events.Event) callconv(.c) void;
-
-fn receiveClicks(frame: *Frame, window: ?*Core, comptime handler: ObjectHandler) void {
+fn receiveClicks(frame: *Frame, window: ?*Core, handler: *const objects.Handler) void {
     const descriptor = &(window orelse return).descriptor;
-    descriptor.parent = frame;
-    descriptor.parent_type = .frame;
+    descriptor.owner = .{ .frame = frame };
     descriptor.handle_expose = exposed;
     descriptor.handle_mousedown = handler;
 }
@@ -522,34 +519,26 @@ fn titleSpace(frame: *Frame) c_int {
 }
 
 /// The server repaints what it already has.
-fn exposed(descriptor: [*c]objects.Object, _: [*c]events.Event) callconv(.c) void {
-    const frame = frameOf(descriptor);
+fn exposed(object: *objects.Object, _: *events.Event) void {
+    const frame = object.owner.frame;
     if (frame.flags.need_texture_remake) framepaint.wFrameWindowPaint(frame);
 }
 
-fn frameOf(descriptor: [*c]objects.Object) *Frame {
-    return @ptrCast(@alignCast(descriptor.*.parent));
-}
-
-fn windowOf(descriptor: [*c]objects.Object) *Core {
-    return @ptrCast(@alignCast(descriptor.*.self));
-}
-
-fn titlebarPressed(descriptor: [*c]objects.Object, event: [*c]events.Event) callconv(.c) void {
-    const frame = frameOf(descriptor);
+fn titlebarPressed(object: *objects.Object, event: *events.Event) void {
+    const frame = object.owner.frame;
     const callback = if (clicks.IsDoubleClick(frame.core.screen_ptr, event) != 0) frame.on_dblclick_titlebar else frame.on_mousedown_titlebar;
-    if (callback) |call| call(windowOf(descriptor), frame.child, event);
+    if (callback) |call| call(object.core.?, frame.child, event);
 }
 
-fn resizebarPressed(descriptor: [*c]objects.Object, event: [*c]events.Event) callconv(.c) void {
-    const frame = frameOf(descriptor);
-    if (frame.on_mousedown_resizebar) |call| call(windowOf(descriptor), frame.child, event);
+fn resizebarPressed(object: *objects.Object, event: *events.Event) void {
+    const frame = object.owner.frame;
+    if (frame.on_mousedown_resizebar) |call| call(object.core.?, frame.child, event);
 }
 
-fn buttonPressed(descriptor: [*c]objects.Object, event: [*c]events.Event) callconv(.c) void {
-    const frame = frameOf(descriptor);
-    const window = windowOf(descriptor);
-    const pressed = event.*.button;
+fn buttonPressed(object: *objects.Object, event: *events.Event) void {
+    const frame = object.owner.frame;
+    const window = object.core.?;
+    const pressed = event.button;
 
     if (clicks.IsDoubleClick(frame.core.screen_ptr, event) != 0) {
         if (window == frame.right_button) {

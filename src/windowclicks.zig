@@ -13,6 +13,7 @@ const hide = @import("hide.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const maximize = @import("maximize.zig");
+const menus = @import("menu.zig");
 const miniaturize = @import("miniaturize.zig");
 const movewindow = @import("movewindow.zig");
 const objects = @import("x11/objects.zig");
@@ -56,9 +57,8 @@ fn grab(event: *const events.Event, core: *const Core, by_owner: c.Bool) bool {
     return event.window == core.window or input.wGrabPointer(core.window, by_owner, input.drag_events, cursors.shapes.normal) != 0;
 }
 
-pub fn resizebarPressed(_: *Core, data: ?*anyopaque, event_: *events.Event) void {
+pub fn resizebarPressed(_: *Core, data: ?*anyopaque, event: *events.Event) void {
     const window = windowOf(data);
-    const event: *events.Event = event_;
     begin(window, event);
     focusIfClicked(window, event);
     if (event.button == c.Button1) stacking.wRaiseFrame(window.frame.?.core);
@@ -71,9 +71,8 @@ pub fn resizebarPressed(_: *Core, data: ?*anyopaque, event_: *events.Event) void
     input.wUngrabPointer();
 }
 
-pub fn titlePressed(_: *Core, data: ?*anyopaque, event_: *events.Event) void {
+pub fn titlePressed(_: *Core, data: ?*anyopaque, event: *events.Event) void {
     const window = windowOf(data);
-    const event: *events.Event = event_;
     const frame = window.frame.?;
     begin(window, event);
     focusIfClicked(window, event);
@@ -92,9 +91,7 @@ pub fn titlePressed(_: *Core, data: ?*anyopaque, event_: *events.Event) void {
             if (!grab(event, frame.titlebar.?, c.False)) return;
             winmenu.OpenWindowMenu(window, event.x_root, window.frame_y + frame.top_width, c.False);
             // The user can keep the button and choose with it
-            const menu = &window.screen_ptr.*.window_menu.?.menu.descriptor;
-            event.send_event = c.True;
-            menu.handle_mousedown.?(menu, event);
+            menus.keepPressed(window.screen_ptr.*.window_menu.?, event);
         },
         else => return,
     }
@@ -125,9 +122,8 @@ fn wheelButton(setting: [:0]const u8) ?c_uint {
     return digits[0] - '0';
 }
 
-pub fn titleDoubleClicked(_: *Core, data: ?*anyopaque, event_: *events.Event) void {
+pub fn titleDoubleClicked(_: *Core, data: ?*anyopaque, event: *events.Event) void {
     const window = windowOf(data);
-    const event: *events.Event = event_;
     event.state &= global.shortcut.modifiers_mask;
     const button = event.button;
     if (button == c.Button1) {
@@ -167,9 +163,8 @@ fn toggleMaximized(window: *Window, directions: c_int) void {
 }
 
 /// Inside of the window, with a modifier or because it does not have the focus.
-pub fn pressed(object: [*c]objects.Object, event_: [*c]events.Event) callconv(.c) void {
-    const window = windowOf(object.*.parent);
-    const event: *events.Event = event_;
+pub fn pressed(object: *objects.Object, event: *events.Event) void {
+    const window = object.owner.window;
     begin(window, event);
     const button = event.button;
     const is_wheel = button == c.Button4 or button == c.Button5;
@@ -238,9 +233,8 @@ fn askToClose(window: *const Window) void {
     x11_client.wClientSendProtocol(window, global.atom.wm.delete_window, global.timestamp.last_event);
 }
 
-pub fn closeClicked(_: *Core, data: ?*anyopaque, event_: *events.Event) void {
+pub fn closeClicked(_: *Core, data: ?*anyopaque, event: *events.Event) void {
     const window = windowOf(data);
-    const event: *events.Event = event_;
     begin(window, event);
     if (!isMouseButton(event)) return;
     if (event.state & c.ControlMask != 0) {
@@ -257,9 +251,8 @@ pub fn closeDoubleClicked(_: *Core, data: ?*anyopaque, event: *events.Event) voi
     if (window.protocols.DELETE_WINDOW) askToClose(window) else x11_client.wClientKill(window);
 }
 
-pub fn miniaturizeClicked(_: *Core, data: ?*anyopaque, event_: *events.Event) void {
+pub fn miniaturizeClicked(_: *Core, data: ?*anyopaque, event: *events.Event) void {
     const window = windowOf(data);
-    const event: *events.Event = event_;
     begin(window, event);
     if (!isMouseButton(event)) return;
     if (window.protocols.MINIATURIZE_WINDOW and event.state == 0) {
@@ -276,7 +269,7 @@ pub fn miniaturizeClicked(_: *Core, data: ?*anyopaque, event_: *events.Event) vo
 pub fn languageClicked(_: *Core, data: ?*anyopaque, event: *events.Event) void {
     const window = windowOf(data);
     const frame = window.frame.?;
-    const button = event.*.button;
+    const button = event.button;
     if (button != c.Button1 and button != c.Button3) return;
 
     const old = frame.languagemode;
