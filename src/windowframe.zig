@@ -165,9 +165,9 @@ fn ownImage(
     return pixmaps.wPixmapCreateFromClient(screen, image, mask);
 }
 
-fn setImage(button: *[*c]pixmaps.Pixmap, image: ?*pixmaps.Pixmap) void {
+fn setImage(button: *?*pixmaps.Pixmap, image: ?*pixmaps.Pixmap) void {
     if (button.* == image) return;
-    if (button.* != null and !button.*.*.shared) pixmaps.wPixmapDestroy(button.*);
+    if (button.*) |old| if (!old.shared) pixmaps.wPixmapDestroy(old);
     button.* = image;
 }
 

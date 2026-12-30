@@ -71,10 +71,7 @@ fn placeFor(menu: *const menus.Menu, window: *const windows.Window) ?usize {
 
 fn iconFor(screen: *screens.Screen, window: *windows.Window) ?*pixmaps.Pixmap {
     const size = @max(screen.menu_entry_font.?.height + 2, 12);
-    const image = icons.wIconValidateIconSize(findImage(screen, window, size) orelse return null, size) orelse return null;
-    const pixmap = gpa.create(pixmaps.Pixmap) catch common.oom();
-    pixmap.* = std.mem.zeroInit(pixmaps.Pixmap, .{ .picture = image, .width = image.*.width, .height = image.*.height });
-    return pixmap;
+    return pixmaps.create(icons.wIconValidateIconSize(findImage(screen, window, size) orelse return null, size) orelse return null);
 }
 
 /// The icon of the program if it has one, else that of the window.

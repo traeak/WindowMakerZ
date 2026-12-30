@@ -12,6 +12,7 @@ const render = @import("render");
 const paint = @import("paint.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
+const pixmaps = @import("pixmap.zig");
 const textures = @import("texture.zig");
 const colorOf = paint.colorOf;
 
@@ -224,7 +225,7 @@ fn iconOf(entry: *const menus.Entry) ?*Image {
 }
 
 fn indicatorOf(screen: *const screens.Screen, sign: menus.Sign) ?*Image {
-    const pixmap = switch (sign) {
+    const pixmap: *const pixmaps.Pixmap = switch (sign) {
         .diamond => screen.menu_radio_indicator,
         .check => screen.menu_check_indicator,
         .miniwindow => screen.menu_mini_indicator,
@@ -242,7 +243,6 @@ fn indicatorOf(screen: *const screens.Screen, sign: menus.Sign) ?*Image {
         .snap_bottom_left => screen.menu_snap_bl_indicator,
         .snap_bottom_right => screen.menu_snap_br_indicator,
         .tiled => screen.menu_snap_tiled_indicator,
-    };
-    if (pixmap == null) return null;
-    return @ptrCast(@alignCast(pixmap.*.picture));
+    } orelse return null;
+    return @ptrCast(@alignCast(pixmap.picture));
 }

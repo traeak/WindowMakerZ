@@ -206,9 +206,7 @@ fn renderButton(frame: *const framewin.Frame, button: *const cores.Core, back: B
         drawLanguage(frame, canvas, pushed);
     } else {
         const symbol = if (button == frame.left_button) frame.lbutton_image else frame.rbutton_image;
-        if (symbol) |pixmap| if (pixmap.picture) |picture| {
-            drawSymbol(frame, canvas, @ptrCast(@alignCast(picture)), pushed);
-        };
+        if (symbol) |pixmap| drawSymbol(frame, canvas, @ptrCast(@alignCast(pixmap.picture)), pushed);
     }
     return image;
 }

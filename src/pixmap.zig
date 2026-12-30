@@ -1,6 +1,5 @@
 //! Pictures for the buttons in title bars and the marks in menus.
 
-const std = @import("std");
 const common = @import("common.zig");
 const present = @import("x11/present.zig");
 const screens = @import("screen.zig");
@@ -9,15 +8,13 @@ const cast = common.cast;
 const gpa = common.gpa;
 
 /// A picture for a button or a menu.
-pub const Pixmap = extern struct {
-    picture: [*c]c.RImage,
-    width: c_int,
-    height: c_int,
+pub const Pixmap = struct {
+    picture: *c.RImage,
     /// It stays when what shows it goes.
-    shared: bool,
+    shared: bool = false,
     /// What a client had it from, or None.
-    client_image: c.Pixmap,
-    client_mask: c.Pixmap,
+    client_image: c.Pixmap = c.None,
+    client_mask: c.Pixmap = c.None,
 };
 
 pub fn wPixmapCreateFromXPMData(screen: *screens.Screen, data: [*:null]const ?[*:0]const u8) ?*Pixmap {
@@ -48,9 +45,10 @@ pub fn wPixmapCreateFromClient(screen: *screens.Screen, image: c.Pixmap, mask: c
     return pixmap;
 }
 
-fn create(picture: *c.RImage) *Pixmap {
+/// The picture belongs to it then.
+pub fn create(picture: *c.RImage) *Pixmap {
     const pixmap = gpa.create(Pixmap) catch common.oom();
-    pixmap.* = std.mem.zeroInit(Pixmap, .{ .picture = picture, .width = picture.width, .height = picture.height });
+    pixmap.* = .{ .picture = picture };
     return pixmap;
 }
 
