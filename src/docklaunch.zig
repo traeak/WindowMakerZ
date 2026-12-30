@@ -27,6 +27,7 @@ const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
 const savedstates = @import("savedstates.zig");
 const wdefaults = @import("wdefaults.zig");
+const workspaces = @import("workspace.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -167,8 +168,8 @@ fn ended(pid: c.pid_t, status: c_uint, data: ?*anyopaque) callconv(.c) void {
 /// The icon may be in another dock now, and the one where it was may be gone.
 fn launchedAs(screen: *Screen, pid: c.pid_t) ?*AppIcon {
     if (launchedIn(screen.dock, pid)) |icon| return icon;
-    for (screen.workspaces[0..@intCast(screen.workspace_count)]) |workspace| {
-        if (launchedIn(workspace.*.clip, pid)) |icon| return icon;
+    for (workspaces.all(screen)) |workspace| {
+        if (launchedIn(workspace.clip, pid)) |icon| return icon;
     }
     var others: drawers.Iterator = .all(screen);
     while (others.next()) |drawer| if (launchedIn(drawer, pid)) |icon| return icon;

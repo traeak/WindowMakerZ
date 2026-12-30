@@ -126,16 +126,12 @@ pub fn tellCount(screen: *screens.Screen) void {
     properties.wSetNumber(screen.root_win, atom(.number_of_desktops), c.XA_CARDINAL, screen.workspace_count);
 }
 
-fn workspacesOf(screen: *const screens.Screen) []const [*c]workspaces.Workspace {
-    return if (screen.workspace_count == 0) &.{} else screen.workspaces[0..cast(usize, screen.workspace_count)];
-}
-
 fn tellNames(screen: *screens.Screen) void {
     var names: std.ArrayList(u8) = .empty;
     defer names.deinit(gpa);
     // Each of them ends with a null byte
-    for (workspacesOf(screen)) |workspace| {
-        names.appendSlice(gpa, std.mem.span(workspace.*.name)) catch common.oom();
+    for (workspaces.all(screen)) |workspace| {
+        names.appendSlice(gpa, std.mem.span(workspace.name)) catch common.oom();
         names.append(gpa, 0) catch common.oom();
     }
     properties.wSetText(screen.root_win, atom(.desktop_names), atom(.utf8_string), names.items.ptr, cast(c_int, names.items.len));
@@ -153,7 +149,7 @@ pub fn takeNames(screen: *screens.Screen) void {
     var number: c_int = 0;
     while (number < screen.workspace_count and at < size) : (number += 1) {
         const name: [*:0]const u8 = @ptrCast(names + at);
-        if (std.mem.orderZ(u8, name, screen.workspaces[@intCast(number)].*.name) != .eq) workspaces.wWorkspaceRename(screen, number, name);
+        if (std.mem.orderZ(u8, name, workspaces.at(screen, number).name) != .eq) workspaces.wWorkspaceRename(screen, number, name);
         at += std.mem.len(name) + 1;
     }
 }

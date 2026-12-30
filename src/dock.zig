@@ -26,6 +26,7 @@ const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const windowlevels = @import("windowlevels.zig");
 const windows = @import("window.zig");
+const workspaces = @import("workspace.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -115,7 +116,7 @@ pub fn isMainClipIcon(icon: *AppIcon) bool {
 }
 
 pub fn currentClip(screen: *const Screen) ?*Dock {
-    return screen.workspaces[@intCast(screen.current_workspace)].*.clip;
+    return workspaces.currentOf(screen).clip;
 }
 
 // Their life
@@ -396,8 +397,8 @@ fn forget(text: *?[*:0]u8) void {
 
 fn canBeOmnipresent(icon: *const AppIcon) bool {
     const screen = screenOf(icon);
-    for (screen.workspaces[0..@intCast(screen.workspace_count)]) |workspace| {
-        const clip: *Dock = workspace.*.clip.?;
+    for (workspaces.all(screen)) |workspace| {
+        const clip = workspace.clip.?;
         if (icon.dock == clip) continue;
         if (clip.icon_count + screen.global_icon_count >= clip.maxIcons()) return false;
         for (iconsOf(clip)) |maybe| if (maybe) |other| {
@@ -435,7 +436,7 @@ pub fn wClipMakeIconOmnipresent(icon: *AppIcon, omnipresent: bool) Outcome {
 
 pub fn wClipUpdateForWorkspaceChange(screen: *Screen, number: c_int) void {
     if (preferences.flags.noclip) return;
-    const clip: *Dock = screen.workspaces[@intCast(number)].*.clip.?;
+    const clip = workspaces.at(screen, number).clip.?;
     screen.clip_icon.?.dock = clip;
     if (screen.current_workspace == number) return;
     const old: *Dock = currentClip(screen).?;

@@ -35,10 +35,12 @@ const gpa = common.gpa;
 const tr = common.tr;
 const isOmnipresent = common.isOmnipresent;
 
-pub const Workspace = extern struct {
-    name: [*c]u8,
+pub const Workspace = struct {
+    name: [*:0]u8,
+    /// Null if there are no clips.
     clip: ?*docks.Dock,
-    map: [*c]c.RImage,
+    /// How it looked last, for the workspace map.
+    map: ?*c.RImage = null,
 };
 
 /// The menus begin with these, then come the workspaces.
@@ -47,8 +49,16 @@ const first_in_menu = 3;
 
 const longest_name = c.MAX_WORKSPACENAME_WIDTH;
 
-fn all(screen: *const screens.Screen) []const [*c]Workspace {
-    return screen.workspaces[0..@intCast(screen.workspace_count)];
+pub fn all(screen: *const screens.Screen) []*Workspace {
+    return if (screen.workspace_count == 0) &.{} else screen.workspaces.?[0..@intCast(screen.workspace_count)];
+}
+
+pub fn at(screen: *const screens.Screen, number: c_int) *Workspace {
+    return screen.workspaces.?[@intCast(number)];
+}
+
+pub fn currentOf(screen: *const screens.Screen) *Workspace {
+    return at(screen, screen.current_workspace);
 }
 
 fn hasClips() bool {
@@ -105,10 +115,10 @@ pub fn wWorkspaceNew(screen: *screens.Screen) c_int {
     workspace.* = .{
         .name = defaultName(number).ptr,
         .clip = if (hasClips()) newClip(screen) else null,
-        .map = null,
     };
-    screen.workspaces = common.grow(screen.workspaces, screen.workspace_count);
-    screen.workspaces[@intCast(number)] = workspace;
+    const old: []*Workspace = if (screen.workspaces) |list| list[0..@intCast(number)] else &.{};
+    screen.workspaces = (gpa.realloc(old, old.len + 1) catch common.oom()).ptr;
+    all(screen)[@intCast(number)] = workspace;
 
     wWorkspaceMenuUpdate(screen, screen.workspace_menu);
     wWorkspaceMenuUpdate(screen, screen.clip_ws_menu);
@@ -132,7 +142,7 @@ pub fn wWorkspaceDelete(screen: *screens.Screen, number: c_int) c.Bool {
     if (number <= 0) return c.False;
     // The user answers a question about an icon, maybe about one in the clip of the workspace
     if (global.program.state == .modal) return c.False;
-    const workspace: *Workspace = screen.workspaces[@intCast(number)];
+    const workspace = at(screen, number);
 
     var next: ?*windows.Window = screen.focused_window;
     while (next) |window| : (next = window.prev) {
@@ -156,8 +166,9 @@ pub fn wWorkspaceDelete(screen: *screens.Screen, number: c_int) c.Bool {
     if (workspace.map) |map| c.RReleaseImage(map);
     gpa.destroy(workspace);
     const index: usize = @intCast(number);
-    const list = screen.workspaces[0..@intCast(screen.workspace_count)];
+    const list = all(screen);
     @memmove(list[index .. list.len - 1], list[index + 1 ..]);
+    screen.workspaces = (gpa.realloc(list, list.len - 1) catch common.oom()).ptr;
     screen.workspace_count -= 1;
 
     wWorkspaceMenuUpdate(screen, screen.workspace_menu);
@@ -183,7 +194,7 @@ fn shorten(menu: *menus.Menu, count: usize) void {
 /// with 0. -1 if there is none with this name.
 pub fn wGetWorkspaceNumber(screen: *screens.Screen, text: [*:0]const u8) c_int {
     for (all(screen), 0..) |workspace, i| {
-        if (std.mem.orderZ(u8, workspace.*.name, text) == .eq) return @intCast(i);
+        if (std.mem.orderZ(u8, workspace.name, text) == .eq) return @intCast(i);
     }
     var number: c_int = undefined;
     var length: c_int = 0;
@@ -198,7 +209,7 @@ pub fn wWorkspaceRename(screen: *screens.Screen, number: c_int, text: [*:0]const
     const trimmed = std.mem.trim(u8, std.mem.span(text), &std.ascii.whitespace);
     const name = if (trimmed.len > 0) copy(fitting(trimmed)) else defaultName(number);
     defer gpa.free(name);
-    replaceText(&screen.workspaces[@intCast(number)].*.name, name);
+    replaceText(&at(screen, number).name, name);
 
     for ([_]?*menus.Menu{ screen.clip_ws_menu, screen.workspace_menu }) |maybe| {
         const menu = maybe orelse continue;
@@ -265,7 +276,7 @@ pub fn wWorkspaceForceChange(screen: *screens.Screen, number: c_int) void {
     // The icons of several workspaces could lie on top of each other
     if (preferences.sticky_icons == 0) arrange.wArrangeIcons(screen, c.False);
     if (screen.dock) |dock| iconpaint.wIconPaint(docks.mainIcon(dock).icon);
-    const clip = screen.workspaces[@intCast(number)].*.clip;
+    const clip = at(screen, number).clip;
     if (hasClips() and (clip.?.auto_collapse or clip.?.auto_raise_lower)) {
         // Then it notices if the pointer is on it
         cores.wCoreUnmap(screen.clip_icon.?.icon.core);
@@ -408,7 +419,7 @@ pub fn wWorkspaceMenuUpdate(screen: *screens.Screen, maybe: ?*menus.Menu) void {
     shorten(menu, first_in_menu + all(screen).len);
     for (all(screen), 0..) |workspace, i| {
         if (first_in_menu + i < menu.entries.items.len) continue;
-        const title = copy(fitting(std.mem.span(workspace.*.name)));
+        const title = copy(fitting(std.mem.span(workspace.name)));
         defer gpa.free(title);
         const entry = menus.wMenuInsertCallback(menu, null, title, workspaceChosen, @ptrFromInt(i));
         entry.flags.indicator = true;
@@ -446,7 +457,7 @@ pub fn saveState(screen: *screens.Screen, old_state: *const PropList) void {
     const list = plist.newArray();
     for (all(screen), 0..) |workspace, i| {
         const state = plist.newDictionary();
-        plist.putText(state, name_key, workspace.*.name);
+        plist.putText(state, name_key, workspace.name);
         if (hasClips()) {
             plist.put(state, clip_key, dockstate.describeClip(workspace));
         } else if (i < old.len) {
@@ -462,7 +473,7 @@ pub fn wWorkspaceRestoreState(screen: *screens.Screen) void {
     const states = list.items() orelse return;
     for (states[0..@min(states.len, c.MAX_WORKSPACES)], 0..) |state, i| {
         if (i >= screen.workspace_count) _ = wWorkspaceNew(screen);
-        const workspace: *Workspace = screen.workspaces[i];
+        const workspace = all(screen)[i];
         // Old versions wrote only the name
         const name = state.text() orelse plist.getText(state, name_key);
         if (name) |text| replaceText(&workspace.name, text);
@@ -476,7 +487,7 @@ pub fn wWorkspaceRestoreState(screen: *screens.Screen) void {
 }
 
 fn restoreClip(screen: *screens.Screen, number: usize, state: ?*const PropList) void {
-    const workspace: *Workspace = screen.workspaces[number];
+    const workspace = all(screen)[number];
     if (workspace.clip) |old| docks.wDockDestroy(old);
     const clip: *docks.Dock = dockstate.restoreDock(screen, state, .clip);
     workspace.clip = clip;
@@ -484,7 +495,7 @@ fn restoreClip(screen: *screens.Screen, number: usize, state: ?*const PropList) 
 
     // restoreDock() only marks the icons that are on all workspaces, because the clip
     // was not in its place yet. The first workspace has them until another one is shown
-    const first: *docks.Dock = screen.workspaces[0].*.clip.?;
+    const first = all(screen)[0].clip.?;
     var moved: c_int = 0;
     for (docks.iconsOf(clip)) |*place| {
         const icon = place.* orelse continue;

@@ -27,6 +27,7 @@ const stacking = @import("stacking.zig");
 const window_zig = @import("window.zig");
 const windowlevels = @import("windowlevels.zig");
 const windowplace = @import("windowplace.zig");
+const workspaces = @import("workspace.zig");
 const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
 const applications = @import("application.zig");
@@ -346,13 +347,13 @@ fn makeWorkspaceMenu(screen: *screens.Screen) *menus.Menu {
 
 fn updateWorkspaces(menu: *menus.Menu) void {
     const screen: *screens.Screen = menu.frame.screen_ptr;
-    for (screen.workspaces[0..@intCast(screen.workspace_count)], 0..) |workspace, i| {
+    for (workspaces.all(screen), 0..) |workspace, i| {
         var buffer: [c.MAX_WORKSPACENAME_WIDTH + 1]u8 = undefined;
-        const name = common.cut(&buffer, std.mem.span(workspace.*.name));
+        const name = common.cut(&buffer, std.mem.span(workspace.name));
         if (i >= menu.entries.items.len) {
             _ = append(menu, name, workspaceChosen);
             menu.flags.realized = false;
-        } else if (std.mem.orderZ(u8, menu.entries.items[i].text, workspace.*.name) != .eq) {
+        } else if (std.mem.orderZ(u8, menu.entries.items[i].text, workspace.name) != .eq) {
             setText(menu.entries.items[i], name);
             menu.flags.realized = false;
         }

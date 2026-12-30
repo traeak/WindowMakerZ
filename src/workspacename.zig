@@ -12,6 +12,7 @@ const present = @import("x11/present.zig");
 const screens = @import("screen.zig");
 const xinerama = @import("xinerama.zig");
 const render = @import("render");
+const workspaces = @import("workspace.zig");
 const Canvas = render.Canvas;
 const Image = render.Image;
 
@@ -52,7 +53,7 @@ pub fn wWorkspaceNameShow(screen: *screens.Screen, workspace: c_int) void {
     }
     Fading.end(screen);
 
-    const name = paint.textOf(screen.workspaces[@intCast(workspace)].*.name);
+    const name = paint.textOf(workspaces.at(screen, workspace).name);
     const font = screen.workspace_name_font.?;
     const w = font.width(name) + 2 * outline;
     const h = font.height + 2 * outline;

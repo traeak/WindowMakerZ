@@ -246,8 +246,8 @@ fn takeFromDock(application: *Application, window: *Window) ?*AppIcon {
 fn findInDocks(screen: *Screen, main_window: c.Window) ?*AppIcon {
     if (findInDock(screen.last_dock, main_window)) |icon| return icon;
     if (findInDock(screen.dock, main_window)) |icon| return icon;
-    for (0..@intCast(screen.workspace_count)) |i| {
-        if (findInDock(screen.workspaces[i].*.clip, main_window)) |icon| return icon;
+    for (workspaces.all(screen)) |workspace| {
+        if (findInDock(workspace.clip, main_window)) |icon| return icon;
     }
     var next = screen.drawers;
     while (next) |link| : (next = link.next) {
@@ -292,7 +292,7 @@ pub fn paint_app_icon(maybe: ?*Application) void {
 }
 
 fn currentClip(screen: *const Screen) ?*Dock {
-    return screen.workspaces[@intCast(screen.current_workspace)].*.clip;
+    return workspaces.currentOf(screen).clip;
 }
 
 /// Hides it, if it is not in the dock.
@@ -737,7 +737,7 @@ const Move = struct {
         const screen = move.screen;
         var i: c_int = 0;
         while (i < screen.workspace_count) : (i += 1) {
-            if (i != screen.current_workspace) change(screen.workspaces[@intCast(i)].*.clip);
+            if (i != screen.current_workspace) change(workspaces.at(screen, i).clip);
         }
     }
 

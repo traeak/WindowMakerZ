@@ -107,7 +107,7 @@ fn meantBy(entry: *const Entry) Icons {
 fn renameWorkspace(_: *Menu, entry: *Entry) void {
     const screen: *Screen = dockOf(entry).screen_ptr;
     const number = screen.current_workspace;
-    var name: [*c]u8 = common.copyText(screen.workspaces[@intCast(number)].*.name);
+    var name: [*c]u8 = common.copyText(workspace_zig.at(screen, number).name);
     defer common.free(name);
     var message: [128]u8 = undefined;
     _ = c.snprintf(&message, message.len, tr("Type the name for workspace %i:"), number + 1);
@@ -224,7 +224,7 @@ fn moveToWorkspace(_: *Menu, entry: *Entry) void {
     const screen = screenOf(clicked);
     if (entry.order == screen.current_workspace) return;
     const from: *Dock = clicked.dock.?;
-    const to: *Dock = screen.workspaces[entry.order].*.clip.?;
+    const to = workspace_zig.all(screen)[entry.order].clip.?;
     var icons = selectedOf(from);
     defer icons.deinit(gpa);
     if (icons.items.len == 0 and !dock_file.isMainClipIcon(clicked)) icons.append(gpa, clicked) catch common.oom();
@@ -363,7 +363,7 @@ fn toggleAttracting(menu: *Menu, entry: *Entry) void {
 
     const is_drawer = dock.type == .drawer;
     if (is_drawer and !preferences.flags.noclip) {
-        for (screen.workspaces[0..@intCast(screen.workspace_count)]) |workspace| workspace.*.clip.?.attract_icons = false;
+        for (workspace_zig.all(screen)) |workspace| workspace.clip.?.attract_icons = false;
     }
     if (screen.attracting_drawer) |drawer| drawer.attract_icons = false;
     dock.attract_icons = true;
@@ -626,8 +626,8 @@ fn updateClipPart(walk: *Walk, dock: *Dock, icon: *AppIcon) void {
 /// Icons can go to the other ones.
 fn updateWorkspaces(menu: *Menu, icon: *AppIcon) void {
     const screen = screenOf(icon);
-    for (screen.workspaces[0..@intCast(screen.workspace_count)], 0..) |workspace, i| {
-        const name = workspace.*.name;
+    for (workspace_zig.all(screen), 0..) |workspace, i| {
+        const name = workspace.name;
         if (i < menu.entries.items.len) {
             const entry = menu.entries.items[i];
             if (std.mem.orderZ(u8, entry.text, name) != .eq) {

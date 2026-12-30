@@ -99,7 +99,7 @@ pub fn run(command: c_int, screen: *screens.Screen, window: ?*window_zig.Window,
         keybindings.print_window => screenshot.ScreenCapture(screen, screenshot.subject.window),
         keybindings.print_part => screenshot.ScreenCapture(screen, screenshot.subject.part),
         keybindings.raise_or_lower_clip => if (!preferences.flags.noclip) {
-            docks.wDockRaiseLower(screen.workspaces[@intCast(screen.current_workspace)].*.clip.?);
+            docks.wDockRaiseLower(workspaces.currentOf(screen).clip.?);
         },
         keybindings.raise_or_lower_dock => if (!preferences.flags.nodock) docks.wDockRaiseLower(screen.dock.?),
         keybindings.mark_bring => marks.wait(screen, marks.purpose.bring),

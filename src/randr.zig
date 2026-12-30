@@ -14,6 +14,7 @@ const screens = @import("screen.zig");
 const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
 const xinerama = @import("xinerama.zig");
+const workspaces = @import("workspace.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -50,8 +51,8 @@ fn settled(screen: *screens.Screen) void {
             dock.x_pos < 0 or dock.x_pos >= screen.scr_width) docks.wDockSwap(dock);
     }
     if (!preferences.flags.noclip) {
-        for (screen.workspaces[0..@intCast(screen.workspace_count)]) |workspace| {
-            if (workspace.*.clip) |clip| docks.wClipSnapToHead(clip);
+        for (workspaces.all(screen)) |workspace| {
+            if (workspace.clip) |clip| docks.wClipSnapToHead(clip);
         }
     }
     screens.wScreenUpdateUsableArea(screen);

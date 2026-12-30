@@ -177,7 +177,7 @@ fn drawClip(aicon: *const appicons.AppIcon, canvas: Canvas) void {
 
     // There are no workspaces yet when the clip is created
     if (screen.workspace_count > 0) {
-        const workspace: *const workspaces.Workspace = screen.workspaces[@intCast(screen.current_workspace)];
+        const workspace = workspaces.currentOf(screen);
         const collapsed = !preferences.flags.noclip and workspace.clip != null and workspace.clip.?.collapsed;
         const color = if (collapsed) paint.colorOf(screen.clip_title_color[clip_look.collapsed]) else normal;
         const font = screen.clip_title_font.?;

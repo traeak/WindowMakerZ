@@ -18,6 +18,7 @@ const stacking = @import("stacking.zig");
 const wdefaults = @import("wdefaults.zig");
 const windowfocus = @import("windowfocus.zig");
 const windows = @import("window.zig");
+const workspaces = @import("workspace.zig");
 const c = common.c;
 const cast = common.cast;
 const isOmnipresent = common.isOmnipresent;
@@ -97,7 +98,7 @@ fn titleOf(screen: *screens.Screen, window: *const windows.Window, comptime limi
 fn writeRightText(entry: *menus.Entry, screen: *const screens.Screen, window: *const windows.Window) void {
     const mark: ?[*:0]u8 = if (window.mark_key_label) |label| shortcuts.show(label) else null;
     defer common.free(mark);
-    const workspace: [*c]const u8 = if (isOmnipresent(window)) "*" else screen.workspaces[@intCast(window.frame.?.workspace)].*.name;
+    const workspace: [*:0]const u8 = if (isOmnipresent(window)) "*" else workspaces.at(screen, window.frame.?.workspace).name;
     if (mark) |label| {
         _ = c.snprintf(entry.rtext, longest_right_text, "[%s] [%s]", label, workspace);
     } else {

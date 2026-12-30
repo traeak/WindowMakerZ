@@ -231,7 +231,7 @@ fn launchDocked(screen: *managed.Screen) void {
     if (!flags.noclip) {
         var i: c_int = 0;
         while (i < screen.workspace_count) : (i += 1) {
-            if (screen.workspaces[cast(usize, i)].*.clip) |clip| launch(screen, clip, i);
+            if (workspaces.at(screen, i).clip) |clip| launch(screen, clip, i);
         }
     }
     if (!flags.nodrawer) {
@@ -274,7 +274,7 @@ fn manageAll(screen: *managed.Screen, after_crash: bool) void {
     }
     screen.last_workspace = 0;
     workspaces.wWorkspaceForceChange(screen, 0);
-    if (!preferences.flags.noclip) docks.wDockShowIcons(screen.workspaces[cast(usize, screen.current_workspace)].*.clip);
+    if (!preferences.flags.noclip) docks.wDockShowIcons(workspaces.currentOf(screen).clip);
     screen.flags.startup2 = false;
 }
 

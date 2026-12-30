@@ -82,7 +82,7 @@ pub fn wWorkspaceMapUpdate(screen: *screens.Screen) void {
     const image = present.wGrabArea(screen, screen.root_win, 0, 0, screen.scr_width, screen.scr_height) orelse return;
     defer c.RReleaseImage(image);
     const small = c.RSmoothScaleImage(image, @intCast(@divTrunc(screen.scr_width, ratio)), @intCast(@divTrunc(screen.scr_height, ratio))) orelse return;
-    const workspace: *workspaces.Workspace = screen.workspaces[@intCast(screen.current_workspace)];
+    const workspace = workspaces.currentOf(screen);
     c.RReleaseImage(workspace.map);
     workspace.map = small;
 }
@@ -191,7 +191,7 @@ fn draw(map: *const Map) void {
     var i: i32 = 0;
     while (i < map.count()) : (i += 1) {
         const number = map.page * per_page + i;
-        const workspace: *workspaces.Workspace = screen.workspaces[@intCast(number)];
+        const workspace = workspaces.at(screen, number);
         const current = number == screen.current_workspace;
         const place = map.placeOf(i);
         drawPicture(map, canvas, workspace.map, current, place);

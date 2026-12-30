@@ -16,6 +16,7 @@ const screens = @import("screen.zig");
 const appicons = @import("appicon.zig");
 const leaders = @import("leaders.zig");
 const window_zig = @import("window.zig");
+const workspaces = @import("workspace.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -134,7 +135,7 @@ fn enteredAppIcon(app_icon: *appicons.AppIcon, kind: objects.Kind) void {
 fn describe(screen: *screens.Screen, app_icon: *appicons.AppIcon, docked: bool) ?[*:0]u8 {
     if (app_icon == screen.clip_icon) {
         // There is not much space for the name of the workspace
-        const name = screen.workspaces[@intCast(screen.current_workspace)].*.name;
+        const name = workspaces.currentOf(screen).name;
         return if (std.mem.span(name).len > 5) common.copyText(name) else null;
     }
     const command: ?[*:0]const u8 = app_icon.command;

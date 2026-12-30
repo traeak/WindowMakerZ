@@ -1,7 +1,6 @@
 //! The programs that are running. All windows that name the same main window belong to one.
 //! It has an icon, maybe a menu, and lives as long as one of its windows.
 
-const std = @import("std");
 const common = @import("common.zig");
 const timers = @import("timers.zig");
 const usermenu = @import("usermenu.zig");
@@ -20,19 +19,19 @@ const windows = @import("window.zig");
 const c = common.c;
 const gpa = common.gpa;
 
-pub const Application = extern struct {
+pub const Application = struct {
     /// Of the leader of the group.
-    main_window: c.Window = 0,
+    main_window: c.Window,
     main_window_desc: *windows.Window,
     menu: ?*menus.Menu = null,
     app_icon: ?*appicons.AppIcon = null,
-    refcount: c_int = 0,
+    refcount: c_int = 1,
     /// The window that had the focus before the program was hidden.
     last_focused: ?*windows.Window = null,
     /// Where it was used last.
     last_workspace: c_int = 0,
     urgent_bounce_timer: timers.Timer = 0,
-    flags: extern struct {
+    flags: struct {
         skip_next_animation: bool = false,
         hidden: bool = false,
         emulated: bool = false,
@@ -75,12 +74,11 @@ pub fn wApplicationCreate(window: *windows.Window) ?*Application {
     if (windows.wWindowFor(main_window)) |leader| leader.main_window = main_window;
 
     const application = gpa.create(Application) catch common.oom();
-    application.* = std.mem.zeroInit(Application, .{
-        .refcount = 1,
+    application.* = .{
         .main_window = main_window,
         .main_window_desc = description,
         .menu = appmenu.wAppMenuGet(screen, main_window),
-    });
+    };
     if (@hasDecl(c, "USER_MENU")) {
         if (application.menu == null) application.menu = usermenu.wUserMenuGet(screen, description);
         appmenu.wAppMenuMap(application.menu, window);

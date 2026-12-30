@@ -81,7 +81,7 @@ fn describe(window: *window_zig.Window, application: ?*application_zig.Applicati
     defer common.free(name);
     putText(state, "Name", name);
     putText(state, "Command", command);
-    putText(state, workspace_key, workspaces(screen)[@intCast(window.frame.?.workspace)].*.name);
+    putText(state, workspace_key, workspace_zig.at(screen, window.frame.?.workspace).name);
     putBool(state, "Shaded", window.flags.shaded);
     putBool(state, "Miniaturized", window.flags.miniaturized);
     print(state, "Maximized", "0x{X:0>4}", .{cast(c_uint, window.flags.maximized)});
@@ -104,15 +104,11 @@ fn shortcutsOf(window: *window_zig.Window) c_uint {
     return mask;
 }
 
-fn workspaces(screen: *screens.Screen) []const [*c]workspace_zig.Workspace {
-    return screen.workspaces[0..@intCast(screen.workspace_count)];
-}
-
 /// Old versions wrote numbers. A name can also begin with one, or be one. -1 if there is
 /// no such workspace.
 fn workspaceWithName(screen: *screens.Screen, name: [*:0]const u8) c_int {
-    for (workspaces(screen), 0..) |workspace, i| {
-        if (same(workspace.*.name, name)) return @intCast(i);
+    for (workspace_zig.all(screen), 0..) |workspace, i| {
+        if (same(workspace.name, name)) return @intCast(i);
     }
     return workspace_zig.wGetWorkspaceNumber(screen, name);
 }
@@ -120,8 +116,8 @@ fn workspaceWithName(screen: *screens.Screen, name: [*:0]const u8) c_int {
 /// The clip of a workspace has the name of the workspace, a drawer that of its icon.
 fn nameOfDock(screen: *screens.Screen, dock: *docks.Dock) [*c]const u8 {
     if (dock == screen.dock) return "Dock";
-    for (workspaces(screen)) |workspace| {
-        if (dock == workspace.*.clip) return workspace.*.name;
+    for (workspace_zig.all(screen)) |workspace| {
+        if (dock == workspace.clip) return workspace.name;
     }
     var next: ?*drawers.Chain = screen.drawers;
     while (next) |drawer| : (next = drawer.next) {
@@ -152,7 +148,7 @@ pub fn wSessionSaveState(screen: *screens.Screen) void {
     }
     session.unset(applications);
     plist.put(session, applications, list);
-    putText(session, workspace_key, workspaces(screen)[@intCast(screen.current_workspace)].*.name);
+    putText(session, workspace_key, workspace_zig.currentOf(screen).name);
 }
 
 pub fn wSessionClearState(screen: *screens.Screen) void {
@@ -209,9 +205,9 @@ fn dockWithName(screen: *screens.Screen, name: [*:0]const u8) ?*docks.Dock {
     if (std.ascii.eqlIgnoreCase(std.mem.span(name), "Dock")) {
         if (screen.dock) |dock| return dock;
     }
-    for (workspaces(screen)) |workspace| {
-        if (!same(workspace.*.name, name)) continue;
-        if (workspace.*.clip) |clip| return clip;
+    for (workspace_zig.all(screen)) |workspace| {
+        if (!same(workspace.name, name)) continue;
+        if (workspace.clip) |clip| return clip;
         break;
     }
     var next: ?*drawers.Chain = screen.drawers;
@@ -223,7 +219,7 @@ fn dockWithName(screen: *screens.Screen, name: [*:0]const u8) ?*docks.Dock {
     if (c.sscanf(name, "%i", &number) != 1) return null;
     if (number == 0) return screen.dock;
     if (number < 0 or number > screen.workspace_count) return null;
-    return workspaces(screen)[@intCast(number - 1)].*.clip;
+    return workspace_zig.at(screen, number - 1).clip;
 }
 
 /// Also if both are NULL.

@@ -9,6 +9,7 @@ const preferences = @import("preferences.zig");
 const slots = @import("slots.zig");
 const xinerama = @import("xinerama.zig");
 const appicons = @import("appicon.zig");
+const workspaces = @import("workspace.zig");
 const c = common.c;
 const gpa = common.gpa;
 const cast = common.cast;
@@ -96,14 +97,14 @@ const Rows = struct {
 /// Beside another one.
 fn inClip(clip: *Dock, icon: *AppIcon, wanted: Place, stays: bool) ?Place {
     const screen: *Screen = clip.screen_ptr;
-    const all = screen.workspaces[0..@intCast(screen.workspace_count)];
     const current: usize = @intCast(screen.current_workspace);
-    const workspaces = if (icon.omnipresent) all else all[current..][0..1];
+    const all = workspaces.all(screen);
+    const searched = if (icon.omnipresent) all else all[current..][0..1];
 
     var has_neighbour = false;
     var there: ?*AppIcon = null;
-    for (workspaces) |workspace| {
-        const other_clip: *Dock = workspace.*.clip orelse continue;
+    for (searched) |workspace| {
+        const other_clip = workspace.clip orelse continue;
         for (iconsOf(other_clip)) |maybe| if (maybe) |other| {
             const distance = @max(@abs(other.xindex - wanted.x), @abs(other.yindex - wanted.y));
             if (distance == 0 and there == null) there = other;

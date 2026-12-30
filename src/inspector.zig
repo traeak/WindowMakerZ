@@ -46,6 +46,7 @@ const window_zig = @import("window.zig");
 const windowframe = @import("windowframe.zig");
 const windowlevels = @import("windowlevels.zig");
 const windowplace = @import("windowplace.zig");
+const workspaces = @import("workspace.zig");
 
 const Attribute = struct {
     /// In the configuration.
@@ -509,7 +510,7 @@ pub const Inspector = struct {
         const items = try gpa.alloc(ui.PopUp.Item, count + 1);
         defer gpa.free(items);
         items[0] = .{ .text = paint.textOf(tr("Nowhere in particular")) };
-        for (items[1..], screen.workspaces[0..count]) |*item, workspace| item.* = .{ .text = paint.textOf(workspace.*.name) };
+        for (items[1..], workspaces.all(screen)) |*item, workspace| item.* = .{ .text = paint.textOf(workspace.name) };
         inspector.workspace = try panel.addPopUp(
             .{ .x = inner_x, .y = scale.y(225 + 30), .w = inner_w, .h = scale.y(20) },
             .{ .font = font, .items = items, .selected = savedWorkspace(screen, window.wm_instance, window.wm_class) },
@@ -861,7 +862,7 @@ pub const Inspector = struct {
         }
         const workspace = inspector.workspace.choice();
         if (workspace > 0 and workspace <= screen.*.workspace_count) {
-            if (entry.put(own, "StartWorkspace", paint.textOf(screen.*.workspaces[workspace - 1].*.name), false)) has_own = true;
+            if (entry.put(own, "StartWorkspace", paint.textOf(workspaces.all(screen)[workspace - 1].name), false)) has_own = true;
         }
         inline for (window_attributes, inspector.window_switches) |attribute, widget| {
             if (entry.put(own, attribute.key, yes(widget), true)) has_own = true;

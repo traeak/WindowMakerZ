@@ -92,7 +92,8 @@ pub const Screen = extern struct {
     levels: ?*levels_zig.Levels,
     window_count: c_int,
     workspace_count: c_int,
-    workspaces: [*c][*c]workspaces.Workspace,
+    /// See all() in workspace.zig.
+    workspaces: ?[*]*workspaces.Workspace,
     current_workspace: c_int,
     /// The one before.
     last_workspace: c_int,

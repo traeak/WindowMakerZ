@@ -38,12 +38,6 @@ pub fn create(comptime Item: type) *Item {
     return item;
 }
 
-/// A longer list for a structure. What is new has no value yet.
-pub fn grow(list: anytype, count: c_int) @TypeOf(list) {
-    const size = @sizeOf(std.meta.Child(@TypeOf(list))) * cast(usize, count);
-    return @ptrCast(@alignCast(std.c.realloc(@ptrCast(list), size) orelse base.exhausted()));
-}
-
 /// Keeps a window or an app icon in memory, also when it is destroyed meanwhile.
 pub fn retain(object: anytype) void {
     object.references += 1;
