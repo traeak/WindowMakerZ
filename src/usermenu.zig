@@ -105,7 +105,7 @@ fn createMenu(screen: *screens.Screen, description: *const PropList) ?*menus.Men
                 common.warning(@src(), tr("menu \"%s\" of the user: the submenu in entry %d has no title"), .{ title.ptr, number });
                 continue;
             };
-            menus.wMenuEntrySetCascade(menu, menus.wMenuInsertCallback(menu, -1, submenu.frame.title, null, null), submenu);
+            menus.wMenuEntrySetCascade(menu, menus.wMenuInsertCallback(menu, null, submenu.frame.title, null, null), submenu);
             continue;
         }
         const text = item.textAt(0);
@@ -120,7 +120,7 @@ fn createMenu(screen: *screens.Screen, description: *const PropList) ?*menus.Men
             continue;
         };
 
-        const entry = menus.wMenuInsertCallback(menu, -1, text.?, Command.chosen, command);
+        const entry = menus.wMenuInsertCallback(menu, null, text.?, Command.chosen, command);
         entry.free_cdata = Command.destroy;
         if (shortcut.?.text()) |shown| entry.rtext = shortcuts.show(shown);
         if (itemAt(item, 3)) |instances| if (instances.items()) |list| {
@@ -147,15 +147,14 @@ pub fn wUserMenuGet(screen: *screens.Screen, maybe: ?*windows.Window) ?*menus.Me
 pub fn wUserMenuRefreshInstances(maybe: ?*menus.Menu, window: *windows.Window) void {
     const menu = maybe orelse return;
     var changed = false;
-    for (0..@intCast(menu.entry_no)) |i| {
-        const entry = menu.entries[i];
+    for (menu.entries.items) |entry| {
         const instances = entry.instances orelse continue;
         const enabled = contains(instances, window.wm_instance);
         if (enabled != entry.flags.enabled) changed = true;
         entry.flags.enabled = enabled;
     }
-    for (0..@intCast(menu.cascade_no)) |i| {
-        const submenu = menu.cascades[i].?;
+    for (menu.submenus.items) |maybe_submenu| {
+        const submenu = maybe_submenu.?;
         wUserMenuRefreshInstances(if (submenu.flags.brother) submenu.brother else submenu, window);
     }
     if (changed) menupaint.wMenuPaint(menu);

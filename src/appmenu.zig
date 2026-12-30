@@ -99,7 +99,7 @@ const Parser = struct {
         const data = gpa.create(Item) catch common.oom();
         data.* = .{ .window = self.window, .tag = @truncate(tag) };
         var text: Text = undefined;
-        const entry = menus.wMenuInsertCallback(to, -1, shortened(rest(line, length), &text), itemChosen, data);
+        const entry = menus.wMenuInsertCallback(to, null, shortened(rest(line, length), &text), itemChosen, data);
         if (with_key) entry.rtext = common.copyText(@ptrCast(&key));
         entry.free_cdata = menus.freeData;
         self.next += 1;
@@ -130,7 +130,7 @@ const Parser = struct {
 /// Not in the function above, so that the text is not on the stack once for each level.
 fn addEntry(to: *menus.Menu, text: [*:0]const u8) *menus.Entry {
     var buffer: Text = undefined;
-    return menus.wMenuInsertCallback(to, -1, shortened(text, &buffer), null, null);
+    return menus.wMenuInsertCallback(to, null, shortened(text, &buffer), null, null);
 }
 
 fn rest(line: [*c]const u8, start: c_int) [*:0]const u8 {
@@ -186,7 +186,5 @@ pub fn wAppMenuUnmap(menu: ?*menus.Menu) void {
 fn forAllOpen(menu: *menus.Menu, do: *const fn (*const cores.Core) void) void {
     if (menu.flags.mapped) do(menu.frame.core);
     if (menu.brother.flags.mapped) do(menu.brother.frame.*.core);
-    for (0..@intCast(menu.cascade_no)) |i| {
-        if (menu.cascades[i]) |submenu| forAllOpen(submenu, do);
-    }
+    for (menu.submenus.items) |maybe| if (maybe) |submenu| forAllOpen(submenu, do);
 }

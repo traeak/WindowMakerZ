@@ -391,14 +391,14 @@ fn openMenu(application: *Application, x: c_int, y: c_int) *menus.Menu {
     const menu = screen.icon_menu orelse new: {
         const new = createMenu(screen);
         // From now on it is one of two that nobody frees
-        common.free(new.entries[1].*.text);
+        common.free(new.entries.items[1].text);
         screen.icon_menu = new;
         break :new new;
     };
-    menu.entries[1].*.text = @constCast(if (application.flags.hidden) tr("Unhide") else tr("Hide"));
+    menu.entries.items[1].text = @constCast(if (application.flags.hidden) tr("Unhide") else tr("Hide"));
     menu.flags.realized = false;
     menupaint.wMenuRealize(menu);
-    for (menu.entries[0..@intCast(menu.entry_no)]) |entry| entry.clientdata = application;
+    for (menu.entries.items) |entry| entry.clientdata = application;
 
     const width = menu.frame.core.*.width;
     menus.wMenuMapAt(menu, @max(0, @min(x - @divTrunc(width, 2), screen.scr_width - width)), y, c.False);
@@ -407,11 +407,11 @@ fn openMenu(application: *Application, x: c_int, y: c_int) *menus.Menu {
 
 fn createMenu(screen: *Screen) *menus.Menu {
     const menu = menus.wMenuCreate(screen, null, c.False);
-    _ = menus.wMenuInsertCallback(menu, -1, tr("Unhide Here"), unhideHere, null);
-    _ = menus.wMenuInsertCallback(menu, -1, tr("Hide"), hideOrUnhide, null);
-    _ = menus.wMenuInsertCallback(menu, -1, tr("Launch"), launch, null);
-    _ = menus.wMenuInsertCallback(menu, -1, tr("Set Icon..."), chooseImage, null);
-    _ = menus.wMenuInsertCallback(menu, -1, tr("Kill"), kill, null);
+    _ = menus.wMenuInsertCallback(menu, null, tr("Unhide Here"), unhideHere, null);
+    _ = menus.wMenuInsertCallback(menu, null, tr("Hide"), hideOrUnhide, null);
+    _ = menus.wMenuInsertCallback(menu, null, tr("Launch"), launch, null);
+    _ = menus.wMenuInsertCallback(menu, null, tr("Set Icon..."), chooseImage, null);
+    _ = menus.wMenuInsertCallback(menu, null, tr("Kill"), kill, null);
     return menu;
 }
 

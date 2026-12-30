@@ -35,9 +35,6 @@ pub const news = struct {
 /// With the shortcut of the mark and the name of the workspace.
 const longest_right_text = c.MAX_WORKSPACENAME_WIDTH + keybindings.text_size + 16;
 
-/// For wMenuInsertCallback().
-const at_end = -1;
-
 fn isGnustepMenu(window: *const windows.Window) bool {
     const attributes = window.wm_gnustep_attr orelse return false;
     return attributes.*.flags & gnustep.given.window_level != 0 and
@@ -49,27 +46,27 @@ fn windowOf(entry: *const menus.Entry) *windows.Window {
 }
 
 fn indexOf(menu: *const menus.Menu, window: *const windows.Window) ?usize {
-    for (0..@intCast(menu.entry_no)) |i| {
-        if (menu.entries[i].*.clientdata == @as(?*const anyopaque, window)) return i;
+    for (menu.entries.items, 0..) |entry, i| {
+        if (entry.clientdata == @as(?*const anyopaque, window)) return i;
     }
     return null;
 }
 
 /// The windows are sorted by workspace, a new one comes before the others of its workspace.
 /// Those that are on all workspaces are at the end. The entry of the window itself does not
-/// count, it is about to be removed.
-fn placeFor(menu: *const menus.Menu, window: *const windows.Window) c_int {
-    if (isOmnipresent(window)) return at_end;
+/// count, it is about to be removed. Null is the end.
+fn placeFor(menu: *const menus.Menu, window: *const windows.Window) ?usize {
+    if (isOmnipresent(window)) return null;
     var moves_down = false;
-    for (0..@intCast(menu.entry_no)) |i| {
-        const other = windowOf(menu.entries[i]);
+    for (menu.entries.items, 0..) |entry, i| {
+        const other = windowOf(entry);
         if (other == window) {
             moves_down = true;
         } else if (isOmnipresent(other) or other.frame.*.workspace >= window.frame.*.workspace) {
-            return cast(c_int, i) - @intFromBool(moves_down);
+            return i - @intFromBool(moves_down);
         }
     }
-    return at_end;
+    return null;
 }
 
 fn iconFor(screen: *screens.Screen, window: *windows.Window) ?*pixmaps.Pixmap {
@@ -142,7 +139,7 @@ fn add(menu: *menus.Menu, screen: *screens.Screen, window: *windows.Window) void
 
 /// To another place, because the workspace of the window has changed.
 fn move(menu: *menus.Menu, index: usize, screen: *screens.Screen, window: *windows.Window) void {
-    const entry = menu.entries[index];
+    const entry = menu.entries.items[index];
     writeRightText(entry, screen, window);
     const title = common.copyText(entry.text);
     defer common.free(title);
@@ -151,7 +148,7 @@ fn move(menu: *menus.Menu, index: usize, screen: *screens.Screen, window: *windo
     entry.rtext = null;
     entry.icon = null;
     const place = placeFor(menu, window);
-    menus.wMenuRemoveItem(menu, @intCast(index));
+    menus.wMenuRemoveItem(menu, index);
 
     const new = menus.wMenuInsertCallback(menu, place, title, windowChosen, window);
     new.rtext = old.rtext;
@@ -183,11 +180,11 @@ pub fn UpdateSwitchMenu(screen: *screens.Screen, window: *windows.Window, action
         sizeChanged(menu);
     } else if (indexOf(menu, window)) |index| switch (action) {
         news.removed => {
-            menus.wMenuRemoveItem(menu, @intCast(index));
+            menus.wMenuRemoveItem(menu, index);
             sizeChanged(menu);
         },
         news.renamed => {
-            const entry = menu.entries[index];
+            const entry = menu.entries.items[index];
             common.free(entry.text);
             entry.text = titleOf(screen, window, c.MAX_MENU_TEXT_LENGTH);
             writeRightText(entry, screen, window);
@@ -197,7 +194,7 @@ pub fn UpdateSwitchMenu(screen: *screens.Screen, window: *windows.Window, action
             move(menu, index, screen, window);
             sizeChanged(menu);
         },
-        news.changed => showState(menu.entries[index], window),
+        news.changed => showState(menu.entries.items[index], window),
         else => {},
     };
     menupaint.wMenuPaint(menu);
@@ -255,10 +252,10 @@ fn stateChanged(change: notifications.StateChange) void {
 fn workspaceRenamed(name: notifications.WorkspaceName) void {
     const screen = name.screen;
     const menu = screen.switch_menu orelse return;
-    for (0..@intCast(menu.entry_no)) |i| {
-        const window = windowOf(menu.entries[i]);
+    for (menu.entries.items) |entry| {
+        const window = windowOf(entry);
         if (window.frame.*.workspace != name.workspace or isOmnipresent(window)) continue;
-        writeRightText(menu.entries[i], screen, window);
+        writeRightText(entry, screen, window);
         menu.flags.realized = false;
     }
     if (!menu.flags.realized) menupaint.wMenuRealize(menu);

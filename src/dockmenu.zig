@@ -224,7 +224,7 @@ fn moveToWorkspace(_: *Menu, entry: *Entry) void {
     const screen = screenOf(clicked);
     if (entry.order == screen.current_workspace) return;
     const from: *Dock = clicked.dock;
-    const to: *Dock = screen.workspaces[@intCast(entry.order)].*.clip;
+    const to: *Dock = screen.workspaces[entry.order].*.clip;
     var icons = selectedOf(from);
     defer icons.deinit(gpa);
     if (icons.items.len == 0 and !dock_file.isMainClipIcon(clicked)) icons.append(gpa, clicked) catch common.oom();
@@ -444,7 +444,7 @@ pub fn create(screen: *Screen, kind: c_int) *Menu {
 }
 
 fn add(menu: *Menu, text: [*:0]const u8, function: ?*const Callback) *Entry {
-    return menus.wMenuInsertCallback(menu, -1, text, function, null);
+    return menus.wMenuInsertCallback(menu, null, text, function, null);
 }
 
 /// It gets one of several texts later, which nobody frees.
@@ -494,7 +494,7 @@ fn createOptions(screen: *Screen) *Menu {
 
 fn createWorkspaces(screen: *Screen) *Menu {
     const menu = menus.wMenuCreate(screen, null, c.False);
-    _ = menus.wMenuInsertCallback(menu, -1, "", moveToWorkspace, screen.clip_icon);
+    _ = menus.wMenuInsertCallback(menu, null, "", moveToWorkspace, screen.clip_icon);
     realize(menu);
     return menu;
 }
@@ -503,11 +503,12 @@ fn createWorkspaces(screen: *Screen) *Menu {
 
 const Walk = struct {
     menu: *Menu,
-    index: c_int = -1,
+    /// Of the next entry.
+    index: usize = 0,
 
     fn next(walk: *Walk) *Entry {
-        walk.index += 1;
-        return walk.menu.entries[@intCast(walk.index)];
+        defer walk.index += 1;
+        return walk.menu.entries.items[walk.index];
     }
 
     fn nextFor(walk: *Walk, icon: *AppIcon) *Entry {
@@ -516,8 +517,9 @@ const Walk = struct {
         return entry;
     }
 
+    /// The entry that came last.
     fn enable(walk: Walk, yes: bool) void {
-        menus.wMenuSetEnabled(walk.menu, walk.index, @intFromBool(yes));
+        menus.wMenuSetEnabled(walk.menu, walk.index - 1, yes);
     }
 
     fn mark(walk: *Walk, dock: *Dock, on: bool) void {
@@ -530,7 +532,8 @@ const Walk = struct {
 pub fn open(dock: *Dock, icon: *AppIcon, event: *events.Event) void {
     const screen: *Screen = dock.screen_ptr;
     const menu = dock.menu.?;
-    var walk: Walk = .{ .menu = menu, .index = 0 };
+    // After the options
+    var walk: Walk = .{ .menu = menu, .index = 1 };
     if (dock.type == dock_file.kinds.dock) {
         updatePositions(screen.dock_pos_menu.?, dock);
         if (!preferences.flags.nodrawer) {
@@ -627,9 +630,8 @@ fn updateWorkspaces(menu: *Menu, icon: *AppIcon) void {
     const screen = screenOf(icon);
     for (screen.workspaces[0..@intCast(screen.workspace_count)], 0..) |workspace, i| {
         const name = workspace.*.name;
-        const number: c_int = @intCast(i);
-        if (number < menu.entry_no) {
-            const entry = menu.entries[i];
+        if (i < menu.entries.items.len) {
+            const entry = menu.entries.items[i];
             if (std.mem.orderZ(u8, entry.text, name) != .eq) {
                 common.free(entry.text);
                 entry.text = common.copyText(name);
@@ -637,10 +639,10 @@ fn updateWorkspaces(menu: *Menu, icon: *AppIcon) void {
             }
             entry.clientdata = icon;
         } else {
-            _ = menus.wMenuInsertCallback(menu, -1, name, moveToWorkspace, icon);
+            _ = menus.wMenuInsertCallback(menu, null, name, moveToWorkspace, icon);
             menu.flags.realized = false;
         }
-        menus.wMenuSetEnabled(menu, number, @intFromBool(number != screen.current_workspace));
+        menus.wMenuSetEnabled(menu, i, i != screen.current_workspace);
     }
     if (!menu.flags.realized) menupaint.wMenuRealize(menu);
 }

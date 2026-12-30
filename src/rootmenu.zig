@@ -303,7 +303,7 @@ fn createMenu(screen: *screens.Screen, title: ?[*:0]const u8, is_main: bool) *me
 }
 
 fn add(menu: *menus.Menu, title: ?[*:0]const u8, callback: ?*const Callback, data: ?*anyopaque) *menus.Entry {
-    return menus.wMenuInsertCallback(menu, -1, title, callback, data);
+    return menus.wMenuInsertCallback(menu, null, title, callback, data);
 }
 
 /// The entry frees the text.
@@ -488,7 +488,7 @@ const Source = struct {
 
 /// Null before the first time.
 fn submenuOf(menu: *const menus.Menu, entry: *const menus.Entry) ?*menus.Menu {
-    return menu.cascades[@intCast(entry.cascade)];
+    return menu.submenus.items[entry.submenu.?];
 }
 
 fn replaceSubmenu(menu: *menus.Menu, entry: *menus.Entry, submenu: *menus.Menu) void {

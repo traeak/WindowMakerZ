@@ -31,11 +31,6 @@ pub const Surface = struct {
     }
 };
 
-fn entriesOf(menu: *const menus.Menu) []const *menus.Entry {
-    if (menu.entries == null) return &.{};
-    return @as([*]const *menus.Entry, @ptrCast(menu.entries))[0..cast(usize, menu.entry_no)];
-}
-
 /// Finds out how large the menu has to be.
 pub fn wMenuRealize(menu: *menus.Menu) void {
     realize(menu.brother);
@@ -62,7 +57,7 @@ fn realize(menu: *menus.Menu) void {
     const entry_height = font.height + 6 + preferences.menu_text_clearance * 2;
     var left: i32 = 0;
     var right: i32 = 0;
-    for (entriesOf(menu)) |entry| {
+    for (menu.entries.items) |entry| {
         var width = font.width(textOf(entry.text)) + 10;
         if (iconOf(entry)) |icon| width += icon.width + 4;
         if (entry.flags.indicator) width += c.MENU_INDICATOR_SPACE;
@@ -70,12 +65,12 @@ fn realize(menu: *menus.Menu) void {
         right = @max(right, if (entry.rtext != null)
             font.width(textOf(entry.rtext)) + 10
         else
-            @as(i32, if (entry.cascade >= 0) 16 else 4));
+            @as(i32, if (entry.submenu != null) 16 else 4));
     }
     const width = @max(left + right, title_width);
-    const height = menu.entry_no * entry_height - 1;
+    const height = cast(i32, menu.entries.items.len) * entry_height - 1;
 
-    menu.entry_height = cast(c_short, entry_height);
+    menu.entry_height = entry_height;
     cores.wCoreConfigure(menu.menu, 0, title_height, width, height);
     framewin.wFrameWindowResize(frame, width, height + frame.*.top_width + frame.*.bottom_width);
     menu.flags.realized = true;
@@ -92,7 +87,7 @@ pub fn wMenuPaint(menu: *menus.Menu) void {
 
     const background = renderBackground(menu, width, height) orelse return;
     const image = background.clone() catch common.oom();
-    for (0..entriesOf(menu).len) |i| drawEntry(menu, image, i, i == menu.selected_entry);
+    for (0..menu.entries.items.len) |i| drawEntry(menu, image, i, i == menu.selected);
     const picture = Picture.show(menu.menu.screen_ptr.*.rcontext.?, menu.menu.window, image) orelse {
         background.release();
         image.release();
@@ -114,12 +109,12 @@ pub fn wMenuReleaseSurface(menu: *menus.Menu) void {
 }
 
 /// Paints one entry again. Does nothing if the menu is not on the screen.
-pub fn wMenuPaintEntry(menu: *menus.Menu, index: c_int, selected: c_int) void {
+pub fn wMenuPaintEntry(menu: *menus.Menu, index: usize, selected: bool) void {
     const surface = Surface.of(menu) orelse return;
-    if (!menu.flags.realized or index < 0 or index >= menu.entry_no) return;
-    const area = entryArea(menu, cast(usize, index));
+    if (!menu.flags.realized or index >= menu.entries.items.len) return;
+    const area = entryArea(menu, index);
     Canvas.init(surface.image).clipped(area).draw(surface.background, 0, 0);
-    drawEntry(menu, surface.image, cast(usize, index), selected != 0);
+    drawEntry(menu, surface.image, index, selected);
     surface.picture.update(surface.image, area);
 }
 
@@ -143,12 +138,12 @@ fn renderBackground(menu: *menus.Menu, width: i32, height: i32) ?*Image {
     defer part.release();
     // The alpha channel means nothing here: a bevel changes it
     if (each) {
-        for (0..entriesOf(menu).len) |i| canvas.copy(part, 0, entryArea(menu, i).y);
+        for (0..menu.entries.items.len) |i| canvas.copy(part, 0, entryArea(menu, i).y);
         return image;
     }
     canvas.copy(part, 0, 0);
     if (preferences.menu_style == preferences.menus.single_texture) {
-        for (1..@max(1, entriesOf(menu).len)) |i| {
+        for (1..@max(1, menu.entries.items.len)) |i| {
             const y = entryArea(menu, i).y;
             image.line(.subtract, 0, y - 2, width - 1, y - 2, .{ .red = 40, .green = 40, .blue = 40, .alpha = 0 });
             image.line(.normal, 0, y - 1, width - 1, y - 1, .{ .red = 0, .green = 0, .blue = 0, .alpha = 255 });
@@ -160,7 +155,7 @@ fn renderBackground(menu: *menus.Menu, width: i32, height: i32) ?*Image {
 
 fn drawEntry(menu: *menus.Menu, image: *Image, index: usize, selected: bool) void {
     const screen: *screens.Screen = menu.menu.screen_ptr;
-    const entry = entriesOf(menu)[index];
+    const entry = menu.entries.items[index];
     const area = entryArea(menu, index);
     const canvas = Canvas.init(image).clipped(area);
     const relief = screen.menu_item_auxtexture;
@@ -187,7 +182,7 @@ fn drawEntry(menu: *menus.Menu, image: *Image, index: usize, selected: bool) voi
     }
     canvas.text(font, x, text_y, textOf(entry.text), color);
 
-    if (entry.cascade >= 0) {
+    if (entry.submenu != null) {
         const middle = y + @divTrunc(h, 2) - 1;
         canvas.line(w - 11, y + 6, w - 6, middle, colorOf(relief.*.dim));
         canvas.line(w - 11, y + h - 8, w - 6, middle, colorOf(relief.*.light));
@@ -207,8 +202,8 @@ fn drawEntry(menu: *menus.Menu, image: *Image, index: usize, selected: bool) voi
 const Edges = struct { top: bool, bottom: bool };
 
 fn edgesOf(menu: *const menus.Menu, index: usize) Edges {
-    if (preferences.menu_style != preferences.menus.flat or menu.entry_no <= 1) return .{ .top = true, .bottom = true };
-    return .{ .top = index == 0, .bottom = index == entriesOf(menu).len - 1 };
+    if (preferences.menu_style != preferences.menus.flat or menu.entries.items.len <= 1) return .{ .top = true, .bottom = true };
+    return .{ .top = index == 0, .bottom = index == menu.entries.items.len - 1 };
 }
 
 fn drawFrame(canvas: Canvas, relief: *const textures.Solid, area: render.Rect, edges: Edges) void {

@@ -26,7 +26,6 @@ const appicons = @import("appicon.zig");
 const icons = @import("icon.zig");
 const menus = @import("menu.zig");
 const c = common.c;
-const cast = common.cast;
 const gpa = common.gpa;
 const hasAttribute = common.hasAttribute;
 const Window = window_zig.Window;
@@ -259,9 +258,7 @@ pub fn miniaturizeAll(screen: *screens.Screen) void {
     var windows: std.ArrayList(*Window) = .empty;
     defer windows.deinit(gpa);
     if (screen.switch_menu) |menu| {
-        for (0..cast(usize, menu.entry_no)) |i| {
-            windows.append(gpa, @ptrCast(@alignCast(menu.entries[i].*.clientdata))) catch common.oom();
-        }
+        for (menu.entries.items) |entry| windows.append(gpa, @ptrCast(@alignCast(entry.clientdata))) catch common.oom();
     } else {
         var next: ?*Window = screen.focused_window;
         while (next) |window| : (next = window.prev) windows.append(gpa, window) catch common.oom();

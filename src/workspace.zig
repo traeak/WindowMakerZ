@@ -43,7 +43,7 @@ pub const Workspace = extern struct {
 };
 
 /// The menus begin with these, then come the workspaces.
-const Command = enum(c_int) { new, destroy_last, last_used };
+const Command = enum(usize) { new, destroy_last, last_used };
 const first_in_menu = 3;
 
 const longest_name = c.MAX_WORKSPACENAME_WIDTH;
@@ -166,7 +166,7 @@ pub fn wWorkspaceDelete(screen: *screens.Screen, number: c_int) c.Bool {
     // Those that move a window or an icon to a workspace
     for ([_]?*menus.Menu{ screen.workspace_submenu, screen.clip_submenu }) |maybe| {
         const menu = maybe orelse continue;
-        shorten(menu, screen.workspace_count);
+        shorten(menu, all(screen).len);
         menupaint.wMenuRealize(menu);
     }
     pagerinfo.tellSize(screen);
@@ -176,8 +176,8 @@ pub fn wWorkspaceDelete(screen: *screens.Screen, number: c_int) c.Bool {
     return c.True;
 }
 
-fn shorten(menu: *menus.Menu, count: c_int) void {
-    while (menu.entry_no > count) menus.wMenuRemoveItem(menu, menu.entry_no - 1);
+fn shorten(menu: *menus.Menu, count: usize) void {
+    while (menu.entries.items.len > count) menus.wMenuRemoveItem(menu, menu.entries.items.len - 1);
 }
 
 /// From the configuration: the name, or the number, beginning with 1. The result begins
@@ -361,7 +361,7 @@ fn focusOne(screen: *screens.Screen, maybe: ?*windows.Window) void {
 // Their menus. One is a submenu of the root menu, the other one belongs to the clip
 
 fn entryFor(menu: *menus.Menu, workspace: usize) *menus.Entry {
-    return menu.entries[first_in_menu + workspace];
+    return menu.entries.items[first_in_menu + workspace];
 }
 
 fn screenOf(menu: *menus.Menu) *screens.Screen {
@@ -395,9 +395,9 @@ fn lastUsedChosen(menu: *menus.Menu, _: *menus.Entry) void {
 /// wWorkspaceMenuUpdate() adds the workspaces.
 pub fn wWorkspaceMenuMake(screen: *screens.Screen, titled: c.Bool) *menus.Menu {
     const menu = menus.wMenuCreate(screen, if (titled != 0) tr("Workspaces") else null, c.False);
-    _ = menus.wMenuInsertCallback(menu, -1, tr("New"), newChosen, null);
-    _ = menus.wMenuInsertCallback(menu, -1, tr("Destroy Last"), destroyLastChosen, null);
-    const last_used = menus.wMenuInsertCallback(menu, -1, tr("Last Used"), lastUsedChosen, null);
+    _ = menus.wMenuInsertCallback(menu, null, tr("New"), newChosen, null);
+    _ = menus.wMenuInsertCallback(menu, null, tr("Destroy Last"), destroyLastChosen, null);
+    const last_used = menus.wMenuInsertCallback(menu, null, tr("Last Used"), lastUsedChosen, null);
     last_used.*.rtext = shortcuts.showKey(keybindings.bindings[keybindings.last_workspace]);
     return menu;
 }
@@ -406,12 +406,12 @@ pub fn wWorkspaceMenuMake(screen: *screens.Screen, titled: c.Bool) *menus.Menu {
 pub fn wWorkspaceMenuUpdate(screen: *screens.Screen, maybe: ?*menus.Menu) void {
     const menu = maybe orelse return;
     const current = screen.current_workspace;
-    shorten(menu, first_in_menu + screen.workspace_count);
+    shorten(menu, first_in_menu + all(screen).len);
     for (all(screen), 0..) |workspace, i| {
-        if (first_in_menu + i < menu.entry_no) continue;
+        if (first_in_menu + i < menu.entries.items.len) continue;
         const title = copy(fitting(std.mem.span(workspace.*.name)));
         defer gpa.free(title);
-        const entry = menus.wMenuInsertCallback(menu, -1, title, workspaceChosen, @ptrFromInt(i));
+        const entry = menus.wMenuInsertCallback(menu, null, title, workspaceChosen, @ptrFromInt(i));
         entry.flags.indicator = true;
         entry.flags.editable = true;
     }
@@ -431,7 +431,7 @@ pub fn wWorkspaceMenuUpdate(screen: *screens.Screen, maybe: ?*menus.Menu) void {
 }
 
 fn enable(menu: *menus.Menu, command: Command, yes: bool) void {
-    menus.wMenuSetEnabled(menu, @backingInt(command), @intFromBool(yes));
+    menus.wMenuSetEnabled(menu, @backingInt(command), yes);
 }
 
 // Their state in the session
