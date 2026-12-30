@@ -137,22 +137,22 @@ const Maximization = enum(usize) {
         };
     }
 
-    const Properties = struct { indicator: c_int, key: c_int, directions: c_int };
+    const Properties = struct { indicator: menus.Sign, key: c_int, directions: c_int };
 
     fn properties(way: Maximization) Properties {
         return switch (way) {
-            .vertical => .{ .indicator = menus.signs.snap_vertically, .key = keybindings.maximize_vertically, .directions = directions_zig.vertical },
-            .horizontal => .{ .indicator = menus.signs.snap_horizontally, .key = keybindings.maximize_horizontally, .directions = directions_zig.horizontal },
-            .central => .{ .indicator = menus.signs.central, .key = keybindings.central, .directions = directions_zig.central },
-            .left_half => .{ .indicator = menus.signs.snap_left, .key = keybindings.maximize_left, .directions = directions_zig.vertical | directions_zig.left },
-            .right_half => .{ .indicator = menus.signs.snap_right, .key = keybindings.maximize_right, .directions = directions_zig.vertical | directions_zig.right },
-            .top_half => .{ .indicator = menus.signs.snap_top, .key = keybindings.maximize_top, .directions = directions_zig.horizontal | directions_zig.top },
-            .bottom_half => .{ .indicator = menus.signs.snap_bottom, .key = keybindings.maximize_bottom, .directions = directions_zig.horizontal | directions_zig.bottom },
-            .top_left => .{ .indicator = menus.signs.snap_top_left, .key = keybindings.maximize_top_left, .directions = directions_zig.left | directions_zig.top },
-            .top_right => .{ .indicator = menus.signs.snap_top_right, .key = keybindings.maximize_top_right, .directions = directions_zig.right | directions_zig.top },
-            .bottom_left => .{ .indicator = menus.signs.snap_bottom_left, .key = keybindings.maximize_bottom_left, .directions = directions_zig.left | directions_zig.bottom },
-            .bottom_right => .{ .indicator = menus.signs.snap_bottom_right, .key = keybindings.maximize_bottom_right, .directions = directions_zig.right | directions_zig.bottom },
-            .tiled => .{ .indicator = menus.signs.tiled, .key = keybindings.maximus, .directions = directions_zig.maximus },
+            .vertical => .{ .indicator = .snap_vertically, .key = keybindings.maximize_vertically, .directions = directions_zig.vertical },
+            .horizontal => .{ .indicator = .snap_horizontally, .key = keybindings.maximize_horizontally, .directions = directions_zig.horizontal },
+            .central => .{ .indicator = .central, .key = keybindings.central, .directions = directions_zig.central },
+            .left_half => .{ .indicator = .snap_left, .key = keybindings.maximize_left, .directions = directions_zig.vertical | directions_zig.left },
+            .right_half => .{ .indicator = .snap_right, .key = keybindings.maximize_right, .directions = directions_zig.vertical | directions_zig.right },
+            .top_half => .{ .indicator = .snap_top, .key = keybindings.maximize_top, .directions = directions_zig.horizontal | directions_zig.top },
+            .bottom_half => .{ .indicator = .snap_bottom, .key = keybindings.maximize_bottom, .directions = directions_zig.horizontal | directions_zig.bottom },
+            .top_left => .{ .indicator = .snap_top_left, .key = keybindings.maximize_top_left, .directions = directions_zig.left | directions_zig.top },
+            .top_right => .{ .indicator = .snap_top_right, .key = keybindings.maximize_top_right, .directions = directions_zig.right | directions_zig.top },
+            .bottom_left => .{ .indicator = .snap_bottom_left, .key = keybindings.maximize_bottom_left, .directions = directions_zig.left | directions_zig.bottom },
+            .bottom_right => .{ .indicator = .snap_bottom_right, .key = keybindings.maximize_bottom_right, .directions = directions_zig.right | directions_zig.bottom },
+            .tiled => .{ .indicator = .tiled, .key = keybindings.maximus, .directions = directions_zig.maximus },
         };
     }
 
@@ -303,7 +303,7 @@ fn shortcutChosen(_: *menus.Menu, entry: *menus.Entry) void {
 // Making the menus
 
 fn make(screen: *screens.Screen) *menus.Menu {
-    const menu = menus.wMenuCreate(screen, null, c.False);
+    const menu = menus.wMenuCreate(screen, null, false);
     for (std.enums.values(Command)) |command| {
         const makeSubmenu = command.makeSubmenu();
         const entry = append(menu, command.label(), if (makeSubmenu == null) commandChosen else null);
@@ -313,22 +313,22 @@ fn make(screen: *screens.Screen) *menus.Menu {
 }
 
 fn makeMaximizationMenu(screen: *screens.Screen) *menus.Menu {
-    const menu = menus.wMenuCreate(screen, null, c.False);
+    const menu = menus.wMenuCreate(screen, null, false);
     for (std.enums.values(Maximization)) |way| {
         const entry = append(menu, way.label(), maximizationChosen);
         entry.flags.indicator = true;
         entry.flags.indicator_on = true;
-        entry.flags.indicator_type = @intCast(way.properties().indicator);
+        entry.flags.indicator_type = way.properties().indicator;
     }
     return menu;
 }
 
 fn makeOptionsMenu(screen: *screens.Screen) *menus.Menu {
-    const menu = menus.wMenuCreate(screen, null, c.False);
+    const menu = menus.wMenuCreate(screen, null, false);
     for (all_options) |option| {
         const entry = append(menu, option.label(), optionChosen);
         entry.flags.indicator = true;
-        entry.flags.indicator_type = menus.signs.check;
+        entry.flags.indicator_type = .check;
     }
     for (0..screen.shortcutWindows.len) |_| append(menu, "", shortcutChosen).flags.indicator = true;
     return menu;
@@ -336,7 +336,7 @@ fn makeOptionsMenu(screen: *screens.Screen) *menus.Menu {
 
 /// The screen knows it too, because it has to follow when workspaces go.
 fn makeWorkspaceMenu(screen: *screens.Screen) *menus.Menu {
-    const menu = menus.wMenuCreate(screen, null, c.False);
+    const menu = menus.wMenuCreate(screen, null, false);
     updateWorkspaces(menu);
     screen.workspace_submenu = menu;
     return menu;
@@ -396,7 +396,7 @@ fn updateShortcuts(menu: *menus.Menu, window: *window_zig.Window) void {
     for (menu.entries.items[all_options.len..], 0..) |entry, i| {
         if (screen.shortcutWindows[i]) |windows| {
             entry.flags.indicator_on = true;
-            entry.flags.indicator_type = if (windowlist.has(windows, window)) menus.signs.diamond else menus.signs.check;
+            entry.flags.indicator_type = if (windowlist.has(windows, window)) .diamond else .check;
         } else {
             entry.flags.indicator_on = false;
         }
@@ -505,7 +505,7 @@ fn openAt(menu: *menus.Menu, window: *const window_zig.Window, x: c_int, y: c_in
     const screen: *screens.Screen = menu.frame.screen_ptr;
     const head = xinerama.wGetRectForHead(screen, xinerama.wGetHeadForPointerLocation(screen));
     const left = @max(x, head.pos.x - @divTrunc(widthOf(menu), 2));
-    if (!window.flags.internal_window) menus.wMenuMapAt(menu, left, @max(y, head.pos.y), keyboard);
+    if (!window.flags.internal_window) menus.wMenuMapAt(menu, left, @max(y, head.pos.y), keyboard != 0);
 }
 
 /// Centered at `x`, but within the width of the window.
@@ -526,7 +526,7 @@ pub fn OpenWindowMenu2(window: *window_zig.Window, x: c_int, y: c_int, keyboard:
 
 pub fn OpenMiniwindowMenu(window: *window_zig.Window, x: c_int, y: c_int) void {
     const menu = prepare(window) orelse return;
-    menus.wMenuMapAt(menu, x - @divTrunc(widthOf(menu), 2), y, c.False);
+    menus.wMenuMapAt(menu, x - @divTrunc(widthOf(menu), 2), y, false);
 }
 
 pub fn CloseWindowMenu(screen: *screens.Screen) void {
@@ -539,7 +539,7 @@ pub fn CloseWindowMenu(screen: *screens.Screen) void {
 /// It is made again when it is needed.
 pub fn DestroyWindowMenu(screen: *screens.Screen) void {
     const menu = screen.window_menu orelse return;
-    menus.wMenuDestroy(menu, c.True);
+    menus.wMenuDestroy(menu);
     screen.window_menu = null;
     // It was one of its submenus
     screen.workspace_submenu = null;

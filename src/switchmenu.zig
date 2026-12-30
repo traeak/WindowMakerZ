@@ -109,8 +109,8 @@ fn writeRightText(entry: *menus.Entry, screen: *const screens.Screen, window: *c
     }
 }
 
-fn setIndicator(entry: *menus.Entry, kind: u8) void {
-    entry.flags.indicator_type = kind;
+fn setIndicator(entry: *menus.Entry, sign: menus.Sign) void {
+    entry.flags.indicator_type = sign;
     entry.flags.indicator_on = true;
 }
 
@@ -127,13 +127,13 @@ fn add(menu: *menus.Menu, screen: *screens.Screen, window: *windows.Window) void
     writeRightText(entry, screen, window);
     entry.flags.indicator = true;
     if (window.flags.hidden) {
-        setIndicator(entry, menus.signs.hidden);
+        setIndicator(entry, .hidden);
     } else if (window.flags.miniaturized) {
-        setIndicator(entry, menus.signs.miniwindow);
+        setIndicator(entry, .miniwindow);
     } else if (window.flags.focused) {
-        setIndicator(entry, menus.signs.diamond);
+        setIndicator(entry, .diamond);
     } else if (window.flags.shaded) {
-        setIndicator(entry, menus.signs.shaded);
+        setIndicator(entry, .shaded);
     }
 }
 
@@ -160,13 +160,13 @@ fn move(menu: *menus.Menu, index: usize, screen: *screens.Screen, window: *windo
 
 fn showState(entry: *menus.Entry, window: *const windows.Window) void {
     if (window.flags.hidden) {
-        setIndicator(entry, menus.signs.hidden);
+        setIndicator(entry, .hidden);
     } else if (window.flags.miniaturized) {
-        setIndicator(entry, menus.signs.miniwindow);
+        setIndicator(entry, .miniwindow);
     } else if (window.flags.shaded and !window.flags.focused) {
-        setIndicator(entry, menus.signs.shaded);
+        setIndicator(entry, .shaded);
     } else {
-        entry.flags.indicator_type = menus.signs.diamond;
+        entry.flags.indicator_type = .diamond;
         entry.flags.indicator_on = window.flags.focused;
     }
 }
@@ -214,25 +214,25 @@ pub fn OpenSwitchMenu(screen: *screens.Screen, x: c_int, y: c_int, keyboard: c_i
         const core = menu.frame.core;
         const left = x - @divTrunc(cast(c_int, core.*.width), 2);
         if (!menu.flags.mapped) {
-            menus.wMenuMapAt(menu, left, if (at_center) y - @divTrunc(cast(c_int, core.*.height), 2) else y, keyboard);
+            menus.wMenuMapAt(menu, left, if (at_center) y - @divTrunc(cast(c_int, core.*.height), 2) else y, keyboard != 0);
         } else if (!menu.flags.buttoned) {
             menus.wMenuUnmap(menu);
         } else {
             stacking.wRaiseFrame(core);
-            if (keyboard != 0) menus.wMenuMapAt(menu, 0, 0, c.True) else menus.wMenuMapAt(menu.brother, left, y, c.False);
+            if (keyboard != 0) menus.wMenuMapAt(menu, 0, 0, true) else menus.wMenuMapAt(menu.brother, left, y, false);
         }
         return;
     }
 
-    const menu = menus.wMenuCreate(screen, common.tr("Windows"), c.True);
+    const menu = menus.wMenuCreate(screen, common.tr("Windows"), true);
     screen.switch_menu = menu;
     var next: ?*windows.Window = screen.focused_window;
     while (next) |window| : (next = window.prev) UpdateSwitchMenu(screen, window, news.added);
     if (!menu.flags.realized) menupaint.wMenuRealize(menu);
 
-    if (keyboard != 0 and x == 0 and y == 0) return menus.wMenuMapAt(menu, 0, 0, keyboard);
+    if (keyboard != 0 and x == 0 and y == 0) return menus.wMenuMapAt(menu, 0, 0, true);
     const core = menu.frame.core;
-    menus.wMenuMapAt(menu, x - @divTrunc(cast(c_int, core.*.width), 2), if (at_center) y - @divTrunc(cast(c_int, core.*.height), 2) else y, keyboard);
+    menus.wMenuMapAt(menu, x - @divTrunc(cast(c_int, core.*.width), 2), if (at_center) y - @divTrunc(cast(c_int, core.*.height), 2) else y, keyboard != 0);
 }
 
 /// Something that happens to windows.

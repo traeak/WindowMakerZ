@@ -411,7 +411,7 @@ pub fn create(screen: *Screen, kind: c_int) *Menu {
     };
     if (shared) |known| if (known.*) |menu| return menu;
 
-    const menu = menus.wMenuCreate(screen, null, c.False);
+    const menu = menus.wMenuCreate(screen, null, false);
     if (shared == null) {
         const options = add(menu, tr("Dock position"), null);
         if (screen.dock_pos_menu == null) screen.dock_pos_menu = createPositions(screen);
@@ -423,7 +423,7 @@ pub fn create(screen: *Screen, kind: c_int) *Menu {
         if (screen.clip_options == null) screen.clip_options = createOptions(screen);
         menus.wMenuEntrySetCascade(menu, options, screen.clip_options.?);
         if (is_clip) _ = addVarying(menu, tr("Rename Workspace"), renameWorkspace);
-        _ = addMarked(menu, tr("Selected"), select, menus.signs.check, true);
+        _ = addMarked(menu, tr("Selected"), select, .check, true);
         _ = addVarying(menu, tr("Select All Icons"), selectAll);
         _ = addVarying(menu, tr("Keep Icon"), keepIcons);
         if (is_clip) {
@@ -459,11 +459,11 @@ fn setText(entry: *Entry, text: [*:0]const u8) void {
     entry.text = @constCast(text);
 }
 
-fn addMarked(menu: *Menu, text: [*:0]const u8, function: *const Callback, kind: c_int, on: bool) *Entry {
+fn addMarked(menu: *Menu, text: [*:0]const u8, function: *const Callback, sign: menus.Sign, on: bool) *Entry {
     const entry = add(menu, text, function);
     entry.flags.indicator = true;
     entry.flags.indicator_on = on;
-    entry.flags.indicator_type = @intCast(kind);
+    entry.flags.indicator_type = sign;
     return entry;
 }
 
@@ -473,27 +473,27 @@ fn realize(menu: *Menu) void {
 }
 
 fn createPositions(screen: *Screen) *Menu {
-    const menu = menus.wMenuCreate(screen, null, c.False);
-    _ = addMarked(menu, tr("Normal"), putAmongWindows, menus.signs.diamond, false);
-    _ = addMarked(menu, tr("Auto raise & lower"), raiseAndLower, menus.signs.diamond, false);
-    _ = addMarked(menu, tr("Keep on Top"), keepOnTop, menus.signs.diamond, false);
+    const menu = menus.wMenuCreate(screen, null, false);
+    _ = addMarked(menu, tr("Normal"), putAmongWindows, .diamond, false);
+    _ = addMarked(menu, tr("Auto raise & lower"), raiseAndLower, .diamond, false);
+    _ = addMarked(menu, tr("Keep on Top"), keepOnTop, .diamond, false);
     realize(menu);
     return menu;
 }
 
 fn createOptions(screen: *Screen) *Menu {
-    const menu = menus.wMenuCreate(screen, null, c.False);
-    _ = addMarked(menu, tr("Keep on Top"), toggleLowered, menus.signs.check, true);
-    _ = addMarked(menu, tr("Collapsed"), toggleCollapsed, menus.signs.check, true);
-    _ = addMarked(menu, tr("Autocollapse"), toggleAutoCollapse, menus.signs.check, true);
-    _ = addMarked(menu, tr("Autoraise"), toggleAutoRaise, menus.signs.check, true);
-    _ = addMarked(menu, tr("Autoattract Icons"), toggleAttracting, menus.signs.check, true);
+    const menu = menus.wMenuCreate(screen, null, false);
+    _ = addMarked(menu, tr("Keep on Top"), toggleLowered, .check, true);
+    _ = addMarked(menu, tr("Collapsed"), toggleCollapsed, .check, true);
+    _ = addMarked(menu, tr("Autocollapse"), toggleAutoCollapse, .check, true);
+    _ = addMarked(menu, tr("Autoraise"), toggleAutoRaise, .check, true);
+    _ = addMarked(menu, tr("Autoattract Icons"), toggleAttracting, .check, true);
     realize(menu);
     return menu;
 }
 
 fn createWorkspaces(screen: *Screen) *Menu {
-    const menu = menus.wMenuCreate(screen, null, c.False);
+    const menu = menus.wMenuCreate(screen, null, false);
     _ = menus.wMenuInsertCallback(menu, null, "", moveToWorkspace, screen.clip_icon);
     realize(menu);
     return menu;
@@ -562,7 +562,7 @@ pub fn centered(screen: *const Screen, menu: *const Menu, event: *const events.E
 
 /// The button can stay pressed to choose an entry.
 pub fn show(menu: *Menu, x: c_int, event: *events.Event) void {
-    menus.wMenuMapAt(menu, x, event.y_root + 2, c.False);
+    menus.wMenuMapAt(menu, x, event.y_root + 2, false);
     event.send_event = c.True;
     const descriptor = &menu.menu.descriptor;
     descriptor.handle_mousedown.?(descriptor, event);
@@ -605,7 +605,7 @@ fn updateClipPart(walk: *Walk, dock: *Dock, icon: *AppIcon) void {
         entry.flags.indicator = !is_main_clip and count == 0;
         if (entry.flags.indicator) {
             entry.flags.indicator_on = icon.omnipresent;
-            entry.flags.indicator_type = menus.signs.check;
+            entry.flags.indicator_type = .check;
         }
         setText(entry, if (is_main_clip) tr("Rename Workspace") else if (count > 0) tr("Toggle Omnipresent") else tr("Omnipresent"));
     }

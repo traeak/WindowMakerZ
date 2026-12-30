@@ -393,8 +393,8 @@ fn lastUsedChosen(menu: *menus.Menu, _: *menus.Entry) void {
 }
 
 /// wWorkspaceMenuUpdate() adds the workspaces.
-pub fn wWorkspaceMenuMake(screen: *screens.Screen, titled: c.Bool) *menus.Menu {
-    const menu = menus.wMenuCreate(screen, if (titled != 0) tr("Workspaces") else null, c.False);
+pub fn wWorkspaceMenuMake(screen: *screens.Screen, titled: bool) *menus.Menu {
+    const menu = menus.wMenuCreate(screen, if (titled) tr("Workspaces") else null, false);
     _ = menus.wMenuInsertCallback(menu, null, tr("New"), newChosen, null);
     _ = menus.wMenuInsertCallback(menu, null, tr("Destroy Last"), destroyLastChosen, null);
     const last_used = menus.wMenuInsertCallback(menu, null, tr("Last Used"), lastUsedChosen, null);

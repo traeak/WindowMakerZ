@@ -95,7 +95,7 @@ fn itemAt(array: *const PropList, index: usize) ?*PropList {
 
 fn createMenu(screen: *screens.Screen, description: *const PropList) ?*menus.Menu {
     const title = description.textAt(0) orelse return null;
-    const menu = menus.wMenuCreateForApp(screen, title, c.True);
+    const menu = menus.wMenuCreateForApp(screen, title, true);
 
     for (description.items().?[1..], 1..) |item, i| {
         const number = cast(c_int, i);

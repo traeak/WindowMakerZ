@@ -123,7 +123,7 @@ fn act(screen: *screens.Screen, event: *events.Event, action: c_int) void {
 
 fn closeRootMenu(screen: *screens.Screen) void {
     const menu = screen.root_menu orelse return;
-    menus.wMenuDestroy(menu, c.True);
+    menus.wMenuDestroy(menu);
     screen.root_menu = null;
     // A new one, with its shortcuts
     rootmenu.wRootMenuReparse(screen);

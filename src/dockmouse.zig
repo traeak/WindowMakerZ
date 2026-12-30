@@ -106,7 +106,7 @@ fn pressed(descriptor: [*c]objects.Object, press: [*c]events.Event) callconv(.c)
 }
 
 fn openWorkspaceMenu(screen: *Screen, event: *events.Event) void {
-    if (screen.clip_ws_menu == null) screen.clip_ws_menu = workspaces.wWorkspaceMenuMake(screen, c.False);
+    if (screen.clip_ws_menu == null) screen.clip_ws_menu = workspaces.wWorkspaceMenuMake(screen, false);
     const menu = screen.clip_ws_menu.?;
     workspaces.wWorkspaceMenuUpdate(screen, menu);
     dockmenu.show(menu, dockmenu.centered(screen, menu, event), event);

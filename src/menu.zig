@@ -107,30 +107,30 @@ pub const Entry = struct {
         /// It has a mark on the left.
         indicator: bool = false,
         indicator_on: bool = false,
-        indicator_type: u8 = 0,
+        indicator_type: ?Sign = null,
         editable: bool = false,
     };
 };
 
 /// Pictures at the beginning of an entry.
-pub const signs = struct {
-    pub const diamond: c_int = 1;
-    pub const check: c_int = 2;
-    pub const miniwindow: c_int = 3;
-    pub const hidden: c_int = 4;
-    pub const shaded: c_int = 5;
-    pub const snap_vertically: c_int = 6;
-    pub const snap_horizontally: c_int = 7;
-    pub const snap_right: c_int = 8;
-    pub const snap_left: c_int = 9;
-    pub const snap_top: c_int = 10;
-    pub const snap_bottom: c_int = 11;
-    pub const snap_top_left: c_int = 12;
-    pub const snap_top_right: c_int = 13;
-    pub const snap_bottom_left: c_int = 14;
-    pub const snap_bottom_right: c_int = 15;
-    pub const tiled: c_int = 16;
-    pub const central: c_int = 17;
+pub const Sign = enum {
+    diamond,
+    check,
+    miniwindow,
+    hidden,
+    shaded,
+    snap_vertically,
+    snap_horizontally,
+    snap_right,
+    snap_left,
+    snap_top,
+    snap_bottom,
+    snap_top_left,
+    snap_top_right,
+    snap_bottom_left,
+    snap_bottom_right,
+    tiled,
+    central,
 };
 
 /// How close to the edge of the screen a menu begins to scroll.
@@ -208,11 +208,11 @@ const Area = struct {
 // Creating
 
 /// Without a title there is no title bar.
-pub fn wMenuCreate(screen: *screens.Screen, title: ?[*:0]const u8, main_menu: c_int) *Menu {
+pub fn wMenuCreate(screen: *screens.Screen, title: ?[*:0]const u8, main_menu: bool) *Menu {
     const entries = gpa.create(std.ArrayList(*Entry)) catch common.oom();
     entries.* = .empty;
-    const menu = createOne(screen, title, main_menu != 0, entries);
-    const copy = createOne(screen, title, main_menu != 0, entries);
+    const menu = createOne(screen, title, main_menu, entries);
+    const copy = createOne(screen, title, main_menu, entries);
     observe(copy);
     copy.flags.brother = true;
     copy.brother = menu;
@@ -222,7 +222,7 @@ pub fn wMenuCreate(screen: *screens.Screen, title: ?[*:0]const u8, main_menu: c_
 }
 
 /// The root menu of a program.
-pub fn wMenuCreateForApp(screen: *screens.Screen, title: ?[*:0]const u8, main_menu: c_int) *Menu {
+pub fn wMenuCreateForApp(screen: *screens.Screen, title: ?[*:0]const u8, main_menu: bool) *Menu {
     const menu = wMenuCreate(screen, title, main_menu);
     menu.flags.app_menu = true;
     menu.brother.flags.app_menu = true;
@@ -362,7 +362,7 @@ pub fn wMenuEntrySetCascade(menu: *Menu, entry: *Entry, submenu: *Menu) void {
 /// Destroys the submenu of the entry, if there is one.
 pub fn wMenuEntryRemoveCascade(menu: *Menu, entry: *Entry) void {
     const submenu = submenuOf(menu, entry) orelse return;
-    wMenuDestroy(submenu, c.True);
+    wMenuDestroy(submenu);
     for ([_]*Menu{ menu, menu.brother }) |each| each.submenus.items[entry.submenu.?] = null;
     entry.submenu = null;
 }
@@ -423,9 +423,9 @@ const loops = struct {
     }
 };
 
-/// With its copy, and if `recurse` with its submenus.
-pub fn wMenuDestroy(menu: *Menu, recurse: c_int) void {
-    if (loops.running == 0) return free(menu, recurse != 0);
+/// With its copy and its submenus.
+pub fn wMenuDestroy(menu: *Menu) void {
+    if (loops.running == 0) return free(menu, true);
     takeAway(menu);
     loops.destroyed.append(gpa, menu) catch common.oom();
 }
@@ -471,7 +471,7 @@ fn free(menu: *Menu, recurse: bool) void {
 
 /// If it is open already, this selects the first entry. With the keyboard it returns when the
 /// user is done with the menu.
-pub fn wMenuMapAt(menu: *Menu, x: c_int, y: c_int, keyboard: c_int) void {
+pub fn wMenuMapAt(menu: *Menu, x: c_int, y: c_int, keyboard: bool) void {
     if (!menu.flags.realized) menupaint.wMenuRealize(menu);
     if (menu.flags.mapped) {
         select(menu, 0);
@@ -488,7 +488,7 @@ pub fn wMenuMapAt(menu: *Menu, x: c_int, y: c_int, keyboard: c_int) void {
         menu.frame_y = top;
         show(menu);
     }
-    if (keyboard != 0) _ = useKeyboard(menu);
+    if (keyboard) _ = useKeyboard(menu);
 }
 
 /// The root menu of a program has its own place.
@@ -526,14 +526,14 @@ pub fn wMenuUnmap(menu: *Menu) void {
 }
 
 /// If `submenus`, what is open below the menu comes with it.
-pub fn wMenuMove(menu: *Menu, x: c_int, y: c_int, submenus: c_int) void {
+pub fn wMenuMove(menu: *Menu, x: c_int, y: c_int, submenus: bool) void {
     menu.frame_x = x;
     menu.frame_y = y;
     cores.wCoreMove(menu.frame.core, x, y);
-    if (submenus == 0) return;
+    if (!submenus) return;
     const submenu = openSubmenuOf(menu) orelse return;
     const below = if (preferences.align_menus != 0) 0 else submenu.entry_height * cast(c_int, menu.selected.?);
-    wMenuMove(submenu, x + widthOf(menu), y + below, submenus);
+    wMenuMove(submenu, x + widthOf(menu), y + below, true);
 }
 
 /// Not if it was torn off.
@@ -554,7 +554,7 @@ fn moveWithParents(menu: *Menu, x: c_int, y: c_int) void {
             top -= entryTop(parent, index);
         };
     }
-    wMenuMove(first, left, top, c.True);
+    wMenuMove(first, left, top, true);
 }
 
 fn raise(menu: *Menu, submenus: bool) void {
@@ -654,7 +654,7 @@ fn openSubmenu(menu: *Menu, index: usize) bool {
         if (menu.flags.titled) y += menu.frame.top_width;
         if (submenu.flags.titled) y -= submenu.frame.top_width;
     }
-    wMenuMapAt(submenu, x, y, c.False);
+    wMenuMapAt(submenu, x, y, false);
     submenu.parent = menu;
     return true;
 }
@@ -950,7 +950,7 @@ fn pressed(descriptor: [*c]objects.Object, event: [*c]events.Event) callconv(.c)
 
     if (closes or !is_inside) close(first);
     closeCopies(first);
-    if (!wraps) wMenuMove(outermost(first), old_x, old_y, c.True);
+    if (!wraps) wMenuMove(outermost(first), old_x, old_y, true);
     // The entry may have started it again
     if (menu) |last| timers.stop(&last.timer);
 }
@@ -1153,7 +1153,7 @@ fn scrollStep(menu: *Menu) bool {
     }
     if (dx == 0 and dy == 0) return false;
     const all = outermost(menu);
-    wMenuMove(all, all.frame_x + dx, all.frame_y + dy, c.True);
+    wMenuMove(all, all.frame_x + dx, all.frame_y + dy, true);
     return true;
 }
 
@@ -1200,7 +1200,7 @@ pub const JumpBack = struct {
     }
 
     fn ends(jump: *JumpBack) void {
-        wMenuMove(jump.menu, jump.x, jump.y, c.True);
+        wMenuMove(jump.menu, jump.x, jump.y, true);
         jump.finish();
     }
 };
@@ -1337,7 +1337,7 @@ fn drag(menu: *Menu, start: *const events.Event) void {
                 top += event.y_root - y;
                 x = event.x_root;
                 y = event.y_root;
-                wMenuMove(menu, left, top, c.True);
+                wMenuMove(menu, left, top, true);
             } else if (distance(event.x_root - x) > c.MOVE_THRESHOLD or distance(event.y_root - y) > c.MOVE_THRESHOLD) {
                 is_moving = true;
                 _ = input.wGrabPointer(menu.frame.titlebar.*.window, c.False, input.drag_events, cursors.shapes.move);
@@ -1440,7 +1440,7 @@ fn restoreWithSubmenus(menus: *const PropList, menu: *Menu, parents: []const u8)
     if (menus.get(path)) |info| if (Place.parse(info)) |place| if (!menu.flags.mapped) {
         const width = widthOf(menu);
         const height = heightOf(menu);
-        wMenuMapAt(menu, place.x, place.y, c.False);
+        wMenuMapAt(menu, place.x, place.y, false);
         if (menu.parent) |parent| replaceSubmenu(parent, menu, menu.brother);
         place.restore(menu, width, height);
     };
@@ -1474,7 +1474,7 @@ const Place = struct {
         if (x > area.right) x = area.right - width;
         if (y < area.top) y = area.top;
         if (y > area.bottom) y = area.bottom - height;
-        wMenuMove(menu, x, y, c.True);
+        wMenuMove(menu, x, y, true);
         markTornOff(menu);
     }
 };

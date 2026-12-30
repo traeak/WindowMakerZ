@@ -61,8 +61,8 @@ const Parser = struct {
             common.warning(@src(), tr("appmenu: menu command size exceeded in window %lx"), .{self.window});
             return error.BadMenu;
         }
-        const new = menus.wMenuCreateForApp(self.screen, title, @intFromBool(self.next == 1));
-        errdefer menus.wMenuDestroy(new, c.True);
+        const new = menus.wMenuCreateForApp(self.screen, title, self.next == 1);
+        errdefer menus.wMenuDestroy(new);
         self.next += 1;
 
         // It is all right if the end is missing
@@ -162,7 +162,7 @@ pub fn wAppMenuGet(screen: *screens.Screen, window: c.Window) ?*menus.Menu {
 }
 
 pub fn wAppMenuDestroy(menu: ?*menus.Menu) void {
-    if (menu) |old| menus.wMenuDestroy(old, c.True);
+    if (menu) |old| menus.wMenuDestroy(old);
 }
 
 /// Shows the menu, next to the window unless a click is needed to focus it.
@@ -173,7 +173,7 @@ pub fn wAppMenuMap(shown: ?*menus.Menu, beside: ?*windows.Window) void {
         // At least so much of it is visible
         const min = 20;
         const edge = if (window.frame_x > min) window.frame_x else min;
-        menus.wMenuMove(menu, edge - menu.frame.core.*.width, window.frame_y, c.True);
+        menus.wMenuMove(menu, edge - menu.frame.core.*.width, window.frame_y, true);
     };
     forAllOpen(menu, cores.wCoreMap);
 }

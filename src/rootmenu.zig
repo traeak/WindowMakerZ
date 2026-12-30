@@ -297,7 +297,7 @@ const simple_commands: std.StaticStringMap(*const Callback) = .initComptime(.{
 // Entries
 
 fn createMenu(screen: *screens.Screen, title: ?[*:0]const u8, is_main: bool) *menus.Menu {
-    const menu = menus.wMenuCreate(screen, title, @intFromBool(is_main));
+    const menu = menus.wMenuCreate(screen, title, is_main);
     menu.on_destroy = removeShortcuts;
     return menu;
 }
@@ -335,7 +335,7 @@ fn addWorkspaces(menu: *menus.Menu, title: ?[*:0]const u8) ?*menus.Entry {
         return null;
     }
     screen.flags.added_workspace_menu = true;
-    const submenu = workspaces.wWorkspaceMenuMake(screen, c.True);
+    const submenu = workspaces.wWorkspaceMenuMake(screen, true);
     submenu.on_destroy = forgetWorkspaces;
     screen.workspace_menu = submenu;
     const entry = addSubmenu(menu, title, submenu);
@@ -355,7 +355,7 @@ fn addWindows(menu: *menus.Menu, title: ?[*:0]const u8) ?*menus.Entry {
         return null;
     }
     screen.flags.added_windows_menu = true;
-    const submenu = menus.wMenuCreate(screen, tr("Window List"), c.False);
+    const submenu = menus.wMenuCreate(screen, tr("Window List"), false);
     submenu.on_destroy = forgetWindows;
     screen.switch_menu = submenu;
     var next: ?*windows.Window = screen.focused_window;
@@ -733,7 +733,7 @@ fn readText(screen: *screens.Screen, name: [*:0]const u8, file: *c.FILE) ?*menus
     }
     const menu = createMenu(screen, line.title, true);
     if (readItems(menu, parser)) return menu;
-    menus.wMenuDestroy(menu, c.True);
+    menus.wMenuDestroy(menu);
     return null;
 }
 
@@ -744,7 +744,7 @@ fn readItems(menu: *menus.Menu, parser: *Parser) bool {
         if (has(line, "END")) return true;
         if (has(line, "MENU")) {
             const submenu = createMenu(screenOf(menu), line.title, false);
-            if (readItems(submenu, parser)) _ = addSubmenu(menu, line.title, submenu) else menus.wMenuDestroy(submenu, c.True);
+            if (readItems(submenu, parser)) _ = addSubmenu(menu, line.title, submenu) else menus.wMenuDestroy(submenu);
         } else addItem(menu, .{
             .title = line.title,
             .shortcut = if (line.shortcut) |shortcut| shortcut.ptr else null,
@@ -937,7 +937,7 @@ fn createRootMenu(screen: *screens.Screen) ?*menus.Menu {
 }
 
 fn replaceRootMenu(screen: *screens.Screen, menu: *menus.Menu) void {
-    if (screen.root_menu) |old| menus.wMenuDestroy(old, c.True);
+    if (screen.root_menu) |old| menus.wMenuDestroy(old);
     screen.root_menu = menu;
 }
 
@@ -964,7 +964,7 @@ pub fn OpenRootMenu(screen: *screens.Screen, x: c_int, y: c_int, keyboard: c_int
             return;
         }
         stacking.wRaiseFrame(menu.frame.core);
-        if (keyboard != 0) menus.wMenuMapAt(menu, 0, 0, c.True) else menus.wMenuMapAt(menu.brother, x - halfWidth(menu), y, c.False);
+        if (keyboard != 0) menus.wMenuMapAt(menu, 0, 0, true) else menus.wMenuMapAt(menu.brother, x - halfWidth(menu), y, false);
         return;
     };
 
@@ -984,11 +984,11 @@ pub fn OpenRootMenu(screen: *screens.Screen, x: c_int, y: c_int, keyboard: c_int
 
     const menu = screen.root_menu.?;
     if (keyboard != 0 and x == 0 and y == 0) {
-        menus.wMenuMapAt(menu, 0, 0, keyboard);
+        menus.wMenuMapAt(menu, 0, 0, true);
     } else {
         const in_center = keyboard != 0 and x == @divTrunc(screen.scr_width, 2) and y == @divTrunc(screen.scr_height, 2);
         const above: c_int = if (in_center) @divTrunc(menu.frame.core.*.height, 2) else 0;
-        menus.wMenuMapAt(menu, x - halfWidth(menu), y - above, keyboard);
+        menus.wMenuMapAt(menu, x - halfWidth(menu), y - above, keyboard != 0);
     }
 
     if (screen.flags.root_menu_changed_shortcuts) {
@@ -1002,7 +1002,7 @@ fn halfWidth(menu: *const menus.Menu) c_int {
 }
 
 fn createDefaultMenu(screen: *screens.Screen) *menus.Menu {
-    const menu = menus.wMenuCreate(screen, tr("Commands"), c.True);
+    const menu = menus.wMenuCreate(screen, tr("Commands"), true);
     _ = add(menu, "XTerm", execute, @constCast("xterm"));
     _ = add(menu, "rxvt", execute, @constCast("rxvt"));
     _ = add(menu, tr("Restart"), restart, null);

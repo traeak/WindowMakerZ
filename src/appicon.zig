@@ -401,12 +401,12 @@ fn openMenu(application: *Application, x: c_int, y: c_int) *menus.Menu {
     for (menu.entries.items) |entry| entry.clientdata = application;
 
     const width = menu.frame.core.*.width;
-    menus.wMenuMapAt(menu, @max(0, @min(x - @divTrunc(width, 2), screen.scr_width - width)), y, c.False);
+    menus.wMenuMapAt(menu, @max(0, @min(x - @divTrunc(width, 2), screen.scr_width - width)), y, false);
     return menu;
 }
 
 fn createMenu(screen: *Screen) *menus.Menu {
-    const menu = menus.wMenuCreate(screen, null, c.False);
+    const menu = menus.wMenuCreate(screen, null, false);
     _ = menus.wMenuInsertCallback(menu, null, tr("Unhide Here"), unhideHere, null);
     _ = menus.wMenuInsertCallback(menu, null, tr("Hide"), hideOrUnhide, null);
     _ = menus.wMenuInsertCallback(menu, null, tr("Launch"), launch, null);

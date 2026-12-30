@@ -193,7 +193,7 @@ fn drawEntry(menu: *menus.Menu, image: *Image, index: usize, selected: bool) voi
     }
 
     if (entry.flags.indicator and entry.flags.indicator_on) {
-        if (indicatorOf(screen, entry.flags.indicator_type)) |indicator|
+        if (entry.flags.indicator_type) |sign| if (indicatorOf(screen, sign)) |indicator|
             canvas.stencil(indicator, 5, y + @divTrunc(h - indicator.height, 2), color);
     }
 }
@@ -223,26 +223,25 @@ fn iconOf(entry: *const menus.Entry) ?*Image {
     return @ptrCast(@alignCast(icon.picture));
 }
 
-fn indicatorOf(screen: *const screens.Screen, kind: u8) ?*Image {
-    const pixmap = switch (kind) {
-        menus.signs.diamond => screen.menu_radio_indicator,
-        menus.signs.check => screen.menu_check_indicator,
-        menus.signs.miniwindow => screen.menu_mini_indicator,
-        menus.signs.hidden => screen.menu_hide_indicator,
-        menus.signs.shaded => screen.menu_shade_indicator,
-        menus.signs.snap_vertically => screen.menu_snap_vertical_indicator,
-        menus.signs.snap_horizontally => screen.menu_snap_horizontal_indicator,
-        menus.signs.central => screen.menu_central_indicator,
-        menus.signs.snap_right => screen.menu_snap_rh_indicator,
-        menus.signs.snap_left => screen.menu_snap_lh_indicator,
-        menus.signs.snap_top => screen.menu_snap_th_indicator,
-        menus.signs.snap_bottom => screen.menu_snap_bh_indicator,
-        menus.signs.snap_top_left => screen.menu_snap_tl_indicator,
-        menus.signs.snap_top_right => screen.menu_snap_tr_indicator,
-        menus.signs.snap_bottom_left => screen.menu_snap_bl_indicator,
-        menus.signs.snap_bottom_right => screen.menu_snap_br_indicator,
-        menus.signs.tiled => screen.menu_snap_tiled_indicator,
-        else => return null,
+fn indicatorOf(screen: *const screens.Screen, sign: menus.Sign) ?*Image {
+    const pixmap = switch (sign) {
+        .diamond => screen.menu_radio_indicator,
+        .check => screen.menu_check_indicator,
+        .miniwindow => screen.menu_mini_indicator,
+        .hidden => screen.menu_hide_indicator,
+        .shaded => screen.menu_shade_indicator,
+        .snap_vertically => screen.menu_snap_vertical_indicator,
+        .snap_horizontally => screen.menu_snap_horizontal_indicator,
+        .central => screen.menu_central_indicator,
+        .snap_right => screen.menu_snap_rh_indicator,
+        .snap_left => screen.menu_snap_lh_indicator,
+        .snap_top => screen.menu_snap_th_indicator,
+        .snap_bottom => screen.menu_snap_bh_indicator,
+        .snap_top_left => screen.menu_snap_tl_indicator,
+        .snap_top_right => screen.menu_snap_tr_indicator,
+        .snap_bottom_left => screen.menu_snap_bl_indicator,
+        .snap_bottom_right => screen.menu_snap_br_indicator,
+        .tiled => screen.menu_snap_tiled_indicator,
     };
     if (pixmap == null) return null;
     return @ptrCast(@alignCast(pixmap.*.picture));

@@ -106,7 +106,7 @@ pub fn isOmnipresent(window: *const windows.Window) bool {
 /// A menu that became narrower may be out of reach on the left.
 pub fn keepMenuReachable(menu: *menus.Menu) void {
     const leftmost = menu.frame.*.top_width + 5 - cast(c_int, menu.frame.*.core.*.width);
-    if (menu.frame_x < leftmost) menus.wMenuMove(menu, leftmost, menu.frame_y, c.False);
+    if (menu.frame_x < leftmost) menus.wMenuMove(menu, leftmost, menu.frame_y, false);
 }
 
 pub fn isMovable(window: *const windows.Window) bool {
