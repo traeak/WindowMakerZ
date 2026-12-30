@@ -2,6 +2,7 @@
 //! values that they can have.
 
 const c = @import("common.zig").c;
+const geometry_zig = @import("geometry.zig");
 
 /// List of paths to find pictures, separated by `:`.
 pub var pixmap_path: [*c]u8 = null;
@@ -42,7 +43,7 @@ pub var use_saveunders: u8 = 0;
 pub var no_window_over_dock: u8 = 0;
 pub var no_window_over_icons: u8 = 0;
 /// Offset for windows placed on screen.
-pub var window_place_origin: c.WCoord = .{ .x = 0, .y = 0 };
+pub var window_place_origin: geometry_zig.Point = .{ .x = 0, .y = 0 };
 
 /// Don't let windows get bigger than screen.
 pub var constrain_window_size: u8 = 0;
@@ -106,9 +107,9 @@ pub var enforce_icon_margin: u8 = 0;
 pub var mouse_wheel_focus: u8 = 0;
 
 /// Initial position of the root menu.
-pub var root_menu_pos: [*c]c.WCoord = null;
-pub var app_menu_pos: [*c]c.WCoord = null;
-pub var win_menu_pos: [*c]c.WCoord = null;
+pub var root_menu_pos: [*c]geometry_zig.Point = null;
+pub var app_menu_pos: [*c]geometry_zig.Point = null;
+pub var win_menu_pos: [*c]geometry_zig.Point = null;
 
 /// Aka iconbox.
 pub var icon_yard: i8 = 0;

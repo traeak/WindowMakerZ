@@ -37,21 +37,6 @@ typedef struct W_PropList WMPropList;
 /* See timers.zig. 0 if there is none */
 typedef uintptr_t WTimer;
 
-typedef struct {
-	unsigned int width;
-	unsigned int height;
-} WMSize;
-
-typedef struct {
-	int x;
-	int y;
-} WMPoint;
-
-typedef struct {
-	WMPoint pos;
-	WMSize size;
-} WMRect;
-
 /* class codes */
 typedef enum {
 	WCLASS_UNKNOWN = 0,
@@ -90,14 +75,5 @@ typedef struct WObjDescriptor {
 
 /* Count of the pictures for title bars, see pictures.zig */
 #define PRED_BPIXMAPS		4
-
-typedef struct {
-	int x1, y1;
-	int x2, y2;
-} WArea;
-
-typedef struct WCoord {
-	int x, y;
-} WCoord;
 
 #endif

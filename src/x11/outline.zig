@@ -7,6 +7,7 @@ const common = @import("../common.zig");
 const c = common.c;
 const colors = @import("colors.zig");
 const display = @import("display.zig");
+const geometry = @import("../geometry.zig");
 const cast = common.cast;
 
 const Outline = struct {
@@ -64,7 +65,7 @@ pub fn wToggleLine(screen: *const c.WScreen, x1: c_int, y1: c_int, x2: c_int, y2
 }
 
 /// From the first corner to the others and back.
-pub fn wTogglePolygon(screen: *const c.WScreen, corners: *const [4]c.WMPoint) void {
+pub fn wTogglePolygon(screen: *const c.WScreen, corners: *const [4]geometry.Point) void {
     var points: [5]c.XPoint = undefined;
     for (points[0..4], corners) |*point, corner| point.* = .{ .x = @truncate(corner.x), .y = @truncate(corner.y) };
     points[4] = points[0];

@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const ewmh = @import("ewmh.zig");
+const geometry = @import("geometry.zig");
 const properties = @import("x11/properties.zig");
 const screens = @import("screen.zig");
 const windows = @import("window.zig");
@@ -51,7 +52,7 @@ fn remove(data: *ewmh.Data, window: c.Window) void {
 }
 
 /// What is left of a monitor, or null if nobody reserves a part of it.
-pub fn freeArea(screen: *c.WScreen, head: c_int) ?c.WArea {
+pub fn freeArea(screen: *c.WScreen, head: c_int) ?geometry.Area {
     const data = ewmh.dataOf(screen) orelse return null;
     var left: c_int = 0;
     var right: c_int = 0;
@@ -80,10 +81,10 @@ pub fn freeArea(screen: *c.WScreen, head: c_int) ?c.WArea {
 /// One area around the usable parts of all monitors, for each workspace.
 pub fn tellWorkarea(screen: *c.WScreen) void {
     if (screen.netdata == null) return;
-    var all: c.WArea = .{ .x1 = 0, .y1 = 0, .x2 = screen.scr_width, .y2 = screen.scr_height };
-    if (screen.usableArea != null) {
-        all = screen.usableArea[0];
-        for (screen.usableArea[0..cast(usize, @max(1, xinerama.wXineramaHeads(screen)))]) |area| {
+    var all: geometry.Area = .{ .x1 = 0, .y1 = 0, .x2 = screen.scr_width, .y2 = screen.scr_height };
+    if (xinerama.UsableAreas.of(screen)) |usable| {
+        all = usable.icons[0];
+        for (usable.icons) |area| {
             all.x1 = @min(all.x1, area.x1);
             all.y1 = @min(all.y1, area.y1);
             all.x2 = @max(all.x2, area.x2);

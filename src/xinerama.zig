@@ -5,17 +5,43 @@
 const common = @import("common.zig");
 const c = common.c;
 const cast = common.cast;
+const gpa = common.gpa;
 const freespace = @import("freespace.zig");
+const geometry = @import("geometry.zig");
 const heads = @import("heads.zig");
 const input = @import("x11/input.zig");
 const monitors = @import("x11/monitors.zig");
 const preferences = @import("preferences.zig");
 const Rect = freespace.Rect;
 
-fn known(screen: *const c.WScreen) []const c.WMRect {
+/// Empty if we do not know about any.
+pub fn known(screen: *const c.WScreen) []const geometry.Rect {
     const count = screen.xine_info.count;
-    return if (count > 0) screen.xine_info.screens[0..@intCast(count)] else &.{};
+    if (count <= 0) return &.{};
+    const all: [*]const geometry.Rect = @ptrCast(@alignCast(screen.xine_info.screens.?));
+    return all[0..@intCast(count)];
 }
+
+/// Of each head, or of the whole screen: the parts that icons may use, and those that windows
+/// may use.
+pub const UsableAreas = struct {
+    icons: []geometry.Area,
+    windows: []geometry.Area,
+
+    /// Null as long as there are none.
+    pub fn of(screen: *const c.WScreen) ?UsableAreas {
+        const icons: [*]geometry.Area = @ptrCast(@alignCast(screen.usableArea orelse return null));
+        const windows: [*]geometry.Area = @ptrCast(@alignCast(screen.totalUsableArea.?));
+        const count: usize = @intCast(@max(1, screen.xine_info.count));
+        return .{ .icons = icons[0..count], .windows = windows[0..count] };
+    }
+
+    /// Takes the list, and uses it for both.
+    pub fn set(screen: *c.WScreen, areas: []geometry.Area) void {
+        screen.usableArea = @ptrCast(areas.ptr);
+        screen.totalUsableArea = @ptrCast((gpa.dupe(geometry.Area, areas) catch common.oom()).ptr);
+    }
+};
 
 fn rectOfHead(screen: *const c.WScreen, head: c_int) Rect {
     return heads.rectOf(wGetRectForHead(screen, head));
@@ -23,7 +49,7 @@ fn rectOfHead(screen: *const c.WScreen, head: c_int) Rect {
 
 pub fn wInitXinerama(screen: *c.WScreen) void {
     screen.xine_info.primary_head = 0;
-    screen.xine_info.screens = monitors.wGetHeads(&screen.xine_info.count);
+    screen.xine_info.screens = @ptrCast(monitors.wGetHeads(&screen.xine_info.count));
 }
 
 pub fn wXineramaHeads(screen: *const c.WScreen) c_int {
@@ -37,9 +63,9 @@ pub const is_on_multiple: c_int = 2;
 pub const is_partial: c_int = 4;
 
 /// The head that has most of the rectangle.
-pub fn wGetRectPlacementInfo(screen: *c.WScreen, rect: c.WMRect, flags: *c_int) c_int {
+pub fn wGetRectPlacementInfo(screen: *c.WScreen, rect: geometry.Rect, flags: *c_int) c_int {
     flags.* = 0;
-    const whole = [_]c.WMRect{.{
+    const whole = [_]geometry.Rect{.{
         .pos = .{ .x = 0, .y = 0 },
         .size = .{ .width = @intCast(screen.scr_width), .height = @intCast(screen.scr_height) },
     }};
@@ -53,7 +79,7 @@ pub fn wGetRectPlacementInfo(screen: *c.WScreen, rect: c.WMRect, flags: *c_int) 
 }
 
 /// The head that has most of the rectangle, or the one with the pointer if none has.
-pub fn wGetHeadForRect(screen: *c.WScreen, rect: c.WMRect) c_int {
+pub fn wGetHeadForRect(screen: *c.WScreen, rect: geometry.Rect) c_int {
     if (heads.cover(known(screen), heads.rectOf(rect)).best) |best| return @intCast(best);
     return wGetHeadForPointerLocation(screen);
 }
@@ -92,20 +118,20 @@ pub fn wGetHeadRelativeToCurrentHead(screen: *c.WScreen, current: c_int, directi
     return @intCast(next);
 }
 
-pub fn wGetHeadForPoint(screen: *c.WScreen, point: c.WMPoint) c_int {
+pub fn wGetHeadForPoint(screen: *c.WScreen, point: geometry.Point) c_int {
     const head = heads.at(known(screen), .{ .x = point.x, .y = point.y }) orelse return screen.xine_info.primary_head;
     return @intCast(head);
 }
 
 pub fn wGetHeadForPointerLocation(screen: *c.WScreen) c_int {
-    var point: c.WMPoint = undefined;
+    var point: geometry.Point = undefined;
     if (screen.xine_info.count == 0 or input.wQueryPointer(screen, null, &point.x, &point.y, null) == 0) {
         return screen.xine_info.primary_head;
     }
     return wGetHeadForPoint(screen, point);
 }
 
-pub fn wGetRectForHead(screen: *const c.WScreen, head: c_int) c.WMRect {
+pub fn wGetRectForHead(screen: *const c.WScreen, head: c_int) geometry.Rect {
     const all = known(screen);
     if (head >= 0 and head < all.len) return all[@intCast(head)];
     return .{
@@ -115,9 +141,9 @@ pub fn wGetRectForHead(screen: *const c.WScreen, head: c_int) c.WMRect {
 }
 
 /// The part of the head that windows may use. `total` gets all of it, if it is not null.
-pub fn wGetUsableAreaForHead(screen: *c.WScreen, head: c_int, total: ?*c.WArea, without_icons: c.Bool) c.WArea {
+pub fn wGetUsableAreaForHead(screen: *c.WScreen, head: c_int, total: ?*geometry.Area, without_icons: c.Bool) geometry.Area {
     const rect = wGetRectForHead(screen, head);
-    const all: c.WArea = .{
+    const all: geometry.Area = .{
         .x1 = rect.pos.x,
         .y1 = rect.pos.y,
         .x2 = rect.pos.x + cast(c_int, rect.size.width),
@@ -127,8 +153,8 @@ pub fn wGetUsableAreaForHead(screen: *c.WScreen, head: c_int, total: ?*c.WArea, 
 
     var area = all;
     if (head >= 0 and head < @max(1, screen.xine_info.count)) {
-        const i: usize = @intCast(head);
-        area = if (without_icons != 0) screen.totalUsableArea[i] else screen.usableArea[i];
+        const usable = UsableAreas.of(screen).?;
+        area = (if (without_icons != 0) usable.windows else usable.icons)[@intCast(head)];
     }
     if (without_icons == 0 or screen.dock == null) return area;
 
@@ -147,7 +173,7 @@ pub fn wGetUsableAreaForHead(screen: *c.WScreen, head: c_int, total: ?*c.WArea, 
     return area;
 }
 
-pub fn wGetPointToCenterRectInHead(screen: *c.WScreen, head: c_int, width: c_int, height: c_int) c.WMPoint {
+pub fn wGetPointToCenterRectInHead(screen: *c.WScreen, head: c_int, width: c_int, height: c_int) geometry.Point {
     const rect = wGetRectForHead(screen, head);
     return .{ .x = center(rect.pos.x, rect.size.width, width), .y = center(rect.pos.y, rect.size.height, height) };
 }
@@ -158,7 +184,7 @@ fn center(start: c_int, length: c_uint, size: c_int) c_int {
 }
 
 /// The smallest rectangle that has both in it.
-pub fn wGetRectUnion(a: *const c.WMRect, b: *const c.WMRect, result: *c.WMRect) void {
+pub fn wGetRectUnion(a: *const geometry.Rect, b: *const geometry.Rect, result: *geometry.Rect) void {
     const rect = heads.around(heads.rectOf(a.*), heads.rectOf(b.*));
     result.* = .{
         .pos = .{ .x = @intCast(rect.x), .y = @intCast(rect.y) },

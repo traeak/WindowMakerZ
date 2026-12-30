@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const dock_file = @import("dock.zig");
 const drawers = @import("drawers.zig");
+const geometry = @import("geometry.zig");
 const preferences = @import("preferences.zig");
 const slots = @import("slots.zig");
 const xinerama = @import("xinerama.zig");
@@ -19,7 +20,7 @@ const iconSize = dock_file.iconSize;
 const iconsOf = dock_file.iconsOf;
 const position = dock_file.position;
 
-pub fn rectAt(x: c_int, y: c_int) c.WMRect {
+pub fn rectAt(x: c_int, y: c_int) geometry.Rect {
     const size = cast(c_uint, iconSize());
     return .{ .pos = .{ .x = x, .y = y }, .size = .{ .width = size, .height = size } };
 }

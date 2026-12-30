@@ -4,10 +4,11 @@
 const std = @import("std");
 const c = @import("c");
 const freespace = @import("freespace.zig");
+const geometry = @import("geometry.zig");
 const Rect = freespace.Rect;
 const Point = freespace.Point;
 
-pub fn rectOf(head: c.WMRect) Rect {
+pub fn rectOf(head: geometry.Rect) Rect {
     return .{ .x = head.pos.x, .y = head.pos.y, .w = head.size.width, .h = head.size.height };
 }
 
@@ -20,7 +21,7 @@ pub const Cover = struct {
     partial: bool = false,
 };
 
-pub fn cover(heads: []const c.WMRect, rect: Rect) Cover {
+pub fn cover(heads: []const geometry.Rect, rect: Rect) Cover {
     var result: Cover = .{};
     var most: i64 = 0;
     var total: i64 = 0;
@@ -37,7 +38,7 @@ pub fn cover(heads: []const c.WMRect, rect: Rect) Cover {
     return result;
 }
 
-pub fn at(heads: []const c.WMRect, point: Point) ?usize {
+pub fn at(heads: []const geometry.Rect, point: Point) ?usize {
     for (heads, 0..) |head, i| {
         const rect = rectOf(head);
         if (point.x >= rect.x and point.x < rect.x + rect.w and point.y >= rect.y and point.y < rect.y + rect.h) return i;
@@ -48,7 +49,7 @@ pub fn at(heads: []const c.WMRect, point: Point) ?usize {
 pub const Direction = enum { left, right, up, down };
 
 /// The closest one in that direction. `from` is the place of the current one.
-pub fn next(heads: []const c.WMRect, current: usize, from: Rect, direction: Direction) ?usize {
+pub fn next(heads: []const geometry.Rect, current: usize, from: Rect, direction: Direction) ?usize {
     var nearest: ?usize = null;
     var shortest: i64 = 0;
     for (heads, 0..) |head, i| {
@@ -85,16 +86,16 @@ pub fn around(a: Rect, b: Rect) Rect {
     return .{ .x = x, .y = y, .w = @max(a.x + a.w, b.x + b.w) - x, .h = @max(a.y + a.h, b.y + b.h) - y };
 }
 
-fn testHead(x: c_int, y: c_int, w: c_uint, h: c_uint) c.WMRect {
+fn testHead(x: c_int, y: c_int, w: c_uint, h: c_uint) geometry.Rect {
     return .{ .pos = .{ .x = x, .y = y }, .size = .{ .width = w, .height = h } };
 }
 
-fn testNext(heads: []const c.WMRect, current: usize, direction: Direction) ?usize {
+fn testNext(heads: []const geometry.Rect, current: usize, direction: Direction) ?usize {
     return next(heads, current, rectOf(heads[current]), direction);
 }
 
 test "cover" {
-    const heads = [_]c.WMRect{ testHead(0, 0, 100, 100), testHead(100, 0, 100, 50) };
+    const heads = [_]geometry.Rect{ testHead(0, 0, 100, 100), testHead(100, 0, 100, 50) };
     try std.testing.expectEqual(Cover{ .best = 0 }, cover(&heads, .{ .x = 10, .y = 10, .w = 20, .h = 20 }));
     try std.testing.expectEqual(Cover{ .best = 1, .multiple = true }, cover(&heads, .{ .x = 90, .y = 10, .w = 40, .h = 20 }));
     try std.testing.expectEqual(Cover{ .best = 0, .multiple = true }, cover(&heads, .{ .x = 70, .y = 10, .w = 40, .h = 20 }));
@@ -103,7 +104,7 @@ test "cover" {
 }
 
 test "at" {
-    const heads = [_]c.WMRect{ testHead(0, 0, 100, 100), testHead(100, 0, 100, 50) };
+    const heads = [_]geometry.Rect{ testHead(0, 0, 100, 100), testHead(100, 0, 100, 50) };
     try std.testing.expectEqual(0, at(&heads, .{ .x = 99, .y = 99 }));
     try std.testing.expectEqual(1, at(&heads, .{ .x = 100, .y = 0 }));
     try std.testing.expectEqual(null, at(&heads, .{ .x = 100, .y = 50 }));
@@ -111,7 +112,7 @@ test "at" {
 }
 
 test "next" {
-    const heads = [_]c.WMRect{ testHead(0, 0, 100, 100), testHead(100, 0, 100, 100) };
+    const heads = [_]geometry.Rect{ testHead(0, 0, 100, 100), testHead(100, 0, 100, 100) };
     try std.testing.expectEqual(1, testNext(&heads, 0, .right));
     try std.testing.expectEqual(0, testNext(&heads, 1, .left));
     try std.testing.expectEqual(null, testNext(&heads, 0, .left));
@@ -119,7 +120,7 @@ test "next" {
 }
 
 test "next in a square" {
-    const heads = [_]c.WMRect{ testHead(0, 0, 100, 100), testHead(100, 0, 100, 100), testHead(0, 100, 100, 100), testHead(100, 100, 100, 100) };
+    const heads = [_]geometry.Rect{ testHead(0, 0, 100, 100), testHead(100, 0, 100, 100), testHead(0, 100, 100, 100), testHead(100, 100, 100, 100) };
     try std.testing.expectEqual(1, testNext(&heads, 0, .right));
     try std.testing.expectEqual(3, testNext(&heads, 2, .right));
     try std.testing.expectEqual(2, testNext(&heads, 3, .left));
@@ -129,7 +130,7 @@ test "next in a square" {
 
 test "next with one on the other side" {
     // They are not at the same height
-    const heads = [_]c.WMRect{ testHead(100, 0, 100, 100), testHead(200, 30, 100, 100), testHead(0, 0, 100, 100) };
+    const heads = [_]geometry.Rect{ testHead(100, 0, 100, 100), testHead(200, 30, 100, 100), testHead(0, 0, 100, 100) };
     try std.testing.expectEqual(1, testNext(&heads, 0, .right));
     try std.testing.expectEqual(2, testNext(&heads, 0, .left));
 }

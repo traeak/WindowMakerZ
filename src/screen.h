@@ -36,7 +36,7 @@ typedef struct WFont WFont;
 typedef struct WWindowList WWindowList;
 
 typedef struct {
-    WMRect *screens;
+    struct WMRect *screens;    /* see known() in xinerama.zig */
     int count;                 /* screen count, 0 = inactive */
     int primary_head;	       /* main working screen */
 } WXineramaInfo;
@@ -105,11 +105,8 @@ typedef struct _WScreen {
     int current_workspace;	       /* current workspace number */
     int last_workspace;		       /* last used workspace number */
 
-    WArea *usableArea;		       /* area of the workspace where
-                                        * we can put windows on, as defined
-                                        * by other clients (not us) */
-    WArea *totalUsableArea;	       /* same as above, but including
-                                        * the dock and other stuff */
+    struct WArea *usableArea;	       /* see UsableAreas in xinerama.zig */
+    struct WArea *totalUsableArea;
 
     WFont *title_font;		       /* default font for the titlebars */
     WFont *menu_title_font;	       /* font for menu titlebars */

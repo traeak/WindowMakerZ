@@ -31,6 +31,7 @@ const selection = @import("x11/selection.zig");
 const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
 const docks = @import("dock.zig");
+const geometry = @import("geometry.zig");
 const global = @import("global.zig");
 const menus = @import("menu.zig");
 const pictures = @import("pictures.zig");
@@ -91,10 +92,9 @@ pub fn init(number: c_int) ?*c.WScreen {
 
 fn initMonitors(screen: *c.WScreen) void {
     xinerama.wInitXinerama(screen);
-    const usable = gpa.alloc(c.WArea, headCount(screen)) catch common.oom();
+    const usable = gpa.alloc(geometry.Area, headCount(screen)) catch common.oom();
     for (usable, 0..) |*area, i| area.* = areaOf(xinerama.wGetRectForHead(screen, cast(c_int, i)));
-    screen.usableArea = usable.ptr;
-    screen.totalUsableArea = (gpa.dupe(c.WArea, usable) catch common.oom()).ptr;
+    xinerama.UsableAreas.set(screen, usable);
     if (@hasDecl(c, "USE_RANDR")) randr.init(screen);
 }
 
@@ -191,7 +191,7 @@ fn headCount(screen: *const c.WScreen) usize {
     return @intCast(@max(1, screen.xine_info.count));
 }
 
-fn areaOf(rect: c.WMRect) c.WArea {
+fn areaOf(rect: geometry.Rect) geometry.Area {
     return .{
         .x1 = rect.pos.x,
         .y1 = rect.pos.y,
@@ -201,11 +201,11 @@ fn areaOf(rect: c.WMRect) c.WArea {
 }
 
 /// After a change of the monitors, the settings or what programs reserve.
-/// totalUsableArea is for windows, and usableArea for icons.
 ///
 /// The numbers of programs and settings can be anything, so this must not overflow.
 pub fn wScreenUpdateUsableArea(screen: *c.WScreen) void {
-    for (0..headCount(screen)) |i| {
+    const usable = xinerama.UsableAreas.of(screen).?;
+    for (usable.icons, usable.windows, 0..) |*for_icons, *for_windows, i| {
         const head = cast(c_int, i);
         const all = areaOf(xinerama.wGetRectForHead(screen, head));
         var icons = all;
@@ -218,29 +218,29 @@ pub fn wScreenUpdateUsableArea(screen: *c.WScreen) void {
         // Programs may reserve all there is
         if (icons.x2 <= icons.x1) useWidth(&icons, all);
         if (icons.y2 <= icons.y1) useHeight(&icons, all);
-        screen.usableArea[i] = icons;
+        for_icons.* = icons;
 
         var windows = icons;
         if (preferences.no_window_over_icons != 0) keepOffIcons(&windows);
         if (windows.x2 -% windows.x1 < @divTrunc(all.x2 -% all.x1, 2)) useWidth(&windows, all);
         if (windows.y2 -% windows.y1 < @divTrunc(all.y2 -% all.y1, 2)) useHeight(&windows, all);
         addBorder(&windows);
-        screen.totalUsableArea[i] = windows;
+        for_windows.* = windows;
     }
     if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
 }
 
-fn useWidth(area: *c.WArea, all: c.WArea) void {
+fn useWidth(area: *geometry.Area, all: geometry.Area) void {
     area.x1 = all.x1;
     area.x2 = all.x2;
 }
 
-fn useHeight(area: *c.WArea, all: c.WArea) void {
+fn useHeight(area: *geometry.Area, all: geometry.Area) void {
     area.y1 = all.y1;
     area.y2 = all.y2;
 }
 
-fn keepOffIcons(area: *c.WArea) void {
+fn keepOffIcons(area: *geometry.Area) void {
     const size = preferences.icon_size;
     const yard = preferences.icon_yard;
     if (yard & preferences.yard.vertical != 0) {
@@ -250,7 +250,7 @@ fn keepOffIcons(area: *c.WArea) void {
     }
 }
 
-fn addBorder(area: *c.WArea) void {
+fn addBorder(area: *geometry.Area) void {
     const size: c_int = @bitCast(preferences.workspace_border_size);
     const position = preferences.workspace_border_position;
     if (position & preferences.workspace_border.left_right != 0) {
@@ -288,7 +288,7 @@ pub fn wScreenKeepInside(screen: *c.WScreen, x: *c_int, y: *c_int, width: c_int,
     return @intFromBool(new_x != null or new_y != null);
 }
 
-fn rectOf(x: c_int, y: c_int, width: c_int, height: c_int) c.WMRect {
+fn rectOf(x: c_int, y: c_int, width: c_int, height: c_int) geometry.Rect {
     return .{ .pos = .{ .x = x, .y = y }, .size = .{ .width = @bitCast(width), .height = @bitCast(height) } };
 }
 

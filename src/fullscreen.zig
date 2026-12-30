@@ -2,6 +2,7 @@
 
 const common = @import("common.zig");
 const focus = @import("focus.zig");
+const geometry = @import("geometry.zig");
 const notifications = @import("notifications.zig");
 const stacking = @import("stacking.zig");
 const windowframe = @import("windowframe.zig");
@@ -31,7 +32,7 @@ fn saveGeometry(window: *c.WWindow) void {
     };
 }
 
-fn cover(window: *c.WWindow, rect: c.WMRect) void {
+fn cover(window: *c.WWindow, rect: geometry.Rect) void {
     windowplace.wWindowConfigure(window, rect.pos.x, rect.pos.y, cast(c_int, rect.size.width), cast(c_int, rect.size.height));
 }
 
@@ -40,7 +41,7 @@ fn cover(window: *c.WWindow, rect: c.WMRect) void {
 pub fn onMonitors(window: *c.WWindow, top: c_ulong, bottom: c_ulong, left: c_ulong, right: c_ulong) void {
     const screen: *c.WScreen = window.screen_ptr;
     const monitors = [_]c_ulong{ top, bottom, left, right };
-    const heads = screen.xine_info.screens[0..cast(usize, screen.xine_info.count)];
+    const heads = xinerama.known(screen);
     for (monitors) |monitor| if (monitor >= heads.len) {
         window.flags.fullscreen_monitors[0] = -1;
         return;

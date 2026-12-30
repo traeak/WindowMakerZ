@@ -261,7 +261,7 @@ const Move = struct {
         if (resists and (dx != 0 or dy != 0)) {
             const head = xinerama.wGetHeadForPointerLocation(move.screen);
             const monitor = heads.rectOf(xinerama.wGetRectForHead(move.screen, head));
-            const usable = move.screen.totalUsableArea[@intCast(head)];
+            const usable = xinerama.UsableAreas.of(move.screen).?.windows[@intCast(head)];
             const how: @import("resistance.zig").Settings = .{
                 .distance = @divTrunc(@as(i64, preferences.edge_resistance) * 20, 30),
                 .attract = preferences.attract != 0,

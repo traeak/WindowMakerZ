@@ -30,6 +30,7 @@ const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
 const applications = @import("application.zig");
 const framewin = @import("framewin.zig");
+const geometry = @import("geometry.zig");
 const global = @import("global.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
@@ -301,7 +302,7 @@ const Place = struct {
     width: c_uint,
     height: c_uint,
 
-    fn rect(place: Place) c.WMRect {
+    fn rect(place: Place) geometry.Rect {
         return .{ .pos = .{ .x = place.x, .y = place.y }, .size = .{ .width = place.width, .height = place.height } };
     }
 
@@ -360,7 +361,7 @@ const Place = struct {
     }
 
     /// Of a window that is too large, the right and the lower edge count.
-    fn limitTo(place: *Place, area: c.WMRect) void {
+    fn limitTo(place: *Place, area: geometry.Rect) void {
         limit(&place.x, place.width, area.pos.x, area.size.width);
         limit(&place.y, place.height, area.pos.y, area.size.height);
     }

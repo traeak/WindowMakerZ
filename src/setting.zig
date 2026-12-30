@@ -6,6 +6,7 @@ const common = @import("common.zig");
 const textures = @import("settingtextures.zig");
 const colors = @import("x11/colors.zig");
 const cursors = @import("x11/cursors.zig");
+const geometry = @import("geometry.zig");
 const imagefile = @import("imagefile.zig");
 const keyboard = @import("x11/keyboard.zig");
 const preferences = @import("preferences.zig");
@@ -173,7 +174,7 @@ pub fn text(context: Context, value: *Plist) ?[:0]u8 {
 
 /// Not more than a third of the screen.
 pub const coordinates = orDefault(struct {
-    fn attempt(context: Context, value: *Plist) ?c.WCoord {
+    fn attempt(context: Context, value: *Plist) ?geometry.Point {
         const key = context.setting.key.ptr;
         const items = value.items() orelse {
             context.wrongFormat("Coordinate");

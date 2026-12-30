@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const events = @import("x11/events.zig");
+const geometry = @import("geometry.zig");
 const input = @import("x11/input.zig");
 const outline = @import("x11/outline.zig");
 const preferences = @import("preferences.zig");
@@ -76,7 +77,7 @@ fn turn(
     from: Rect,
     to: Rect,
     comptime how: Turn,
-    comptime corners: fn (Box, f32) [4]c.WMPoint,
+    comptime corners: fn (Box, f32) [4]geometry.Point,
 ) void {
     const step = between(from, to).dividedBy(how.steps);
     const last: f32 = @floatCast(2 * std.math.pi * how.turns);
@@ -109,12 +110,12 @@ fn centered(rect: Rect) Rect {
 }
 
 /// Around the middle, like a wheel.
-fn twisted(box: Box, angle: f32) [4]c.WMPoint {
+fn twisted(box: Box, angle: f32) [4]geometry.Point {
     const diagonal = atan2f(box.height, box.width);
     const half_width = box.width / 2;
     const half_height = box.height / 2;
     const radius = @sqrt(half_width * half_width + half_height * half_height);
-    var points: [4]c.WMPoint = undefined;
+    var points: [4]geometry.Point = undefined;
     const pi: f32 = @floatCast(@as(f64, std.math.pi));
     for (&points, [_]f32{ angle - diagonal, angle + diagonal, angle - diagonal + pi, angle + diagonal + pi }) |*point, at| {
         point.* = .{ .x = whole(box.x + @cos(at) * radius), .y = whole(box.y + @sin(at) * radius) };
@@ -123,7 +124,7 @@ fn twisted(box: Box, angle: f32) [4]c.WMPoint {
 }
 
 /// Around the horizontal line in the middle, seen from the front.
-fn flipped(box: Box, angle: f32) [4]c.WMPoint {
+fn flipped(box: Box, angle: f32) [4]geometry.Point {
     const dx = box.width / 10 - box.width / 5 * @sin(angle);
     const dy = box.height / 2 * @cos(angle);
     const middle = box.y + box.height / 2;

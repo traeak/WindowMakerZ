@@ -42,6 +42,7 @@ const windowlevels = @import("windowlevels.zig");
 const windowplace = @import("windowplace.zig");
 const workspaces = @import("workspace.zig");
 const applications = @import("application.zig");
+const geometry = @import("geometry.zig");
 
 /// The window is the one that had the focus when the key was pressed. Most commands are only
 /// for a window that has it and is visible.
@@ -292,7 +293,7 @@ fn showWindows(screen: *c.WScreen, windows: *windowlist.Handle) void {
 
 const Point = struct { x: c_int, y: c_int };
 
-fn middleOf(rect: c.WMRect) Point {
+fn middleOf(rect: geometry.Rect) Point {
     return .{
         .x = rect.pos.x + @as(c_int, @intCast(rect.size.width / 2)),
         .y = rect.pos.y + @as(c_int, @intCast(rect.size.height / 2)),

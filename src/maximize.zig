@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const directions = @import("directions.zig");
+const geometry = @import("geometry.zig");
 const heads = @import("heads.zig");
 const notifications = @import("notifications.zig");
 const placement = @import("placement.zig");
@@ -89,7 +90,7 @@ pub fn wMaximizeWindow(window: *Window, requested: c_int, wanted_head: c_int) vo
         xinerama.wGetHeadForPointerLocation(screen)
     else
         wanted_head;
-    var whole: c.WArea = .{ .x1 = 0, .y1 = 0, .x2 = screen.scr_width, .y2 = screen.scr_height };
+    var whole: geometry.Area = .{ .x1 = 0, .y1 = 0, .x2 = screen.scr_width, .y2 = screen.scr_height };
     const usable = xinerama.wGetUsableAreaForHead(screen, head, &whole, c.True);
     const area = if (covers_all) whole else usable;
 
@@ -135,7 +136,7 @@ pub fn wMaximizeWindow(window: *Window, requested: c_int, wanted_head: c_int) vo
     changed(window);
 }
 
-fn placeFor(window: *const Window, wanted: c_int, area: c.WArea, borders: c_int) Place {
+fn placeFor(window: *const Window, wanted: c_int, area: geometry.Area, borders: c_int) Place {
     const d = directions;
     const old = window.old_geometry;
     const frame = window.frame;
@@ -239,7 +240,7 @@ const Others = struct {
 
 /// As large as possible without overlapping other windows, except those that it overlaps
 /// already.
-fn withoutOverlap(window: *Window, area: c.WArea) Place {
+fn withoutOverlap(window: *Window, area: geometry.Area) Place {
     const start: Edges = if (window.flags.maximized != 0) start: {
         const old = geometryBefore(window);
         break :start .from(old.x, old.y, @bitCast(old.width), @bitCast(old.height));
@@ -337,7 +338,7 @@ pub fn moveToNextMonitor(window: *Window, order: Order) void {
         if (found != -1) break found;
     } else return;
 
-    var whole: c.WArea = .{ .x1 = 0, .y1 = 0, .x2 = screen.scr_width, .y2 = screen.scr_height };
+    var whole: geometry.Area = .{ .x1 = 0, .y1 = 0, .x2 = screen.scr_width, .y2 = screen.scr_height };
     const from = xinerama.wGetUsableAreaForHead(screen, head, &whole, c.True);
     const to = xinerama.wGetUsableAreaForHead(screen, next, &whole, c.True);
     const width: c_int = @bitCast(window.client.width);

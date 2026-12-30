@@ -7,6 +7,7 @@
 const std = @import("std");
 const common = @import("../common.zig");
 const display = @import("display.zig");
+const geometry = @import("../geometry.zig");
 const global = @import("../global.zig");
 const preferences = @import("../preferences.zig");
 const c = common.c;
@@ -19,7 +20,7 @@ pub const max_monitors = 32;
 
 /// What the Xinerama extension says, for servers without a RandR that we can use. NULL
 /// if it is not in use. Free it with free().
-pub fn wGetHeads(count: *c_int) ?[*]c.WMRect {
+pub fn wGetHeads(count: *c_int) ?[*]geometry.Rect {
     count.* = 0;
     if (!@hasDecl(c, "USE_XINERAMA")) return null;
     if (c.XineramaIsActive(display.dpy) == 0) return null;
@@ -28,7 +29,7 @@ pub fn wGetHeads(count: *c_int) ?[*]c.WMRect {
         _ = c.XFree(heads);
     };
     const number: usize = @intCast(count.*);
-    const result = common.allocate(c.WMRect, number + 1);
+    const result = common.allocate(geometry.Rect, number + 1);
     for (0..number) |i| {
         const head = heads[i];
         result[i] = rect(head.x_org, head.y_org, head.width, head.height);
@@ -36,7 +37,7 @@ pub fn wGetHeads(count: *c_int) ?[*]c.WMRect {
     return result.ptr;
 }
 
-fn rect(x: c_int, y: c_int, w: c_int, h: c_int) c.WMRect {
+fn rect(x: c_int, y: c_int, w: c_int, h: c_int) geometry.Rect {
     return .{ .pos = .{ .x = x, .y = y }, .size = .{ .width = @intCast(w), .height = @intCast(h) } };
 }
 
@@ -291,7 +292,7 @@ pub fn update(screen: *c.WScreen) c.Bool {
 
 /// Those that show something, but only one of those that show the same. Returns how
 /// many there are; `primary` is the number of the one that the user prefers.
-pub fn list(screen: *const c.WScreen, places: [*]c.WMRect, primary: *c_int) c_int {
+pub fn list(screen: *const c.WScreen, places: [*]geometry.Rect, primary: *c_int) c_int {
     var ids: [max_monitors]c.RROutput = undefined;
     var count: usize = 0;
     for (Outputs.of(screen).all()) |*output| {

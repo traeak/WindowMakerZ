@@ -11,6 +11,7 @@ const timers = @import("timers.zig");
 const xinerama = @import("xinerama.zig");
 const zoom = @import("zoom.zig");
 const applications = @import("application.zig");
+const geometry = @import("geometry.zig");
 const preferences = @import("preferences.zig");
 const c = common.c;
 const cast = common.cast;
@@ -116,7 +117,7 @@ fn move(bounce: *Bounce) void {
 fn directionOf(app_icon: *c.WAppIcon) Direction {
     const screen: *c.WScreen = app_icon.icon.*.core.*.screen_ptr;
     const size = 64;
-    const place: c.WMRect = .{
+    const place: geometry.Rect = .{
         .pos = .{ .x = app_icon.x_pos, .y = app_icon.y_pos },
         .size = .{ .width = size, .height = size },
     };

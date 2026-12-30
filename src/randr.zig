@@ -8,9 +8,11 @@ const timers = @import("timers.zig");
 const reserved = @import("reserved.zig");
 const arrange = @import("arrange.zig");
 const docks = @import("dock.zig");
+const geometry = @import("geometry.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const windowplace = @import("windowplace.zig");
+const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -59,7 +61,7 @@ fn settled(screen: *c.WScreen) void {
 
 /// The places of the monitors, and as a start all of each is usable.
 fn readMonitors(screen: *c.WScreen) void {
-    var places: [monitors.max_monitors]c.WMRect = undefined;
+    var places: [monitors.max_monitors]geometry.Rect = undefined;
     var primary: c_int = undefined;
     var count: usize = @intCast(monitors.list(screen, &places, &primary));
     if (count == 0) {
@@ -73,22 +75,21 @@ fn readMonitors(screen: *c.WScreen) void {
 
     const known = &screen.xine_info;
     if (known.screens != null) common.free(known.screens);
-    known.screens = (gpa.dupe(c.WMRect, places[0..count]) catch common.oom()).ptr;
+    known.screens = @ptrCast((gpa.dupe(geometry.Rect, places[0..count]) catch common.oom()).ptr);
     known.count = @intCast(count);
     known.primary_head = primary;
     display.wGetScreenSize(screen.screen, &screen.scr_width, &screen.scr_height, null);
 
     common.free(screen.usableArea);
     common.free(screen.totalUsableArea);
-    const usable = gpa.alloc(c.WArea, count) catch common.oom();
+    const usable = gpa.alloc(geometry.Area, count) catch common.oom();
     for (usable, places[0..count]) |*area, place| area.* = .{
         .x1 = place.pos.x,
         .y1 = place.pos.y,
         .x2 = place.pos.x + cast(c_int, place.size.width),
         .y2 = place.pos.y + cast(c_int, place.size.height),
     };
-    screen.usableArea = usable.ptr;
-    screen.totalUsableArea = (gpa.dupe(c.WArea, usable) catch common.oom()).ptr;
+    xinerama.UsableAreas.set(screen, usable);
 }
 
 /// Those that are not completely on one monitor.
@@ -104,8 +105,7 @@ fn bringWindowsInside(screen: *c.WScreen) void {
             .w = core.*.width + 2 * border,
             .h = core.*.height + 2 * border,
         };
-        const heads = screen.xine_info.screens[0..@intCast(screen.xine_info.count)];
-        const inside = for (heads) |head| {
+        const inside = for (xinerama.known(screen)) |head| {
             if (contains(rectOf(head), rect)) break true;
         } else false;
         if (!inside) windowplace.wWindowSnapToHead(window);
