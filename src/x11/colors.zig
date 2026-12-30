@@ -8,6 +8,9 @@ const main = @import("../main.zig");
 const preferences = @import("../preferences.zig");
 const c = common.c;
 
+/// The number that X has for a color.
+const Pixel = c_ulong;
+
 /// Decides which of the visuals of the screen our windows have, and gives it what
 /// images are prepared with. Returns False after a message if that isn't possible.
 pub fn wInitColors(screen: *c.WScreen) c.Bool {
@@ -76,7 +79,7 @@ pub const Look = struct {
     }
 
     /// For the borders and backgrounds of windows.
-    pub fn pixel(look: Look, color: c.RColor) c.WMPixel {
+    pub fn pixel(look: Look, color: c.RColor) Pixel {
         return find(look, color).pixel;
     }
 };

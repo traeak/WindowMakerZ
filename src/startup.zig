@@ -174,7 +174,7 @@ fn readSettings() void {
     if (domains.window_attr.*.dictionary == null) domains.window_attr.*.dictionary = plist.forC(.create(.{ .dictionary = .empty }));
 }
 
-fn checkDomain(domain: *const c.WDDomain) void {
+fn checkDomain(domain: *const defaults.Domain) void {
     if (domain.dictionary == null) common.warning(@src(), tr("could not read domain \"%s\" from defaults database"), .{domain.domain_name});
 }
 

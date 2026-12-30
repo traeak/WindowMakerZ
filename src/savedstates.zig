@@ -10,6 +10,23 @@ const windowlist = @import("windowlist.zig");
 const c = common.c;
 const gpa = common.gpa;
 
+/// What is kept of a window.
+pub const State = extern struct {
+    workspace: c_int = 0,
+    miniaturized: c_int = 0,
+    maximized: c_int = 0,
+    shaded: c_int = 0,
+    hidden: c_int = 0,
+    /// The original geometry, if it is maximized.
+    x: c_int = 0,
+    y: c_int = 0,
+    w: c_uint = 0,
+    h: c_uint = 0,
+    /// One bit for each number.
+    window_shortcuts: c_uint = 0,
+    mark_key: [*c]u8 = null,
+};
+
 /// For the windows of one program that was started again.
 pub const Saved = struct {
     /// Null if that was not known.
@@ -17,7 +34,7 @@ pub const Saved = struct {
     class: ?[*:0]u8,
     command: ?[*:0]u8,
     process: c.pid_t,
-    state: *c.WSavedState,
+    state: *State,
     next: ?*Saved,
 
     fn destroy(saved: *Saved) void {
@@ -34,7 +51,7 @@ pub const Saved = struct {
 var first: ?*Saved = null;
 
 /// Copies the texts and takes the state, which free() can free.
-pub fn wWindowAddSavedState(instance: ?[*:0]const u8, class: ?[*:0]const u8, command: ?[*:0]const u8, process: c.pid_t, state: *c.WSavedState) void {
+pub fn wWindowAddSavedState(instance: ?[*:0]const u8, class: ?[*:0]const u8, command: ?[*:0]const u8, process: c.pid_t, state: *State) void {
     const saved = gpa.create(Saved) catch common.oom();
     saved.* = .{
         .instance = copy(instance),
@@ -93,11 +110,11 @@ pub fn forgetProcess(process: c.pid_t) void {
 // Properties, for a restart of the window manager
 
 /// Free the mark with free().
-pub fn beforeRestart(window: c.Window) ?c.WSavedState {
+pub fn beforeRestart(window: c.Window) ?State {
     const atoms = &global.atom.wmaker;
     const data = properties.wTakeNumbers(window, atoms.state, atoms.state, 10, null) orelse return null;
     defer common.free(data);
-    var state: c.WSavedState = .{
+    var state: State = .{
         .workspace = @truncate(data[0]),
         .miniaturized = @truncate(data[1]),
         .shaded = @truncate(data[2]),

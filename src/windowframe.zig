@@ -22,7 +22,7 @@ const Window = c.WWindow;
 const Frame = c.WFrameWindow;
 
 /// `like` is what is known about the window of the program, or null for our own ones.
-pub fn create(window: *Window, level: c_int, place: c.WMRect, parts: c_int, like: ?*const c.WWindowInfo) *Frame {
+pub fn create(window: *Window, level: c_int, place: c.WMRect, parts: c_int, like: ?*const x11_client.Info) *Frame {
     const screen: *c.WScreen = window.screen_ptr;
     var flags = parts;
     if (has_language and preferences.modelock != 0) flags |= framewin.features.language_button;

@@ -31,8 +31,6 @@
 #include <wraster.h>
 #include "eventqueue.h"
 
-typedef unsigned long WMPixel;
-
 /* See plist.zig */
 typedef struct W_PropList WMPropList;
 

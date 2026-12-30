@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const defaults = @import("defaults.zig");
 const paths = @import("base").paths;
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
@@ -60,7 +61,7 @@ pub fn isTrue(value: ?*const PropList) bool {
 }
 
 /// Writes the file of the user, without what is the same for everybody.
-pub fn save(domain: *const c.WDDomain) void {
+pub fn save(domain: *const defaults.Domain) void {
     const all = of(domain.dictionary).?;
     const own = withoutShared(all, std.mem.span(domain.domain_name)) orelse {
         _ = proplist.saveFile(all, domain.path);

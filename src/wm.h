@@ -42,5 +42,4 @@
 #include "menu.h"
 #include "pixmap.h"
 #include "workspace.h"
-#include "defaults.h"
 #include "eventqueue.h"

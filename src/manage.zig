@@ -44,7 +44,7 @@ const Window = c.WWindow;
 pub fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
     input.wGrabServer();
     properties.wAskForProperties(id);
-    var info: c.WWindowInfo = undefined;
+    var info: x11_client.Info = undefined;
     if (x11_client.wGetWindowInfo(id, &info) == 0 or info.unmanaged != 0) {
         input.wUngrabServer();
         return null;
@@ -91,7 +91,7 @@ pub fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
     };
     workspace = startWorkspace(screen, window, owner, workspace);
 
-    const old_size: ?*const c.WSavedState = if (saved) |known| (if (known.state.w > 0) known.state else null) else null;
+    const old_size: ?*const savedstates.State = if (saved) |known| (if (known.state.w > 0) known.state else null) else null;
     if (old_size) |state| {
         place.width = state.w;
         place.height = state.h;
@@ -151,7 +151,7 @@ pub fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
 }
 
 /// Whether it does not want to be shown, because it is for the dock.
-fn readProperties(screen: *c.WScreen, window: *Window, id: c.Window, info: *const c.WWindowInfo) bool {
+fn readProperties(screen: *c.WScreen, window: *Window, id: c.Window, info: *const x11_client.Info) bool {
     const flags = &window.flags;
     objects.wObjectAdd(id, &window.client_descriptor);
     flags.shaped = x11_client.wClientIsShaped(id) != 0;
@@ -238,7 +238,7 @@ fn setInitialState(window: *Window) void {
 /// `saved` is from the last session.
 fn restoreStates(screen: *c.WScreen, window: *Window, saved: ?*const savedstates.Saved, withdraw: bool, workspace: *c_int) void {
     const flags = &window.flags;
-    const session: ?*const c.WSavedState = if (saved) |known| known.state else null;
+    const session: ?*const savedstates.State = if (saved) |known| known.state else null;
     if (session) |state| if (!withdraw) {
         if (state.hidden > 0) flags.hidden = true;
         if (state.shaded > 0 and !hasAttribute(window, "no_shadeable")) flags.shaded = true;
@@ -277,7 +277,7 @@ fn lowBits(directions: c_int) u16 {
     return @truncate(@as(c_uint, @bitCast(directions)));
 }
 
-fn sessionWorkspace(screen: *c.WScreen, window: *const Window, state: *const c.WSavedState) c_int {
+fn sessionWorkspace(screen: *c.WScreen, window: *const Window, state: *const savedstates.State) c_int {
     if (isOmnipresent(window)) return screen.current_workspace;
     const wanted = wdefaults.wDefaultGetStartWorkspace(screen, window.wm_instance, window.wm_class);
     if (wanted >= 0 and wanted < screen.workspace_count) return wanted;
@@ -306,7 +306,7 @@ const Place = struct {
     }
 
     /// False if it stays where the program wants it.
-    fn choose(place: *Place, screen: *c.WScreen, window: *Window, owner: ?*const Window, old_size: ?*const c.WSavedState) bool {
+    fn choose(place: *Place, screen: *c.WScreen, window: *Window, owner: ?*const Window, old_size: ?*const savedstates.State) bool {
         const flags = &window.flags;
         const by_hand = preferences.window_placement == preferences.placement.manual;
         const wishes = window.normal_hints.*.flags;
@@ -407,7 +407,7 @@ const Place = struct {
     }
 };
 
-fn addFrame(window: *Window, level: c_int, workspace: c_int, place: Place, info: *const c.WWindowInfo) void {
+fn addFrame(window: *Window, level: c_int, workspace: c_int, place: Place, info: *const x11_client.Info) void {
     var parts: c_int = framewin.features.left_button | framewin.features.right_button;
     if (common.hasTitlebar(window)) parts |= framewin.features.titlebar;
     if (common.hasResizebar(window)) parts |= framewin.features.resizebar;

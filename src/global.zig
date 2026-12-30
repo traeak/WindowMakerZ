@@ -3,6 +3,7 @@
 
 const c = @import("common.zig").c;
 const keytree = @import("keytree.zig");
+const defaults = @import("defaults.zig");
 
 pub const State = enum {
     normal,
@@ -28,9 +29,9 @@ pub var timestamp: struct {
 
 /// The files with the configuration.
 pub var domain: struct {
-    wmaker: [*c]c.struct_WDDomain = null,
-    window_attr: [*c]c.struct_WDDomain = null,
-    root_menu: [*c]c.struct_WDDomain = null,
+    wmaker: [*c]defaults.Domain = null,
+    window_attr: [*c]defaults.Domain = null,
+    root_menu: [*c]defaults.Domain = null,
 } = .{};
 
 pub var screen_count: c_int = 0;

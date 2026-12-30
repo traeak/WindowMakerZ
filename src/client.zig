@@ -150,7 +150,7 @@ pub fn wClientCheckProperty(window: *Window, property: c.Atom) void {
         c.XA_WM_COMMAND => commandChanged(window),
         c.XA_WM_HINTS => hintsChanged(window),
         c.XA_WM_NORMAL_HINTS => {
-            var info: c.WWindowInfo = undefined;
+            var info: x11_client.Info = undefined;
             if (x11_client.wGetWindowInfo(window.client_win, &info) != 0) readNormalHints(window, null);
         },
         c.XA_WM_TRANSIENT_FOR => ownerChanged(window),
@@ -318,7 +318,7 @@ const Place = struct { x: *c_int, y: *c_int, width: *c_uint, height: *c_uint };
 /// others in these hints.
 pub fn wClientGetNormalHints(
     window: *Window,
-    info: *const c.WWindowInfo,
+    info: *const x11_client.Info,
     geometry: c.Bool,
     x: *c_int,
     y: *c_int,

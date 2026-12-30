@@ -175,9 +175,9 @@ fn start(screen: *c.WScreen, command: [*:0]const u8) c.pid_t {
 
 extern "c" fn execvp(file: [*:0]const u8, arguments: [*:null]const ?[*:0]const u8) c_int;
 
-fn readState(screen: *c.WScreen, saved: *const PropList) *c.WSavedState {
-    const state = gpa.create(c.WSavedState) catch common.oom();
-    state.* = std.mem.zeroInit(c.WSavedState, .{
+fn readState(screen: *c.WScreen, saved: *const PropList) *savedstates.State {
+    const state = gpa.create(savedstates.State) catch common.oom();
+    state.* = std.mem.zeroInit(savedstates.State, .{
         .workspace = if (getText(saved, workspace_key)) |name| workspaceWithName(screen, name) else -1,
         .shaded = @intFromBool(getBool(saved, "Shaded")),
         .miniaturized = @intFromBool(getBool(saved, "Miniaturized")),

@@ -15,8 +15,16 @@ const startup = @import("startup.zig");
 const tr = common.tr;
 const c = common.c;
 const gpa = common.gpa;
+
+/// A file with settings.
+pub const Domain = extern struct {
+    domain_name: [*c]const u8 = null,
+    dictionary: ?*c.WMPropList = null,
+    path: [*c]const u8 = null,
+    /// When the file was changed, in nanoseconds: two changes may be in the same second.
+    timestamp: c_longlong = 0,
+};
 const Plist = proplist.PropList;
-const Domain = c.WDDomain;
 
 var is_prepared = false;
 

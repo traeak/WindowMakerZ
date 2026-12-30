@@ -31,20 +31,6 @@ typedef struct WStacking {
 	struct _WCoreWindow *child_of;	/* owner for transient window */
 } WStacking;
 
-/* A window of a program, before we manage it */
-typedef struct WWindowInfo {
-	int x, y;
-	int width, height;
-	int border_width;
-	Bool unmanaged;			/* nobody should manage it */
-	Bool mapped;
-
-	/* Only for x11/ */
-	Visual *visual;
-	int depth;
-	Colormap colormap;
-} WWindowInfo;
-
 typedef struct _WCoreWindow {
 	Window window;
 	int width;			/* size of the window */

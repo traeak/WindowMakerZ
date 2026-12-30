@@ -276,21 +276,4 @@ typedef struct WWindow {
 	char *mark_key_label;		/* Vim-like Window Marking */
 } WWindow;
 
-/*
- * Changes to this must update savedstates.zig
- */
-typedef struct WSavedState {
-    int workspace;
-    int miniaturized;
-    int maximized;
-    int shaded;
-    int hidden;
-    int x;			       /* original geometry of the */
-    int y;			       /* window if it's maximized */
-    unsigned int w;
-    unsigned int h;
-    unsigned window_shortcuts; /* mask like 1<<shortcut_number */
-	char *mark_key;	/* serialised mark key label */
-} WSavedState;
-
 #endif

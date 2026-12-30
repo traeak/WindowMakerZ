@@ -15,6 +15,7 @@ const cores = @import("x11/window.zig");
 const events = @import("x11/events.zig");
 const pixmaps = @import("pixmap.zig");
 const preferences = @import("preferences.zig");
+const x11_client = @import("x11/client.zig");
 
 /// Parts of a frame, as flags.
 pub const features = struct {
@@ -113,7 +114,7 @@ pub fn wFrameWindowCreate(
     resize_texture: [*c][*c]c.WTexture,
     color: [*c]c.RColor,
     font: *?*c.WFont,
-    like: ?*const c.WWindowInfo,
+    like: ?*const x11_client.Info,
 ) *Frame {
     const frame = gpa.create(Frame) catch common.oom();
     frame.* = std.mem.zeroInit(Frame, .{

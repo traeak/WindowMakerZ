@@ -9,6 +9,23 @@ const events = @import("events.zig");
 const global = @import("../global.zig");
 const preferences = @import("../preferences.zig");
 
+/// A window of a program, before we manage it.
+pub const Info = extern struct {
+    x: c_int = 0,
+    y: c_int = 0,
+    width: c_int = 0,
+    height: c_int = 0,
+    border_width: c_int = 0,
+    /// Nobody should manage it.
+    unmanaged: c.Bool = c.False,
+    mapped: c.Bool = c.False,
+
+    // Only for x11/
+    visual: [*c]c.Visual = null,
+    depth: c_int = 0,
+    colormap: c.Colormap = 0,
+};
+
 /// What we want to know about the windows of programs.
 const client_events = c.StructureNotifyMask | c.PropertyChangeMask | c.EnterWindowMask | c.LeaveWindowMask |
     c.ColormapChangeMask | c.FocusChangeMask | c.VisibilityChangeMask;
@@ -247,7 +264,7 @@ pub fn wRootOf(window: c.Window) c.Window {
 }
 
 /// For any window; nobody has to manage it. False if it is gone.
-pub fn wGetWindowInfo(window: c.Window, info: *c.WWindowInfo) c.Bool {
+pub fn wGetWindowInfo(window: c.Window, info: *Info) c.Bool {
     var attributes: c.XWindowAttributes = undefined;
     if (c.XGetWindowAttributes(display.dpy, window, &attributes) == 0) return c.False;
     info.* = .{

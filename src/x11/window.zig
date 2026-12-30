@@ -9,6 +9,7 @@ const cursors = @import("cursors.zig");
 const display = @import("display.zig");
 const objects = @import("objects.zig");
 const preferences = @import("../preferences.zig");
+const x11_client = @import("client.zig");
 const gpa = common.gpa;
 const Core = c.WCoreWindow;
 
@@ -24,7 +25,7 @@ pub fn wCoreCreateTopLevel(
     width: c_int,
     height: c_int,
     border_width: c_int,
-    like: ?*const c.WWindowInfo,
+    like: ?*const x11_client.Info,
 ) *Core {
     const look: colors.Look = if (like) |other|
         .{ .visual = other.visual, .depth = other.depth, .colormap = other.colormap }
