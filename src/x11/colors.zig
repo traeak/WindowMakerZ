@@ -51,7 +51,7 @@ pub fn defaultContext() ?*c.RContext {
 
 /// For people who want to know what our windows have.
 pub fn describe(screen: *const screens.Screen) struct { visual: c_uint, class: [*:0]const u8, depth: c_int } {
-    const visual: *const c.Visual = screen.w_visual;
+    const visual: *const c.Visual = screen.w_visual.?;
     return .{ .visual = @truncate(visual.visualid), .class = "TrueColor", .depth = screen.w_depth };
 }
 
@@ -76,7 +76,7 @@ pub const Look = struct {
     colormap: c.Colormap,
 
     pub fn of(screen: *const screens.Screen) Look {
-        return .{ .visual = screen.w_visual, .depth = screen.w_depth, .colormap = screen.w_colormap };
+        return .{ .visual = screen.w_visual.?, .depth = screen.w_depth, .colormap = screen.w_colormap };
     }
 
     /// For the borders and backgrounds of windows.

@@ -51,7 +51,7 @@ pub fn wExplode(core: *const cores.Core, x: c_int, y: c_int) void {
     }
 
     const size: c_uint = @intCast(preferences.icon_size);
-    const gc = screen.rcontext.*.copy_gc;
+    const gc = screen.rcontext.?.copy_gc;
     _ = c.XSetClipMask(display.dpy, gc, c.None);
     const picture = c.XCreatePixmap(display.dpy, root, size, size, cast(c_uint, screen.depth));
     defer _ = c.XFreePixmap(display.dpy, picture);

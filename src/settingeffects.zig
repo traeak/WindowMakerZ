@@ -216,8 +216,8 @@ pub fn setIconBack(screen: *Screen, texture: *texture_zig.Texture) Refresh {
     return .{ .icon_tile = !is_first };
 }
 
-fn replaceImage(place: *[*c]c.RImage, image: [*c]c.RImage) void {
-    if (place.* != null) c.RReleaseImage(place.*);
+fn replaceImage(place: *?*c.RImage, image: ?*c.RImage) void {
+    if (place.*) |old| c.RReleaseImage(old);
     place.* = image;
 }
 

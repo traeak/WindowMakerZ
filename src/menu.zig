@@ -48,8 +48,8 @@ pub const Menu = struct {
     menu: *cores.Core,
     surface: ?*menupaint.Surface = null,
     /// On the screen.
-    frame_x: c_int,
-    frame_y: c_int,
+    frame_x: c_int = 0,
+    frame_y: c_int = 0,
     /// The menu and its brother share them.
     entries: *std.ArrayList(*Entry),
     /// See `submenu` of the entries. One that was removed may have left a gap. The brother has the
@@ -256,8 +256,6 @@ fn createOne(screen: *screens.Screen, title: ?[*:0]const u8, is_main: bool, entr
         .frame = frame,
         .menu = undefined, // Made below, in the frame
         .entries = entries,
-        .frame_x = screen.app_menu_x,
-        .frame_y = screen.app_menu_y,
     };
     menu.flags.titled = title != null;
     receiveClicks(frame.core, menu);
@@ -490,12 +488,12 @@ pub fn wMenuMapAt(menu: *Menu, x: c_int, y: c_int, keyboard: bool) void {
     if (keyboard) _ = useKeyboard(menu);
 }
 
-/// The root menu of a program has its own place.
+/// The root menu of a program comes to the corner of the screen.
 pub fn wMenuMap(menu: *Menu) void {
     if (!menu.flags.realized) menupaint.wMenuRealize(menu);
     if (menu.flags.app_menu and menu.parent == null) {
-        menu.frame_x = screenOf(menu).app_menu_x;
-        menu.frame_y = screenOf(menu).app_menu_y;
+        menu.frame_x = 0;
+        menu.frame_y = 0;
         cores.wCoreMove(menu.frame.core, menu.frame_x, menu.frame_y);
     }
     show(menu);
@@ -1204,7 +1202,7 @@ pub const JumpBack = struct {
 
     fn finish(jump: *JumpBack) void {
         jump.menu.jump_back = null;
-        jump.menu.menu.screen_ptr.*.flags.jump_back_pending = false;
+        jump.menu.menu.screen_ptr.flags.jump_back_pending = false;
         gpa.destroy(jump);
     }
 

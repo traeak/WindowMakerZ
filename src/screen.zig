@@ -58,206 +58,206 @@ const cast = common.cast;
 const gpa = common.gpa;
 const tr = common.tr;
 
+// Until the settings are read
+const no_color: c.RColor = .{ .red = 0, .green = 0, .blue = 0, .alpha = 0 };
+const no_relief: textures.Solid = .{ .normal = no_color, .light = no_color, .dim = no_color, .dark = no_color };
+
 /// What the window manager knows about a screen.
-pub const Screen = extern struct {
+pub const Screen = struct {
     /// The number.
     screen: c_int,
     /// Where others find what we tell about us.
-    info_window: c.Window,
+    info_window: c.Window = c.None,
     /// The selection of the window manager. Only used with -Dwmreplace.
-    sn_atom: c.Atom,
-    scr_width: c_int,
-    scr_height: c_int,
+    sn_atom: c.Atom = c.None,
+    scr_width: c_int = 0,
+    scr_height: c_int = 0,
     root_win: c.Window,
     /// Its colormap is installed.
-    cmap_window: ?*window_zig.Window,
+    cmap_window: ?*window_zig.Window = null,
     /// Only for x11/. Our windows can have another visual than the root window.
-    depth: c_int,
-    current_colormap: c.Colormap,
-    w_visual: [*c]c.Visual,
-    w_depth: c_int,
-    w_colormap: c.Colormap,
-    xine_info: xinerama.Heads,
+    depth: c_int = 0,
+    current_colormap: c.Colormap = c.None,
+    w_visual: ?*c.Visual = null,
+    w_depth: c_int = 0,
+    w_colormap: c.Colormap = c.None,
+    xine_info: xinerama.Heads = .{ .screens = null, .count = 0, .primary_head = 0 },
     /// Has the focus when nobody else can have it.
-    no_focus_win: c.Window,
+    no_focus_win: c.Window = c.None,
     /// The first of the list of all windows.
-    focused_window: ?*window_zig.Window,
+    focused_window: ?*window_zig.Window = null,
     /// Had the focus before another one became fullscreen.
-    bfs_focused_window: ?*window_zig.Window,
-    selected_windows: windowlist.Handle,
+    bfs_focused_window: ?*window_zig.Window = null,
+    selected_windows: windowlist.Handle = null,
     /// Those that we made.
-    leaders: ?*leaders.List,
-    app_icon_list: ?*appicons.AppIcon,
+    leaders: ?*leaders.List = null,
+    app_icon_list: ?*appicons.AppIcon = null,
     /// The stacking order.
-    levels: ?*levels_zig.Levels,
-    window_count: c_int,
-    workspace_count: c_int,
+    levels: ?*levels_zig.Levels = null,
+    window_count: c_int = 0,
+    workspace_count: c_int = 0,
     /// See all() in workspace.zig.
-    workspaces: ?[*]*workspaces.Workspace,
-    current_workspace: c_int,
+    workspaces: ?[*]*workspaces.Workspace = null,
+    current_workspace: c_int = 0,
     /// The one before.
-    last_workspace: c_int,
+    last_workspace: c_int = 0,
     /// See UsableAreas in xinerama.zig.
-    usableArea: ?[*]geometry.Area,
-    totalUsableArea: ?[*]geometry.Area,
-    title_font: ?*fonts.Font,
-    menu_title_font: ?*fonts.Font,
-    menu_entry_font: ?*fonts.Font,
-    icon_title_font: ?*fonts.Font,
-    clip_title_font: ?*fonts.Font,
+    usableArea: ?[*]geometry.Area = null,
+    totalUsableArea: ?[*]geometry.Area = null,
+    title_font: ?*fonts.Font = null,
+    menu_title_font: ?*fonts.Font = null,
+    menu_entry_font: ?*fonts.Font = null,
+    icon_title_font: ?*fonts.Font = null,
+    clip_title_font: ?*fonts.Font = null,
     /// For the size of a window that changes, and the like.
-    info_text_font: ?*fonts.Font,
-    workspace_name_font: ?*fonts.Font,
-    select_color: c.RColor,
-    select_text_color: c.RColor,
+    info_text_font: ?*fonts.Font = null,
+    workspace_name_font: ?*fonts.Font = null,
+    select_color: c.RColor = no_color,
+    select_text_color: c.RColor = no_color,
     /// Of windows with the focus, without it, and of owners.
-    window_title_color: [3]c.RColor,
-    menu_title_color: [3]c.RColor,
-    clip_title_color: [2]c.RColor,
+    window_title_color: [3]c.RColor = @splat(no_color),
+    menu_title_color: [3]c.RColor = @splat(no_color),
+    clip_title_color: [2]c.RColor = @splat(no_color),
     /// Of menus.
-    mtext_color: c.RColor,
+    mtext_color: c.RColor = no_color,
     /// Of entries that cannot be chosen.
-    dtext_color: c.RColor,
-    frame_border_width: c_int,
-    frame_border_color: c.RColor,
-    frame_focused_border_color: c.RColor,
-    frame_selected_border_color: c.RColor,
+    dtext_color: c.RColor = no_color,
+    frame_border_width: c_int = 0,
+    frame_border_color: c.RColor = no_color,
+    frame_focused_border_color: c.RColor = no_color,
+    frame_selected_border_color: c.RColor = no_color,
     /// Only the first one is used.
-    menu_title_texture: [3]?*textures.Texture,
+    menu_title_texture: [3]?*textures.Texture = @splat(null),
     /// Like the colors.
-    window_title_texture: [3]?*textures.Texture,
+    window_title_texture: [3]?*textures.Texture = @splat(null),
     /// Only the first one is used.
-    resizebar_texture: [3]?*textures.Texture,
-    menu_item_texture: ?*textures.Texture,
+    resizebar_texture: [3]?*textures.Texture = @splat(null),
+    menu_item_texture: ?*textures.Texture = null,
     /// For the arrows in menus.
-    menu_item_auxtexture: textures.Solid,
-    icon_title_texture: textures.Solid,
-    widget_texture: textures.Solid,
+    menu_item_auxtexture: textures.Solid = no_relief,
+    icon_title_texture: textures.Solid = no_relief,
+    widget_texture: textures.Solid = no_relief,
     /// For shadows.
-    icon_back_texture: textures.Solid,
-    icon_title_color: c.RColor,
+    icon_back_texture: textures.Solid = no_relief,
+    icon_title_color: c.RColor = no_color,
     /// What outlines are drawn with.
-    outline: ?*outline.Outline,
+    outline: ?*outline.Outline = null,
     /// See buttons in pictures.zig.
-    b_pixmaps: [pictures.buttons.count]?*pixmaps.Pixmap,
+    b_pixmaps: [pictures.buttons.count]?*pixmaps.Pixmap = @splat(null),
     /// The marks of menus.
-    menu_radio_indicator: ?*pixmaps.Pixmap,
-    menu_check_indicator: ?*pixmaps.Pixmap,
-    menu_mini_indicator: ?*pixmaps.Pixmap,
-    menu_hide_indicator: ?*pixmaps.Pixmap,
-    menu_shade_indicator: ?*pixmaps.Pixmap,
-    menu_snap_vertical_indicator: ?*pixmaps.Pixmap,
-    menu_snap_horizontal_indicator: ?*pixmaps.Pixmap,
-    menu_snap_rh_indicator: ?*pixmaps.Pixmap,
-    menu_snap_lh_indicator: ?*pixmaps.Pixmap,
-    menu_snap_th_indicator: ?*pixmaps.Pixmap,
-    menu_snap_bh_indicator: ?*pixmaps.Pixmap,
-    menu_snap_tl_indicator: ?*pixmaps.Pixmap,
-    menu_snap_tr_indicator: ?*pixmaps.Pixmap,
-    menu_snap_bl_indicator: ?*pixmaps.Pixmap,
-    menu_snap_br_indicator: ?*pixmaps.Pixmap,
-    menu_snap_tiled_indicator: ?*pixmaps.Pixmap,
-    menu_central_indicator: ?*pixmaps.Pixmap,
-    app_menu_x: c_int,
-    app_menu_y: c_int,
-    root_menu: ?*menus.Menu,
+    menu_radio_indicator: ?*pixmaps.Pixmap = null,
+    menu_check_indicator: ?*pixmaps.Pixmap = null,
+    menu_mini_indicator: ?*pixmaps.Pixmap = null,
+    menu_hide_indicator: ?*pixmaps.Pixmap = null,
+    menu_shade_indicator: ?*pixmaps.Pixmap = null,
+    menu_snap_vertical_indicator: ?*pixmaps.Pixmap = null,
+    menu_snap_horizontal_indicator: ?*pixmaps.Pixmap = null,
+    menu_snap_rh_indicator: ?*pixmaps.Pixmap = null,
+    menu_snap_lh_indicator: ?*pixmaps.Pixmap = null,
+    menu_snap_th_indicator: ?*pixmaps.Pixmap = null,
+    menu_snap_bh_indicator: ?*pixmaps.Pixmap = null,
+    menu_snap_tl_indicator: ?*pixmaps.Pixmap = null,
+    menu_snap_tr_indicator: ?*pixmaps.Pixmap = null,
+    menu_snap_bl_indicator: ?*pixmaps.Pixmap = null,
+    menu_snap_br_indicator: ?*pixmaps.Pixmap = null,
+    menu_snap_tiled_indicator: ?*pixmaps.Pixmap = null,
+    menu_central_indicator: ?*pixmaps.Pixmap = null,
+    root_menu: ?*menus.Menu = null,
     /// The list of windows.
-    switch_menu: ?*menus.Menu,
-    workspace_menu: ?*menus.Menu,
+    switch_menu: ?*menus.Menu = null,
+    workspace_menu: ?*menus.Menu = null,
     /// With the commands for a window.
-    window_menu: ?*menus.Menu,
-    icon_menu: ?*menus.Menu,
+    window_menu: ?*menus.Menu = null,
+    icon_menu: ?*menus.Menu = null,
     /// Of window_menu.
-    workspace_submenu: ?*menus.Menu,
-    dock: ?*docks.Dock,
-    dock_pos_menu: ?*menus.Menu,
+    workspace_submenu: ?*menus.Menu = null,
+    dock: ?*docks.Dock = null,
+    dock_pos_menu: ?*menus.Menu = null,
     /// Where an icon goes when it is dropped.
-    dock_shadow: ?*cores.Core,
+    dock_shadow: ?*cores.Core = null,
     /// The main icon of the clip, or of the dock if they are merged.
-    clip_icon: ?*appicons.AppIcon,
-    clip_menu: ?*menus.Menu,
+    clip_icon: ?*appicons.AppIcon = null,
+    clip_menu: ?*menus.Menu = null,
     /// The workspaces for an icon of the clip.
-    clip_submenu: ?*menus.Menu,
-    clip_options: ?*menus.Menu,
+    clip_submenu: ?*menus.Menu = null,
+    clip_options: ?*menus.Menu = null,
     /// The workspaces.
-    clip_ws_menu: ?*menus.Menu,
-    drawer_menu: ?*menus.Menu,
-    last_dock: ?*docks.Dock,
+    clip_ws_menu: ?*menus.Menu = null,
+    drawer_menu: ?*menus.Menu = null,
+    last_dock: ?*docks.Dock = null,
     /// Those of the clip that are on all workspaces.
-    global_icons: ?*appicons.Chain,
-    global_icon_count: c_int,
-    drawers: ?*drawers_zig.Chain,
-    drawer_count: c_int,
-    /// Takes new icons by itself. Can be null.
-    attracting_drawer: ?*docks.Dock,
+    global_icons: ?*appicons.Chain = null,
+    global_icon_count: c_int = 0,
+    drawers: ?*drawers_zig.Chain = null,
+    drawer_count: c_int = 0,
+    /// Takes new icons by itself.
+    attracting_drawer: ?*docks.Dock = null,
     /// Of wrlib.
-    rcontext: [*c]c.RContext,
-    /// For the dialogs. Can be null.
-    logo: [*c]c.RImage,
-    icon_tile: [*c]c.RImage,
+    rcontext: ?*c.RContext = null,
+    /// For the dialogs.
+    logo: ?*c.RImage = null,
+    icon_tile: ?*c.RImage = null,
     /// With arrows.
-    clip_tile: [*c]c.RImage,
+    clip_tile: ?*c.RImage = null,
     /// With an arrow.
-    drawer_tile: [*c]c.RImage,
+    drawer_tile: ?*c.RImage = null,
     /// For programs without an icon.
-    def_icon_rimage: [*c]c.RImage,
-    gview: ?*geometryview.GeometryView,
+    def_icon_rimage: ?*c.RImage = null,
+    gview: ?*geometryview.GeometryView = null,
     /// For the placement in a cascade.
-    cascade_index: c_short,
-    session_state: ?*plist.PropList,
+    cascade_index: c_short = 0,
+    session_state: ?*plist.PropList = null,
     /// To find double clicks.
-    last_click_time: c.Time,
-    last_click_window: c.Window,
-    last_click_button: c_int,
-    balloon: ?*balloon.Balloon,
-    workspace_name: c.Window,
-    workspace_name_timer: timers.Timer,
-    workspace_name_data: ?*workspacename.Fading,
-    mini_screenshot: c.Window,
-    mini_screenshot_timeout: c.time_t,
-    autoRaiseTimer: timers.Timer,
-    autoRaiseWindow: c.Window,
-    hot_corner_timer: timers.Timer,
-    randr_debounce_timer: timers.Timer,
-    randr_state: ?*monitors.Outputs,
-    shortcutWindows: [c.MAX_WINDOW_SHORTCUTS]windowlist.Handle,
-    xdestring: [*c]u8,
-    netdata: ?*ewmh.Data,
-    helper_fd: c_int,
-    helper_pid: c.pid_t,
-    flags: Flags,
+    last_click_time: c.Time = 0,
+    last_click_window: c.Window = c.None,
+    last_click_button: c_int = 0,
+    balloon: ?*balloon.Balloon = null,
+    workspace_name: c.Window = c.None,
+    workspace_name_timer: timers.Timer = 0,
+    workspace_name_data: ?*workspacename.Fading = null,
+    mini_screenshot: c.Window = c.None,
+    mini_screenshot_timeout: c.time_t = 0,
+    autoRaiseTimer: timers.Timer = 0,
+    autoRaiseWindow: c.Window = c.None,
+    hot_corner_timer: timers.Timer = 0,
+    randr_debounce_timer: timers.Timer = 0,
+    randr_state: ?*monitors.Outputs = null,
+    shortcutWindows: [c.MAX_WINDOW_SHORTCUTS]windowlist.Handle = @splat(null),
+    /// The files that were dropped, for %d in a command.
+    xdestring: ?[*:0]const u8 = null,
+    netdata: ?*ewmh.Data = null,
+    helper_fd: c_int = 0,
+    helper_pid: c.pid_t = 0,
+    flags: Flags = .{},
 
-    pub const Flags = extern struct {
+    pub const Flags = struct {
         /// The window manager is starting.
-        startup: bool,
-        regenerate_icon_textures: bool,
-        root_menu_changed_shortcuts: bool,
-        added_workspace_menu: bool,
-        added_windows_menu: bool,
+        startup: bool = false,
+        root_menu_changed_shortcuts: bool = false,
+        added_workspace_menu: bool = false,
+        added_windows_menu: bool = false,
         /// It is still finishing that.
-        startup2: bool,
-        next_click_is_not_double: bool,
-        backimage_helper_launched: bool,
+        startup2: bool = false,
+        next_click_is_not_double: bool = false,
+        backimage_helper_launched: bool = false,
         /// A client has sent WM_COLORMAP_NOTIFY.
-        colormap_stuff_blocked: bool,
-        doing_alt_tab: bool,
-        jump_back_pending: bool,
-        ignore_focus_events: bool,
-        in_hot_corner: u8,
+        colormap_stuff_blocked: bool = false,
+        doing_alt_tab: bool = false,
+        jump_back_pending: bool = false,
+        ignore_focus_events: bool = false,
+        in_hot_corner: u8 = 0,
         /// See marks.zig.
-        mark_capture_mode: u8,
+        mark_capture_mode: u8 = 0,
     };
 };
 
 /// Null if there is another window manager, or if we cannot work with the screen.
 pub fn init(number: c_int) ?*Screen {
     const screen = gpa.create(Screen) catch common.oom();
-    screen.* = std.mem.zeroes(Screen);
+    screen.* = .{ .screen = number, .root_win = display.wGetRootWindow(number) };
     const levels = gpa.create(Levels) catch common.oom();
     levels.* = .{};
     screen.levels = levels;
-    screen.screen = number;
-    screen.root_win = display.wGetRootWindow(number);
     display.wGetScreenSize(number, &screen.scr_width, &screen.scr_height, &screen.depth);
     initMonitors(screen);
     leaders.init(screen);
@@ -285,7 +285,7 @@ pub fn init(number: c_int) ?*Screen {
 
     if (@hasDecl(c, "BALLOON_TEXT")) balloon.wBalloonInitialize(screen);
     screen.info_text_font = fonts.system(.bold, 12);
-    screen.gview = geometryview.WCreateGeometryView(screen.rcontext);
+    screen.gview = geometryview.WCreateGeometryView(screen.rcontext.?);
     wScreenUpdateUsableArea(screen);
     return screen;
 }
@@ -506,7 +506,7 @@ pub fn restoreState(screen: *Screen) void {
         if (!screen.dock.?.on_right_side) {
             // Without a dock, when the settings were read, it was made for the right side
             c.RReleaseImage(screen.drawer_tile);
-            screen.drawer_tile = docks.wDrawerMakeTile(screen, screen.icon_tile);
+            screen.drawer_tile = docks.wDrawerMakeTile(screen, screen.icon_tile.?);
         }
         dockstate.wDrawersRestoreState(screen);
     }

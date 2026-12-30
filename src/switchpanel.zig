@@ -207,7 +207,7 @@ const Focus = enum { never, hidden, possible };
 fn focusOf(window: *windows.Window) Focus {
     const all_workspaces = preferences.cycle_all_workspaces != 0;
     const screen = window.screen_ptr;
-    if (!all_workspaces and window.frame.?.workspace != screen.*.current_workspace) return .never;
+    if (!all_workspaces and window.frame.?.workspace != screen.current_workspace) return .never;
     if (preferences.cycle_active_head_only != 0 and xinerama.wGetHeadForWindow(window) != xinerama.wGetHeadForPointerLocation(screen)) return .never;
     if (common.hasAttribute(window, "no_focusable")) return .never;
     const flags = window.flags;

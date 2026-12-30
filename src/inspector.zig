@@ -861,7 +861,7 @@ pub const Inspector = struct {
             if (entry.put(shared, "Icon", file, false)) has_shared = true;
         }
         const workspace = inspector.workspace.choice();
-        if (workspace > 0 and workspace <= screen.*.workspace_count) {
+        if (workspace > 0 and workspace <= screen.workspace_count) {
             if (entry.put(own, "StartWorkspace", paint.textOf(workspaces.all(screen)[workspace - 1].name), false)) has_own = true;
         }
         inline for (window_attributes, inspector.window_switches) |attribute, widget| {

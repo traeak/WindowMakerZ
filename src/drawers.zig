@@ -156,8 +156,8 @@ pub fn destroy(drawer: *Dock) void {
 
 /// They open to the other side now.
 pub fn swap(screen: *Screen, x: c_int) void {
-    if (screen.drawer_tile != null) c.RReleaseImage(screen.drawer_tile);
-    screen.drawer_tile = dock_file.wDrawerMakeTile(screen, screen.icon_tile);
+    if (screen.drawer_tile) |old| c.RReleaseImage(old);
+    screen.drawer_tile = dock_file.wDrawerMakeTile(screen, screen.icon_tile.?);
 
     var others: Iterator = .all(screen);
     while (others.next()) |drawer| {

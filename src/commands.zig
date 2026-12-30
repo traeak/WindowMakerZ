@@ -65,7 +65,7 @@ fn expand(screen: *screens.Screen, line: [:0]const u8) error{OutOfMemory}!?[*:0]
                     try result.appendSlice(gpa, span(answer));
                 },
                 'd' => if (@hasDecl(c, "USE_DOCK_XDND"))
-                    try result.appendSlice(gpa, span(@as(?[*:0]const u8, screen.xdestring) orelse return null))
+                    try result.appendSlice(gpa, span(screen.xdestring orelse return null))
                 else
                     try result.appendSlice(gpa, "%d"),
                 's' => {

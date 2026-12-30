@@ -89,7 +89,7 @@ pub fn wMenuPaint(menu: *menus.Menu) void {
     const background = renderBackground(menu, width, height) orelse return;
     const image = background.clone() catch common.oom();
     for (0..menu.entries.items.len) |i| drawEntry(menu, image, i, i == menu.selected);
-    const picture = Picture.show(menu.menu.screen_ptr.*.rcontext.?, menu.menu.window, image) orelse {
+    const picture = Picture.show(menu.menu.screen_ptr.rcontext.?, menu.menu.window, image) orelse {
         background.release();
         image.release();
         return;
@@ -124,7 +124,7 @@ fn entryArea(menu: *const menus.Menu, index: usize) render.Rect {
 }
 
 fn renderBackground(menu: *menus.Menu, width: i32, height: i32) ?*Image {
-    const texture = menu.menu.screen_ptr.*.menu_item_texture.?;
+    const texture = menu.menu.screen_ptr.menu_item_texture.?;
     const image = Image.create(cast(usize, width), cast(usize, height), .rgb) catch {
         common.warning(@src(), common.tr("could not allocate image buffer"), .{});
         return null;

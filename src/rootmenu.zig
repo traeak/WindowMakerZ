@@ -191,7 +191,7 @@ fn removeShortcuts(menu: *menus.Menu) void {
         if (shortcut.menu == @as(*menus.Menu, menu)) shortcut.destroy() else shortcuts.prepend(node);
     }
     const screen = menu.menu.screen_ptr;
-    screen.*.flags.root_menu_changed_shortcuts = true;
+    screen.flags.root_menu_changed_shortcuts = true;
     // It still knows the entries of this menu
     settingshortcuts.rebuildTree();
 }
@@ -416,7 +416,7 @@ fn addItem(menu: *menus.Menu, item: Item, source: [*:0]const u8) void {
     }
     const shortcut = Shortcut.create(source, text, menu, entry) orelse return;
     shortcuts.prepend(&shortcut.node);
-    menu.menu.screen_ptr.*.flags.root_menu_changed_shortcuts = true;
+    menu.menu.screen_ptr.flags.root_menu_changed_shortcuts = true;
     entry.rtext = labels.show(text);
 }
 
