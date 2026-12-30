@@ -80,7 +80,7 @@ fn pressed(object: *objects.Object, event: *events.Event) void {
     const is_clip = dock.type == .clip;
     const button: Button = .at(event.x, event.y);
     // The buttons of the clip react to each click
-    if (clicks.IsDoubleClick(screen, event) != 0 and !(is_clip and is_main and button != .none)) return open(icon, event);
+    if (clicks.IsDoubleClick(screen, event) and !(is_clip and is_main and button != .none)) return open(icon, event);
 
     switch (event.button) {
         c.Button1 => {
@@ -97,7 +97,7 @@ fn pressed(object: *objects.Object, event: *events.Event) void {
             _ = dock_file.wClipMakeIconOmnipresent(icon, !icon.omnipresent);
         } else if (!icon.running or has(event, c.ControlMask)) launching.launch(icon, .paste),
         c.Button3 => {
-            if (event.send_event != 0 and input.wGrabPointer(coreOf(icon).window, c.True, input.drag_events, cursors.shapes.normal) == 0)
+            if (event.send_event and input.wGrabPointer(coreOf(icon).window, c.True, input.drag_events, cursors.shapes.normal) == 0)
                 return common.warning(@src(), "pointer grab failed for dockicon menu", .{});
             dockmenu.open(dock, icon, event);
         },
@@ -403,7 +403,7 @@ fn leftIcon(object: *objects.Object, _: *events.Event) void {
 pub fn left(dock: *Dock) void {
     var event: events.Event = undefined;
     // It is above a window that is gone, so it is still in the clip
-    if (events.wTakeEvent(c.EnterNotify, c.None, &event) == 0) return;
+    if (!events.wTakeEvent(c.EnterNotify, c.None, &event)) return;
     events.wPutBackEvent(&event);
     if (objects.wObjectOf(event.window)) |object| if (dockOf(object) == dock) return;
 

@@ -92,7 +92,7 @@ fn giveToDialog(screen: *screens.Screen, event: *events.Event) void {
     if (!window.flags.internal_window) return;
     depth += 1;
     defer depth -= 1;
-    _ = dialogwindow.wDialogHandleKey(window, event);
+    dialogwindow.wDialogHandleKey(window, event);
 }
 
 // Sequences. While we wait for the next key we have the keyboard, so that no program gets it.

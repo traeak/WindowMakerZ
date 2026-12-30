@@ -526,7 +526,7 @@ fn exposed(object: *objects.Object, _: *events.Event) void {
 
 fn titlebarPressed(object: *objects.Object, event: *events.Event) void {
     const frame = object.owner.frame;
-    const callback = if (clicks.IsDoubleClick(frame.core.screen_ptr, event) != 0) frame.on_dblclick_titlebar else frame.on_mousedown_titlebar;
+    const callback = if (clicks.IsDoubleClick(frame.core.screen_ptr, event)) frame.on_dblclick_titlebar else frame.on_mousedown_titlebar;
     if (callback) |call| call(object.core.?, frame.child, event);
 }
 
@@ -540,7 +540,7 @@ fn buttonPressed(object: *objects.Object, event: *events.Event) void {
     const window = object.core.?;
     const pressed = event.button;
 
-    if (clicks.IsDoubleClick(frame.core.screen_ptr, event) != 0) {
+    if (clicks.IsDoubleClick(frame.core.screen_ptr, event)) {
         if (window == frame.right_button) {
             if (frame.on_dblclick_right) |call| call(window, frame.child, event);
         }

@@ -497,12 +497,12 @@ pub const DialogWindow = struct {
 
 /// Whether the event was for a dialog and for nobody else. Keys come later, when
 /// it is clear that they are no shortcuts.
-pub fn wDialogHandleEvent(event: *const x11.Event) c.Bool {
+pub fn wDialogHandleEvent(event: *const x11.Event) bool {
     const dialog = for (windows.items) |dialog| {
         if (dialog.window == event.window or dialog.outer == event.window) break dialog;
-    } else return c.False;
+    } else return false;
     // What the grab catches is for the window manager
-    if (dialog.outer == event.window and event.type != c.FocusIn and event.type != c.FocusOut) return c.False;
+    if (dialog.outer == event.window and event.type != c.FocusIn and event.type != c.FocusOut) return false;
     switch (event.type) {
         c.ButtonPress, c.ButtonRelease, c.MotionNotify => if (!dialog.waits()) dialog.handlePointer(event),
         c.EnterNotify => if (!dialog.waits()) {
@@ -511,7 +511,7 @@ pub fn wDialogHandleEvent(event: *const x11.Event) c.Bool {
         c.LeaveNotify => dialog.setHint(null, event.time),
         c.FocusIn, c.FocusOut => {
             dialog.handleFocus(event.type == c.FocusIn);
-            return c.False;
+            return false;
         },
         c.SelectionNotify => {
             var buffer: selection.Buffer = undefined;
@@ -519,16 +519,15 @@ pub fn wDialogHandleEvent(event: *const x11.Event) c.Bool {
         },
         c.SelectionRequest => selection.send(event, dialog.panel.selectedText()),
         c.SelectionClear => dialog.handle(.selection_lost),
-        else => return c.False,
+        else => return false,
     }
-    return c.True;
+    return true;
 }
 
-/// Whether the window is one of a dialog.
-pub fn wDialogHandleKey(window: *const window_zig.Window, event: *x11.Event) c.Bool {
+/// If the window is one of a dialog.
+pub fn wDialogHandleKey(window: *const window_zig.Window, event: *x11.Event) void {
     for (windows.items) |dialog| if (dialog.managed == window) {
         if (!dialog.waits()) dialog.handleKey(event);
-        return c.True;
+        return;
     };
-    return c.False;
 }

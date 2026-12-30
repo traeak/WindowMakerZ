@@ -381,7 +381,7 @@ fn pressed(object: *objects.Object, event: *events.Event) void {
     if (global.program.state == .modal) return;
     // The wheel
     if (button > c.Button3) return;
-    if (clicks.IsDoubleClick(core.screen_ptr, event) != 0) return miniaturize.wDeiconifyWindow(window);
+    if (clicks.IsDoubleClick(core.screen_ptr, event)) return miniaturize.wDeiconifyWindow(window);
 
     if (button == c.Button1) {
         if (event.state & @as(c_uint, @bitCast(preferences.modifier_mask)) != 0) stacking_zig.wLowerFrame(core) else stacking_zig.wRaiseFrame(core);

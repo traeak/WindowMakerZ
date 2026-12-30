@@ -515,7 +515,7 @@ pub fn appIconMouseDown(object: *objects.Object, event: *events.Event) void {
     const screen = screenOf(icon);
     if (icon.editing or global.program.state == .modal) return;
 
-    if (clicks.IsDoubleClick(screen, event) != 0) {
+    if (clicks.IsDoubleClick(screen, event)) {
         // The first click was enough for the other buttons
         if (event.button == c.Button1) unhide(icon, event);
         return;
@@ -524,7 +524,7 @@ pub fn appIconMouseDown(object: *objects.Object, event: *events.Event) void {
         c.Button2 => if (objects.wApplicationOf(icon.icon.owner.?.main_window)) |application| launchAgain(application),
         c.Button3 => {
             const application: *Application = objects.wApplicationOf(icon.icon.owner.?.main_window) orelse return;
-            if (event.send_event != 0 and input.wGrabPointer(icon.icon.core.window, c.True, input.drag_events, cursors.shapes.normal) == 0)
+            if (event.send_event and input.wGrabPointer(icon.icon.core.window, c.True, input.drag_events, cursors.shapes.normal) == 0)
                 return common.warning(@src(), "pointer grab failed for appicon menu", .{});
             const menu = openMenu(application, event.x_root, event.y_root);
             // The button can stay pressed to choose an entry

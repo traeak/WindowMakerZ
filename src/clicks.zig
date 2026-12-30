@@ -18,13 +18,13 @@ const workspaces = @import("workspace.zig");
 const c = common.c;
 
 /// Whether it belongs to the click before. The next one starts from the beginning then.
-pub fn IsDoubleClick(screen: *screens.Screen, event: *const events.Event) c.Bool {
+pub fn IsDoubleClick(screen: *screens.Screen, event: *const events.Event) bool {
     const longest: c.Time = @bitCast(@as(c_long, preferences.dblclick_time));
-    if (screen.last_click_time == 0 or event.time -% screen.last_click_time > longest) return c.False;
-    if (event.button != @as(c_uint, @bitCast(screen.last_click_button)) or event.window != screen.last_click_window) return c.False;
+    if (screen.last_click_time == 0 or event.time -% screen.last_click_time > longest) return false;
+    if (event.button != @as(c_uint, @bitCast(screen.last_click_button)) or event.window != screen.last_click_window) return false;
     screen.flags.next_click_is_not_double = true;
     screen.last_click_time = 0;
-    return c.True;
+    return true;
 }
 
 pub fn pressed(event: *events.Event) void {

@@ -27,7 +27,7 @@ const x11_client = @import("client.zig");
 /// The handlers may change the event, and may handle others meanwhile.
 pub fn dispatch(event: *events.Event) void {
     noteTime(event);
-    if (dialogwindow.wDialogHandleEvent(event) != 0) return;
+    if (dialogwindow.wDialogHandleEvent(event)) return;
 
     const x11 = &event.x11;
     switch (event.type) {
@@ -92,7 +92,7 @@ fn objectOf(window: c.Window) ?*objects.Object {
 
 fn entered(event: *events.Event) void {
     var leave: events.Event = undefined;
-    if (events.wTakeEvent(c.LeaveNotify, event.window, &leave) != 0) {
+    if (events.wTakeEvent(c.LeaveNotify, event.window, &leave)) {
         // It has already left the window
         noteTime(&leave);
         if (leave.mode == event.mode and leave.detail == event.detail) return;
@@ -108,14 +108,14 @@ fn left(event: *events.Event) void {
 /// Everything is painted again, so one of them is enough.
 fn exposed(event: *events.Event) void {
     var other: events.Event = undefined;
-    while (events.wTakeEvent(c.Expose, event.window, &other) != 0) {}
+    while (events.wTakeEvent(c.Expose, event.window, &other)) {}
     const object = objectOf(event.window) orelse return;
     if (object.handle_expose) |handle| handle(object, event);
 }
 
 /// Some programs like to steal the focus. Only the last one counts.
 fn focused(event: *events.Event) void {
-    while (events.wTakeEvent(c.FocusIn, c.None, event) != 0) {}
+    while (events.wTakeEvent(c.FocusIn, c.None, event)) {}
     noteTime(event);
     _ = dialogwindow.wDialogHandleEvent(event);
     if (event.mode == c.NotifyGrab or event.mode == c.NotifyUngrab or event.detail > c.NotifyNonlinearVirtual) return;
@@ -129,11 +129,11 @@ pub const Fate = enum { withdrawn, destroyed, taken };
 pub fn wFateOf(window: c.Window) Fate {
     _ = c.XSync(display.dpy, c.False);
     var event: events.Event = undefined;
-    if (events.wTakeEvent(c.DestroyNotify, window, &event) != 0) {
+    if (events.wTakeEvent(c.DestroyNotify, window, &event)) {
         dispatch(&event);
         return .destroyed;
     }
-    if (events.wTakeEvent(c.ReparentNotify, window, &event) != 0) return .taken;
+    if (events.wTakeEvent(c.ReparentNotify, window, &event)) return .taken;
     return .withdrawn;
 }
 

@@ -926,7 +926,7 @@ fn pressed(object: *objects.Object, event: *events.Event) void {
 
 /// The menu has just opened, and the button that is still pressed can choose an entry.
 pub fn keepPressed(menu: *Menu, event: *events.Event) void {
-    event.send_event = c.True;
+    event.send_event = true;
     choose(menu, event);
 }
 
@@ -945,7 +945,7 @@ fn choose(first: *Menu, event: *events.Event) void {
         late.start(preferences.dblclick_time);
     }
     stacking.wRaiseFrame(first.frame.core);
-    const closes = event.send_event != 0 or first.flags.brother;
+    const closes = event.send_event or first.flags.brother;
 
     const hit = underPointer(screenOf(first));
     var menu: ?*Menu = if (hit) |found| found.menu else first;
@@ -1111,7 +1111,7 @@ fn release(menu: *Menu) void {
         entry.callback.?(menu, entry);
         // A double click does not run it twice
         var event: events.Event = undefined;
-        while (events.wTakeEvent(c.ButtonPress, menu.menu.window, &event) != 0) {}
+        while (events.wTakeEvent(c.ButtonPress, menu.menu.window, &event)) {}
     } else if (entry.submenu == null) {
         if (entry.callback != null) select(menu, null);
     } else if (submenuOf(menu, entry)) |submenu| {

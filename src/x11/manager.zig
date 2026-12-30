@@ -75,7 +75,7 @@ fn waitUntilGone(window: c.Window) bool {
         if (passed % 1000 == 0)
             common.message(@src(), tr("waiting %lus for other window manager to exit"), .{@as(c_ulong, patience - passed / 1000)});
         var event: events.Event = undefined;
-        if (events.wTakeEventOf(c.StructureNotifyMask, window, &event) != 0 and event.type == c.DestroyNotify) return true;
+        if (events.wTakeEventOf(c.StructureNotifyMask, window, &event) and event.type == c.DestroyNotify) return true;
         common.sleep(pause * 1000);
     }
     return false;

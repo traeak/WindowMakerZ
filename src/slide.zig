@@ -105,9 +105,9 @@ fn whole(position: f32) c_int {
 /// One exposure for each window that was covered is enough.
 fn joinExposures() void {
     var event: events.Event = undefined;
-    if (events.wTakeEventOf(c.ExposureMask, c.None, &event) == 0) return;
+    if (!events.wTakeEventOf(c.ExposureMask, c.None, &event)) return;
     var other: events.Event = undefined;
-    while (events.wTakeEventOf(c.ExposureMask, event.window, &other) != 0) {}
+    while (events.wTakeEventOf(c.ExposureMask, event.window, &other)) {}
     joinExposures();
 
     event.count = 0;

@@ -165,7 +165,7 @@ const Resize = struct {
     fn follow(resize: *Resize, event: *events.Event) void {
         const old = resize.rect;
         if (resize.started) {
-            while (events.wTakeEventOf(c.ButtonMotionMask, c.None, event) != 0) {}
+            while (events.wTakeEventOf(c.ButtonMotionMask, c.None, event)) {}
             resize.update(event);
         } else if (@abs(resize.x_root - event.x_root) >= c.MOVE_THRESHOLD or @abs(resize.y_root - event.y_root) >= c.MOVE_THRESHOLD) {
             resize.start(event);

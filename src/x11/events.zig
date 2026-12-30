@@ -17,7 +17,7 @@ const handlers = @import("base").handlers;
 pub const Event = struct {
     type: c_int,
     /// By another program, or passed on by us.
-    send_event: c_int = 0,
+    send_event: bool = false,
     /// The one that gets the event.
     window: c.Window = c.None,
     root: c.Window = c.None,
@@ -83,9 +83,9 @@ pub fn wNextEvent(event: *Event) void {
 /// The oldest one that the mask selects, or the next to come.
 pub fn wWaitForEvent(mask: c_long, event: *Event) void {
     handlers.checkTimers();
-    while (wTakeEventOf(mask, c.None, event) == 0) {
+    while (!wTakeEventOf(mask, c.None, event)) {
         while (!arrives(mask, false) and handlers.checkIdle()) handlers.checkTimers();
-        if (wTakeEventOf(mask, c.None, event) != 0) return;
+        if (wTakeEventOf(mask, c.None, event)) return;
         _ = arrives(mask, true);
         handlers.checkTimers();
     }
@@ -117,22 +117,22 @@ pub fn waitForInput(wait: bool) bool {
 
 /// The oldest one of this type for this window, or for any if it is None. Does
 /// not wait. The event stays as it is if there is none.
-pub fn wTakeEvent(kind: c_int, window: c.Window, event: *Event) c.Bool {
+pub fn wTakeEvent(kind: c_int, window: c.Window, event: *Event) bool {
     var found: c.XEvent = undefined;
-    if (!take(kind, window, &found)) return c.False;
+    if (!take(kind, window, &found)) return false;
     event.x11 = found;
     describe(event);
-    return c.True;
+    return true;
 }
 
 /// The same with a mask.
-pub fn wTakeEventOf(mask: c_long, window: c.Window, event: *Event) c.Bool {
+pub fn wTakeEventOf(mask: c_long, window: c.Window, event: *Event) bool {
     var found: c.XEvent = undefined;
     const taken = if (window == c.None) c.XCheckMaskEvent(display.dpy, mask, &found) else c.XCheckWindowEvent(display.dpy, window, mask, &found);
-    if (taken == 0) return c.False;
+    if (taken == 0) return false;
     event.x11 = found;
     describe(event);
-    return c.True;
+    return true;
 }
 
 /// Like wTakeEvent(), for those that only X has.
@@ -146,7 +146,7 @@ pub fn describe(event: *Event) void {
     const x11 = event.x11;
     event.* = .{
         .type = x11.type,
-        .send_event = x11.xany.send_event,
+        .send_event = x11.xany.send_event != 0,
         .window = x11.xany.window,
         .x11 = x11,
     };
@@ -201,15 +201,15 @@ fn place(event: *Event, x11: anytype) void {
 
 /// The same as wTakeEvent, but waits for so many milliseconds. Nothing else
 /// happens meanwhile.
-pub fn wTakeEventWithin(milliseconds: c_int, kind: c_int, window: c.Window, event: *Event) c.Bool {
+pub fn wTakeEventWithin(milliseconds: c_int, kind: c_int, window: c.Window, event: *Event) bool {
     const end = now() + milliseconds;
-    while (wTakeEvent(kind, window, event) == 0) {
+    while (!wTakeEvent(kind, window, event)) {
         const left = end - now();
-        if (left <= 0) return c.False;
+        if (left <= 0) return false;
         var fds = [_]std.c.pollfd{.{ .fd = c.XConnectionNumber(display.dpy), .events = std.c.POLL.IN, .revents = 0 }};
         _ = std.c.poll(&fds, fds.len, @intCast(left));
     }
-    return c.True;
+    return true;
 }
 
 fn now() i64 {

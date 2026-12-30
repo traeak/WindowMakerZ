@@ -55,7 +55,7 @@ pub fn received(event: *events.Event) void {
         const screen: *screens.Screen = startup.wScreenForRootWindow(event.window) orelse return;
         screen.flags.ignore_focus_events = first != 0;
     } else if (!requests.received(event)) {
-        if (@hasDecl(c, "USE_DOCK_XDND")) if (dragdrop.wHandleDragMessage(event) != 0) return;
+        if (@hasDecl(c, "USE_DOCK_XDND")) if (dragdrop.wHandleDragMessage(event)) return;
         passOn(event);
     }
 }

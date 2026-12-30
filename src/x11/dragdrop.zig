@@ -52,7 +52,7 @@ pub fn wAllowDrops(window: c.Window) void {
 }
 
 /// Whether the message was about something that is dragged.
-pub fn wHandleDragMessage(message: *const events.Event) c.Bool {
+pub fn wHandleDragMessage(message: *const events.Event) bool {
     const kind = message.message_type;
     const data = message.data.l;
     const source: c.Window = @bitCast(data[0]);
@@ -70,8 +70,8 @@ pub fn wHandleDragMessage(message: *const events.Event) c.Bool {
         // answer stays the same
         const accept: c_long = if (chosen != c.None and accepts(message.window)) 1 else 0;
         events.sendMessage(source, atoms.get(.XdndStatus), .{ @bitCast(message.window), accept | 2, 0, 0, @bitCast(atoms.get(.XdndActionCopy)) });
-    } else return @intFromBool(kind == atoms.get(.XdndLeave));
-    return c.True;
+    } else return kind == atoms.get(.XdndLeave);
+    return true;
 }
 
 fn chooseFromList(source: c.Window) void {

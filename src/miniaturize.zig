@@ -66,7 +66,7 @@ fn hasMiniwindow(window: *const Window) bool {
 /// So that nothing is empty during an animation.
 pub fn repaint() void {
     var event: events.Event = undefined;
-    while (events.wTakeEvent(c.Expose, c.None, &event) != 0) events.wHandleEvent(&event);
+    while (events.wTakeEvent(c.Expose, c.None, &event)) events.wHandleEvent(&event);
     events.wWaitForServer();
 }
 

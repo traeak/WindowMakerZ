@@ -105,7 +105,7 @@ const Move = struct {
                 events.wWaitForEvent(c.KeyPressMask | c.ButtonMotionMask | c.PointerMotionHintMask |
                     c.ButtonReleaseMask | c.ButtonPressMask | c.ExposureMask, &event);
                 if (event.type == c.MotionNotify) {
-                    while (events.wTakeEventOf(c.ButtonMotionMask, c.None, &event) != 0) {}
+                    while (events.wTakeEventOf(c.ButtonMotionMask, c.None, &event)) {}
                     if (drag.isTooSoon(&event)) continue;
                 }
             }
@@ -370,7 +370,7 @@ const Move = struct {
         input.wWarpPointerBy(if (to == .left) distance else -distance, 0);
         events.wWaitForServer();
         var event: events.Event = undefined;
-        while (events.wTakeEventOf(c.ButtonMotionMask, c.None, &event) != 0) {}
+        while (events.wTakeEventOf(c.ButtonMotionMask, c.None, &event)) {}
         if (!move.is_opaque) {
             _ = input.wGrabPointer(screen.root_win, c.True, c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, cursors.shapes.move);
         }
@@ -426,7 +426,7 @@ fn edgesOf(window: *const windows.Window) Other {
 
 fn discardUntil(time: c.Time, kind: c_int) void {
     var event: events.Event = undefined;
-    while (events.wTakeEvent(kind, c.None, &event) != 0) {
+    while (events.wTakeEvent(kind, c.None, &event)) {
         if (event.time > time) return events.wPutBackEvent(&event);
     }
 }
