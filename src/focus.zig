@@ -136,7 +136,7 @@ pub fn toDirection(screen: *screens.Screen, direction: heads.Direction) void {
         if (!window.flags.mapped or hasAttribute(window, "no_focusable")) continue;
         if (window.frame == null or window.frame.?.workspace != screen.current_workspace) continue;
         // One cannot see it, and it will not be raised
-        if (preferences.circ_raise == 0 and windows.wWindowIsFullyCovered(window) != 0) continue;
+        if (preferences.circ_raise == 0 and windows.wWindowIsFullyCovered(window)) continue;
 
         const middle = middleOf(window);
         const x = middle.x - start.x;
@@ -163,11 +163,11 @@ pub fn toDirection(screen: *screens.Screen, direction: heads.Direction) void {
 
 /// Goes to its workspace if necessary. Returns whether the window is still there, as other
 /// events may be handled meanwhile.
-pub fn wMakeWindowVisible(window: *windows.Window) c.Bool {
+pub fn wMakeWindowVisible(window: *windows.Window) bool {
     const screen: *screens.Screen = window.screen_ptr;
     if (window.frame.?.workspace != screen.current_workspace) {
         workspaces.wWorkspaceChange(screen, window.frame.?.workspace);
-        if (windows.wWindowIsThere(screen, window) == 0) return c.False;
+        if (!windows.wWindowIsThere(screen, window)) return false;
     }
     if (window.flags.shaded) shade.wUnshadeWindow(window);
 
@@ -186,7 +186,7 @@ pub fn wMakeWindowVisible(window: *windows.Window) c.Bool {
     }
     if (!hasAttribute(window, "no_focusable")) wSetFocusTo(screen, window);
     stacking.wRaiseFrame(window.frame.?.core);
-    return c.True;
+    return true;
 }
 
 /// If the setting for that is on.
@@ -202,9 +202,8 @@ pub fn movePointerTo(window: *windows.Window) void {
 }
 
 /// Several windows can be selected, to move them together.
-pub fn wSelectWindow(window: *windows.Window, flag: c.Bool) void {
+pub fn wSelectWindow(window: *windows.Window, is_selected: bool) void {
     const screen: *screens.Screen = window.screen_ptr;
-    const is_selected = flag != 0;
     window.flags.selected = is_selected;
     framewin.wFrameWindowShowBorder(window.frame.?, is_selected);
     if (!common.hasBorder(window)) {

@@ -55,13 +55,13 @@ pub fn mapRequested(parent: c.Window, window: c.Window) void {
         flags.skip_next_animation = true;
         shade.wShadeWindow(managed);
         // It handles other events, and so does the next one
-        if (windows.wWindowIsThere(screen, managed) == 0) return;
+        if (!windows.wWindowIsThere(screen, managed)) return;
     }
     if (flags.miniaturized) {
         flags.miniaturized = false;
         flags.skip_next_animation = true;
         miniaturize.wIconifyWindow(managed);
-        if (windows.wWindowIsThere(screen, managed) == 0) return;
+        if (!windows.wWindowIsThere(screen, managed)) return;
     }
     if (flags.fullscreen) {
         flags.fullscreen = false;
@@ -89,7 +89,7 @@ fn showAgain(window: *windows.Window) void {
 
 pub fn destroyed(parent: c.Window, window: c.Window) void {
     const maybe_screen: ?*screens.Screen = startup.wScreenForRootWindow(parent);
-    if (known(window)) |managed| unmanage.wUnmanageWindow(managed, c.False, c.True);
+    if (known(window)) |managed| unmanage.wUnmanageWindow(managed, .destroyed);
     if (maybe_screen) |screen| forgetLeader(screen, window);
 
     const application: *applications.Application = objects.wApplicationOf(window) orelse return;
@@ -148,10 +148,10 @@ pub fn unmapped(parent: c.Window, window: c.Window, sent: bool) void {
     flags.mapped = false;
     switch (dispatch.wFateOf(managed.client_win)) {
         // It must not go back to the root window
-        .taken => unmanage.wUnmanageWindow(managed, c.False, c.False),
+        .taken => unmanage.wUnmanageWindow(managed, .left_alone),
         .withdrawn => {
             client.wClientSetState(managed, c.WithdrawnState, c.None);
-            unmanage.wUnmanageWindow(managed, c.True, c.False);
+            unmanage.wUnmanageWindow(managed, .restored);
         },
         else => {},
     }

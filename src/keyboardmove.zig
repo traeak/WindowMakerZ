@@ -271,7 +271,7 @@ const Change = struct {
                 rect.x = right - least;
             }
         }
-        if (preferences.ws_cycle != 0 and windows.wWindowIsThere(screen, change.window) == 0) return false;
+        if (preferences.ws_cycle != 0 and !windows.wWindowIsThere(screen, change.window)) return false;
         if (rect.y + rect.h < least) rect.y = least - rect.h else rect.y = @min(rect.y, bottom - least);
         return true;
     }

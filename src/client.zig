@@ -62,7 +62,7 @@ pub fn wClientGetGravityOffsets(window: *const Window, x: *c_int, y: *c_int) voi
 /// The program wants another size, place or position in the stack.
 pub fn wClientConfigure(maybe: ?*Window, request: *const x11_client.ConfigureRequest) void {
     const window = maybe orelse return x11_client.wConfigureUnmanaged(request);
-    window.flags.shaped = x11_client.wClientIsShaped(window.client_win) != 0;
+    window.flags.shaped = x11_client.wClientIsShaped(window.client_win);
     if (request.value_mask & c.CWStackMode != 0) restack(window, request);
     if (request.value_mask & c.CWBorderWidth != 0) window.old_border_width = @truncate(request.border_width);
     // The height would be wrong
@@ -317,12 +317,10 @@ fn endGroup(screen: *screens.Screen, group: *leaders.Group) void {
 const Place = struct { x: *c_int, y: *c_int, width: *c_uint, height: *c_uint };
 
 /// Reads which sizes the program allows, and corrects what makes no sense. Also tells the
-/// place and size of the window. If `geometry` is True, old programs may have asked for
-/// others in these hints.
+/// place and size of the window. Old programs may have asked for others in these hints.
 pub fn wClientGetNormalHints(
     window: *Window,
     info: *const x11_client.Info,
-    geometry: c.Bool,
     x: *c_int,
     y: *c_int,
     width: *c_uint,
@@ -332,7 +330,7 @@ pub fn wClientGetNormalHints(
     y.* = info.y;
     width.* = @bitCast(info.width);
     height.* = @bitCast(info.height);
-    readNormalHints(window, if (geometry != 0) .{ .x = x, .y = y, .width = width, .height = height } else null);
+    readNormalHints(window, .{ .x = x, .y = y, .width = width, .height = height });
 }
 
 fn readNormalHints(window: *Window, wanted: ?Place) void {

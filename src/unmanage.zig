@@ -27,9 +27,17 @@ const window_zig = @import("window.zig");
 
 const Window = window_zig.Window;
 
-/// The window goes back to the root window with `restore`. `destroyed` means that it does
-/// not exist anymore.
-pub fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) void {
+/// What becomes of the window itself.
+pub const Fate = enum {
+    /// It goes back to the root window.
+    restored,
+    /// It stays where it is: somebody else has it now, or it is one of our dialogs.
+    left_alone,
+    /// It does not exist anymore.
+    destroyed,
+};
+
+pub fn wUnmanageWindow(window: *Window, fate: Fate) void {
     const screen: *screens.Screen = window.screen_ptr;
     const frame = window.frame.?;
     if (window.flags.inspector_open) inspector.wCloseInspectorForWindow(window);
@@ -37,12 +45,12 @@ pub fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) void
     if (screen.bfs_focused_window == window) screen.bfs_focused_window = null;
 
     // Of a leader we still want to know when it is destroyed
-    if (destroyed == 0) x11_client.wClientLetGo(window, @intFromBool(objects.wApplicationOf(window.client_win) != null));
+    if (fate != .destroyed) x11_client.wClientLetGo(window, objects.wApplicationOf(window.client_win) != null);
     cores.wCoreUnmap(frame.core);
     x11_client.wClientUnmap(window);
-    focus.wSelectWindow(window, c.False);
+    focus.wSelectWindow(window, false);
     events.wSendRequests();
-    if (restore != 0) x11_client.wClientRestore(window);
+    if (fate == .restored) x11_client.wClientRestore(window);
 
     const half_focused = ownerWithHalfFocus(window);
     const had_focus = window.flags.focused;

@@ -183,7 +183,7 @@ pub fn StartWindozeCycle(window: ?*Window, start: *const events.Event, next: c.B
     if (outcome != .canceled) if (cycle.chosen) |chosen| {
         stacking.wRaiseFrame(chosen.frame.?.core);
         stacking.CommitStacking(screen);
-        if (chosen.flags.mapped or focus.wMakeWindowVisible(chosen) != 0) focus.wSetFocusTo(screen, chosen);
+        if (chosen.flags.mapped or focus.wMakeWindowVisible(chosen)) focus.wSetFocusTo(screen, chosen);
     };
     screen.flags.doing_alt_tab = false;
     if (outcome == .not_ours) events.wHandleEvent(&event);

@@ -106,20 +106,20 @@ pub fn wGetHeadForWindow(window: ?*window_zig.Window) c_int {
     });
 }
 
-pub fn wWindowTouchesHead(window: ?*window_zig.Window, head: c_int) c.Bool {
-    const w = window orelse return c.False;
-    const frame = w.frame orelse return c.False;
+pub fn wWindowTouchesHead(window: ?*window_zig.Window, head: c_int) bool {
+    const w = window orelse return false;
+    const frame = w.frame orelse return false;
     return touches(w.screen_ptr, w.frame_x, w.frame_y, frame.core, head);
 }
 
 pub fn wAppIconTouchesHead(icon: *const appicons.AppIcon, head: c_int) bool {
     const core = icon.icon.core;
-    return touches(core.screen_ptr, icon.x_pos, icon.y_pos, core, head) != 0;
+    return touches(core.screen_ptr, icon.x_pos, icon.y_pos, core, head);
 }
 
-fn touches(screen: *const screen_zig.Screen, x: c_int, y: c_int, core: *const cores.Core, head: c_int) c.Bool {
+fn touches(screen: *const screen_zig.Screen, x: c_int, y: c_int, core: *const cores.Core, head: c_int) bool {
     const rect: Rect = .{ .x = x, .y = y, .w = core.width, .h = core.height };
-    return @intFromBool(freespace.commonArea(rect, rectOfHead(screen, head)) != 0);
+    return freespace.commonArea(rect, rectOfHead(screen, head)) != 0;
 }
 
 /// The next head in that direction, or -1.

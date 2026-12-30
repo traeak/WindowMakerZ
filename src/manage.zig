@@ -66,7 +66,7 @@ pub fn wManageWindow(screen: *screens.Screen, id: c.Window) ?*Window {
     const owner = readOwner(screen, window);
     window.focus_mode = attributes.focusMode(window);
     var place: Place = undefined;
-    client_zig.wClientGetNormalHints(window, &info, c.True, &place.x, &place.y, &place.width, &place.height);
+    client_zig.wClientGetNormalHints(window, &info, &place.x, &place.y, &place.width, &place.height);
     client_zig.GetColormapWindows(window);
 
     var level: c_int = undefined;
@@ -145,7 +145,7 @@ pub fn wManageWindow(screen: *screens.Screen, id: c.Window) ?*Window {
     if (withdraw) {
         flags.mapped = false;
         client_zig.wClientSetState(window, c.WithdrawnState, c.None);
-        unmanage.wUnmanageWindow(window, c.True, c.False);
+        unmanage.wUnmanageWindow(window, .restored);
         return null;
     }
     return window;
@@ -155,7 +155,7 @@ pub fn wManageWindow(screen: *screens.Screen, id: c.Window) ?*Window {
 fn readProperties(window: *Window, id: c.Window, info: *const x11_client.Info) bool {
     const flags = &window.flags;
     objects.wObjectAdd(id, &window.client_descriptor);
-    flags.shaped = x11_client.wClientIsShaped(id) != 0;
+    flags.shaped = x11_client.wClientIsShaped(id);
     const name = properties.PropGetWMClass(id);
     window.wm_class = name.class;
     window.wm_instance = name.instance;

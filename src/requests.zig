@@ -97,12 +97,12 @@ fn activate(window: *windows.Window, source: c_long) void {
         !hasAttribute(window, "focus_across_wksp")) return;
     showdesktop.bringBack(screen);
     // That handles other events, and this window can go away
-    if (windows.wWindowIsThere(screen, window) != 0) _ = focus.wMakeWindowVisible(window);
+    if (windows.wWindowIsThere(screen, window)) _ = focus.wMakeWindowVisible(window);
 }
 
 fn moveToWorkspace(window: *windows.Window, wanted: c_long) void {
-    if (wanted == -1) return windows.wWindowSetOmnipresent(window, c.True);
-    if (common.isOmnipresent(window)) windows.wWindowSetOmnipresent(window, c.False);
+    if (wanted == -1) return windows.wWindowSetOmnipresent(window, true);
+    if (common.isOmnipresent(window)) windows.wWindowSetOmnipresent(window, false);
     windowplace.wWindowChangeWorkspace(window, @truncate(wanted));
 }
 

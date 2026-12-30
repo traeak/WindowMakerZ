@@ -235,7 +235,7 @@ fn commandChosen(menu: *menus.Menu, entry: *menus.Entry) void {
         .select => if (window.flags.miniaturized) {
             if (window.icon) |icon| icons.wIconSelect(icon);
         } else {
-            focus.wSelectWindow(window, @intFromBool(!window.flags.selected));
+            focus.wSelectWindow(window, !window.flags.selected);
         },
         .attributes => inspector.wShowInspectorForWindow(window),
         .launch => _ = main.RelaunchWindow(window),
@@ -261,7 +261,7 @@ fn optionChosen(_: *menus.Menu, entry: *menus.Entry) void {
     switch (@as(Option, @fromBackingInt(entry.order))) {
         .keep_on_top => toggleLevel(window, windowlevels.floating),
         .keep_at_bottom => toggleLevel(window, windowlevels.sunken),
-        .omnipresent => window_zig.wWindowSetOmnipresent(window, @intFromBool(!window.flags.omnipresent)),
+        .omnipresent => window_zig.wWindowSetOmnipresent(window, !window.flags.omnipresent),
     }
 }
 
@@ -279,7 +279,7 @@ fn maximizationChosen(_: *menus.Menu, entry: *menus.Entry) void {
 
 fn workspaceChosen(_: *menus.Menu, entry: *menus.Entry) void {
     const window = windowOf(entry);
-    focus.wSelectWindow(window, c.False);
+    focus.wSelectWindow(window, false);
     windowplace.wWindowChangeWorkspace(window, cast(c_int, entry.order));
 }
 
@@ -294,10 +294,10 @@ fn shortcutChosen(_: *menus.Menu, entry: *menus.Entry) void {
     } else windowlist.set(windows, &.{window});
 
     // It flashes
-    focus.wSelectWindow(window, @intFromBool(!window.flags.selected));
+    focus.wSelectWindow(window, !window.flags.selected);
     events.wSendRequests();
     common.sleep(3000);
-    focus.wSelectWindow(window, @intFromBool(!window.flags.selected));
+    focus.wSelectWindow(window, !window.flags.selected);
     events.wSendRequests();
 }
 

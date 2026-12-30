@@ -118,7 +118,7 @@ pub fn wRaiseLowerFrame(core: *Core) void {
             .window => |known| known,
             else => continue,
         };
-        if (window_zig.wWindowObscuresWindow(other_window, window) != 0 and other_window.flags.mapped) return wRaiseFrame(core);
+        if (window_zig.wWindowObscuresWindow(other_window, window) and other_window.flags.mapped) return wRaiseFrame(core);
     }
     wLowerFrame(core);
 }

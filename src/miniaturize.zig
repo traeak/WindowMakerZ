@@ -164,7 +164,7 @@ pub fn wIconifyWindow(window: *Window) void {
         // Those that came during the animation
         if (@hasDecl(c, "USE_ANIMATIONS") and !screen.flags.startup) {
             events.wHandlePendingEvents();
-            if (windows.wWindowIsThere(screen, window) == 0) return;
+            if (!windows.wWindowIsThere(screen, window)) return;
         }
     }
 
@@ -238,7 +238,7 @@ pub fn wDeiconifyWindow(window: *Window) void {
 
     if (isDialog(window)) if (ownerOf(window)) |owner| if (owner.flags.miniaturized) {
         wDeiconifyWindow(owner);
-        if (windows.wWindowIsThere(screen, window) == 0) return;
+        if (!windows.wWindowIsThere(screen, window)) return;
         focus.wSetFocusTo(screen, window);
         stacking.wRaiseFrame(window.frame.?.core);
         return;
@@ -276,7 +276,7 @@ pub fn wDeiconifyWindow(window: *Window) void {
         // Those that came during the animation
         if (@hasDecl(c, "USE_ANIMATIONS") and !screen.flags.startup) {
             events.wHandlePendingEvents();
-            if (windows.wWindowIsThere(screen, window) == 0) return;
+            if (!windows.wWindowIsThere(screen, window)) return;
         }
     }
 

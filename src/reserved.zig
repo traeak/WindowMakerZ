@@ -58,7 +58,7 @@ pub fn freeArea(screen: *screens.Screen, head: c_int) ?geometry.Area {
     var top: c_int = 0;
     var bottom: c_int = 0;
     for (data.areas.items) |area| {
-        if (xinerama.wWindowTouchesHead(windows.wWindowFor(area.window), head) == 0) continue;
+        if (!xinerama.wWindowTouchesHead(windows.wWindowFor(area.window), head)) continue;
         left = @max(left, area.left);
         right = @max(right, area.right);
         top = @max(top, area.top);

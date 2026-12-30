@@ -387,7 +387,7 @@ fn pressed(object: *objects.Object, event: *events.Event) void {
         if (event.state & @as(c_uint, @bitCast(preferences.modifier_mask)) != 0) stacking_zig.wLowerFrame(core) else stacking_zig.wRaiseFrame(core);
         if (event.state & c.ShiftMask != 0) {
             wIconSelect(icon);
-            focus.wSelectWindow(window, @intFromBool(!window.flags.selected));
+            focus.wSelectWindow(window, !window.flags.selected);
         }
     } else if (button == c.Button3) {
         winmenu.OpenMiniwindowMenu(window, event.x_root, event.y_root);

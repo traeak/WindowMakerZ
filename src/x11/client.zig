@@ -70,9 +70,9 @@ pub fn wClientKeepAlive(window: *const Window) void {
 
 /// The opposite of the last two. If the window leads others, we still want to know
 /// when it goes away or changes.
-pub fn wClientLetGo(window: *const Window, leads: c.Bool) void {
+pub fn wClientLetGo(window: *const Window, leads: bool) void {
     if (!window.flags.internal_window) _ = c.XRemoveFromSaveSet(display.dpy, window.client_win);
-    const wanted: c_long = if (leads != 0) c.StructureNotifyMask | c.PropertyChangeMask else c.NoEventMask;
+    const wanted: c_long = if (leads) c.StructureNotifyMask | c.PropertyChangeMask else c.NoEventMask;
     _ = c.XSelectInput(display.dpy, window.client_win, wanted);
     _ = c.XUngrabButton(display.dpy, c.AnyButton, c.AnyModifier, window.client_win);
     _ = c.XUngrabKey(display.dpy, c.AnyKey, c.AnyModifier, window.client_win);
@@ -360,8 +360,8 @@ pub fn wIconWindowWantsClicks(icon: *const icons.Icon) bool {
 }
 
 /// Also asks for an event when that changes.
-pub fn wClientIsShaped(client: c.Window) c.Bool {
-    if (!has_shape or global.xext.shape.supported == 0) return c.False;
+pub fn wClientIsShaped(client: c.Window) bool {
+    if (!has_shape or global.xext.shape.supported == 0) return false;
     c.XShapeSelectInput(display.dpy, client, c.ShapeNotifyMask);
     var shaped: c.Bool = c.False;
     var clipped: c.Bool = undefined;
@@ -381,7 +381,7 @@ pub fn wClientIsShaped(client: c.Window) c.Bool {
         &size[2],
         &size[3],
     );
-    return shaped;
+    return shaped != c.False;
 }
 
 /// The frame takes the shape of the window, with the title bar and the resize bar.

@@ -150,7 +150,7 @@ fn forFocused(command: c_int, screen: *screens.Screen, window: *window_zig.Windo
         keybindings.keep_at_bottom => toggleLevel(screen, core, windowlevels.sunken),
         keybindings.omnipresent => {
             winmenu.CloseWindowMenu(screen);
-            window_zig.wWindowSetOmnipresent(window, @intFromBool(!window.flags.omnipresent));
+            window_zig.wWindowSetOmnipresent(window, !window.flags.omnipresent);
         },
         keybindings.raise => {
             winmenu.CloseWindowMenu(screen);
@@ -208,7 +208,7 @@ fn toggleLevel(screen: *screens.Screen, core: *cores.Core, level: c_int) void {
 }
 
 fn toggleSelected(window: *window_zig.Window) void {
-    focus.wSelectWindow(window, @intFromBool(!window.flags.selected));
+    focus.wSelectWindow(window, !window.flags.selected);
 }
 
 /// Returns whether it is a command for a window that had the focus, also if it is not
@@ -283,9 +283,9 @@ fn showWindows(screen: *screens.Screen, windows: *windowlist.Handle) void {
     while (i > 0) {
         i -= 1;
         const window = list[i];
-        if (window_zig.wWindowIsThere(screen, window) == 0) continue;
+        if (!window_zig.wWindowIsThere(screen, window)) continue;
         if (several) windowplace.wWindowChangeWorkspace(window, workspace);
-        if (focus.wMakeWindowVisible(window) != 0 and several) focus.wSelectWindow(window, c.True);
+        if (focus.wMakeWindowVisible(window) and several) focus.wSelectWindow(window, true);
     }
 
     // The next time another one gets the focus

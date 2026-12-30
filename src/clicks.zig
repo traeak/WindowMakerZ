@@ -95,7 +95,7 @@ fn turn(screen: *screens.Screen, action: c_int, forward: bool) void {
 }
 
 fn focusNeighbour(screen: *screens.Screen, forward: bool) void {
-    if (forward) windowfocus.wWindowFocusNext(screen.focused_window, c.True) else windowfocus.wWindowFocusPrev(screen.focused_window, c.True);
+    if (forward) windowfocus.wWindowFocusNext(screen.focused_window, true) else windowfocus.wWindowFocusPrev(screen.focused_window, true);
 }
 
 fn act(screen: *screens.Screen, event: *events.Event, action: c_int) void {

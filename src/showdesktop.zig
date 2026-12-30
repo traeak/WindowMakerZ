@@ -51,7 +51,7 @@ pub fn show(screen: *screens.Screen) void {
 }
 
 fn isThere(screen: *const screens.Screen, window: *const Window) bool {
-    return window_zig.wWindowIsThere(screen, window) != 0;
+    return window_zig.wWindowIsThere(screen, window);
 }
 
 /// Those of the list that are still there, from top to bottom.

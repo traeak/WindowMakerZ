@@ -212,7 +212,7 @@ pub const DialogWindow = struct {
         dialog.setHint(null, 0);
         dialog.input.deinit();
         closeMenu(dialog);
-        if (dialog.managed) |managed| unmanage.wUnmanageWindow(managed, c.False, c.False);
+        if (dialog.managed) |managed| unmanage.wUnmanageWindow(managed, .left_alone);
         dialog.managed = null;
         if (dialog.picture) |picture| picture.release();
         dialog.picture = null;

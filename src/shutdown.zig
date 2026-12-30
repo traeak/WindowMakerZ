@@ -80,7 +80,7 @@ fn releaseWindows(screen: *managed.Screen) void {
     }
     for (all.items) |window| {
         const client = window.client_win;
-        unmanage.wUnmanageWindow(window, @intFromBool(!window.flags.internal_window), c.False);
+        unmanage.wUnmanageWindow(window, if (window.flags.internal_window) .left_alone else .restored);
         x11_client.wMapWindowAgain(client);
     }
 }

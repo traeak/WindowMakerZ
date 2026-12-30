@@ -100,7 +100,7 @@ fn swap(screen: *screens.Screen, other: *windows.Window) void {
     // The user stays with the window
     if (here.workspace != there.workspace) {
         workspaces.wWorkspaceChange(screen, there.workspace);
-        if (windows.wWindowIsThere(screen, window) == 0) return;
+        if (!windows.wWindowIsThere(screen, window)) return;
     }
     focus.wSetFocusTo(screen, window);
 }

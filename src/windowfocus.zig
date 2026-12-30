@@ -18,7 +18,7 @@ const Window = windows.Window;
 /// The user has chosen it from a list.
 pub fn wWindowSingleFocus(maybe: ?*Window) void {
     const window = maybe orelse return;
-    if (focus.wMakeWindowVisible(window) == 0) return;
+    if (!focus.wMakeWindowVisible(window)) return;
     const core = window.frame.?.core;
     var x = window.frame_x;
     var y = window.frame_y;
@@ -28,21 +28,21 @@ pub fn wWindowSingleFocus(maybe: ?*Window) void {
 }
 
 /// The one that had it longest ago.
-pub fn wWindowFocusPrev(maybe: ?*Window, same_workspace: c.Bool) void {
+pub fn wWindowFocusPrev(maybe: ?*Window, same_workspace: bool) void {
     const window = maybe orelse return;
     if (window.prev == null) return;
     var next: ?*Window = windows.lastFrom(window);
-    if (same_workspace != 0) {
+    if (same_workspace) {
         while (next) |other| : (next = other.next) if (other.frame.?.workspace == window.frame.?.workspace) break;
     }
     wWindowSingleFocus(next);
 }
 
 /// The one that had it before.
-pub fn wWindowFocusNext(maybe: ?*Window, same_workspace: c.Bool) void {
+pub fn wWindowFocusNext(maybe: ?*Window, same_workspace: bool) void {
     const window = maybe orelse return;
     var next: ?*Window = window.prev;
-    if (same_workspace != 0) {
+    if (same_workspace) {
         while (next) |other| : (next = other.prev) if (other.frame.?.workspace == window.frame.?.workspace) break;
     }
     wWindowSingleFocus(next);

@@ -20,7 +20,7 @@ pub fn unselectAll(screen: *screens.Screen) void {
         if (left.len == 0) break;
         const window = left[0];
         if (window.flags.miniaturized) if (window.icon) |icon| if (icon.selected) icons.wIconSelect(icon);
-        focus.wSelectWindow(window, c.False);
+        focus.wSelectWindow(window, false);
     }
     windowlist.free(&screen.selected_windows);
 }
@@ -79,7 +79,7 @@ const Frame = struct {
             if (window.frame_x >= frame.x1 and window.frame_y >= frame.y1 and
                 window.frame_x +| core.width <= frame.x2 and window.frame_y +| core.height <= frame.y2)
             {
-                focus.wSelectWindow(window, c.True);
+                focus.wSelectWindow(window, true);
             }
         }
     }

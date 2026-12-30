@@ -214,7 +214,7 @@ const Move = struct {
         if (move.hasNoDisplay()) input.wUngrabServer();
         move.toggle();
         if (move.changeWorkspace()) {
-            if (windows.wWindowIsThere(move.screen, move.window) == 0) {
+            if (!windows.wWindowIsThere(move.screen, move.window)) {
                 move.giveUp();
                 return false;
             }
@@ -363,7 +363,7 @@ const Move = struct {
             windowplace.wWindowChangeWorkspace(window, workspace);
         }
         workspaces.wWorkspaceChange(screen, workspace);
-        if (windows.wWindowIsThere(screen, window) == 0) return true;
+        if (!windows.wWindowIsThere(screen, window)) return true;
         window.flags.changing_workspace = false;
 
         const distance = screen.scr_width - 20;

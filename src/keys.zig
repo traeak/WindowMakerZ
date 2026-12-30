@@ -74,7 +74,7 @@ fn run(key: *const keytree.Node, screen: *screens.Screen, event: *events.Event, 
         // The menu was read again, and the actions and the position are gone
         if (version != shortcut.tree_version) return;
         // The window may be gone too
-        if (window) |focused| if (windows.wWindowIsThere(screen, focused) == 0) {
+        if (window) |focused| if (!windows.wWindowIsThere(screen, focused)) {
             window = null;
         };
     }

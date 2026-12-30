@@ -92,7 +92,7 @@ pub fn tellActions(window: *windows.Window) void {
 pub fn startWith(window: *windows.Window, state: c.Atom) void {
     const flags = &window.flags;
     if (state == atom(.wm_state_sticky)) {
-        if (!flags.omnipresent) windows.wWindowSetOmnipresent(window, c.True);
+        if (!flags.omnipresent) windows.wWindowSetOmnipresent(window, true);
     } else if (state == atom(.wm_state_shaded)) {
         flags.shaded = true;
     } else if (state == atom(.wm_state_skip_taskbar)) {
@@ -123,7 +123,7 @@ pub fn request(window: *windows.Window, action: c_int, first: c.Atom, second: c.
     for ([_]c.Atom{ first, second }, 0..) |state, i| {
         if (i > 0 and state == c.None) break;
         change(window, state, action);
-        if (windows.wWindowIsThere(screen, window) == 0) return;
+        if (!windows.wWindowIsThere(screen, window)) return;
     }
 
     const now = window.flags.maximized;
@@ -142,8 +142,7 @@ const toggle = 2;
 fn change(window: *windows.Window, state: c.Atom, action: c_int) void {
     const flags = &window.flags;
     if (state == atom(.wm_state_sticky)) {
-        const wanted = if (action == toggle) @intFromBool(!isOmnipresent(window)) else action;
-        if (wanted != @intFromBool(flags.omnipresent)) windows.wWindowSetOmnipresent(window, wanted);
+        windows.wWindowSetOmnipresent(window, wants(action, isOmnipresent(window)));
     } else if (state == atom(.wm_state_shaded)) {
         if (wants(action, flags.shaded)) shade.wShadeWindow(window) else shade.wUnshadeWindow(window);
     } else if (state == atom(.wm_state_skip_taskbar)) {

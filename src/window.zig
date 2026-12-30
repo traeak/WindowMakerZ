@@ -186,14 +186,14 @@ pub fn lastFrom(window: *Window) *Window {
 }
 
 /// Whether it is still among the windows of the screen. What handles other events may lose it.
-pub fn wWindowIsThere(screen: *const screens.Screen, wanted: ?*const Window) c.Bool {
+pub fn wWindowIsThere(screen: *const screens.Screen, wanted: ?*const Window) bool {
     var next: ?*const Window = screen.focused_window;
-    while (next) |window| : (next = window.prev) if (window == wanted) return c.True;
-    return c.False;
+    while (next) |window| : (next = window.prev) if (window == wanted) return true;
+    return false;
 }
 
 /// Another window hides it completely.
-pub fn wWindowIsFullyCovered(window: *const Window) c.Bool {
+pub fn wWindowIsFullyCovered(window: *const Window) bool {
     const screen: *const screens.Screen = window.screen_ptr;
     const rect: Rect = .of(window);
     var next: ?*const Window = screen.focused_window;
@@ -201,17 +201,17 @@ pub fn wWindowIsFullyCovered(window: *const Window) c.Bool {
         if (other == window or !other.flags.mapped or other.frame == null) continue;
         if (other.frame.?.workspace != screen.current_workspace) continue;
         const cover: Rect = .of(other);
-        if (cover.x1 <= rect.x1 and cover.y1 <= rect.y1 and cover.x2 >= rect.x2 and cover.y2 >= rect.y2) return c.True;
+        if (cover.x1 <= rect.x1 and cover.y1 <= rect.y1 and cover.x2 >= rect.x2 and cover.y2 >= rect.y2) return true;
     }
-    return c.False;
+    return false;
 }
 
 /// They touch each other and can be seen together.
-pub fn wWindowObscuresWindow(window: *const Window, other: *const Window) c.Bool {
-    if (!isOmnipresent(window) and !isOmnipresent(other) and window.frame.?.workspace != other.frame.?.workspace) return c.False;
+pub fn wWindowObscuresWindow(window: *const Window, other: *const Window) bool {
+    if (!isOmnipresent(window) and !isOmnipresent(other) and window.frame.?.workspace != other.frame.?.workspace) return false;
     const a: Rect = .of(window);
     const b: Rect = .of(other);
-    return @intFromBool(a.x2 >= b.x1 and a.y2 >= b.y1 and a.x1 <= b.x2 and a.y1 <= b.y2);
+    return a.x2 >= b.x1 and a.y2 >= b.y1 and a.x1 <= b.x2 and a.y1 <= b.y2;
 }
 
 const Rect = struct {
@@ -228,9 +228,9 @@ const Rect = struct {
     }
 };
 
-pub fn wWindowSetOmnipresent(window: *Window, wanted: c.Bool) void {
-    if (window.flags.omnipresent == (wanted != 0)) return;
-    window.flags.omnipresent = wanted != 0;
+pub fn wWindowSetOmnipresent(window: *Window, wanted: bool) void {
+    if (window.flags.omnipresent == wanted) return;
+    window.flags.omnipresent = wanted;
     notifications.changed_state.tell(.{ .window = window, .is_omnipresent = true });
 }
 

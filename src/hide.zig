@@ -43,7 +43,7 @@ fn isAnimated(window: *const Window) bool {
 }
 
 fn isThere(screen: *const screens.Screen, window: *const Window) bool {
-    return window_zig.wWindowIsThere(screen, window) != 0;
+    return window_zig.wWindowIsThere(screen, window);
 }
 
 /// The one that lost the focus first.

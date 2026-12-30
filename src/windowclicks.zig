@@ -99,7 +99,7 @@ pub fn titlePressed(_: *Core, data: ?*anyopaque, event: *events.Event) void {
 }
 
 fn toggleSelection(window: *Window) void {
-    focus.wSelectWindow(window, @intFromBool(!window.flags.selected));
+    focus.wSelectWindow(window, !window.flags.selected);
 }
 
 var wheel_up: c_uint = c.Button4;
