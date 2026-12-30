@@ -42,9 +42,9 @@ pub const Frame = struct {
     lbutton_image: ?*pixmaps.Pixmap = null,
     rbutton_image: ?*pixmaps.Pixmap = null,
     /// For each look. Menus only have the first one.
-    title_texture: [*]const [*c]textures.Texture,
+    title_texture: *const [3]?*textures.Texture,
     /// Null for a frame that never has a resize bar.
-    resizebar_texture: ?*const [*c]textures.Texture,
+    resizebar_texture: ?*const ?*textures.Texture,
     /// For each look. Menus only have the first one.
     title_color: [*]const c.RColor,
     font: *const ?*fonts.Font,
@@ -187,8 +187,8 @@ pub fn wFrameWindowCreate(
     title_min: *const c_int,
     title_max: *const c_int,
     flags: c_int,
-    title_texture: [*]const [*c]textures.Texture,
-    resize_texture: ?*const [*c]textures.Texture,
+    title_texture: *const [3]?*textures.Texture,
+    resize_texture: ?*const ?*textures.Texture,
     color: [*]const c.RColor,
     font: *const ?*fonts.Font,
     like: ?*const x11_client.Info,

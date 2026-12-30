@@ -207,7 +207,7 @@ fn draw(map: *const Map) void {
 }
 
 fn drawTexture(image: *Image, texture: ?*textures.Texture, place: Rect) void {
-    const rendered = textures.wTextureRenderImage(texture orelse return, place.w, place.h, textures.reliefs.flat) orelse return;
+    const rendered = textures.wTextureRenderImage(texture orelse return, place.w, place.h, .flat) orelse return;
     defer c.RReleaseImage(rendered);
     c.RCopyArea(@ptrCast(image), rendered, 0, 0, @intCast(place.w), @intCast(place.h), place.x, place.y);
 }
@@ -217,8 +217,8 @@ fn drawPicture(map: *const Map, canvas: Canvas, picture: ?*c.RImage, current: bo
     const part = canvas.clipped(place);
     const known = picture orelse {
         // Nobody was there yet
-        const texture: ?*const textures.Texture = screen.window_title_texture[framewin.Look.unfocused.index()];
-        part.fill(place, if (texture) |t| paint.colorOf(t.any.color) else paint.gray(screen));
+        const texture = screen.window_title_texture[framewin.Look.unfocused.index()];
+        part.fill(place, if (texture) |t| paint.colorOf(t.color) else paint.gray(screen));
         const font = fonts.system(.bold, @divTrunc(place.w, 3));
         const x = place.x + @divTrunc(place.w, 2) - @divTrunc(font.width("?"), 2);
         const y = place.y + @divTrunc(place.h, 2) - @divTrunc(font.height, 2);

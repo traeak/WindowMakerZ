@@ -287,12 +287,14 @@ fn textureOnce(context: Context, value: *Plist) ?*texture_zig.Texture {
 
 /// A texture of only one color.
 pub const solid = orDefault(struct {
-    fn attempt(context: Context, value: *Plist) ?*texture_zig.Solid {
+    fn attempt(context: Context, value: *Plist) ?texture_zig.Solid {
         if (value.items() != null and !isNamed(value, "solid")) {
             context.wrongFormat("Solid Texture");
             return null;
         }
-        return @ptrCast(textureOnce(context, value) orelse return null);
+        const made = textureOnce(context, value) orelse return null;
+        defer texture_zig.wTextureDestroy(made);
+        return made.fill.solid;
     }
 }.attempt);
 

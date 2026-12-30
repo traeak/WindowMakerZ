@@ -124,18 +124,18 @@ fn entryArea(menu: *const menus.Menu, index: usize) render.Rect {
 }
 
 fn renderBackground(menu: *menus.Menu, width: i32, height: i32) ?*Image {
-    const texture = menu.menu.screen_ptr.*.menu_item_texture;
+    const texture = menu.menu.screen_ptr.*.menu_item_texture.?;
     const image = Image.create(cast(usize, width), cast(usize, height), .rgb) catch {
         common.warning(@src(), common.tr("could not allocate image buffer"), .{});
         return null;
     };
     const canvas = Canvas.init(image);
-    image.fill(colorOf(texture.*.any.color));
-    if (texture.*.any.type == textures.kinds.solid) return image;
+    image.fill(colorOf(texture.color));
+    if (texture.fill == .solid) return image;
 
     // Each entry has its own bevel, or there is one around all of them
     const each = preferences.menu_style == preferences.menus.normal;
-    const part: *Image = @ptrCast(textures.wTextureRenderImage(texture, width, if (each) menu.entry_height else height + 1, textures.reliefs.menu_entry) orelse return image);
+    const part: *Image = @ptrCast(textures.wTextureRenderImage(texture, width, if (each) menu.entry_height else height + 1, .menu_entry) orelse return image);
     defer part.release();
     // The alpha channel means nothing here: a bevel changes it
     if (each) {
@@ -159,13 +159,13 @@ fn drawEntry(menu: *menus.Menu, image: *Image, index: usize, selected: bool) voi
     const entry = menu.entries.items[index];
     const area = entryArea(menu, index);
     const canvas = Canvas.init(image).clipped(area);
-    const relief = screen.menu_item_auxtexture;
+    const relief = &screen.menu_item_auxtexture;
     const y = area.y;
     const w = area.w;
     const h = area.h;
 
     if (selected) canvas.fill(.{ .x = 1, .y = y + 1, .w = w - 2, .h = h - 3 }, colorOf(screen.select_color));
-    if (screen.menu_item_texture.*.any.type == textures.kinds.solid) drawFrame(canvas, relief, area, edgesOf(menu, index));
+    if (screen.menu_item_texture.?.fill == .solid) drawFrame(canvas, relief, area, edgesOf(menu, index));
 
     const color = colorOf(if (!entry.flags.enabled)
         screen.dtext_color

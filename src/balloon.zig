@@ -49,7 +49,7 @@ pub const Balloon = struct {
 
 pub fn wBalloonInitialize(screen: *screens.Screen) void {
     const balloon = gpa.create(Balloon) catch common.oom();
-    balloon.* = .{ .window = present.wCreatePopup(screen, 1, screen.icon_back_texture.*.normal) };
+    balloon.* = .{ .window = present.wCreatePopup(screen, 1, screen.icon_back_texture.normal) };
     screen.balloon = balloon;
 }
 

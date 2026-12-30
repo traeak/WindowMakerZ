@@ -15,7 +15,6 @@ const applications = @import("application.zig");
 const appicons = @import("appicon.zig");
 const docks = @import("dock.zig");
 const screens = @import("screen.zig");
-const textures = @import("texture.zig");
 const windows = @import("window.zig");
 const workspaces = @import("workspace.zig");
 const render = @import("render");
@@ -84,7 +83,7 @@ fn renderPicture(icon: *const icons.Icon) ?*Image {
     }
 
     if (icon.shadowed) {
-        const light = paint.colorOf(screen.icon_back_texture.*.light);
+        const light = paint.colorOf(screen.icon_back_texture.light);
         const veil: c.RColor = .{ .red = light.red, .green = light.green, .blue = light.blue, .alpha = 150 };
         c.RClearImage(image, &veil);
     }
@@ -98,7 +97,7 @@ fn renderPicture(icon: *const icons.Icon) ?*Image {
 fn drawTitle(icon: *const icons.Icon, canvas: Canvas) void {
     const screen: *const screens.Screen = icon.core.screen_ptr;
     const font = screen.icon_title_font.?;
-    const back: *const textures.Solid = screen.icon_title_texture;
+    const back = &screen.icon_title_texture;
     const w = canvas.image.width;
     const bottom = font.height + 1;
     canvas.fill(.{ .x = 0, .y = 0, .w = w, .h = bottom }, paint.colorOf(back.normal));
@@ -129,7 +128,7 @@ fn drawAppIcon(aicon: *const appicons.AppIcon, canvas: Canvas) void {
     }
 
     if (aicon.omnipresent) {
-        const texture: *const textures.Solid = screen.icon_title_texture;
+        const texture = &screen.icon_title_texture;
         canvas.convex(&.{ .{ 1, 1 }, .{ 12, 1 }, .{ 1, 12 } }, paint.colorOf(texture.normal));
         canvas.line(0, 0, 0, 12, paint.colorOf(texture.light));
         canvas.line(0, 0, 12, 0, paint.colorOf(texture.light));

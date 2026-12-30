@@ -9,7 +9,6 @@ const paint = @import("paint.zig");
 const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
 const screens = @import("screen.zig");
-const textures = @import("texture.zig");
 const render = @import("render");
 const ui = @import("ui");
 const Canvas = render.Canvas;
@@ -82,8 +81,8 @@ pub fn wBalloonShowPreview(screen: *screens.Screen, window: c.Window, object_x: 
 }
 
 fn boxColor(screen: *const screens.Screen) Color {
-    const texture: *const textures.Texture = screen.window_title_texture[0] orelse return paint.gray(screen);
-    return paint.colorOf(texture.any.color);
+    const texture = screen.window_title_texture[0] orelse return paint.gray(screen);
+    return paint.colorOf(texture.color);
 }
 
 fn showAt(window: c.Window, x: i32, y: i32, w: i32, h: i32) void {

@@ -20,7 +20,6 @@ const windowfocus = @import("windowfocus.zig");
 const windows = @import("window.zig");
 const c = common.c;
 const cast = common.cast;
-const gpa = common.gpa;
 const isOmnipresent = common.isOmnipresent;
 
 /// What has happened to a window.

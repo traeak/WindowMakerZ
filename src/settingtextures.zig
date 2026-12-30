@@ -52,21 +52,21 @@ pub fn make(screen: *screens.Screen, list: *Plist) ?*textures.Texture {
     return switch (kind) {
         .solid => {
             if (count(list) != 2) return null;
-            return @ptrCast(@alignCast(textures.wTextureMakeSolid(screen, colorAt(list, 1) orelse return null)));
+            return textures.wTextureMakeSolid(screen, colorAt(list, 1) orelse return null);
         },
-        .hgradient => gradient(screen, list, textures.kinds.horizontal),
-        .vgradient => gradient(screen, list, textures.kinds.vertical),
-        .dgradient => gradient(screen, list, textures.kinds.diagonal),
+        .hgradient => gradient(screen, list, .horizontal),
+        .vgradient => gradient(screen, list, .vertical),
+        .dgradient => gradient(screen, list, .diagonal),
         .igradient => interwoven(screen, list),
-        .mhgradient => manyColors(screen, list, textures.kinds.multi_horizontal),
-        .mvgradient => manyColors(screen, list, textures.kinds.multi_vertical),
-        .mdgradient => manyColors(screen, list, textures.kinds.multi_diagonal),
-        .spixmap => picture(screen, list, textures.placement.scale),
-        .cpixmap => picture(screen, list, textures.placement.center),
-        .tpixmap => picture(screen, list, textures.placement.tile),
-        .thgradient => textured(screen, list, textures.kinds.textured_horizontal),
-        .tvgradient => textured(screen, list, textures.kinds.textured_vertical),
-        .tdgradient => textured(screen, list, textures.kinds.textured_diagonal),
+        .mhgradient => manyColors(screen, list, .horizontal),
+        .mvgradient => manyColors(screen, list, .vertical),
+        .mdgradient => manyColors(screen, list, .diagonal),
+        .spixmap => picture(screen, list, .scale),
+        .cpixmap => picture(screen, list, .center),
+        .tpixmap => picture(screen, list, .tile),
+        .thgradient => textured(screen, list, .horizontal),
+        .tvgradient => textured(screen, list, .vertical),
+        .tdgradient => textured(screen, list, .diagonal),
         .function => {
             common.warning(@src(), "function texture support has been removed", .{});
             return null;
@@ -92,13 +92,13 @@ fn pairAt(list: *Plist, index: usize) ?[2]c.RColor {
     return .{ first, colorAt(list, index + 1) orelse return null };
 }
 
-fn gradient(screen: *screens.Screen, list: *Plist, style: c_int) ?*textures.Texture {
+fn gradient(screen: *screens.Screen, list: *Plist, direction: textures.Direction) ?*textures.Texture {
     if (count(list) != 3) {
         common.warning(@src(), tr("bad number of arguments in gradient specification"), .{});
         return null;
     }
     const colors = pairAt(list, 1) orelse return null;
-    return @ptrCast(@alignCast(textures.wTextureMakeGradient(screen, style, &colors[0], &colors[1])));
+    return textures.wTextureMakeGradient(screen, .{ .direction = direction, .from = colors[0], .to = colors[1] });
 }
 
 fn interwoven(screen: *screens.Screen, list: *Plist) ?*textures.Texture {
@@ -110,37 +110,32 @@ fn interwoven(screen: *screens.Screen, list: *Plist) ?*textures.Texture {
     const first_thickness = c.atoi(list.textAt(3) orelse return null);
     const second = pairAt(list, 4) orelse return null;
     const second_thickness = c.atoi(list.textAt(6) orelse return null);
-    return @ptrCast(@alignCast(textures.wTextureMakeIGradient(screen, first_thickness, &first, second_thickness, &second)));
+    return textures.wTextureMakeIGradient(screen, .{ .colors = .{ first, second }, .thickness = .{ first_thickness, second_thickness } });
 }
 
-fn manyColors(screen: *screens.Screen, list: *Plist, style: c_int) ?*textures.Texture {
+/// The first color is not in the gradient.
+fn manyColors(screen: *screens.Screen, list: *Plist, direction: textures.Direction) ?*textures.Texture {
     if (count(list) < 3) {
         common.warning(@src(), tr("too few arguments in multicolor gradient specification"), .{});
         return null;
     }
-    // They belong to the texture, and there is a null behind them
-    const colors = gpa.alloc([*c]c.RColor, count(list)) catch common.oom();
-    @memset(colors, null);
-    for (colors[0 .. colors.len - 1], 1..) |*color, i| {
-        const value = colorAt(list, i) orelse {
-            for (colors) |old| if (old != null) gpa.destroy(@as(*c.RColor, old));
-            gpa.free(colors);
-            return null;
-        };
-        const own = gpa.create(c.RColor) catch common.oom();
-        own.* = value;
-        color.* = own;
-    }
-    return @ptrCast(@alignCast(textures.wTextureMakeMGradient(screen, style, colors.ptr)));
+    const first = colorAt(list, 1) orelse return null;
+    // They belong to the texture then
+    const colors = gpa.alloc(c.RColor, count(list) - 2) catch common.oom();
+    for (colors, 2..) |*color, i| color.* = colorAt(list, i) orelse {
+        gpa.free(colors);
+        return null;
+    };
+    return textures.wTextureMakeMGradient(screen, first, .{ .direction = direction, .colors = colors });
 }
 
-fn picture(screen: *screens.Screen, list: *Plist, style: c_int) ?*textures.Texture {
+fn picture(screen: *screens.Screen, list: *Plist, placement: textures.Placement) ?*textures.Texture {
     if (count(list) != 3) return null;
     const color = colorAt(list, 2) orelse return null;
-    return @ptrCast(@alignCast(textures.wTextureMakePixmap(screen, style, list.textAt(1) orelse return null, color)));
+    return textures.wTextureMakePixmap(screen, placement, list.textAt(1) orelse return null, color);
 }
 
-fn textured(screen: *screens.Screen, list: *Plist, style: c_int) ?*textures.Texture {
+fn textured(screen: *screens.Screen, list: *Plist, direction: textures.Direction) ?*textures.Texture {
     if (count(list) != 5) {
         common.warning(@src(), tr("bad number of arguments in textured gradient specification"), .{});
         return null;
@@ -148,7 +143,7 @@ fn textured(screen: *screens.Screen, list: *Plist, style: c_int) ?*textures.Text
     const colors = pairAt(list, 3) orelse return null;
     const opacity = opacityAt(list, 2);
     const file = list.textAt(1) orelse return null;
-    return @ptrCast(@alignCast(textures.wTextureMakeTGradient(screen, style, &colors[0], &colors[1], file, opacity)));
+    return textures.wTextureMakeTGradient(screen, .{ .direction = direction, .from = colors[0], .to = colors[1] }, file, opacity);
 }
 
 fn opacityAt(list: *Plist, index: usize) c_int {

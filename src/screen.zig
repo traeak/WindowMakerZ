@@ -122,18 +122,18 @@ pub const Screen = extern struct {
     frame_focused_border_color: c.RColor,
     frame_selected_border_color: c.RColor,
     /// Only the first one is used.
-    menu_title_texture: [3][*c]textures.Texture,
+    menu_title_texture: [3]?*textures.Texture,
     /// Like the colors.
-    window_title_texture: [3][*c]textures.Texture,
+    window_title_texture: [3]?*textures.Texture,
     /// Only the first one is used.
-    resizebar_texture: [3][*c]textures.Texture,
-    menu_item_texture: [*c]textures.Texture,
+    resizebar_texture: [3]?*textures.Texture,
+    menu_item_texture: ?*textures.Texture,
     /// For the arrows in menus.
-    menu_item_auxtexture: [*c]textures.Solid,
-    icon_title_texture: [*c]textures.Solid,
-    widget_texture: [*c]textures.Solid,
+    menu_item_auxtexture: textures.Solid,
+    icon_title_texture: textures.Solid,
+    widget_texture: textures.Solid,
     /// For shadows.
-    icon_back_texture: [*c]textures.Solid,
+    icon_back_texture: textures.Solid,
     icon_title_color: c.RColor,
     /// What outlines are drawn with.
     outline: ?*outline.Outline,
@@ -270,7 +270,7 @@ pub fn init(number: c_int) ?*Screen {
 
     input.wInitFocus(screen);
     screen.dock_shadow = cores.wCoreCreateShadow(screen, preferences.icon_size);
-    screen.workspace_name = present.wCreatePopup(screen, 0, screen.icon_back_texture.*.normal);
+    screen.workspace_name = present.wCreatePopup(screen, 0, screen.icon_back_texture.normal);
     ewmh.start(screen);
     _ = workspaces.wWorkspaceNew(screen);
     createPixmaps(screen);

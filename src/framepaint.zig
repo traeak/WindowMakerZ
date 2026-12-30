@@ -34,13 +34,13 @@ pub fn wFrameWindowPaint(frame: *framewin.Frame) void {
     }
     if (!all) return;
     const resizebar = frame.resizebar orelse return;
-    const texture: *textures.Texture = (frame.resizebar_texture orelse return).* orelse return;
+    const texture = (frame.resizebar_texture orelse return).* orelse return;
     show(resizebar, renderResizebar(frame, resizebar, texture));
 }
 
 /// Paints one of the buttons in the title bar.
 pub fn wFrameWindowPaintButton(frame: *framewin.Frame, button: *cores.Core, pushed: bool) void {
-    const back: Back = if (preferences.new_style == preferences.titlebars.new) .of(frame) else .{ .texture = frame.title_texture[frame.flags.look.index()], .image = null };
+    const back: Back = if (preferences.new_style == preferences.titlebars.new) .of(frame) else .{ .texture = frame.title_texture[frame.flags.look.index()].?, .image = null };
     defer back.release();
     show(button, renderButton(frame, button, back, pushed));
 }
@@ -62,18 +62,18 @@ fn blank(width: c_int, height: c_int, color: Color) ?*Image {
 
 /// What is behind the title. In the new style the buttons are pieces of it.
 const Back = struct {
-    texture: *textures.Texture,
+    texture: *const textures.Texture,
     /// All of it, without edges. Null for a solid color.
     image: ?*Image,
 
     fn of(frame: *const framewin.Frame) Back {
-        const texture: *textures.Texture = frame.title_texture[frame.flags.look.index()];
+        const texture = frame.title_texture[frame.flags.look.index()].?;
         return .{
             .texture = texture,
-            .image = if (texture.any.type == textures.kinds.solid)
+            .image = if (texture.fill == .solid)
                 null
             else
-                @ptrCast(textures.wTextureRenderImage(texture, frame.core.width + 1, frame.titlebar.?.height, textures.reliefs.flat)),
+                @ptrCast(textures.wTextureRenderImage(texture, frame.core.width + 1, frame.titlebar.?.height, .flat)),
         };
     }
 
@@ -89,8 +89,11 @@ const Back = struct {
                 return @ptrCast(part);
             }
         }
-        const image = blank(width, height, paint.colorOf(back.texture.any.color)) orelse return null;
-        if (back.texture.any.type == textures.kinds.solid) paint.drawBevel(.init(image), &back.texture.solid);
+        const image = blank(width, height, paint.colorOf(back.texture.color)) orelse return null;
+        switch (back.texture.fill) {
+            .solid => |*solid| paint.drawBevel(.init(image), solid),
+            else => {},
+        }
         return image;
     }
 };
@@ -170,7 +173,7 @@ fn renderTitle(frame: *const framewin.Frame, titlebar: *const cores.Core, back: 
 }
 
 fn renderButton(frame: *const framewin.Frame, button: *const cores.Core, back: Back, pushed: bool) ?*Image {
-    const widget: *const textures.Solid = frame.screen_ptr.widget_texture;
+    const widget = &frame.screen_ptr.widget_texture;
     const w = button.width;
     const h = button.height;
 
@@ -253,28 +256,31 @@ fn drawLanguage(frame: *const framewin.Frame, canvas: Canvas, pushed: bool) void
     canvas.clipped(area).text(font, x, y, label, color);
 }
 
-fn renderResizebar(frame: *const framewin.Frame, resizebar: *const cores.Core, texture: *textures.Texture) ?*Image {
+fn renderResizebar(frame: *const framewin.Frame, resizebar: *const cores.Core, texture: *const textures.Texture) ?*Image {
     const w = resizebar.width;
     const h = resizebar.height;
     // Where the parts meet that resize in one and in two directions
     const first: i32 = frame.resizebar_corner_width;
     const second = w - first - 2;
 
-    if (texture.any.type == textures.kinds.solid) {
-        const image = blank(w, h, paint.colorOf(texture.any.color)) orelse return null;
-        const canvas: Canvas = .init(image);
-        const light = paint.colorOf(texture.solid.light);
-        const dim = paint.colorOf(texture.solid.dim);
-        canvas.line(0, 0, w, 0, dim);
-        canvas.line(0, 1, w, 1, light);
-        for ([_]i32{ first, second }) |x| {
-            canvas.line(x, 2, x, h, dim);
-            canvas.line(x + 1, 2, x + 1, h, light);
-        }
-        return image;
+    switch (texture.fill) {
+        .solid => |solid| {
+            const image = blank(w, h, paint.colorOf(solid.normal)) orelse return null;
+            const canvas: Canvas = .init(image);
+            const light = paint.colorOf(solid.light);
+            const dim = paint.colorOf(solid.dim);
+            canvas.line(0, 0, w, 0, dim);
+            canvas.line(0, 1, w, 1, light);
+            for ([_]i32{ first, second }) |x| {
+                canvas.line(x, 2, x, h, dim);
+                canvas.line(x + 1, 2, x + 1, h, light);
+            }
+            return image;
+        },
+        else => {},
     }
 
-    const image: *Image = @ptrCast(textures.wTextureRenderImage(texture, w, h, textures.reliefs.flat) orelse return null);
+    const image: *Image = @ptrCast(textures.wTextureRenderImage(texture, w, h, .flat) orelse return null);
     const light: Color = .{ .red = 80, .green = 80, .blue = 80, .alpha = 0 };
     const dark: Color = .{ .red = 40, .green = 40, .blue = 40, .alpha = 0 };
     image.line(.subtract, 0, 0, w - 1, 0, dark);

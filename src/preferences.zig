@@ -254,7 +254,7 @@ pub var keychain_timeout_delay: c_int = 0;
 pub var swtileImage: [*c]c.RImage = null;
 pub var swbackImage: [9][*c]c.RImage = @splat(null);
 
-pub var wsmbackTexture: [*c]textures.Texture = null;
+pub var wsmbackTexture: ?*textures.Texture = null;
 
 pub var show_clip_title: u8 = 0;
 
