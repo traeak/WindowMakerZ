@@ -101,9 +101,9 @@ pub fn wMaximizeWindow(window: *Window, requested: c_int, wanted_head: c_int) vo
     }
 
     const wanted = requested & directions.all;
-    const frame = window.frame;
-    const top: c_int = frame.*.top_width;
-    const bottom: c_int = frame.*.bottom_width;
+    const frame = window.frame.?;
+    const top: c_int = frame.top_width;
+    const bottom: c_int = frame.bottom_width;
 
     var place: Place = undefined;
     if (wanted & directions.maximus != 0) {
@@ -140,26 +140,26 @@ pub fn wMaximizeWindow(window: *Window, requested: c_int, wanted_head: c_int) vo
 fn placeFor(window: *const Window, wanted: c_int, area: geometry.Area, borders: c_int) Place {
     const d = directions;
     const old = window.old_geometry;
-    const frame = window.frame;
-    const core = frame.*.core;
+    const frame = window.frame.?;
+    const core = frame.core;
     const width = area.x2 - area.x1;
     const height = area.y2 - area.y1;
     const half_width = @divTrunc(width, 2);
     const half_height = @divTrunc(height, 2);
-    const old_width = if (old.width != 0) old.width else unsigned(core.*.width);
-    const old_height = if (old.height != 0) old.height else unsigned(core.*.height);
+    const old_width = if (old.width != 0) old.width else unsigned(core.width);
+    const old_height = if (old.height != 0) old.height else unsigned(core.height);
 
     var place: Place = undefined;
     if (wanted & d.central != 0) {
         // At the edge if it is too large
-        if (core.*.height > height) {
+        if (core.height > height) {
             place.y = area.y1;
             place.height = unsigned(height - borders);
         } else {
-            place.height = old_height +% unsigned(@as(c_int, frame.*.top_width) + frame.*.bottom_width);
+            place.height = old_height +% unsigned(@as(c_int, frame.top_width) + frame.bottom_width);
             place.y = area.y1 +% half_height -% half(place.height);
         }
-        if (core.*.width > width) {
+        if (core.width > width) {
             place.x = area.x1;
             place.width = unsigned(width - borders);
         } else {
@@ -204,8 +204,8 @@ const Edges = struct {
     bottom: c_int,
 
     fn of(window: *const Window) Edges {
-        const core = window.frame.*.core;
-        return from(window.frame_x, window.frame_y, core.*.width, core.*.height);
+        const core = window.frame.?.core;
+        return from(window.frame_x, window.frame_y, core.width, core.height);
     }
 
     fn from(x: c_int, y: c_int, width: c_int, height: c_int) Edges {
@@ -231,7 +231,7 @@ const Others = struct {
     fn edges(others: *Others) ?Edges {
         while (others.next) |window| {
             others.next = window.prev;
-            if (window.frame.*.workspace != others.workspace) continue;
+            if (window.frame.?.workspace != others.workspace) continue;
             if (window.flags.miniaturized or window.flags.hidden) continue;
             return .of(window);
         }
@@ -248,8 +248,8 @@ fn withoutOverlap(window: *Window, area: geometry.Area) Place {
     } else .of(window);
 
     var around: c_int = if (common.hasBorder(window)) 2 * window.screen_ptr.*.frame_border_width else 0;
-    if (common.hasTitlebar(window)) around += window.frame.*.top_width;
-    if (common.hasResizebar(window)) around += window.frame.*.bottom_width;
+    if (common.hasTitlebar(window)) around += window.frame.?.top_width;
+    if (common.hasResizebar(window)) around += window.frame.?.bottom_width;
 
     // Up and down first
     var free: Edges = .{ .left = area.x1, .right = area.x2, .top = area.y1, .bottom = area.y2 };

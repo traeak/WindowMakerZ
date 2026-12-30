@@ -74,7 +74,7 @@ pub fn wArrangeIcons(screen: *screens.Screen, all: c.Bool) void {
         if (@hasDecl(c, "USE_ANIMATIONS") and preferences.no_animations == 0 and
             (icon.x_pos != place.x or icon.y_pos != place.y))
         {
-            slide.slide_window(icon.icon.*.core.*.window, icon.x_pos, icon.y_pos, place.x, place.y);
+            slide.slide_window(icon.icon.*.core.?.window, icon.x_pos, icon.y_pos, place.x, place.y);
         }
         appicons.wAppIconMove(icon, place.x, place.y);
     }
@@ -86,14 +86,14 @@ pub fn wArrangeIcons(screen: *screens.Screen, all: c.Bool) void {
             window.flags.icon_moved = false;
         };
         if (window.icon == null or !window.flags.miniaturized or window.flags.hidden) continue;
-        if (window.frame.*.workspace != screen.current_workspace and !common.isOmnipresent(window) and
+        if (window.frame.?.workspace != screen.current_workspace and !common.isOmnipresent(window) and
             preferences.sticky_icons == 0) continue;
         const head = xinerama.wGetHeadForWindow(window);
         if (all == 0 and window.flags.icon_moved) continue;
 
         const place = yards[cast(usize, head)].next();
         if (window.icon_x != place.x or window.icon_y != place.y) {
-            slide.move_window(window.icon.*.core.*.window, window.icon_x, window.icon_y, place.x, place.y);
+            slide.move_window(window.icon.*.core.?.window, window.icon_x, window.icon_y, place.x, place.y);
         }
         window.icon_x = place.x;
         window.icon_y = place.y;

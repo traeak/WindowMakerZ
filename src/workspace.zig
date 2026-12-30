@@ -137,7 +137,7 @@ pub fn wWorkspaceDelete(screen: *screens.Screen, number: c_int) c.Bool {
 
     var next: ?*windows.Window = screen.focused_window;
     while (next) |window| : (next = window.prev) {
-        if (isOmnipresent(window) or window.frame.*.workspace != number) continue;
+        if (isOmnipresent(window) or window.frame.?.workspace != number) continue;
         var text: [256]u8 = undefined;
         _ = c.snprintf(&text, text.len, tr("Workspace \"%s\" in use; cannot delete"), workspace.name);
         _ = dialogs.wMessageDialog(screen, tr("Error"), &text, tr("OK"), null, null);
@@ -269,8 +269,8 @@ pub fn wWorkspaceForceChange(screen: *screens.Screen, number: c_int) void {
     const clip = screen.workspaces[@intCast(number)].*.clip;
     if (hasClips() and (clip.*.auto_collapse or clip.*.auto_raise_lower)) {
         // Then it notices if the pointer is on it
-        cores.wCoreUnmap(screen.clip_icon.*.icon.*.core);
-        cores.wCoreMap(screen.clip_icon.*.icon.*.core);
+        cores.wCoreUnmap(screen.clip_icon.*.icon.*.core.?);
+        cores.wCoreMap(screen.clip_icon.*.icon.*.core.?);
     } else if (screen.clip_icon) |icon| {
         iconpaint.wIconPaint(icon.*.icon);
     }
@@ -305,7 +305,7 @@ fn showWindows(screen: *screens.Screen, number: c_int) ?*windows.Window {
             // They come along
             windowplace.wWindowChangeWorkspace(window, number);
             if (!window.flags.miniaturized and wanted == null) wanted = window;
-        } else if (window.frame.*.workspace == number) {
+        } else if (window.frame.?.workspace == number) {
             if (window.flags.hidden) continue;
             if (!window.flags.mapped and !window.flags.miniaturized) {
                 windowplace.wWindowMap(window);
@@ -313,16 +313,16 @@ fn showWindows(screen: *screens.Screen, number: c_int) ?*windows.Window {
             }
             if (ownMiniwindow(window)) |icon| {
                 icon.mapped = true;
-                cores.wCoreMap(icon.core);
+                cores.wCoreMap(icon.core.?);
             }
         } else if (isOmnipresent(window)) {
-            window.frame.*.workspace = @intCast(number);
+            window.frame.?.workspace = @intCast(number);
             if (objects.wApplicationOf(window.main_window)) |application| application.last_workspace = number;
             if (omnipresent == null and isShown(window)) omnipresent = window;
         } else {
             if (isShown(window) and !window.flags.changing_workspace) hidden.append(gpa, window) catch common.oom();
             if (ownMiniwindow(window)) |icon| {
-                cores.wCoreUnmap(icon.core);
+                cores.wCoreUnmap(icon.core.?);
                 icon.mapped = false;
             }
         }

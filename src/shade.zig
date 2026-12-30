@@ -32,7 +32,7 @@ fn changed(window: *windows.Window) void {
 pub fn wShadeWindow(window: *windows.Window) void {
     if (window.flags.shaded) return;
     const screen: *screens.Screen = window.screen_ptr;
-    const frame = window.frame;
+    const frame = window.frame.?;
 
     x11_client.wClientLower(window);
     if (isAnimated(window) and !screen.flags.startup) rollUp(window);
@@ -42,8 +42,8 @@ pub fn wShadeWindow(window: *windows.Window) void {
     // The program did not do that, so the window is not withdrawn
     x11_client.wClientUnmapQuietly(window);
 
-    framewin.wFrameWindowResize(frame, frame.*.core.*.width, frame.*.top_width - 1);
-    window.client.y = @truncate(@as(i64, window.frame_y) - window.client.height + frame.*.top_width);
+    framewin.wFrameWindowResize(frame, frame.core.width, frame.top_width - 1);
+    window.client.y = @truncate(@as(i64, window.frame_y) - window.client.height + frame.top_width);
     x11_client.wWindowSynthConfigureNotify(window);
     changed(window);
 
@@ -53,15 +53,15 @@ pub fn wShadeWindow(window: *windows.Window) void {
 
 pub fn wUnshadeWindow(window: *windows.Window) void {
     if (!window.flags.shaded) return;
-    const frame = window.frame;
+    const frame = window.frame.?;
     window.flags.shaded = false;
     window.flags.mapped = true;
     x11_client.wClientMap(window);
 
     if (isAnimated(window)) unroll(window);
     window.flags.skip_next_animation = false;
-    framewin.wFrameWindowResize(frame, frame.*.core.*.width, @intCast(fullHeight(window)));
-    window.client.y = window.frame_y + frame.*.top_width;
+    framewin.wFrameWindowResize(frame, frame.core.width, @intCast(fullHeight(window)));
+    window.client.y = window.frame_y + frame.top_width;
     x11_client.wWindowSynthConfigureNotify(window);
 
     // The program did not have the focus while the window was shaded
@@ -70,7 +70,7 @@ pub fn wUnshadeWindow(window: *windows.Window) void {
 }
 
 fn fullHeight(window: *const windows.Window) i64 {
-    return @as(i64, window.frame.*.top_width) + window.client.height + window.frame.*.bottom_width;
+    return @as(i64, window.frame.?.top_width) + window.client.height + window.frame.?.bottom_width;
 }
 
 fn isAnimated(window: *const windows.Window) bool {
@@ -84,10 +84,10 @@ fn currentSpeed() Speed {
 fn rollUp(window: *windows.Window) void {
     const start = c.time(null);
     const speed = currentSpeed();
-    const core = window.frame.*.core;
-    const top: c_int = window.frame.*.top_width;
-    const width: c_uint = @intCast(core.*.width);
-    var height = core.*.height;
+    const core = window.frame.?.core;
+    const top: c_int = window.frame.?.top_width;
+    const width: c_uint = @intCast(core.width);
+    var height = core.height;
     const step = @max(1, @divTrunc(height, speed.steps));
     var y = top;
     while (height > top + 1) {
@@ -105,11 +105,11 @@ fn rollUp(window: *windows.Window) void {
 fn unroll(window: *windows.Window) void {
     const start = c.time(null);
     const speed = currentSpeed();
-    const core = window.frame.*.core;
-    const top: c_int = window.frame.*.top_width;
-    const width: c_uint = @intCast(core.*.width);
+    const core = window.frame.?.core;
+    const top: c_int = window.frame.?.top_width;
+    const width: c_uint = @intCast(core.width);
     const end = fullHeight(window);
-    var height: c_int = top + window.frame.*.bottom_width;
+    var height: c_int = top + window.frame.?.bottom_width;
     var y: c_int = @truncate(@as(i64, top) - window.client.height);
     const step = @max(1, @divTrunc(cast(c_int, @abs(y)), speed.steps));
     x11_client.wClientMove(window, 0, y);

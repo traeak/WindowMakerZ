@@ -74,8 +74,8 @@ const Frame = struct {
         var next: ?*windows.Window = screen.focused_window;
         while (next) |window| : (next = window.prev) {
             if (window.flags.miniaturized or window.flags.hidden) continue;
-            if (window.frame.*.workspace != screen.current_workspace and !common.isOmnipresent(window)) continue;
-            const core: *const cores.Core = window.frame.*.core;
+            if (window.frame.?.workspace != screen.current_workspace and !common.isOmnipresent(window)) continue;
+            const core: *const cores.Core = window.frame.?.core;
             if (window.frame_x >= frame.x1 and window.frame_y >= frame.y1 and
                 window.frame_x +| core.width <= frame.x2 and window.frame_y +| core.height <= frame.y2)
             {

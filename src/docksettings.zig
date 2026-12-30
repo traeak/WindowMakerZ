@@ -47,7 +47,7 @@ pub const DockSettings = struct {
         settings.icon = icon;
         settings.closed = false;
         settings.chooser = null;
-        const screen: *screens.Screen = icon.icon.*.core.*.screen_ptr;
+        const screen: *screens.Screen = icon.icon.*.core.?.screen_ptr;
         const scale: Scale = .current();
         try settings.fill(screen, scale);
         icon.panel = settings;

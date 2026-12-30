@@ -547,14 +547,14 @@ pub fn open(dock: *Dock, icon: *AppIcon, event: *events.Event) void {
     const x = if (dock.type != dock_file.kinds.dock)
         centered(screen, menu, event)
     else if (dock.on_right_side)
-        dock.x_pos + iconSize() - menu.frame.core.*.width - 3
+        dock.x_pos + iconSize() - menu.frame.core.width - 3
     else
         dock.x_pos;
     show(menu, x, event);
 }
 
 pub fn centered(screen: *const Screen, menu: *const Menu, event: *const events.Event) c_int {
-    const width = menu.frame.core.*.width;
+    const width = menu.frame.core.width;
     const x = event.x_root - @divTrunc(width, 2) - 1;
     if (x < 0) return 0;
     return if (x + width > screen.scr_width - 2) screen.scr_width - width - 4 else x;

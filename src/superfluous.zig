@@ -26,13 +26,13 @@ pub fn wShowGhostIcon(icon: *icons.Icon, window: c.Window) void {
     const image: *c.RImage = iconpaint.wIconRenderPicture(icon) orelse return;
     defer c.RReleaseImage(image);
     c.RClearImage(image, &.{ .red = 0xff, .green = 0xff, .blue = 0xff, .alpha = 200 });
-    present.wShowImage(icon.core.*.screen_ptr, window, image);
+    present.wShowImage(icon.core.?.screen_ptr, window, image);
 }
 
 pub fn DoWindowBirth(window: *windows.Window) void {
     if (!@hasDecl(c, "WINDOW_BIRTH_ZOOM")) return;
-    const width = cast(c_int, window.frame.*.core.*.width);
-    const height = cast(c_int, window.frame.*.core.*.height);
+    const width = cast(c_int, window.frame.?.core.width);
+    const height = cast(c_int, window.frame.?.core.height);
     const x = window.frame_x + @divTrunc(width - @min(width, 20), 2);
     const y = window.frame_y + @divTrunc(height - @min(height, 20), 2);
     zoom.animate(
@@ -94,7 +94,7 @@ pub fn wAppBounce(application: *applications.Application) void {
 fn move(bounce: *Bounce) void {
     const application = bounce.application;
     const app_icon: *appicons.AppIcon = application.app_icon orelse return;
-    const core = app_icon.icon.*.core;
+    const core = app_icon.icon.*.core.?;
     const x = app_icon.x_pos;
     const y = app_icon.y_pos;
 
@@ -119,7 +119,7 @@ fn move(bounce: *Bounce) void {
 
 /// Away from the nearest edge of the monitor. In a dock, away from the dock.
 fn directionOf(app_icon: *appicons.AppIcon) Direction {
-    const screen: *screens.Screen = app_icon.icon.*.core.*.screen_ptr;
+    const screen: *screens.Screen = app_icon.icon.*.core.?.screen_ptr;
     const size = 64;
     const place: geometry.Rect = .{
         .pos = .{ .x = app_icon.x_pos, .y = app_icon.y_pos },

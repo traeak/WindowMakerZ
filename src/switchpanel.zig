@@ -207,7 +207,7 @@ const Focus = enum { never, hidden, possible };
 fn focusOf(window: *windows.Window) Focus {
     const all_workspaces = preferences.cycle_all_workspaces != 0;
     const screen = window.screen_ptr;
-    if (!all_workspaces and window.frame.*.workspace != screen.*.current_workspace) return .never;
+    if (!all_workspaces and window.frame.?.workspace != screen.*.current_workspace) return .never;
     if (preferences.cycle_active_head_only != 0 and xinerama.wGetHeadForWindow(window) != xinerama.wGetHeadForPointerLocation(screen)) return .never;
     if (common.hasAttribute(window, "no_focusable")) return .never;
     const flags = window.flags;
@@ -297,7 +297,7 @@ fn draw(panel: *const Panel) void {
 fn drawTitle(panel: *const Panel, canvas: Canvas) void {
     const look = panel.look;
     const font = look.font;
-    const title: [*c]const u8 = panel.at(panel.current).window.frame.*.title;
+    const title: [*c]const u8 = panel.at(panel.current).window.frame.?.title;
     const available = look.w - 2 * look.border;
     const shortened: [*c]u8 = if (title != null) fonts.shorten(look.font, title, available) else null;
     defer if (shortened != null) common.free(shortened);

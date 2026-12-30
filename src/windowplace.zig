@@ -25,7 +25,7 @@ const windows = @import("window.zig");
 const Window = windows.Window;
 
 pub fn wWindowMap(window: *Window) void {
-    cores.wCoreMap(window.frame.*.core);
+    cores.wCoreMap(window.frame.?.core);
     if (window.flags.shaded) return;
     x11_client.wClientMapQuietly(window);
     window.flags.mapped = true;
@@ -35,7 +35,7 @@ pub fn wWindowUnmap(window: *Window) void {
     window.flags.mapped = false;
     // Without an event, which would mean that the program does not want it anymore
     x11_client.wClientUnmapQuietly(window);
-    cores.wCoreUnmap(window.frame.*.core);
+    cores.wCoreUnmap(window.frame.?.core);
 }
 
 // Its size
@@ -85,7 +85,7 @@ pub fn wWindowCropSize(window: *const Window, max_width: c_uint, max_height: c_u
 /// The place is that of the frame, the size is that of the program. wWindowConstrainSize()
 /// has to check the size before.
 pub fn wWindowConfigure(window: *Window, wanted_x: c_int, wanted_y: c_int, wanted_width: c_int, wanted_height: c_int) void {
-    const frame: *framewin.Frame = window.frame;
+    const frame: *framewin.Frame = window.frame.?;
     const core: *cores.Core = frame.core;
     var x = wanted_x;
     var y = wanted_y;
@@ -126,13 +126,13 @@ fn setPlace(window: *Window, x: c_int, y: c_int) void {
     window.frame_x = x;
     window.frame_y = y;
     window.client.x = x +% border;
-    window.client.y = y +% window.frame.*.top_width +% border;
+    window.client.y = y +% window.frame.?.top_width +% border;
 }
 
 /// The program does not hear of it. That is for the end of a move, with
 /// wWindowSynthConfigureNotify().
 pub fn wWindowMove(window: *Window, wanted_x: c_int, wanted_y: c_int) void {
-    const core: *cores.Core = window.frame.*.core;
+    const core: *cores.Core = window.frame.?.core;
     var x = wanted_x;
     var y = wanted_y;
     if (hasAttribute(window, "dont_move_off")) _ = screens.wScreenBringInside(window.screen_ptr, &x, &y, core.width, core.height);
@@ -142,7 +142,7 @@ pub fn wWindowMove(window: *Window, wanted_x: c_int, wanted_y: c_int) void {
 
 /// Its monitor may be gone.
 pub fn wWindowSnapToHead(window: *Window) void {
-    const core: *const cores.Core = window.frame.*.core;
+    const core: *const cores.Core = window.frame.?.core;
     const border = if (common.hasBorder(window)) window.screen_ptr.*.frame_border_width else 0;
     var x = window.frame_x -% border;
     var y = window.frame_y -% border;
@@ -155,7 +155,7 @@ pub fn wWindowSnapToHead(window: *Window) void {
 
 pub fn wWindowChangeWorkspace(window: *Window, workspace: c_int) void {
     const screen: *screens.Screen = window.screen_ptr;
-    const frame: *framewin.Frame = window.frame;
+    const frame: *framewin.Frame = window.frame.?;
     const flags = &window.flags;
     if (workspace >= screen.workspace_count or workspace < 0 or workspace == frame.workspace) return;
 
@@ -186,7 +186,7 @@ pub fn wWindowChangeWorkspace(window: *Window, workspace: c_int) void {
 
 fn showIcon(window: *const Window, there: bool) void {
     const icon: *icons.Icon = window.icon orelse return;
-    if (there) cores.wCoreMap(icon.core) else cores.wCoreUnmap(icon.core);
+    if (there) cores.wCoreMap(icon.core.?) else cores.wCoreUnmap(icon.core.?);
     icon.mapped = there;
 }
 

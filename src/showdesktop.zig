@@ -95,7 +95,7 @@ pub fn bringBack(screen: *screens.Screen) void {
     while (left > 0) {
         left -= 1;
         const window = sorted.items[left];
-        if (isThere(screen, window) and !window.flags.miniaturized) stacking.wRaiseFrame(window.frame.*.core);
+        if (isThere(screen, window) and !window.flags.miniaturized) stacking.wRaiseFrame(window.frame.?.core);
     }
 
     if (workspace != screen.current_workspace) workspaces.wWorkspaceChange(screen, workspace);

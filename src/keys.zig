@@ -151,13 +151,13 @@ pub fn languageChanged() void {
         const screen: *screens.Screen = startup.wScreenWithNumber(@intCast(i)).?;
         const window: *windows.Window = screen.focused_window orelse continue;
         if (!window.flags.focused) continue;
-        const frame = window.frame;
+        const frame = window.frame.?;
         const language = keyboard.wLanguage();
-        if (frame.*.languagemode != language) {
-            frame.*.last_languagemode = frame.*.languagemode;
-            frame.*.languagemode = language;
-            keyboard.wLanguageLabel(language, &frame.*.language_label);
+        if (frame.languagemode != language) {
+            frame.last_languagemode = frame.languagemode;
+            frame.languagemode = language;
+            keyboard.wLanguageLabel(language, &frame.language_label);
         }
-        if (@hasDecl(c, "XKB_BUTTON_HINT")) if (frame.*.language_button != null) framepaint.wFrameWindowPaint(frame);
+        if (@hasDecl(c, "XKB_BUTTON_HINT")) if (frame.language_button != null) framepaint.wFrameWindowPaint(frame);
     }
 }

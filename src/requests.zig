@@ -93,7 +93,7 @@ fn forWindow(window: *windows.Window, event: *const events_zig.Event) bool {
 fn activate(window: *windows.Window, source: c_long) void {
     const from_pager = 2;
     const screen: *screens.Screen = window.screen_ptr;
-    if (window.frame.*.workspace != screen.current_workspace and source != from_pager and
+    if (window.frame.?.workspace != screen.current_workspace and source != from_pager and
         !hasAttribute(window, "focus_across_wksp")) return;
     showdesktop.bringBack(screen);
     // That handles other events, and this window can go away
@@ -112,7 +112,7 @@ fn moveOrResize(window: *windows.Window, data: *const [5]c_long) void {
     const y: c_int = @truncate(data[1]);
     const direction: c_int = @truncate(data[2]);
     const button: c_int = @truncate(data[3]);
-    const frame = window.frame.*.core.*.window;
+    const frame = window.frame.?.core.window;
     if (direction == ewmh.moveresize.cancel) {
         if (window.moveresize.active != 0) input.wSendButtonRelease(frame, @bitCast(button), x, y);
         return;

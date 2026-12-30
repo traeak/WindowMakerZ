@@ -39,7 +39,7 @@ const Cycle = struct {
         cycle.chosen = window;
         const new = window orelse return;
         // The focused window may be above one that has the whole screen
-        if (cycle.focused.flags.fullscreen) stacking.ChangeStackingLevel(cycle.focused.frame.*.core, windowlevels.normal);
+        if (cycle.focused.flags.fullscreen) stacking.ChangeStackingLevel(cycle.focused.frame.?.core, windowlevels.normal);
         windowfocus.wWindowFocus(new, cycle.focused);
         cycle.focused = new;
         if (preferences.circ_raise == 0) return;
@@ -52,9 +52,9 @@ const Cycle = struct {
         const panel_window = switchpanel.wSwitchPanelGetWindow(cycle.panel.?);
         if (!window.flags.mapped and !window.flags.shaded) return;
         if (panel_window != c.None) {
-            cores.wCorePlaceUnderWindow(window.frame.*.core, panel_window);
+            cores.wCorePlaceUnderWindow(window.frame.?.core, panel_window);
         } else {
-            cores.wCoreRaise(window.frame.*.core);
+            cores.wCoreRaise(window.frame.?.core);
         }
     }
 
@@ -160,7 +160,7 @@ pub fn StartWindozeCycle(window: ?*Window, start: *const events.Event, next: c.B
         .class_only = class_only != 0,
         .binding = binding,
         .focused = first,
-        .chosen = if (first.frame.*.workspace == screen.current_workspace) first else null,
+        .chosen = if (first.frame.?.workspace == screen.current_workspace) first else null,
     };
     if (cycle.panel) |panel| {
         cycle.choose(if (first.flags.mapped and preferences.panel_only_open == 0)
@@ -181,7 +181,7 @@ pub fn StartWindozeCycle(window: ?*Window, start: *const events.Event, next: c.B
     if (cycle.panel) |panel| switchpanel.wSwitchPanelDestroy(panel);
 
     if (outcome != .canceled) if (cycle.chosen) |chosen| {
-        stacking.wRaiseFrame(chosen.frame.*.core);
+        stacking.wRaiseFrame(chosen.frame.?.core);
         stacking.CommitStacking(screen);
         if (chosen.flags.mapped or focus.wMakeWindowVisible(chosen) != 0) focus.wSetFocusTo(screen, chosen);
     };

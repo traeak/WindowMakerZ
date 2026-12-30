@@ -70,10 +70,10 @@ fn releaseWindows(screen: *managed.Screen) void {
     while (left > 0) {
         left -= 1;
         var core = levels[left].top;
-        while (@as(?*cores.Core, core.stacking.*.under)) |under| core = under;
+        while (core.stacking.?.under) |under| core = under;
         var next: ?*cores.Core = core;
         while (next) |current| {
-            next = current.stacking.*.above;
+            next = current.stacking.?.above;
             if (current.descriptor.parent_type != .window) continue;
             const window: *windows.Window = @ptrCast(@alignCast(current.descriptor.parent));
             const client = window.client_win;

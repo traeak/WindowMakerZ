@@ -48,8 +48,8 @@ fn realize(menu: *menus.Menu) void {
     var title_width: i32 = 0;
     var title_height: i32 = 0;
     if (menu.flags.titled) {
-        title_height = frame.*.top_width;
-        title_width = screen.menu_title_font.?.width(textOf(frame.*.title)) + title_height +
+        title_height = frame.top_width;
+        title_width = screen.menu_title_font.?.width(textOf(frame.title)) + title_height +
             @as(i32, if (preferences.new_style == preferences.titlebars.new) 16 else 8);
     }
 
@@ -72,7 +72,7 @@ fn realize(menu: *menus.Menu) void {
 
     menu.entry_height = entry_height;
     cores.wCoreConfigure(menu.menu, 0, title_height, width, height);
-    framewin.wFrameWindowResize(frame, width, height + frame.*.top_width + frame.*.bottom_width);
+    framewin.wFrameWindowResize(frame, width, height + frame.top_width + frame.bottom_width);
     menu.flags.realized = true;
     wMenuPaint(menu);
 }

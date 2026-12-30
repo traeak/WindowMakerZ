@@ -247,7 +247,7 @@ fn moveDock(dock: *Dock, main: *AppIcon, press: *const events.Event) void {
     }
     input.wUngrabPointer();
     if (dock.type == dock_file.kinds.drawer) move.dropDrawer();
-    if (superfluous) cores.wCoreSetBackground(move.screen.dock_shadow, .{ .red = 255, .green = 255, .blue = 255, .alpha = 255 });
+    if (superfluous) cores.wCoreSetBackground(move.screen.dock_shadow.?, .{ .red = 255, .green = 255, .blue = 255, .alpha = 255 });
 }
 
 const Move = struct {
@@ -266,11 +266,11 @@ const Move = struct {
     has_begun: bool = false,
 
     fn showShadow(move: *Move, superfluous: bool) void {
-        const shadow = move.screen.dock_shadow;
+        const shadow = move.screen.dock_shadow.?;
         const size = cast(c_uint, iconSize());
         cores.wCorePlaceUnder(shadow, coreOf(move.main));
         cores.wCoreMoveResize(shadow, move.x, move.y, size, size);
-        if (superfluous) superfluous_zig.wShowGhostIcon(move.main.icon, shadow.*.window);
+        if (superfluous) superfluous_zig.wShowGhostIcon(move.main.icon, shadow.window);
         cores.wCoreMap(shadow);
     }
 
@@ -309,7 +309,7 @@ const Move = struct {
                 if (slots.wDockSnapIcon(real_dock, move.main, move.x, move.y, &column, &row, c.True) != 0) {
                     move.shadow_x = position(real_dock.x_pos, column);
                     move.shadow_y = position(real_dock.y_pos, row);
-                    cores.wCoreMove(move.screen.dock_shadow, move.shadow_x, move.shadow_y);
+                    cores.wCoreMove(move.screen.dock_shadow.?, move.shadow_x, move.shadow_y);
                 }
                 dock_file.move(dock, move.x, move.y);
             },
@@ -345,7 +345,7 @@ const Move = struct {
 
     fn dropDrawer(move: *Move) void {
         const drawer = move.dock;
-        const shadow = move.screen.dock_shadow;
+        const shadow = move.screen.dock_shadow.?;
         const windows = gpa.alloc(c.Window, @intCast(drawer.icon_count)) catch common.oom();
         defer gpa.free(windows);
         // The one on the left is first

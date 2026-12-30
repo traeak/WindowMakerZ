@@ -23,16 +23,19 @@ pub fn wFrameWindowPaint(frame: *framewin.Frame) void {
     frame.flags.painted = true;
     if (frame.flags.is_client_window_frame) frame.flags.justification = @intCast(preferences.title_justification);
 
-    if (frame.titlebar != null) {
+    if (frame.titlebar) |titlebar| {
         const back: Back = .of(frame);
         defer back.release();
-        show(frame.titlebar, renderTitle(frame, back));
-        for ([_][*c]cores.Core{ frame.left_button, languageButton(frame), frame.right_button }) |button| {
-            if (button != null) show(button, renderButton(frame, button, back, false));
+        show(titlebar, renderTitle(frame, titlebar, back));
+        for ([_]?*cores.Core{ frame.left_button, languageButton(frame), frame.right_button }) |each| {
+            const button = each orelse continue;
+            show(button, renderButton(frame, button, back, false));
         }
     }
-    if (all and frame.resizebar != null and frame.resizebar_texture != null and frame.resizebar_texture[0] != null)
-        show(frame.resizebar, renderResizebar(frame));
+    if (!all) return;
+    const resizebar = frame.resizebar orelse return;
+    const texture: *textures.Texture = (frame.resizebar_texture orelse return).* orelse return;
+    show(resizebar, renderResizebar(frame, resizebar, texture));
 }
 
 /// Paints one of the buttons in the title bar.
@@ -45,7 +48,7 @@ pub fn wFrameWindowPaintButton(frame: *framewin.Frame, button: *cores.Core, push
 fn show(window: *cores.Core, image: ?*Image) void {
     const rendered = image orelse return;
     defer rendered.release();
-    present.setBackground(window.screen_ptr.*.rcontext.?, window.window, rendered);
+    present.setBackground(window.screen_ptr.rcontext.?, window.window, rendered);
 }
 
 fn blank(width: c_int, height: c_int, color: Color) ?*Image {
@@ -70,7 +73,7 @@ const Back = struct {
             .image = if (texture.any.type == textures.kinds.solid)
                 null
             else
-                @ptrCast(textures.wTextureRenderImage(texture, frame.core.*.width + 1, frame.titlebar.*.height, textures.reliefs.flat)),
+                @ptrCast(textures.wTextureRenderImage(texture, frame.core.width + 1, frame.titlebar.?.height, textures.reliefs.flat)),
         };
     }
 
@@ -95,7 +98,7 @@ const Back = struct {
 /// Only with -Dmodelock.
 pub const has_language = @hasDecl(c, "XKB_BUTTON_HINT");
 
-fn languageButton(frame: *const framewin.Frame) [*c]cores.Core {
+fn languageButton(frame: *const framewin.Frame) ?*cores.Core {
     return if (has_language) frame.language_button else null;
 }
 
@@ -116,30 +119,29 @@ pub const Shown = struct {
     }
 };
 
-fn renderTitle(frame: *const framewin.Frame, back: Back) ?*Image {
-    const titlebar: *cores.Core = frame.titlebar;
+fn renderTitle(frame: *const framewin.Frame, titlebar: *const cores.Core, back: Back) ?*Image {
     const new_style = preferences.new_style == preferences.titlebars.new;
     const shown: Shown = .of(frame);
 
     var start: c_int = 0;
     if (new_style) {
-        if (shown.left) start += frame.left_button.*.width;
-        if (shown.language) start += languageButton(frame).*.width;
+        if (shown.left) start += frame.left_button.?.width;
+        if (shown.language) start += languageButton(frame).?.width;
     }
     const image = back.piece(start, titlebar.width, titlebar.height) orelse return null;
-    if (frame.title == null) return image;
+    const whole_title = frame.title orelse return image;
 
     // Where the text may be
     var left: c_int = 6;
     var right: c_int = 6;
     if (!new_style) {
-        if (shown.left) left += frame.left_button.*.width + 3;
-        if (shown.language) left += languageButton(frame).*.width;
-        if (shown.right) right += frame.right_button.*.width + 3;
+        if (shown.left) left += frame.left_button.?.width + 3;
+        if (shown.language) left += languageButton(frame).?.width;
+        if (shown.right) right += frame.right_button.?.width + 3;
     }
     const all_buttons = new_style or (shown.left and (shown.language or !has_language) and shown.right);
 
-    const shortened = fonts.shorten(frame.font.*.?, frame.title, titlebar.width - left - right);
+    const shortened = fonts.shorten(frame.font.*.?, whole_title, titlebar.width - left - right);
     defer common.free(shortened);
     const title = paint.textOf(shortened);
     const font = frame.font.*.?;
@@ -168,15 +170,15 @@ fn renderTitle(frame: *const framewin.Frame, back: Back) ?*Image {
 }
 
 fn renderButton(frame: *const framewin.Frame, button: *const cores.Core, back: Back, pushed: bool) ?*Image {
-    const widget: *const textures.Solid = frame.screen_ptr.*.widget_texture;
+    const widget: *const textures.Solid = frame.screen_ptr.widget_texture;
     const w = button.width;
     const h = button.height;
 
     const image = switch (preferences.new_style) {
-        preferences.titlebars.new => back.piece(if (button == @as(?*const cores.Core, frame.right_button))
-            frame.core.*.width + 1 - w
-        else if (button == @as(?*const cores.Core, languageButton(frame)) and Shown.of(frame).left)
-            frame.left_button.*.width
+        preferences.titlebars.new => back.piece(if (button == frame.right_button)
+            frame.core.width + 1 - w
+        else if (button == languageButton(frame) and Shown.of(frame).left)
+            frame.left_button.?.width
         else
             0, w, h),
         else => |style| solid: {
@@ -200,13 +202,13 @@ fn renderButton(frame: *const framewin.Frame, button: *const cores.Core, back: B
         else => canvas.fill(.{ .x = 0, .y = 0, .w = w - 2, .h = h - 2 }, paint.black),
     };
 
-    if (button == @as(?*const cores.Core, languageButton(frame))) {
+    if (button == languageButton(frame)) {
         drawLanguage(frame, canvas, pushed);
     } else {
-        const symbol = if (button == @as(?*const cores.Core, frame.left_button)) frame.lbutton_image else frame.rbutton_image;
-        if (symbol != null) {
-            if (symbol.*.picture) |picture| drawSymbol(frame, canvas, @ptrCast(@alignCast(picture)), pushed);
-        }
+        const symbol = if (button == frame.left_button) frame.lbutton_image else frame.rbutton_image;
+        if (symbol) |pixmap| if (pixmap.picture) |picture| {
+            drawSymbol(frame, canvas, @ptrCast(@alignCast(picture)), pushed);
+        };
     }
     return image;
 }
@@ -253,10 +255,9 @@ fn drawLanguage(frame: *const framewin.Frame, canvas: Canvas, pushed: bool) void
     canvas.clipped(area).text(font, x, y, label, color);
 }
 
-fn renderResizebar(frame: *const framewin.Frame) ?*Image {
-    const texture: *textures.Texture = frame.resizebar_texture[0];
-    const w = frame.resizebar.*.width;
-    const h = frame.resizebar.*.height;
+fn renderResizebar(frame: *const framewin.Frame, resizebar: *const cores.Core, texture: *textures.Texture) ?*Image {
+    const w = resizebar.width;
+    const h = resizebar.height;
     // Where the parts meet that resize in one and in two directions
     const first: i32 = frame.resizebar_corner_width;
     const second = w - first - 2;

@@ -78,15 +78,15 @@ const testing = std.testing;
 
 test Levels {
     const gpa = testing.allocator;
-    var stackings: [4]x11_window_zig.Stacking = @splat(std.mem.zeroes(x11_window_zig.Stacking));
-    var cores: [4]Core = @splat(std.mem.zeroes(Core));
+    var stackings: [4]x11_window_zig.Stacking = @splat(.{ .window_level = 0 });
+    var cores: [4]Core = undefined;
     for (&cores, &stackings) |*core, *stacking| core.stacking = stacking;
 
     var levels: Levels = .{};
     defer levels.entries.deinit(gpa);
     var none = levels.fromTop();
-    try testing.expectEqual(null, none.next());
-    try testing.expectEqual(null, levels.topAbove(-5));
+    try testing.expect(none.next() == null);
+    try testing.expect(levels.topAbove(-5) == null);
 
     // Two in level 0
     stack.insertUnder(&cores[2], &cores[1]);
@@ -96,18 +96,18 @@ test Levels {
     try levels.setTop(gpa, 0, &cores[1]);
     try levels.setTop(gpa, 7, null);
 
-    try testing.expectEqual(&cores[1], levels.top(0));
-    try testing.expectEqual(null, levels.top(1));
-    try testing.expectEqual(&cores[0], levels.topAbove(0));
-    try testing.expectEqual(&cores[1], levels.topAbove(-1000));
-    try testing.expectEqual(null, levels.topAbove(3));
+    try testing.expect(levels.top(0) == &cores[1]);
+    try testing.expect(levels.top(1) == null);
+    try testing.expect(levels.topAbove(0) == &cores[0]);
+    try testing.expect(levels.topAbove(-1000) == &cores[1]);
+    try testing.expect(levels.topAbove(3) == null);
 
     var it = levels.fromTop();
-    for (&cores) |*core| try testing.expectEqual(core, it.next());
-    try testing.expectEqual(null, it.next());
-    try testing.expectEqual(null, it.next());
+    for (&cores) |*core| try testing.expect(it.next() == core);
+    try testing.expect(it.next() == null);
+    try testing.expect(it.next() == null);
 
     try levels.setTop(gpa, 0, null);
-    try testing.expectEqual(null, levels.top(0));
-    try testing.expectEqual(&cores[0], levels.topAbove(-1000));
+    try testing.expect(levels.top(0) == null);
+    try testing.expect(levels.topAbove(-1000) == &cores[0]);
 }

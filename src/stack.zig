@@ -6,16 +6,16 @@ const x11_window_zig = @import("x11/window.zig");
 const Core = x11_window_zig.Core;
 
 pub fn above(core: *const Core) ?*Core {
-    return core.stacking.*.above;
+    return core.stacking.?.above;
 }
 
 pub fn under(core: *const Core) ?*Core {
-    return core.stacking.*.under;
+    return core.stacking.?.under;
 }
 
 /// The window that this one belongs to, if it is a transient.
 pub fn owner(core: *const Core) ?*Core {
-    return core.stacking.*.child_of;
+    return core.stacking.?.child_of;
 }
 
 pub fn lowest(top: *Core) *Core {
@@ -26,23 +26,23 @@ pub fn lowest(top: *Core) *Core {
 
 /// Its neighbours forget it.
 pub fn unlink(core: *const Core) void {
-    if (under(core)) |next| next.stacking.*.above = above(core);
-    if (above(core)) |previous| previous.stacking.*.under = under(core);
+    if (under(core)) |next| next.stacking.?.above = above(core);
+    if (above(core)) |previous| previous.stacking.?.under = under(core);
 }
 
 /// Directly under the other one.
 pub fn insertUnder(core: *Core, other: *Core) void {
-    core.stacking.*.above = other;
-    core.stacking.*.under = under(other);
-    if (under(other)) |next| next.stacking.*.above = core;
-    other.stacking.*.under = core;
+    core.stacking.?.above = other;
+    core.stacking.?.under = under(other);
+    if (under(other)) |next| next.stacking.?.above = core;
+    other.stacking.?.under = core;
 }
 
 /// As the new top of the list with this old one.
 pub fn insertOver(core: *Core, top: ?*Core) void {
-    core.stacking.*.above = null;
-    core.stacking.*.under = top;
-    if (top) |other| other.stacking.*.above = core;
+    core.stacking.?.above = null;
+    core.stacking.?.under = top;
+    if (top) |other| other.stacking.?.above = core;
 }
 
 /// The lowest transient of the window, from `first` on.
@@ -59,7 +59,7 @@ pub fn lowestTransient(first: ?*Core, of: *const Core) ?*Core {
 pub fn disown(top: *Core, of: *const Core) void {
     var next: ?*Core = top;
     while (next) |core| : (next = under(core)) {
-        if (owner(core) == of) core.stacking.*.child_of = null;
+        if (owner(core) == of) core.stacking.?.child_of = null;
     }
 }
 
@@ -82,8 +82,7 @@ const TestList = struct {
     /// The first one is the top.
     fn init(list: *TestList) void {
         for (&list.cores, &list.stackings) |*core, *stacking| {
-            stacking.* = std.mem.zeroes(x11_window_zig.Stacking);
-            core.* = std.mem.zeroes(Core);
+            stacking.* = .{ .window_level = 0 };
             core.stacking = stacking;
         }
         for (list.cores[1..], list.cores[0..3]) |*core, *previous| insertUnder(core, previous);
@@ -93,12 +92,12 @@ const TestList = struct {
         var previous: ?*Core = null;
         var next: ?*Core = &list.cores[order[0]];
         for (order) |i| {
-            try std.testing.expectEqual(@as(?*Core, &list.cores[i]), next);
-            try std.testing.expectEqual(previous, above(next.?));
+            try std.testing.expect(next == &list.cores[i]);
+            try std.testing.expect(above(next.?) == previous);
             previous = next;
             next = under(next.?);
         }
-        try std.testing.expectEqual(null, next);
+        try std.testing.expect(next == null);
     }
 };
 
@@ -107,7 +106,7 @@ test "move in the list" {
     list.init();
     const cores = &list.cores;
     try list.expect(&.{ 0, 1, 2, 3 });
-    try std.testing.expectEqual(&cores[3], lowest(&cores[1]));
+    try std.testing.expect(lowest(&cores[1]) == &cores[3]);
     unlink(&cores[2]);
     try list.expect(&.{ 0, 1, 3 });
     insertOver(&cores[2], &cores[0]);
@@ -121,16 +120,16 @@ test "transients" {
     var list: TestList = .{};
     list.init();
     const cores = &list.cores;
-    try std.testing.expectEqual(null, lowestTransient(&cores[0], &cores[3]));
+    try std.testing.expect(lowestTransient(&cores[0], &cores[3]) == null);
     list.stackings[0].child_of = &cores[3];
     list.stackings[2].child_of = &cores[3];
-    try std.testing.expectEqual(@as(?*Core, &cores[2]), lowestTransient(&cores[0], &cores[3]));
-    try std.testing.expectEqual(null, lowestTransient(under(&cores[2]), &cores[3]));
-    try std.testing.expectEqual(&cores[3], placeToLower(&cores[0], null));
-    try std.testing.expectEqual(&cores[1], placeToLower(&cores[0], &cores[2]));
+    try std.testing.expect(lowestTransient(&cores[0], &cores[3]) == &cores[2]);
+    try std.testing.expect(lowestTransient(under(&cores[2]), &cores[3]) == null);
+    try std.testing.expect(placeToLower(&cores[0], null) == &cores[3]);
+    try std.testing.expect(placeToLower(&cores[0], &cores[2]) == &cores[1]);
     list.stackings[1].child_of = &cores[2];
     disown(&cores[0], &cores[3]);
-    try std.testing.expectEqual(null, owner(&cores[0]));
-    try std.testing.expectEqual(@as(?*Core, &cores[2]), owner(&cores[1]));
-    try std.testing.expectEqual(null, owner(&cores[2]));
+    try std.testing.expect(owner(&cores[0]) == null);
+    try std.testing.expect(owner(&cores[1]) == &cores[2]);
+    try std.testing.expect(owner(&cores[2]) == null);
 }

@@ -183,13 +183,13 @@ pub const DialogWindow = struct {
         managed.defined_user_flags.no_closable = true;
         managed.user_flags.no_close_button = false;
         managed.defined_user_flags.no_close_button = true;
-        if (@hasDecl(c, "XKB_BUTTON_HINT")) framewin.wFrameWindowHideButton(managed.frame, framewin.features.language_button);
+        if (@hasDecl(c, "XKB_BUTTON_HINT")) framewin.wFrameWindowHideButton(managed.frame.?, framewin.features.language_button);
         windowframe.wWindowUpdateButtonImages(managed);
-        framewin.wFrameWindowShowButton(managed.frame, framewin.features.right_button);
-        managed.frame.*.on_click_right = clickClose;
+        framewin.wFrameWindowShowButton(managed.frame.?, framewin.features.right_button);
+        managed.frame.?.on_click_right = clickClose;
     }
 
-    fn clickClose(_: ?*cores.Core, data: ?*anyopaque, _: ?*x11.Event) callconv(.c) void {
+    fn clickClose(_: *cores.Core, data: ?*anyopaque, _: *x11.Event) void {
         for (windows.items) |dialog| if (@as(?*anyopaque, @ptrCast(dialog.managed)) == data) {
             if (dialog.waits()) return;
             if (dialog.on_close) |on_close| on_close.call(on_close.context);
@@ -200,7 +200,7 @@ pub const DialogWindow = struct {
     /// Brings one that is visible to the front.
     pub fn raise(dialog: *DialogWindow) void {
         const managed = dialog.managed orelse return;
-        stacking.wRaiseFrame(managed.frame.*.core);
+        stacking.wRaiseFrame(managed.frame.?.core);
         focus.wSetFocusTo(dialog.screen.?, managed);
     }
 

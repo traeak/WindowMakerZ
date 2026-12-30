@@ -39,7 +39,7 @@ pub fn wIconPaint(icon: ?*icons.Icon) void {
 
     if (painted.show_title) drawTitle(painted, canvas);
     if (appIconOf(core)) |aicon| {
-        if (aicon == @as(?*appicons.AppIcon, core.screen_ptr.*.clip_icon))
+        if (aicon == @as(?*appicons.AppIcon, core.screen_ptr.clip_icon))
             drawClip(aicon, canvas)
         else if (drawers.wIsADrawer(aicon) != 0)
             drawDrawer(aicon, canvas)
@@ -48,7 +48,7 @@ pub fn wIconPaint(icon: ?*icons.Icon) void {
     }
     if (painted.selected) drawSelection(canvas, painted.step);
 
-    present.setBackground(core.screen_ptr.*.rcontext.?, core.window, image);
+    present.setBackground(core.screen_ptr.rcontext.?, core.window, image);
 }
 
 /// Only the tile and the picture on it. The caller has to release it.
@@ -64,7 +64,7 @@ fn appIconOf(core: *const cores.Core) ?*appicons.AppIcon {
 }
 
 fn renderPicture(icon: *const icons.Icon) ?*Image {
-    const screen: *const screens.Screen = icon.core.*.screen_ptr;
+    const screen: *const screens.Screen = icon.core.?.screen_ptr;
     const tile: ?*c.RImage = switch (icon.tile_type) {
         icons.tiles.clip => screen.clip_tile,
         icons.tiles.drawer => screen.drawer_tile,
@@ -104,7 +104,7 @@ fn renderPicture(icon: *const icons.Icon) ?*Image {
 }
 
 fn drawTitle(icon: *const icons.Icon, canvas: Canvas) void {
-    const screen: *const screens.Screen = icon.core.*.screen_ptr;
+    const screen: *const screens.Screen = icon.core.?.screen_ptr;
     const font = screen.icon_title_font.?;
     const back: *const textures.Solid = screen.icon_title_texture;
     const w = canvas.image.width;
@@ -124,7 +124,7 @@ fn drawTitle(icon: *const icons.Icon, canvas: Canvas) void {
 }
 
 fn drawAppIcon(aicon: *const appicons.AppIcon, canvas: Canvas) void {
-    const screen: *const screens.Screen = aicon.icon.*.core.*.screen_ptr;
+    const screen: *const screens.Screen = aicon.icon.*.core.?.screen_ptr;
 
     if (@hasDecl(c, "WS_INDICATOR") and aicon.docked and screen.dock != null and aicon.dock == screen.dock and aicon.yindex == 0)
         drawWorkspaceNumber(screen, canvas);
@@ -179,7 +179,7 @@ fn drawStipple(canvas: Canvas) void {
 }
 
 fn drawClip(aicon: *const appicons.AppIcon, canvas: Canvas) void {
-    const screen: *const screens.Screen = aicon.icon.*.core.*.screen_ptr;
+    const screen: *const screens.Screen = aicon.icon.*.core.?.screen_ptr;
     const normal = paint.colorOf(screen.clip_title_color[clip_look.normal]);
     const size = canvas.image.width;
     const corner = @divTrunc(c.CLIP_BUTTON_SIZE * size, 64);
@@ -212,7 +212,7 @@ fn drawClip(aicon: *const appicons.AppIcon, canvas: Canvas) void {
 }
 
 fn drawDrawer(aicon: *const appicons.AppIcon, canvas: Canvas) void {
-    const screen: *const screens.Screen = aicon.icon.*.core.*.screen_ptr;
+    const screen: *const screens.Screen = aicon.icon.*.core.?.screen_ptr;
     const dock: *const docks.Dock = aicon.dock;
     const size = canvas.image.width;
     const middle = @divTrunc(size, 2);

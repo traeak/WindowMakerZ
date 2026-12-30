@@ -22,7 +22,7 @@ const hasAttribute = common.hasAttribute;
 const isOmnipresent = common.isOmnipresent;
 
 pub fn tellWorkspace(window: *windows.Window) void {
-    setWorkspace(window, if (isOmnipresent(window)) -1 else window.frame.*.workspace);
+    setWorkspace(window, if (isOmnipresent(window)) -1 else window.frame.?.workspace);
 }
 
 fn setWorkspace(window: *windows.Window, number: c_long) void {
@@ -167,10 +167,10 @@ fn change(window: *windows.Window, state: c.Atom, action: c_int) void {
         flags.fullscreen_monitors[0] = -1;
     } else if (state == atom(.wm_state_above)) {
         window.client_flags.floating = wants(action, window.client_flags.floating);
-        stacking.ChangeStackingLevel(window.frame.*.core, windowtypes.levelOf(window));
+        stacking.ChangeStackingLevel(window.frame.?.core, windowtypes.levelOf(window));
     } else if (state == atom(.wm_state_below)) {
         window.client_flags.sunken = wants(action, window.client_flags.sunken);
-        stacking.ChangeStackingLevel(window.frame.*.core, windowtypes.levelOf(window));
+        stacking.ChangeStackingLevel(window.frame.?.core, windowtypes.levelOf(window));
     }
 }
 

@@ -87,7 +87,7 @@ pub fn use(screen: *screens.Screen, number: usize, shortcut: keybindings.Shortcu
 
     var next: ?*windows.Window = screen.focused_window;
     while (next) |w| : (next = w.prev) {
-        input.wUngrabKeys(w.frame.*.core.*.window);
+        input.wUngrabKeys(w.frame.?.core.window);
         if (!common.hasAttribute(w, "no_bind_keys")) windows.wWindowSetKeyGrabs(w);
     }
 

@@ -89,11 +89,11 @@ pub fn position(start: c_int, places: c_int) c_int {
 }
 
 pub fn screenOf(icon: *const AppIcon) *Screen {
-    return icon.icon.*.core.*.screen_ptr;
+    return icon.icon.*.core.?.screen_ptr;
 }
 
 pub fn coreOf(icon: *const AppIcon) *cores.Core {
-    return icon.icon.*.core;
+    return icon.icon.*.core.?;
 }
 
 /// The first one is the main icon. Between them can be free entries.
@@ -380,13 +380,13 @@ pub fn wDockDetach(dock: *Dock, icon: *AppIcon) void {
         };
         appicons.wAppIconDestroy(icon);
     } else {
-        const descriptor = &image.core.*.descriptor;
+        const descriptor = &image.core.?.descriptor;
         descriptor.handle_mousedown = appicons.appIconMouseDown;
         descriptor.handle_enternotify = null;
         descriptor.handle_leavenotify = null;
         descriptor.parent_type = .app_icon;
         descriptor.parent = icon;
-        stacking_zig.ChangeStackingLevel(image.core, windowlevels.icons);
+        stacking_zig.ChangeStackingLevel(image.core.?, windowlevels.icons);
         iconpaint.wIconPaint(image);
         if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(dock.screen_ptr, c.True);
     }
@@ -500,8 +500,8 @@ pub fn wDockRaise(dock: *Dock) void {
 }
 
 pub fn wDockRaiseLower(dock: *Dock) void {
-    const stacking: *cores.Stacking = coreOf(mainIcon(dock)).stacking;
-    const is_on_top = stacking.above == null or stacking.above.*.stacking.*.window_level != stacking.window_level;
+    const stacking = coreOf(mainIcon(dock)).stacking.?;
+    const is_on_top = if (stacking.above) |above| above.stacking.?.window_level != stacking.window_level else true;
     if (is_on_top) wDockLower(dock) else wDockRaise(dock);
 }
 

@@ -76,10 +76,10 @@ fn restack(window: *Window, request: *const x11_client.ConfigureRequest) void {
     if (request.value_mask & c.CWSibling != 0) {
         if (@as(?*objects.Object, objects.wObjectOf(above))) |object| if (object.parent_type == .window) {
             const sibling: *Window = @ptrCast(@alignCast(object.parent));
-            above = sibling.frame.*.core.*.window;
+            above = sibling.frame.?.core.window;
         };
     }
-    cores.wCoreStack(window.frame.*.core, @intCast(request.value_mask & (c.CWSibling | c.CWStackMode)), above, request.detail);
+    cores.wCoreStack(window.frame.?.core, @intCast(request.value_mask & (c.CWSibling | c.CWStackMode)), above, request.detail);
     // Levels and transients matter more than what the program wants
     stacking.RemakeStackList(window.screen_ptr);
 }
@@ -97,12 +97,12 @@ const other_height: u16 = directions.vertical | directions.top | directions.bott
 const smallest_move = 3;
 
 fn moveAndResize(window: *Window, request: *const x11_client.ConfigureRequest) void {
-    const frame: *const framewin.Frame = window.frame;
+    const frame: *const framewin.Frame = window.frame.?;
     const mask = request.value_mask;
     var x = if (mask & c.CWX != 0) request.x else window.frame_x;
     var y = if (mask & c.CWY != 0) request.y -% heightAbove(window) else window.frame_y;
-    var width: c_uint = @bitCast(if (mask & c.CWWidth != 0) request.width else frame.core.*.width);
-    var height: c_uint = @bitCast(if (mask & c.CWHeight != 0) request.height else frame.core.*.height -% frame.top_width -% frame.bottom_width);
+    var width: c_uint = @bitCast(if (mask & c.CWWidth != 0) request.width else frame.core.width);
+    var height: c_uint = @bitCast(if (mask & c.CWHeight != 0) request.height else frame.core.height -% frame.top_width -% frame.bottom_width);
 
     if (window.flags.mapped and window.moveresize.active == 0 and mask & (c.CWX | c.CWY) != 0 and
         @abs(x -% window.frame_x) < smallest_move and @abs(y -% window.frame_y) < smallest_move)
@@ -133,7 +133,7 @@ fn moveAndResize(window: *Window, request: *const x11_client.ConfigureRequest) v
 /// How much of the frame is above the place that the program means. With gravity to the
 /// south, the lower edges are in the same place, see wManageWindow().
 fn heightAbove(window: *const Window) c_int {
-    const frame: *const framewin.Frame = window.frame;
+    const frame: *const framewin.Frame = window.frame.?;
     var x: c_int = undefined;
     var y: c_int = undefined;
     wClientGetGravityOffsets(window, &x, &y);
@@ -269,7 +269,8 @@ fn ownerChanged(window: *Window) void {
 
 /// GNUstep draws its title bars itself.
 fn showFocus(window: *const Window, state: c_int) void {
-    if (window.frame != null and !window.flags.is_gnustep) framewin.wFrameWindowChangeState(window.frame, state);
+    if (window.flags.is_gnustep) return;
+    if (window.frame) |frame| framewin.wFrameWindowChangeState(frame, state);
 }
 
 /// The menu that the program supplies.

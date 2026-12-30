@@ -173,7 +173,7 @@ pub fn wAppMenuMap(shown: ?*menus.Menu, beside: ?*windows.Window) void {
         // At least so much of it is visible
         const min = 20;
         const edge = if (window.frame_x > min) window.frame_x else min;
-        menus.wMenuMove(menu, edge - menu.frame.core.*.width, window.frame_y, true);
+        menus.wMenuMove(menu, edge - menu.frame.core.width, window.frame_y, true);
     };
     forAllOpen(menu, cores.wCoreMap);
 }
@@ -185,6 +185,6 @@ pub fn wAppMenuUnmap(menu: ?*menus.Menu) void {
 
 fn forAllOpen(menu: *menus.Menu, do: *const fn (*const cores.Core) void) void {
     if (menu.flags.mapped) do(menu.frame.core);
-    if (menu.brother.flags.mapped) do(menu.brother.frame.*.core);
+    if (menu.brother.flags.mapped) do(menu.brother.frame.core);
     for (menu.submenus.items) |maybe| if (maybe) |submenu| forAllOpen(submenu, do);
 }

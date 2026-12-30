@@ -50,7 +50,7 @@ pub fn wNETWMCheckInitialFrameState(window: *windows.Window) void {
 /// We don't need it, but the programs that draw translucent windows look for it at the frame.
 fn copyOpacity(window: *windows.Window) void {
     if (window.frame == null) return;
-    const frame = window.frame.*.core.*.window;
+    const frame = window.frame.?.core.window;
     if (properties.wGetNumbers(window.client_win, atom(.wm_window_opacity), c.XA_CARDINAL, 1, null)) |numbers| {
         defer common.free(numbers);
         properties.wSetNumber(frame, atom(.wm_window_opacity), c.XA_CARDINAL, numbers[0]);
@@ -105,10 +105,10 @@ pub fn wNETWMGetPidForWindow(window: c.Window) c_int {
 
 /// Tells the program how much larger the frame is than its window.
 pub fn wNETFrameExtents(window: *windows.Window) void {
-    const frame = window.frame;
+    const frame = window.frame.?;
     const border: c_long = if (common.hasBorder(window)) window.screen_ptr.*.frame_border_width else 0;
-    const titlebar: c_long = if (frame.*.titlebar != null) frame.*.titlebar.*.height else 0;
-    const resizebar: c_long = if (frame.*.resizebar != null) frame.*.resizebar.*.height else 0;
+    const titlebar: c_long = if (frame.titlebar) |bar| bar.height else 0;
+    const resizebar: c_long = if (frame.resizebar) |bar| bar.height else 0;
     const extents = [4]c_long{ border, border, border + titlebar, border + resizebar };
     properties.wSetNumbers(window.client_win, atom(.frame_extents), c.XA_CARDINAL, &extents, extents.len);
 }

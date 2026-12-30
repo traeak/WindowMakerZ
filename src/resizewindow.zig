@@ -58,8 +58,8 @@ const Sides = struct {
 
     /// For a click on the resize bar.
     fn ofResizebar(window: *const windows.Window, x: c_int, only_width: bool) Sides {
-        const width = window.frame.*.core.*.width - 1;
-        const corner = window.frame.*.resizebar_corner_width;
+        const width = window.frame.?.core.width - 1;
+        const corner = window.frame.?.resizebar_corner_width;
         // It may be too narrow for a middle part
         if (@as(c_int, corner) * 2 >= width) return .{ .left = x < corner, .right = x >= corner, .down = !only_width };
         if (x > corner and x < width - corner) return .{ .down = true };
@@ -126,7 +126,7 @@ const Resize = struct {
 
     fn init(window: *windows.Window, press: *const events.Event) Resize {
         const rect = drag.rectOf(window);
-        const frame: *const framewin.Frame = window.frame;
+        const frame: *const framewin.Frame = window.frame.?;
         return .{
             .window = window,
             .screen = window.screen_ptr,
@@ -204,8 +204,8 @@ const Resize = struct {
         if (window.moveresize.active == 0) {
             var x: c_int = undefined;
             var y: c_int = undefined;
-            cores.wCoreFromScreen(window.frame.*.core, resize.press.x_root, resize.press.y_root, &x, &y);
-            const resizebar: ?*const cores.Core = window.frame.*.resizebar;
+            cores.wCoreFromScreen(window.frame.?.core, resize.press.x_root, resize.press.y_root, &x, &y);
+            const resizebar: ?*const cores.Core = window.frame.?.resizebar;
             if (resizebar != null and resize.press.window == resizebar.?.window) {
                 const only_width = resize.press.state & c.ShiftMask != 0 or @abs(resize.y_root - event.y_root) < c.HRESIZE_THRESHOLD;
                 resize.sides = .ofResizebar(window, x, only_width);

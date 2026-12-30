@@ -171,7 +171,7 @@ pub const Screen = extern struct {
     dock: [*c]docks.Dock,
     dock_pos_menu: ?*menus.Menu,
     /// Where an icon goes when it is dropped.
-    dock_shadow: [*c]cores.Core,
+    dock_shadow: ?*cores.Core,
     /// The main icon of the clip, or of the dock if they are merged.
     clip_icon: [*c]appicons.AppIcon,
     clip_menu: ?*menus.Menu,

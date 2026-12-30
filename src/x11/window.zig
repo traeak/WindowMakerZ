@@ -2,6 +2,7 @@
 //! icons and menus. The rest of the window manager should only know them as
 //! Core, and not talk to the X server about them.
 
+const std = @import("std");
 const common = @import("../common.zig");
 const c = common.c;
 const colors = @import("colors.zig");
@@ -14,27 +15,27 @@ const x11_client = @import("client.zig");
 const gpa = common.gpa;
 
 /// The place of a window among the others, see stack.zig.
-pub const Stacking = extern struct {
-    above: [*c]Core,
-    under: [*c]Core,
+pub const Stacking = struct {
+    above: ?*Core = null,
+    under: ?*Core = null,
     window_level: c_short,
     /// The owner of a transient window.
-    child_of: [*c]Core,
+    child_of: ?*Core = null,
 };
 
 /// A window of ours.
-pub const Core = extern struct {
+pub const Core = struct {
     window: c.Window,
     width: c_int,
     height: c_int,
-    screen_ptr: [*c]screens.Screen,
+    screen_ptr: *screens.Screen,
     /// Only for x11/. Frames are like the window of the client.
     visual: [*c]c.Visual,
     depth: c_int,
     colormap: c.Colormap,
-    descriptor: objects.Object,
+    descriptor: objects.Object = std.mem.zeroes(objects.Object),
     /// Not all windows have one.
-    stacking: [*c]Stacking,
+    stacking: ?*Stacking = null,
 };
 
 /// What a window of ours wants to be told.
@@ -86,7 +87,7 @@ pub fn wCoreCreateTopLevel(
 
 /// A part of another window. It is not visible yet.
 pub fn wCoreCreate(parent: *Core, x: c_int, y: c_int, width: c_int, height: c_int) *Core {
-    const screen: *screens.Screen = parent.screen_ptr;
+    const screen = parent.screen_ptr;
     var attributes: c.XSetWindowAttributes = undefined;
     attributes.border_pixel = 0;
     attributes.cursor = cursors.wCursorOf(cursors.shapes.normal);
@@ -138,14 +139,16 @@ pub fn wCoreCreateShadow(screen: *screens.Screen, size: c_int) *Core {
 }
 
 fn create(screen: *screens.Screen, window: c.Window, look: colors.Look, width: c_int, height: c_int) *Core {
-    const core: *Core = common.create(Core);
-    core.window = window;
-    core.width = width;
-    core.height = height;
-    core.screen_ptr = screen;
-    core.visual = @constCast(look.visual);
-    core.depth = look.depth;
-    core.colormap = look.colormap;
+    const core = gpa.create(Core) catch common.oom();
+    core.* = .{
+        .window = window,
+        .width = width,
+        .height = height,
+        .screen_ptr = screen,
+        .visual = @constCast(look.visual),
+        .depth = look.depth,
+        .colormap = look.colormap,
+    };
     core.descriptor.self = core;
     objects.wObjectAdd(window, &core.descriptor);
     return core;
@@ -156,10 +159,10 @@ fn lookOf(core: *const Core) colors.Look {
 }
 
 pub fn wCoreDestroy(core: *Core) void {
-    if (core.stacking != null) common.free(core.stacking);
+    if (core.stacking) |stacking| gpa.destroy(stacking);
     objects.wObjectRemove(core.window);
     _ = c.XDestroyWindow(display.dpy, core.window);
-    common.free(core);
+    gpa.destroy(core);
 }
 
 /// Without a width or a height it stays as it is.
@@ -218,7 +221,7 @@ pub fn wCoreSetBorderWidth(core: *const Core, width: c_uint) void {
     _ = c.XSetWindowBorderWidth(display.dpy, core.window, width);
 }
 
-/// Above everything else. The list of stacking.c does not notice; the same goes
+/// Above everything else. The list of stacking.zig does not notice; the same goes
 /// for the next ones.
 pub fn wCoreRaise(core: *const Core) void {
     _ = c.XRaiseWindow(display.dpy, core.window);
@@ -261,7 +264,7 @@ pub fn wCoreSaveUnder(core: *const Core, save: c.Bool) void {
 
 /// Where a point of the screen is in the window.
 pub fn wCoreFromScreen(core: *const Core, x: c_int, y: c_int, x_ret: *c_int, y_ret: *c_int) void {
-    const screen: *const screens.Screen = core.screen_ptr;
+    const screen = core.screen_ptr;
     var child: c.Window = undefined;
     _ = c.XTranslateCoordinates(display.dpy, screen.root_win, core.window, x, y, x_ret, y_ret, &child);
 }

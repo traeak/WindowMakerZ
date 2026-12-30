@@ -17,7 +17,7 @@ const x11_window_zig = @import("x11/window.zig");
 const Core = x11_window_zig.Core;
 
 fn levelOf(core: *const Core) c_int {
-    return core.stacking.*.window_level;
+    return core.stacking.?.window_level;
 }
 
 fn topOf(screen: *const screens.Screen, level: c_int) ?*Core {
@@ -171,7 +171,7 @@ pub fn ChangeStackingLevel(core: *Core, level: c_int) void {
     if (old_level == level) return;
     _ = remove(core);
     // Programs can ask for any number
-    core.stacking.*.window_level = @truncate(level);
+    core.stacking.?.window_level = @truncate(level);
     AddToStackList(core);
     if (old_level > level) wRaiseFrame(core) else wLowerFrame(core);
 }

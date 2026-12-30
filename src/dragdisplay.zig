@@ -34,7 +34,7 @@ pub fn borderOf(window: *const windows.Window) i64 {
 
 /// Without the border.
 pub fn rectOf(window: *const windows.Window) Rect {
-    const core: *const cores.Core = window.frame.*.core;
+    const core: *const cores.Core = window.frame.?.core;
     return .{ .x = window.frame_x, .y = window.frame_y, .w = core.width, .h = core.height };
 }
 
@@ -200,7 +200,7 @@ pub fn startSize(window: *windows.Window, rect: Rect) void {
 /// In the units of the program. If it is shown on the outline, this also removes it.
 pub fn showSize(window: *const windows.Window, rect: Rect, at_right: bool) void {
     const screen: *const screens.Screen = window.screen_ptr;
-    const frame: *const framewin.Frame = window.frame;
+    const frame: *const framewin.Frame = window.frame.?;
     const hints: *const c.XSizeHints = window.normal_hints;
     const height = rect.h - frame.top_width - frame.bottom_width;
     const columns = int(@divTrunc(rect.w - hints.base_width, hints.width_inc));

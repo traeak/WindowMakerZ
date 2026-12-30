@@ -64,7 +64,7 @@ pub fn wSetFocusTo(screen: *screens.Screen, wanted: ?*windows.Window) void {
 
     const had_focus = window.flags.focused;
     const application: ?*applications.Application = objects.wApplicationOf(window.main_window);
-    if (application) |known| known.last_workspace = window.frame.*.workspace;
+    if (application) |known| known.last_workspace = window.frame.?.workspace;
 
     const is_focusable = !hasAttribute(window, "no_focusable");
     if (window.flags.mapped and is_focusable) give(screen, window, time) else input.wFocusNothing(screen);
@@ -74,7 +74,7 @@ pub fn wSetFocusTo(screen: *screens.Screen, wanted: ?*windows.Window) void {
         moveToHead(screen, window, head);
         if (old_application) |old| if (old != application) deactivate(old);
         // It may have been lowered when it lost the focus
-        if (window.flags.fullscreen) stacking.ChangeStackingLevel(window.frame.*.core, windowlevels.fullscreen);
+        if (window.flags.fullscreen) stacking.ChangeStackingLevel(window.frame.?.core, windowlevels.fullscreen);
     }
     windowfocus.wWindowFocus(window, head);
 
@@ -115,10 +115,10 @@ fn moveToHead(screen: *screens.Screen, window: *windows.Window, head: ?*windows.
 const Point = struct { x: c_long, y: c_long };
 
 fn middleOf(window: *const windows.Window) Point {
-    const core = window.frame.*.core;
+    const core = window.frame.?.core;
     return .{
-        .x = @as(c_long, window.frame_x) + @divTrunc(core.*.width, 2),
-        .y = @as(c_long, window.frame_y) + @divTrunc(core.*.height, 2),
+        .x = @as(c_long, window.frame_x) + @divTrunc(core.width, 2),
+        .y = @as(c_long, window.frame_y) + @divTrunc(core.height, 2),
     };
 }
 
@@ -134,7 +134,7 @@ pub fn toDirection(screen: *screens.Screen, direction: heads.Direction) void {
     var next: ?*windows.Window = focused.prev;
     while (next) |window| : (next = window.prev) {
         if (!window.flags.mapped or hasAttribute(window, "no_focusable")) continue;
-        if (window.frame == null or window.frame.*.workspace != screen.current_workspace) continue;
+        if (window.frame == null or window.frame.?.workspace != screen.current_workspace) continue;
         // One cannot see it, and it will not be raised
         if (preferences.circ_raise == 0 and windows.wWindowIsFullyCovered(window) != 0) continue;
 
@@ -157,7 +157,7 @@ pub fn toDirection(screen: *screens.Screen, direction: heads.Direction) void {
         }
     }
     const window = best orelse return;
-    if (preferences.circ_raise != 0) stacking.wRaiseFrame(window.frame.*.core);
+    if (preferences.circ_raise != 0) stacking.wRaiseFrame(window.frame.?.core);
     wSetFocusTo(screen, window);
 }
 
@@ -165,8 +165,8 @@ pub fn toDirection(screen: *screens.Screen, direction: heads.Direction) void {
 /// events may be handled meanwhile.
 pub fn wMakeWindowVisible(window: *windows.Window) c.Bool {
     const screen: *screens.Screen = window.screen_ptr;
-    if (window.frame.*.workspace != screen.current_workspace) {
-        workspaces.wWorkspaceChange(screen, window.frame.*.workspace);
+    if (window.frame.?.workspace != screen.current_workspace) {
+        workspaces.wWorkspaceChange(screen, window.frame.?.workspace);
         if (windows.wWindowIsThere(screen, window) == 0) return c.False;
     }
     if (window.flags.shaded) shade.wUnshadeWindow(window);
@@ -185,7 +185,7 @@ pub fn wMakeWindowVisible(window: *windows.Window) c.Bool {
         return windows.wWindowIsThere(screen, window);
     }
     if (!hasAttribute(window, "no_focusable")) wSetFocusTo(screen, window);
-    stacking.wRaiseFrame(window.frame.*.core);
+    stacking.wRaiseFrame(window.frame.?.core);
     return c.True;
 }
 
@@ -206,9 +206,9 @@ pub fn wSelectWindow(window: *windows.Window, flag: c.Bool) void {
     const screen: *screens.Screen = window.screen_ptr;
     const is_selected = flag != 0;
     window.flags.selected = is_selected;
-    framewin.wFrameWindowShowBorder(window.frame, @intFromBool(is_selected));
+    framewin.wFrameWindowShowBorder(window.frame.?, @intFromBool(is_selected));
     if (!common.hasBorder(window)) {
-        cores.wCoreSetBorderWidth(window.frame.*.core, if (is_selected) @bitCast(screen.frame_border_width) else 0);
+        cores.wCoreSetBorderWidth(window.frame.?.core, if (is_selected) @bitCast(screen.frame_border_width) else 0);
     }
     if (is_selected) {
         windowlist.add(&screen.selected_windows, window);

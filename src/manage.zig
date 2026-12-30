@@ -117,17 +117,17 @@ pub fn wManageWindow(screen: *screens.Screen, id: c.Window) ?*Window {
     if (!flags.miniaturized and (workspace == screen.current_workspace or isOmnipresent(window)) and !flags.hidden and !withdraw) {
         show(screen, window);
     }
-    window.frame.*.core.*.stacking.*.child_of = if (owner) |known| known.frame.*.core else null;
+    window.frame.?.core.stacking.?.child_of = if (owner) |known| known.frame.?.core else null;
     windows.addToList(screen, window);
     // Or the old windows of the program would be above it
-    if (raise) stacking.wRaiseFrame(window.frame.*.core);
+    if (raise) stacking.wRaiseFrame(window.frame.?.core);
 
     // The application has to be there for this
     windowframe.wWindowUpdateName(window, title);
     if (title != null) common.free(title);
     input.wUngrabServer();
 
-    framewin.wFrameWindowChangeState(window.frame, framewin.look.unfocused);
+    framewin.wFrameWindowChangeState(window.frame.?, framewin.look.unfocused);
     if (!flags.miniaturized and workspace == screen.current_workspace and !flags.hidden) {
         const wants = preferences.auto_focus != 0 or (owner != null and owner.?.flags.focused);
         // Not if the pointer is on another screen
@@ -291,7 +291,7 @@ fn startWorkspace(screen: *screens.Screen, window: *const Window, owner: ?*const
     if (known >= 0) return @rem(known, count);
     const wanted = wdefaults.wDefaultGetStartWorkspace(screen, window.wm_instance, window.wm_class);
     if (wanted >= 0 and wanted < count and !isOmnipresent(window)) return wanted;
-    if (preferences.open_transients_with_parent != 0) if (owner) |parent| return parent.frame.*.workspace;
+    if (preferences.open_transients_with_parent != 0) if (owner) |parent| return parent.frame.?.workspace;
     return screen.current_workspace;
 }
 
@@ -344,7 +344,7 @@ const Place = struct {
 
     /// Near the middle of its owner, on the same monitor.
     fn putOn(place: *Place, screen: *screens.Screen, owner: *const Window) void {
-        const frame: *const framewin.Frame = owner.frame;
+        const frame: *const framewin.Frame = owner.frame.?;
         const core: *const cores.Core = frame.core;
         const offset = @max(20, 2 * @as(c_int, frame.top_width));
         place.x = owner.frame_x +% distance(core.width, place.width, 2) +% offset;
@@ -399,7 +399,7 @@ const Place = struct {
         var x: c_int = undefined;
         var y: c_int = undefined;
         client_zig.wClientGetGravityOffsets(window, &x, &y);
-        const frame: *const framewin.Frame = window.frame;
+        const frame: *const framewin.Frame = window.frame.?;
         if (y > 0) {
             place.y -%= @as(c_int, frame.top_width) + frame.bottom_width;
         } else if (window.normal_hints.*.win_gravity == c.StaticGravity) {
@@ -508,7 +508,7 @@ pub fn wManageInternalWindow(
     cores.wCoreMapChildren(frame.core);
 
     const parent: ?*const Window = if (owner != screen.root_win) windows.wWindowFor(owner) else null;
-    frame.core.*.stacking.*.child_of = if (parent) |known| known.frame.*.core else null;
+    frame.core.stacking.?.child_of = if (parent) |known| known.frame.?.core else null;
     windows.addToList(screen, window);
 
     framewin.wFrameWindowChangeState(frame, framewin.look.unfocused);

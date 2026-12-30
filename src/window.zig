@@ -43,7 +43,7 @@ pub const Window = extern struct {
     client_flags: attributes.Attributes,
     /// If it is open.
     inspector: ?*inspector_zig.Inspector,
-    frame: [*c]framewin.Frame,
+    frame: ?*framewin.Frame,
     /// On the screen.
     frame_x: c_int,
     frame_y: c_int,
@@ -206,7 +206,7 @@ pub fn wWindowIsFullyCovered(window: *const Window) c.Bool {
     var next: ?*const Window = screen.focused_window;
     while (next) |other| : (next = other.prev) {
         if (other == window or !other.flags.mapped or other.frame == null) continue;
-        if (other.frame.*.workspace != screen.current_workspace) continue;
+        if (other.frame.?.workspace != screen.current_workspace) continue;
         const cover: Rect = .of(other);
         if (cover.x1 <= rect.x1 and cover.y1 <= rect.y1 and cover.x2 >= rect.x2 and cover.y2 >= rect.y2) return c.True;
     }
@@ -215,7 +215,7 @@ pub fn wWindowIsFullyCovered(window: *const Window) c.Bool {
 
 /// They touch each other and can be seen together.
 pub fn wWindowObscuresWindow(window: *const Window, other: *const Window) c.Bool {
-    if (!isOmnipresent(window) and !isOmnipresent(other) and window.frame.*.workspace != other.frame.*.workspace) return c.False;
+    if (!isOmnipresent(window) and !isOmnipresent(other) and window.frame.?.workspace != other.frame.?.workspace) return c.False;
     const a: Rect = .of(window);
     const b: Rect = .of(other);
     return @intFromBool(a.x2 >= b.x1 and a.y2 >= b.y1 and a.x1 <= b.x2 and a.y1 <= b.y2);
@@ -228,7 +228,7 @@ const Rect = struct {
     y2: i64,
 
     fn of(window: *const Window) Rect {
-        const core: *const cores.Core = window.frame.*.core;
+        const core: *const cores.Core = window.frame.?.core;
         const x: i64 = window.frame_x;
         const y: i64 = window.frame_y;
         return .{ .x1 = x, .y1 = y, .x2 = x + core.width, .y2 = y + core.height };
@@ -258,7 +258,7 @@ pub fn wWindowUnsetMark(window: *Window) void {
 // Which keys and clicks we get and not the program
 
 pub fn wWindowSetKeyGrabs(window: *const Window) void {
-    const frame = window.frame.*.core.*.window;
+    const frame = window.frame.?.core.window;
     for (&keybindings.bindings, 0..) |key, i| {
         // The last one is only for the middle of a sequence
         if (key.keycode == 0 or i == keybindings.keychain_cancel) continue;

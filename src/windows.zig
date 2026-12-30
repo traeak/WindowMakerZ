@@ -139,12 +139,12 @@ pub fn unmapped(parent: c.Window, window: c.Window, sent: bool) void {
         if (managed.client_win != parent) return;
         // It should be visible, so we have seen this before
         if (!flags.mapped and !flags.miniaturized and !flags.hidden and
-            managed.frame.*.workspace == screen.current_workspace) return;
+            managed.frame.?.workspace == screen.current_workspace) return;
     }
 
     input.wGrabServer();
     defer input.wUngrabServer();
-    cores.wCoreUnmap(managed.frame.*.core);
+    cores.wCoreUnmap(managed.frame.?.core);
     flags.mapped = false;
     switch (dispatch.wFateOf(managed.client_win)) {
         // It must not go back to the root window

@@ -99,12 +99,12 @@ fn bringWindowsInside(screen: *screens.Screen) void {
     while (next) |window| : (next = window.prev) {
         if (!window.flags.mapped or window.flags.hidden) continue;
         const border: i64 = if (common.hasBorder(window)) screen.frame_border_width else 0;
-        const core = window.frame.*.core;
+        const core = window.frame.?.core;
         const rect: Rect = .{
             .x = window.frame_x - border,
             .y = window.frame_y - border,
-            .w = core.*.width + 2 * border,
-            .h = core.*.height + 2 * border,
+            .w = core.width + 2 * border,
+            .h = core.height + 2 * border,
         };
         const inside = for (xinerama.known(screen)) |head| {
             if (contains(rectOf(head), rect)) break true;

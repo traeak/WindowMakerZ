@@ -177,7 +177,7 @@ pub fn wRootMenuBindShortcuts(window: c.Window) void {
 fn bindAgain(screen: *screens.Screen) void {
     var next: ?*windows.Window = screen.focused_window;
     while (next) |window| : (next = window.prev) {
-        input.wUngrabKeys(window.frame.*.core.*.window);
+        input.wUngrabKeys(window.frame.?.core.window);
         if (!common.hasAttribute(window, "no_bind_keys")) windows.wWindowSetKeyGrabs(window);
     }
 }
@@ -987,7 +987,7 @@ pub fn OpenRootMenu(screen: *screens.Screen, x: c_int, y: c_int, keyboard: c_int
         menus.wMenuMapAt(menu, 0, 0, true);
     } else {
         const in_center = keyboard != 0 and x == @divTrunc(screen.scr_width, 2) and y == @divTrunc(screen.scr_height, 2);
-        const above: c_int = if (in_center) @divTrunc(menu.frame.core.*.height, 2) else 0;
+        const above: c_int = if (in_center) @divTrunc(menu.frame.core.height, 2) else 0;
         menus.wMenuMapAt(menu, x - halfWidth(menu), y - above, keyboard != 0);
     }
 
@@ -998,7 +998,7 @@ pub fn OpenRootMenu(screen: *screens.Screen, x: c_int, y: c_int, keyboard: c_int
 }
 
 fn halfWidth(menu: *const menus.Menu) c_int {
-    return @divTrunc(menu.frame.core.*.width, 2);
+    return @divTrunc(menu.frame.core.width, 2);
 }
 
 fn createDefaultMenu(screen: *screens.Screen) *menus.Menu {

@@ -152,7 +152,7 @@ fn useHints(window: *windows.Window, level: *c_int, workspace: *c_int) void {
         windowlevels.normal;
     if (hasOwner(window)) {
         const owner: ?*const windows.Window = windows.wWindowFor(window.transient_for);
-        if (owner) |known| level.* = @max(level.*, known.frame.*.core.*.stacking.*.window_level);
+        if (owner) |known| level.* = @max(level.*, known.frame.?.core.stacking.?.window_level);
     }
     if (wanted_workspace >= 0) workspace.* = @rem(wanted_workspace, window.screen_ptr.*.workspace_count);
 }

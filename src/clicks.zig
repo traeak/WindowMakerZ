@@ -133,5 +133,5 @@ fn closeRootMenu(screen: *screens.Screen) void {
 /// The menu goes on with the click that opened it.
 fn giveTo(menu: *menus.Menu, event: *events.Event) void {
     const shown = if (menu.brother.flags.mapped) menu.brother else menu;
-    event.window = shown.frame.core.*.window;
+    event.window = shown.frame.core.window;
 }

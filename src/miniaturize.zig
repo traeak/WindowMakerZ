@@ -33,12 +33,12 @@ fn changed(window: *Window) void {
 }
 
 fn rectOf(window: *const Window) zoom.Rect {
-    const core = window.frame.*.core;
+    const core = window.frame.?.core;
     return .{
         .x = window.frame_x,
         .y = window.frame_y,
-        .width = core.*.width,
-        .height = core.*.height,
+        .width = core.width,
+        .height = core.height,
     };
 }
 
@@ -54,8 +54,8 @@ fn target(window: *const Window) ?zoom.Rect {
     if (preferences.disable_miniwindows != 0) {
         return .{ .x = 0, .y = 0, .width = window.screen_ptr.*.scr_width, .height = window.screen_ptr.*.scr_height };
     }
-    const core = window.icon.*.core;
-    return .{ .x = window.icon_x, .y = window.icon_y, .width = core.*.width, .height = core.*.height };
+    const core = window.icon.*.core.?;
+    return .{ .x = window.icon_x, .y = window.icon_y, .width = core.width, .height = core.height };
 }
 
 /// We show the icon, not a pager or something like that.
@@ -85,7 +85,7 @@ fn hideDialogsOf(owner: *Window, first: *const Window) void {
         if (!window.flags.mapped and !screen.flags.startup and !window.flags.shaded) continue;
         hideDialogsOf(window, first);
         window.flags.miniaturized = true;
-        if (window.flags.shaded) cores.wCoreUnmap(window.frame.*.core) else windowplace.wWindowUnmap(window);
+        if (window.flags.shaded) cores.wCoreUnmap(window.frame.?.core) else windowplace.wWindowUnmap(window);
         client.wClientSetState(window, c.IconicState, c.None);
         changed(window);
     }
@@ -98,7 +98,7 @@ fn showDialogsOf(owner: *Window) void {
         if (!window.flags.miniaturized or window.icon != null) continue;
         showDialogsOf(window);
         window.flags.miniaturized = false;
-        if (window.flags.shaded) cores.wCoreMap(window.frame.*.core) else windowplace.wWindowMap(window);
+        if (window.flags.shaded) cores.wCoreMap(window.frame.?.core) else windowplace.wWindowMap(window);
         window.flags.semi_focused = false;
         client.wClientSetState(window, c.NormalState, c.None);
         changed(window);
@@ -118,7 +118,7 @@ fn ownerOf(first: ?*Window) ?*Window {
         next = windows.wWindowFor(next.transient_for) orelse return null;
     }
     if (left != 0) return next;
-    common.warning(@src(), tr("window \"%s\" has a severely broken WM_TRANSIENT_FOR hint"), .{next.frame.*.title});
+    common.warning(@src(), tr("window \"%s\" has a severely broken WM_TRANSIENT_FOR hint"), .{next.frame.?.title});
     return null;
 }
 
@@ -131,7 +131,7 @@ pub fn wIconifyWindow(window: *Window) void {
     if (window.flags.miniaturized) return;
     if (isDialog(window)) if (windows.wWindowFor(window.transient_for)) |owner| if (owner.flags.miniaturized) return;
 
-    const is_here = window.frame.*.workspace == screen.current_workspace;
+    const is_here = window.frame.?.workspace == screen.current_workspace;
     // Creating the icon may take a while
     if (is_here) {
         _ = input.wGrabPointer(screen.root_win, c.False, c.ButtonMotionMask | c.ButtonReleaseMask, cursors.shapes.normal);
@@ -153,8 +153,8 @@ pub fn wIconifyWindow(window: *Window) void {
     window.flags.skip_next_animation = false;
 
     if (hasMiniwindow(window)) {
-        const core = window.icon.*.core;
-        if (screen.current_workspace == window.frame.*.workspace or common.isOmnipresent(window) or
+        const core = window.icon.*.core.?;
+        if (screen.current_workspace == window.frame.?.workspace or common.isOmnipresent(window) or
             preferences.sticky_icons != 0) cores.wCoreMap(core);
         stacking.AddToStackList(core);
         stacking.wLowerFrame(core);
@@ -187,7 +187,7 @@ fn createIcon(window: *Window, place: Place) void {
     // Always, as the setting for it can change while there is an icon
     if (window.client_win == c.None or !window.flags.mapped) return;
 
-    cores.wCoreRaise(window.frame.*.core);
+    cores.wCoreRaise(window.frame.?.core);
     var x: c_int = undefined;
     var y: c_int = undefined;
     x11_client.wClientOrigin(window, &x, &y);
@@ -199,7 +199,7 @@ fn createIcon(window: *Window, place: Place) void {
         return;
     }
     var buffer: [32]u8 = undefined;
-    const title: [*c]const u8 = window.frame.*.title orelse
+    const title: [*c]const u8 = window.frame.?.title orelse
         (std.fmt.bufPrintSentinel(&buffer, "(id=0x{x})", .{window.client_win}, 0) catch unreachable).ptr;
     common.warning(@src(), tr("creation of mini-preview failed for window \"%s\""), .{title});
 }
@@ -219,7 +219,7 @@ fn giveFocusAway(window: *Window) void {
     var next: ?*Window = window.prev;
     while (next) |other| : (next = other.prev) {
         if (hasAttribute(other, "no_focusable") or other.flags.hidden or other.flags.miniaturized) continue;
-        if (other.frame.*.workspace == window.frame.*.workspace) break;
+        if (other.frame.?.workspace == window.frame.?.workspace) break;
     }
     focus.wSetFocusTo(screen, next);
 }
@@ -232,7 +232,7 @@ pub fn wDeiconifyWindow(window: *Window) void {
     defer global.ignore_workspace_change = c.False;
 
     // It was hidden to show the desktop of another workspace
-    const stays_there = window.flags.net_show_desktop and window.frame.*.workspace != screen.current_workspace;
+    const stays_there = window.flags.net_show_desktop and window.frame.?.workspace != screen.current_workspace;
     if (!stays_there) windowplace.wWindowChangeWorkspace(window, screen.current_workspace);
     if (!window.flags.miniaturized) return;
 
@@ -240,7 +240,7 @@ pub fn wDeiconifyWindow(window: *Window) void {
         wDeiconifyWindow(owner);
         if (windows.wWindowIsThere(screen, window) == 0) return;
         focus.wSetFocusTo(screen, window);
-        stacking.wRaiseFrame(window.frame.*.core);
+        stacking.wRaiseFrame(window.frame.?.core);
         return;
     };
 
@@ -248,7 +248,7 @@ pub fn wDeiconifyWindow(window: *Window) void {
     if (!stays_there and !window.flags.shaded) window.flags.mapped = true;
     if ((!stays_there or preferences.sticky_icons != 0) and hasMiniwindow(window) and window.icon != null) {
         if (window.icon.*.selected) icons.wIconSelect(window.icon);
-        cores.wCoreUnmap(window.icon.*.core);
+        cores.wCoreUnmap(window.icon.*.core.?);
     }
     // Its monitor may be gone
     windowplace.wWindowSnapToHead(window);
@@ -257,7 +257,7 @@ pub fn wDeiconifyWindow(window: *Window) void {
         if (target(window)) |from| zoom.animate(screen, from, rectOf(window));
         window.flags.skip_next_animation = false;
         input.wGrabServer();
-        const core = window.frame.*.core;
+        const core = window.frame.?.core;
         if (!window.flags.shaded) x11_client.wClientMap(window);
         cores.wCoreMap(core);
         stacking.wRaiseFrame(core);
@@ -265,7 +265,7 @@ pub fn wDeiconifyWindow(window: *Window) void {
         showDialogsOf(window);
     }
     if (hasMiniwindow(window) and window.icon != null) {
-        stacking.RemoveFromStackList(window.icon.*.core);
+        stacking.RemoveFromStackList(window.icon.*.core.?);
         focus.wSetFocusTo(screen, window);
         icons.wIconDestroy(window.icon);
         window.icon = null;

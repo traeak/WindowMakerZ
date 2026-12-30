@@ -35,14 +35,14 @@ pub fn wMouseMoveWindow(window: *windows.Window, press: *const events.Event) c.B
     if (!common.isMovable(window)) return c.False;
     const screen: *screens.Screen = window.screen_ptr;
     const monitor = drag.monitorOf(window);
-    if (needsSaveUnder()) cores.wCoreSaveUnder(window.frame.*.core, c.True);
+    if (needsSaveUnder()) cores.wCoreSaveUnder(window.frame.?.core, c.True);
     if (!window.flags.selected) selectwindows.unselectAll(screen);
 
     var move: Move = .init(window, press);
     defer move.others.deinit(gpa);
     if (move.run() == .gone) return c.True;
 
-    if (needsSaveUnder()) cores.wCoreSaveUnder(window.frame.*.core, c.False);
+    if (needsSaveUnder()) cores.wCoreSaveUnder(window.frame.?.core, c.False);
     if (!move.started) return c.False;
     drag.arrangeIfMoved(window, monitor);
     maximize.update_saved_geometry(window);
@@ -189,12 +189,12 @@ const Move = struct {
     /// The pointer stays above the same part of the title bar.
     fn restoreSize(move: *Move) void {
         const window = move.window;
-        const core = window.frame.*.core;
+        const core = window.frame.?.core;
         const x: f32 = @floatFromInt(move.pointer.x);
-        const part = @as(f32, @floatFromInt(move.pointer.x - window.frame_x)) / @as(f32, @floatFromInt(core.*.width));
+        const part = @as(f32, @floatFromInt(move.pointer.x - window.frame_x)) / @as(f32, @floatFromInt(core.width));
         const y = window.frame_y;
         maximize.wUnmaximizeWindow(window);
-        const left = @mulAdd(f32, -part, @floatFromInt(core.*.width), x);
+        const left = @mulAdd(f32, -part, @floatFromInt(core.width), x);
         windowplace.wWindowMove(window, std.math.lossyCast(c_int, left), y);
         move.rect.x = window.frame_x;
         move.rect.y = window.frame_y;
@@ -411,7 +411,7 @@ fn othersOf(window: *const windows.Window) Others {
     var next: ?*const windows.Window = screen.focused_window;
     while (next) |one| : (next = one.prev) {
         const flags = one.flags;
-        if (one == window or one.frame.*.workspace != screen.current_workspace) continue;
+        if (one == window or one.frame.?.workspace != screen.current_workspace) continue;
         if (flags.miniaturized or flags.hidden or flags.obscured or common.hasAttribute(one, "sunken")) continue;
         list.append(gpa, edgesOf(one)) catch common.oom();
     }

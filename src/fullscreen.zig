@@ -20,16 +20,16 @@ fn changed(window: *windows.Window) void {
 fn begin(window: *windows.Window) void {
     window.flags.fullscreen = true;
     windowframe.wWindowConfigureBorders(window);
-    stacking.ChangeStackingLevel(window.frame.*.core, windowlevels.fullscreen);
+    stacking.ChangeStackingLevel(window.frame.?.core, windowlevels.fullscreen);
 }
 
 fn saveGeometry(window: *windows.Window) void {
-    const core = window.frame.*.core;
+    const core = window.frame.?.core;
     window.bfs_geometry = .{
         .x = window.frame_x,
         .y = window.frame_y,
-        .width = @bitCast(core.*.width),
-        .height = @bitCast(core.*.height),
+        .width = @bitCast(core.width),
+        .height = @bitCast(core.height),
     };
 }
 
@@ -79,8 +79,8 @@ pub fn leave(window: *windows.Window) void {
     if (!window.flags.fullscreen) return;
     window.flags.fullscreen = false;
 
-    const core = window.frame.*.core;
-    if (core.*.stacking.*.window_level == windowlevels.fullscreen) {
+    const core = window.frame.?.core;
+    if (core.stacking.?.window_level == windowlevels.fullscreen) {
         stacking.ChangeStackingLevel(core, if (common.hasAttribute(window, "sunken"))
             windowlevels.sunken
         else if (common.hasAttribute(window, "floating"))

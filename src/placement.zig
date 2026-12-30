@@ -35,7 +35,7 @@ fn areaOf(screen: *screens.Screen, head: c_int, without_icons: bool) Area {
 // Icons
 
 fn isHere(window: *const windows.Window, workspace: c_int) bool {
-    return window.frame.*.workspace == workspace or window.flags.omnipresent or
+    return window.frame.?.workspace == workspace or window.flags.omnipresent or
         common.hasAttribute(window, "omnipresent") or preferences.sticky_icons != 0;
 }
 
@@ -117,7 +117,7 @@ fn freeSlot(screen: *screens.Screen, area: Area, size: i64) ?Point {
 fn withFrame(window: *const windows.Window, size: Size) Size {
     var all = size;
     if (window.frame) |frame| {
-        all.h += @as(i64, frame.*.top_width) + frame.*.bottom_width;
+        all.h += @as(i64, frame.top_width) + frame.bottom_width;
     } else {
         if (common.hasTitlebar(window)) all.h += framewin.newTitleHeight(window.screen_ptr);
         if (common.hasResizebar(window)) all.h += c.RESIZEBAR_HEIGHT;
@@ -144,12 +144,12 @@ const Others = struct {
         var next = first;
         while (next) |window| : (next = window.next) {
             const flags = window.flags;
-            const frame: *const framewin.Frame = window.frame;
+            const frame: *const framewin.Frame = window.frame.?;
             if (!flags.mapped and !(flags.shaded and frame.workspace == screen.current_workspace and !flags.miniaturized and !flags.hidden)) continue;
             const core: *const x11_window_zig.Core = frame.core;
             const rect: Rect = .{ .x = window.frame_x, .y = window.frame_y, .w = core.width, .h = core.height };
             try others.all.append(gpa, rect);
-            if (core.stacking.*.window_level >= windowlevels.normal) try others.normal.append(gpa, rect);
+            if (core.stacking.?.window_level >= windowlevels.normal) try others.normal.append(gpa, rect);
         }
         return others;
     }

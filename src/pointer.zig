@@ -29,7 +29,7 @@ pub fn entered(event: *events.Event) void {
     if (object) |known| if (known.handle_enternotify) |handle| handle(known, event);
 
     if (windows.wWindowFor(event.window)) |window| {
-        const in_frame = window.frame.*.core.*.window == event.window;
+        const in_frame = window.frame.?.core.window == event.window;
         if (preferences.focus_mode == preferences.focus.sloppy and in_frame and !screen.flags.doing_alt_tab) follow(screen, window);
         if (preferences.colormap_mode == preferences.colormaps.pointer) {
             colormap.wColormapInstallForWindow(screen, if (window.client_win == event.window) window else null);
@@ -52,7 +52,7 @@ fn follow(screen: *screens.Screen, window: *windows.Window) void {
     if (!window.flags.focused and can_focus) focus.wSetFocusTo(screen, window);
     timers.stop(&screen.autoRaiseTimer);
     if (preferences.raise_delay != 0 and can_focus) {
-        screen.autoRaiseWindow = window.frame.*.core.*.window;
+        screen.autoRaiseWindow = window.frame.?.core.window;
         screen.autoRaiseTimer = timers.start(preferences.raise_delay, screen, raise);
     }
 }
@@ -61,7 +61,7 @@ fn raise(screen: *screens.Screen) void {
     screen.autoRaiseTimer = 0;
     const window: *windows.Window = windows.wWindowFor(screen.autoRaiseWindow) orelse return;
     if (window.flags.destroyed or !window.flags.focused) return;
-    stacking.wRaiseFrame(window.frame.*.core);
+    stacking.wRaiseFrame(window.frame.?.core);
     // Another window may be under the pointer now
     events.wWaitForServer();
 }

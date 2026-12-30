@@ -314,8 +314,7 @@ fn applyState(window: *window_zig.Window, windows: []const c.Window) void {
 
 fn moveBack(window: *window_zig.Window) void {
     const border = if (common.hasBorder(window)) window.screen_ptr.*.frame_border_width else 0;
-    const titlebar = window.frame.*.titlebar;
-    const title: c_int = if (titlebar != null) cast(c_int, titlebar.*.height) else 0;
+    const title: c_int = if (window.frame.?.titlebar) |titlebar| titlebar.height else 0;
     windowplace.wWindowMove(window, window.frame_x -% border, window.frame_y -% border -% title);
 }
 

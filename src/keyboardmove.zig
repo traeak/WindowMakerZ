@@ -88,7 +88,7 @@ const Change = struct {
 
     fn init(window: *windows.Window) Change {
         const rect = drag.rectOf(window);
-        const frame: *const framewin.Frame = window.frame;
+        const frame: *const framewin.Frame = window.frame.?;
         const can_move = common.isMovable(window);
         const can_resize = common.isResizable(window);
         return .{

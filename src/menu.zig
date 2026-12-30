@@ -167,11 +167,11 @@ fn originalOf(menu: *Menu) *Menu {
 
 /// With the border.
 fn widthOf(menu: *const Menu) c_int {
-    return menu.frame.core.*.width + 2 * screenOf(menu).frame_border_width;
+    return menu.frame.core.width + 2 * screenOf(menu).frame_border_width;
 }
 
 fn heightOf(menu: *const Menu) c_int {
-    return menu.frame.core.*.height + 2 * screenOf(menu).frame_border_width;
+    return menu.frame.core.height + 2 * screenOf(menu).frame_border_width;
 }
 
 /// In the entries of the menu.
@@ -244,9 +244,9 @@ fn createOne(screen: *screens.Screen, title: ?[*:0]const u8, is_main: bool, entr
         &preferences.menu_title_min_height,
         &preferences.menu_title_max_height,
         flags,
-        @ptrCast(&screen.menu_title_texture),
+        &screen.menu_title_texture,
         null,
-        @ptrCast(&screen.menu_title_color),
+        &screen.menu_title_color,
         &screen.menu_title_font,
         null,
     );
@@ -272,7 +272,7 @@ fn createOne(screen: *screens.Screen, title: ?[*:0]const u8, is_main: bool, entr
     frame.on_click_right = closeClicked;
     frame.child = menu;
 
-    menu.menu = cores.wCoreCreate(frame.core, 0, frame.top_width, frame.core.*.width, 10);
+    menu.menu = cores.wCoreCreate(frame.core, 0, frame.top_width, frame.core.width, 10);
     receiveClicks(menu.menu, menu);
     cores.wCoreMap(menu.menu);
     events.wSendRequests();
@@ -591,12 +591,12 @@ fn setLowered(menu: *Menu, lowered: bool) void {
 }
 
 fn shade(menu: *Menu) void {
-    framewin.wFrameWindowResize(menu.frame, menu.frame.core.*.width, menu.frame.top_width - 1);
+    framewin.wFrameWindowResize(menu.frame, menu.frame.core.width, menu.frame.top_width - 1);
     menu.flags.shaded = true;
 }
 
 fn unshade(menu: *Menu) void {
-    framewin.wFrameWindowResize(menu.frame, menu.frame.core.*.width, menu.frame.top_width + entryTop(menu, menu.entries.items.len) + menu.frame.bottom_width - 1);
+    framewin.wFrameWindowResize(menu.frame, menu.frame.core.width, menu.frame.top_width + entryTop(menu, menu.entries.items.len) + menu.frame.bottom_width - 1);
     menu.flags.shaded = false;
 }
 
@@ -716,7 +716,7 @@ fn useKeyboard(menu: *Menu) bool {
     const old_x = menu.frame_x;
     const old_y = menu.frame_y;
     const area: Area = .current(screenOf(menu));
-    input.wGrabKeyboard(menu.frame.core.*.window, c.True);
+    input.wGrabKeyboard(menu.frame.core.window, c.True);
     moveWithParents(
         menu,
         if (old_x + widthOf(menu) >= area.right) area.right - widthOf(menu) - 1 else old_x,
@@ -747,7 +747,7 @@ fn useKeyboard(menu: *Menu) bool {
                 input.wUngrabKeyboard();
                 select(submenu, 0);
                 const is_back = useKeyboard(submenu);
-                input.wGrabKeyboard(menu.frame.core.*.window, c.True);
+                input.wGrabKeyboard(menu.frame.core.window, c.True);
                 if (!is_back) break null;
             },
             c.XK_Left, c.XK_KP_Left => {
@@ -930,7 +930,7 @@ fn pressed(descriptor: [*c]objects.Object, event: [*c]events.Event) callconv(.c)
 
     var late: LateSelection = .{ .menu = first };
     defer timers.stop(&late.timer);
-    if (wraps and event.*.window == first.frame.core.*.window) {
+    if (wraps and event.*.window == first.frame.core.window) {
         late.is_new = true;
         late.start(preferences.dblclick_time);
     }
@@ -1290,7 +1290,7 @@ fn hasModifier(event: *const events.Event) bool {
     return event.state & @as(c_uint, @intCast(preferences.modifier_mask)) != 0;
 }
 
-fn titleDoubleClicked(_: [*c]cores.Core, data: ?*anyopaque, event: [*c]events.Event) callconv(.c) void {
+fn titleDoubleClicked(_: *cores.Core, data: ?*anyopaque, event: *events.Event) void {
     const menu: *Menu = @ptrCast(@alignCast(data));
     if (hasModifier(event)) {
         setLowered(menu, !menu.flags.lowered);
@@ -1298,7 +1298,7 @@ fn titleDoubleClicked(_: [*c]cores.Core, data: ?*anyopaque, event: [*c]events.Ev
 }
 
 /// Moves the menu. That tears it off, but not the root menu of a program.
-fn titlePressed(_: [*c]cores.Core, data: ?*anyopaque, event: [*c]events.Event) callconv(.c) void {
+fn titlePressed(_: *cores.Core, data: ?*anyopaque, event: *events.Event) void {
     const menu: *Menu = @ptrCast(@alignCast(data));
     if (menu.flags.brother) return;
     if (event.*.button != c.Button1 and event.*.button != c.Button2) return;
@@ -1340,7 +1340,7 @@ fn drag(menu: *Menu, start: *const events.Event) void {
                 wMenuMove(menu, left, top, true);
             } else if (distance(event.x_root - x) > c.MOVE_THRESHOLD or distance(event.y_root - y) > c.MOVE_THRESHOLD) {
                 is_moving = true;
-                _ = input.wGrabPointer(menu.frame.titlebar.*.window, c.False, input.drag_events, cursors.shapes.move);
+                _ = input.wGrabPointer(menu.frame.titlebar.?.window, c.False, input.drag_events, cursors.shapes.move);
             },
             c.ButtonPress => {},
             c.ButtonRelease => if (event.button == start.button) {
@@ -1363,7 +1363,7 @@ fn replaceSubmenu(parent: *Menu, old: *Menu, new: *Menu) void {
 }
 
 /// The menu goes back to its parent.
-fn closeClicked(_: [*c]cores.Core, data: ?*anyopaque, _: [*c]events.Event) callconv(.c) void {
+fn closeClicked(_: *cores.Core, data: ?*anyopaque, _: *events.Event) void {
     const menu: *Menu = @ptrCast(@alignCast(data));
     if (menu.parent) |parent| replaceSubmenu(parent, menu.brother, menu);
     wMenuUnmap(menu);
@@ -1409,7 +1409,7 @@ fn saveWithSubmenus(menus: *PropList, screen: *screens.Screen, either: *Menu) vo
 
 /// False if one of the menus has no title.
 fn writePath(path: *std.ArrayList(u8), menu: *const Menu) bool {
-    if (!menu.flags.titled or menu.frame.title[0] == 0) return false;
+    if (!menu.flags.titled or menu.frame.title.?[0] == 0) return false;
     if (menu.parent) |parent| if (!writePath(path, parent)) return false;
     path.append(gpa, '\\') catch common.oom();
     path.appendSlice(gpa, titleOf(menu)) catch common.oom();
@@ -1417,7 +1417,7 @@ fn writePath(path: *std.ArrayList(u8), menu: *const Menu) bool {
 }
 
 fn titleOf(menu: *const Menu) []const u8 {
-    return std.mem.span(@as([*:0]const u8, menu.frame.title));
+    return std.mem.span(menu.frame.title.?);
 }
 
 pub fn wMenuRestoreState(screen: *screens.Screen) void {

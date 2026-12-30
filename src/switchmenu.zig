@@ -62,7 +62,7 @@ fn placeFor(menu: *const menus.Menu, window: *const windows.Window) ?usize {
         const other = windowOf(entry);
         if (other == window) {
             moves_down = true;
-        } else if (isOmnipresent(other) or other.frame.*.workspace >= window.frame.*.workspace) {
+        } else if (isOmnipresent(other) or other.frame.?.workspace >= window.frame.?.workspace) {
             return i - @intFromBool(moves_down);
         }
     }
@@ -93,7 +93,7 @@ fn findImage(screen: *screens.Screen, window: *windows.Window, size: c_int) ?*c.
 /// The title as it fits. No more than `limit` bytes are measured, with the zero at the end.
 fn titleOf(screen: *screens.Screen, window: *const windows.Window, comptime limit: usize) [*:0]u8 {
     var buffer: [limit]u8 = undefined;
-    const title: [*:0]const u8 = if (window.frame.*.title) |title| title else c.DEF_WINDOW_TITLE;
+    const title: [*:0]const u8 = if (window.frame.?.title) |title| title else c.DEF_WINDOW_TITLE;
     return fonts.shorten(screen.menu_entry_font.?, common.cut(&buffer, std.mem.span(title)), c.MAX_WINDOWLIST_WIDTH);
 }
 
@@ -101,7 +101,7 @@ fn titleOf(screen: *screens.Screen, window: *const windows.Window, comptime limi
 fn writeRightText(entry: *menus.Entry, screen: *const screens.Screen, window: *const windows.Window) void {
     const mark: ?[*:0]u8 = if (window.mark_key_label) |label| shortcuts.show(label) else null;
     defer common.free(mark);
-    const workspace: [*c]const u8 = if (isOmnipresent(window)) "*" else screen.workspaces[@intCast(window.frame.*.workspace)].*.name;
+    const workspace: [*c]const u8 = if (isOmnipresent(window)) "*" else screen.workspaces[@intCast(window.frame.?.workspace)].*.name;
     if (mark) |label| {
         _ = c.snprintf(entry.rtext, longest_right_text, "[%s] [%s]", label, workspace);
     } else {
@@ -212,9 +212,9 @@ pub fn OpenSwitchMenu(screen: *screens.Screen, x: c_int, y: c_int, keyboard: c_i
     const at_center = keyboard != 0 and x == @divTrunc(screen.scr_width, 2) and y == @divTrunc(screen.scr_height, 2);
     if (screen.switch_menu) |menu| {
         const core = menu.frame.core;
-        const left = x - @divTrunc(cast(c_int, core.*.width), 2);
+        const left = x - @divTrunc(cast(c_int, core.width), 2);
         if (!menu.flags.mapped) {
-            menus.wMenuMapAt(menu, left, if (at_center) y - @divTrunc(cast(c_int, core.*.height), 2) else y, keyboard != 0);
+            menus.wMenuMapAt(menu, left, if (at_center) y - @divTrunc(cast(c_int, core.height), 2) else y, keyboard != 0);
         } else if (!menu.flags.buttoned) {
             menus.wMenuUnmap(menu);
         } else {
@@ -232,7 +232,7 @@ pub fn OpenSwitchMenu(screen: *screens.Screen, x: c_int, y: c_int, keyboard: c_i
 
     if (keyboard != 0 and x == 0 and y == 0) return menus.wMenuMapAt(menu, 0, 0, true);
     const core = menu.frame.core;
-    menus.wMenuMapAt(menu, x - @divTrunc(cast(c_int, core.*.width), 2), if (at_center) y - @divTrunc(cast(c_int, core.*.height), 2) else y, keyboard != 0);
+    menus.wMenuMapAt(menu, x - @divTrunc(cast(c_int, core.width), 2), if (at_center) y - @divTrunc(cast(c_int, core.height), 2) else y, keyboard != 0);
 }
 
 /// Something that happens to windows.
@@ -254,7 +254,7 @@ fn workspaceRenamed(name: notifications.WorkspaceName) void {
     const menu = screen.switch_menu orelse return;
     for (menu.entries.items) |entry| {
         const window = windowOf(entry);
-        if (window.frame.*.workspace != name.workspace or isOmnipresent(window)) continue;
+        if (window.frame.?.workspace != name.workspace or isOmnipresent(window)) continue;
         writeRightText(entry, screen, window);
         menu.flags.realized = false;
     }

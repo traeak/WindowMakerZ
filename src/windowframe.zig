@@ -41,7 +41,7 @@ pub fn create(window: *Window, level: c_int, place: geometry.Rect, parts: c_int,
         &preferences.window_title_max_height,
         flags,
         &screen.window_title_texture,
-        &screen.resizebar_texture,
+        &screen.resizebar_texture[0],
         &screen.window_title_color,
         &screen.title_font,
         like,
@@ -54,7 +54,7 @@ pub fn create(window: *Window, level: c_int, place: geometry.Rect, parts: c_int,
 
 /// Only now, because the buttons look different after that.
 pub fn listen(window: *Window) void {
-    const frame: *Frame = window.frame;
+    const frame: *Frame = window.frame.?;
     frame.child = window;
     if (has_language and preferences.modelock != 0) frame.on_click_language = windowclicks.languageClicked;
     frame.on_click_right = windowclicks.closeClicked;
@@ -65,7 +65,7 @@ pub fn listen(window: *Window) void {
 
 /// Only for windows of programs.
 pub fn listenToButtons(window: *Window) void {
-    const frame: *Frame = window.frame;
+    const frame: *Frame = window.frame.?;
     frame.on_click_left = windowclicks.miniaturizeClicked;
     frame.on_dblclick_right = windowclicks.closeDoubleClicked;
 }
@@ -76,12 +76,12 @@ pub fn hideButtons(window: *Window) void {
     if (hasAttribute(window, "no_close_button")) buttons |= framewin.features.right_button;
     if (hasAttribute(window, "no_miniaturize_button")) buttons |= framewin.features.left_button;
     if (has_language and (hasAttribute(window, "no_language_button") or hasAttribute(window, "no_focusable"))) buttons |= framewin.features.language_button;
-    if (buttons != 0) framewin.wFrameWindowHideButton(window.frame, buttons);
+    if (buttons != 0) framewin.wFrameWindowHideButton(window.frame.?, buttons);
 }
 
 /// Clicks beside the parts of the frame.
 pub fn listenToCore(window: *Window) void {
-    const object = &window.frame.*.core.*.descriptor;
+    const object = &window.frame.?.core.descriptor;
     object.handle_mousedown = windowclicks.pressed;
     object.parent = window;
     object.parent_type = .window;
@@ -95,7 +95,7 @@ pub fn settingsChanged(window: *Window, changes: notifications.Appearance) void 
     if (changes.font) {
         wWindowConfigureBorders(window);
         if (window.flags.shaded) {
-            framewin.wFrameWindowResize(frame, frame.core.*.width, frame.top_width - 1);
+            framewin.wFrameWindowResize(frame, frame.core.width, frame.top_width - 1);
             window.client.y = window.frame_y -% @as(c_int, @bitCast(window.client.height)) +% frame.top_width;
             x11_client.wWindowSynthConfigureNotify(window);
         }
@@ -105,9 +105,9 @@ pub fn settingsChanged(window: *Window, changes: notifications.Appearance) void 
 }
 
 pub fn wWindowUpdateName(window: *Window, title: ?[*:0]const u8) void {
-    if (window.frame == null) return;
+    const frame = window.frame orelse return;
     // The program may have removed it
-    if (framewin.wFrameWindowChangeTitle(window.frame, title orelse c.DEF_WINDOW_TITLE) != 0) {
+    if (framewin.wFrameWindowChangeTitle(frame, title orelse c.DEF_WINDOW_TITLE) != 0) {
         notifications.changed_name.tell(window);
     }
     // A miniwindow shows it if there is no other name for the icon
@@ -122,7 +122,7 @@ pub fn wWindowUpdateName(window: *Window, title: ?[*:0]const u8) void {
 pub fn wWindowUpdateButtonImages(window: *Window) void {
     if (!common.hasTitlebar(window)) return;
     const screen: *screens.Screen = window.screen_ptr;
-    const frame: *Frame = window.frame;
+    const frame: *Frame = window.frame.?;
     const own: ?*const gnustep.Attributes = window.wm_gnustep_attr;
 
     if (!hasAttribute(window, "no_miniaturize_button")) {
@@ -205,7 +205,7 @@ pub fn wWindowConfigureBorders(window: *Window) void {
 
 /// Those that should appear, or those that should disappear.
 fn buttonsWhere(window: *const Window, appear: bool) c_int {
-    const flags = &window.frame.*.flags;
+    const flags = &window.frame.?.flags;
     var buttons: c_int = 0;
     if (hasAttribute(window, "no_miniaturize_button") != appear and flags.hide_left_button == appear) buttons |= framewin.features.left_button;
     if (has_language) if (hasAttribute(window, "no_language_button") != appear and flags.hide_language_button == appear) {

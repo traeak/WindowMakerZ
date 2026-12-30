@@ -93,35 +93,36 @@ pub fn wBalloonEnteredObject(screen: *screens.Screen, maybe: ?*objects.Object) v
 /// Only for titles that are too long for their title bar.
 fn enteredFrame(object: *objects.Object) void {
     const frame: *framewin.Frame = @ptrCast(@alignCast(object.parent));
-    const screen: *screens.Screen = frame.core.*.screen_ptr;
-    const titlebar: ?*cores.Core = frame.titlebar;
+    const screen: *screens.Screen = frame.core.screen_ptr;
+    const titlebar = frame.titlebar;
 
     if (@as(?*anyopaque, @ptrCast(titlebar)) != object.self or !frame.flags.is_client_window_frame) return wBalloonHide(screen);
-    if (frame.title == null or !frame.flags.incomplete_title) return;
+    const title = frame.title orelse return;
+    if (!frame.flags.incomplete_title) return;
     const balloon = Balloon.of(screen);
     balloon.height = if (titlebar) |bar| cast(c_int, bar.height) else 0;
-    balloon.text = common.copyText(frame.title);
-    balloon.object = frame.core.*.window;
+    balloon.text = common.copyText(title);
+    balloon.object = frame.core.window;
     showLater(screen);
 }
 
 fn enteredMiniwindow(object: *objects.Object) void {
     const icon: *icons.Icon = @ptrCast(@alignCast(object.parent));
-    const screen: *screens.Screen = icon.core.*.screen_ptr;
+    const screen: *screens.Screen = icon.core.?.screen_ptr;
 
     if (icon.icon_name == null) return wBalloonHide(screen);
     const balloon = Balloon.of(screen);
-    balloon.height = cast(c_int, icon.core.*.height);
+    balloon.height = cast(c_int, icon.core.?.height);
     balloon.text = common.copyText(icon.icon_name);
     // The icon may go away before the timer ends
     if (icon.mini_preview != null) balloon.preview = c.RRetainImage(icon.mini_preview);
-    balloon.object = icon.core.*.window;
+    balloon.object = icon.core.?.window;
     showSoon(screen, object.parent_type, .app_icon);
 }
 
 fn enteredAppIcon(object: *objects.Object) void {
     const app_icon: *appicons.AppIcon = @ptrCast(@alignCast(object.parent));
-    const core: *cores.Core = app_icon.icon.*.core;
+    const core: *cores.Core = app_icon.icon.*.core.?;
     const screen: *screens.Screen = core.screen_ptr;
     const balloon = Balloon.of(screen);
 

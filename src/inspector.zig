@@ -251,9 +251,9 @@ pub const Inspector = struct {
         const w: c_int = dialog.panel.image.width;
         const h: c_int = dialog.panel.image.height;
         const place = wanted orelse next: {
-            const frame = window.frame;
-            const x = window.frame_x + @divTrunc(@as(c_int, @intCast(frame.*.core.*.width)), 2);
-            const y = window.frame_y + @as(c_int, @intCast(frame.*.top_width)) * 2;
+            const frame = window.frame.?;
+            const x = window.frame_x + @divTrunc(@as(c_int, @intCast(frame.core.width)), 2);
+            const y = window.frame_y + @as(c_int, @intCast(frame.top_width)) * 2;
             break :next .{
                 if (x + w > screen.scr_width) screen.scr_width - w else x,
                 if (y + h > screen.scr_height) screen.scr_height - h - 30 else y,
@@ -547,7 +547,7 @@ pub const Inspector = struct {
             @as([*c]const u8, if (window.wm_instance != null) window.wm_instance else "?"),
             @as([*c]const u8, if (window.wm_class != null) window.wm_class else "?"),
         );
-        _ = framewin.wFrameWindowChangeTitle(inspector.dialog.managed.?.frame, @ptrCast(&title));
+        _ = framewin.wFrameWindowChangeTitle(inspector.dialog.managed.?.frame.?, @ptrCast(&title));
     }
 
     fn isChosen(name: ?*ui.Widget) bool {
@@ -687,8 +687,8 @@ pub const Inspector = struct {
         if (no_titlebar and window.flags.shaded) shade.wUnshadeWindow(window);
         set(window, "no_shadeable", no_titlebar);
 
-        const frame = window.frame;
-        stacking.ChangeStackingLevel(frame.*.core, if (common.hasAttribute(window, "floating"))
+        const frame = window.frame.?;
+        stacking.ChangeStackingLevel(frame.core, if (common.hasAttribute(window, "floating"))
             windowlevels.floating
         else if (common.hasAttribute(window, "sunken"))
             windowlevels.sunken
@@ -706,7 +706,7 @@ pub const Inspector = struct {
         const has_no_keys = common.hasAttribute(window, "no_bind_keys");
         if (has_no_keys != had_no_keys) {
             if (has_no_keys)
-                input.wUngrabKeys(frame.*.core.*.window)
+                input.wUngrabKeys(frame.core.window)
             else
                 window_zig.wWindowSetKeyGrabs(window);
         }
@@ -924,7 +924,7 @@ pub fn wUnhideInspectorForWindow(window: *window_zig.Window) void {
     managed.flags.hidden = false;
     managed.flags.mapped = true;
     x11_client.wClientMap(managed);
-    cores.wCoreMap(managed.frame.*.core);
+    cores.wCoreMap(managed.frame.?.core);
     client.wClientSetState(managed, c.NormalState, c.None);
 }
 

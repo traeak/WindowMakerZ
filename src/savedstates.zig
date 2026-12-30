@@ -139,7 +139,7 @@ pub fn beforeRestart(window: c.Window) ?State {
 pub fn wWindowSaveState(window: *const window_zig.Window) void {
     const atoms = &global.atom.wmaker;
     const flags = &window.flags;
-    const core: *const cores.Core = window.frame.*.core;
+    const core: *const cores.Core = window.frame.?.core;
     const old = &window.old_geometry;
     const own_size = flags.maximized == 0;
     var shortcuts: c_long = 0;
@@ -147,7 +147,7 @@ pub fn wWindowSaveState(window: *const window_zig.Window) void {
         if (windowlist.has(windows, window)) shortcuts |= @as(c_long, 1) << @intCast(i);
     }
     const data = [10]c_long{
-        window.frame.*.workspace,
+        window.frame.?.workspace,
         @intFromBool(flags.miniaturized),
         @intFromBool(flags.shaded),
         @intFromBool(flags.hidden),

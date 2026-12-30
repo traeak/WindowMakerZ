@@ -67,7 +67,7 @@ pub fn run(command: c_int, screen: *screens.Screen, window: ?*window_zig.Window,
             // Not the one that has the focus
             var under: c.Window = undefined;
             if (input.wQueryPointer(screen, &under, null, null, null) == 0) return;
-            if (window_zig.wWindowFor(under)) |found| stacking.wRaiseLowerFrame(found.frame.*.core);
+            if (window_zig.wWindowFor(under)) |found| stacking.wRaiseLowerFrame(found.frame.?.core);
         },
         keybindings.workspace_map => if (preferences.enable_workspace_pager != 0) workspacemap.StartWorkspaceMap(screen),
         keybindings.focus_next => cycling.StartWindozeCycle(window, event, c.True, c.False),
@@ -128,9 +128,9 @@ fn forFocused(command: c_int, screen: *screens.Screen, window: *window_zig.Windo
         if (wanted.moves_pointer) focus.movePointerTo(window);
         return true;
     }
-    const core = window.frame.*.core;
+    const core = window.frame.?.core;
     switch (command) {
-        keybindings.window_menu => winmenu.OpenWindowMenu(window, window.frame_x, window.frame_y + window.frame.*.top_width, c.True),
+        keybindings.window_menu => winmenu.OpenWindowMenu(window, window.frame_x, window.frame_y + window.frame.?.top_width, c.True),
         keybindings.miniaturize => if (!hasAttribute(window, "no_miniaturizable")) {
             winmenu.CloseWindowMenu(screen);
             if (window.protocols.MINIATURIZE_WINDOW) {
@@ -204,7 +204,7 @@ fn maximizing(command: c_int) ?Maximizing {
 
 fn toggleLevel(screen: *screens.Screen, core: *cores.Core, level: c_int) void {
     winmenu.CloseWindowMenu(screen);
-    stacking.ChangeStackingLevel(core, if (core.stacking.*.window_level != level) level else windowlevels.normal);
+    stacking.ChangeStackingLevel(core, if (core.stacking.?.window_level != level) level else windowlevels.normal);
 }
 
 fn toggleSelected(window: *window_zig.Window) void {
@@ -339,11 +339,11 @@ fn toggleLanguage(screen: *screens.Screen) void {
     if (preferences.modelock == 0) return;
     const window: *window_zig.Window = screen.focused_window orelse return;
     const flags = &window.flags;
-    const frame = window.frame;
-    if (!flags.mapped or flags.miniaturized or flags.hidden or frame.*.workspace != screen.current_workspace) return;
+    const frame = window.frame.?;
+    if (!flags.mapped or flags.miniaturized or flags.hidden or frame.workspace != screen.current_workspace) return;
     const language = keyboard.wLanguage();
-    frame.*.languagemode = frame.*.last_languagemode;
-    frame.*.last_languagemode = language;
-    keyboard.wUseLanguage(frame.*.languagemode);
-    keyboard.wLanguageLabel(frame.*.languagemode, &frame.*.language_label);
+    frame.languagemode = frame.last_languagemode;
+    frame.last_languagemode = language;
+    keyboard.wUseLanguage(frame.languagemode);
+    keyboard.wLanguageLabel(frame.languagemode, &frame.language_label);
 }

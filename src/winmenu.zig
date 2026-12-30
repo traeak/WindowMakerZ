@@ -265,11 +265,11 @@ fn optionChosen(_: *menus.Menu, entry: *menus.Entry) void {
 }
 
 fn levelOf(window: *const window_zig.Window) c_int {
-    return window.frame.*.core.*.stacking.*.window_level;
+    return window.frame.?.core.stacking.?.window_level;
 }
 
 fn toggleLevel(window: *window_zig.Window, level: c_int) void {
-    stacking.ChangeStackingLevel(window.frame.*.core, if (levelOf(window) != level) level else windowlevels.normal);
+    stacking.ChangeStackingLevel(window.frame.?.core, if (levelOf(window) != level) level else windowlevels.normal);
 }
 
 fn maximizationChosen(_: *menus.Menu, entry: *menus.Entry) void {
@@ -497,7 +497,7 @@ fn prepare(window: *window_zig.Window) ?*menus.Menu {
 }
 
 fn widthOf(menu: *const menus.Menu) c_int {
-    return cast(c_int, menu.frame.core.*.width);
+    return cast(c_int, menu.frame.core.width);
 }
 
 /// At least half of it has to be on the monitor with the pointer.
@@ -511,7 +511,7 @@ fn openAt(menu: *menus.Menu, window: *const window_zig.Window, x: c_int, y: c_in
 /// Centered at `x`, but within the width of the window.
 pub fn OpenWindowMenu(window: *window_zig.Window, x: c_int, y: c_int, keyboard: c_int) void {
     const menu = prepare(window) orelse return;
-    const right = window.frame_x + cast(c_int, window.frame.*.core.*.width);
+    const right = window.frame_x + cast(c_int, window.frame.?.core.width);
     const left = @min(x - @divTrunc(widthOf(menu), 2), right - widthOf(menu));
     openAt(menu, window, @max(left, window.frame_x), y, keyboard);
 }

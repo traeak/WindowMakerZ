@@ -89,8 +89,8 @@ pub fn updatePlace(window: *windows.Window) void {
 fn removeIcon(window: *windows.Window) void {
     const icon: *icons.Icon = window.icon orelse return;
     if (!icon.mapped) return;
-    cores.wCoreUnmap(icon.core);
-    stacking.RemoveFromStackList(icon.core);
+    cores.wCoreUnmap(icon.core.?);
+    stacking.RemoveFromStackList(icon.core.?);
     icons.wIconDestroy(icon);
     window.icon = null;
 }

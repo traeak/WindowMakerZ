@@ -48,7 +48,7 @@ pub fn keyPressed(screen: *screens.Screen, event: *events.Event, modifiers: c_ui
     };
     switch (mode) {
         purpose.bring => {
-            if (marked.frame.*.workspace != screen.current_workspace) {
+            if (marked.frame.?.workspace != screen.current_workspace) {
                 windowplace.wWindowChangeWorkspace(marked, screen.current_workspace);
             }
             _ = focus.wMakeWindowVisible(marked);
@@ -118,7 +118,7 @@ const Place = struct {
             .y = window.frame_y,
             .width = @bitCast(window.client.width),
             .height = @bitCast(window.client.height),
-            .workspace = window.frame.*.workspace,
+            .workspace = window.frame.?.workspace,
         };
     }
 

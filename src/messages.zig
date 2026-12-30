@@ -43,11 +43,11 @@ pub fn received(event: *events.Event) void {
         const window = maybe orelse return;
         if (first != gnustep.given.window_level) return;
         const level: c_int = @truncate(event.data.l[1]);
-        const core = window.frame.*.core;
-        if (core.*.stacking.*.window_level != level) stacking.ChangeStackingLevel(core, level);
+        const core = window.frame.?.core;
+        if (core.stacking.?.window_level != level) stacking.ChangeStackingLevel(core, level);
     } else if (kind == atoms.gnustep.titlebar_state) {
         const window = maybe orelse return;
-        framewin.wFrameWindowChangeState(window.frame, switch (first) {
+        framewin.wFrameWindowChangeState(window.frame.?, switch (first) {
             gnustep.titlebar.normal => framewin.look.unfocused,
             gnustep.titlebar.main => framewin.look.semi_focused,
             gnustep.titlebar.key => framewin.look.focused,

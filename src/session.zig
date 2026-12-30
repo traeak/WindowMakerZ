@@ -81,7 +81,7 @@ fn describe(window: *window_zig.Window, application: ?*application_zig.Applicati
     defer common.free(name);
     putText(state, "Name", name);
     putText(state, "Command", command);
-    putText(state, workspace_key, workspaces(screen)[@intCast(window.frame.*.workspace)].*.name);
+    putText(state, workspace_key, workspaces(screen)[@intCast(window.frame.?.workspace)].*.name);
     putBool(state, "Shaded", window.flags.shaded);
     putBool(state, "Miniaturized", window.flags.miniaturized);
     print(state, "Maximized", "0x{X:0>4}", .{cast(c_uint, window.flags.maximized)});

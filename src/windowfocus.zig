@@ -19,10 +19,10 @@ const Window = windows.Window;
 pub fn wWindowSingleFocus(maybe: ?*Window) void {
     const window = maybe orelse return;
     if (focus.wMakeWindowVisible(window) == 0) return;
-    const core = window.frame.*.core;
+    const core = window.frame.?.core;
     var x = window.frame_x;
     var y = window.frame_y;
-    if (screens.wScreenBringInside(window.screen_ptr, &x, &y, core.*.width, core.*.height) != 0) {
+    if (screens.wScreenBringInside(window.screen_ptr, &x, &y, core.width, core.height) != 0) {
         windowplace.wWindowConfigure(window, x, y, @bitCast(window.client.width), @bitCast(window.client.height));
     }
 }
@@ -33,7 +33,7 @@ pub fn wWindowFocusPrev(maybe: ?*Window, same_workspace: c.Bool) void {
     if (window.prev == null) return;
     var next: ?*Window = windows.lastFrom(window);
     if (same_workspace != 0) {
-        while (next) |other| : (next = other.next) if (other.frame.*.workspace == window.frame.*.workspace) break;
+        while (next) |other| : (next = other.next) if (other.frame.?.workspace == window.frame.?.workspace) break;
     }
     wWindowSingleFocus(next);
 }
@@ -43,7 +43,7 @@ pub fn wWindowFocusNext(maybe: ?*Window, same_workspace: c.Bool) void {
     const window = maybe orelse return;
     var next: ?*Window = window.prev;
     if (same_workspace != 0) {
-        while (next) |other| : (next = other.prev) if (other.frame.*.workspace == window.frame.*.workspace) break;
+        while (next) |other| : (next = other.prev) if (other.frame.?.workspace == window.frame.?.workspace) break;
     }
     wWindowSingleFocus(next);
 }
@@ -51,7 +51,7 @@ pub fn wWindowFocusNext(maybe: ?*Window, same_workspace: c.Bool) void {
 /// It has the focus now, and `before` has lost it. The owner of a dialog keeps half of it.
 pub fn wWindowFocus(window: *Window, before: ?*Window) void {
     if (@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) {
-        if (preferences.modelock != 0) keyboard.wUseLanguage(window.frame.*.languagemode);
+        if (preferences.modelock != 0) keyboard.wUseLanguage(window.frame.?.languagemode);
     }
     window.flags.semi_focused = false;
     show(window, framewin.look.focused);
@@ -91,7 +91,7 @@ pub fn wWindowUnfocus(window: *Window) void {
             known.flags.semi_focused = false;
             if (known.flags.mapped or known.flags.shaded) {
                 wWindowUnfocus(known);
-                framepaint.wFrameWindowPaint(known.frame);
+                framepaint.wFrameWindowPaint(known.frame.?);
             }
         };
     }
@@ -102,5 +102,5 @@ pub fn wWindowUnfocus(window: *Window) void {
 
 /// Programs with GNUstep paint their title bars themselves.
 fn show(window: *Window, state: c_int) void {
-    if (!window.flags.is_gnustep) framewin.wFrameWindowChangeState(window.frame, state);
+    if (!window.flags.is_gnustep) framewin.wFrameWindowChangeState(window.frame.?, state);
 }

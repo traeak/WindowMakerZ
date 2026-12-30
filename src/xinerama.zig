@@ -99,25 +99,24 @@ pub fn wGetHeadForRect(screen: *screen_zig.Screen, rect: geometry.Rect) c_int {
 
 pub fn wGetHeadForWindow(window: ?*window_zig.Window) c_int {
     const w = window orelse return 0;
-    if (w.frame == null) return 0;
-    const core = w.frame.*.core;
+    const core = (w.frame orelse return 0).core;
     return wGetHeadForRect(w.screen_ptr, .{
         .pos = .{ .x = w.frame_x, .y = w.frame_y },
-        .size = .{ .width = @intCast(core.*.width), .height = @intCast(core.*.height) },
+        .size = .{ .width = @intCast(core.width), .height = @intCast(core.height) },
     });
 }
 
 pub fn wWindowTouchesHead(window: ?*window_zig.Window, head: c_int) c.Bool {
     const w = window orelse return c.False;
-    if (w.frame == null) return c.False;
-    return touches(w.screen_ptr, w.frame_x, w.frame_y, w.frame.*.core, head);
+    const frame = w.frame orelse return c.False;
+    return touches(w.screen_ptr, w.frame_x, w.frame_y, frame.core, head);
 }
 
 pub fn wAppIconTouchesHead(icon: ?*appicons.AppIcon, head: c_int) c.Bool {
     const i = icon orelse return c.False;
     if (i.icon == null) return c.False;
-    const core = i.icon.*.core;
-    return touches(core.*.screen_ptr, i.x_pos, i.y_pos, core, head);
+    const core = i.icon.*.core.?;
+    return touches(core.screen_ptr, i.x_pos, i.y_pos, core, head);
 }
 
 fn touches(screen: *const screen_zig.Screen, x: c_int, y: c_int, core: *const cores.Core, head: c_int) c.Bool {

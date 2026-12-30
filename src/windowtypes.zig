@@ -135,9 +135,9 @@ fn decorate(window: *windows.Window) void {
 pub fn update(window: *windows.Window) void {
     const level = read(window);
     if (window.frame == null) return;
-    if (level) |known| stacking.ChangeStackingLevel(window.frame.*.core, known);
+    if (level) |known| stacking.ChangeStackingLevel(window.frame.?.core, known);
     windowframe.wWindowConfigureBorders(window);
-    framepaint.wFrameWindowPaint(window.frame);
+    framepaint.wFrameWindowPaint(window.frame.?);
     windowstates.tellActions(window);
 }
 

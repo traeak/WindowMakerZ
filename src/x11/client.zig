@@ -116,8 +116,8 @@ pub fn wClientEnterFrameQuietly(window: *const Window) void {
 }
 
 pub fn wClientEnterFrame(window: *const Window) void {
-    const frame: *const framewin.Frame = window.frame;
-    _ = c.XReparentWindow(display.dpy, window.client_win, frame.core.*.window, 0, frame.top_width);
+    const frame: *const framewin.Frame = window.frame.?;
+    _ = c.XReparentWindow(display.dpy, window.client_win, frame.core.window, 0, frame.top_width);
 }
 
 /// Back to the root window. Where wManageWindow() finds the same place for the frame
@@ -125,7 +125,7 @@ pub fn wClientEnterFrame(window: *const Window) void {
 /// static gravity that the window itself is.
 pub fn wClientRestore(window: *const Window) void {
     const screen: *const screens.Screen = window.screen_ptr;
-    const frame: *const framewin.Frame = window.frame;
+    const frame: *const framewin.Frame = window.frame.?;
     const y = switch (window.normal_hints.*.win_gravity) {
         c.SouthWestGravity, c.SouthGravity, c.SouthEastGravity => window.frame_y +% frame.top_width +% frame.bottom_width,
         c.StaticGravity => window.frame_y +% frame.top_width,
@@ -193,7 +193,7 @@ pub fn wClientKill(window: *const Window) void {
 
 /// The size and position on the screen, which the program cannot find out by itself.
 pub fn wWindowSynthConfigureNotify(window: *const Window) void {
-    const frame: *const framewin.Frame = window.frame;
+    const frame: *const framewin.Frame = window.frame.?;
     var event = std.mem.zeroes(c.XEvent);
     event.xconfigure = .{
         .type = c.ConfigureNotify,
@@ -205,7 +205,7 @@ pub fn wWindowSynthConfigureNotify(window: *const Window) void {
         .width = @intCast(window.client.width),
         .height = @intCast(window.client.height),
         .border_width = window.old_border_width,
-        .above = if (common.hasTitlebar(window) and frame.titlebar != null) frame.titlebar.*.window else c.None,
+        .above = if (common.hasTitlebar(window)) (if (frame.titlebar) |titlebar| titlebar.window else c.None) else c.None,
         .override_redirect = c.False,
     };
     _ = c.XSendEvent(display.dpy, window.client_win, c.False, c.StructureNotifyMask, &event);
@@ -337,7 +337,7 @@ pub fn wIconTakeWindow(icon: *const icons.Icon) c.Bool {
     _ = c.XReparentWindow(
         display.dpy,
         window,
-        icon.core.*.window,
+        icon.core.?.window,
         @divTrunc(size - @as(c_int, @intCast(width)), 2),
         @divTrunc(size - @as(c_int, @intCast(height)), 2),
     );
@@ -347,7 +347,7 @@ pub fn wIconTakeWindow(icon: *const icons.Icon) c.Bool {
 }
 
 pub fn wIconReturnWindow(icon: *const icons.Icon, x: c_int, y: c_int) void {
-    const screen: *const screens.Screen = icon.core.*.screen_ptr;
+    const screen: *const screens.Screen = icon.core.?.screen_ptr;
     _ = c.XUnmapWindow(display.dpy, icon.icon_win);
     _ = c.XReparentWindow(display.dpy, icon.icon_win, screen.root_win, x, y);
 }
@@ -387,7 +387,7 @@ pub fn wClientIsShaped(client: c.Window) c.Bool {
 /// The frame takes the shape of the window, with the title bar and the resize bar.
 pub fn wWindowSetShape(window: *const Window) void {
     if (!has_shape) return;
-    const frame: *const framewin.Frame = window.frame;
+    const frame: *const framewin.Frame = window.frame.?;
     const core: *const cores.Core = frame.core;
     var bars: [2]c.XRectangle = undefined;
     var count: usize = 0;
@@ -420,7 +420,7 @@ fn bar(core: *const cores.Core, y: c_int, height: c_int) c.XRectangle {
 
 pub fn wWindowClearShape(window: *const Window) void {
     if (!has_shape) return;
-    const frame: *const framewin.Frame = window.frame;
-    c.XShapeCombineMask(display.dpy, frame.core.*.window, c.ShapeBounding, 0, frame.top_width, c.None, c.ShapeSet);
+    const frame: *const framewin.Frame = window.frame.?;
+    c.XShapeCombineMask(display.dpy, frame.core.window, c.ShapeBounding, 0, frame.top_width, c.None, c.ShapeSet);
     _ = c.XFlush(display.dpy);
 }

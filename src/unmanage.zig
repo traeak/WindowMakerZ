@@ -31,7 +31,7 @@ const Window = window_zig.Window;
 /// not exist anymore.
 pub fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) void {
     const screen: *screens.Screen = window.screen_ptr;
-    const frame: *framewin.Frame = window.frame;
+    const frame: *framewin.Frame = window.frame.?;
     if (window.flags.inspector_open) inspector.wCloseInspectorForWindow(window);
     if (window.flags.menu_open_for_me) winmenu.CloseWindowMenu(screen);
     if (screen.bfs_focused_window == window) screen.bfs_focused_window = null;
@@ -52,7 +52,7 @@ pub fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) void
     if (!window.flags.internal_window) notifications.unmanaged.tell(window);
     if (had_focus) {
         if (half_focused) |owner| if (owner != next and !window.flags.is_gnustep) {
-            framewin.wFrameWindowChangeState(owner.frame, framewin.look.unfocused);
+            framewin.wFrameWindowChangeState(owner.frame.?, framewin.look.unfocused);
         };
         focus.wSetFocusTo(screen, next);
     }
@@ -135,9 +135,9 @@ pub fn wWindowDestroy(window: *Window) void {
     common.free(window.wm_gnustep_attr);
     common.free(window.cmap_windows);
     objects.wObjectRemove(window.client_win);
-    if (window.frame != null) framewin.wFrameWindowDestroy(window.frame);
+    if (window.frame) |frame| framewin.wFrameWindowDestroy(frame);
     if (window.icon != null) {
-        stacking.RemoveFromStackList(window.icon.*.core);
+        stacking.RemoveFromStackList(window.icon.*.core.?);
         icons.wIconDestroy(window.icon);
         if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
     }
