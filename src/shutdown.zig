@@ -15,6 +15,7 @@ const inspector = @import("inspector.zig");
 const loop = @import("loop.zig");
 const main = @import("main.zig");
 const properties = @import("x11/properties.zig");
+const stack = @import("stack.zig");
 const startup = @import("startup.zig");
 const unmanage = @import("unmanage.zig");
 const windows = @import("window.zig");
@@ -62,26 +63,25 @@ pub fn RestoreDesktop(screen: *managed.Screen) void {
 
 /// In an order that keeps the stacking: the highest level first, and each from the bottom.
 fn releaseWindows(screen: *managed.Screen) void {
-    // They leave the order while we go through it
-    const levels = gpa.dupe(Levels.Entry, Levels.of(screen).entries.items) catch common.oom();
-    defer gpa.free(levels);
+    // Their miniwindows and the icons of their programs go with them, and those can be anywhere
+    // in the order. So nothing may be released while we go through it
+    var all: std.ArrayList(*windows.Window) = .empty;
+    defer all.deinit(gpa);
 
+    const levels = Levels.of(screen).entries.items;
     var left = levels.len;
     while (left > 0) {
         left -= 1;
-        var core = levels[left].top;
-        while (core.stacking.?.under) |under| core = under;
-        var next: ?*cores.Core = core;
-        while (next) |current| {
-            next = current.stacking.?.above;
-            const window = switch (current.descriptor.owner) {
-                .window => |window| window,
-                else => continue,
-            };
-            const client = window.client_win;
-            unmanage.wUnmanageWindow(window, @intFromBool(!window.flags.internal_window), c.False);
-            x11_client.wMapWindowAgain(client);
-        }
+        var next: ?*cores.Core = stack.lowest(levels[left].top);
+        while (next) |core| : (next = stack.above(core)) switch (core.descriptor.owner) {
+            .window => |window| all.append(gpa, window) catch common.oom(),
+            else => {},
+        };
+    }
+    for (all.items) |window| {
+        const client = window.client_win;
+        unmanage.wUnmanageWindow(window, @intFromBool(!window.flags.internal_window), c.False);
+        x11_client.wMapWindowAgain(client);
     }
 }
 
