@@ -1,16 +1,27 @@
 //! The properties of windows: what programs tell about their windows, and what we
 //! tell them. A property that has the wrong type or is too short counts as missing.
 //!
-//! Numbers, atoms and windows are `long` for the C code, however many bits they have
+//! Numbers, atoms and windows are `long` for Xlib, however many bits they have
 //! on the way to the server. Free what the functions return with free().
 
 const std = @import("std");
 const common = @import("../common.zig");
 const display = @import("display.zig");
 const global = @import("../global.zig");
+const gnustep = @import("../gnustep.zig");
+const screens = @import("../screen.zig");
 const c = common.c;
 const gpa = common.gpa;
 const cast = common.cast;
+
+/// The protocols that both the client and we understand.
+pub const Protocols = extern struct {
+    TAKE_FOCUS: bool,
+    DELETE_WINDOW: bool,
+    SAVE_YOURSELF: bool,
+    /// Of GNUstep.
+    MINIATURIZE_WINDOW: bool,
+};
 
 const Property = struct {
     kind: c.Atom,
@@ -468,8 +479,8 @@ fn readWindow(window: c.Window, name: c.Atom) ?c.Window {
     return @bitCast(numbers[0]);
 }
 
-pub fn PropGetProtocols(window: c.Window, protocols: *c.WProtocols) void {
-    protocols.* = std.mem.zeroes(c.WProtocols);
+pub fn PropGetProtocols(window: c.Window, protocols: *Protocols) void {
+    protocols.* = std.mem.zeroes(Protocols);
     const numbers = readNumbers(window, global.atom.wm.protocols, c.XA_ATOM, 0, false) orelse return;
     defer gpa.free(numbers);
     const atoms = &global.atom;
@@ -487,11 +498,11 @@ pub fn PropGetProtocols(window: c.Window, protocols: *c.WProtocols) void {
     }
 }
 
-pub fn PropGetGNUstepWMAttr(window: c.Window, result: *[*c]c.GNUstepWMAttributes) c.Bool {
+pub fn PropGetGNUstepWMAttr(window: c.Window, result: *[*c]gnustep.Attributes) c.Bool {
     const name = global.atom.gnustep.wm_attr;
     const numbers = readNumbers(window, name, name, 9, false) orelse return c.False;
     defer gpa.free(numbers);
-    const attributes = gpa.create(c.GNUstepWMAttributes) catch common.oom();
+    const attributes = gpa.create(gnustep.Attributes) catch common.oom();
     attributes.* = .{
         .flags = bits(numbers[0]),
         .window_style = bits(numbers[1]),
@@ -534,7 +545,7 @@ pub fn PropCleanUp(root: c.Window) void {
 
 /// The background of an icon, for programs that draw their own: the width and the
 /// height with 16 bits each, the high byte first, and then R, G, B and A.
-pub fn PropSetIconTileHint(screen: *const c.WScreen, image: *const c.RImage) void {
+pub fn PropSetIconTileHint(screen: *const screens.Screen, image: *const c.RImage) void {
     if (screen.info_window == c.None) return;
     const width: usize = @intCast(image.width);
     const height: usize = @intCast(image.height);

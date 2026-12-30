@@ -6,12 +6,83 @@ const common = @import("common.zig");
 const colors_zig = @import("x11/colors.zig");
 const imagefile = @import("imagefile.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
 const render = @import("render");
 const Color = render.Color;
 const Image = render.Image;
+
+/// All of them begin with the kind and a color.
+pub const Texture = extern union {
+    any: Any,
+    solid: Solid,
+    gradient: Gradient,
+    igradient: Interwoven,
+    mgradient: MultiGradient,
+    pixmap: Picture,
+    tgradient: TexturedGradient,
+};
+
+/// What all of them have.
+pub const Any = extern struct {
+    /// See kinds.
+    type: c_short,
+    subtype: u8,
+    color: c.RColor,
+};
+
+pub const Solid = extern struct {
+    type: c_short,
+    subtype: u8,
+    normal: c.RColor,
+    light: c.RColor,
+    dim: c.RColor,
+    dark: c.RColor,
+};
+
+pub const Gradient = extern struct {
+    type: c_short,
+    subtype: u8,
+    normal: c.RColor,
+    color1: c.RColor,
+    color2: c.RColor,
+};
+
+pub const MultiGradient = extern struct {
+    type: c_short,
+    subtype: u8,
+    normal: c.RColor,
+    colors: [*c][*c]c.RColor,
+};
+
+pub const Interwoven = extern struct {
+    type: c_short,
+    dummy: u8,
+    normal: c.RColor,
+    colors1: [2]c.RColor,
+    colors2: [2]c.RColor,
+    thickness1: c_int,
+    thickness2: c_int,
+};
+
+pub const Picture = extern struct {
+    type: c_short,
+    subtype: u8,
+    normal: c.RColor,
+    pixmap: [*c]c.RImage,
+};
+
+pub const TexturedGradient = extern struct {
+    type: c_short,
+    subtype: u8,
+    normal: c.RColor,
+    color1: c.RColor,
+    color2: c.RColor,
+    pixmap: [*c]c.RImage,
+    opacity: c_int,
+};
 
 pub const reliefs = struct {
     pub const raised: c_int = 0;
@@ -44,7 +115,7 @@ pub const placement = struct {
     pub const center: c_int = 6;
 };
 
-pub fn wTextureMakeSolid(screen: *c.WScreen, color: c.RColor) *c.WTexSolid {
+pub fn wTextureMakeSolid(screen: *screens.Screen, color: c.RColor) *Solid {
     const shown = colors_zig.wShownColor(screen, color);
     var light = shown;
     var dim = shown;
@@ -69,7 +140,7 @@ pub fn wTextureMakeSolid(screen: *c.WScreen, color: c.RColor) *c.WTexSolid {
     });
 }
 
-pub fn wTextureMakeGradient(screen: *c.WScreen, style: c_int, from: *const c.RColor, to: *const c.RColor) *c.WTexGradient {
+pub fn wTextureMakeGradient(screen: *screens.Screen, style: c_int, from: *const c.RColor, to: *const c.RColor) *Gradient {
     return create("gradient", .{
         .type = @as(c_short, @intCast(style)),
         .normal = between(screen, from, to),
@@ -78,7 +149,7 @@ pub fn wTextureMakeGradient(screen: *c.WScreen, style: c_int, from: *const c.RCo
     });
 }
 
-pub fn wTextureMakeIGradient(screen: *c.WScreen, thickness1: c_int, colors1: *const [2]c.RColor, thickness2: c_int, colors2: *const [2]c.RColor) *c.WTexIGradient {
+pub fn wTextureMakeIGradient(screen: *screens.Screen, thickness1: c_int, colors1: *const [2]c.RColor, thickness2: c_int, colors2: *const [2]c.RColor) *Interwoven {
     const main = if (thickness1 >= thickness2) colors1 else colors2;
     return create("igradient", .{
         .type = kinds.interwoven,
@@ -92,7 +163,7 @@ pub fn wTextureMakeIGradient(screen: *c.WScreen, thickness1: c_int, colors1: *co
 
 /// The first color is for where there is no gradient. The list ends with null; it
 /// belongs to the texture then.
-pub fn wTextureMakeMGradient(screen: *c.WScreen, style: c_int, colors: [*c][*c]c.RColor) *c.WTexMGradient {
+pub fn wTextureMakeMGradient(screen: *screens.Screen, style: c_int, colors: [*c][*c]c.RColor) *MultiGradient {
     return create("mgradient", .{
         .type = @as(c_short, @intCast(style)),
         .normal = colors_zig.wShownColor(screen, colors[0].*),
@@ -101,7 +172,7 @@ pub fn wTextureMakeMGradient(screen: *c.WScreen, style: c_int, colors: [*c][*c]c
 }
 
 /// Returns null if there is no such picture.
-pub fn wTextureMakePixmap(screen: *c.WScreen, style: c_int, name: [*:0]const u8, color: c.RColor) ?*c.WTexPixmap {
+pub fn wTextureMakePixmap(screen: *screens.Screen, style: c_int, name: [*:0]const u8, color: c.RColor) ?*Picture {
     const picture = load(screen, name) orelse return null;
     return create("pixmap", .{
         .type = kinds.pixmap,
@@ -112,7 +183,7 @@ pub fn wTextureMakePixmap(screen: *c.WScreen, style: c_int, name: [*:0]const u8,
 }
 
 /// A gradient on a picture. Returns null if there is no such picture.
-pub fn wTextureMakeTGradient(screen: *c.WScreen, style: c_int, from: *const c.RColor, to: *const c.RColor, name: [*:0]const u8, opacity: c_int) ?*c.WTexTGradient {
+pub fn wTextureMakeTGradient(screen: *screens.Screen, style: c_int, from: *const c.RColor, to: *const c.RColor, name: [*:0]const u8, opacity: c_int) ?*TexturedGradient {
     const picture = load(screen, name) orelse return null;
     return create("tgradient", .{
         .type = @as(c_short, @intCast(style)),
@@ -125,14 +196,14 @@ pub fn wTextureMakeTGradient(screen: *c.WScreen, style: c_int, from: *const c.RC
 }
 
 /// All kinds take the same space.
-fn create(comptime kind: []const u8, values: anytype) *@FieldType(c.WTexture, kind) {
-    const texture = gpa.create(c.WTexture) catch common.oom();
-    texture.* = @unionInit(c.WTexture, kind, std.mem.zeroInit(@FieldType(c.WTexture, kind), values));
+fn create(comptime kind: []const u8, values: anytype) *@FieldType(Texture, kind) {
+    const texture = gpa.create(Texture) catch common.oom();
+    texture.* = @unionInit(Texture, kind, std.mem.zeroInit(@FieldType(Texture, kind), values));
     return &@field(texture, kind);
 }
 
 /// The color in the middle.
-fn between(screen: *c.WScreen, a: *const c.RColor, b: *const c.RColor) c.RColor {
+fn between(screen: *screens.Screen, a: *const c.RColor, b: *const c.RColor) c.RColor {
     return colors_zig.wShownColor(screen, .{
         .red = middle(a.red, b.red),
         .green = middle(a.green, b.green),
@@ -145,7 +216,7 @@ fn middle(a: u8, b: u8) u8 {
     return @intCast((@as(u32, a) + b) / 2);
 }
 
-fn load(screen: *c.WScreen, name: [*:0]const u8) ?*c.RImage {
+fn load(screen: *screens.Screen, name: [*:0]const u8) ?*c.RImage {
     const file = imagefile.FindImage(preferences.pixmap_path, name) orelse {
         common.warning(@src(), tr("image file \"%s\" used as texture could not be found."), .{name});
         return null;
@@ -157,7 +228,7 @@ fn load(screen: *c.WScreen, name: [*:0]const u8) ?*c.RImage {
     };
 }
 
-pub fn wTextureDestroy(texture: *c.WTexture) void {
+pub fn wTextureDestroy(texture: *Texture) void {
     switch (texture.any.type) {
         kinds.pixmap => c.RReleaseImage(texture.pixmap.pixmap),
         kinds.textured_horizontal, kinds.textured_vertical, kinds.textured_diagonal => c.RReleaseImage(texture.tgradient.pixmap),
@@ -173,7 +244,7 @@ pub fn wTextureDestroy(texture: *c.WTexture) void {
 }
 
 /// Returns null if there is no memory for an image of that size.
-pub fn wTextureRenderImage(texture: *c.WTexture, width: c_int, height: c_int, relief: c_int) ?*c.RImage {
+pub fn wTextureRenderImage(texture: *Texture, width: c_int, height: c_int, relief: c_int) ?*c.RImage {
     const w: c_uint = @bitCast(width);
     const h: c_uint = @bitCast(height);
     const image = fill(texture, w, h) orelse gray: {
@@ -192,7 +263,7 @@ pub fn wTextureRenderImage(texture: *c.WTexture, width: c_int, height: c_int, re
     return image;
 }
 
-fn fill(texture: *c.WTexture, w: c_uint, h: c_uint) ?*c.RImage {
+fn fill(texture: *Texture, w: c_uint, h: c_uint) ?*c.RImage {
     const kind = texture.any.type;
     switch (kind) {
         kinds.solid => return plain(w, h, texture.solid.normal),

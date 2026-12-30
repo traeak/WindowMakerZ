@@ -30,8 +30,35 @@ const preferences = @import("preferences.zig");
 const wdefaults = @import("wdefaults.zig");
 const windowlevels = @import("windowlevels.zig");
 const applications = @import("application.zig");
+const screens = @import("screen.zig");
+const windows = @import("window.zig");
 const c = common.c;
 const gpa = common.gpa;
+
+/// The window of an icon, for programs and for miniaturized windows.
+pub const Icon = extern struct {
+    core: [*c]cores.Core,
+    owner: [*c]windows.Window,
+    /// What the client calls it.
+    icon_name: [*c]u8,
+    /// What the client shows in it.
+    icon_win: c.Window,
+    /// Where the picture is from.
+    file: [*c]u8,
+    file_image: [*c]c.RImage,
+    tile_type: u8,
+    show_title: bool,
+    selected: bool,
+    /// Of the dashes around a selected one.
+    step: u8,
+    shadowed: bool,
+    mapped: bool,
+    highlighted: bool,
+    /// What the window contained.
+    mini_preview: [*c]c.RImage,
+    /// Moves the dashes of a selected one.
+    blink_timer: timers.Timer,
+};
 
 /// What is behind the picture of an icon.
 pub const tiles = struct {
@@ -42,9 +69,8 @@ pub const tiles = struct {
 
 pub const preview_border: c_int = 1;
 
-const Icon = c.WIcon;
 const Image = c.RImage;
-const Window = c.WWindow;
+const Window = windows.Window;
 
 /// Between the image and the edge.
 const image_border = 3;
@@ -66,7 +92,7 @@ pub fn icon_create_for_wwindow(window: *Window) *Icon {
 }
 
 pub fn icon_create_for_dock(
-    screen: *c.WScreen,
+    screen: *screens.Screen,
     command: [*c]const u8,
     instance: [*c]const u8,
     class: [*c]const u8,
@@ -79,20 +105,20 @@ pub fn icon_create_for_dock(
     return icon;
 }
 
-fn create(screen: *c.WScreen, x: c_int, y: c_int) *Icon {
+fn create(screen: *screens.Screen, x: c_int, y: c_int) *Icon {
     const size = preferences.icon_size;
-    const core: *c.WCoreWindow = cores.wCoreCreateTopLevel(screen, x, y, size, size, 0, null);
+    const core: *cores.Core = cores.wCoreCreateTopLevel(screen, x, y, size, size, 0, null);
     const icon = gpa.create(Icon) catch common.oom();
     icon.* = std.mem.zeroInit(Icon, .{ .core = core });
 
     // The icon of an application changes these
     core.descriptor.handle_mousedown = pressed;
     core.descriptor.handle_expose = exposed;
-    core.descriptor.parent_type = c.WCLASS_MINIWINDOW;
+    core.descriptor.parent_type = .miniwindow;
     core.descriptor.parent = icon;
 
-    const stacking = gpa.create(c.WStacking) catch common.oom();
-    stacking.* = std.mem.zeroInit(c.WStacking, .{ .window_level = windowlevels.icons });
+    const stacking = gpa.create(cores.Stacking) catch common.oom();
+    stacking.* = std.mem.zeroInit(cores.Stacking, .{ .window_level = windowlevels.icons });
     core.stacking = stacking;
     return icon;
 }
@@ -314,7 +340,7 @@ pub fn wIconUpdate(icon: *Icon) void {
 /// The one it has, or the default one.
 fn useOwnImage(icon: *Icon) void {
     if (icon.file_image != null) return;
-    const screen: *c.WScreen = icon.core.*.screen_ptr;
+    const screen: *screens.Screen = icon.core.*.screen_ptr;
     if (screen.def_icon_rimage == null) screen.def_icon_rimage = wdefaults.get_default_image(screen);
     forgetImage(icon);
     icon.file_image = c.RRetainImage(screen.def_icon_rimage);
@@ -346,15 +372,15 @@ fn imageFromHints(icon: *Icon, window: *Window) ?*Image {
     return present.wGrabAll(icon.core.*.screen_ptr, hints.icon_pixmap, if (hints.flags & c.IconMaskHint != 0) hints.icon_mask else c.None);
 }
 
-fn iconOf(descriptor: [*c]c.WObjDescriptor) *Icon {
+fn iconOf(descriptor: [*c]objects.Object) *Icon {
     return @ptrCast(@alignCast(descriptor.*.parent));
 }
 
-fn exposed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) void {
+fn exposed(descriptor: [*c]objects.Object, event: [*c]events.Event) callconv(.c) void {
     if (event.*.count == 0) iconpaint.wIconPaint(iconOf(descriptor));
 }
 
-fn pressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) void {
+fn pressed(descriptor: [*c]objects.Object, event: [*c]events.Event) callconv(.c) void {
     const icon = iconOf(descriptor);
     const core = icon.core;
     const window: *Window = icon.owner;
@@ -386,14 +412,14 @@ fn pressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) v
 
 /// Until the button is released. Returns whether the pointer moved at all, also if
 /// that was not enough to move the icon.
-fn drag(core: *c.WCoreWindow, window: *Window, press: *const c.WEvent) bool {
+fn drag(core: *cores.Core, window: *Window, press: *const events.Event) bool {
     var x = window.icon_x;
     var y = window.icon_y;
     var moved = false;
     var dragged = false;
     _ = input.wGrabPointer(core.window, c.False, input.drag_events, cursors.shapes.normal);
     while (true) {
-        var event: c.WEvent = undefined;
+        var event: events.Event = undefined;
         events.wWaitForEvent(c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask |
             c.ButtonMotionMask | c.ExposureMask, &event);
         switch (event.type) {

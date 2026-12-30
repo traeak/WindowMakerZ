@@ -3,9 +3,11 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const cores = @import("x11/window.zig");
 const global = @import("global.zig");
 const names = @import("names.zig");
 const properties = @import("x11/properties.zig");
+const window_zig = @import("window.zig");
 const windowlist = @import("windowlist.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -134,10 +136,10 @@ pub fn beforeRestart(window: c.Window) ?State {
     return state;
 }
 
-pub fn wWindowSaveState(window: *const c.WWindow) void {
+pub fn wWindowSaveState(window: *const window_zig.Window) void {
     const atoms = &global.atom.wmaker;
     const flags = &window.flags;
-    const core: *const c.WCoreWindow = window.frame.*.core;
+    const core: *const cores.Core = window.frame.*.core;
     const old = &window.old_geometry;
     const own_size = flags.maximized == 0;
     var shortcuts: c_long = 0;

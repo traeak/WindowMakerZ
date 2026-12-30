@@ -12,7 +12,9 @@ const cursors = @import("x11/cursors.zig");
 const framewin = @import("framewin.zig");
 const iconpaint = @import("iconpaint.zig");
 const keybindings = @import("keybindings.zig");
+const menus = @import("menu.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const workspaces = @import("workspace.zig");
 const c = common.c;
 const proplist = @import("base").proplist;
@@ -36,7 +38,7 @@ fn number(comptime key: [:0]const u8, comptime default: [:0]const u8, comptime f
 
 fn shortcut(comptime key: [:0]const u8, comptime default: [:0]const u8, comptime index: usize) Setting {
     var result = make(key, default, shortcuts.read, struct {
-        fn use(screen: *c.WScreen, value: keybindings.Shortcut) Refresh {
+        fn use(screen: *screens.Screen, value: keybindings.Shortcut) Refresh {
             return shortcuts.use(screen, index, value);
         }
     }.use);
@@ -474,7 +476,7 @@ fn valueOf(maybe: ?*Plist, one: *const Setting) ?*Plist {
 }
 
 /// Looks at what is not the same as in `old`, and puts the defaults of what is missing into the new dictionary.
-pub fn read(screen: *c.WScreen, maybe: ?*Plist, old: ?*Plist) void {
+pub fn read(screen: *screens.Screen, maybe: ?*Plist, old: ?*Plist) void {
     var refresh: Refresh = .{};
     // wmsetbg has to know the usual background if it only starts now
     var needs_background = false;
@@ -498,7 +500,7 @@ pub fn read(screen: *c.WScreen, maybe: ?*Plist, old: ?*Plist) void {
     if (!screen.flags.startup) show(screen, refresh);
 }
 
-fn show(screen: *c.WScreen, refresh: Refresh) void {
+fn show(screen: *screens.Screen, refresh: Refresh) void {
     tell(&notifications.menu_title_appearance, .{
         .textures = refresh.menu_title_texture,
         .font = refresh.menu_title_font,
@@ -519,8 +521,8 @@ fn show(screen: *c.WScreen, refresh: Refresh) void {
     }
 
     if (refresh.workspace_menu) {
-        for ([_]?*c.WMenu{ screen.workspace_menu, screen.clip_ws_menu }) |maybe| if (maybe) |menu| workspaces.wWorkspaceMenuUpdate(screen, menu);
-        for ([_]?*c.WMenu{ screen.workspace_submenu, screen.clip_submenu }) |maybe| if (maybe) |menu| {
+        for ([_]?*menus.Menu{ screen.workspace_menu, screen.clip_ws_menu }) |maybe| if (maybe) |menu| workspaces.wWorkspaceMenuUpdate(screen, menu);
+        for ([_]?*menus.Menu{ screen.workspace_submenu, screen.clip_submenu }) |maybe| if (maybe) |menu| {
             menu.flags.realized = false;
         };
     }
@@ -531,7 +533,7 @@ fn tell(observers: anytype, appearance: notifications.Appearance) void {
 }
 
 /// Only the shortcuts, after the keyboard has changed.
-pub fn readShortcuts(screen: *c.WScreen, maybe: ?*Plist) void {
+pub fn readShortcuts(screen: *screens.Screen, maybe: ?*Plist) void {
     var has_changed = false;
     for (&changeable, changeable_defaults) |*one, default| {
         const index = one.shortcut orelse continue;

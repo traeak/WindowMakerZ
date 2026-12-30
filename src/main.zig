@@ -13,9 +13,11 @@ const loop = @import("loop.zig");
 const monitor = @import("monitor.zig");
 const names = @import("names.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const shutdown = @import("shutdown.zig");
 const paths = base.paths;
 const startup = @import("startup.zig");
+const windows = @import("window.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -402,7 +404,7 @@ pub fn Restart(manager: ?[*:0]u8, exit_on_failure: c.Bool) void {
 var warned_about_display = false;
 
 /// For a process that will become another program: its windows should be on this screen.
-pub fn SetupEnvironment(screen: *c.WScreen) void {
+pub fn SetupEnvironment(screen: *screens.Screen) void {
     if (!several_screens) return;
     const name = span(display_zig.wDisplayName(display_name));
     var display: []const u8 = name;
@@ -420,12 +422,12 @@ pub fn SetupEnvironment(screen: *c.WScreen) void {
 }
 
 const Started = struct {
-    screen: *c.WScreen,
+    screen: *screens.Screen,
     /// Belongs to us, for free().
     command: [*:0]u8,
 
     /// Tells the user if it could not be started.
-    fn watch(pid: c.pid_t, screen: *c.WScreen, command: [*:0]u8) void {
+    fn watch(pid: c.pid_t, screen: *screens.Screen, command: [*:0]u8) void {
         const started = gpa.create(Started) catch common.oom();
         started.* = .{ .screen = screen, .command = command };
         loop.wAddDeathHandler(pid, ended, started);
@@ -447,7 +449,7 @@ const Started = struct {
 /// The shell has the same one.
 const cannot_execute = 127;
 
-pub fn ExecuteShellCommand(screen: *c.WScreen, command: [*:0]const u8) void {
+pub fn ExecuteShellCommand(screen: *screens.Screen, command: [*:0]const u8) void {
     const arguments = [_:null]?[*:0]const u8{ "/bin/sh", "-c", command };
     const pid = fork() orelse return;
     if (pid == 0) {
@@ -468,14 +470,14 @@ fn fork() ?c.pid_t {
 
 /// Only returns if that fails. The process should end then, but without the cleanup of the
 /// window manager.
-fn become(screen: *c.WScreen, arguments: [:null]const ?[*:0]const u8) void {
+fn become(screen: *screens.Screen, arguments: [:null]const ?[*:0]const u8) void {
     SetupEnvironment(screen);
     _ = std.c.setsid();
     if (arguments.len > 0) _ = execvp(arguments[0].?, arguments);
 }
 
 /// Starts the program of the window once more. Returns False if that was not possible.
-pub fn RelaunchWindow(window_or_null: ?*c.WWindow) c.Bool {
+pub fn RelaunchWindow(window_or_null: ?*windows.Window) c.Bool {
     const window = window_or_null orelse return noWindow();
     if (window.client_win == c.None) return noWindow();
 

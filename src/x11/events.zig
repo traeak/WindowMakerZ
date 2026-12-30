@@ -11,6 +11,46 @@ const c = common.c;
 const dispatch = @import("dispatch.zig").dispatch;
 const handlers = @import("base").handlers;
 
+/// What happened, for everybody outside of x11/. Fields that the kind of event does not have are 0.
+/// The numbers for the types, the buttons and the modifiers are those of X, which other systems
+/// can use as well.
+pub const Event = extern struct {
+    type: c_int,
+    /// By another program, or passed on by us.
+    send_event: c_int,
+    /// The one that gets the event.
+    window: c.Window,
+    root: c.Window,
+    /// The one in it that has the pointer.
+    subwindow: c.Window,
+    time: c.Time,
+    /// In the window.
+    x: c_int,
+    y: c_int,
+    /// On the screen.
+    x_root: c_int,
+    y_root: c_int,
+    /// Modifiers and buttons before the event.
+    state: c_uint,
+    button: c_uint,
+    keycode: c_uint,
+    /// Why the pointer or the focus moved.
+    mode: c_int,
+    detail: c_int,
+    /// How many of the same kind follow.
+    count: c_int,
+    message_type: c.Atom,
+    format: c_int,
+    data: Data,
+    /// Only for x11/. Other changes to an event do not get here.
+    x11: c.XEvent,
+
+    pub const Data = extern union {
+        b: [20]u8,
+        l: [5]c_long,
+    };
+};
+
 /// What we have asked for goes to the server now, and not only when we wait for
 /// something.
 pub fn wSendRequests() void {
@@ -29,7 +69,7 @@ pub fn wPendingEvents() c_int {
 }
 
 /// The oldest one, or the next to come.
-pub fn wNextEvent(event: *c.WEvent) void {
+pub fn wNextEvent(event: *Event) void {
     handlers.checkTimers();
     while (c.XPending(display.dpy) == 0) {
         while (!arrives(null, false) and handlers.checkIdle()) handlers.checkTimers();
@@ -41,7 +81,7 @@ pub fn wNextEvent(event: *c.WEvent) void {
 }
 
 /// The oldest one that the mask selects, or the next to come.
-pub fn wWaitForEvent(mask: c_long, event: *c.WEvent) void {
+pub fn wWaitForEvent(mask: c_long, event: *Event) void {
     handlers.checkTimers();
     while (wTakeEventOf(mask, c.None, event) == 0) {
         while (!arrives(mask, false) and handlers.checkIdle()) handlers.checkTimers();
@@ -66,7 +106,7 @@ fn arrives(mask: ?c_long, wait: bool) bool {
 }
 
 /// For the main loop, which looks after the rest itself.
-pub fn next(event: *c.WEvent) void {
+pub fn next(event: *Event) void {
     _ = c.XNextEvent(display.dpy, &event.x11);
     describe(event);
 }
@@ -77,7 +117,7 @@ pub fn waitForInput(wait: bool) bool {
 
 /// The oldest one of this type for this window, or for any if it is None. Does
 /// not wait. The event stays as it is if there is none.
-pub fn wTakeEvent(kind: c_int, window: c.Window, event: *c.WEvent) c.Bool {
+pub fn wTakeEvent(kind: c_int, window: c.Window, event: *Event) c.Bool {
     var found: c.XEvent = undefined;
     if (!take(kind, window, &found)) return c.False;
     event.x11 = found;
@@ -86,7 +126,7 @@ pub fn wTakeEvent(kind: c_int, window: c.Window, event: *c.WEvent) c.Bool {
 }
 
 /// The same with a mask.
-pub fn wTakeEventOf(mask: c_long, window: c.Window, event: *c.WEvent) c.Bool {
+pub fn wTakeEventOf(mask: c_long, window: c.Window, event: *Event) c.Bool {
     var found: c.XEvent = undefined;
     const taken = if (window == c.None) c.XCheckMaskEvent(display.dpy, mask, &found) else c.XCheckWindowEvent(display.dpy, window, mask, &found);
     if (taken == 0) return c.False;
@@ -102,10 +142,10 @@ pub fn take(kind: c_int, window: c.Window, event: *c.XEvent) bool {
 }
 
 /// Fills in what everybody can use.
-pub fn describe(event: *c.WEvent) void {
+pub fn describe(event: *Event) void {
     const source = &event.x11;
     const x11 = source.*;
-    event.* = std.mem.zeroes(c.WEvent);
+    event.* = std.mem.zeroes(Event);
     source.* = x11;
     event.type = x11.type;
     event.send_event = x11.xany.send_event;
@@ -148,7 +188,7 @@ pub fn describe(event: *c.WEvent) void {
 }
 
 /// Of the pointer.
-fn place(event: *c.WEvent, x11: anytype) void {
+fn place(event: *Event, x11: anytype) void {
     event.root = x11.root;
     event.subwindow = x11.subwindow;
     event.time = x11.time;
@@ -161,7 +201,7 @@ fn place(event: *c.WEvent, x11: anytype) void {
 
 /// The same as wTakeEvent, but waits for so many milliseconds. Nothing else
 /// happens meanwhile.
-pub fn wTakeEventWithin(milliseconds: c_int, kind: c_int, window: c.Window, event: *c.WEvent) c.Bool {
+pub fn wTakeEventWithin(milliseconds: c_int, kind: c_int, window: c.Window, event: *Event) c.Bool {
     const end = now() + milliseconds;
     while (wTakeEvent(kind, window, event) == 0) {
         const left = end - now();
@@ -179,7 +219,7 @@ fn now() i64 {
 }
 
 /// It is the next one then. The count of an expose event may be another one.
-pub fn wPutBackEvent(event: *const c.WEvent) void {
+pub fn wPutBackEvent(event: *const Event) void {
     var x11 = event.x11;
     if (x11.type == c.Expose) x11.xexpose.count = event.count;
     putBack(&x11);
@@ -191,7 +231,7 @@ pub fn putBack(event: *c.XEvent) void {
 
 /// Lets everybody know whom it is for. May be called while another one is handled,
 /// and may change it.
-pub fn wHandleEvent(event: *c.WEvent) void {
+pub fn wHandleEvent(event: *Event) void {
     if (event.type == c.MappingNotify) {
         _ = c.XRefreshKeyboardMapping(&event.x11.xmapping);
         return;
@@ -206,7 +246,7 @@ pub fn wHandlePendingEvents() void {
     _ = c.XSync(display.dpy, c.False);
     var count = wPendingEvents();
     while (count > 0 and wPendingEvents() != 0) : (count -= 1) {
-        var event: c.WEvent = undefined;
+        var event: Event = undefined;
         wNextEvent(&event);
         wHandleEvent(&event);
     }
@@ -240,7 +280,7 @@ pub fn announce(root: c.Window, kind: c.Atom, data: [5]c_long) void {
 }
 
 /// For a message that has come to a window of ours, but is for this one.
-pub fn wPassMessageOn(event: *const c.WEvent, window: c.Window) void {
+pub fn wPassMessageOn(event: *const Event, window: c.Window) void {
     var x11 = event.x11;
     x11.xclient.window = window;
     _ = c.XSendEvent(display.dpy, window, c.False, c.NoEventMask, &x11);

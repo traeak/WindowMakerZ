@@ -8,6 +8,7 @@ const properties = @import("x11/properties.zig");
 const showdesktop = @import("showdesktop.zig");
 const reserved = @import("reserved.zig");
 const screens = @import("screen.zig");
+const windows = @import("window.zig");
 const c = common.c;
 const cast = common.cast;
 
@@ -131,15 +132,15 @@ pub fn atom(name: Name) c.Atom {
 
 /// What we know about a screen beyond the properties.
 pub const Data = struct {
-    screen: *c.WScreen,
+    screen: *screens.Screen,
     /// By panels and the like
     areas: std.ArrayList(reserved.Area) = .empty,
     /// Those that are hidden to show the desktop, or null if it is not shown
-    hidden: ?[]*c.WWindow = null,
+    hidden: ?[]*windows.Window = null,
 };
 
 /// Null before start().
-pub fn dataOf(screen: *const c.WScreen) ?*Data {
+pub fn dataOf(screen: *const screens.Screen) ?*Data {
     return @ptrCast(@alignCast(screen.netdata));
 }
 
@@ -212,7 +213,7 @@ const supported = [_]Name{
     .wm_icon_name,
 };
 
-fn describeUs(screen: *c.WScreen) void {
+fn describeUs(screen: *screens.Screen) void {
     var list: List(supported.len) = .{};
     for (supported) |name| list.add(name);
     list.set(screen.root_win, .supported);
@@ -244,7 +245,7 @@ pub fn List(comptime most: usize) type {
     };
 }
 
-pub fn start(screen: *c.WScreen) void {
+pub fn start(screen: *screens.Screen) void {
     properties.wAtoms(@ptrCast(&names), names.len, &atoms);
     const data = common.gpa.create(Data) catch common.oom();
     data.* = .{ .screen = screen };
@@ -257,6 +258,6 @@ pub fn start(screen: *c.WScreen) void {
 }
 
 /// The next window manager starts with a clean root window.
-pub fn cleanUp(screen: *c.WScreen) void {
+pub fn cleanUp(screen: *screens.Screen) void {
     for (atoms) |name| properties.wDeleteProperty(screen.root_win, name);
 }

@@ -10,6 +10,7 @@ const fonts = @import("fonts.zig");
 const paint = @import("paint.zig");
 const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
+const screens = @import("screen.zig");
 const xinerama = @import("xinerama.zig");
 const render = @import("render");
 const Canvas = render.Canvas;
@@ -22,18 +23,18 @@ const outline = 2;
 const fade_steps = 10;
 
 /// While the name is there, in `workspace_name_data` of the screen.
-const Fading = struct {
+pub const Fading = struct {
     text: *Image,
     back: *Image,
     steps_left: c_int = fade_steps,
     /// The effect ends then even if the server is too slow for it.
     timeout: i64,
 
-    fn of(screen: *const c.WScreen) ?*Fading {
+    fn of(screen: *const screens.Screen) ?*Fading {
         return @ptrCast(@alignCast(screen.workspace_name_data));
     }
 
-    fn end(screen: *c.WScreen) void {
+    fn end(screen: *screens.Screen) void {
         const fading = of(screen) orelse return;
         screen.workspace_name_data = null;
         fading.text.release();
@@ -42,7 +43,7 @@ const Fading = struct {
     }
 };
 
-pub fn wWorkspaceNameShow(screen: *c.WScreen, workspace: c_int) void {
+pub fn wWorkspaceNameShow(screen: *screens.Screen, workspace: c_int) void {
     if (preferences.workspace_name_display_position == preferences.name_position.none or screen.workspace_count < 2) return;
     const window = screen.workspace_name;
     if (screen.workspace_name_timer != 0) {
@@ -97,11 +98,11 @@ fn seconds() i64 {
     return now.sec;
 }
 
-fn callLater(screen: *c.WScreen, delay: c_int) void {
+fn callLater(screen: *screens.Screen, delay: c_int) void {
     screen.workspace_name_timer = timers.start(delay, screen, fade);
 }
 
-fn placeFor(screen: *c.WScreen, w: i32, h: i32) struct { i32, i32 } {
+fn placeFor(screen: *screens.Screen, w: i32, h: i32) struct { i32, i32 } {
     const position = preferences.workspace_name_display_position;
     const head = xinerama.wGetRectForHead(screen, xinerama.wGetHeadForPointerLocation(screen));
     const center_x = head.pos.x + @divTrunc(@as(i32, @intCast(head.size.width)) - w, 2);
@@ -120,12 +121,12 @@ fn placeFor(screen: *c.WScreen, w: i32, h: i32) struct { i32, i32 } {
 }
 
 /// What is on the screen there, if all of it is inside.
-fn grab(screen: *c.WScreen, x: i32, y: i32, size: *const Image) ?*Image {
+fn grab(screen: *screens.Screen, x: i32, y: i32, size: *const Image) ?*Image {
     if (x < 0 or y < 0 or x + size.width > screen.scr_width or y + size.height > screen.scr_height) return null;
     return @ptrCast(present.wGrabArea(screen, screen.root_win, x, y, size.width, size.height));
 }
 
-fn fade(screen: *c.WScreen) void {
+fn fade(screen: *screens.Screen) void {
     screen.workspace_name_timer = 0;
     const fading = Fading.of(screen);
     if (fading == null or fading.?.steps_left == 0 or seconds() > fading.?.timeout) {

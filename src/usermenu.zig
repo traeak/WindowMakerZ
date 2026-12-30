@@ -25,8 +25,10 @@ const menupaint = @import("menupaint.zig");
 const menus = @import("menu.zig");
 const files = @import("base").files;
 const plist = @import("plist.zig");
+const screens = @import("screen.zig");
 const proplist = @import("base").proplist;
 const shortcuts = @import("shortcuts.zig");
+const windows = @import("window.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -56,11 +58,11 @@ const Key = struct {
 };
 
 const Command = struct {
-    screen: *c.WScreen,
+    screen: *screens.Screen,
     keys: []const Key,
 
     /// Null if there is no key that we know.
-    fn create(screen: *c.WScreen, shortcut: *const PropList) ?*Command {
+    fn create(screen: *screens.Screen, shortcut: *const PropList) ?*Command {
         var keys: std.ArrayList(Key) = .empty;
         if (shortcut.text()) |text| {
             if (Key.parse(text)) |key| keys.append(gpa, key) catch common.oom();
@@ -80,7 +82,7 @@ const Command = struct {
         gpa.destroy(command);
     }
 
-    fn chosen(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
+    fn chosen(_: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
         const command: *const Command = @ptrCast(@alignCast(entry.*.clientdata));
         const window = command.screen.focused_window.*.client_win;
         for (command.keys) |key| input.wSendKey(window, key.code, key.modifiers);
@@ -92,9 +94,9 @@ fn itemAt(array: *const PropList, index: usize) ?*PropList {
     return if (index < items.len) items[index] else null;
 }
 
-fn createMenu(screen: *c.WScreen, description: *const PropList) ?*c.WMenu {
+fn createMenu(screen: *screens.Screen, description: *const PropList) ?*menus.Menu {
     const title = description.textAt(0) orelse return null;
-    const menu: *c.WMenu = menus.wMenuCreateForApp(screen, title, c.True);
+    const menu: *menus.Menu = menus.wMenuCreateForApp(screen, title, c.True);
 
     for (description.items().?[1..], 1..) |item, i| {
         const number = cast(c_int, i);
@@ -119,7 +121,7 @@ fn createMenu(screen: *c.WScreen, description: *const PropList) ?*c.WMenu {
             continue;
         };
 
-        const entry: *c.WMenuEntry = menus.wMenuInsertCallback(menu, -1, text.?, Command.chosen, command);
+        const entry: *menus.Entry = menus.wMenuInsertCallback(menu, -1, text.?, Command.chosen, command);
         entry.free_cdata = Command.destroy;
         if (shortcut.?.text()) |shown| entry.rtext = shortcuts.show(shown);
         if (itemAt(item, 3)) |instances| if (instances.items()) |list| {
@@ -130,7 +132,7 @@ fn createMenu(screen: *c.WScreen, description: *const PropList) ?*c.WMenu {
 }
 
 /// NULL if there is none for this program.
-pub fn wUserMenuGet(screen: *c.WScreen, maybe: ?*c.WWindow) ?*c.WMenu {
+pub fn wUserMenuGet(screen: *screens.Screen, maybe: ?*windows.Window) ?*menus.Menu {
     const window = maybe orelse return null;
     if (window.wm_instance == null or window.wm_class == null) return null;
     const name = std.fmt.allocPrintSentinel(gpa, "{s}.{s}.menu", .{ window.wm_instance, window.wm_class }, 0) catch common.oom();
@@ -143,18 +145,18 @@ pub fn wUserMenuGet(screen: *c.WScreen, maybe: ?*c.WWindow) ?*c.WMenu {
 }
 
 /// The window got the focus: enables the commands that are for it.
-pub fn wUserMenuRefreshInstances(maybe: ?*c.WMenu, window: *c.WWindow) void {
+pub fn wUserMenuRefreshInstances(maybe: ?*menus.Menu, window: *windows.Window) void {
     const menu = maybe orelse return;
     var changed = false;
     for (0..@intCast(menu.entry_no)) |i| {
-        const entry: *c.WMenuEntry = menu.entries[i];
+        const entry: *menus.Entry = menu.entries[i];
         const instances = plist.of(entry.instances) orelse continue;
         const enabled = contains(instances, window.wm_instance);
         if (enabled != entry.flags.enabled) changed = true;
         entry.flags.enabled = enabled;
     }
     for (0..@intCast(menu.cascade_no)) |i| {
-        const submenu: *c.WMenu = menu.cascades[i];
+        const submenu: *menus.Menu = menu.cascades[i];
         wUserMenuRefreshInstances(if (submenu.flags.brother) submenu.brother else submenu, window);
     }
     if (changed) menupaint.wMenuPaint(menu);

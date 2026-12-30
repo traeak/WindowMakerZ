@@ -25,7 +25,7 @@ pub const Action = extern struct {
     u: extern union {
         /// One of keybindings.zig.
         wkbd_idx: c_int,
-        /// A WMenu and its WMenuEntry.
+        /// A menu and its entry.
         menu: extern struct {
             menu: ?*anyopaque = null,
             entry: ?*anyopaque = null,

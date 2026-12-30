@@ -20,11 +20,13 @@ const slots = @import("dockslots.zig");
 const x11_client = @import("x11/client.zig");
 const appicons = @import("appicon.zig");
 const applications = @import("application.zig");
+const events = @import("x11/events.zig");
 const global = @import("global.zig");
 const menupaint = @import("menupaint.zig");
 const menus = @import("menu.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
+const windows = @import("window.zig");
 const workspace_zig = @import("workspace.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -32,8 +34,8 @@ const tr = common.tr;
 
 const AppIcon = dock_file.AppIcon;
 const Dock = dock_file.Dock;
-const Menu = c.WMenu;
-const Entry = c.WMenuEntry;
+const Menu = menus.Menu;
+const Entry = menus.Entry;
 const Screen = dock_file.Screen;
 const coreOf = dock_file.coreOf;
 const iconSize = dock_file.iconSize;
@@ -178,7 +180,7 @@ fn keepIcons(_: *Menu, entry: *Entry) void {
         icons.append(gpa, clicked) catch common.oom();
     }
     for (icons.items) |icon| {
-        const image: *c.WIcon = icon.icon;
+        const image: *icon_zig.Icon = icon.icon;
         if (image.selected) icon_zig.wIconSelect(image);
         if (icon.attracted and icon.command != null) {
             icon.attracted = false;
@@ -297,7 +299,7 @@ fn kill(menu: *Menu, entry: *Entry) void {
     }
 
     if (group) |known| {
-        var next: ?*c.WWindow = screen.focused_window;
+        var next: ?*windows.Window = screen.focused_window;
         while (next) |window| {
             next = window.prev;
             if (window.fake_group == known) x11_client.wClientKill(window);
@@ -306,7 +308,7 @@ fn kill(menu: *Menu, entry: *Entry) void {
 }
 
 /// The windows of a program without a leader.
-fn groupOf(screen: *Screen, icon: *const AppIcon) [*c]c.WFakeGroupLeader {
+fn groupOf(screen: *Screen, icon: *const AppIcon) [*c]leaders.Group {
     if (icon.icon.*.owner != null) return icon.icon.*.owner.*.fake_group;
     for (leaders.all(screen)) |group| {
         if (group.leader == icon.main_window) return group;
@@ -533,7 +535,7 @@ const Walk = struct {
     }
 };
 
-pub fn open(dock: *Dock, icon: *AppIcon, event: *c.WEvent) void {
+pub fn open(dock: *Dock, icon: *AppIcon, event: *events.Event) void {
     const screen: *Screen = dock.screen_ptr;
     const menu: *Menu = dock.menu;
     var walk: Walk = .{ .menu = menu, .index = 0 };
@@ -556,7 +558,7 @@ pub fn open(dock: *Dock, icon: *AppIcon, event: *c.WEvent) void {
     show(menu, x, event);
 }
 
-pub fn centered(screen: *const Screen, menu: *const Menu, event: *const c.WEvent) c_int {
+pub fn centered(screen: *const Screen, menu: *const Menu, event: *const events.Event) c_int {
     const width = menu.frame.*.core.*.width;
     const x = event.x_root - @divTrunc(width, 2) - 1;
     if (x < 0) return 0;
@@ -564,7 +566,7 @@ pub fn centered(screen: *const Screen, menu: *const Menu, event: *const c.WEvent
 }
 
 /// The button can stay pressed to choose an entry.
-pub fn show(menu: *Menu, x: c_int, event: *c.WEvent) void {
+pub fn show(menu: *Menu, x: c_int, event: *events.Event) void {
     menus.wMenuMapAt(menu, x, event.y_root + 2, c.False);
     event.send_event = c.True;
     const descriptor = &menu.menu.*.descriptor;
@@ -652,7 +654,7 @@ fn updateWorkspaces(menu: *Menu, icon: *AppIcon) void {
 }
 
 fn updateProgramPart(walk: *Walk, icon: *AppIcon) void {
-    const owner: ?*c.WWindow = icon.icon.*.owner;
+    const owner: ?*windows.Window = icon.icon.*.owner;
     const application: ?*applications.Application = if (owner) |window| objects.wApplicationOf(window.main_window) else null;
     const is_running = icon.running and owner != null;
     const is_hidden = application != null and application.?.flags.hidden;

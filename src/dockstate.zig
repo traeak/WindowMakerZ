@@ -14,6 +14,7 @@ const appicons = @import("appicon.zig");
 const icon_zig = @import("icon.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
+const workspaces = @import("workspace.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -115,7 +116,7 @@ pub fn wClipSaveState(screen: *Screen) void {
     plist.put(plist.sessionOf(screen).?, "Clip", describeIcon(screen.clip_icon));
 }
 
-pub fn describeClip(workspace: *const c.WWorkspace) *PropList {
+pub fn describeClip(workspace: *const workspaces.Workspace) *PropList {
     return describe(workspace.clip);
 }
 

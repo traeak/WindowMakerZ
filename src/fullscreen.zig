@@ -4,25 +4,27 @@ const common = @import("common.zig");
 const focus = @import("focus.zig");
 const geometry = @import("geometry.zig");
 const notifications = @import("notifications.zig");
+const screens = @import("screen.zig");
 const stacking = @import("stacking.zig");
 const windowframe = @import("windowframe.zig");
 const windowlevels = @import("windowlevels.zig");
 const windowplace = @import("windowplace.zig");
+const windows = @import("window.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
 
-fn changed(window: *c.WWindow) void {
+fn changed(window: *windows.Window) void {
     notifications.changed_state.tell(.{ .window = window });
 }
 
-fn begin(window: *c.WWindow) void {
+fn begin(window: *windows.Window) void {
     window.flags.fullscreen = true;
     windowframe.wWindowConfigureBorders(window);
     stacking.ChangeStackingLevel(window.frame.*.core, windowlevels.fullscreen);
 }
 
-fn saveGeometry(window: *c.WWindow) void {
+fn saveGeometry(window: *windows.Window) void {
     const core = window.frame.*.core;
     window.bfs_geometry = .{
         .x = window.frame_x,
@@ -32,14 +34,14 @@ fn saveGeometry(window: *c.WWindow) void {
     };
 }
 
-fn cover(window: *c.WWindow, rect: geometry.Rect) void {
+fn cover(window: *windows.Window, rect: geometry.Rect) void {
     windowplace.wWindowConfigure(window, rect.pos.x, rect.pos.y, cast(c_int, rect.size.width), cast(c_int, rect.size.height));
 }
 
 /// From the monitor with the top edge to that with the bottom edge, and so on. All of them
 /// come from the program.
-pub fn onMonitors(window: *c.WWindow, top: c_ulong, bottom: c_ulong, left: c_ulong, right: c_ulong) void {
-    const screen: *c.WScreen = window.screen_ptr;
+pub fn onMonitors(window: *windows.Window, top: c_ulong, bottom: c_ulong, left: c_ulong, right: c_ulong) void {
+    const screen: *screens.Screen = window.screen_ptr;
     const monitors = [_]c_ulong{ top, bottom, left, right };
     const heads = xinerama.known(screen);
     for (monitors) |monitor| if (monitor >= heads.len) {
@@ -62,9 +64,9 @@ pub fn onMonitors(window: *c.WWindow, top: c_ulong, bottom: c_ulong, left: c_ulo
     changed(window);
 }
 
-pub fn enter(window: *c.WWindow) void {
+pub fn enter(window: *windows.Window) void {
     if (window.flags.fullscreen) return;
-    const screen: *c.WScreen = window.screen_ptr;
+    const screen: *screens.Screen = window.screen_ptr;
     begin(window);
     saveGeometry(window);
     cover(window, xinerama.wGetRectForHead(screen, xinerama.wGetHeadForWindow(window)));
@@ -74,7 +76,7 @@ pub fn enter(window: *c.WWindow) void {
     changed(window);
 }
 
-pub fn leave(window: *c.WWindow) void {
+pub fn leave(window: *windows.Window) void {
     if (!window.flags.fullscreen) return;
     window.flags.fullscreen = false;
 
@@ -92,7 +94,7 @@ pub fn leave(window: *c.WWindow) void {
     windowframe.wWindowConfigureBorders(window);
     changed(window);
 
-    const screen: *c.WScreen = window.screen_ptr;
+    const screen: *screens.Screen = window.screen_ptr;
     if (screen.bfs_focused_window == null) return;
     focus.wSetFocusTo(screen, screen.bfs_focused_window);
     screen.bfs_focused_window = null;

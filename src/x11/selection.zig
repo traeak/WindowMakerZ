@@ -8,6 +8,7 @@ const gpa = common.gpa;
 const events = @import("events.zig");
 const global = @import("../global.zig");
 const inputmethod = @import("inputmethod.zig");
+const screens = @import("../screen.zig");
 const wAtom = @import("properties.zig").wAtom;
 
 // For our dialogs
@@ -32,7 +33,7 @@ fn requestAs(window: c.Window, target: c.Atom) void {
 }
 
 /// The text for a SelectionNotify event, if there is any.
-pub fn receive(event: *const c.WEvent, buffer: *Buffer) ?[]const u8 {
+pub fn receive(event: *const events.Event, buffer: *Buffer) ?[]const u8 {
     const answer = &event.x11.xselection;
     if (answer.property == c.None) {
         // Old programs know only this one
@@ -54,7 +55,7 @@ pub fn receive(event: *const c.WEvent, buffer: *Buffer) ?[]const u8 {
 }
 
 /// Answers a SelectionRequest event with this text.
-pub fn send(event: *const c.WEvent, text: []const u8) void {
+pub fn send(event: *const events.Event, text: []const u8) void {
     const wanted = &event.x11.xselectionrequest;
     const utf8 = wAtom("UTF8_STRING");
     const targets = wAtom("TARGETS");
@@ -81,7 +82,7 @@ pub fn send(event: *const c.WEvent, text: []const u8) void {
 
 /// What is selected anywhere, or else what an old program has left behind. NULL if
 /// there is nothing. Free it with free().
-pub fn wSelectedText(screen: *const c.WScreen) ?[*:0]u8 {
+pub fn wSelectedText(screen: *const screens.Screen) ?[*:0]u8 {
     if (askOwner(screen)) |text| return text;
     var size: c_int = 0;
     const data: [*:0]u8 = c.XFetchBuffer(display.dpy, &size, 0) orelse return null;
@@ -107,14 +108,14 @@ pub fn wCreateCutBuffers() void {
     }
 }
 
-fn askOwner(screen: *const c.WScreen) ?[*:0]u8 {
+fn askOwner(screen: *const screens.Screen) ?[*:0]u8 {
     const window = screen.info_window;
     const property = wAtom("CLIPBOARD");
     _ = c.XDeleteProperty(display.dpy, window, property);
     _ = c.XConvertSelection(display.dpy, c.XA_PRIMARY, c.XA_STRING, property, window, c.CurrentTime);
 
     // The owner may never answer
-    var event: c.WEvent = undefined;
+    var event: events.Event = undefined;
     if (events.wTakeEventWithin(1000, c.SelectionNotify, window, &event) == 0) {
         common.warning(@src(), "selection retrieval timed out", .{});
         return null;

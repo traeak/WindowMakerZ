@@ -10,13 +10,15 @@ const freespace = @import("freespace.zig");
 const geometryview = @import("geometryview.zig");
 const input = @import("x11/input.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
+const windows = @import("window.zig");
 const Point = freespace.Point;
 const Rect = freespace.Rect;
 
 /// Returns after a click. The window has no frame yet; `client` is the size of what will be
 /// inside.
-pub fn ask(window: *c.WWindow, client: freespace.Size) Point {
-    const screen: *c.WScreen = window.screen_ptr;
+pub fn ask(window: *windows.Window, client: freespace.Size) Point {
+    const screen: *screens.Screen = window.screen_ptr;
     if (input.wGrabPointer(screen.root_win, c.True, c.PointerMotionMask | c.ButtonPressMask, cursors.shapes.normal) == 0) return .{ .x = 0, .y = 0 };
 
     // The pointer is in the middle of the title bar
@@ -33,7 +35,7 @@ pub fn ask(window: *c.WWindow, client: freespace.Size) Point {
     drag.startPosition(window, rect);
     drag.toggleOutline(window, rect);
 
-    var event: c.WEvent = undefined;
+    var event: events.Event = undefined;
     while (true) {
         events.wWaitForEvent(c.PointerMotionMask | c.ButtonPressMask | c.ExposureMask | c.KeyPressMask, &event);
         if (drag.isTooSoon(&event)) continue;

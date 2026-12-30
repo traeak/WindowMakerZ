@@ -5,13 +5,14 @@ const common = @import("common.zig");
 const loop = @import("loop.zig");
 const main = @import("main.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const cast = common.cast;
 const tr = common.tr;
 const c = common.c;
 const gpa = common.gpa;
 
 /// Starts a wmsetbg that sets the background of the current workspace.
-pub fn start_bg_helper(screen: *c.WScreen) c.Bool {
+pub fn start_bg_helper(screen: *screens.Screen) c.Bool {
     var ends: [2]c_int = undefined;
     if (std.c.pipe(&ends) < 0) {
         failed("pipe()");
@@ -38,7 +39,7 @@ pub fn start_bg_helper(screen: *c.WScreen) c.Bool {
     return c.True;
 }
 
-fn become(screen: *c.WScreen, input: c_int) noreturn {
+fn become(screen: *screens.Screen, input: c_int) noreturn {
     main.SetupEnvironment(screen);
     _ = std.c.close(std.c.STDIN_FILENO);
     if (std.c.dup2(input, std.c.STDIN_FILENO) < 0) {
@@ -68,19 +69,19 @@ fn reason() [*c]const u8 {
 }
 
 /// It ends when it has done everything it was told before. Another one can start at once.
-pub fn stop_bg_helper(screen: *c.WScreen) void {
+pub fn stop_bg_helper(screen: *screens.Screen) void {
     if (!screen.flags.backimage_helper_launched) return;
     SendHelperMessage(screen, 'K', 0, null);
     forget(screen);
 }
 
 fn ended(pid: c.pid_t, _: c_uint, data: ?*anyopaque) callconv(.c) void {
-    const screen: *c.WScreen = @ptrCast(@alignCast(data));
+    const screen: *screens.Screen = @ptrCast(@alignCast(data));
     // It may be one that was told to stop
     if (pid == screen.helper_pid) forget(screen);
 }
 
-fn forget(screen: *c.WScreen) void {
+fn forget(screen: *screens.Screen) void {
     _ = std.c.close(screen.helper_fd);
     screen.helper_fd = 0;
     screen.helper_pid = 0;
@@ -88,7 +89,7 @@ fn forget(screen: *c.WScreen) void {
 }
 
 /// The kinds are explained in util/wmsetbg/helper.zig. A workspace below 0 is not sent.
-pub fn SendHelperMessage(screen: *c.WScreen, kind: u8, workspace: c_int, text: ?[*:0]const u8) void {
+pub fn SendHelperMessage(screen: *screens.Screen, kind: u8, workspace: c_int, text: ?[*:0]const u8) void {
     if (!screen.flags.backimage_helper_launched) return;
     const parameter = if (text) |string| std.mem.span(string) else "";
     const length = 1 + (if (workspace >= 0) digits else 0) + parameter.len;

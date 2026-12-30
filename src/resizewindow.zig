@@ -7,12 +7,15 @@ const c = common.c;
 const drag = @import("dragdisplay.zig");
 const events = @import("x11/events.zig");
 const ewmh = @import("ewmh.zig");
+const framewin = @import("framewin.zig");
 const geometryview = @import("geometryview.zig");
 const input = @import("x11/input.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const Rect = @import("freespace.zig").Rect;
 const selectwindows = @import("selectwindows.zig");
 const windowplace = @import("windowplace.zig");
+const windows = @import("window.zig");
 const x11_client = @import("x11/client.zig");
 
 /// The edges that move.
@@ -39,7 +42,7 @@ const Sides = struct {
 
     /// For a click at this place inside of the window. In the middle third of the width only
     /// the height changes, and the other way round.
-    fn nearest(window: *const c.WWindow, x: c_int, y: c_int) Sides {
+    fn nearest(window: *const windows.Window, x: c_int, y: c_int) Sides {
         const w = window.client.width;
         const h = window.client.height;
         if (isInMiddle(@abs(x), w)) return .{ .up = @abs(y) < h / 2, .down = @abs(y) >= h / 2 };
@@ -54,7 +57,7 @@ const Sides = struct {
     }
 
     /// For a click on the resize bar.
-    fn ofResizebar(window: *const c.WWindow, x: c_int, only_width: bool) Sides {
+    fn ofResizebar(window: *const windows.Window, x: c_int, only_width: bool) Sides {
         const width = window.frame.*.core.*.width - 1;
         const corner = window.frame.*.resizebar_corner_width;
         // It may be too narrow for a middle part
@@ -74,13 +77,13 @@ const Sides = struct {
     }
 };
 
-pub fn wMouseResizeWindow(window: *c.WWindow, press: *const c.WEvent) void {
+pub fn wMouseResizeWindow(window: *windows.Window, press: *const events.Event) void {
     if (!common.isResizable(window)) return;
     if (window.flags.shaded) return common.warning(@src(), "internal error: tryein", .{});
     selectwindows.unselectAll(window.screen_ptr);
 
     var resize: Resize = .init(window, press);
-    var event: c.WEvent = undefined;
+    var event: events.Event = undefined;
     while (true) {
         events.wWaitForEvent(c.KeyPressMask | c.ButtonMotionMask | c.ButtonReleaseMask |
             c.PointerMotionHintMask | c.ButtonPressMask | c.ExposureMask, &event);
@@ -104,9 +107,9 @@ pub fn wMouseResizeWindow(window: *c.WWindow, press: *const c.WEvent) void {
 }
 
 const Resize = struct {
-    window: *c.WWindow,
-    screen: *c.WScreen,
-    press: *const c.WEvent,
+    window: *windows.Window,
+    screen: *screens.Screen,
+    press: *const events.Event,
     is_opaque: bool,
     started: bool = false,
     sides: Sides,
@@ -121,9 +124,9 @@ const Resize = struct {
     x_root: i64,
     y_root: i64,
 
-    fn init(window: *c.WWindow, press: *const c.WEvent) Resize {
+    fn init(window: *windows.Window, press: *const events.Event) Resize {
         const rect = drag.rectOf(window);
-        const frame: *const c.WFrameWindow = window.frame;
+        const frame: *const framewin.Frame = window.frame;
         return .{
             .window = window,
             .screen = window.screen_ptr,
@@ -149,7 +152,7 @@ const Resize = struct {
         drag.showSize(resize.window, resize.rect, resize.sides.left);
     }
 
-    fn keyPressed(resize: *Resize, event: *const c.WEvent) void {
+    fn keyPressed(resize: *Resize, event: *const events.Event) void {
         resize.showSize();
         if (!resize.is_opaque and resize.started and drag.isShift(event)) {
             resize.toggle();
@@ -159,7 +162,7 @@ const Resize = struct {
         resize.showSize();
     }
 
-    fn follow(resize: *Resize, event: *c.WEvent) void {
+    fn follow(resize: *Resize, event: *events.Event) void {
         const old = resize.rect;
         if (resize.started) {
             while (events.wTakeEventOf(c.ButtonMotionMask, c.None, event) != 0) {}
@@ -195,14 +198,14 @@ const Resize = struct {
         windowplace.wWindowConfigure(resize.window, drag.int(rect.x), drag.int(rect.y), drag.int(rect.w), drag.int(rect.h - resize.bars));
     }
 
-    fn start(resize: *Resize, event: *const c.WEvent) void {
+    fn start(resize: *Resize, event: *const events.Event) void {
         const window = resize.window;
         // Or else the program has chosen them
         if (window.moveresize.active == 0) {
             var x: c_int = undefined;
             var y: c_int = undefined;
             cores.wCoreFromScreen(window.frame.*.core, resize.press.x_root, resize.press.y_root, &x, &y);
-            const resizebar: ?*const c.WCoreWindow = window.frame.*.resizebar;
+            const resizebar: ?*const cores.Core = window.frame.*.resizebar;
             if (resizebar != null and resize.press.window == resizebar.?.window) {
                 const only_width = resize.press.state & c.ShiftMask != 0 or @abs(resize.y_root - event.y_root) < c.HRESIZE_THRESHOLD;
                 resize.sides = .ofResizebar(window, x, only_width);
@@ -219,7 +222,7 @@ const Resize = struct {
         resize.started = true;
     }
 
-    fn update(resize: *Resize, event: *const c.WEvent) void {
+    fn update(resize: *Resize, event: *const events.Event) void {
         const sides = resize.sides;
         const dx = event.x_root - resize.x_root;
         const dy = event.y_root - resize.y_root;

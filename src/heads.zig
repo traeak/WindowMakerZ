@@ -2,7 +2,6 @@
 //! server; see xinerama.zig for that.
 
 const std = @import("std");
-const c = @import("c");
 const freespace = @import("freespace.zig");
 const geometry = @import("geometry.zig");
 const Rect = freespace.Rect;

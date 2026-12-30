@@ -19,12 +19,13 @@ const manager = @import("manager.zig");
 const objects = @import("objects.zig");
 const preferences = @import("../preferences.zig");
 const randr = @import("../randr.zig");
+const screens = @import("../screen.zig");
 const startup = @import("../startup.zig");
 const window_zig = @import("../window.zig");
 const x11_client = @import("client.zig");
 
 /// The handlers may change the event, and may handle others meanwhile.
-pub fn dispatch(event: *c.WEvent) void {
+pub fn dispatch(event: *events.Event) void {
     noteTime(event);
     if (dialogwindow.wDialogHandleEvent(event) != 0) return;
 
@@ -70,7 +71,7 @@ pub fn dispatch(event: *c.WEvent) void {
 
 /// Many requests need the time of the event that caused them. It is never
 /// CurrentTime, which is not a time.
-fn noteTime(event: *c.WEvent) void {
+fn noteTime(event: *events.Event) void {
     switch (event.type) {
         c.ButtonPress, c.ButtonRelease, c.KeyPress, c.KeyRelease, c.MotionNotify => {},
         c.PropertyNotify, c.EnterNotify, c.LeaveNotify => {},
@@ -81,16 +82,16 @@ fn noteTime(event: *c.WEvent) void {
     if (@hasDecl(c, "USE_DOCK_XDND") and event.type == c.SelectionNotify) dragdrop.receive(&event.x11.xselection);
 }
 
-fn windowOf(window: c.Window) ?*c.WWindow {
+fn windowOf(window: c.Window) ?*window_zig.Window {
     return window_zig.wWindowFor(window);
 }
 
-fn objectOf(window: c.Window) ?*c.WObjDescriptor {
+fn objectOf(window: c.Window) ?*objects.Object {
     return objects.wObjectOf(window);
 }
 
-fn entered(event: *c.WEvent) void {
-    var leave: c.WEvent = undefined;
+fn entered(event: *events.Event) void {
+    var leave: events.Event = undefined;
     if (events.wTakeEvent(c.LeaveNotify, event.window, &leave) != 0) {
         // It has already left the window
         noteTime(&leave);
@@ -99,21 +100,21 @@ fn entered(event: *c.WEvent) void {
     pointer.entered(event);
 }
 
-fn left(event: *c.WEvent) void {
+fn left(event: *events.Event) void {
     const object = objectOf(event.window) orelse return;
     if (object.handle_leavenotify) |handle| handle(object, event);
 }
 
 /// Everything is painted again, so one of them is enough.
-fn exposed(event: *c.WEvent) void {
-    var other: c.WEvent = undefined;
+fn exposed(event: *events.Event) void {
+    var other: events.Event = undefined;
     while (events.wTakeEvent(c.Expose, event.window, &other) != 0) {}
     const object = objectOf(event.window) orelse return;
     if (object.handle_expose) |handle| handle(object, event);
 }
 
 /// Some programs like to steal the focus. Only the last one counts.
-fn focused(event: *c.WEvent) void {
+fn focused(event: *events.Event) void {
     while (events.wTakeEvent(c.FocusIn, c.None, event) != 0) {}
     noteTime(event);
     _ = dialogwindow.wDialogHandleEvent(event);
@@ -127,7 +128,7 @@ pub const Fate = enum { withdrawn, destroyed, taken };
 /// When it is gone, everybody knows about it afterwards.
 pub fn wFateOf(window: c.Window) Fate {
     _ = c.XSync(display.dpy, c.False);
-    var event: c.WEvent = undefined;
+    var event: events.Event = undefined;
     if (events.wTakeEvent(c.DestroyNotify, window, &event) != 0) {
         dispatch(&event);
         return .destroyed;
@@ -138,7 +139,7 @@ pub fn wFateOf(window: c.Window) Fate {
 
 // Extensions. Their events have no fixed numbers.
 
-fn extension(event: *c.WEvent) void {
+fn extension(event: *events.Event) void {
     const known = &global.xext;
     const kind = event.type;
     if (@hasDecl(c, "USE_XSHAPE")) {
@@ -159,7 +160,7 @@ fn extension(event: *c.WEvent) void {
         if (known.randr.supported == 0) return;
         const resized = kind == known.randr.event_base + c.RRScreenChangeNotify;
         if (!resized and kind != known.randr.event_base + c.RRNotify) return;
-        const screen: *c.WScreen = startup.wScreenForRootWindow(event.window) orelse return;
+        const screen: *screens.Screen = startup.wScreenForRootWindow(event.window) orelse return;
         if (screen.randr_state == null) return;
         // Xlib keeps the size of the screen
         if (resized) _ = c.XRRUpdateConfiguration(&event.x11);

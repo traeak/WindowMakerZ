@@ -9,6 +9,7 @@ const keyboard = @import("x11/keyboard.zig");
 const keys = @import("keys.zig");
 const keytree = @import("keytree.zig");
 const rootmenu = @import("rootmenu.zig");
+const screens = @import("screen.zig");
 const setting = @import("setting.zig");
 const shortcuts = @import("shortcuts.zig");
 const windows = @import("window.zig");
@@ -79,12 +80,12 @@ fn parse(context: Context, name: []const u8) ?struct { c_uint, c.KeyCode } {
 }
 
 /// The chain belongs to the bindings from now on.
-pub fn use(screen: *c.WScreen, number: usize, shortcut: keybindings.Shortcut) Refresh {
+pub fn use(screen: *screens.Screen, number: usize, shortcut: keybindings.Shortcut) Refresh {
     const place = &keybindings.bindings[number];
     shortcuts.wShortKeyFree(place);
     place.* = shortcut;
 
-    var next: ?*c.WWindow = screen.focused_window;
+    var next: ?*windows.Window = screen.focused_window;
     while (next) |w| : (next = w.prev) {
         input.wUngrabKeys(w.frame.*.core.*.window);
         if (!common.hasAttribute(w, "no_bind_keys")) windows.wWindowSetKeyGrabs(w);

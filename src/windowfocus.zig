@@ -13,7 +13,7 @@ const c = common.c;
 const windows = @import("window.zig");
 const winmenu = @import("winmenu.zig");
 
-const Window = c.WWindow;
+const Window = windows.Window;
 
 /// The user has chosen it from a list.
 pub fn wWindowSingleFocus(maybe: ?*Window) void {

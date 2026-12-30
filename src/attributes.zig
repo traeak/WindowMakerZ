@@ -18,15 +18,64 @@ const applications = @import("application.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 
-const Attributes = c.WWindowAttributes;
+/// What a window can or should not do. All are false by default.
+///
+/// A program has the same values for all its windows where they are about the program as a whole:
+/// those of its leader, see main_window_desc of the application. The inspector saves them under
+/// the name of the leader.
+pub const Attributes = extern struct {
+    no_titlebar: bool,
+    no_resizable: bool,
+    no_closable: bool,
+    no_miniaturizable: bool,
+    no_border: bool,
+    /// Only used with -Dmodelock.
+    no_language_button: bool,
+    no_movable: bool,
+    no_resizebar: bool,
+    no_close_button: bool,
+    no_miniaturize_button: bool,
+    broken_close: bool,
+    /// It does not understand WM_DELETE_WINDOW.
+    kill_close: bool,
+    no_shadeable: bool,
+    omnipresent: bool,
+    skip_window_list: bool,
+    skip_switchpanel: bool,
+    floating: bool,
+    sunken: bool,
+    /// It gets all keys while it has the focus.
+    no_bind_keys: bool,
+    /// The same for the mouse.
+    no_bind_mouse: bool,
+    /// It stays when others are hidden.
+    no_hide_others: bool,
+    no_appicon: bool,
+    shared_appicon: bool,
+    dont_move_off: bool,
+    no_focusable: bool,
+    /// The workspace changes if it asks for the focus.
+    focus_across_wksp: bool,
+    /// And not the one of the client.
+    always_user_icon: bool,
+    start_miniaturized: bool,
+    start_hidden: bool,
+    start_maximized: bool,
+    dont_save_session: bool,
+    full_maximize: bool,
+    /// Not for programs that bring their own icon, or have no_appicon.
+    emulate_appicon: bool,
+    /// Of the client.
+    ignore_decoration_changes: bool,
+};
 
 /// Not the root window, which some programs use to say that it belongs to all of theirs.
-fn hasOwner(window: *const c.WWindow) bool {
+fn hasOwner(window: *const windows.Window) bool {
     return window.transient_for != c.None and window.transient_for != window.screen_ptr.*.root_win;
 }
 
 /// `workspace` stays the same if the program has no wish.
-pub fn wWindowSetupInitialAttributes(window: *c.WWindow, level: *c_int, workspace: *c_int) void {
+pub fn wWindowSetupInitialAttributes(window: *windows.Window, level: *c_int, workspace: *c_int) void {
     wdefaults.wDefaultFillAttributes(window.wm_instance, window.wm_class, &window.user_flags, null, c.True);
     window.defined_user_flags = window.user_flags;
 
@@ -43,7 +92,7 @@ pub fn wWindowSetupInitialAttributes(window: *c.WWindow, level: *c_int, workspac
         client.no_resizebar = true;
     }
 
-    const gnustep: ?*const c.GNUstepWMAttributes = window.wm_gnustep_attr;
+    const gnustep: ?*const gnustep_zig.Attributes = window.wm_gnustep_attr;
     if (gnustep) |wanted| {
         useGnustep(client, wanted);
         level.* = if (wanted.flags & gnustep_zig.given.window_level == 0)
@@ -80,13 +129,13 @@ pub fn wWindowSetupInitialAttributes(window: *c.WWindow, level: *c_int, workspac
     // Only the title bar would be left
     client.no_shadeable = hasAttribute(window, "no_titlebar");
     defined.no_shadeable = false;
-    if (window.focus_mode == c.WFM_NO_INPUT) client.no_focusable = true;
+    if (window.focus_mode == .no_input) client.no_focusable = true;
 }
 
 /// No window has this level.
 const none = std.math.minInt(c_int);
 
-fn useHints(window: *c.WWindow, level: *c_int, workspace: *c_int) void {
+fn useHints(window: *windows.Window, level: *c_int, workspace: *c_int) void {
     var wanted_workspace: c_int = -1;
     var wanted_level: c_int = none;
     if (@hasDecl(c, "USE_MWM_HINTS")) motif.wMWMCheckClientHints(window);
@@ -102,13 +151,13 @@ fn useHints(window: *c.WWindow, level: *c_int, workspace: *c_int) void {
     else
         windowlevels.normal;
     if (hasOwner(window)) {
-        const owner: ?*const c.WWindow = windows.wWindowFor(window.transient_for);
+        const owner: ?*const windows.Window = windows.wWindowFor(window.transient_for);
         if (owner) |known| level.* = @max(level.*, known.frame.*.core.*.stacking.*.window_level);
     }
     if (wanted_workspace >= 0) workspace.* = @rem(wanted_workspace, window.screen_ptr.*.workspace_count);
 }
 
-fn useGnustep(client: *Attributes, wanted: *const c.GNUstepWMAttributes) void {
+fn useGnustep(client: *Attributes, wanted: *const gnustep_zig.Attributes) void {
     if (wanted.flags & gnustep_zig.given.window_style != 0) {
         const style = wanted.window_style;
         const plain = style == gnustep_zig.style.borderless;
@@ -131,7 +180,7 @@ fn useGnustep(client: *Attributes, wanted: *const c.GNUstepWMAttributes) void {
 }
 
 /// Programs with GTK draw their own title bar and want none from us.
-fn ignoreGtk(window: *c.WWindow) void {
+fn ignoreGtk(window: *windows.Window) void {
     if (properties.wHasProperty(window.client_win, global.atom.desktop.gtk_object_path) == 0) return;
     const client = &window.client_flags;
     client.no_titlebar = false;
@@ -141,16 +190,16 @@ fn ignoreGtk(window: *c.WWindow) void {
 }
 
 /// How the program gets the focus.
-pub fn focusMode(window: *const c.WWindow) c.FocusMode {
-    const hints: *const c.XWMHints = window.wm_hints orelse return c.WFM_PASSIVE;
-    if (hints.flags & c.InputHint == 0) return c.WFM_PASSIVE;
+pub fn focusMode(window: *const windows.Window) windows.FocusMode {
+    const hints: *const c.XWMHints = window.wm_hints orelse return .passive;
+    if (hints.flags & c.InputHint == 0) return .passive;
     const takes = window.protocols.TAKE_FOCUS;
-    if (hints.input == c.True) return if (takes) c.WFM_LOCALLY_ACTIVE else c.WFM_PASSIVE;
-    return if (takes) c.WFM_GLOBALLY_ACTIVE else c.WFM_NO_INPUT;
+    if (hints.input == c.True) return if (takes) .locally_active else .passive;
+    return if (takes) .globally_active else .no_input;
 }
 
 /// The program tells whether its document has changes that are not saved.
-pub fn wWindowUpdateGNUstepAttr(window: *c.WWindow, attributes: *const c.GNUstepWMAttributes) void {
+pub fn wWindowUpdateGNUstepAttr(window: *windows.Window, attributes: *const gnustep_zig.Attributes) void {
     if (attributes.flags & gnustep_zig.given.extra_flags == 0) return;
     const has_changes = attributes.extra_flags & gnustep_zig.extra.document_edited != 0;
     if (window.client_flags.broken_close == has_changes) return;

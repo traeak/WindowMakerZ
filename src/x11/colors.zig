@@ -6,6 +6,7 @@ const common = @import("../common.zig");
 const display = @import("display.zig");
 const main = @import("../main.zig");
 const preferences = @import("../preferences.zig");
+const screens = @import("../screen.zig");
 const c = common.c;
 
 /// The number that X has for a color.
@@ -13,7 +14,7 @@ const Pixel = c_ulong;
 
 /// Decides which of the visuals of the screen our windows have, and gives it what
 /// images are prepared with. Returns False after a message if that isn't possible.
-pub fn wInitColors(screen: *c.WScreen) c.Bool {
+pub fn wInitColors(screen: *screens.Screen) c.Bool {
     var wanted = std.mem.zeroes(c.RContextAttributes);
     wanted.flags = c.RC_RenderMode;
     wanted.render_mode = if (preferences.no_dithering != 0) c.RBestMatchRendering else c.RDitheredRendering;
@@ -49,7 +50,7 @@ pub fn defaultContext() ?*c.RContext {
 }
 
 /// For people who want to know what our windows have.
-pub fn describe(screen: *const c.WScreen) struct { visual: c_uint, class: [*:0]const u8, depth: c_int } {
+pub fn describe(screen: *const screens.Screen) struct { visual: c_uint, class: [*:0]const u8, depth: c_int } {
     const visual: *const c.Visual = screen.w_visual;
     return .{ .visual = @truncate(visual.visualid), .class = "TrueColor", .depth = screen.w_depth };
 }
@@ -74,7 +75,7 @@ pub const Look = struct {
     depth: c_int,
     colormap: c.Colormap,
 
-    pub fn of(screen: *const c.WScreen) Look {
+    pub fn of(screen: *const screens.Screen) Look {
         return .{ .visual = screen.w_visual, .depth = screen.w_depth, .colormap = screen.w_colormap };
     }
 
@@ -86,7 +87,7 @@ pub const Look = struct {
 
 /// The nearest color that the screen has. Areas in one color would be dithered
 /// without this on screens that have only a few.
-pub fn wShownColor(screen: *const c.WScreen, color: c.RColor) c.RColor {
+pub fn wShownColor(screen: *const screens.Screen, color: c.RColor) c.RColor {
     const found = find(.of(screen), color);
     return .{
         .red = @truncate(found.red >> 8),

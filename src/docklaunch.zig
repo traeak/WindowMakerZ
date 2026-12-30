@@ -22,6 +22,7 @@ const iconpaint = @import("iconpaint.zig");
 const names = @import("names.zig");
 const xinerama = @import("xinerama.zig");
 const appicons = @import("appicon.zig");
+const attributes_zig = @import("attributes.zig");
 const icons = @import("icon.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
@@ -65,7 +66,7 @@ pub fn launch(icon: *AppIcon, kind: Kind) void {
         icon.running = true;
     }
     if (icon.wm_instance != null or icon.wm_class != null) {
-        var attributes = std.mem.zeroes(c.WWindowAttributes);
+        var attributes = std.mem.zeroes(attributes_zig.Attributes);
         wdefaults.wDefaultFillAttributes(icon.wm_instance, icon.wm_class, &attributes, null, c.True);
         // Then it will show an icon that we recognize
         if (!attributes.no_appicon and (kind == .drop or !icon.buggy_app)) icon.launching = true else icon.running = false;

@@ -10,8 +10,13 @@ const framewin = @import("framewin.zig");
 const freespace = @import("freespace.zig");
 const handplacement = @import("handplacement.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
+const x11_window_zig = @import("x11/window.zig");
 const windowlevels = @import("windowlevels.zig");
+const windows = @import("window.zig");
 const xinerama = @import("xinerama.zig");
+const appicons = @import("appicon.zig");
+const icons = @import("icon.zig");
 const Area = freespace.Area;
 const Point = freespace.Point;
 const Rect = freespace.Rect;
@@ -22,33 +27,33 @@ pub fn calcIntersectionLength(p1: c_int, l1: c_int, p2: c_int, l2: c_int) c_int 
     return @intCast(freespace.commonLength(p1, l1, p2, l2));
 }
 
-fn areaOf(screen: *c.WScreen, head: c_int, without_icons: bool) Area {
+fn areaOf(screen: *screens.Screen, head: c_int, without_icons: bool) Area {
     const area = xinerama.wGetUsableAreaForHead(screen, head, null, @intFromBool(without_icons));
     return .{ .x1 = area.x1, .y1 = area.y1, .x2 = area.x2, .y2 = area.y2 };
 }
 
 // Icons
 
-fn isHere(window: *const c.WWindow, workspace: c_int) bool {
+fn isHere(window: *const windows.Window, workspace: c_int) bool {
     return window.frame.*.workspace == workspace or window.flags.omnipresent or
         common.hasAttribute(window, "omnipresent") or preferences.sticky_icons != 0;
 }
 
 /// Null if it is not an icon, and has none that the user has moved.
-fn iconPosition(object: *const c.WCoreWindow, workspace: c_int) ?Point {
+fn iconPosition(object: *const x11_window_zig.Core, workspace: c_int) ?Point {
     const parent = object.descriptor.parent;
     switch (object.descriptor.parent_type) {
-        c.WCLASS_APPICON => {
-            const icon: *const c.WAppIcon = @ptrCast(@alignCast(parent));
+        .app_icon => {
+            const icon: *const appicons.AppIcon = @ptrCast(@alignCast(parent));
             return if (icon.docked) null else .{ .x = icon.x_pos, .y = icon.y_pos };
         },
-        c.WCLASS_MINIWINDOW => {
-            const icon: *const c.WIcon = @ptrCast(@alignCast(parent));
-            const owner: *const c.WWindow = icon.owner;
+        .miniwindow => {
+            const icon: *const icons.Icon = @ptrCast(@alignCast(parent));
+            const owner: *const windows.Window = icon.owner;
             return if (isHere(owner, workspace) and icon.mapped) .{ .x = owner.icon_x, .y = owner.icon_y } else null;
         },
-        c.WCLASS_WINDOW => {
-            const window: *const c.WWindow = @ptrCast(@alignCast(parent));
+        .window => {
+            const window: *const windows.Window = @ptrCast(@alignCast(parent));
             return if (window.flags.icon_moved and isHere(window, workspace)) .{ .x = window.icon_x, .y = window.icon_y } else null;
         },
         else => return null,
@@ -57,7 +62,7 @@ fn iconPosition(object: *const c.WCoreWindow, workspace: c_int) ?Point {
 
 /// The screen consists of slots with the size of an icon. An icon that is between
 /// them needs more than one.
-fn isTaken(screen: *c.WScreen, area: Area, size: i64, place: Point) bool {
+fn isTaken(screen: *screens.Screen, area: Area, size: i64, place: Point) bool {
     var cores = Levels.of(screen).fromTop();
     while (cores.next()) |object| {
         const icon = iconPosition(object, screen.current_workspace) orelse continue;
@@ -72,7 +77,7 @@ fn usesSlot(icon: i64, place: i64, size: i64) bool {
     return @divTrunc(icon, size) == slot or @divTrunc(icon + @divTrunc(size, 2), size) == slot;
 }
 
-pub fn PlaceIcon(screen: *c.WScreen, x: *c_int, y: *c_int, head: c_int) void {
+pub fn PlaceIcon(screen: *screens.Screen, x: *c_int, y: *c_int, head: c_int) void {
     const size: i64 = preferences.icon_size;
     var area = areaOf(screen, head, false);
     // Not under the dock
@@ -86,7 +91,7 @@ pub fn PlaceIcon(screen: *c.WScreen, x: *c_int, y: *c_int, head: c_int) void {
 }
 
 /// The first one, from the corner that the user has chosen.
-fn freeSlot(screen: *c.WScreen, area: Area, size: i64) ?Point {
+fn freeSlot(screen: *screens.Screen, area: Area, size: i64) ?Point {
     const yard = preferences.icon_yard;
     const vertical = yard & preferences.yard.vertical != 0;
     const columns = @divTrunc(area.x2 - area.x1, size);
@@ -109,7 +114,7 @@ fn freeSlot(screen: *c.WScreen, area: Area, size: i64) ?Point {
 // Windows
 
 /// Together with what the window manager puts around it.
-fn withFrame(window: *const c.WWindow, size: Size) Size {
+fn withFrame(window: *const windows.Window, size: Size) Size {
     var all = size;
     if (window.frame) |frame| {
         all.h += @as(i64, frame.*.top_width) + frame.*.bottom_width;
@@ -131,17 +136,17 @@ const Others = struct {
     /// Without those that stay below the others.
     normal: std.ArrayList(Rect) = .empty,
 
-    fn init(screen: *const c.WScreen) error{OutOfMemory}!Others {
+    fn init(screen: *const screens.Screen) error{OutOfMemory}!Others {
         var others: Others = .{};
         errdefer others.deinit();
-        var first: ?*const c.WWindow = screen.focused_window;
+        var first: ?*const windows.Window = screen.focused_window;
         while (first) |window| first = window.prev orelse break;
         var next = first;
         while (next) |window| : (next = window.next) {
             const flags = window.flags;
-            const frame: *const c.WFrameWindow = window.frame;
+            const frame: *const framewin.Frame = window.frame;
             if (!flags.mapped and !(flags.shaded and frame.workspace == screen.current_workspace and !flags.miniaturized and !flags.hidden)) continue;
-            const core: *const c.WCoreWindow = frame.core;
+            const core: *const x11_window_zig.Core = frame.core;
             const rect: Rect = .{ .x = window.frame_x, .y = window.frame_y, .w = core.width, .h = core.height };
             try others.all.append(gpa, rect);
             if (core.stacking.*.window_level >= windowlevels.normal) try others.normal.append(gpa, rect);
@@ -165,7 +170,7 @@ fn automatic(area: Area, start: Point, size: Size, others: Others) ?Point {
 }
 
 /// A bit below the last one, and to the right.
-fn cascade(screen: *c.WScreen, area: Area, start: Point, size: Size) Point {
+fn cascade(screen: *screens.Screen, area: Area, start: Point, size: Size) Point {
     const offset = @as(i64, framewin.newTitleHeight(screen)) * screen.cascade_index;
     const place: Point = .{ .x = start.x + offset, .y = start.y + offset };
     if (place.x + size.w <= area.x2 and place.y + size.h <= area.y2) return place;
@@ -178,8 +183,8 @@ fn random(start: i64, end: i64, size: i64) i64 {
     return start + @rem(c.rand(), places);
 }
 
-fn choose(window: *c.WWindow, area: Area, client: Size) error{OutOfMemory}!Point {
-    const screen: *c.WScreen = window.screen_ptr;
+fn choose(window: *windows.Window, area: Area, client: Size) error{OutOfMemory}!Point {
+    const screen: *screens.Screen = window.screen_ptr;
     const origin = preferences.window_place_origin;
     const start: Point = .{ .x = @max(area.x1, origin.x), .y = @max(area.y1, origin.y) };
     const size = withFrame(window, client);
@@ -216,8 +221,8 @@ fn clip(place: i64, size: i64, start: i64, end: i64) c_int {
     return cast(c_int, @max(start, @min(place, end - size)));
 }
 
-pub fn PlaceWindow(window: *c.WWindow, x: *c_int, y: *c_int, width: c_uint, height: c_uint) void {
-    const screen: *c.WScreen = window.screen_ptr;
+pub fn PlaceWindow(window: *windows.Window, x: *c_int, y: *c_int, width: c_uint, height: c_uint) void {
+    const screen: *screens.Screen = window.screen_ptr;
     const area = areaOf(screen, xinerama.wGetHeadForPointerLocation(screen), true);
     const place = choose(window, area, .{ .w = width, .h = height }) catch common.oom();
     x.* = clip(place.x, width, area.x1, area.x2);

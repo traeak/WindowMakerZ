@@ -11,6 +11,7 @@ const preferences = @import("preferences.zig");
 const properties = @import("x11/properties.zig");
 const stacking = @import("stacking.zig");
 const applications = @import("application.zig");
+const windows = @import("window.zig");
 const c = common.c;
 const cast = common.cast;
 const atom = ewmh.atom;
@@ -56,7 +57,7 @@ pub fn read(window: c.Window) ?*c.RImage {
     return icons.wIconValidateIconSize(image, preferences.icon_size);
 }
 
-pub fn update(window: *c.WWindow) void {
+pub fn update(window: *windows.Window) void {
     if (window.net_icon_image != null) c.RReleaseImage(window.net_icon_image);
     window.net_icon_image = read(window.client_win);
     if (window.icon != null) icons.wIconUpdate(window.icon);
@@ -65,7 +66,7 @@ pub fn update(window: *c.WWindow) void {
 }
 
 /// A panel can show the icons of miniaturized windows itself.
-pub fn updatePlace(window: *c.WWindow) void {
+pub fn updatePlace(window: *windows.Window) void {
     const flags = &window.flags;
     const was_shown = flags.net_handle_icon;
     // Some panels only have the place, so having one is enough
@@ -85,8 +86,8 @@ pub fn updatePlace(window: *c.WWindow) void {
     miniaturize.wIconifyWindow(window);
 }
 
-fn removeIcon(window: *c.WWindow) void {
-    const icon: *c.WIcon = window.icon orelse return;
+fn removeIcon(window: *windows.Window) void {
+    const icon: *icons.Icon = window.icon orelse return;
     if (!icon.mapped) return;
     cores.wCoreUnmap(icon.core);
     stacking.RemoveFromStackList(icon.core);

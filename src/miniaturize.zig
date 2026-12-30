@@ -19,6 +19,7 @@ const events = @import("x11/events.zig");
 const global = @import("global.zig");
 const icons = @import("icon.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
 const xinerama = @import("xinerama.zig");
@@ -26,7 +27,7 @@ const c = common.c;
 const cast = common.cast;
 const tr = common.tr;
 const hasAttribute = common.hasAttribute;
-const Window = c.WWindow;
+const Window = windows.Window;
 
 fn changed(window: *Window) void {
     notifications.changed_state.tell(.{ .window = window });
@@ -65,7 +66,7 @@ fn hasMiniwindow(window: *const Window) bool {
 
 /// So that nothing is empty during an animation.
 pub fn repaint() void {
-    var event: c.WEvent = undefined;
+    var event: events.Event = undefined;
     while (events.wTakeEvent(c.Expose, c.None, &event) != 0) events.wHandleEvent(&event);
     events.wWaitForServer();
 }
@@ -78,7 +79,7 @@ fn isDialogOf(window: *const Window, owner: *const Window) bool {
 
 /// Programs can make circles of them. All of those contain the first window.
 fn hideDialogsOf(owner: *Window, first: *const Window) void {
-    const screen: *c.WScreen = owner.screen_ptr;
+    const screen: *screens.Screen = owner.screen_ptr;
     var next: ?*Window = screen.focused_window;
     while (next) |window| : (next = window.prev) {
         if (window == first or !isDialogOf(window, owner)) continue;
@@ -124,7 +125,7 @@ fn ownerOf(first: ?*Window) ?*Window {
 
 /// Handles other events at the end. The window may be gone then.
 pub fn wIconifyWindow(window: *Window) void {
-    const screen: *c.WScreen = window.screen_ptr;
+    const screen: *screens.Screen = window.screen_ptr;
     var place: Place = undefined;
     // The program may have closed it already
     if (x11_client.wGetPlace(window.client_win, &place.x, &place.y, &place.width, &place.height) == 0) return;
@@ -178,7 +179,7 @@ pub fn wIconifyWindow(window: *Window) void {
 const Place = struct { x: c_int, y: c_int, width: c_uint, height: c_uint };
 
 fn createIcon(window: *Window, place: Place) void {
-    const screen: *c.WScreen = window.screen_ptr;
+    const screen: *screens.Screen = window.screen_ptr;
     if (!window.flags.icon_moved) {
         placement.PlaceIcon(screen, &window.icon_x, &window.icon_y, xinerama.wGetHeadForWindow(window));
     }
@@ -211,7 +212,7 @@ fn onScreen(place: c_int, size: c_uint, end: c_int) c_int {
 
 /// To the next one that is visible, or to none if the focus follows the mouse.
 fn giveFocusAway(window: *Window) void {
-    const screen: *c.WScreen = window.screen_ptr;
+    const screen: *screens.Screen = window.screen_ptr;
     const owner = ownerOf(screen.focused_window);
     if (preferences.focus_mode != preferences.focus.click) return focus.wSetFocusTo(screen, null);
     if (!window.flags.focused and (owner == null or owner.?.client_win != window.client_win)) return;
@@ -227,7 +228,7 @@ fn giveFocusAway(window: *Window) void {
 /// It appears on the current workspace. Handles other events, and the window may be gone after
 /// that.
 pub fn wDeiconifyWindow(window: *Window) void {
-    const screen: *c.WScreen = window.screen_ptr;
+    const screen: *screens.Screen = window.screen_ptr;
     global.ignore_workspace_change = c.True;
     defer global.ignore_workspace_change = c.False;
 

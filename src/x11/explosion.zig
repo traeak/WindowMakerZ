@@ -1,10 +1,12 @@
 //! What happens to an icon that is thrown away: it falls down the screen in pieces.
 
 const common = @import("../common.zig");
+const cores = @import("window.zig");
 const display = @import("display.zig");
 const c = common.c;
 const events = @import("events.zig");
 const preferences = @import("../preferences.zig");
+const screens = @import("../screen.zig");
 const cast = common.cast;
 
 const enabled = @hasDecl(c, "NORMAL_ICON_KABOOM");
@@ -28,7 +30,7 @@ const Piece = struct {
     }
 
     /// Returns false when it has left the screen.
-    fn move(piece: *Piece, screen: *const c.WScreen) bool {
+    fn move(piece: *Piece, screen: *const screens.Screen) bool {
         piece.x += piece.speed_x;
         piece.y += piece.speed_y;
         piece.speed_y += 1;
@@ -39,8 +41,8 @@ const Piece = struct {
 
 /// Hides the window, which is at x and y on the screen. Returns when it is over, or
 /// when somebody presses a button.
-pub fn wExplode(core: *const c.WCoreWindow, x: c_int, y: c_int) void {
-    const screen: *const c.WScreen = core.screen_ptr;
+pub fn wExplode(core: *const cores.Core, x: c_int, y: c_int) void {
+    const screen: *const screens.Screen = core.screen_ptr;
     const root = screen.root_win;
     // Pixels can only be copied to the root window if it has the same ones
     if (!enabled or screen.w_depth != screen.depth) {

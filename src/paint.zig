@@ -4,6 +4,8 @@ const std = @import("std");
 const common = @import("common.zig");
 const colors = @import("x11/colors.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
+const textures = @import("texture.zig");
 const c = common.c;
 const render = @import("render");
 const Canvas = render.Canvas;
@@ -20,11 +22,11 @@ pub fn colorOf(color: c.RColor) Color {
     return .{ .red = color.red, .green = color.green, .blue = color.blue, .alpha = color.alpha };
 }
 
-pub fn gray(screen: *const c.WScreen) Color {
+pub fn gray(screen: *const screens.Screen) Color {
     return colorOf(colors.wShownColor(screen, .{ .red = 0xae, .green = 0xaa, .blue = 0xae, .alpha = 255 }));
 }
 
-pub fn darkGray(screen: *const c.WScreen) Color {
+pub fn darkGray(screen: *const screens.Screen) Color {
     return colorOf(colors.wShownColor(screen, .{ .red = 0x51, .green = 0x55, .blue = 0x51, .alpha = 255 }));
 }
 
@@ -39,7 +41,7 @@ pub fn drawFrame(canvas: Canvas, r: render.Rect) void {
 }
 
 /// The raised edge around something in a solid color. It covers all of the image.
-pub fn drawBevel(canvas: Canvas, texture: *const c.WTexSolid) void {
+pub fn drawBevel(canvas: Canvas, texture: *const textures.Solid) void {
     const w = canvas.image.width;
     const h = canvas.image.height;
     const next = preferences.new_style == preferences.titlebars.next;

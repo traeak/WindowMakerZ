@@ -16,6 +16,7 @@ const iconfile = @import("iconfile.zig");
 const imagefile = @import("imagefile.zig");
 const paint = @import("paint.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const render = @import("render");
 const ui = @import("ui");
 
@@ -40,11 +41,11 @@ pub const IconChooser = struct {
     };
 
     /// The instance and the class are only for the title.
-    pub fn open(screen: *c.WScreen, instance: ?[*:0]const u8, class: ?[*:0]const u8, owner: Owner) *IconChooser {
+    pub fn open(screen: *screens.Screen, instance: ?[*:0]const u8, class: ?[*:0]const u8, owner: Owner) *IconChooser {
         return create(screen, instance, class, owner) catch common.oom();
     }
 
-    fn create(screen: *c.WScreen, instance: ?[*:0]const u8, class: ?[*:0]const u8, owner: Owner) error{OutOfMemory}!*IconChooser {
+    fn create(screen: *screens.Screen, instance: ?[*:0]const u8, class: ?[*:0]const u8, owner: Owner) error{OutOfMemory}!*IconChooser {
         const chooser = try gpa.create(IconChooser);
         chooser.owner = owner;
         try chooser.fill(screen);
@@ -72,7 +73,7 @@ pub const IconChooser = struct {
         gpa.destroy(chooser);
     }
 
-    fn fill(chooser: *IconChooser, screen: *c.WScreen) error{OutOfMemory}!void {
+    fn fill(chooser: *IconChooser, screen: *screens.Screen) error{OutOfMemory}!void {
         const scale: Scale = .current();
         chooser.dialog.init(screen, scale.x(450), scale.y(280));
         const panel = &chooser.dialog.panel;
@@ -294,7 +295,7 @@ const Waiter = struct {
     }
 };
 
-pub fn wIconChooserDialog(screen: *c.WScreen, file: *[*c]u8, instance: [*c]const u8, class: [*c]const u8) c.Bool {
+pub fn wIconChooserDialog(screen: *screens.Screen, file: *[*c]u8, instance: [*c]const u8, class: [*c]const u8) c.Bool {
     var waiter: Waiter = .{};
     _ = IconChooser.open(
         screen,

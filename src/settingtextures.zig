@@ -10,6 +10,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const colors_zig = @import("x11/colors.zig");
+const screens = @import("screen.zig");
 const textures = @import("texture.zig");
 const tr = common.tr;
 const c = common.c;
@@ -42,7 +43,7 @@ const Kind = enum {
 };
 
 /// Warns if there is something wrong with it.
-pub fn make(screen: *c.WScreen, list: *Plist) ?*c.WTexture {
+pub fn make(screen: *screens.Screen, list: *Plist) ?*textures.Texture {
     const name = list.textAt(0) orelse return null;
     const kind = Kind.named(name) orelse {
         common.warning(@src(), tr("invalid texture type %s"), .{name.ptr});
@@ -91,7 +92,7 @@ fn pairAt(list: *Plist, index: usize) ?[2]c.RColor {
     return .{ first, colorAt(list, index + 1) orelse return null };
 }
 
-fn gradient(screen: *c.WScreen, list: *Plist, style: c_int) ?*c.WTexture {
+fn gradient(screen: *screens.Screen, list: *Plist, style: c_int) ?*textures.Texture {
     if (count(list) != 3) {
         common.warning(@src(), tr("bad number of arguments in gradient specification"), .{});
         return null;
@@ -100,7 +101,7 @@ fn gradient(screen: *c.WScreen, list: *Plist, style: c_int) ?*c.WTexture {
     return @ptrCast(@alignCast(textures.wTextureMakeGradient(screen, style, &colors[0], &colors[1])));
 }
 
-fn interwoven(screen: *c.WScreen, list: *Plist) ?*c.WTexture {
+fn interwoven(screen: *screens.Screen, list: *Plist) ?*textures.Texture {
     if (count(list) != 7) {
         common.warning(@src(), tr("bad number of arguments in gradient specification"), .{});
         return null;
@@ -112,7 +113,7 @@ fn interwoven(screen: *c.WScreen, list: *Plist) ?*c.WTexture {
     return @ptrCast(@alignCast(textures.wTextureMakeIGradient(screen, first_thickness, &first, second_thickness, &second)));
 }
 
-fn manyColors(screen: *c.WScreen, list: *Plist, style: c_int) ?*c.WTexture {
+fn manyColors(screen: *screens.Screen, list: *Plist, style: c_int) ?*textures.Texture {
     if (count(list) < 3) {
         common.warning(@src(), tr("too few arguments in multicolor gradient specification"), .{});
         return null;
@@ -133,13 +134,13 @@ fn manyColors(screen: *c.WScreen, list: *Plist, style: c_int) ?*c.WTexture {
     return @ptrCast(@alignCast(textures.wTextureMakeMGradient(screen, style, colors.ptr)));
 }
 
-fn picture(screen: *c.WScreen, list: *Plist, style: c_int) ?*c.WTexture {
+fn picture(screen: *screens.Screen, list: *Plist, style: c_int) ?*textures.Texture {
     if (count(list) != 3) return null;
     const color = colorAt(list, 2) orelse return null;
     return @ptrCast(@alignCast(textures.wTextureMakePixmap(screen, style, list.textAt(1) orelse return null, color)));
 }
 
-fn textured(screen: *c.WScreen, list: *Plist, style: c_int) ?*c.WTexture {
+fn textured(screen: *screens.Screen, list: *Plist, style: c_int) ?*textures.Texture {
     if (count(list) != 5) {
         common.warning(@src(), tr("bad number of arguments in textured gradient specification"), .{});
         return null;

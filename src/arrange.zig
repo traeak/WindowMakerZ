@@ -5,6 +5,8 @@ const slide = @import("slide.zig");
 const xinerama = @import("xinerama.zig");
 const appicons = @import("appicon.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
+const windows = @import("window.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -22,7 +24,7 @@ const Yard = struct {
     index: c_int = 0,
     row: c_int = 0,
 
-    fn of(screen: *c.WScreen, head: c_int) Yard {
+    fn of(screen: *screens.Screen, head: c_int) Yard {
         const size: c_int = preferences.icon_size;
         const style: c_int = preferences.icon_yard;
         var area = xinerama.wGetUsableAreaForHead(screen, head, null, c.False);
@@ -55,14 +57,14 @@ const Yard = struct {
 };
 
 /// Without `all` those that the user moved stay where they are.
-pub fn wArrangeIcons(screen: *c.WScreen, all: c.Bool) void {
+pub fn wArrangeIcons(screen: *screens.Screen, all: c.Bool) void {
     const count = screen.xine_info.count;
     const yards = gpa.alloc(Yard, cast(usize, if (count != 0) count else 1)) catch common.oom();
     defer gpa.free(yards);
     for (yards, 0..) |*yard, head| yard.* = .of(screen, cast(c_int, head));
 
     // The oldest ones first, so that fewer of them move
-    var app_icon: ?*c.WAppIcon = screen.app_icon_list;
+    var app_icon: ?*appicons.AppIcon = screen.app_icon_list;
     while (app_icon) |icon| : (app_icon = icon.next orelse break) {}
     while (app_icon) |icon| : (app_icon = icon.prev) {
         if (icon.docked) continue;
@@ -77,7 +79,7 @@ pub fn wArrangeIcons(screen: *c.WScreen, all: c.Bool) void {
         appicons.wAppIconMove(icon, place.x, place.y);
     }
 
-    var miniwindow: ?*c.WWindow = screen.focused_window;
+    var miniwindow: ?*windows.Window = screen.focused_window;
     while (miniwindow) |window| : (miniwindow = window.prev orelse break) {}
     while (miniwindow) |window| : (miniwindow = window.next) {
         defer if (all != 0) {

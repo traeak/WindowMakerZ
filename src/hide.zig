@@ -21,18 +21,22 @@ const window_zig = @import("window.zig");
 const windowplace = @import("windowplace.zig");
 const xinerama = @import("xinerama.zig");
 const applications = @import("application.zig");
+const screens = @import("screen.zig");
+const appicons = @import("appicon.zig");
+const icons = @import("icon.zig");
+const menus = @import("menu.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
 const hasAttribute = common.hasAttribute;
-const Window = c.WWindow;
+const Window = window_zig.Window;
 const Application = applications.Application;
 
 fn changed(window: *Window) void {
     notifications.changed_state.tell(.{ .window = window });
 }
 
-fn rectOf(core: *const c.WCoreWindow, x: c_int, y: c_int) zoom.Rect {
+fn rectOf(core: *const cores.Core, x: c_int, y: c_int) zoom.Rect {
     return .{ .x = x, .y = y, .width = core.width, .height = core.height };
 }
 
@@ -40,18 +44,18 @@ fn isAnimated(window: *const Window) bool {
     return @hasDecl(c, "USE_ANIMATIONS") and !window.screen_ptr.*.flags.startup and preferences.no_animations == 0;
 }
 
-fn isThere(screen: *const c.WScreen, window: *const Window) bool {
+fn isThere(screen: *const screens.Screen, window: *const Window) bool {
     return window_zig.wWindowIsThere(screen, window) != 0;
 }
 
 /// The one that lost the focus first.
-fn lastOf(screen: *const c.WScreen) ?*Window {
+fn lastOf(screen: *const screens.Screen) ?*Window {
     var last: *Window = screen.focused_window orelse return null;
     while (last.prev != null) last = last.prev;
     return last;
 }
 
-fn hideWindow(window: *Window, app_icon: *const c.WAppIcon, animate: bool) void {
+fn hideWindow(window: *Window, app_icon: *const appicons.AppIcon, animate: bool) void {
     if (window.flags.miniaturized) {
         if (window.icon != null) {
             cores.wCoreUnmap(window.icon.*.core);
@@ -83,8 +87,8 @@ pub fn showWindow(window: *Window) void {
 }
 
 /// With an animation if there is an icon.
-fn showFrom(window: *Window, maybe: ?*const c.WAppIcon) void {
-    const screen: *c.WScreen = window.screen_ptr;
+fn showFrom(window: *Window, maybe: ?*const appicons.AppIcon) void {
+    const screen: *screens.Screen = window.screen_ptr;
     window.flags.hidden = false;
     // Its monitor may be gone
     windowplace.wWindowSnapToHead(window);
@@ -113,7 +117,7 @@ pub fn wHideApplication(maybe: ?*Application) void {
     const application = maybe orelse return common.warning(@src(), "trying to hide a non grouped window", .{});
     const leader: *Window = application.main_window_desc orelse
         return common.warning(@src(), "group leader not found for window group", .{});
-    const screen: *c.WScreen = leader.screen_ptr;
+    const screen: *screens.Screen = leader.screen_ptr;
     const focused: *Window = screen.focused_window orelse return;
 
     application.last_focused = if (focused.main_window == application.main_window) focused else null;
@@ -123,7 +127,7 @@ pub fn wHideApplication(maybe: ?*Application) void {
     while (next) |window| : (next = window.prev) {
         if (window.main_window != application.main_window) continue;
         if (window.flags.focused) had_focus = true;
-        if (@as(?*c.WAppIcon, application.app_icon)) |app_icon| {
+        if (@as(?*appicons.AppIcon, application.app_icon)) |app_icon| {
             hideWindow(window, app_icon, animate);
             animate = false;
         }
@@ -136,7 +140,7 @@ pub fn wHideApplication(maybe: ?*Application) void {
     paintIcon(application);
 }
 
-fn firstVisible(screen: *const c.WScreen) ?*Window {
+fn firstVisible(screen: *const screens.Screen) ?*Window {
     var next: ?*Window = screen.focused_window;
     while (next) |window| : (next = window.prev) {
         if (hasAttribute(window, "no_focusable") or window.flags.hidden) continue;
@@ -156,7 +160,7 @@ fn paintIcon(application: *const Application) void {
 pub fn wUnhideApplication(maybe: ?*Application, all: c.Bool, bring_here: c.Bool) void {
     const application = maybe orelse return;
     const leader = application.main_window;
-    const screen: *c.WScreen = application.main_window_desc.*.screen_ptr;
+    const screen: *screens.Screen = application.main_window_desc.*.screen_ptr;
     const is_here = bring_here != 0;
 
     var focused: ?*Window = null;
@@ -222,9 +226,9 @@ pub fn wUnhideApplication(maybe: ?*Application, all: c.Bool, bring_here: c.Bool)
 }
 
 /// That of a miniaturized window, if one can see it on this workspace.
-fn showIcon(screen: *c.WScreen, window: *Window, is_here: bool) void {
+fn showIcon(screen: *screens.Screen, window: *Window, is_here: bool) void {
     if (!is_here and preferences.sticky_icons == 0 and window.frame.*.workspace != screen.current_workspace) return;
-    const icon: *c.WIcon = window.icon orelse return;
+    const icon: *icons.Icon = window.icon orelse return;
     if (!icon.mapped) {
         var x: c_int = undefined;
         var y: c_int = undefined;
@@ -238,7 +242,7 @@ fn showIcon(screen: *c.WScreen, window: *Window, is_here: bool) void {
     stacking.wRaiseFrame(icon.core);
 }
 
-fn canBeHidden(screen: *const c.WScreen, window: *const Window) bool {
+fn canBeHidden(screen: *const screens.Screen, window: *const Window) bool {
     return window.frame.*.workspace == screen.current_workspace and !window.flags.miniaturized and
         !window.flags.hidden and !window.flags.internal_window;
 }
@@ -250,11 +254,11 @@ fn miniaturizeAtOnce(window: *Window) void {
 }
 
 /// Miniaturizes all windows of the workspace.
-pub fn miniaturizeAll(screen: *c.WScreen) void {
+pub fn miniaturizeAll(screen: *screens.Screen) void {
     // First only a list of them, as the order changes meanwhile
     var windows: std.ArrayList(*Window) = .empty;
     defer windows.deinit(gpa);
-    if (@as(?*c.WMenu, screen.switch_menu)) |menu| {
+    if (@as(?*menus.Menu, screen.switch_menu)) |menu| {
         for (0..cast(usize, menu.entry_no)) |i| {
             windows.append(gpa, @ptrCast(@alignCast(menu.entries[i].*.clientdata))) catch common.oom();
         }
@@ -269,7 +273,7 @@ pub fn miniaturizeAll(screen: *c.WScreen) void {
 /// Hides the applications of the other windows, and miniaturizes windows without one.
 pub fn wHideOtherApplications(maybe: ?*Window) void {
     const stays = maybe orelse return;
-    const screen: *c.WScreen = stays.screen_ptr;
+    const screen: *screens.Screen = stays.screen_ptr;
     var next: ?*Window = screen.focused_window;
     while (next) |window| {
         if (window != stays and canBeHidden(screen, window) and
@@ -296,7 +300,7 @@ fn hideOther(window: *Window, stays: *const Window) void {
 }
 
 /// Those of the workspace, also if they are miniaturized.
-pub fn showAll(screen: *c.WScreen) void {
+pub fn showAll(screen: *screens.Screen) void {
     const focused: ?*Window = screen.focused_window;
     var next = focused;
     while (next) |window| {

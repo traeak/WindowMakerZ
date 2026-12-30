@@ -13,6 +13,7 @@ const Picture = @import("x11/present.zig").Picture;
 const render = @import("render");
 const paint = @import("paint.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const textures = @import("texture.zig");
 const colorOf = paint.colorOf;
 
@@ -22,30 +23,30 @@ const Color = render.Color;
 const Image = render.Image;
 
 /// Exists as long as the menu is on the screen.
-const Surface = struct {
+pub const Surface = struct {
     /// Without the entries.
     background: *Image,
     image: *Image,
     picture: Picture,
 
-    fn of(menu: *c.WMenu) ?*Surface {
+    fn of(menu: *menus.Menu) ?*Surface {
         return @ptrCast(@alignCast(menu.surface));
     }
 };
 
-fn entriesOf(menu: *const c.WMenu) []const *c.WMenuEntry {
+fn entriesOf(menu: *const menus.Menu) []const *menus.Entry {
     if (menu.entries == null) return &.{};
-    return @as([*]const *c.WMenuEntry, @ptrCast(menu.entries))[0..cast(usize, menu.entry_no)];
+    return @as([*]const *menus.Entry, @ptrCast(menu.entries))[0..cast(usize, menu.entry_no)];
 }
 
 /// Finds out how large the menu has to be.
-pub fn wMenuRealize(menu: *c.WMenu) void {
+pub fn wMenuRealize(menu: *menus.Menu) void {
     realize(menu.brother);
     realize(menu);
 }
 
-fn realize(menu: *c.WMenu) void {
-    const screen: *c.WScreen = menu.frame.*.screen_ptr;
+fn realize(menu: *menus.Menu) void {
+    const screen: *screens.Screen = menu.frame.*.screen_ptr;
     const frame = menu.frame;
 
     var flags: c_int = framewin.features.border;
@@ -85,7 +86,7 @@ fn realize(menu: *c.WMenu) void {
 }
 
 /// Paints all of the menu, if it is on the screen.
-pub fn wMenuPaint(menu: *c.WMenu) void {
+pub fn wMenuPaint(menu: *menus.Menu) void {
     if (!menu.flags.mapped or !menu.flags.realized) return;
     const width = menu.menu.*.width;
     const height = menu.menu.*.height;
@@ -106,7 +107,7 @@ pub fn wMenuPaint(menu: *c.WMenu) void {
 }
 
 /// For a menu that leaves the screen.
-pub fn wMenuReleaseSurface(menu: *c.WMenu) void {
+pub fn wMenuReleaseSurface(menu: *menus.Menu) void {
     const surface = Surface.of(menu) orelse return;
     surface.picture.release();
     surface.background.release();
@@ -116,7 +117,7 @@ pub fn wMenuReleaseSurface(menu: *c.WMenu) void {
 }
 
 /// Paints one entry again. Does nothing if the menu is not on the screen.
-pub fn wMenuPaintEntry(menu: *c.WMenu, index: c_int, selected: c_int) void {
+pub fn wMenuPaintEntry(menu: *menus.Menu, index: c_int, selected: c_int) void {
     const surface = Surface.of(menu) orelse return;
     if (!menu.flags.realized or index < 0 or index >= menu.entry_no) return;
     const area = entryArea(menu, cast(usize, index));
@@ -125,11 +126,11 @@ pub fn wMenuPaintEntry(menu: *c.WMenu, index: c_int, selected: c_int) void {
     surface.picture.update(surface.image, area);
 }
 
-fn entryArea(menu: *const c.WMenu, index: usize) render.Rect {
+fn entryArea(menu: *const menus.Menu, index: usize) render.Rect {
     return .{ .x = 0, .y = cast(i32, index) * menu.entry_height, .w = menu.menu.*.width, .h = menu.entry_height };
 }
 
-fn renderBackground(menu: *c.WMenu, width: i32, height: i32) ?*Image {
+fn renderBackground(menu: *menus.Menu, width: i32, height: i32) ?*Image {
     const texture = menu.menu.*.screen_ptr.*.menu_item_texture;
     const image = Image.create(cast(usize, width), cast(usize, height), .rgb) catch {
         common.warning(@src(), common.tr("could not allocate image buffer"), .{});
@@ -160,8 +161,8 @@ fn renderBackground(menu: *c.WMenu, width: i32, height: i32) ?*Image {
     return image;
 }
 
-fn drawEntry(menu: *c.WMenu, image: *Image, index: usize, selected: bool) void {
-    const screen: *c.WScreen = menu.menu.*.screen_ptr;
+fn drawEntry(menu: *menus.Menu, image: *Image, index: usize, selected: bool) void {
+    const screen: *screens.Screen = menu.menu.*.screen_ptr;
     const entry = entriesOf(menu)[index];
     const area = entryArea(menu, index);
     const canvas = Canvas.init(image).clipped(area);
@@ -208,12 +209,12 @@ fn drawEntry(menu: *c.WMenu, image: *Image, index: usize, selected: bool) void {
 /// Which parts of the frame an entry has besides its sides.
 const Edges = struct { top: bool, bottom: bool };
 
-fn edgesOf(menu: *const c.WMenu, index: usize) Edges {
+fn edgesOf(menu: *const menus.Menu, index: usize) Edges {
     if (preferences.menu_style != preferences.menus.flat or menu.entry_no <= 1) return .{ .top = true, .bottom = true };
     return .{ .top = index == 0, .bottom = index == entriesOf(menu).len - 1 };
 }
 
-fn drawFrame(canvas: Canvas, relief: *const c.WTexSolid, area: render.Rect, edges: Edges) void {
+fn drawFrame(canvas: Canvas, relief: *const textures.Solid, area: render.Rect, edges: Edges) void {
     const right = area.w - 1;
     const top = area.y;
     const bottom = area.y + area.h - 1;
@@ -224,12 +225,12 @@ fn drawFrame(canvas: Canvas, relief: *const c.WTexSolid, area: render.Rect, edge
     if (edges.bottom) canvas.line(0, bottom, right, bottom, colorOf(relief.dark));
 }
 
-fn iconOf(entry: *const c.WMenuEntry) ?*Image {
+fn iconOf(entry: *const menus.Entry) ?*Image {
     if (preferences.window_list_app_icons == 0 or entry.icon == null) return null;
     return @ptrCast(@alignCast(entry.icon.*.picture));
 }
 
-fn indicatorOf(screen: *const c.WScreen, kind: u8) ?*Image {
+fn indicatorOf(screen: *const screens.Screen, kind: u8) ?*Image {
     const pixmap = switch (kind) {
         menus.signs.diamond => screen.menu_radio_indicator,
         menus.signs.check => screen.menu_check_indicator,

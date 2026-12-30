@@ -5,6 +5,7 @@ const c = common.c;
 const gpa = common.gpa;
 const fonts = @import("fonts.zig");
 const present = @import("x11/present.zig");
+const screens = @import("screen.zig");
 const render = @import("render");
 const ui = @import("ui");
 
@@ -28,7 +29,7 @@ pub const GeometryView = struct {
 };
 
 /// Every screen that is managed has one.
-pub fn of(screen: *const c.WScreen) *GeometryView {
+pub fn of(screen: *const screens.Screen) *GeometryView {
     return @ptrCast(@alignCast(screen.gview.?));
 }
 

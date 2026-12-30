@@ -23,15 +23,16 @@ const x11_client = @import("x11/client.zig");
 const applications = @import("application.zig");
 const framewin = @import("framewin.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const window_zig = @import("window.zig");
 
-const Window = c.WWindow;
+const Window = window_zig.Window;
 
 /// The window goes back to the root window with `restore`. `destroyed` means that it does
 /// not exist anymore.
 pub fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) void {
-    const screen: *c.WScreen = window.screen_ptr;
-    const frame: *c.WFrameWindow = window.frame;
+    const screen: *screens.Screen = window.screen_ptr;
+    const frame: *framewin.Frame = window.frame;
     if (window.flags.inspector_open) inspector.wCloseInspectorForWindow(window);
     if (window.flags.menu_open_for_me) winmenu.CloseWindowMenu(screen);
     if (screen.bfs_focused_window == window) screen.bfs_focused_window = null;
@@ -79,7 +80,7 @@ fn ownerWithHalfFocus(window: *const Window) ?*Window {
     return owner;
 }
 
-fn removeFromList(screen: *c.WScreen, window: *Window) void {
+fn removeFromList(screen: *screens.Screen, window: *Window) void {
     if (window.prev != null) window.prev.*.next = window.next;
     if (window.next != null) {
         window.next.*.prev = window.prev;
@@ -88,7 +89,7 @@ fn removeFromList(screen: *c.WScreen, window: *Window) void {
     }
 }
 
-fn nextFocus(screen: *c.WScreen, window: *const Window) ?*Window {
+fn nextFocus(screen: *screens.Screen, window: *const Window) ?*Window {
     switch (preferences.focus_mode) {
         preferences.focus.click => {
             const owner: ?*Window = window_zig.wWindowFor(window.transient_for);
@@ -106,7 +107,7 @@ fn nextFocus(screen: *c.WScreen, window: *const Window) ?*Window {
     }
 }
 
-fn findFocusable(screen: *const c.WScreen, in_list: bool) ?*Window {
+fn findFocusable(screen: *const screens.Screen, in_list: bool) ?*Window {
     var next: ?*Window = screen.focused_window;
     while (next) |window| : (next = window.prev) {
         if (hasAttribute(window, "no_focusable") or !(window.flags.mapped or window.flags.shaded)) continue;
@@ -117,7 +118,7 @@ fn findFocusable(screen: *const c.WScreen, in_list: bool) ?*Window {
 
 /// Frees everything that belongs to it.
 pub fn wWindowDestroy(window: *Window) void {
-    const screen: *c.WScreen = window.screen_ptr;
+    const screen: *screens.Screen = window.screen_ptr;
     if (screen.cmap_window == window) screen.cmap_window = null;
     notifications.window_appearance.remove(window);
     window.flags.destroyed = true;

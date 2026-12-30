@@ -2,9 +2,10 @@
 //! (see stack.zig); here are the levels that have some, with the top window of each.
 
 const std = @import("std");
-const c = @import("c");
 const stack = @import("stack.zig");
-const Core = c.WCoreWindow;
+const x11_window_zig = @import("x11/window.zig");
+const screens = @import("screen.zig");
+const Core = x11_window_zig.Core;
 
 pub const Levels = struct {
     /// The lowest level is the first.
@@ -19,7 +20,7 @@ pub const Levels = struct {
         }
     };
 
-    pub fn of(screen: *const c.WScreen) *Levels {
+    pub fn of(screen: *const screens.Screen) *Levels {
         return @ptrCast(@alignCast(screen.levels));
     }
 
@@ -77,7 +78,7 @@ const testing = std.testing;
 
 test Levels {
     const gpa = testing.allocator;
-    var stackings: [4]c.WStacking = @splat(std.mem.zeroes(c.WStacking));
+    var stackings: [4]x11_window_zig.Stacking = @splat(std.mem.zeroes(x11_window_zig.Stacking));
     var cores: [4]Core = @splat(std.mem.zeroes(Core));
     for (&cores, &stackings) |*core, *stacking| core.stacking = stacking;
 

@@ -9,15 +9,22 @@ const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
 const x11_client = @import("x11/client.zig");
 const applications = @import("application.zig");
+const cores = @import("x11/window.zig");
+const framewin = @import("framewin.zig");
+const icons = @import("icon.zig");
+const screens = @import("screen.zig");
+const appicons = @import("appicon.zig");
+const leaders = @import("leaders.zig");
+const window_zig = @import("window.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
 
-/// The rest of the program only knows that there is a struct _WBalloon.
-const Balloon = struct {
+/// The one of a screen.
+pub const Balloon = struct {
     window: c.Window,
     /// Where the pointer was before.
-    previous: c.WClassType = c.WCLASS_UNKNOWN,
+    previous: objects.Kind = .unknown,
     /// What the balloon belongs to.
     object: c.Window = c.None,
     height: c_int = 0,
@@ -28,7 +35,7 @@ const Balloon = struct {
     /// There was one a moment ago, so the next one comes without delay.
     at_once: bool = false,
 
-    fn of(screen: *c.WScreen) *Balloon {
+    fn of(screen: *screens.Screen) *Balloon {
         return @ptrCast(@alignCast(screen.balloon));
     }
 
@@ -40,23 +47,23 @@ const Balloon = struct {
     }
 };
 
-pub fn wBalloonInitialize(screen: *c.WScreen) void {
+pub fn wBalloonInitialize(screen: *screens.Screen) void {
     const balloon = gpa.create(Balloon) catch common.oom();
     balloon.* = .{ .window = present.wCreatePopup(screen, 1, screen.icon_back_texture.*.normal) };
     screen.balloon = @ptrCast(balloon);
 }
 
-pub fn wBalloonHide(maybe: ?*c.WScreen) void {
+pub fn wBalloonHide(maybe: ?*screens.Screen) void {
     const balloon = Balloon.of(maybe orelse return);
     if (balloon.mapped) {
         present.wHidePopup(balloon.window);
         balloon.mapped = false;
     }
     timers.stop(&balloon.timer);
-    balloon.previous = c.WCLASS_UNKNOWN;
+    balloon.previous = .unknown;
 }
 
-pub fn wBalloonEnteredObject(screen: *c.WScreen, maybe: ?*c.WObjDescriptor) void {
+pub fn wBalloonEnteredObject(screen: *screens.Screen, maybe: ?*objects.Object) void {
     const balloon = Balloon.of(screen);
     if (balloon.timer != 0) {
         timers.stop(&balloon.timer);
@@ -70,24 +77,24 @@ pub fn wBalloonEnteredObject(screen: *c.WScreen, maybe: ?*c.WObjDescriptor) void
         return;
     };
     const wanted = switch (object.parent_type) {
-        c.WCLASS_FRAME => preferences.window_balloon != 0,
-        c.WCLASS_DOCK_ICON, c.WCLASS_APPICON => preferences.appicon_balloon != 0,
-        c.WCLASS_MINIWINDOW => preferences.miniwin_title_balloon != 0 or preferences.miniwin_preview_balloon != 0,
+        .frame => preferences.window_balloon != 0,
+        .dock_icon, .app_icon => preferences.appicon_balloon != 0,
+        .miniwindow => preferences.miniwin_title_balloon != 0 or preferences.miniwin_preview_balloon != 0,
         else => false,
     };
     if (wanted) switch (object.parent_type) {
-        c.WCLASS_FRAME => enteredFrame(object),
-        c.WCLASS_MINIWINDOW => enteredMiniwindow(object),
+        .frame => enteredFrame(object),
+        .miniwindow => enteredMiniwindow(object),
         else => enteredAppIcon(object),
     } else wBalloonHide(screen);
     balloon.previous = object.parent_type;
 }
 
 /// Only for titles that are too long for their title bar.
-fn enteredFrame(object: *c.WObjDescriptor) void {
-    const frame: *c.WFrameWindow = @ptrCast(@alignCast(object.parent));
-    const screen: *c.WScreen = frame.core.*.screen_ptr;
-    const titlebar: ?*c.WCoreWindow = frame.titlebar;
+fn enteredFrame(object: *objects.Object) void {
+    const frame: *framewin.Frame = @ptrCast(@alignCast(object.parent));
+    const screen: *screens.Screen = frame.core.*.screen_ptr;
+    const titlebar: ?*cores.Core = frame.titlebar;
 
     if (@as(?*anyopaque, @ptrCast(titlebar)) != object.self or !frame.flags.is_client_window_frame) return wBalloonHide(screen);
     if (frame.title == null or !frame.flags.incomplete_title) return;
@@ -98,9 +105,9 @@ fn enteredFrame(object: *c.WObjDescriptor) void {
     showLater(screen);
 }
 
-fn enteredMiniwindow(object: *c.WObjDescriptor) void {
-    const icon: *c.WIcon = @ptrCast(@alignCast(object.parent));
-    const screen: *c.WScreen = icon.core.*.screen_ptr;
+fn enteredMiniwindow(object: *objects.Object) void {
+    const icon: *icons.Icon = @ptrCast(@alignCast(object.parent));
+    const screen: *screens.Screen = icon.core.*.screen_ptr;
 
     if (icon.icon_name == null) return wBalloonHide(screen);
     const balloon = Balloon.of(screen);
@@ -109,23 +116,23 @@ fn enteredMiniwindow(object: *c.WObjDescriptor) void {
     // The icon may go away before the timer ends
     if (icon.mini_preview != null) balloon.preview = c.RRetainImage(icon.mini_preview);
     balloon.object = icon.core.*.window;
-    showSoon(screen, object.parent_type, c.WCLASS_APPICON);
+    showSoon(screen, object.parent_type, .app_icon);
 }
 
-fn enteredAppIcon(object: *c.WObjDescriptor) void {
-    const app_icon: *c.WAppIcon = @ptrCast(@alignCast(object.parent));
-    const core: *c.WCoreWindow = app_icon.icon.*.core;
-    const screen: *c.WScreen = core.screen_ptr;
+fn enteredAppIcon(object: *objects.Object) void {
+    const app_icon: *appicons.AppIcon = @ptrCast(@alignCast(object.parent));
+    const core: *cores.Core = app_icon.icon.*.core;
+    const screen: *screens.Screen = core.screen_ptr;
     const balloon = Balloon.of(screen);
 
-    balloon.text = describe(screen, app_icon, object.parent_type == c.WCLASS_DOCK_ICON) orelse return wBalloonHide(screen);
+    balloon.text = describe(screen, app_icon, object.parent_type == .dock_icon) orelse return wBalloonHide(screen);
     balloon.height = cast(c_int, core.height) - 2;
     balloon.object = core.window;
-    showSoon(screen, object.parent_type, c.WCLASS_MINIWINDOW);
+    showSoon(screen, object.parent_type, .miniwindow);
 }
 
-fn describe(screen: *c.WScreen, app_icon: *c.WAppIcon, docked: bool) ?[*:0]u8 {
-    if (app_icon == @as(?*c.WAppIcon, screen.clip_icon)) {
+fn describe(screen: *screens.Screen, app_icon: *appicons.AppIcon, docked: bool) ?[*:0]u8 {
+    if (app_icon == @as(?*appicons.AppIcon, screen.clip_icon)) {
         // There is not much space for the name of the workspace
         const name = screen.workspaces[@intCast(screen.current_workspace)].*.name;
         return if (std.mem.span(name).len > 5) common.copyText(name) else null;
@@ -148,28 +155,28 @@ fn describe(screen: *c.WScreen, app_icon: *c.WAppIcon, docked: bool) ?[*:0]u8 {
 }
 
 /// Only known for programs that we had to group ourselves.
-fn countWindows(app_icon: *c.WAppIcon) c_uint {
+fn countWindows(app_icon: *appicons.AppIcon) c_uint {
     if (app_icon.main_window == c.None) return 0;
     const application: *applications.Application = objects.wApplicationOf(app_icon.main_window) orelse return 0;
-    const leader: *c.WWindow = application.main_window_desc orelse return 0;
-    const group: *c.WFakeGroupLeader = leader.fake_group orelse return 0;
+    const leader: *window_zig.Window = application.main_window_desc orelse return 0;
+    const group: *leaders.Group = leader.fake_group orelse return 0;
     return @bitCast(group.retainCount - 1);
 }
 
 /// From one icon to the next there is no delay.
-fn showSoon(screen: *c.WScreen, kind: c.WClassType, similar: c.WClassType) void {
+fn showSoon(screen: *screens.Screen, kind: objects.Kind, similar: objects.Kind) void {
     const balloon = Balloon.of(screen);
     if (!balloon.at_once or (balloon.previous != kind and balloon.previous != similar)) return showLater(screen);
     present.wHidePopup(balloon.window);
     show(screen);
 }
 
-fn showLater(screen: *c.WScreen) void {
+fn showLater(screen: *screens.Screen) void {
     wBalloonHide(screen); // The one of the object before
     Balloon.of(screen).timer = timers.start(c.BALLOON_DELAY, screen, show);
 }
 
-fn show(screen: *c.WScreen) void {
+fn show(screen: *screens.Screen) void {
     const balloon = Balloon.of(screen);
     balloon.timer = 0;
     balloon.at_once = true;
@@ -179,7 +186,7 @@ fn show(screen: *c.WScreen) void {
     var width: c_uint = undefined;
     var height: c_uint = undefined;
     if (x11_client.wGetPlace(balloon.object, &x, &y, &width, &height) == 0) {
-        balloon.previous = c.WCLASS_UNKNOWN;
+        balloon.previous = .unknown;
         return;
     }
     const with_preview = preferences.miniwin_preview_balloon != 0;

@@ -4,6 +4,7 @@
 const c = @import("common.zig").c;
 const keytree = @import("keytree.zig");
 const defaults = @import("defaults.zig");
+const timers = @import("timers.zig");
 
 pub const State = enum {
     normal,
@@ -104,5 +105,5 @@ pub var shortcut: struct {
     /// Changes when the tree of keys is built again.
     tree_version: c_uint = 0,
     /// Runs while more keys may come.
-    chain_timer: c.WTimer = 0,
+    chain_timer: timers.Timer = 0,
 } = .{};

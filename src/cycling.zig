@@ -10,18 +10,20 @@ const input = @import("x11/input.zig");
 const keybindings = @import("keybindings.zig");
 const keyboard = @import("x11/keyboard.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const stacking = @import("stacking.zig");
 const startup = @import("startup.zig");
 const switchpanel = @import("switchpanel.zig");
 const windowfocus = @import("windowfocus.zig");
 const windowlevels = @import("windowlevels.zig");
+const windows = @import("window.zig");
 const c = common.c;
 
 const Panel = switchpanel.Panel;
-const Window = c.WWindow;
+const Window = windows.Window;
 
 const Cycle = struct {
-    screen: *c.WScreen,
+    screen: *screens.Screen,
     /// Null if it has no windows. The user can make it invisible, but it exists then.
     /// Without it there is nothing to choose, and none of the functions below are called.
     panel: ?*Panel,
@@ -66,7 +68,7 @@ const Cycle = struct {
         cycle.choose(window, true);
     }
 
-    fn handle(cycle: *Cycle, event: *c.WEvent) Outcome {
+    fn handle(cycle: *Cycle, event: *events.Event) Outcome {
         switch (event.type) {
             c.KeyPress => return cycle.pressed(event),
             c.KeyRelease => return cycle.released(event.keycode),
@@ -83,7 +85,7 @@ const Cycle = struct {
         return .go_on;
     }
 
-    fn pressed(cycle: *Cycle, event: *const c.WEvent) Outcome {
+    fn pressed(cycle: *Cycle, event: *const events.Event) Outcome {
         const code = event.keycode;
         const right = code == keyboard.wKeycodeOf(c.XK_Right);
         const left = code == keyboard.wKeycodeOf(c.XK_Left);
@@ -126,7 +128,7 @@ const Outcome = enum {
     not_ours,
 };
 
-fn isKey(command: usize, event: *const c.WEvent) bool {
+fn isKey(command: usize, event: *const events.Event) bool {
     // Without Caps Lock and the like
     const modifiers = event.state & global.shortcut.modifiers_mask;
     const binding = &keybindings.bindings[command];
@@ -138,9 +140,9 @@ fn isShift(code: c_uint) bool {
 }
 
 /// `window` is the one that has the focus. Returns when the user has chosen another one.
-pub fn StartWindozeCycle(window: ?*Window, start: *const c.WEvent, next: c.Bool, class_only: c.Bool) void {
+pub fn StartWindozeCycle(window: ?*Window, start: *const events.Event, next: c.Bool, class_only: c.Bool) void {
     const first = window orelse return;
-    const screen: *c.WScreen = startup.wScreenForRootWindow(start.root) orelse first.screen_ptr;
+    const screen: *screens.Screen = startup.wScreenForRootWindow(start.root) orelse first.screen_ptr;
     const forward = next != 0;
     const command: usize = if (class_only != 0)
         (if (forward) keybindings.group_next else keybindings.group_previous)
@@ -167,7 +169,7 @@ pub fn StartWindozeCycle(window: ?*Window, start: *const c.WEvent, next: c.Bool,
             switchpanel.wSwitchPanelSelectFirst(panel, c.False), true);
     }
 
-    var event: c.WEvent = undefined;
+    var event: events.Event = undefined;
     var outcome: Outcome = .go_on;
     while (has_modifier and outcome == .go_on) {
         events.wWaitForEvent(c.KeyPressMask | c.KeyReleaseMask | c.ExposureMask |

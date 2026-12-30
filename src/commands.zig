@@ -8,8 +8,10 @@ const events = @import("x11/events.zig");
 const input = @import("x11/input.zig");
 const main = @import("main.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const selection_zig = @import("x11/selection.zig");
 const shutdown = @import("shutdown.zig");
+const windows = @import("window.zig");
 const tr = common.tr;
 const c = common.c;
 const gpa = common.gpa;
@@ -26,11 +28,11 @@ const span = std.mem.span;
 ///
 /// A backslash stands before a character that is meant as it is, and \n, \r and \t are
 /// known. NULL if something is not there, or if the user does not want it any more.
-pub fn ExpandOptions(screen: *c.WScreen, command: [*:0]const u8) ?[*:0]u8 {
+pub fn ExpandOptions(screen: *screens.Screen, command: [*:0]const u8) ?[*:0]u8 {
     return expand(screen, span(command)) catch common.oom();
 }
 
-fn expand(screen: *c.WScreen, line: [:0]const u8) error{OutOfMemory}!?[*:0]u8 {
+fn expand(screen: *screens.Screen, line: [:0]const u8) error{OutOfMemory}!?[*:0]u8 {
     var result: std.ArrayList(u8) = .empty;
     defer result.deinit(gpa);
     var selection: ?[*:0]u8 = null;
@@ -81,8 +83,8 @@ fn expand(screen: *c.WScreen, line: [:0]const u8) error{OutOfMemory}!?[*:0]u8 {
     return (try result.toOwnedSliceSentinel(gpa, 0)).ptr;
 }
 
-fn focused(screen: *const c.WScreen) ?*const c.WWindow {
-    const window: *const c.WWindow = screen.focused_window orelse return null;
+fn focused(screen: *const screens.Screen) ?*const windows.Window {
+    const window: *const windows.Window = screen.focused_window orelse return null;
     return if (window.flags.focused) window else null;
 }
 
@@ -127,7 +129,7 @@ const Texts = struct {
     }
 
     /// The answer is for free(). Null if there is none.
-    fn ask(texts: Texts, screen: *c.WScreen, has_history: bool) ?[*:0]u8 {
+    fn ask(texts: Texts, screen: *screens.Screen, has_history: bool) ?[*:0]u8 {
         const title = translated(texts.title orelse "Program Arguments");
         const message = translated(texts.message orelse "Enter command arguments:");
         var answer: [*c]u8 = null;
@@ -149,7 +151,7 @@ const Texts = struct {
 };
 
 /// In a shell.
-pub fn ExecuteInputCommand(screen: *c.WScreen, line: [*:0]const u8) void {
+pub fn ExecuteInputCommand(screen: *screens.Screen, line: [*:0]const u8) void {
     const command = ExpandOptions(screen, line) orelse return;
     defer common.free(command);
     _ = input.wGrabPointer(screen.root_win, c.True, 0, cursors.shapes.wait);
@@ -163,7 +165,7 @@ pub fn ExecuteInputCommand(screen: *c.WScreen, line: [*:0]const u8) void {
 pub const quick = 1;
 
 /// Asks the user first, but not with `quick`.
-pub fn ExecuteExitCommand(screen: *c.WScreen, mode: c_long) void {
+pub fn ExecuteExitCommand(screen: *screens.Screen, mode: c_long) void {
     // The dialog lets the user choose this again
     const static = struct {
         var inside = false;

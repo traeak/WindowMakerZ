@@ -17,14 +17,17 @@ const stacking = @import("stacking.zig");
 const startup = @import("startup.zig");
 const windows = @import("window.zig");
 const applications = @import("application.zig");
+const icons = @import("icon.zig");
+const screens = @import("screen.zig");
+const appicons = @import("appicon.zig");
 const c = common.c;
 const tr = common.tr;
 
-pub fn received(event: *c.WEvent) void {
+pub fn received(event: *events.Event) void {
     const atoms = &global.atom;
     const kind = event.message_type;
     const first = event.data.l[0];
-    const maybe: ?*c.WWindow = windows.wWindowFor(event.window);
+    const maybe: ?*windows.Window = windows.wWindowFor(event.window);
 
     if (kind == atoms.wm.change_state and event.format == 32 and first == c.IconicState) {
         const window = maybe orelse return;
@@ -51,7 +54,7 @@ pub fn received(event: *c.WEvent) void {
             else => return,
         });
     } else if (kind == atoms.wm.ignore_focus_events) {
-        const screen: *c.WScreen = startup.wScreenForRootWindow(event.window) orelse return;
+        const screen: *screens.Screen = startup.wScreenForRootWindow(event.window) orelse return;
         screen.flags.ignore_focus_events = first != 0;
     } else if (!requests.received(event)) {
         if (@hasDecl(c, "USE_DOCK_XDND")) if (dragdrop.wHandleDragMessage(event) != 0) return;
@@ -69,7 +72,7 @@ fn obey(data: *const [20]u8) void {
 }
 
 /// The message can be about a program or about one of its windows.
-fn hide(window: c.Window, maybe: ?*c.WWindow, function: c_long) void {
+fn hide(window: c.Window, maybe: ?*windows.Window, function: c_long) void {
     const application: ?*applications.Application = objects.wApplicationOf(window);
     switch (function) {
         gnustep.request.hide_other_applications => if (application) |known| {
@@ -84,13 +87,13 @@ fn hide(window: c.Window, maybe: ?*c.WWindow, function: c_long) void {
 
 /// Not in any standard, but drag and drop of OffiX needs it: the frame of an icon got the
 /// message, but it was meant for the window in the icon.
-fn passOn(event: *const c.WEvent) void {
-    const object: *c.WObjDescriptor = objects.wObjectOf(event.window) orelse return;
-    const icon: *c.WIcon = switch (object.parent_type) {
-        c.WCLASS_MINIWINDOW => @ptrCast(@alignCast(object.parent orelse return)),
-        c.WCLASS_DOCK_ICON, c.WCLASS_APPICON => @as(*c.WAppIcon, @ptrCast(@alignCast(object.parent))).icon orelse return,
+fn passOn(event: *const events.Event) void {
+    const object: *objects.Object = objects.wObjectOf(event.window) orelse return;
+    const icon: *icons.Icon = switch (object.parent_type) {
+        .miniwindow => @ptrCast(@alignCast(object.parent orelse return)),
+        .dock_icon, .app_icon => @as(*appicons.AppIcon, @ptrCast(@alignCast(object.parent))).icon orelse return,
         else => return,
     };
-    const owner: *c.WWindow = icon.owner orelse return;
+    const owner: *windows.Window = icon.owner orelse return;
     if (owner.client_win != event.window) events.wPassMessageOn(event, owner.client_win);
 }

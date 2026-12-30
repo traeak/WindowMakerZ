@@ -14,6 +14,9 @@ const present = @import("x11/present.zig");
 const wdefaults = @import("wdefaults.zig");
 const xinerama = @import("xinerama.zig");
 const applications = @import("application.zig");
+const events = @import("x11/events.zig");
+const screens = @import("screen.zig");
+const windows = @import("window.zig");
 const render = @import("render");
 const Canvas = render.Canvas;
 const Image = render.Image;
@@ -22,13 +25,13 @@ const Image = render.Image;
 const screen_margin = 2 * 20;
 
 const Entry = struct {
-    window: *c.WWindow,
+    window: *windows.Window,
     icon: ?*c.RImage = null,
     dim: bool = false,
 };
 
 pub const Panel = struct {
-    screen: *c.WScreen,
+    screen: *screens.Screen,
     entries: []Entry,
     /// -1 if the window that has the focus is not among them.
     current: i32,
@@ -66,7 +69,7 @@ const Look = struct {
     label_h: i32,
 };
 
-pub fn wInitSwitchPanel(screen: *c.WScreen, current: *c.WWindow, class_only: c.Bool) ?*Panel {
+pub fn wInitSwitchPanel(screen: *screens.Screen, current: *windows.Window, class_only: c.Bool) ?*Panel {
     const visible = preferences.swtileImage != null;
     const entries = listWindows(screen, visible, class_only != 0);
     if (entries.len == 0) return null;
@@ -143,9 +146,9 @@ pub fn wSwitchPanelGetWindow(panel: *const Panel) c.Window {
     return panel.window;
 }
 
-pub fn wSwitchPanelSelectNext(panel: *Panel, back: c_int, ignore_minimized: c_int, class_only: c.Bool) ?*c.WWindow {
+pub fn wSwitchPanelSelectNext(panel: *Panel, back: c_int, ignore_minimized: c_int, class_only: c.Bool) ?*windows.Window {
     const start = panel.current;
-    const before: ?*c.WWindow = if (start >= 0) panel.at(start).window else null;
+    const before: ?*windows.Window = if (start >= 0) panel.at(start).window else null;
     const count = panel.count();
     const skip_hidden = ignore_minimized != 0 and preferences.cycle_ignore_minimized != 0 and
         focusOf(panel.at(@mod(start, count)).window) != .hidden;
@@ -163,7 +166,7 @@ pub fn wSwitchPanelSelectNext(panel: *Panel, back: c_int, ignore_minimized: c_in
     return select(panel);
 }
 
-pub fn wSwitchPanelSelectFirst(panel: *Panel, back: c_int) *c.WWindow {
+pub fn wSwitchPanelSelectFirst(panel: *Panel, back: c_int) *windows.Window {
     panel.current = if (back != 0) panel.count() - 1 else 0;
     for (panel.entries) |*entry| entry.dim = false;
     return select(panel);
@@ -171,7 +174,7 @@ pub fn wSwitchPanelSelectFirst(panel: *Panel, back: c_int) *c.WWindow {
 
 /// The window whose icon the pointer has moved to, if that is a new one, or
 /// whose icon was clicked.
-pub fn wSwitchPanelHandleEvent(panel: *Panel, event: *const c.WEvent) ?*c.WWindow {
+pub fn wSwitchPanelHandleEvent(panel: *Panel, event: *const events.Event) ?*windows.Window {
     if (panel.window == c.None or event.window != panel.window) return null;
     const clicked = event.type == c.ButtonRelease and event.button == c.Button1;
     const x, const y = if (clicked)
@@ -187,7 +190,7 @@ pub fn wSwitchPanelHandleEvent(panel: *Panel, event: *const c.WEvent) ?*c.WWindo
     return select(panel);
 }
 
-fn select(panel: *Panel) *c.WWindow {
+fn select(panel: *Panel) *windows.Window {
     // Scrolls no further than necessary
     panel.first_visible = std.math.clamp(panel.first_visible, panel.current - panel.visible_count + 1, panel.current);
     if (panel.window != c.None) {
@@ -201,7 +204,7 @@ fn select(panel: *Panel) *c.WWindow {
 
 const Focus = enum { never, hidden, possible };
 
-fn focusOf(window: *c.WWindow) Focus {
+fn focusOf(window: *windows.Window) Focus {
     const all_workspaces = preferences.cycle_all_workspaces != 0;
     const screen = window.screen_ptr;
     if (!all_workspaces and window.frame.*.workspace != screen.*.current_workspace) return .never;
@@ -212,16 +215,16 @@ fn focusOf(window: *c.WWindow) Focus {
     return if (flags.shaded or flags.miniaturized or flags.hidden or all_workspaces) .hidden else .never;
 }
 
-fn sameClass(a: *const c.WWindow, b: ?*const c.WWindow) bool {
+fn sameClass(a: *const windows.Window, b: ?*const windows.Window) bool {
     const other = b orelse return false;
     if (a.wm_class == null or other.wm_class == null) return false;
     return std.mem.eql(u8, paint.textOf(a.wm_class), paint.textOf(other.wm_class));
 }
 
 /// Those that had the focus last come first.
-fn listWindows(screen: *c.WScreen, include_unmapped: bool, class_only: bool) []Entry {
+fn listWindows(screen: *screens.Screen, include_unmapped: bool, class_only: bool) []Entry {
     var list: std.ArrayList(Entry) = .empty;
-    var next: ?*c.WWindow = screen.focused_window;
+    var next: ?*windows.Window = screen.focused_window;
     while (next) |window| : (next = window.prev) {
         if (focusOf(window) == .never) continue;
         if (!window.flags.mapped and !window.flags.shaded and !include_unmapped) continue;
@@ -234,13 +237,13 @@ fn listWindows(screen: *c.WScreen, include_unmapped: bool, class_only: bool) []E
 
 /// Windows of a group may have icons of their own, like those of a browser and
 /// its addons. That of the application follows, then the configured one.
-fn iconOf(screen: *c.WScreen, window: *c.WWindow, size: i32, tile_size: i32) ?*c.RImage {
+fn iconOf(screen: *screens.Screen, window: *windows.Window, size: i32, tile_size: i32) ?*c.RImage {
     const image = own: {
         if (!common.hasAttribute(window, "always_user_icon")) {
             if (window.net_icon_image != null) break :own c.RRetainImage(window.net_icon_image);
             const application: ?*applications.Application = objects.wApplicationOf(window.main_window);
             if (application) |app| if (app.app_icon != null) {
-                const icon: ?*c.WIcon = app.app_icon.*.icon;
+                const icon: ?*icon_zig.Icon = app.app_icon.*.icon;
                 if (icon != null and icon.?.file_image != null) break :own c.RRetainImage(icon.?.file_image);
             };
         }

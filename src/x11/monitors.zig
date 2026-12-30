@@ -10,6 +10,7 @@ const display = @import("display.zig");
 const geometry = @import("../geometry.zig");
 const global = @import("../global.zig");
 const preferences = @import("../preferences.zig");
+const screens = @import("../screen.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -60,11 +61,11 @@ const Output = struct {
 };
 
 /// Belongs to a screen, as its `randr_state`.
-const Outputs = struct {
+pub const Outputs = struct {
     storage: [max_monitors]Output = undefined,
     count: usize = 0,
 
-    fn of(screen: *const c.WScreen) *Outputs {
+    fn of(screen: *const screens.Screen) *Outputs {
         return @ptrCast(@alignCast(screen.randr_state.?));
     }
 
@@ -120,7 +121,7 @@ const Outputs = struct {
 
     /// The server does not free the CRTC of a monitor that is unplugged or turned off.
     /// Returns whether anything has changed; there will be new events then.
-    fn turnOff(outputs: *Outputs, screen: *const c.WScreen, resources: *c.XRRScreenResources) bool {
+    fn turnOff(outputs: *Outputs, screen: *const screens.Screen, resources: *c.XRRScreenResources) bool {
         var changed = false;
         for (outputs.all()) |*output| {
             if (output.connected or output.crtc == c.None) continue;
@@ -140,7 +141,7 @@ const Outputs = struct {
     }
 
     /// Moves the others to the left edge, and makes the screen as small as they are.
-    fn closeGap(outputs: *Outputs, screen: *const c.WScreen, resources: *c.XRRScreenResources) void {
+    fn closeGap(outputs: *Outputs, screen: *const screens.Screen, resources: *c.XRRScreenResources) void {
         var left = screen.scr_width;
         var right: c_int = 0;
         var bottom: c_int = 0;
@@ -173,7 +174,7 @@ const Outputs = struct {
 
     /// Like "xrandr --auto": monitors that are new get the mode that they prefer, to the
     /// right of the others. Returns whether anything has changed.
-    fn turnOn(outputs: *Outputs, screen: *const c.WScreen, resources: *c.XRRScreenResources) bool {
+    fn turnOn(outputs: *Outputs, screen: *const screens.Screen, resources: *c.XRRScreenResources) bool {
         var changed = false;
         for (outputs.all()) |*output| {
             if (!output.connected or output.crtc != c.None) continue;
@@ -247,7 +248,7 @@ fn rotationIfFree(id: c.RRCrtc, output: c.RROutput, resources: *c.XRRScreenResou
 }
 
 /// The size of the whole screen. Pixels keep their size in millimetres.
-fn resize(screen: *const c.WScreen, w: c_int, h: c_int) void {
+fn resize(screen: *const screens.Screen, w: c_int, h: c_int) void {
     const mm_w = @divTrunc(@as(c_long, c.XDisplayWidthMM(display.dpy, screen.screen)) * w, screen.scr_width);
     const mm_h = @divTrunc(@as(c_long, c.XDisplayHeightMM(display.dpy, screen.screen)) * h, screen.scr_height);
     c.XRRSetScreenSize(display.dpy, screen.root_win, w, h, @intCast(mm_w), @intCast(mm_h));
@@ -255,7 +256,7 @@ fn resize(screen: *const c.WScreen, w: c_int, h: c_int) void {
 
 /// From now on wMonitorsChanged() is called when something changes. Returns False if
 /// the server cannot do that.
-pub fn watch(screen: *c.WScreen) c.Bool {
+pub fn watch(screen: *screens.Screen) c.Bool {
     if (global.xext.randr.supported == 0) return c.False;
     const outputs = gpa.create(Outputs) catch common.oom();
     outputs.* = .{};
@@ -266,14 +267,14 @@ pub fn watch(screen: *c.WScreen) c.Bool {
     return c.True;
 }
 
-pub fn forget(screen: *c.WScreen) void {
+pub fn forget(screen: *screens.Screen) void {
     if (screen.randr_state == null) return;
     gpa.destroy(Outputs.of(screen));
     screen.randr_state = null;
 }
 
 /// Asks the server again. Returns False if nothing should be done about it yet.
-pub fn update(screen: *c.WScreen) c.Bool {
+pub fn update(screen: *screens.Screen) c.Bool {
     const outputs = Outputs.of(screen);
     const resources: *c.XRRScreenResources = c.XRRGetScreenResourcesCurrent(display.dpy, screen.root_win) orelse {
         common.warning(@src(), "wRandR_Update: XRRGetScreenResourcesCurrent failed", .{});
@@ -292,7 +293,7 @@ pub fn update(screen: *c.WScreen) c.Bool {
 
 /// Those that show something, but only one of those that show the same. Returns how
 /// many there are; `primary` is the number of the one that the user prefers.
-pub fn list(screen: *const c.WScreen, places: [*]geometry.Rect, primary: *c_int) c_int {
+pub fn list(screen: *const screens.Screen, places: [*]geometry.Rect, primary: *c_int) c_int {
     var ids: [max_monitors]c.RROutput = undefined;
     var count: usize = 0;
     for (Outputs.of(screen).all()) |*output| {

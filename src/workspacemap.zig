@@ -14,6 +14,7 @@ const keybindings = @import("keybindings.zig");
 const keyboard = @import("x11/keyboard.zig");
 const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
+const screens = @import("screen.zig");
 const slide_zig = @import("slide.zig");
 const textures = @import("texture.zig");
 const workspaces = @import("workspace.zig");
@@ -31,7 +32,7 @@ const per_row = 5;
 const per_page = 2 * per_row;
 
 const Map = struct {
-    screen: *c.WScreen,
+    screen: *screens.Screen,
     window: c.Window = c.None,
     w: i32,
     h: i32,
@@ -73,21 +74,21 @@ const Map = struct {
     }
 };
 
-fn nameHeight(screen: *c.WScreen) i32 {
+fn nameHeight(screen: *screens.Screen) i32 {
     return fonts.get(screen.info_text_font).height;
 }
 
 /// Keeps a picture of the current workspace.
-pub fn wWorkspaceMapUpdate(screen: *c.WScreen) void {
+pub fn wWorkspaceMapUpdate(screen: *screens.Screen) void {
     const image = present.wGrabArea(screen, screen.root_win, 0, 0, screen.scr_width, screen.scr_height) orelse return;
     defer c.RReleaseImage(image);
     const small = c.RSmoothScaleImage(image, @intCast(@divTrunc(screen.scr_width, ratio)), @intCast(@divTrunc(screen.scr_height, ratio))) orelse return;
-    const workspace: *c.WWorkspace = screen.workspaces[@intCast(screen.current_workspace)];
+    const workspace: *workspaces.Workspace = screen.workspaces[@intCast(screen.current_workspace)];
     c.RReleaseImage(workspace.map);
     workspace.map = small;
 }
 
-pub fn StartWorkspaceMap(screen: *c.WScreen) void {
+pub fn StartWorkspaceMap(screen: *screens.Screen) void {
     if (screen.workspace_count == 0) return;
     // Before the map covers a part of it
     wWorkspaceMapUpdate(screen);
@@ -132,7 +133,7 @@ fn choose(map: *Map) void {
     global.process_workspacemap_event = c.True;
     defer global.process_workspacemap_event = c.False;
     while (true) {
-        var event: c.WEvent = undefined;
+        var event: events.Event = undefined;
         events.wWaitForEvent(c.KeyPressMask | c.KeyReleaseMask | c.ExposureMask | c.PointerMotionMask |
             c.ButtonPressMask | c.ButtonReleaseMask | c.EnterWindowMask | c.FocusChangeMask, &event);
         if (event.type == c.KeyPress) {
@@ -157,13 +158,13 @@ fn choose(map: *Map) void {
     }
 }
 
-fn closes(key: *c.WEvent) bool {
+fn closes(key: *events.Event) bool {
     if (key.keycode == keyboard.wKeycodeOf(c.XK_Escape)) return true;
     const binding = keybindings.bindings[keybindings.workspace_map];
     return binding.keycode != 0 and binding.keycode == key.keycode and binding.modifier == key.state & global.shortcut.modifiers_mask;
 }
 
-fn pageFor(map: *const Map, key: *c.WEvent) ?i32 {
+fn pageFor(map: *const Map, key: *events.Event) ?i32 {
     const symbol = keyboard.wKeysymTyped(key);
     return switch (symbol) {
         c.XK_0...c.XK_9 => @intCast(symbol - c.XK_0),
@@ -191,7 +192,7 @@ fn draw(map: *const Map) void {
     var i: i32 = 0;
     while (i < map.count()) : (i += 1) {
         const number = map.page * per_page + i;
-        const workspace: *c.WWorkspace = screen.workspaces[@intCast(number)];
+        const workspace: *workspaces.Workspace = screen.workspaces[@intCast(number)];
         const current = number == screen.current_workspace;
         const place = map.placeOf(i);
         drawPicture(map, canvas, workspace.map, current, place);
@@ -206,7 +207,7 @@ fn draw(map: *const Map) void {
     present.setBackground(screen.rcontext.?, map.window, image);
 }
 
-fn drawTexture(image: *Image, texture: ?*c.WTexture, place: Rect) void {
+fn drawTexture(image: *Image, texture: ?*textures.Texture, place: Rect) void {
     const rendered = textures.wTextureRenderImage(texture orelse return, place.w, place.h, textures.reliefs.flat) orelse return;
     defer c.RReleaseImage(rendered);
     c.RCopyArea(@ptrCast(image), rendered, 0, 0, @intCast(place.w), @intCast(place.h), place.x, place.y);
@@ -217,7 +218,7 @@ fn drawPicture(map: *const Map, canvas: Canvas, picture: ?*c.RImage, current: bo
     const part = canvas.clipped(place);
     const known = picture orelse {
         // Nobody was there yet
-        const texture: ?*const c.WTexture = screen.window_title_texture[framewin.look.unfocused];
+        const texture: ?*const textures.Texture = screen.window_title_texture[framewin.look.unfocused];
         part.fill(place, if (texture) |t| paint.colorOf(t.any.color) else paint.gray(screen));
         const font = fonts.system(.bold, @divTrunc(place.w, 3));
         const x = place.x + @divTrunc(place.w, 2) - @divTrunc(font.width("?"), 2);

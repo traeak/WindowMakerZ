@@ -25,9 +25,15 @@ const mainIcon = dock_file.mainIcon;
 const position = dock_file.position;
 const programsOf = dock_file.programsOf;
 
+/// A list of them.
+pub const Chain = extern struct {
+    adrawer: [*c]dock_file.Dock,
+    next: [*c]Chain,
+};
+
 /// All drawers.
 pub const Iterator = struct {
-    link: ?*c.WDrawerChain,
+    link: ?*Chain,
 
     pub fn all(screen: *const Screen) Iterator {
         return .{ .link = screen.drawers };
@@ -46,20 +52,20 @@ pub const Iterator = struct {
 };
 
 pub fn append(screen: *Screen, drawer: *Dock) void {
-    var link: *[*c]c.WDrawerChain = &screen.drawers;
+    var link: *[*c]Chain = &screen.drawers;
     while (link.* != null) link = &link.*.*.next;
-    const new = gpa.create(c.WDrawerChain) catch common.oom();
+    const new = gpa.create(Chain) catch common.oom();
     new.* = .{ .adrawer = drawer, .next = null };
     link.* = new;
     screen.drawer_count += 1;
 }
 
 fn remove(screen: *Screen, drawer: *Dock) void {
-    var link: *[*c]c.WDrawerChain = &screen.drawers;
+    var link: *[*c]Chain = &screen.drawers;
     while (link.* != null) : (link = &link.*.*.next) if (link.*.*.adrawer == @as([*c]Dock, drawer)) {
         const found = link.*;
         link.* = found.*.next;
-        gpa.destroy(@as(*c.WDrawerChain, found));
+        gpa.destroy(@as(*Chain, found));
         screen.drawer_count -= 1;
         return;
     };

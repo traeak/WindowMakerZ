@@ -20,14 +20,16 @@ const paint = @import("paint.zig");
 const preferences = @import("preferences.zig");
 const wdefaults = @import("wdefaults.zig");
 const xinerama = @import("xinerama.zig");
+const appicons = @import("appicon.zig");
+const screens = @import("screen.zig");
 const render = @import("render");
 const ui = @import("ui");
 
 const has_drops = @hasDecl(c, "USE_DOCK_XDND");
 
-const DockSettings = struct {
+pub const DockSettings = struct {
     dialog: DialogWindow,
-    icon: *c.WAppIcon,
+    icon: *appicons.AppIcon,
     /// The icon does not belong to it any more.
     closed: bool = false,
     chooser: ?*IconChooser = null,
@@ -40,12 +42,12 @@ const DockSettings = struct {
     file: *ui.Widget,
     browse: *ui.Widget,
 
-    fn open(icon: *c.WAppIcon) error{OutOfMemory}!void {
+    fn open(icon: *appicons.AppIcon) error{OutOfMemory}!void {
         const settings = try gpa.create(DockSettings);
         settings.icon = icon;
         settings.closed = false;
         settings.chooser = null;
-        const screen: *c.WScreen = icon.icon.*.core.*.screen_ptr;
+        const screen: *screens.Screen = icon.icon.*.core.*.screen_ptr;
         const scale: Scale = .current();
         try settings.fill(screen, scale);
         icon.panel = @ptrCast(settings);
@@ -80,7 +82,7 @@ const DockSettings = struct {
         gpa.destroy(settings);
     }
 
-    fn fill(settings: *DockSettings, screen: *c.WScreen, scale: Scale) error{OutOfMemory}!void {
+    fn fill(settings: *DockSettings, screen: *screens.Screen, scale: Scale) error{OutOfMemory}!void {
         const size: i32 = preferences.icon_size;
         const icon = settings.icon;
         const x = scale.x(10);
@@ -281,7 +283,7 @@ const DockSettings = struct {
     }
 };
 
-pub fn ShowDockAppSettingsPanel(icon: *c.WAppIcon) void {
+pub fn ShowDockAppSettingsPanel(icon: *appicons.AppIcon) void {
     DockSettings.open(icon) catch common.oom();
 }
 

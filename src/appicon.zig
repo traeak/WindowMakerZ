@@ -37,6 +37,9 @@ const wdefaults = @import("wdefaults.zig");
 const workspaces = @import("workspace.zig");
 const xinerama = @import("xinerama.zig");
 const applications = @import("application.zig");
+const docksettings = @import("docksettings.zig");
+const screens = @import("screen.zig");
+const windows = @import("window.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
 const c = common.c;
@@ -45,13 +48,74 @@ const gpa = common.gpa;
 const tr = common.tr;
 const hasAttribute = common.hasAttribute;
 
-const AppIcon = c.WAppIcon;
 const Application = applications.Application;
-const Dock = c.WDock;
-const Screen = c.WScreen;
-const Window = c.WWindow;
+const Dock = dock_zig.Dock;
+const Screen = screens.Screen;
+const Window = windows.Window;
 
 const has_drops = @hasDecl(c, "USE_DOCK_XDND");
+
+/// The icon of a program.
+pub const AppIcon = extern struct {
+    xindex: c_short,
+    yindex: c_short,
+    next: [*c]AppIcon,
+    prev: [*c]AppIcon,
+    icon: [*c]icons.Icon,
+    /// On the screen.
+    x_pos: c_int,
+    y_pos: c_int,
+    /// Starts the program.
+    command: [*c]u8,
+    /// If something is dropped on the icon.
+    dnd_command: [*c]u8,
+    /// If something is pasted.
+    paste_command: [*c]u8,
+    wm_class: [*c]u8,
+    wm_instance: [*c]u8,
+    /// See retain() in common.zig.
+    references: c_int,
+    /// Until it looks normal again.
+    launch_timer: timers.Timer,
+    /// Of a program that the dock has started.
+    pid: c.pid_t,
+    main_window: c.Window,
+    /// Null if it is not docked.
+    dock: [*c]dock_zig.Dock,
+    /// With its settings, if it is open.
+    panel: ?*docksettings.DockSettings,
+    docked: bool,
+    /// On all workspaces, if it is in the clip.
+    omnipresent: bool,
+    /// The clip has taken it by itself.
+    attracted: bool,
+    launching: bool,
+    running: bool,
+    /// A second instance is starting.
+    relaunching: bool,
+    forced_dock: bool,
+    /// Together with the window manager.
+    auto_launch: bool,
+    remote_start: bool,
+    updated: bool,
+    /// The settings are open.
+    editing: bool,
+    /// It starts because something was dropped on it.
+    drop_launch: bool,
+    /// It starts because something was pasted.
+    paste_launch: bool,
+    destroyed: bool,
+    /// The dock should not rely on the hints of the program.
+    buggy_app: bool,
+    /// It must not be destroyed.
+    lock: bool,
+};
+
+/// A list of them.
+pub const Chain = extern struct {
+    aicon: [*c]AppIcon,
+    next: [*c]Chain,
+};
 
 // Their life
 
@@ -88,13 +152,13 @@ fn create(instance: ?[*:0]const u8, class: ?[*:0]const u8) *AppIcon {
 }
 
 /// The dock changes some of it.
-fn attach(icon: *AppIcon, image: *c.WIcon) void {
+fn attach(icon: *AppIcon, image: *icons.Icon) void {
     icon.icon = image;
-    const core: *c.WCoreWindow = image.core;
+    const core: *cores.Core = image.core;
     if (has_drops) dragdrop.wAllowDrops(core.window);
     core.descriptor.handle_mousedown = appIconMouseDown;
     core.descriptor.handle_expose = exposed;
-    core.descriptor.parent_type = c.WCLASS_APPICON;
+    core.descriptor.parent_type = .app_icon;
     core.descriptor.parent = icon;
     stacking.AddToStackList(core);
 }
@@ -261,7 +325,7 @@ pub fn removeAppIconFor(application: *Application) void {
         icon.running = false;
         icon.main_window = c.None;
         icon.pid = 0;
-        const image: *c.WIcon = icon.icon;
+        const image: *icons.Icon = icon.icon;
         image.shadowed = false;
         image.owner = null;
         image.icon_win = c.None;
@@ -322,14 +386,14 @@ fn useImage(file: [*:0]const u8, instance: ?[*:0]const u8, class: ?[*:0]const u8
 
 // The menu
 
-fn openMenu(application: *Application, x: c_int, y: c_int) *c.WMenu {
+fn openMenu(application: *Application, x: c_int, y: c_int) *menus.Menu {
     const screen: *Screen = application.main_window_desc.*.screen_ptr;
     if (screen.icon_menu == null) {
         screen.icon_menu = createMenu(screen);
         // From now on it is one of two that nobody frees
         common.free(screen.icon_menu.*.entries[1].*.text);
     }
-    const menu: *c.WMenu = screen.icon_menu;
+    const menu: *menus.Menu = screen.icon_menu;
     menu.entries[1].*.text = @constCast(if (application.flags.hidden) tr("Unhide") else tr("Hide"));
     menu.flags.realized = false;
     menupaint.wMenuRealize(menu);
@@ -340,8 +404,8 @@ fn openMenu(application: *Application, x: c_int, y: c_int) *c.WMenu {
     return menu;
 }
 
-fn createMenu(screen: *Screen) *c.WMenu {
-    const menu: *c.WMenu = menus.wMenuCreate(screen, null, c.False);
+fn createMenu(screen: *Screen) *menus.Menu {
+    const menu: *menus.Menu = menus.wMenuCreate(screen, null, c.False);
     _ = menus.wMenuInsertCallback(menu, -1, tr("Unhide Here"), unhideHere, null);
     _ = menus.wMenuInsertCallback(menu, -1, tr("Hide"), hideOrUnhide, null);
     _ = menus.wMenuInsertCallback(menu, -1, tr("Launch"), launch, null);
@@ -350,15 +414,15 @@ fn createMenu(screen: *Screen) *c.WMenu {
     return menu;
 }
 
-fn applicationOf(entry: [*c]c.WMenuEntry) *Application {
+fn applicationOf(entry: [*c]menus.Entry) *Application {
     return @ptrCast(@alignCast(entry.*.clientdata));
 }
 
-fn unhideHere(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
+fn unhideHere(_: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
     hide.wUnhideApplication(applicationOf(entry), c.False, c.True);
 }
 
-fn hideOrUnhide(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
+fn hideOrUnhide(menu: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
     const application = applicationOf(entry);
     if (application.flags.hidden) {
         const leader = application.main_window;
@@ -368,7 +432,7 @@ fn hideOrUnhide(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
     } else hide.wHideApplication(application);
 }
 
-fn launch(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
+fn launch(_: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
     launchAgain(applicationOf(entry));
 }
 
@@ -382,7 +446,7 @@ fn launchAgain(application: *Application) void {
     }
 }
 
-fn chooseImage(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
+fn chooseImage(_: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
     const icon: *AppIcon = applicationOf(entry).app_icon.?;
     if (icon.editing) return;
     icon.editing = true;
@@ -404,7 +468,7 @@ fn chooseImage(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
     }
 }
 
-fn kill(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
+fn kill(menu: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
     const state = &global.program.state;
     if (state.* != .normal) return;
     state.* = .modal;
@@ -444,21 +508,21 @@ pub fn shortName(instance: ?[*:0]const u8) []const u8 {
 
 // The mouse
 
-fn iconOf(descriptor: [*c]c.WObjDescriptor) *AppIcon {
+fn iconOf(descriptor: [*c]objects.Object) *AppIcon {
     return @ptrCast(@alignCast(descriptor.*.parent));
 }
 
-fn exposed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) void {
+fn exposed(descriptor: [*c]objects.Object, event: [*c]events.Event) callconv(.c) void {
     if (event.*.count == 0) iconpaint.wIconPaint(iconOf(descriptor).icon);
 }
 
-fn has(event: *const c.WEvent, modifiers: c_uint) bool {
+fn has(event: *const events.Event, modifiers: c_uint) bool {
     return event.state & modifiers != 0;
 }
 
 /// Not for those in a dock.
-pub fn appIconMouseDown(descriptor: [*c]c.WObjDescriptor, pressed: [*c]c.WEvent) callconv(.c) void {
-    const event: *c.WEvent = pressed;
+pub fn appIconMouseDown(descriptor: [*c]objects.Object, pressed: [*c]events.Event) callconv(.c) void {
+    const event: *events.Event = pressed;
     const icon = iconOf(descriptor);
     const screen = screenOf(icon);
     if (icon.editing or global.program.state == .modal) return;
@@ -486,7 +550,7 @@ pub fn appIconMouseDown(descriptor: [*c]c.WObjDescriptor, pressed: [*c]c.WEvent)
     }
 }
 
-fn unhide(icon: *AppIcon, event: *const c.WEvent) void {
+fn unhide(icon: *AppIcon, event: *const events.Event) void {
     const screen = screenOf(icon);
     const owner: *Window = icon.icon.*.owner;
     const leader = owner.main_window;
@@ -504,10 +568,10 @@ fn unhide(icon: *AppIcon, event: *const c.WEvent) void {
 
 /// Until the button is released. Returns whether the pointer moved at all, also if that was not
 /// enough to move the icon. The icon may be gone after that if it moved.
-pub fn wHandleAppIconMove(icon: *AppIcon, press: *c.WEvent) c.Bool {
+pub fn wHandleAppIconMove(icon: *AppIcon, press: *events.Event) c.Bool {
     if (preferences.flags.noupdates and icon.dock != null) return c.False;
 
-    const core: *c.WCoreWindow = icon.icon.*.core;
+    const core: *cores.Core = icon.icon.*.core;
     if (!has(press, preferences.modifier_mask)) {
         stacking.wRaiseFrame(core);
     } else if (icon.dock == null) stacking.wLowerFrame(core); // Else the user wants to take it out of the dock
@@ -520,7 +584,7 @@ pub fn wHandleAppIconMove(icon: *AppIcon, press: *c.WEvent) c.Bool {
     var moved = false;
     var dragged = false;
     while (true) {
-        var event: c.WEvent = undefined;
+        var event: events.Event = undefined;
         // If the pointer is fast, it enters other windows. That means nothing
         events.wWaitForEvent(c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask |
             c.ButtonMotionMask | c.ExposureMask | c.EnterWindowMask, &event);

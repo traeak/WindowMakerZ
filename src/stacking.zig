@@ -6,6 +6,7 @@ const common = @import("common.zig");
 const Levels = @import("levels.zig").Levels;
 const notifications = @import("notifications.zig");
 const objects = @import("x11/objects.zig");
+const screens = @import("screen.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -13,22 +14,22 @@ const stack = @import("stack.zig");
 const window_zig = @import("window.zig");
 const x11_client = @import("x11/client.zig");
 const x11_window_zig = @import("x11/window.zig");
-const Core = c.WCoreWindow;
+const Core = x11_window_zig.Core;
 
 fn levelOf(core: *const Core) c_int {
     return core.stacking.*.window_level;
 }
 
-fn topOf(screen: *const c.WScreen, level: c_int) ?*Core {
+fn topOf(screen: *const screens.Screen, level: c_int) ?*Core {
     return Levels.of(screen).top(level);
 }
 
-fn setTop(screen: *const c.WScreen, level: c_int, core: ?*Core) void {
+fn setTop(screen: *const screens.Screen, level: c_int, core: ?*Core) void {
     Levels.of(screen).setTop(gpa, level, core) catch common.oom();
 }
 
 fn putOnTop(core: *Core) void {
-    const screen: *const c.WScreen = core.screen_ptr;
+    const screen: *const screens.Screen = core.screen_ptr;
     stack.insertOver(core, topOf(screen, levelOf(core)));
     setTop(screen, levelOf(core), core);
 }
@@ -38,17 +39,17 @@ fn takeOut(core: *Core) void {
     stack.unlink(core);
 }
 
-fn tellOrderChanged(screen: *c.WScreen) void {
+fn tellOrderChanged(screen: *screens.Screen) void {
     notifications.reset_stacking.tell(screen);
 }
 
 fn tellMoved(core: *const Core) void {
-    const window: *c.WWindow = window_zig.wWindowFor(core.window) orelse return;
+    const window: *window_zig.Window = window_zig.wWindowFor(core.window) orelse return;
     notifications.changed_stacking.tell(window);
 }
 
 /// Asks the server for the order, and corrects it where the levels are mixed up.
-pub fn RemakeStackList(screen: *c.WScreen) void {
+pub fn RemakeStackList(screen: *screens.Screen) void {
     var count: c_uint = undefined;
     const windows: [*]c.Window = x11_client.wChildrenOf(screen.root_win, &count) orelse {
         common.warning(@src(), common.tr("could not get window list!!"), .{});
@@ -66,7 +67,7 @@ pub fn RemakeStackList(screen: *c.WScreen) void {
 }
 
 /// Gives the server the order of all windows.
-pub fn CommitStacking(screen: *c.WScreen) void {
+pub fn CommitStacking(screen: *screens.Screen) void {
     var cores: std.ArrayList(*Core) = .empty;
     defer cores.deinit(gpa);
     var all = Levels.of(screen).fromTop();
@@ -111,11 +112,11 @@ pub fn wLowerFrame(core: *Core) void {
 
 /// Raises the window if another one covers it, and lowers it if not.
 pub fn wRaiseLowerFrame(core: *Core) void {
-    const window: *c.WWindow = @ptrCast(@alignCast(core.descriptor.parent));
+    const window: *window_zig.Window = @ptrCast(@alignCast(core.descriptor.parent));
     var next = stack.above(core);
     while (next) |other| : (next = stack.above(other)) {
-        if (other.descriptor.parent_type != c.WCLASS_WINDOW) continue;
-        const other_window: *c.WWindow = @ptrCast(@alignCast(other.descriptor.parent));
+        if (other.descriptor.parent_type != .window) continue;
+        const other_window: *window_zig.Window = @ptrCast(@alignCast(other.descriptor.parent));
         if (window_zig.wWindowObscuresWindow(other_window, window) != 0 and other_window.flags.mapped) return wRaiseFrame(core);
     }
     wLowerFrame(core);
@@ -123,7 +124,7 @@ pub fn wRaiseLowerFrame(core: *Core) void {
 
 /// To the top of its level, but under its transients.
 pub fn AddToStackList(core: *Core) void {
-    const screen: *c.WScreen = core.screen_ptr;
+    const screen: *screens.Screen = core.screen_ptr;
     screen.window_count += 1;
     objects.wStackedAdd(core);
     if (stack.lowestTransient(topOf(screen, levelOf(core)), core)) |transient| {
@@ -158,7 +159,7 @@ fn remove(core: *Core) bool {
         common.warning(@src(), "the window is not in the stacking list", .{});
         return false;
     }
-    const screen: *c.WScreen = core.screen_ptr;
+    const screen: *screens.Screen = core.screen_ptr;
     takeOut(core);
     screen.window_count -= 1;
     return true;

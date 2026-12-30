@@ -10,6 +10,7 @@ const events = @import("events.zig");
 const global = @import("../global.zig");
 const preferences = @import("../preferences.zig");
 const properties = @import("properties.zig");
+const screens = @import("../screen.zig");
 const shutdown = @import("../shutdown.zig");
 const startup = @import("../startup.zig");
 
@@ -19,7 +20,7 @@ const patience = 15; // seconds
 
 /// Returns false if there is another one, which does not go or should not go. The
 /// info window has what we announce about ourselves, and owns the selection.
-pub fn wBecomeManager(screen: *c.WScreen) c.Bool {
+pub fn wBecomeManager(screen: *screens.Screen) c.Bool {
     if (!can_replace) {
         createInfoWindow(screen);
         return c.True;
@@ -55,7 +56,7 @@ pub fn wBecomeManager(screen: *c.WScreen) c.Bool {
 }
 
 /// Somebody else can manage the screen after this. Our window takes the selection with it.
-pub fn wStopManaging(screen: *const c.WScreen) void {
+pub fn wStopManaging(screen: *const screens.Screen) void {
     _ = c.XSelectInput(display.dpy, screen.root_win, c.NoEventMask);
     if (@hasDecl(c, "USE_RANDR")) {
         if (global.xext.randr.supported != 0) c.XRRSelectInput(display.dpy, screen.root_win, 0);
@@ -63,7 +64,7 @@ pub fn wStopManaging(screen: *const c.WScreen) void {
     if (screen.info_window != c.None) _ = c.XDestroyWindow(display.dpy, screen.info_window);
 }
 
-fn createInfoWindow(screen: *c.WScreen) void {
+fn createInfoWindow(screen: *screens.Screen) void {
     screen.info_window = c.XCreateSimpleWindow(display.dpy, screen.root_win, 0, 0, 10, 10, 0, 0, 0);
 }
 
@@ -73,7 +74,7 @@ fn waitUntilGone(window: c.Window) bool {
         const passed = i * pause;
         if (passed % 1000 == 0)
             common.message(@src(), tr("waiting %lus for other window manager to exit"), .{@as(c_ulong, patience - passed / 1000)});
-        var event: c.WEvent = undefined;
+        var event: events.Event = undefined;
         if (events.wTakeEventOf(c.StructureNotifyMask, window, &event) != 0 and event.type == c.DestroyNotify) return true;
         common.sleep(pause * 1000);
     }
@@ -102,13 +103,13 @@ pub fn answer(request: *const c.XSelectionRequestEvent) void {
 }
 
 fn isOurs(request: *const c.XSelectionRequestEvent) bool {
-    const screen: *const c.WScreen = startup.wScreenForWindow(request.owner) orelse return false;
+    const screen: *const screens.Screen = startup.wScreenForWindow(request.owner) orelse return false;
     return request.owner == screen.info_window and request.selection == screen.sn_atom;
 }
 
 pub fn lost(event: *const c.XSelectionClearEvent) void {
     if (!can_replace) return;
-    const screen: *const c.WScreen = startup.wScreenForWindow(event.window) orelse return;
+    const screen: *const screens.Screen = startup.wScreenForWindow(event.window) orelse return;
     if (event.selection != screen.sn_atom) return;
     common.message(@src(), tr("another window manager is replacing us!"), .{});
     shutdown.Shutdown(.exit);

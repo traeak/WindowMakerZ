@@ -12,6 +12,9 @@ const screens = @import("screen.zig");
 const proplist = @import("base").proplist;
 const settings = @import("settings.zig");
 const startup = @import("startup.zig");
+const appicons = @import("appicon.zig");
+const drawers = @import("drawers.zig");
+const windows = @import("window.zig");
 const tr = common.tr;
 const c = common.c;
 const gpa = common.gpa;
@@ -19,7 +22,7 @@ const gpa = common.gpa;
 /// A file with settings.
 pub const Domain = extern struct {
     domain_name: [*c]const u8 = null,
-    dictionary: ?*c.WMPropList = null,
+    dictionary: ?*plist.PropList = null,
     path: [*c]const u8 = null,
     /// When the file was changed, in nanoseconds: two changes may be in the same second.
     timestamp: c_longlong = 0,
@@ -167,7 +170,7 @@ fn checkSettings() void {
 }
 
 /// Only looks at what is new, unless they are read for the first time.
-pub fn readSettings(screen: *c.WScreen, dictionary: ?*Plist) void {
+pub fn readSettings(screen: *screens.Screen, dictionary: ?*Plist) void {
     const old = plist.of(global.domain.wmaker.*.dictionary);
     settings.read(screen, dictionary, if (old != dictionary) old else null);
 }
@@ -189,18 +192,18 @@ fn checkAttributes() void {
     };
 }
 
-fn updateIcons(screen: *c.WScreen) void {
-    var next_icon: ?*c.WAppIcon = screen.app_icon_list;
+fn updateIcons(screen: *screens.Screen) void {
+    var next_icon: ?*appicons.AppIcon = screen.app_icon_list;
     while (next_icon) |icon| : (next_icon = icon.next) {
         _ = icons.wIconChangeImageFile(icon.icon, null);
         iconpaint.wIconPaint(icon.icon);
     }
     if (screen.clip_icon != null) iconpaint.wIconPaint(screen.clip_icon.*.icon);
 
-    var next_drawer: ?*c.WDrawerChain = screen.drawers;
+    var next_drawer: ?*drawers.Chain = screen.drawers;
     while (next_drawer) |drawer| : (next_drawer = drawer.next) iconpaint.wIconPaint(drawer.adrawer.*.icon_array[0].*.icon);
 
-    var next_window: ?*c.WWindow = screen.focused_window;
+    var next_window: ?*windows.Window = screen.focused_window;
     while (next_window) |window| : (next_window = window.prev) {
         if (window.icon != null and window.flags.miniaturized) _ = icons.wIconChangeImageFile(window.icon, null);
     }
@@ -228,6 +231,6 @@ fn screenCount() usize {
     return @intCast(global.screen_count);
 }
 
-fn screenAt(index: usize) ?*c.WScreen {
+fn screenAt(index: usize) ?*screens.Screen {
     return startup.wScreenWithNumber(@intCast(index));
 }

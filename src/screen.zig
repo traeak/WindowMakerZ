@@ -39,8 +39,17 @@ const pixmaps = @import("pixmap.zig");
 const preferences = @import("preferences.zig");
 const savedstates = @import("savedstates.zig");
 const wdefaults = @import("wdefaults.zig");
+const window_zig = @import("window.zig");
+const windowlist = @import("windowlist.zig");
 const workspaces = @import("workspace.zig");
 const xinerama = @import("xinerama.zig");
+const appicons = @import("appicon.zig");
+const drawers_zig = @import("drawers.zig");
+const levels_zig = @import("levels.zig");
+const monitors = @import("x11/monitors.zig");
+const textures = @import("texture.zig");
+const timers = @import("timers.zig");
+const workspacename = @import("workspacename.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
 const saveWorkspaces = @import("workspace.zig").saveState;
@@ -49,10 +58,201 @@ const cast = common.cast;
 const gpa = common.gpa;
 const tr = common.tr;
 
+/// What the window manager knows about a screen.
+pub const Screen = extern struct {
+    /// The number.
+    screen: c_int,
+    /// Where others find what we tell about us.
+    info_window: c.Window,
+    /// The selection of the window manager. Only used with -Dwmreplace.
+    sn_atom: c.Atom,
+    scr_width: c_int,
+    scr_height: c_int,
+    root_win: c.Window,
+    /// Its colormap is installed.
+    cmap_window: [*c]window_zig.Window,
+    /// Only for x11/. Our windows can have another visual than the root window.
+    depth: c_int,
+    current_colormap: c.Colormap,
+    w_visual: [*c]c.Visual,
+    w_depth: c_int,
+    w_colormap: c.Colormap,
+    xine_info: xinerama.Heads,
+    /// Has the focus when nobody else can have it.
+    no_focus_win: c.Window,
+    /// The first of the list of all windows.
+    focused_window: [*c]window_zig.Window,
+    /// Had the focus before another one became fullscreen.
+    bfs_focused_window: [*c]window_zig.Window,
+    selected_windows: windowlist.Handle,
+    /// Those that we made.
+    leaders: ?*leaders.List,
+    app_icon_list: [*c]appicons.AppIcon,
+    /// The stacking order.
+    levels: ?*levels_zig.Levels,
+    window_count: c_int,
+    workspace_count: c_int,
+    workspaces: [*c][*c]workspaces.Workspace,
+    current_workspace: c_int,
+    /// The one before.
+    last_workspace: c_int,
+    /// See UsableAreas in xinerama.zig.
+    usableArea: ?[*]geometry.Area,
+    totalUsableArea: ?[*]geometry.Area,
+    title_font: ?*fonts.Font,
+    menu_title_font: ?*fonts.Font,
+    menu_entry_font: ?*fonts.Font,
+    icon_title_font: ?*fonts.Font,
+    clip_title_font: ?*fonts.Font,
+    /// For the size of a window that changes, and the like.
+    info_text_font: ?*fonts.Font,
+    workspace_name_font: ?*fonts.Font,
+    select_color: c.RColor,
+    select_text_color: c.RColor,
+    /// Of windows with the focus, without it, and of owners.
+    window_title_color: [3]c.RColor,
+    menu_title_color: [3]c.RColor,
+    clip_title_color: [2]c.RColor,
+    /// Of menus.
+    mtext_color: c.RColor,
+    /// Of entries that cannot be chosen.
+    dtext_color: c.RColor,
+    frame_border_width: c_int,
+    frame_border_color: c.RColor,
+    frame_focused_border_color: c.RColor,
+    frame_selected_border_color: c.RColor,
+    /// Only the first one is used.
+    menu_title_texture: [3][*c]textures.Texture,
+    /// Like the colors.
+    window_title_texture: [3][*c]textures.Texture,
+    /// Only the first one is used.
+    resizebar_texture: [3][*c]textures.Texture,
+    menu_item_texture: [*c]textures.Texture,
+    /// For the arrows in menus.
+    menu_item_auxtexture: [*c]textures.Solid,
+    icon_title_texture: [*c]textures.Solid,
+    widget_texture: [*c]textures.Solid,
+    /// For shadows.
+    icon_back_texture: [*c]textures.Solid,
+    icon_title_color: c.RColor,
+    /// What outlines are drawn with.
+    outline: ?*outline.Outline,
+    /// See buttons in pictures.zig.
+    b_pixmaps: [pictures.buttons.count][*c]pixmaps.Pixmap,
+    /// The marks of menus.
+    menu_radio_indicator: [*c]pixmaps.Pixmap,
+    menu_check_indicator: [*c]pixmaps.Pixmap,
+    menu_mini_indicator: [*c]pixmaps.Pixmap,
+    menu_hide_indicator: [*c]pixmaps.Pixmap,
+    menu_shade_indicator: [*c]pixmaps.Pixmap,
+    menu_snap_vertical_indicator: [*c]pixmaps.Pixmap,
+    menu_snap_horizontal_indicator: [*c]pixmaps.Pixmap,
+    menu_snap_rh_indicator: [*c]pixmaps.Pixmap,
+    menu_snap_lh_indicator: [*c]pixmaps.Pixmap,
+    menu_snap_th_indicator: [*c]pixmaps.Pixmap,
+    menu_snap_bh_indicator: [*c]pixmaps.Pixmap,
+    menu_snap_tl_indicator: [*c]pixmaps.Pixmap,
+    menu_snap_tr_indicator: [*c]pixmaps.Pixmap,
+    menu_snap_bl_indicator: [*c]pixmaps.Pixmap,
+    menu_snap_br_indicator: [*c]pixmaps.Pixmap,
+    menu_snap_tiled_indicator: [*c]pixmaps.Pixmap,
+    menu_central_indicator: [*c]pixmaps.Pixmap,
+    app_menu_x: c_int,
+    app_menu_y: c_int,
+    root_menu: [*c]menus.Menu,
+    /// The list of windows.
+    switch_menu: [*c]menus.Menu,
+    workspace_menu: [*c]menus.Menu,
+    /// With the commands for a window.
+    window_menu: [*c]menus.Menu,
+    icon_menu: [*c]menus.Menu,
+    /// Of window_menu.
+    workspace_submenu: [*c]menus.Menu,
+    dock: [*c]docks.Dock,
+    dock_pos_menu: [*c]menus.Menu,
+    /// Where an icon goes when it is dropped.
+    dock_shadow: [*c]cores.Core,
+    /// The main icon of the clip, or of the dock if they are merged.
+    clip_icon: [*c]appicons.AppIcon,
+    clip_menu: [*c]menus.Menu,
+    /// The workspaces for an icon of the clip.
+    clip_submenu: [*c]menus.Menu,
+    clip_options: [*c]menus.Menu,
+    /// The workspaces.
+    clip_ws_menu: [*c]menus.Menu,
+    drawer_menu: [*c]menus.Menu,
+    last_dock: [*c]docks.Dock,
+    /// Those of the clip that are on all workspaces.
+    global_icons: [*c]appicons.Chain,
+    global_icon_count: c_int,
+    drawers: [*c]drawers_zig.Chain,
+    drawer_count: c_int,
+    /// Takes new icons by itself. Can be null.
+    attracting_drawer: [*c]docks.Dock,
+    /// Of wrlib.
+    rcontext: [*c]c.RContext,
+    /// For the dialogs. Can be null.
+    logo: [*c]c.RImage,
+    icon_tile: [*c]c.RImage,
+    /// With arrows.
+    clip_tile: [*c]c.RImage,
+    /// With an arrow.
+    drawer_tile: [*c]c.RImage,
+    /// For programs without an icon.
+    def_icon_rimage: [*c]c.RImage,
+    dialog_data: ?*anyopaque,
+    gview: ?*geometryview.GeometryView,
+    /// For the placement in a cascade.
+    cascade_index: c_short,
+    session_state: ?*plist.PropList,
+    /// To find double clicks.
+    last_click_time: c.Time,
+    last_click_window: c.Window,
+    last_click_button: c_int,
+    balloon: ?*balloon.Balloon,
+    workspace_name: c.Window,
+    workspace_name_timer: timers.Timer,
+    workspace_name_data: ?*workspacename.Fading,
+    mini_screenshot: c.Window,
+    mini_screenshot_timeout: c.time_t,
+    autoRaiseTimer: timers.Timer,
+    autoRaiseWindow: c.Window,
+    hot_corner_timer: timers.Timer,
+    randr_debounce_timer: timers.Timer,
+    randr_state: ?*monitors.Outputs,
+    shortcutWindows: [c.MAX_WINDOW_SHORTCUTS]windowlist.Handle,
+    xdestring: [*c]u8,
+    netdata: ?*ewmh.Data,
+    helper_fd: c_int,
+    helper_pid: c.pid_t,
+    flags: Flags,
+
+    pub const Flags = extern struct {
+        /// The window manager is starting.
+        startup: bool,
+        regenerate_icon_textures: bool,
+        root_menu_changed_shortcuts: bool,
+        added_workspace_menu: bool,
+        added_windows_menu: bool,
+        /// It is still finishing that.
+        startup2: bool,
+        next_click_is_not_double: bool,
+        backimage_helper_launched: bool,
+        /// A client has sent WM_COLORMAP_NOTIFY.
+        colormap_stuff_blocked: bool,
+        doing_alt_tab: bool,
+        jump_back_pending: bool,
+        ignore_focus_events: bool,
+        in_hot_corner: u8,
+        /// See marks.zig.
+        mark_capture_mode: u8,
+    };
+};
+
 /// Null if there is another window manager, or if we cannot work with the screen.
-pub fn init(number: c_int) ?*c.WScreen {
-    const screen = gpa.create(c.WScreen) catch common.oom();
-    screen.* = std.mem.zeroes(c.WScreen);
+pub fn init(number: c_int) ?*Screen {
+    const screen = gpa.create(Screen) catch common.oom();
+    screen.* = std.mem.zeroes(Screen);
     const levels = gpa.create(Levels) catch common.oom();
     levels.* = .{};
     screen.levels = @ptrCast(levels);
@@ -90,7 +290,7 @@ pub fn init(number: c_int) ?*c.WScreen {
     return screen;
 }
 
-fn initMonitors(screen: *c.WScreen) void {
+fn initMonitors(screen: *Screen) void {
     xinerama.wInitXinerama(screen);
     const usable = gpa.alloc(geometry.Area, headCount(screen)) catch common.oom();
     for (usable, 0..) |*area, i| area.* = areaOf(xinerama.wGetRectForHead(screen, cast(c_int, i)));
@@ -99,7 +299,7 @@ fn initMonitors(screen: *c.WScreen) void {
 }
 
 /// Whether we are the window manager now, and can open windows.
-fn manage(screen: *c.WScreen) bool {
+fn manage(screen: *Screen) bool {
     errors.wExpectErrors();
     const is_free = manager.wBecomeManager(screen) != 0;
     if (is_free) input.wListenToRoot(screen);
@@ -114,7 +314,7 @@ fn manage(screen: *c.WScreen) bool {
 }
 
 /// Another window manager may take the screen.
-fn giveUp(screen: *c.WScreen) void {
+fn giveUp(screen: *Screen) void {
     manager.wStopManaging(screen);
     deinit(screen);
     common.free(screen.xine_info.screens);
@@ -128,7 +328,7 @@ fn giveUp(screen: *c.WScreen) void {
 }
 
 /// The end comes soon, so this is only what would do harm until then.
-pub fn deinit(screen: *c.WScreen) void {
+pub fn deinit(screen: *Screen) void {
     if (@hasDecl(c, "USE_RANDR")) randr.teardown(screen);
 }
 
@@ -153,7 +353,7 @@ const indicators = .{
 };
 
 /// Those that windows and menus share. Nobody frees them.
-fn createPixmaps(screen: *c.WScreen) void {
+fn createPixmaps(screen: *Screen) void {
     inline for (indicators) |indicator| {
         const name, const data, const width = indicator;
         const height = pictures.signs.height;
@@ -172,13 +372,13 @@ fn createPixmaps(screen: *c.WScreen) void {
     for (buttons) |button| screen.b_pixmaps[button[0]] = shared(pixmaps.wPixmapCreateFromXPMData(screen, button[1]));
 }
 
-fn shared(pixmap: ?*c.WPixmap) ?*c.WPixmap {
+fn shared(pixmap: ?*pixmaps.Pixmap) ?*pixmaps.Pixmap {
     if (pixmap) |p| p.shared = true;
     return pixmap;
 }
 
 /// The icon that the dialogs show.
-pub fn create_logo_image(screen: *c.WScreen) void {
+pub fn create_logo_image(screen: *Screen) void {
     const image = wdefaults.get_icon_image(screen, "Logo", "WMPanel", 128) orelse {
         common.warning(@src(), tr("could not load logo image for panels: %s"), .{c.RMessageForError(c.RErrorCode)});
         return;
@@ -187,7 +387,7 @@ pub fn create_logo_image(screen: *c.WScreen) void {
     screen.logo = image;
 }
 
-fn headCount(screen: *const c.WScreen) usize {
+fn headCount(screen: *const Screen) usize {
     return @intCast(@max(1, screen.xine_info.count));
 }
 
@@ -203,7 +403,7 @@ fn areaOf(rect: geometry.Rect) geometry.Area {
 /// After a change of the monitors, the settings or what programs reserve.
 ///
 /// The numbers of programs and settings can be anything, so this must not overflow.
-pub fn wScreenUpdateUsableArea(screen: *c.WScreen) void {
+pub fn wScreenUpdateUsableArea(screen: *Screen) void {
     const usable = xinerama.UsableAreas.of(screen).?;
     for (usable.icons, usable.windows, 0..) |*for_icons, *for_windows, i| {
         const head = cast(c_int, i);
@@ -265,7 +465,7 @@ fn addBorder(area: *geometry.Area) void {
 
 /// Makes sure that some of a window can be seen, on the monitor that has most of it.
 /// Returns whether it has to move.
-pub fn wScreenBringInside(screen: *c.WScreen, x: *c_int, y: *c_int, width: c_int, height: c_int) c_int {
+pub fn wScreenBringInside(screen: *Screen, x: *c_int, y: *c_int, width: c_int, height: c_int) c_int {
     var flags: c_int = undefined;
     const head = xinerama.wGetRectPlacementInfo(screen, rectOf(x.*, y.*, width, height), &flags);
     const area = areaOf(xinerama.wGetRectForHead(screen, head));
@@ -278,7 +478,7 @@ pub fn wScreenBringInside(screen: *c.WScreen, x: *c_int, y: *c_int, width: c_int
 
 /// Moves all of something onto the monitor that has most of it. Returns whether it has
 /// to move.
-pub fn wScreenKeepInside(screen: *c.WScreen, x: *c_int, y: *c_int, width: c_int, height: c_int) c_int {
+pub fn wScreenKeepInside(screen: *Screen, x: *c_int, y: *c_int, width: c_int, height: c_int) c_int {
     const head = xinerama.wGetHeadForRect(screen, rectOf(x.*, y.*, width, height));
     const area = areaOf(xinerama.wGetRectForHead(screen, head));
     const new_x = freespace.inside(x.*, width, area.x1, area.x2);
@@ -293,7 +493,7 @@ fn rectOf(x: c_int, y: c_int, width: c_int, height: c_int) geometry.Rect {
 }
 
 /// Brings back the dock, the clip, the drawers and the workspaces.
-pub fn restoreState(screen: *c.WScreen) void {
+pub fn restoreState(screen: *Screen) void {
     rootmenu.OpenRootMenu(screen, -10000, -10000, c.False);
     menus.wMenuUnmap(screen.root_menu);
 
@@ -314,7 +514,7 @@ pub fn restoreState(screen: *c.WScreen) void {
     wScreenUpdateUsableArea(screen);
 }
 
-fn readState(screen: *const c.WScreen) *PropList {
+fn readState(screen: *const Screen) *PropList {
     if (readFile(statePath(screen))) |state| return state;
     // There may have been only one screen before
     if (global.screen_count > 1) {
@@ -329,18 +529,18 @@ fn readFile(path: [:0]u8) ?*PropList {
 }
 
 /// Free it.
-fn statePath(screen: *const c.WScreen) [:0]u8 {
+fn statePath(screen: *const Screen) [:0]u8 {
     if (global.screen_count == 1) return paths.ofDomain("WMState");
     var buffer: [24]u8 = undefined;
     const domain = std.fmt.bufPrintSentinel(&buffer, "WMState.{d}", .{screen.screen}, 0) catch unreachable;
     return paths.ofDomain(domain);
 }
 
-pub fn wScreenSaveState(screen: *c.WScreen) void {
+pub fn wScreenSaveState(screen: *Screen) void {
     // A dialog about the menu can be open before the state is read. The file is still right
     const old = plist.sessionOf(screen) orelse return;
 
-    var next: ?*c.WWindow = screen.focused_window;
+    var next: ?*window_zig.Window = screen.focused_window;
     while (next) |window| : (next = window.prev) savedstates.wWindowSaveState(window);
 
     const flags = &preferences.flags;

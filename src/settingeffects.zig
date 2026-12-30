@@ -10,6 +10,7 @@ const winmenu = @import("winmenu.zig");
 const arrange = @import("arrange.zig");
 const backgrounds = @import("backgrounds.zig");
 const docks = @import("dock.zig");
+const fonts = @import("fonts.zig");
 const imagefile = @import("imagefile.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
@@ -21,7 +22,7 @@ const c = common.c;
 const gpa = common.gpa;
 const Refresh = setting.Refresh;
 const Plist = @import("base").proplist.PropList;
-const Screen = c.WScreen;
+const Screen = screens.Screen;
 
 // The same for all screens
 
@@ -107,7 +108,7 @@ pub fn moveDock(screen: *Screen) Refresh {
 
 pub fn Font(comptime field: []const u8, comptime refresh: Refresh) type {
     return struct {
-        pub fn use(screen: *Screen, font: *c.WFont) Refresh {
+        pub fn use(screen: *Screen, font: *fonts.Font) Refresh {
             @field(screen, field) = font;
             return refresh;
         }
@@ -136,7 +137,7 @@ pub fn ColorAt(comptime field: []const u8, comptime index: usize, comptime refre
 /// The field is an array.
 pub fn TextureAt(comptime field: []const u8, comptime index: usize, comptime refresh: Refresh) type {
     return struct {
-        pub fn use(screen: *Screen, texture: *c.WTexture) Refresh {
+        pub fn use(screen: *Screen, texture: *texture_zig.Texture) Refresh {
             const place = &@field(screen, field)[index];
             if (place.* != null) texture_zig.wTextureDestroy(place.*);
             place.* = texture;
@@ -170,12 +171,12 @@ pub fn setIconTitleBack(screen: *Screen, color: c.RColor) Refresh {
     return .{ .icon_title_back = true };
 }
 
-pub fn setWidgetColor(screen: *Screen, texture: *c.WTexSolid) Refresh {
+pub fn setWidgetColor(screen: *Screen, texture: *texture_zig.Solid) Refresh {
     replaceSolid(&screen.widget_texture, texture);
     return .{};
 }
 
-fn replaceSolid(place: *[*c]c.WTexSolid, texture: *c.WTexSolid) void {
+fn replaceSolid(place: *[*c]texture_zig.Solid, texture: *texture_zig.Solid) void {
     if (place.* != null) texture_zig.wTextureDestroy(@ptrCast(@alignCast(place.*)));
     place.* = texture;
 }
@@ -187,7 +188,7 @@ pub fn setBorderWidth(screen: *Screen, width: c_int) Refresh {
 
 pub const border: Refresh = .{ .menu_font = true, .window_font = true };
 
-pub fn setMenuTextBack(screen: *Screen, texture: *c.WTexture) Refresh {
+pub fn setMenuTextBack(screen: *Screen, texture: *texture_zig.Texture) Refresh {
     if (screen.menu_item_texture != null) {
         texture_zig.wTextureDestroy(screen.menu_item_texture);
         texture_zig.wTextureDestroy(@ptrCast(@alignCast(screen.menu_item_auxtexture)));
@@ -197,14 +198,14 @@ pub fn setMenuTextBack(screen: *Screen, texture: *c.WTexture) Refresh {
     return .{ .menu_texture = true };
 }
 
-pub fn setWorkspaceMapBack(_: *Screen, texture: *c.WTexture) Refresh {
+pub fn setWorkspaceMapBack(_: *Screen, texture: *texture_zig.Texture) Refresh {
     if (preferences.wsmbackTexture != null) texture_zig.wTextureDestroy(preferences.wsmbackTexture);
     preferences.wsmbackTexture = texture;
     return .{ .window_textures = true };
 }
 
 /// The texture is only needed for the pictures that are made of it.
-pub fn setIconBack(screen: *Screen, texture: *c.WTexture) Refresh {
+pub fn setIconBack(screen: *Screen, texture: *texture_zig.Texture) Refresh {
     defer texture_zig.wTextureDestroy(texture);
     const size = preferences.icon_size;
     const relief: c_int = if (texture.any.type & texture_zig.reliefs.border_mask != 0) texture_zig.reliefs.icon else texture_zig.reliefs.flat;

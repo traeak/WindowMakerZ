@@ -13,9 +13,76 @@ const stacking_zig = @import("stacking.zig");
 const clicks = @import("clicks.zig");
 const cores = @import("x11/window.zig");
 const events = @import("x11/events.zig");
+const objects = @import("x11/objects.zig");
 const pixmaps = @import("pixmap.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
+const textures = @import("texture.zig");
 const x11_client = @import("x11/client.zig");
+
+/// What is around a window or a menu.
+pub const Frame = extern struct {
+    screen_ptr: [*c]screens.Screen,
+    core: [*c]cores.Core,
+    titlebar: [*c]cores.Core,
+    /// Miniaturizes the window.
+    left_button: [*c]cores.Core,
+    /// Only used with -Dmodelock.
+    language_button: [*c]cores.Core,
+    /// Closes the window.
+    right_button: [*c]cores.Core,
+    workspace: c_short,
+    top_width: c_short,
+    title_clearance: [*c]c_int,
+    title_min_height: [*c]c_int,
+    title_max_height: [*c]c_int,
+    bottom_width: c_short,
+    resizebar_corner_width: c_short,
+    resizebar: [*c]cores.Core,
+    lbutton_image: [*c]pixmaps.Pixmap,
+    rbutton_image: [*c]pixmaps.Pixmap,
+    title_texture: [*c][*c]textures.Texture,
+    resizebar_texture: [*c][*c]textures.Texture,
+    title_color: [*c]c.RColor,
+    font: [*c]?*fonts.Font,
+    title: [*c]u8,
+    /// Only used with -Dmodelock.
+    languagemode: c_int,
+    /// Only used with -Dmodelock.
+    last_languagemode: c_int,
+    /// Two letters. Only used with -Dmodelock.
+    language_label: [3]u8,
+    /// What uses the frame. The handlers get it.
+    child: ?*anyopaque,
+    on_click_left: ?*const fn (sender: [*c]cores.Core, data: ?*anyopaque, event: [*c]events.Event) callconv(.c) void,
+    /// Only used with -Dmodelock.
+    on_click_language: ?*const fn (sender: [*c]cores.Core, data: ?*anyopaque, event: [*c]events.Event) callconv(.c) void,
+    on_click_right: ?*const fn (sender: [*c]cores.Core, data: ?*anyopaque, event: [*c]events.Event) callconv(.c) void,
+    on_dblclick_right: ?*const fn (sender: [*c]cores.Core, data: ?*anyopaque, event: [*c]events.Event) callconv(.c) void,
+    on_mousedown_titlebar: ?*const fn (sender: [*c]cores.Core, data: ?*anyopaque, event: [*c]events.Event) callconv(.c) void,
+    on_dblclick_titlebar: ?*const fn (sender: [*c]cores.Core, data: ?*anyopaque, event: [*c]events.Event) callconv(.c) void,
+    on_mousedown_resizebar: ?*const fn (sender: [*c]cores.Core, data: ?*anyopaque, event: [*c]events.Event) callconv(.c) void,
+    flags: Flags,
+
+    pub const Flags = extern struct {
+        /// Focused, not focused, or the owner of the focused window.
+        state: u8,
+        justification: u8,
+        need_texture_remake: bool,
+        hide_left_button: bool,
+        hide_right_button: bool,
+        /// Only used with -Dmodelock.
+        hide_language_button: bool,
+        /// At least once.
+        painted: bool,
+        lbutton_dont_fit: bool,
+        rbutton_dont_fit: bool,
+        /// Only used with -Dmodelock.
+        languagebutton_dont_fit: bool,
+        is_client_window_frame: bool,
+        incomplete_title: bool,
+    };
+};
 
 /// Parts of a frame, as flags.
 pub const features = struct {
@@ -39,8 +106,7 @@ pub const look = struct {
 const has_language = framepaint.has_language;
 const Shown = framepaint.Shown;
 
-const Frame = c.WFrameWindow;
-const Core = c.WCoreWindow;
+const Core = cores.Core;
 
 /// Miniaturizes, changes the keyboard layout (only with -Dmodelock), closes.
 const Button = enum {
@@ -100,7 +166,7 @@ fn isNewStyle() bool {
 
 /// `like` is the window of a program, which can have other colours than ours, or null.
 pub fn wFrameWindowCreate(
-    screen: *c.WScreen,
+    screen: *screens.Screen,
     level: c_int,
     x: c_int,
     y: c_int,
@@ -110,10 +176,10 @@ pub fn wFrameWindowCreate(
     title_min: *c_int,
     title_max: *c_int,
     flags: c_int,
-    title_texture: [*c][*c]c.WTexture,
-    resize_texture: [*c][*c]c.WTexture,
+    title_texture: [*c][*c]textures.Texture,
+    resize_texture: [*c][*c]textures.Texture,
     color: [*c]c.RColor,
-    font: *?*c.WFont,
+    font: *?*fonts.Font,
     like: ?*const x11_client.Info,
 ) *Frame {
     const frame = gpa.create(Frame) catch common.oom();
@@ -127,7 +193,7 @@ pub fn wFrameWindowCreate(
         .title_max_height = title_max,
         .font = font,
     });
-    if (@hasField(Frame, "languagemode")) {
+    if (@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) {
         frame.languagemode = c.XkbGroup1Index;
         frame.last_languagemode = c.XkbGroup2Index;
         keyboard.wLanguageLabel(frame.languagemode, &frame.language_label);
@@ -137,8 +203,8 @@ pub fn wFrameWindowCreate(
     frame.core = cores.wCoreCreateTopLevel(screen, x, y, width, height, border, like);
 
     // Programs can ask for any level
-    const stacking = gpa.create(c.WStacking) catch common.oom();
-    stacking.* = std.mem.zeroInit(c.WStacking, .{ .window_level = @as(c_short, @truncate(level)) });
+    const stacking = gpa.create(cores.Stacking) catch common.oom();
+    stacking.* = std.mem.zeroInit(cores.Stacking, .{ .window_level = @as(c_short, @truncate(level)) });
     frame.core.*.stacking = stacking;
     stacking_zig.AddToStackList(frame.core);
 
@@ -148,7 +214,7 @@ pub fn wFrameWindowCreate(
 
 /// Adds and removes the parts, and gives them their size.
 pub fn wFrameWindowUpdateBorders(frame: *Frame, flags: c_int) void {
-    const screen: *c.WScreen = frame.screen_ptr;
+    const screen: *screens.Screen = frame.screen_ptr;
     const width = frame.core.*.width;
     // Without the bars
     const height = if (flags & features.is_shaded != 0) -1 else frame.core.*.height - frame.top_width - frame.bottom_width;
@@ -239,20 +305,20 @@ fn destroy(window: *[*c]Core) void {
     window.* = null;
 }
 
-const Handler = fn ([*c]c.WObjDescriptor, [*c]c.WEvent) callconv(.c) void;
+const Handler = fn ([*c]objects.Object, [*c]events.Event) callconv(.c) void;
 
 fn receiveClicks(frame: *Frame, window: [*c]Core, comptime handler: Handler) void {
     if (window == null) return;
     const descriptor = &window.*.descriptor;
     descriptor.parent = frame;
-    descriptor.parent_type = c.WCLASS_FRAME;
+    descriptor.parent_type = .frame;
     descriptor.handle_expose = exposed;
     descriptor.handle_mousedown = handler;
 }
 
 /// In the color that says whether it is selected or has the focus.
 pub fn wFrameWindowShowBorder(frame: *Frame, selected: c.Bool) void {
-    const screen: *c.WScreen = frame.screen_ptr;
+    const screen: *screens.Screen = frame.screen_ptr;
     cores.wCoreSetBorder(frame.core, if (selected != 0)
         screen.frame_selected_border_color
     else if (frame.flags.state == look.focused)
@@ -270,7 +336,7 @@ pub fn wFrameWindowDestroy(frame: *Frame) void {
     if (frame.title != null) common.free(frame.title);
 
     // Those of the client
-    for ([_][*c]c.WPixmap{ frame.lbutton_image, frame.rbutton_image }) |image| {
+    for ([_][*c]pixmaps.Pixmap{ frame.lbutton_image, frame.rbutton_image }) |image| {
         if (image != null and !image.*.shared) pixmaps.wPixmapDestroy(image);
     }
     gpa.destroy(frame);
@@ -295,11 +361,11 @@ fn titleHeight(frame: *const Frame) c_int {
 }
 
 /// The title bar of a window that has no frame yet. Zero if there will be none.
-pub fn newTitleHeight(screen: *const c.WScreen) c_int {
+pub fn newTitleHeight(screen: *const screens.Screen) c_int {
     return heightFor(screen.title_font, preferences.window_title_clearance, preferences.window_title_min_height, preferences.window_title_max_height);
 }
 
-fn heightFor(title_font: ?*c.WFont, clearance: c_int, least: c_int, most: c_int) c_int {
+fn heightFor(title_font: ?*fonts.Font, clearance: c_int, least: c_int, most: c_int) c_int {
     const height = fonts.get(title_font).height + (clearance + c.TITLEBAR_EXTEND_SPACE) * 2;
     return @max(0, @min(height, most), least);
 }
@@ -444,31 +510,31 @@ fn titleSpace(frame: *Frame) c_int {
 }
 
 /// The server repaints what it already has.
-fn exposed(descriptor: [*c]c.WObjDescriptor, _: [*c]c.WEvent) callconv(.c) void {
+fn exposed(descriptor: [*c]objects.Object, _: [*c]events.Event) callconv(.c) void {
     const frame = frameOf(descriptor);
     if (frame.flags.need_texture_remake) framepaint.wFrameWindowPaint(frame);
 }
 
-fn frameOf(descriptor: [*c]c.WObjDescriptor) *Frame {
+fn frameOf(descriptor: [*c]objects.Object) *Frame {
     return @ptrCast(@alignCast(descriptor.*.parent));
 }
 
-fn windowOf(descriptor: [*c]c.WObjDescriptor) *Core {
+fn windowOf(descriptor: [*c]objects.Object) *Core {
     return @ptrCast(@alignCast(descriptor.*.self));
 }
 
-fn titlebarPressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) void {
+fn titlebarPressed(descriptor: [*c]objects.Object, event: [*c]events.Event) callconv(.c) void {
     const frame = frameOf(descriptor);
     const callback = if (clicks.IsDoubleClick(frame.core.*.screen_ptr, event) != 0) frame.on_dblclick_titlebar else frame.on_mousedown_titlebar;
     if (callback) |call| call(windowOf(descriptor), frame.child, event);
 }
 
-fn resizebarPressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) void {
+fn resizebarPressed(descriptor: [*c]objects.Object, event: [*c]events.Event) callconv(.c) void {
     const frame = frameOf(descriptor);
     if (frame.on_mousedown_resizebar) |call| call(windowOf(descriptor), frame.child, event);
 }
 
-fn buttonPressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv(.c) void {
+fn buttonPressed(descriptor: [*c]objects.Object, event: [*c]events.Event) callconv(.c) void {
     const frame = frameOf(descriptor);
     const window = windowOf(descriptor);
     const pressed = event.*.button;
@@ -484,7 +550,7 @@ fn buttonPressed(descriptor: [*c]c.WObjDescriptor, event: [*c]c.WEvent) callconv
 
     var inside = true;
     framepaint.wFrameWindowPaintButton(frame, window, c.True);
-    var next: c.WEvent = undefined;
+    var next: events.Event = undefined;
     while (true) {
         events.wWaitForEvent(c.LeaveWindowMask | c.EnterWindowMask | c.ButtonReleaseMask | c.ButtonPressMask | c.ExposureMask, &next);
         switch (next.type) {

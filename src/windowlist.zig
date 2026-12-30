@@ -3,11 +3,12 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const window_zig = @import("window.zig");
 const c = common.c;
 const gpa = common.gpa;
-const Window = c.WWindow;
-pub const Handle = ?*c.WWindowList;
+const Window = window_zig.Window;
 const List = std.ArrayList(*Window);
+pub const Handle = ?*List;
 
 fn of(handle: Handle) ?*List {
     return @ptrCast(@alignCast(handle));

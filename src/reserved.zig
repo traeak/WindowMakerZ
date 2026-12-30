@@ -17,14 +17,14 @@ const atom = ewmh.atom;
 pub const Area = struct { window: c.Window, left: c_int, right: c_int, top: c_int, bottom: c_int };
 
 /// Reads what the window reserves.
-pub fn update(window: *c.WWindow) void {
+pub fn update(window: *windows.Window) void {
     const data = ewmh.dataOf(window.screen_ptr).?;
     remove(data, window.client_win);
     add(data, window.client_win);
     screens.wScreenUpdateUsableArea(window.screen_ptr);
 }
 
-pub fn forget(window: *c.WWindow) void {
+pub fn forget(window: *windows.Window) void {
     remove(ewmh.dataOf(window.screen_ptr).?, window.client_win);
     screens.wScreenUpdateUsableArea(window.screen_ptr);
 }
@@ -52,7 +52,7 @@ fn remove(data: *ewmh.Data, window: c.Window) void {
 }
 
 /// What is left of a monitor, or null if nobody reserves a part of it.
-pub fn freeArea(screen: *c.WScreen, head: c_int) ?geometry.Area {
+pub fn freeArea(screen: *screens.Screen, head: c_int) ?geometry.Area {
     const data = ewmh.dataOf(screen) orelse return null;
     var left: c_int = 0;
     var right: c_int = 0;
@@ -79,7 +79,7 @@ pub fn freeArea(screen: *c.WScreen, head: c_int) ?geometry.Area {
 }
 
 /// One area around the usable parts of all monitors, for each workspace.
-pub fn tellWorkarea(screen: *c.WScreen) void {
+pub fn tellWorkarea(screen: *screens.Screen) void {
     if (screen.netdata == null) return;
     var all: geometry.Area = .{ .x1 = 0, .y1 = 0, .x2 = screen.scr_width, .y2 = screen.scr_height };
     if (xinerama.UsableAreas.of(screen)) |usable| {

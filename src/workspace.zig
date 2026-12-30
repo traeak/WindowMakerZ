@@ -20,6 +20,7 @@ const docks = @import("dock.zig");
 const events = @import("x11/events.zig");
 const global = @import("global.zig");
 const iconpaint = @import("iconpaint.zig");
+const icons = @import("icon.zig");
 const keybindings = @import("keybindings.zig");
 const menupaint = @import("menupaint.zig");
 const menus = @import("menu.zig");
@@ -29,10 +30,17 @@ const screens = @import("screen.zig");
 const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
 const workspacename = @import("workspacename.zig");
+const appicons = @import("appicon.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
 const isOmnipresent = common.isOmnipresent;
+
+pub const Workspace = extern struct {
+    name: [*c]u8,
+    clip: [*c]docks.Dock,
+    map: [*c]c.RImage,
+};
 
 /// The menus begin with these, then come the workspaces.
 const Command = enum(c_int) { new, destroy_last, last_used };
@@ -40,7 +48,7 @@ const first_in_menu = 3;
 
 const longest_name = c.MAX_WORKSPACENAME_WIDTH;
 
-fn all(screen: *const c.WScreen) []const [*c]c.WWorkspace {
+fn all(screen: *const screens.Screen) []const [*c]Workspace {
     return screen.workspaces[0..@intCast(screen.workspace_count)];
 }
 
@@ -79,7 +87,7 @@ fn replaceText(text: *[*c]u8, new: [*:0]const u8) void {
 
 // Making and removing them
 
-pub fn wWorkspaceMake(screen: *c.WScreen, count: c_int) void {
+pub fn wWorkspaceMake(screen: *screens.Screen, count: c_int) void {
     var i: c_int = 0;
     while (i < count) : (i += 1) {
         // A program can ask for any number of them
@@ -88,12 +96,12 @@ pub fn wWorkspaceMake(screen: *c.WScreen, count: c_int) void {
 }
 
 /// Returns its number, or -1 if there are too many.
-pub fn wWorkspaceNew(screen: *c.WScreen) c_int {
+pub fn wWorkspaceNew(screen: *screens.Screen) c_int {
     if (screen.workspace_count >= c.MAX_WORKSPACES) return -1;
     const number = screen.workspace_count;
     screen.workspace_count += 1;
 
-    const workspace = gpa.create(c.WWorkspace) catch common.oom();
+    const workspace = gpa.create(Workspace) catch common.oom();
     workspace.* = .{
         .name = defaultName(number).ptr,
         .clip = if (hasClips()) newClip(screen) else null,
@@ -111,7 +119,7 @@ pub fn wWorkspaceNew(screen: *c.WScreen) c_int {
 }
 
 /// All clips share an icon. It stays with the one that is shown.
-fn newClip(screen: *c.WScreen) *c.WDock {
+fn newClip(screen: *screens.Screen) *docks.Dock {
     const shown = if (screen.clip_icon) |icon| icon.*.dock else null;
     const clip = docks.wDockCreate(screen, docks.kinds.clip, null);
     if (shown) |dock| screen.clip_icon.*.dock = dock;
@@ -120,13 +128,13 @@ fn newClip(screen: *c.WScreen) *c.WDock {
 
 /// Only for the last one: the windows on the others would get another workspace. Fails if
 /// there are windows on it.
-pub fn wWorkspaceDelete(screen: *c.WScreen, number: c_int) c.Bool {
+pub fn wWorkspaceDelete(screen: *screens.Screen, number: c_int) c.Bool {
     if (number <= 0) return c.False;
     // The user answers a question about an icon, maybe about one in the clip of the workspace
     if (global.program.state == .modal) return c.False;
-    const workspace: *c.WWorkspace = screen.workspaces[@intCast(number)];
+    const workspace: *Workspace = screen.workspaces[@intCast(number)];
 
-    var next: ?*c.WWindow = screen.focused_window;
+    var next: ?*windows.Window = screen.focused_window;
     while (next) |window| : (next = window.prev) {
         if (isOmnipresent(window) or window.frame.*.workspace != number) continue;
         var text: [256]u8 = undefined;
@@ -155,7 +163,7 @@ pub fn wWorkspaceDelete(screen: *c.WScreen, number: c_int) c.Bool {
     wWorkspaceMenuUpdate(screen, screen.workspace_menu);
     wWorkspaceMenuUpdate(screen, screen.clip_ws_menu);
     // Those that move a window or an icon to a workspace
-    for ([_]?*c.WMenu{ screen.workspace_submenu, screen.clip_submenu }) |maybe| {
+    for ([_]?*menus.Menu{ screen.workspace_submenu, screen.clip_submenu }) |maybe| {
         const menu = maybe orelse continue;
         shorten(menu, screen.workspace_count);
         menupaint.wMenuRealize(menu);
@@ -167,13 +175,13 @@ pub fn wWorkspaceDelete(screen: *c.WScreen, number: c_int) c.Bool {
     return c.True;
 }
 
-fn shorten(menu: *c.WMenu, count: c_int) void {
+fn shorten(menu: *menus.Menu, count: c_int) void {
     while (menu.entry_no > count) menus.wMenuRemoveItem(menu, menu.entry_no - 1);
 }
 
 /// From the configuration: the name, or the number, beginning with 1. The result begins
 /// with 0. -1 if there is none with this name.
-pub fn wGetWorkspaceNumber(screen: *c.WScreen, text: [*:0]const u8) c_int {
+pub fn wGetWorkspaceNumber(screen: *screens.Screen, text: [*:0]const u8) c_int {
     for (all(screen), 0..) |workspace, i| {
         if (std.mem.orderZ(u8, workspace.*.name, text) == .eq) return @intCast(i);
     }
@@ -185,14 +193,14 @@ pub fn wGetWorkspaceNumber(screen: *c.WScreen, text: [*:0]const u8) c_int {
 }
 
 /// Without a name it gets the default one.
-pub fn wWorkspaceRename(screen: *c.WScreen, number: c_int, text: [*:0]const u8) void {
+pub fn wWorkspaceRename(screen: *screens.Screen, number: c_int, text: [*:0]const u8) void {
     if (number >= screen.workspace_count) return;
     const trimmed = std.mem.trim(u8, std.mem.span(text), &std.ascii.whitespace);
     const name = if (trimmed.len > 0) copy(fitting(trimmed)) else defaultName(number);
     defer gpa.free(name);
     replaceText(&screen.workspaces[@intCast(number)].*.name, name);
 
-    for ([_]?*c.WMenu{ screen.clip_ws_menu, screen.workspace_menu }) |maybe| {
+    for ([_]?*menus.Menu{ screen.clip_ws_menu, screen.workspace_menu }) |maybe| {
         const menu = maybe orelse continue;
         const entry = entryFor(menu, @intCast(number));
         if (std.mem.orderZ(u8, entry.text, name) == .eq) continue;
@@ -206,12 +214,12 @@ pub fn wWorkspaceRename(screen: *c.WScreen, number: c_int, text: [*:0]const u8) 
 // Changing to another one
 
 /// Makes the workspace if there is none with this number.
-pub fn wWorkspaceChange(screen: *c.WScreen, number: c_int) void {
+pub fn wWorkspaceChange(screen: *screens.Screen, number: c_int) void {
     if (screen.flags.startup or screen.flags.startup2 or screen.flags.ignore_focus_events) return;
     if (number != screen.current_workspace) wWorkspaceForceChange(screen, number);
 }
 
-pub fn wWorkspaceRelativeChange(screen: *c.WScreen, amount: c_int) void {
+pub fn wWorkspaceRelativeChange(screen: *screens.Screen, amount: c_int) void {
     // A window that is still flying to its place would land in the new workspace
     if (global.ignore_workspace_change != 0) return;
     const wanted = screen.current_workspace + amount;
@@ -234,7 +242,7 @@ pub fn wWorkspaceRelativeChange(screen: *c.WScreen, amount: c_int) void {
 }
 
 /// Also if it is the current one.
-pub fn wWorkspaceForceChange(screen: *c.WScreen, number: c_int) void {
+pub fn wWorkspaceForceChange(screen: *screens.Screen, number: c_int) void {
     if (number >= c.MAX_WORKSPACES or number < 0) return;
     if (preferences.enable_workspace_pager != 0 and global.process_workspacemap_event == 0) workspacemap.wWorkspaceMapUpdate(screen);
     backgrounds.SendHelperMessage(screen, 'C', number + 1, null);
@@ -271,26 +279,26 @@ pub fn wWorkspaceForceChange(screen: *c.WScreen, number: c_int) void {
     notifications.workspace_changed.tell(screen);
 }
 
-fn isShown(window: *const c.WWindow) bool {
+fn isShown(window: *const windows.Window) bool {
     return window.flags.mapped or window.flags.shaded;
 }
 
-fn canHaveFocus(window: *const c.WWindow) bool {
+fn canHaveFocus(window: *const windows.Window) bool {
     return !common.hasAttribute(window, "no_focusable");
 }
 
 /// Shows the windows of the workspace, then hides those of the others. Returns the one that
 /// should have the focus.
-fn showWindows(screen: *c.WScreen, number: c_int) ?*c.WWindow {
-    var hidden: std.ArrayList(*c.WWindow) = .empty;
+fn showWindows(screen: *screens.Screen, number: c_int) ?*windows.Window {
+    var hidden: std.ArrayList(*windows.Window) = .empty;
     defer hidden.deinit(gpa);
-    var wanted: ?*c.WWindow = null;
-    var omnipresent: ?*c.WWindow = null;
+    var wanted: ?*windows.Window = null;
+    var omnipresent: ?*windows.Window = null;
 
-    const focused: *c.WWindow = screen.focused_window;
+    const focused: *windows.Window = screen.focused_window;
     if ((isOmnipresent(focused) and isShown(focused) and canHaveFocus(focused)) or focused.flags.changing_workspace) wanted = focused;
 
-    var next: ?*c.WWindow = focused;
+    var next: ?*windows.Window = focused;
     while (next) |window| : (next = window.prev) {
         if (window.flags.selected) {
             // They come along
@@ -323,69 +331,69 @@ fn showWindows(screen: *c.WScreen, number: c_int) ?*c.WWindow {
 }
 
 /// The miniwindow, if it is only on the workspace of its window.
-fn ownMiniwindow(window: *c.WWindow) ?*c.WIcon {
+fn ownMiniwindow(window: *windows.Window) ?*icons.Icon {
     if (preferences.sticky_icons != 0 or !window.flags.miniaturized or isOmnipresent(window)) return null;
     return window.icon;
 }
 
-fn focusOne(screen: *c.WScreen, maybe: ?*c.WWindow) void {
+fn focusOne(screen: *screens.Screen, maybe: ?*windows.Window) void {
     var wanted = maybe;
     // Its program may have closed it when we hid another one
     if (wanted != null) {
-        var next: ?*c.WWindow = screen.focused_window;
+        var next: ?*windows.Window = screen.focused_window;
         while (next) |window| : (next = window.prev) {
             if (window == wanted) break;
         } else wanted = null;
     }
     // All windows may be gone by now
-    if (@as(?*c.WWindow, screen.focused_window)) |window| {
+    if (@as(?*windows.Window, screen.focused_window)) |window| {
         if (wanted == null and window.flags.mapped) wanted = window;
     }
     if (preferences.focus_mode == preferences.focus.click) return focus.wSetFocusTo(screen, wanted);
 
     var below: c.Window = undefined;
-    const under_pointer: ?*c.WWindow = if (input.wQueryPointer(screen, &below, null, null, null) != 0) windows.wWindowFor(below) else null;
+    const under_pointer: ?*windows.Window = if (input.wQueryPointer(screen, &below, null, null, null) != 0) windows.wWindowFor(below) else null;
     const use_wanted = under_pointer == null and preferences.focus_mode == preferences.focus.sloppy;
     focus.wSetFocusTo(screen, if (use_wanted) wanted else under_pointer);
 }
 
 // Their menus. One is a submenu of the root menu, the other one belongs to the clip
 
-fn entryFor(menu: *c.WMenu, workspace: usize) *c.WMenuEntry {
+fn entryFor(menu: *menus.Menu, workspace: usize) *menus.Entry {
     return menu.entries[first_in_menu + workspace];
 }
 
-fn screenOf(menu: [*c]c.WMenu) *c.WScreen {
+fn screenOf(menu: [*c]menus.Menu) *screens.Screen {
     return menu.*.frame.*.screen_ptr;
 }
 
-fn numberOf(entry: [*c]c.WMenuEntry) c_int {
+fn numberOf(entry: [*c]menus.Entry) c_int {
     return @intCast(@intFromPtr(entry.*.clientdata));
 }
 
-fn workspaceChosen(menu: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
+fn workspaceChosen(menu: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
     wWorkspaceChange(screenOf(menu), numberOf(entry));
 }
 
-fn newChosen(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
+fn newChosen(menu: [*c]menus.Menu, _: [*c]menus.Entry) callconv(.c) void {
     const screen = screenOf(menu);
     const number = wWorkspaceNew(screen);
     if (number >= 0) wWorkspaceChange(screen, number);
 }
 
-fn destroyLastChosen(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
+fn destroyLastChosen(menu: [*c]menus.Menu, _: [*c]menus.Entry) callconv(.c) void {
     const screen = screenOf(menu);
     _ = wWorkspaceDelete(screen, screen.workspace_count - 1);
 }
 
-fn lastUsedChosen(menu: [*c]c.WMenu, _: [*c]c.WMenuEntry) callconv(.c) void {
+fn lastUsedChosen(menu: [*c]menus.Menu, _: [*c]menus.Entry) callconv(.c) void {
     const screen = screenOf(menu);
     wWorkspaceChange(screen, screen.last_workspace);
 }
 
 /// wWorkspaceMenuUpdate() adds the workspaces.
-pub fn wWorkspaceMenuMake(screen: *c.WScreen, titled: c.Bool) *c.WMenu {
-    const menu: *c.WMenu = menus.wMenuCreate(screen, if (titled != 0) tr("Workspaces") else null, c.False);
+pub fn wWorkspaceMenuMake(screen: *screens.Screen, titled: c.Bool) *menus.Menu {
+    const menu: *menus.Menu = menus.wMenuCreate(screen, if (titled != 0) tr("Workspaces") else null, c.False);
     _ = menus.wMenuInsertCallback(menu, -1, tr("New"), newChosen, null);
     _ = menus.wMenuInsertCallback(menu, -1, tr("Destroy Last"), destroyLastChosen, null);
     const last_used = menus.wMenuInsertCallback(menu, -1, tr("Last Used"), lastUsedChosen, null);
@@ -394,7 +402,7 @@ pub fn wWorkspaceMenuMake(screen: *c.WScreen, titled: c.Bool) *c.WMenu {
 }
 
 /// After workspaces have come or gone, or the current one is another.
-pub fn wWorkspaceMenuUpdate(screen: *c.WScreen, maybe: ?*c.WMenu) void {
+pub fn wWorkspaceMenuUpdate(screen: *screens.Screen, maybe: ?*menus.Menu) void {
     const menu = maybe orelse return;
     const current = screen.current_workspace;
     shorten(menu, first_in_menu + screen.workspace_count);
@@ -421,7 +429,7 @@ pub fn wWorkspaceMenuUpdate(screen: *c.WScreen, maybe: ?*c.WMenu) void {
     menupaint.wMenuPaint(menu);
 }
 
-fn enable(menu: *c.WMenu, command: Command, yes: bool) void {
+fn enable(menu: *menus.Menu, command: Command, yes: bool) void {
     menus.wMenuSetEnabled(menu, @backingInt(command), @intFromBool(yes));
 }
 
@@ -432,7 +440,7 @@ const name_key = "Name";
 const clip_key = "Clip";
 
 /// Without the clip its old state is kept.
-pub fn saveState(screen: *c.WScreen, old_state: *const PropList) void {
+pub fn saveState(screen: *screens.Screen, old_state: *const PropList) void {
     const old_list = old_state.get(list_key);
     const old: []const *PropList = if (old_list) |old_workspaces| old_workspaces.items() orelse &.{} else &.{};
     const list = plist.newArray();
@@ -449,16 +457,16 @@ pub fn saveState(screen: *c.WScreen, old_state: *const PropList) void {
     plist.put(plist.sessionOf(screen).?, list_key, list);
 }
 
-pub fn wWorkspaceRestoreState(screen: *c.WScreen) void {
+pub fn wWorkspaceRestoreState(screen: *screens.Screen) void {
     const list = (plist.sessionOf(screen) orelse return).get(list_key) orelse return;
     const states = list.items() orelse return;
     for (states[0..@min(states.len, c.MAX_WORKSPACES)], 0..) |state, i| {
         if (i >= screen.workspace_count) _ = wWorkspaceNew(screen);
-        const workspace: *c.WWorkspace = screen.workspaces[i];
+        const workspace: *Workspace = screen.workspaces[i];
         // Old versions wrote only the name
         const name = state.text() orelse plist.getText(state, name_key);
         if (name) |text| replaceText(&workspace.name, text);
-        if (@as(?*c.WMenu, screen.workspace_menu)) |menu| {
+        if (@as(?*menus.Menu, screen.workspace_menu)) |menu| {
             replaceText(&entryFor(menu, i).text, workspace.name);
             menu.flags.realized = false;
         }
@@ -467,19 +475,19 @@ pub fn wWorkspaceRestoreState(screen: *c.WScreen) void {
     }
 }
 
-fn restoreClip(screen: *c.WScreen, number: usize, state: ?*const PropList) void {
-    const workspace: *c.WWorkspace = screen.workspaces[number];
+fn restoreClip(screen: *screens.Screen, number: usize, state: ?*const PropList) void {
+    const workspace: *Workspace = screen.workspaces[number];
     if (workspace.clip) |old| docks.wDockDestroy(old);
-    const clip: *c.WDock = dockstate.restoreDock(screen, state, docks.kinds.clip);
+    const clip: *docks.Dock = dockstate.restoreDock(screen, state, docks.kinds.clip);
     workspace.clip = clip;
     if (number > 0) docks.wDockHideIcons(clip);
 
     // restoreDock() only marks the icons that are on all workspaces, because the clip
     // was not in its place yet. The first workspace has them until another one is shown
-    const first: *c.WDock = screen.workspaces[0].*.clip;
+    const first: *docks.Dock = screen.workspaces[0].*.clip;
     var moved: c_int = 0;
     for (clip.icon_array[0..@intCast(clip.max_icons)]) |*place| {
-        const icon: *c.WAppIcon = place.* orelse continue;
+        const icon: *appicons.AppIcon = place.* orelse continue;
         if (!icon.omnipresent) continue;
         icon.omnipresent = false;
         if (docks.wClipMakeIconOmnipresent(icon, c.True) != docks.outcome.success or number == 0) continue;

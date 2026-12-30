@@ -10,6 +10,7 @@ const Scale = dialogwindow.Scale;
 const fonts = @import("fonts.zig");
 const paint = @import("paint.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const render = @import("render");
 const ui = @import("ui");
 
@@ -27,7 +28,7 @@ const Alert = struct {
     result: c_int = Answer.default,
     done: bool = false,
 
-    fn init(alert: *Alert, screen: *c.WScreen, title: [*c]const u8, message: [*c]const u8, names: [3][*c]const u8) error{OutOfMemory}!void {
+    fn init(alert: *Alert, screen: *screens.Screen, title: [*c]const u8, message: [*c]const u8, names: [3][*c]const u8) error{OutOfMemory}!void {
         const scale: Scale = .current();
         const font = fonts.system(.normal, 0);
         const margin = scale.y(5);
@@ -101,13 +102,13 @@ const Alert = struct {
     }
 };
 
-pub fn wMessageDialog(screen: *c.WScreen, title: [*c]const u8, message: [*c]const u8, default: [*c]const u8, alternate: [*c]const u8, other: [*c]const u8) c_int {
+pub fn wMessageDialog(screen: *screens.Screen, title: [*c]const u8, message: [*c]const u8, default: [*c]const u8, alternate: [*c]const u8, other: [*c]const u8) c_int {
     var alert: Alert = undefined;
     alert.init(screen, title, message, .{ default, alternate, other }) catch common.oom();
     return alert.run();
 }
 
-pub fn wExitDialog(screen: *c.WScreen, title: [*c]const u8, message: [*c]const u8, default: [*c]const u8, alternate: [*c]const u8, other: [*c]const u8) c_int {
+pub fn wExitDialog(screen: *screens.Screen, title: [*c]const u8, message: [*c]const u8, default: [*c]const u8, alternate: [*c]const u8, other: [*c]const u8) c_int {
     var alert: Alert = undefined;
     alert.init(screen, title, message, .{ default, alternate, other }) catch common.oom();
     const scale: Scale = .current();
@@ -142,7 +143,7 @@ const Input = struct {
     history: ?commandline.History = null,
     completion: ?commandline.Completion = null,
 
-    fn init(input: *Input, screen: *c.WScreen, title: [*c]const u8, message: [*c]const u8, text: [*c]const u8) error{OutOfMemory}!void {
+    fn init(input: *Input, screen: *screens.Screen, title: [*c]const u8, message: [*c]const u8, text: [*c]const u8) error{OutOfMemory}!void {
         const scale: Scale = .current();
         const font = fonts.system(.normal, 0);
         input.* = .{ .dialog = undefined, .field = undefined, .ok = undefined };
@@ -220,14 +221,14 @@ const Input = struct {
     }
 };
 
-pub fn wInputDialog(screen: *c.WScreen, title: [*c]const u8, message: [*c]const u8, text: *[*c]u8) c_int {
+pub fn wInputDialog(screen: *screens.Screen, title: [*c]const u8, message: [*c]const u8, text: *[*c]u8) c_int {
     var input: Input = undefined;
     input.init(screen, title, message, text.*) catch common.oom();
     return input.run(text) catch common.oom();
 }
 
 /// Like the other one, but for commands. Each name has a history of its own.
-pub fn wAdvancedInputDialog(screen: *c.WScreen, title: [*c]const u8, message: [*c]const u8, name: [*c]const u8, text: *[*c]u8) c_int {
+pub fn wAdvancedInputDialog(screen: *screens.Screen, title: [*c]const u8, message: [*c]const u8, name: [*c]const u8, text: *[*c]u8) c_int {
     var input: Input = undefined;
     input.init(screen, title, message, text.*) catch common.oom();
     input.history = commandline.History.load(paint.textOf(name)) catch common.oom();

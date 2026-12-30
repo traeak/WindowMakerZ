@@ -11,21 +11,22 @@ const programsettings = @import("programsettings.zig");
 const render = @import("render");
 const shortening = @import("shorten.zig");
 
+pub const Font = render.Font;
 pub const Weight = fontnames.Weight;
 const Fonts = fontnames.Fonts(common, settings);
 
 /// The headers know the type only by its name.
-pub fn get(font: ?*c.WFont) *render.Font {
+pub fn get(font: ?*Font) *render.Font {
     return @ptrCast(@alignCast(font.?));
 }
 
 /// One that the user has chosen. Null if it cannot be opened.
-pub fn chosen(name: [:0]const u8) ?*c.WFont {
+pub fn chosen(name: [:0]const u8) ?*Font {
     prepare();
     return forHeaders((Fonts.keep(name) orelse return null).font);
 }
 
-pub fn forHeaders(font: *render.Font) *c.WFont {
+pub fn forHeaders(font: *render.Font) *Font {
     return @ptrCast(font);
 }
 

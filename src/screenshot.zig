@@ -10,9 +10,11 @@ const keyboard = @import("x11/keyboard.zig");
 const outline = @import("x11/outline.zig");
 const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
+const screens = @import("screen.zig");
 const slide = @import("slide.zig");
 const paths = @import("base").paths;
 const timers = @import("timers.zig");
+const windows = @import("window.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -28,7 +30,7 @@ pub const subject = struct {
 const most_with_same_name = 600;
 
 /// The mode is one of `subject`.
-pub fn ScreenCapture(screen: *c.WScreen, mode: c_int) void {
+pub fn ScreenCapture(screen: *screens.Screen, mode: c_int) void {
     const path = choosePath() orelse return;
     defer gpa.free(path);
     const image = switch (mode) {
@@ -90,11 +92,11 @@ fn nameOfNow(buffer: []u8) ?[]const u8 {
 }
 
 /// Without its frame.
-fn focusedWindow(screen: *const c.WScreen) ?*c.RImage {
-    const window: *const c.WWindow = screen.focused_window orelse return null;
+fn focusedWindow(screen: *const screens.Screen) ?*c.RImage {
+    const window: *const windows.Window = screen.focused_window orelse return null;
     if (window.flags.shaded) return null;
     // It has WM_TAKE_FOCUS. Then we can also get what is outside of the screen
-    if (window.focus_mode >= c.WFM_LOCALLY_ACTIVE) return present.wGrabAll(screen, window.client_win, c.None);
+    if (window.focus_mode == .locally_active or window.focus_mode == .globally_active) return present.wGrabAll(screen, window.client_win, c.None);
 
     const place = window.client;
     const left = @max(place.x, 0);
@@ -114,13 +116,13 @@ const Area = struct {
         return .{ .x = @min(x1, x2), .y = @min(y1, y2), .w = @intCast(@abs(x2 - x1)), .h = @intCast(@abs(y2 - y1)) };
     }
 
-    fn toggle(area: Area, screen: *const c.WScreen) void {
+    fn toggle(area: Area, screen: *const screens.Screen) void {
         outline.wToggleRectangle(screen, area.x, area.y, area.w, area.h);
     }
 };
 
 /// Null if the user has changed their mind.
-fn markedArea(screen: *c.WScreen) ?*c.RImage {
+fn markedArea(screen: *screens.Screen) ?*c.RImage {
     if (input.wGrabPointer(screen.root_win, c.False, input.drag_events, cursors.shapes.capture) == 0) return null;
     input.wGrabKeyboard(screen.root_win, c.False);
     // Nothing may change below the outline
@@ -136,12 +138,12 @@ fn markedArea(screen: *c.WScreen) ?*c.RImage {
 }
 
 /// Follows the pointer until the button is released.
-fn mark(screen: *const c.WScreen) ?Area {
+fn mark(screen: *const screens.Screen) ?Area {
     var start: ?struct { x: c_int, y: c_int } = null;
     var shown: ?Area = null;
     defer if (shown) |area| area.toggle(screen);
     while (true) {
-        var event: c.WEvent = undefined;
+        var event: events.Event = undefined;
         events.wWaitForEvent(c.ButtonReleaseMask | c.PointerMotionMask | c.ButtonPressMask | c.KeyPressMask, &event);
         switch (event.type) {
             c.ButtonPress => if (event.button == c.Button1) {
@@ -162,14 +164,14 @@ fn mark(screen: *const c.WScreen) ?Area {
 }
 
 /// In the lower right corner.
-fn previewPlace(screen: *const c.WScreen) Area {
+fn previewPlace(screen: *const screens.Screen) Area {
     const margin = 20;
     const w = @divTrunc(screen.scr_width, 10);
     const h = @divTrunc(screen.scr_height, 10);
     return .{ .x = screen.scr_width - w - margin, .y = screen.scr_height - h - margin, .w = w, .h = h };
 }
 
-fn showPreview(screen: *c.WScreen, image: *c.RImage) void {
+fn showPreview(screen: *screens.Screen, image: *c.RImage) void {
     // The one of a screenshot shortly before may still be there
     const is_new = screen.mini_screenshot_timeout == 0;
     if (is_new) screen.mini_screenshot = present.wCreatePopup(screen, screen.frame_border_width, .{ .red = 0, .green = 0, .blue = 0, .alpha = 255 });
@@ -182,11 +184,11 @@ fn showPreview(screen: *c.WScreen, image: *c.RImage) void {
     screen.mini_screenshot_timeout = c.time(null) + 2;
 }
 
-fn wait(screen: *c.WScreen) void {
+fn wait(screen: *screens.Screen) void {
     _ = timers.start(c.WORKSPACE_NAME_FADE_DELAY, screen, hidePreview);
 }
 
-fn hidePreview(screen: *c.WScreen) void {
+fn hidePreview(screen: *screens.Screen) void {
     if (c.time(null) < screen.mini_screenshot_timeout) return wait(screen);
     const place = previewPlace(screen);
     slide.slide_window(screen.mini_screenshot, place.x, place.y, place.x + place.w, place.y);

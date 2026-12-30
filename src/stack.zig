@@ -2,8 +2,8 @@
 //! Changes only the list; see stacking.zig for the rest.
 
 const std = @import("std");
-const c = @import("c");
-const Core = c.WCoreWindow;
+const x11_window_zig = @import("x11/window.zig");
+const Core = x11_window_zig.Core;
 
 pub fn above(core: *const Core) ?*Core {
     return core.stacking.*.above;
@@ -76,13 +76,13 @@ pub fn placeToLower(top: *Core, its_owner: ?*const Core) *Core {
 }
 
 const TestList = struct {
-    stackings: [4]c.WStacking = undefined,
+    stackings: [4]x11_window_zig.Stacking = undefined,
     cores: [4]Core = undefined,
 
     /// The first one is the top.
     fn init(list: *TestList) void {
         for (&list.cores, &list.stackings) |*core, *stacking| {
-            stacking.* = std.mem.zeroes(c.WStacking);
+            stacking.* = std.mem.zeroes(x11_window_zig.Stacking);
             core.* = std.mem.zeroes(Core);
             core.stacking = stacking;
         }

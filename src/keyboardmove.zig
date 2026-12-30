@@ -8,11 +8,13 @@ const c = common.c;
 const drag = @import("dragdisplay.zig");
 const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
+const framewin = @import("framewin.zig");
 const geometryview = @import("geometryview.zig");
 const input = @import("x11/input.zig");
 const keyboard = @import("x11/keyboard.zig");
 const maximize = @import("maximize.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const Rect = @import("freespace.zig").Rect;
 const selectwindows = @import("selectwindows.zig");
 const windowplace = @import("windowplace.zig");
@@ -25,8 +27,8 @@ const slowest = c.KEY_CONTROL_WINDOW_WEIGHT;
 const Arrow = enum { left, right, up, down };
 
 /// The window may be gone afterwards.
-pub fn run(window: *c.WWindow) void {
-    const screen: *c.WScreen = window.screen_ptr;
+pub fn run(window: *windows.Window) void {
+    const screen: *screens.Screen = window.screen_ptr;
     const monitor = drag.monitorOf(window);
     var change: Change = .init(window);
 
@@ -61,8 +63,8 @@ pub fn run(window: *c.WWindow) void {
 const State = enum { goes_on, cancelled, accepted, gone };
 
 const Change = struct {
-    window: *c.WWindow,
-    screen: *c.WScreen,
+    window: *windows.Window,
+    screen: *screens.Screen,
     is_opaque: bool,
     can_move: bool,
     can_resize: bool,
@@ -84,9 +86,9 @@ const Change = struct {
     speed: i64 = slowest,
     time: c.Time = 0,
 
-    fn init(window: *c.WWindow) Change {
+    fn init(window: *windows.Window) Change {
         const rect = drag.rectOf(window);
-        const frame: *const c.WFrameWindow = window.frame;
+        const frame: *const framewin.Frame = window.frame;
         const can_move = common.isMovable(window);
         const can_resize = common.isResizable(window);
         return .{
@@ -129,7 +131,7 @@ const Change = struct {
     fn next(change: *Change) State {
         const window = change.window;
         const screen = change.screen;
-        var event: c.WEvent = undefined;
+        var event: events.Event = undefined;
         while (true) {
             events.wWaitForEvent(c.KeyPressMask | c.ButtonReleaseMask | c.ButtonPressMask | c.ExposureMask, &event);
             if (event.type != c.Expose) break;
@@ -178,7 +180,7 @@ const Change = struct {
         windowplace.wWindowConfigure(change.window, drag.int(rect.x), drag.int(rect.y), drag.int(rect.w), drag.int(rect.h - change.bars));
     }
 
-    fn keyPressed(change: *Change, event: *c.WEvent) State {
+    fn keyPressed(change: *Change, event: *events.Event) State {
         change.accelerate(event.time);
         if (change.can_move and change.can_resize) {
             change.resizes = event.state & c.ControlMask != 0 and !change.window.flags.shaded;

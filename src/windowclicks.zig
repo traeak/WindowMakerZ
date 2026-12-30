@@ -2,10 +2,13 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const cores = @import("x11/window.zig");
 const cursors = @import("x11/cursors.zig");
 const directions_zig = @import("directions.zig");
+const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const framepaint = @import("framepaint.zig");
+const framewin = @import("framewin.zig");
 const global = @import("global.zig");
 const hide = @import("hide.zig");
 const input = @import("x11/input.zig");
@@ -22,40 +25,41 @@ const resizewindow = @import("resizewindow.zig");
 const shade = @import("shade.zig");
 const stacking = @import("stacking.zig");
 const windowplace = @import("windowplace.zig");
+const windows = @import("window.zig");
 const winmenu = @import("winmenu.zig");
 const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
 
-const Window = c.WWindow;
-const Core = c.WCoreWindow;
+const Window = windows.Window;
+const Core = cores.Core;
 
 fn windowOf(data: ?*anyopaque) *Window {
     return @ptrCast(@alignCast(data));
 }
 
 /// Without the state of keys like NumLock. The menu of the window disappears.
-fn begin(window: *Window, event: *c.WEvent) void {
+fn begin(window: *Window, event: *events.Event) void {
     event.state &= global.shortcut.modifiers_mask;
     winmenu.CloseWindowMenu(window.screen_ptr);
 }
 
-fn focusIfClicked(window: *Window, event: *const c.WEvent) void {
+fn focusIfClicked(window: *Window, event: *const events.Event) void {
     if (preferences.focus_mode != preferences.focus.click or event.state & c.ControlMask != 0) return;
     if (!hasAttribute(window, "no_focusable")) focus.wSetFocusTo(window.screen_ptr, window);
 }
 
-fn hasModifier(event: *const c.WEvent) bool {
+fn hasModifier(event: *const events.Event) bool {
     return event.state & preferences.modifier_mask != 0;
 }
 
 /// The click may have been on a part that is not the one that gets the events now.
-fn grab(event: *const c.WEvent, core: *const Core, by_owner: c.Bool) bool {
+fn grab(event: *const events.Event, core: *const Core, by_owner: c.Bool) bool {
     return event.window == core.window or input.wGrabPointer(core.window, by_owner, input.drag_events, cursors.shapes.normal) != 0;
 }
 
-pub fn resizebarPressed(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callconv(.c) void {
+pub fn resizebarPressed(_: [*c]Core, data: ?*anyopaque, event_: [*c]events.Event) callconv(.c) void {
     const window = windowOf(data);
-    const event: *c.WEvent = event_;
+    const event: *events.Event = event_;
     begin(window, event);
     focusIfClicked(window, event);
     if (event.button == c.Button1) stacking.wRaiseFrame(window.frame.*.core);
@@ -68,10 +72,10 @@ pub fn resizebarPressed(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) ca
     input.wUngrabPointer();
 }
 
-pub fn titlePressed(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callconv(.c) void {
+pub fn titlePressed(_: [*c]Core, data: ?*anyopaque, event_: [*c]events.Event) callconv(.c) void {
     const window = windowOf(data);
-    const event: *c.WEvent = event_;
-    const frame: *c.WFrameWindow = window.frame;
+    const event: *events.Event = event_;
+    const frame: *framewin.Frame = window.frame;
     begin(window, event);
     focusIfClicked(window, event);
 
@@ -122,9 +126,9 @@ fn wheelButton(setting: [:0]const u8) ?c_uint {
     return digits[0] - '0';
 }
 
-pub fn titleDoubleClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callconv(.c) void {
+pub fn titleDoubleClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]events.Event) callconv(.c) void {
     const window = windowOf(data);
-    const event: *c.WEvent = event_;
+    const event: *events.Event = event_;
     event.state &= global.shortcut.modifiers_mask;
     const button = event.button;
     if (button == c.Button1) {
@@ -164,9 +168,9 @@ fn toggleMaximized(window: *Window, directions: c_int) void {
 }
 
 /// Inside of the window, with a modifier or because it does not have the focus.
-pub fn pressed(object: [*c]c.WObjDescriptor, event_: [*c]c.WEvent) callconv(.c) void {
+pub fn pressed(object: [*c]objects.Object, event_: [*c]events.Event) callconv(.c) void {
     const window = windowOf(object.*.parent);
-    const event: *c.WEvent = event_;
+    const event: *events.Event = event_;
     begin(window, event);
     const button = event.button;
     const is_wheel = button == c.Button4 or button == c.Button5;
@@ -227,7 +231,7 @@ fn resizeBy(window: *Window, dw: c_int, dh: c_int) void {
 
 // The buttons in the title bar
 
-fn isMouseButton(event: *const c.WEvent) bool {
+fn isMouseButton(event: *const events.Event) bool {
     return event.button >= c.Button1 and event.button <= c.Button3;
 }
 
@@ -235,9 +239,9 @@ fn askToClose(window: *const Window) void {
     x11_client.wClientSendProtocol(window, global.atom.wm.delete_window, global.timestamp.last_event);
 }
 
-pub fn closeClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callconv(.c) void {
+pub fn closeClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]events.Event) callconv(.c) void {
     const window = windowOf(data);
-    const event: *c.WEvent = event_;
+    const event: *events.Event = event_;
     begin(window, event);
     if (!isMouseButton(event)) return;
     if (event.state & c.ControlMask != 0) {
@@ -247,16 +251,16 @@ pub fn closeClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callco
     }
 }
 
-pub fn closeDoubleClicked(_: [*c]Core, data: ?*anyopaque, event: [*c]c.WEvent) callconv(.c) void {
+pub fn closeDoubleClicked(_: [*c]Core, data: ?*anyopaque, event: [*c]events.Event) callconv(.c) void {
     const window = windowOf(data);
     winmenu.CloseWindowMenu(window.screen_ptr);
     if (!isMouseButton(event)) return;
     if (window.protocols.DELETE_WINDOW) askToClose(window) else x11_client.wClientKill(window);
 }
 
-pub fn miniaturizeClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) callconv(.c) void {
+pub fn miniaturizeClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]events.Event) callconv(.c) void {
     const window = windowOf(data);
-    const event: *c.WEvent = event_;
+    const event: *events.Event = event_;
     begin(window, event);
     if (!isMouseButton(event)) return;
     if (window.protocols.MINIATURIZE_WINDOW and event.state == 0) {
@@ -270,9 +274,9 @@ pub fn miniaturizeClicked(_: [*c]Core, data: ?*anyopaque, event_: [*c]c.WEvent) 
 }
 
 /// The next layout of the keyboard, or the one before if there is no other.
-pub fn languageClicked(_: [*c]Core, data: ?*anyopaque, event: [*c]c.WEvent) callconv(.c) void {
+pub fn languageClicked(_: [*c]Core, data: ?*anyopaque, event: [*c]events.Event) callconv(.c) void {
     const window = windowOf(data);
-    const frame: *c.WFrameWindow = window.frame;
+    const frame: *framewin.Frame = window.frame;
     const button = event.*.button;
     if (button != c.Button1 and button != c.Button3) return;
 

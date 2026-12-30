@@ -8,20 +8,21 @@ const c = common.c;
 const colors = @import("colors.zig");
 const display = @import("display.zig");
 const geometry = @import("../geometry.zig");
+const screens = @import("../screen.zig");
 const cast = common.cast;
 
-const Outline = struct {
+pub const Outline = struct {
     frame: c.GC,
     /// Has round ends, and the font.
     line: c.GC,
     font: ?*c.XFontStruct,
 
-    fn of(screen: *const c.WScreen) *const Outline {
+    fn of(screen: *const screens.Screen) *const Outline {
         return @ptrCast(@alignCast(screen.outline));
     }
 };
 
-pub fn wInitOutline(screen: *c.WScreen) void {
+pub fn wInitOutline(screen: *screens.Screen) void {
     var color: c.RColor = undefined;
     const pixel = if (colors.wParseColor(c.DEF_FRAME_COLOR, &color) != 0) colors.Look.of(screen).pixel(color) else 0;
     const visual: *const c.Visual = c.XDefaultVisual(display.dpy, screen.screen);
@@ -56,16 +57,16 @@ pub fn wInitOutline(screen: *c.WScreen) void {
     screen.outline = @ptrCast(outline);
 }
 
-pub fn wToggleRectangle(screen: *const c.WScreen, x: c_int, y: c_int, width: c_int, height: c_int) void {
+pub fn wToggleRectangle(screen: *const screens.Screen, x: c_int, y: c_int, width: c_int, height: c_int) void {
     _ = c.XDrawRectangle(display.dpy, screen.root_win, Outline.of(screen).frame, x, y, @bitCast(width), @bitCast(height));
 }
 
-pub fn wToggleLine(screen: *const c.WScreen, x1: c_int, y1: c_int, x2: c_int, y2: c_int) void {
+pub fn wToggleLine(screen: *const screens.Screen, x1: c_int, y1: c_int, x2: c_int, y2: c_int) void {
     _ = c.XDrawLine(display.dpy, screen.root_win, Outline.of(screen).frame, x1, y1, x2, y2);
 }
 
 /// From the first corner to the others and back.
-pub fn wTogglePolygon(screen: *const c.WScreen, corners: *const [4]geometry.Point) void {
+pub fn wTogglePolygon(screen: *const screens.Screen, corners: *const [4]geometry.Point) void {
     var points: [5]c.XPoint = undefined;
     for (points[0..4], corners) |*point, corner| point.* = .{ .x = @truncate(corner.x), .y = @truncate(corner.y) };
     points[4] = points[0];
@@ -76,7 +77,7 @@ pub fn wTogglePolygon(screen: *const c.WScreen, corners: *const [4]geometry.Poin
 /// from `top` to `bottom` and the width from `left` to `right`. The numbers are not in
 /// pixels. `frame_top` is where the title bar begins.
 pub fn wToggleMeasures(
-    screen: *const c.WScreen,
+    screen: *const screens.Screen,
     left: c_int,
     right: c_int,
     frame_top: c_int,
@@ -134,7 +135,7 @@ fn segment(x1: c_int, y1: c_int, x2: c_int, y2: c_int) c.XSegment {
     return .{ .x1 = @truncate(x1), .y1 = @truncate(y1), .x2 = @truncate(x2), .y2 = @truncate(y2) };
 }
 
-fn draw(screen: *const c.WScreen, segments: []const c.XSegment) void {
+fn draw(screen: *const screens.Screen, segments: []const c.XSegment) void {
     _ = c.XDrawSegments(display.dpy, screen.root_win, Outline.of(screen).line, @constCast(segments.ptr), cast(c_int, segments.len));
 }
 
@@ -151,7 +152,7 @@ const Number = struct {
         return number;
     }
 
-    fn draw(number: *const Number, screen: *const c.WScreen, x: c_int, y: c_int) void {
+    fn draw(number: *const Number, screen: *const screens.Screen, x: c_int, y: c_int) void {
         _ = c.XDrawString(display.dpy, screen.root_win, Outline.of(screen).line, x, y, &number.digits, number.len);
     }
 };

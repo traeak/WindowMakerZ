@@ -40,7 +40,7 @@ const Type = enum {
     }
 };
 
-pub fn levelOf(window: *const c.WWindow) c_int {
+pub fn levelOf(window: *const windows.Window) c_int {
     var level: c_int = windowlevels.normal;
     if (Type.from(window.type)) |kind| switch (kind) {
         .desktop => level = windowlevels.desktop,
@@ -49,7 +49,7 @@ pub fn levelOf(window: *const c.WWindow) c_int {
         .menu, .dropdown_menu, .popup_menu, .combo => level = windowlevels.submenu,
         .notification => level = windowlevels.pop_up,
         .dialog => if (window.transient_for != c.None) {
-            const owner: ?*c.WWindow = windows.wWindowFor(window.transient_for);
+            const owner: ?*windows.Window = windows.wWindowFor(window.transient_for);
             if (owner != null and owner.?.flags.fullscreen) level = windowlevels.fullscreen;
         },
         .utility, .splash, .tooltip, .dnd, .normal => {},
@@ -60,7 +60,7 @@ pub fn levelOf(window: *const c.WWindow) c_int {
 }
 
 /// Most of them are not windows that one works with.
-fn restrict(window: *c.WWindow, kind: Type) void {
+fn restrict(window: *windows.Window, kind: Type) void {
     const flags = &window.client_flags;
     switch (kind) {
         .normal, .dialog => return,
@@ -105,7 +105,7 @@ fn restrict(window: *c.WWindow, kind: Type) void {
 
 /// A window can have several types, the first one we know counts. Returns its level, or null if
 /// the window has no type.
-pub fn read(window: *c.WWindow) ?c_int {
+pub fn read(window: *windows.Window) ?c_int {
     var count: c_int = undefined;
     const types = properties.wGetNumbers(window.client_win, atom(.wm_window_type), c.XA_ATOM, 1, &count) orelse return null;
     defer common.free(types);
@@ -121,7 +121,7 @@ pub fn read(window: *c.WWindow) ?c_int {
     return level;
 }
 
-fn decorate(window: *c.WWindow) void {
+fn decorate(window: *windows.Window) void {
     const flags = &window.client_flags;
     flags.no_titlebar = false;
     flags.no_resizable = false;
@@ -132,7 +132,7 @@ fn decorate(window: *c.WWindow) void {
 }
 
 /// The type may have changed.
-pub fn update(window: *c.WWindow) void {
+pub fn update(window: *windows.Window) void {
     const level = read(window);
     if (window.frame == null) return;
     if (level) |known| stacking.ChangeStackingLevel(window.frame.*.core, known);
@@ -142,7 +142,7 @@ pub fn update(window: *c.WWindow) void {
 }
 
 /// In the middle of the monitor with the pointer.
-pub fn wNETWMPositionSplash(window: *c.WWindow, x: *c_int, y: *c_int, width: c_int, height: c_int) void {
+pub fn wNETWMPositionSplash(window: *windows.Window, x: *c_int, y: *c_int, width: c_int, height: c_int) void {
     if (window.type != atom(.wm_window_type_splash)) return;
     const screen = window.screen_ptr;
     const rect = xinerama.wGetRectForHead(screen, xinerama.wGetHeadForPointerLocation(screen));

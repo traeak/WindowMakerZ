@@ -3,25 +3,27 @@
 //! has to look different.
 
 const common = @import("common.zig");
+const screens = @import("screen.zig");
+const windows = @import("window.zig");
 const Observers = @import("observers.zig").Observers;
 const c = common.c;
 const gpa = common.gpa;
 
 // Windows
 
-pub var managed: Observers(*c.WWindow) = .{};
+pub var managed: Observers(*windows.Window) = .{};
 /// It is not in the list of windows anymore, but still there.
-pub var unmanaged: Observers(*c.WWindow) = .{};
-pub var changed_workspace: Observers(*c.WWindow) = .{};
+pub var unmanaged: Observers(*windows.Window) = .{};
+pub var changed_workspace: Observers(*windows.Window) = .{};
 pub var changed_state: Observers(StateChange) = .{};
 /// It has got the focus or lost it.
-pub var changed_focus: Observers(*c.WWindow) = .{};
+pub var changed_focus: Observers(*windows.Window) = .{};
 /// It was raised or lowered.
-pub var changed_stacking: Observers(*c.WWindow) = .{};
-pub var changed_name: Observers(*c.WWindow) = .{};
+pub var changed_stacking: Observers(*windows.Window) = .{};
+pub var changed_name: Observers(*windows.Window) = .{};
 
 pub const StateChange = struct {
-    window: *c.WWindow,
+    window: *windows.Window,
     /// It is on all workspaces now, or only on one again.
     is_omnipresent: bool = false,
 };
@@ -29,14 +31,14 @@ pub const StateChange = struct {
 // Screens
 
 /// The order of all windows.
-pub var reset_stacking: Observers(*c.WScreen) = .{};
-pub var workspace_created: Observers(*c.WScreen) = .{};
-pub var workspace_destroyed: Observers(*c.WScreen) = .{};
+pub var reset_stacking: Observers(*screens.Screen) = .{};
+pub var workspace_created: Observers(*screens.Screen) = .{};
+pub var workspace_destroyed: Observers(*screens.Screen) = .{};
 /// Another one is shown.
-pub var workspace_changed: Observers(*c.WScreen) = .{};
+pub var workspace_changed: Observers(*screens.Screen) = .{};
 pub var workspace_renamed: Observers(WorkspaceName) = .{};
 
-pub const WorkspaceName = struct { screen: *c.WScreen, workspace: c_int };
+pub const WorkspaceName = struct { screen: *screens.Screen, workspace: c_int };
 
 // Settings
 

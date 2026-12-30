@@ -270,18 +270,6 @@ pub fn build(b: *Build) void {
     b.installFile("wmlib/WMaker.h", "include/WMaker.h");
 
     // Unit tests
-    const structs_m = b.createModule(.{
-        .root_source_file = b.path("test/structs.zig"),
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-        .imports = &.{.{ .name = "c", .module = wm_c }},
-    });
-    for ([_]LazyPath{ cx.gen.path(b, "src"), b.path("src"), cx.gen, cx.gen.path(b, "wraster") }) |dir| {
-        structs_m.addIncludePath(dir);
-    }
-    sources(structs_m, b, "test", &.{"structs.c"}, &.{});
-    pkg(structs_m, &.{"x11"});
     const test_step = b.step("test", "Run the unit tests");
     test_step.dependOn(&wmaker.step);
     const freespace_m = b.createModule(.{ .root_source_file = b.path("src/freespace.zig"), .target = target, .optimize = optimize });
@@ -331,7 +319,7 @@ pub fn build(b: *Build) void {
     const autostart_m = b.createModule(.{ .root_source_file = b.path("WPrefs.app/autostart.zig"), .target = target, .optimize = optimize, .link_libc = true });
     const observers_m = b.createModule(.{ .root_source_file = b.path("src/observers.zig"), .target = target, .optimize = optimize });
     const slots_m = b.createModule(.{ .root_source_file = b.path("src/slots.zig"), .target = target, .optimize = optimize });
-    for ([_]*Module{ util_m, base_m, autostart_m, processes_m, observers_m, slots_m, windowsize_m, structs_m, wraster_m, cast_m, image_m, render_m, ui_m, freespace_m, heads_m, stack_m, levels_m, directions_m, iconchoice_m, resistance_m, classname_m, corners_m, shorten_m, programsettings_m }) |m| {
+    for ([_]*Module{ util_m, base_m, autostart_m, processes_m, observers_m, slots_m, windowsize_m, wraster_m, cast_m, image_m, render_m, ui_m, freespace_m, heads_m, stack_m, levels_m, directions_m, iconchoice_m, resistance_m, classname_m, corners_m, shorten_m, programsettings_m }) |m| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 

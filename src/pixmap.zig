@@ -3,13 +3,24 @@
 const std = @import("std");
 const common = @import("common.zig");
 const present = @import("x11/present.zig");
+const screens = @import("screen.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
 
-const Pixmap = c.WPixmap;
+/// A picture for a button or a menu.
+pub const Pixmap = extern struct {
+    picture: [*c]c.RImage,
+    width: c_int,
+    height: c_int,
+    /// It stays when what shows it goes.
+    shared: bool,
+    /// What a client had it from, or None.
+    client_image: c.Pixmap,
+    client_mask: c.Pixmap,
+};
 
-pub fn wPixmapCreateFromXPMData(screen: *c.WScreen, data: [*:null]const ?[*:0]const u8) ?*Pixmap {
+pub fn wPixmapCreateFromXPMData(screen: *screens.Screen, data: [*:null]const ?[*:0]const u8) ?*Pixmap {
     return create(c.RGetImageFromXPMData(screen.rcontext, @ptrCast(@constCast(data))) orelse return null);
 }
 
@@ -27,7 +38,7 @@ pub fn wPixmapCreateFromXBMData(data: [*]const u8, width: c_int, height: c_int) 
 }
 
 /// A picture of what a client provides.
-pub fn wPixmapCreateFromClient(screen: *c.WScreen, image: c.Pixmap, mask: c.Pixmap) ?*Pixmap {
+pub fn wPixmapCreateFromClient(screen: *screens.Screen, image: c.Pixmap, mask: c.Pixmap) ?*Pixmap {
     if (image == c.None) return null;
     // A bitmap only says where there is something
     const shape = if (mask == c.None and present.wIsBitmap(image) != 0) image else mask;

@@ -42,11 +42,13 @@ const windowlevels = @import("windowlevels.zig");
 const windowplace = @import("windowplace.zig");
 const workspaces = @import("workspace.zig");
 const applications = @import("application.zig");
+const cores = @import("x11/window.zig");
 const geometry = @import("geometry.zig");
+const screens = @import("screen.zig");
 
 /// The window is the one that had the focus when the key was pressed. Most commands are only
 /// for a window that has it and is visible.
-pub fn run(command: c_int, screen: *c.WScreen, window: ?*c.WWindow, event: *c.WEvent) void {
+pub fn run(command: c_int, screen: *screens.Screen, window: ?*window_zig.Window, event: *events.Event) void {
     if (window) |focused| if (isShown(focused) and focused.flags.focused and forFocused(command, screen, focused, event)) return;
     if (window) |any| if (forWindow(command, screen, any)) return;
     switch (command) {
@@ -109,17 +111,17 @@ pub fn run(command: c_int, screen: *c.WScreen, window: ?*c.WWindow, event: *c.WE
     }
 }
 
-fn isShown(window: *const c.WWindow) bool {
+fn isShown(window: *const window_zig.Window) bool {
     return !window.flags.miniaturized and (window.flags.mapped or window.flags.shaded);
 }
 
-fn isFullscreen(screen: *const c.WScreen) bool {
-    const window: *const c.WWindow = screen.focused_window orelse return false;
+fn isFullscreen(screen: *const screens.Screen) bool {
+    const window: *const window_zig.Window = screen.focused_window orelse return false;
     return window.flags.fullscreen;
 }
 
 /// Returns whether it is a command for the window that has the focus.
-fn forFocused(command: c_int, screen: *c.WScreen, window: *c.WWindow, event: *const c.WEvent) bool {
+fn forFocused(command: c_int, screen: *screens.Screen, window: *window_zig.Window, event: *const events.Event) bool {
     if (maximizing(command)) |wanted| {
         if (!isResizable(window)) return true;
         winmenu.CloseWindowMenu(screen);
@@ -201,18 +203,18 @@ fn maximizing(command: c_int) ?Maximizing {
     };
 }
 
-fn toggleLevel(screen: *c.WScreen, core: *c.WCoreWindow, level: c_int) void {
+fn toggleLevel(screen: *screens.Screen, core: *cores.Core, level: c_int) void {
     winmenu.CloseWindowMenu(screen);
     stacking.ChangeStackingLevel(core, if (core.stacking.*.window_level != level) level else windowlevels.normal);
 }
 
-fn toggleSelected(window: *c.WWindow) void {
+fn toggleSelected(window: *window_zig.Window) void {
     focus.wSelectWindow(window, @intFromBool(!window.flags.selected));
 }
 
 /// Returns whether it is a command for a window that had the focus, also if it is not
 /// visible now.
-fn forWindow(command: c_int, screen: *c.WScreen, window: *c.WWindow) bool {
+fn forWindow(command: c_int, screen: *screens.Screen, window: *window_zig.Window) bool {
     switch (command) {
         keybindings.move_workspace1...keybindings.move_workspace10 => {
             const number = inThisLayer(screen, command - keybindings.move_workspace1);
@@ -236,20 +238,20 @@ fn forWindow(command: c_int, screen: *c.WScreen, window: *c.WWindow) bool {
 
 const layer = 10;
 
-fn inThisLayer(screen: *const c.WScreen, key: c_int) c_int {
+fn inThisLayer(screen: *const screens.Screen, key: c_int) c_int {
     return @divTrunc(screen.current_workspace, layer) * layer + key;
 }
 
-fn hasNextLayer(screen: *const c.WScreen) bool {
+fn hasNextLayer(screen: *const screens.Screen) bool {
     return inThisLayer(screen, layer) < screen.workspace_count;
 }
 
-fn mayGoTo(screen: *const c.WScreen, number: c_int) bool {
+fn mayGoTo(screen: *const screens.Screen, number: c_int) bool {
     return preferences.ws_advance != 0 or number < screen.workspace_count;
 }
 
 /// The first time it gives the shortcut to the windows, and after that it brings them back.
-fn windowShortcut(screen: *c.WScreen, maybe: ?*c.WWindow, number: usize) void {
+fn windowShortcut(screen: *screens.Screen, maybe: ?*window_zig.Window, number: usize) void {
     const windows = &screen.shortcutWindows[number];
     if (windows.* != null) return showWindows(screen, windows);
 
@@ -270,9 +272,9 @@ fn windowShortcut(screen: *c.WScreen, maybe: ?*c.WWindow, number: usize) void {
     }
 }
 
-fn showWindows(screen: *c.WScreen, windows: *windowlist.Handle) void {
+fn showWindows(screen: *screens.Screen, windows: *windowlist.Handle) void {
     // Windows that go away meanwhile are taken out of the other one, which may be gone too
-    const list = gpa.dupe(*c.WWindow, windowlist.windows(windows.*)) catch common.oom();
+    const list = gpa.dupe(*window_zig.Window, windowlist.windows(windows.*)) catch common.oom();
     defer gpa.free(list);
     const several = list.len > 1;
 
@@ -300,16 +302,16 @@ fn middleOf(rect: geometry.Rect) Point {
     };
 }
 
-fn middleOfMonitor(screen: *c.WScreen) Point {
+fn middleOfMonitor(screen: *screens.Screen) Point {
     return middleOf(xinerama.wGetRectForHead(screen, xinerama.wGetHeadForPointerLocation(screen)));
 }
 
 /// The monitors of all screens, one after the other.
-fn pointToNextMonitor(screen: *c.WScreen) void {
+fn pointToNextMonitor(screen: *screens.Screen) void {
     var total: c_int = 0;
     var current: c_int = 0;
     for (0..@intCast(global.screen_count)) |i| {
-        const other: *c.WScreen = startup.wScreenWithNumber(@intCast(i)).?;
+        const other: *screens.Screen = startup.wScreenWithNumber(@intCast(i)).?;
         const count = xinerama.wXineramaHeads(other);
         if (other == screen) {
             const head = xinerama.wGetHeadForPointerLocation(screen);
@@ -321,7 +323,7 @@ fn pointToNextMonitor(screen: *c.WScreen) void {
 
     var next = @rem(current + 1, total);
     for (0..@intCast(global.screen_count)) |i| {
-        const other: *c.WScreen = startup.wScreenWithNumber(@intCast(i)).?;
+        const other: *screens.Screen = startup.wScreenWithNumber(@intCast(i)).?;
         const count = xinerama.wXineramaHeads(other);
         if (next < count) {
             const middle = middleOf(xinerama.wGetRectForHead(other, next));
@@ -334,9 +336,9 @@ fn pointToNextMonitor(screen: *c.WScreen) void {
 }
 
 /// Goes back to the language that the window had before.
-fn toggleLanguage(screen: *c.WScreen) void {
+fn toggleLanguage(screen: *screens.Screen) void {
     if (preferences.modelock == 0) return;
-    const window: *c.WWindow = screen.focused_window orelse return;
+    const window: *window_zig.Window = screen.focused_window orelse return;
     const flags = &window.flags;
     const frame = window.frame;
     if (!flags.mapped or flags.miniaturized or flags.hidden or frame.*.workspace != screen.current_workspace) return;

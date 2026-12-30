@@ -16,6 +16,8 @@ const global = @import("global.zig");
 const menus = @import("menu.zig");
 const preferences = @import("preferences.zig");
 const properties = @import("x11/properties.zig");
+const screens = @import("screen.zig");
+const windows = @import("window.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -32,19 +34,19 @@ const Text = [longest_text + 1]u8;
 
 const Item = struct { window: c.Window, tag: c_short };
 
-fn itemChosen(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
+fn itemChosen(_: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
     const item: *const Item = @ptrCast(@alignCast(entry.*.clientdata));
     x11_client.wSendMenuMessage(item.window, selected, item.tag);
 }
 
 const Parser = struct {
-    screen: *c.WScreen,
+    screen: *screens.Screen,
     window: c.Window,
     lines: []const [*c]u8,
     next: usize = 1,
 
     /// The menu that begins in the next line, with its submenus.
-    fn menu(self: *Parser) error{BadMenu}!*c.WMenu {
+    fn menu(self: *Parser) error{BadMenu}!*menus.Menu {
         if (self.next >= self.lines.len) {
             common.warning(@src(), tr("appmenu: incomplete menu in window %lx"), .{self.window});
             return error.BadMenu;
@@ -59,7 +61,7 @@ const Parser = struct {
             common.warning(@src(), tr("appmenu: menu command size exceeded in window %lx"), .{self.window});
             return error.BadMenu;
         }
-        const new: *c.WMenu = menus.wMenuCreateForApp(self.screen, title, @intFromBool(self.next == 1));
+        const new: *menus.Menu = menus.wMenuCreateForApp(self.screen, title, @intFromBool(self.next == 1));
         errdefer menus.wMenuDestroy(new, c.True);
         self.next += 1;
 
@@ -80,7 +82,7 @@ const Parser = struct {
         return new;
     }
 
-    fn item(self: *Parser, to: *c.WMenu, code: c_int, with_key: bool) error{BadMenu}!void {
+    fn item(self: *Parser, to: *menus.Menu, code: c_int, with_key: bool) error{BadMenu}!void {
         const line = self.lines[self.next];
         var kind: c_int = undefined;
         var its_code: c_int = undefined;
@@ -97,13 +99,13 @@ const Parser = struct {
         const data = gpa.create(Item) catch common.oom();
         data.* = .{ .window = self.window, .tag = @truncate(tag) };
         var text: Text = undefined;
-        const entry: *c.WMenuEntry = menus.wMenuInsertCallback(to, -1, shortened(rest(line, length), &text), itemChosen, data);
+        const entry: *menus.Entry = menus.wMenuInsertCallback(to, -1, shortened(rest(line, length), &text), itemChosen, data);
         if (with_key) entry.rtext = common.copyText(@ptrCast(&key));
         entry.free_cdata = c.free;
         self.next += 1;
     }
 
-    fn submenu(self: *Parser, to: *c.WMenu, code: c_int) error{BadMenu}!void {
+    fn submenu(self: *Parser, to: *menus.Menu, code: c_int) error{BadMenu}!void {
         const line = self.lines[self.next];
         var kind: c_int = undefined;
         var its_code: c_int = undefined;
@@ -126,7 +128,7 @@ const Parser = struct {
 };
 
 /// Not in the function above, so that the text is not on the stack once for each level.
-fn addEntry(to: *c.WMenu, text: [*:0]const u8) *c.WMenuEntry {
+fn addEntry(to: *menus.Menu, text: [*:0]const u8) *menus.Entry {
     var buffer: Text = undefined;
     return menus.wMenuInsertCallback(to, -1, shortened(text, &buffer), null, null);
 }
@@ -143,7 +145,7 @@ fn shortened(text: [*:0]const u8, buffer: *Text) [*:0]const u8 {
 }
 
 /// NULL if the program has none, or if it has an error.
-pub fn wAppMenuGet(screen: *c.WScreen, window: c.Window) ?*c.WMenu {
+pub fn wAppMenuGet(screen: *screens.Screen, window: c.Window) ?*menus.Menu {
     var list: [*c][*c]u8 = undefined;
     var count: c_int = undefined;
     if (properties.wGetStrings(window, global.atom.wmaker.menu, &list, &count) == 0) return null;
@@ -159,12 +161,12 @@ pub fn wAppMenuGet(screen: *c.WScreen, window: c.Window) ?*c.WMenu {
     return menu;
 }
 
-pub fn wAppMenuDestroy(menu: ?*c.WMenu) void {
+pub fn wAppMenuDestroy(menu: ?*menus.Menu) void {
     if (menu) |old| menus.wMenuDestroy(old, c.True);
 }
 
 /// Shows the menu, next to the window unless a click is needed to focus it.
-pub fn wAppMenuMap(shown: ?*c.WMenu, beside: ?*c.WWindow) void {
+pub fn wAppMenuMap(shown: ?*menus.Menu, beside: ?*windows.Window) void {
     const menu = shown orelse return;
     if (!menu.flags.mapped) menus.wMenuMap(menu);
     if (beside) |window| if (preferences.focus_mode != preferences.focus.click) {
@@ -177,11 +179,11 @@ pub fn wAppMenuMap(shown: ?*c.WMenu, beside: ?*c.WWindow) void {
 }
 
 /// It stays as it is, with the submenus that are open, for the next wAppMenuMap().
-pub fn wAppMenuUnmap(menu: ?*c.WMenu) void {
+pub fn wAppMenuUnmap(menu: ?*menus.Menu) void {
     if (menu) |shown| forAllOpen(shown, cores.wCoreUnmap);
 }
 
-fn forAllOpen(menu: *c.WMenu, do: *const fn (*const c.WCoreWindow) void) void {
+fn forAllOpen(menu: *menus.Menu, do: *const fn (*const cores.Core) void) void {
     if (menu.flags.mapped) do(menu.frame.*.core);
     if (menu.brother.*.flags.mapped) do(menu.brother.*.frame.*.core);
     for (0..@intCast(menu.cascade_no)) |i| {

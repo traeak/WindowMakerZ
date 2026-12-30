@@ -8,6 +8,8 @@ const cursors = @import("cursors.zig");
 const display = @import("display.zig");
 const global = @import("../global.zig");
 const properties = @import("properties.zig");
+const screens = @import("../screen.zig");
+const windows = @import("../window.zig");
 
 /// What a loop wants to know while something is dragged.
 pub const drag_events: c_uint = c.ButtonMotionMask | c.ButtonReleaseMask | c.ButtonPressMask;
@@ -47,12 +49,12 @@ pub fn wUngrabKeyboard() void {
 }
 
 /// The keyboard belongs to the program from now on.
-pub fn wFocusClient(window: *const c.WWindow) void {
+pub fn wFocusClient(window: *const windows.Window) void {
     focus(window.client_win);
 }
 
 /// Has the focus when no program can have it.
-pub fn wInitFocus(screen: *c.WScreen) void {
+pub fn wInitFocus(screen: *screens.Screen) void {
     var attributes: c.XSetWindowAttributes = undefined;
     attributes.event_mask = c.KeyPressMask | c.KeyReleaseMask;
     attributes.override_redirect = c.True;
@@ -74,7 +76,7 @@ pub fn wInitFocus(screen: *c.WScreen) void {
     wFocusNothing(screen);
 }
 
-pub fn wFocusNothing(screen: *const c.WScreen) void {
+pub fn wFocusNothing(screen: *const screens.Screen) void {
     focus(screen.no_focus_win);
 }
 
@@ -100,7 +102,7 @@ pub fn wUngrabServer() void {
 /// The child of the root window under the pointer, or None, the position on the
 /// screen, and the buttons and modifiers. Each may be NULL. Returns False if the
 /// pointer is on another screen.
-pub fn wQueryPointer(screen: *const c.WScreen, child: ?*c.Window, x: ?*c_int, y: ?*c_int, state: ?*c_uint) c.Bool {
+pub fn wQueryPointer(screen: *const screens.Screen, child: ?*c.Window, x: ?*c_int, y: ?*c_int, state: ?*c_uint) c.Bool {
     var root: c.Window = undefined;
     var window: c.Window = undefined;
     var root_x: c_int = undefined;
@@ -116,7 +118,7 @@ pub fn wQueryPointer(screen: *const c.WScreen, child: ?*c.Window, x: ?*c_int, y:
     return here;
 }
 
-pub fn wWarpPointer(screen: *const c.WScreen, x: c_int, y: c_int) void {
+pub fn wWarpPointer(screen: *const screens.Screen, x: c_int, y: c_int) void {
     _ = c.XWarpPointer(display.dpy, c.None, screen.root_win, 0, 0, 0, 0, x, y);
 }
 
@@ -215,7 +217,7 @@ pub fn wReleaseKeyboard() void {
 
 /// What we hear about: windows that want to appear or to change, and what happens
 /// outside of all windows. Fails if there is another window manager.
-pub fn wListenToRoot(screen: *const c.WScreen) void {
+pub fn wListenToRoot(screen: *const screens.Screen) void {
     _ = c.XSelectInput(display.dpy, screen.root_win, c.LeaveWindowMask | c.EnterWindowMask | c.PropertyChangeMask |
         c.SubstructureNotifyMask | c.PointerMotionMask | c.SubstructureRedirectMask |
         c.ButtonPressMask | c.ButtonReleaseMask | c.KeyPressMask | c.KeyReleaseMask);

@@ -40,6 +40,7 @@ const framewin = @import("framewin.zig");
 const global = @import("global.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const wdefaults = @import("wdefaults.zig");
 const window_zig = @import("window.zig");
 const windowframe = @import("windowframe.zig");
@@ -49,7 +50,7 @@ const windowplace = @import("windowplace.zig");
 const Attribute = struct {
     /// In the configuration.
     key: [:0]const u8,
-    /// Of `WWindowAttributes`.
+    /// Of the attributes of a window.
     field: []const u8,
     caption: [:0]const u8,
     help: [:0]const u8,
@@ -193,10 +194,10 @@ const Page = enum(usize) { specification, attributes, advanced, icon, applicatio
 
 var inspectors: std.ArrayList(*Inspector) = .empty;
 
-const Inspector = struct {
+pub const Inspector = struct {
     dialog: DialogWindow,
     /// Must not be used after it is closed.
-    window: *c.WWindow,
+    window: *window_zig.Window,
     closed: bool = false,
     chooser: ?*IconChooser = null,
 
@@ -221,8 +222,8 @@ const Inspector = struct {
     always_user_icon: *ui.Widget,
     workspace: *ui.Widget,
 
-    fn open(window: *c.WWindow, wanted: ?[2]c_int, page: Page) error{OutOfMemory}!void {
-        const screen: *c.WScreen = window.screen_ptr;
+    fn open(window: *window_zig.Window, wanted: ?[2]c_int, page: Page) error{OutOfMemory}!void {
+        const screen: *screens.Screen = window.screen_ptr;
         const inspector = try gpa.create(Inspector);
         inspector.* = .{
             .dialog = undefined,
@@ -272,7 +273,7 @@ const Inspector = struct {
         dialog.update();
     }
 
-    fn of(window: *c.WWindow) ?*Inspector {
+    fn of(window: *window_zig.Window) ?*Inspector {
         return @ptrCast(@alignCast(window.inspector));
     }
 
@@ -294,7 +295,7 @@ const Inspector = struct {
 
     // The widgets
 
-    fn fill(inspector: *Inspector, screen: *c.WScreen) error{OutOfMemory}!void {
+    fn fill(inspector: *Inspector, screen: *screens.Screen) error{OutOfMemory}!void {
         const window = inspector.window;
         const scale: Scale = .current();
         const w = scale.x(width);
@@ -430,7 +431,7 @@ const Inspector = struct {
         h: i32,
         first: i32,
         comptime attributes: []const Attribute,
-        window: *const c.WWindow,
+        window: *const window_zig.Window,
     ) error{OutOfMemory}![attributes.len]*ui.Widget {
         const panel = &inspector.dialog.panel;
         const font = fonts.system(.normal, 0);
@@ -456,7 +457,7 @@ const Inspector = struct {
         return switches;
     }
 
-    fn fillIcon(inspector: *Inspector, screen: *c.WScreen, scale: Scale) error{OutOfMemory}!void {
+    fn fillIcon(inspector: *Inspector, screen: *screens.Screen, scale: Scale) error{OutOfMemory}!void {
         const window = inspector.window;
         const panel = &inspector.dialog.panel;
         const font = fonts.system(.normal, 0);
@@ -517,7 +518,7 @@ const Inspector = struct {
     }
 
     /// As the index of the item for it.
-    fn savedWorkspace(screen: *c.WScreen, instance: [*c]const u8, class: [*c]const u8) usize {
+    fn savedWorkspace(screen: *screens.Screen, instance: [*c]const u8, class: [*c]const u8) usize {
         const number = wdefaults.wDefaultGetStartWorkspace(screen, instance, class);
         return if (number >= 0 and number < screen.workspace_count) @intCast(number + 1) else 0;
     }
@@ -563,13 +564,13 @@ const Inspector = struct {
         }
         inspector.explanation.setLabel(paint.textOf(tr("Click in the window you wish to inspect.")));
         inspector.dialog.update();
-        var event: c.WEvent = undefined;
+        var event: events.Event = undefined;
         events.wWaitForEvent(c.ButtonPressMask, &event);
         input.wUngrabPointer();
         // It can have gone away in the meantime
         if (inspector.closed) return;
 
-        const chosen: ?*c.WWindow = window_zig.wWindowFor(event.subwindow);
+        const chosen: ?*window_zig.Window = window_zig.wWindowFor(event.subwindow);
         if (chosen) |other| if (!other.flags.internal_window and other != window and !other.flags.inspector_open) {
             const managed = inspector.dialog.managed.?;
             open(other, .{ managed.frame_x, managed.frame_y }, .specification) catch common.oom();
@@ -662,7 +663,7 @@ const Inspector = struct {
         inspector.save() catch common.oom();
     }
 
-    fn set(window: *c.WWindow, comptime field: []const u8, value: bool) void {
+    fn set(window: *window_zig.Window, comptime field: []const u8, value: bool) void {
         @field(window.user_flags, field) = value;
         @field(window.defined_user_flags, field) = true;
     }
@@ -746,7 +747,7 @@ const Inspector = struct {
         }
         const use_file = common.hasAttribute(window, "always_user_icon");
         const app_icon = application.?.app_icon;
-        for ([_][*c]c.WIcon{ if (app_icon != null) app_icon.*.icon else null, window.icon }) |icon| {
+        for ([_][*c]icon_zig.Icon{ if (app_icon != null) app_icon.*.icon else null, window.icon }) |icon| {
             if (icon == null) continue;
             if (use_file) {
                 _ = icon_zig.wIconChangeImageFile(icon, file.?);
@@ -771,9 +772,9 @@ const Inspector = struct {
         const instance: [*c]const u8 = if (both or isChosen(inspector.instance)) window.wm_instance else null;
         const class: [*c]const u8 = if (both or isChosen(inspector.class)) window.wm_class else null;
 
-        window.defined_user_flags = std.mem.zeroes(c.WWindowAttributes);
-        window.user_flags = std.mem.zeroes(c.WWindowAttributes);
-        window.client_flags = std.mem.zeroes(c.WWindowAttributes);
+        window.defined_user_flags = std.mem.zeroes(attributes_zig.Attributes);
+        window.user_flags = std.mem.zeroes(attributes_zig.Attributes);
+        window.client_flags = std.mem.zeroes(attributes_zig.Attributes);
         var level: c_int = 0;
         var workspace: c_int = 0;
         attributes_zig.wWindowSetupInitialAttributes(window, &level, &workspace);
@@ -899,17 +900,17 @@ const Inspector = struct {
         if (settings) |new| all.set(name, new);
     }
 
-    fn nameOf(window: *const c.WWindow) error{OutOfMemory}![:0]u8 {
+    fn nameOf(window: *const window_zig.Window) error{OutOfMemory}![:0]u8 {
         return std.fmt.allocPrintSentinel(gpa, "{s}.{s}", .{ paint.textOf(window.wm_instance), paint.textOf(window.wm_class) }, 0);
     }
 };
 
-pub fn wShowInspectorForWindow(window: *c.WWindow) void {
+pub fn wShowInspectorForWindow(window: *window_zig.Window) void {
     if (window.flags.inspector_open) return;
     Inspector.open(window, null, .attributes) catch common.oom();
 }
 
-pub fn wHideInspectorForWindow(window: *c.WWindow) void {
+pub fn wHideInspectorForWindow(window: *window_zig.Window) void {
     const inspector = Inspector.of(window) orelse return;
     const managed = inspector.dialog.managed orelse return;
     windowplace.wWindowUnmap(managed);
@@ -917,7 +918,7 @@ pub fn wHideInspectorForWindow(window: *c.WWindow) void {
     client.wClientSetState(managed, c.IconicState, c.None);
 }
 
-pub fn wUnhideInspectorForWindow(window: *c.WWindow) void {
+pub fn wUnhideInspectorForWindow(window: *window_zig.Window) void {
     const inspector = Inspector.of(window) orelse return;
     const managed = inspector.dialog.managed orelse return;
     managed.flags.hidden = false;
@@ -927,12 +928,12 @@ pub fn wUnhideInspectorForWindow(window: *c.WWindow) void {
     client.wClientSetState(managed, c.NormalState, c.None);
 }
 
-pub fn wGetWindowOfInspectorForWindow(window: *c.WWindow) ?*c.WWindow {
+pub fn wGetWindowOfInspectorForWindow(window: *window_zig.Window) ?*window_zig.Window {
     const inspector = Inspector.of(window) orelse return null;
     return inspector.dialog.managed;
 }
 
-pub fn wCloseInspectorForWindow(window: *c.WWindow) void {
+pub fn wCloseInspectorForWindow(window: *window_zig.Window) void {
     if (Inspector.of(window)) |inspector| inspector.close();
 }
 

@@ -10,6 +10,8 @@ const geometry = @import("geometry.zig");
 const imagefile = @import("imagefile.zig");
 const keyboard = @import("x11/keyboard.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
+const texture_zig = @import("texture.zig");
 const tr = common.tr;
 const c = common.c;
 const gpa = common.gpa;
@@ -52,7 +54,7 @@ pub const Refresh = packed struct(u16) {
 
 /// Whose value is read, and for which screen. There is none yet for the settings that stay until a restart.
 pub const Context = struct {
-    screen: ?*c.WScreen,
+    screen: ?*screens.Screen,
     setting: *const Setting,
     default: *Plist,
 
@@ -119,9 +121,9 @@ pub fn In(comptime field: []const u8) type {
 }
 
 /// The same, and then does something.
-pub fn InThen(comptime field: []const u8, comptime then: fn (*c.WScreen) Refresh) type {
+pub fn InThen(comptime field: []const u8, comptime then: fn (*screens.Screen) Refresh) type {
     return struct {
-        pub fn use(screen: *c.WScreen, value: anytype) Refresh {
+        pub fn use(screen: *screens.Screen, value: anytype) Refresh {
             return In(field).use(value).with(then(screen));
         }
     };
@@ -272,7 +274,7 @@ pub fn choice(comptime key: [:0]const u8, comptime default: [:0]const u8, compti
 
 pub const texture = orDefault(textureOnce);
 
-fn textureOnce(context: Context, value: *Plist) ?*c.WTexture {
+fn textureOnce(context: Context, value: *Plist) ?*texture_zig.Texture {
     if (value.items() == null) {
         context.wrongFormat("Texture");
         return null;
@@ -285,7 +287,7 @@ fn textureOnce(context: Context, value: *Plist) ?*c.WTexture {
 
 /// A texture of only one color.
 pub const solid = orDefault(struct {
-    fn attempt(context: Context, value: *Plist) ?*c.WTexSolid {
+    fn attempt(context: Context, value: *Plist) ?*texture_zig.Solid {
         if (value.items() != null and !isNamed(value, "solid")) {
             context.wrongFormat("Solid Texture");
             return null;
@@ -337,7 +339,7 @@ pub const backgrounds = orDefault(struct {
     }
 }.attempt);
 
-pub fn font(context: Context, value: *Plist) ?*c.WFont {
+pub fn font(context: Context, value: *Plist) ?*fonts.Font {
     const name = context.text(value, "Font");
     return fonts.chosen(name) orelse fonts.chosen("fixed") orelse {
         common.fatal(@src(), tr("could not load any usable font!!!"), .{});

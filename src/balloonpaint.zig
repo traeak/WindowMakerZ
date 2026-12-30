@@ -8,6 +8,8 @@ const icons = @import("icon.zig");
 const paint = @import("paint.zig");
 const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
+const screens = @import("screen.zig");
+const textures = @import("texture.zig");
 const render = @import("render");
 const ui = @import("ui");
 const Canvas = render.Canvas;
@@ -16,7 +18,7 @@ const Font = render.Font;
 const Image = render.Image;
 
 /// Next to an object at that place.
-pub fn wBalloonShowText(screen: *c.WScreen, window: c.Window, x: c_int, y: c_int, w: c_int, h: c_int, string: [*c]const u8) void {
+pub fn wBalloonShowText(screen: *screens.Screen, window: c.Window, x: c_int, y: c_int, w: c_int, h: c_int, string: [*c]const u8) void {
     const object: render.Rect = .{ .x = x, .y = y, .w = w, .h = h };
     if (@hasDecl(c, "SHAPED_BALLOON"))
         showBubble(screen, window, object, fonts.get(screen.info_text_font), paint.textOf(string))
@@ -24,7 +26,7 @@ pub fn wBalloonShowText(screen: *c.WScreen, window: c.Window, x: c_int, y: c_int
         showBox(screen, window, object, paint.textOf(string));
 }
 
-pub fn showBubble(screen: *c.WScreen, window: c.Window, object: render.Rect, font: *Font, string: []const u8) void {
+pub fn showBubble(screen: *screens.Screen, window: c.Window, object: render.Rect, font: *Font, string: []const u8) void {
     const bubble = ui.Bubble.create(object, screen.scr_width, font, string, .top) catch return;
     defer bubble.release();
     present.setShape(window, bubble.image, 0);
@@ -32,7 +34,7 @@ pub fn showBubble(screen: *c.WScreen, window: c.Window, object: render.Rect, fon
     showAt(window, bubble.place.x, bubble.place.y, bubble.place.w, bubble.place.h);
 }
 
-fn showBox(screen: *c.WScreen, window: c.Window, object: render.Rect, string: []const u8) void {
+fn showBox(screen: *screens.Screen, window: c.Window, object: render.Rect, string: []const u8) void {
     const font = fonts.get(screen.info_text_font);
     const text_w, const text_h = ui.bubble.sizeOf(font, string);
     const w = text_w + 8;
@@ -51,7 +53,7 @@ fn showBox(screen: *c.WScreen, window: c.Window, object: render.Rect, string: []
 }
 
 /// What a miniaturized window contained, and its title above that if there is one.
-pub fn wBalloonShowPreview(screen: *c.WScreen, window: c.Window, object_x: c_int, object_y: c_int, title: [*c]const u8, preview: *const c.RImage) void {
+pub fn wBalloonShowPreview(screen: *screens.Screen, window: c.Window, object_x: c_int, object_y: c_int, title: [*c]const u8, preview: *const c.RImage) void {
     const border = icons.preview_border;
     const font = fonts.get(screen.info_text_font);
     const w: i32 = preferences.minipreview_size;
@@ -79,8 +81,8 @@ pub fn wBalloonShowPreview(screen: *c.WScreen, window: c.Window, object_x: c_int
     showAt(window, x, y, w, h);
 }
 
-fn boxColor(screen: *const c.WScreen) Color {
-    const texture: *const c.WTexture = screen.window_title_texture[0] orelse return paint.gray(screen);
+fn boxColor(screen: *const screens.Screen) Color {
+    const texture: *const textures.Texture = screen.window_title_texture[0] orelse return paint.gray(screen);
     return paint.colorOf(texture.any.color);
 }
 

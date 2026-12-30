@@ -17,6 +17,7 @@ const input = @import("x11/input.zig");
 const maximize = @import("maximize.zig");
 const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
+const screens = @import("screen.zig");
 const Other = @import("resistance.zig").Other;
 const Others = @import("resistance.zig").Others;
 const selectwindows = @import("selectwindows.zig");
@@ -30,9 +31,9 @@ const Rect = freespace.Rect;
 
 /// Together with the other selected windows if it is one of them. Returns whether it was
 /// moved. It may be gone then.
-pub fn wMouseMoveWindow(window: *c.WWindow, press: *const c.WEvent) c.Bool {
+pub fn wMouseMoveWindow(window: *windows.Window, press: *const events.Event) c.Bool {
     if (!common.isMovable(window)) return c.False;
-    const screen: *c.WScreen = window.screen_ptr;
+    const screen: *screens.Screen = window.screen_ptr;
     const monitor = drag.monitorOf(window);
     if (needsSaveUnder()) cores.wCoreSaveUnder(window.frame.*.core, c.True);
     if (!window.flags.selected) selectwindows.unselectAll(screen);
@@ -53,9 +54,9 @@ fn needsSaveUnder() bool {
 }
 
 const Move = struct {
-    window: *c.WWindow,
-    screen: *c.WScreen,
-    press: *const c.WEvent,
+    window: *windows.Window,
+    screen: *screens.Screen,
+    press: *const events.Event,
     /// This must not change in between.
     is_opaque: bool,
     started: bool = false,
@@ -74,7 +75,7 @@ const Move = struct {
     rubs: i32 = 0,
     snap: Snap = .none,
 
-    fn init(window: *c.WWindow, press: *const c.WEvent) Move {
+    fn init(window: *windows.Window, press: *const events.Event) Move {
         const border = drag.borderOf(window);
         var rect = drag.rectOf(window);
         rect.w += 2 * border;
@@ -95,7 +96,7 @@ const Move = struct {
 
     fn run(move: *Move) enum { done, gone } {
         const window = move.window;
-        var event: c.WEvent = undefined;
+        var event: events.Event = undefined;
         while (true) {
             if (move.warped) {
                 // That causes no event, so the last one has to do
@@ -201,7 +202,7 @@ const Move = struct {
     }
 
     /// Returns false if the window is gone.
-    fn follow(move: *Move, event: *const c.WEvent) bool {
+    fn follow(move: *Move, event: *const events.Event) bool {
         move.toggleSnap();
         move.moveTo(.{ .x = event.x_root, .y = event.y_root });
         move.toggleSnap();
@@ -289,7 +290,7 @@ const Move = struct {
         if (resists) move.others.update(rect, x, y);
     }
 
-    fn finish(move: *Move, release: *const c.WEvent) void {
+    fn finish(move: *Move, release: *const events.Event) void {
         const window = move.window;
         const screen = move.screen;
         if (move.snap != .none) {
@@ -368,7 +369,7 @@ const Move = struct {
         const distance = screen.scr_width - 20;
         input.wWarpPointerBy(if (to == .left) distance else -distance, 0);
         events.wWaitForServer();
-        var event: c.WEvent = undefined;
+        var event: events.Event = undefined;
         while (events.wTakeEventOf(c.ButtonMotionMask, c.None, &event) != 0) {}
         if (!move.is_opaque) {
             _ = input.wGrabPointer(screen.root_win, c.True, c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, cursors.shapes.move);
@@ -403,11 +404,11 @@ const Move = struct {
 };
 
 /// Those that can stop this window.
-fn othersOf(window: *const c.WWindow) Others {
-    const screen: *const c.WScreen = window.screen_ptr;
+fn othersOf(window: *const windows.Window) Others {
+    const screen: *const screens.Screen = window.screen_ptr;
     var list: std.ArrayList(Other) = .empty;
     defer list.deinit(gpa);
-    var next: ?*const c.WWindow = screen.focused_window;
+    var next: ?*const windows.Window = screen.focused_window;
     while (next) |one| : (next = one.prev) {
         const flags = one.flags;
         if (one == window or one.frame.*.workspace != screen.current_workspace) continue;
@@ -417,14 +418,14 @@ fn othersOf(window: *const c.WWindow) Others {
     return Others.init(gpa, list.items, edgesOf(window)) catch common.oom();
 }
 
-fn edgesOf(window: *const c.WWindow) Other {
+fn edgesOf(window: *const windows.Window) Other {
     const rect = drag.rectOf(window);
     const border = 2 * drag.borderOf(window);
     return .{ .left = rect.x, .top = rect.y, .right = rect.x + rect.w + border - 1, .bottom = rect.y + rect.h + border - 1 };
 }
 
 fn discardUntil(time: c.Time, kind: c_int) void {
-    var event: c.WEvent = undefined;
+    var event: events.Event = undefined;
     while (events.wTakeEvent(kind, c.None, &event) != 0) {
         if (event.time > time) return events.wPutBackEvent(&event);
     }
@@ -442,7 +443,7 @@ const Snap = enum {
     bottom_left,
     bottom_right,
 
-    fn at(screen: *const c.WScreen, point: Point) Snap {
+    fn at(screen: *const screens.Screen, point: Point) Snap {
         const edge = preferences.snap_edge_detect;
         const corner = preferences.snap_corner_detect;
         const right: i64 = screen.scr_width;

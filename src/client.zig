@@ -23,14 +23,18 @@ const applications = @import("application.zig");
 const attributes_zig = @import("attributes.zig");
 const framewin = @import("framewin.zig");
 const global = @import("global.zig");
+const gnustep = @import("gnustep.zig");
 const preferences = @import("preferences.zig");
 const windowframe = @import("windowframe.zig");
 const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
+const appicons = @import("appicon.zig");
+const leaders = @import("leaders.zig");
+const screens = @import("screen.zig");
 const c = common.c;
 const gpa = common.gpa;
 const hasAttribute = common.hasAttribute;
-const Window = c.WWindow;
+const Window = windows.Window;
 
 /// WM_STATE: withdrawn, normal or iconic.
 pub fn wClientSetState(window: *Window, state: c_int, icon: c.Window) void {
@@ -70,7 +74,7 @@ pub fn wClientConfigure(maybe: ?*Window, request: *const x11_client.ConfigureReq
 fn restack(window: *Window, request: *const x11_client.ConfigureRequest) void {
     var above = request.above;
     if (request.value_mask & c.CWSibling != 0) {
-        if (@as(?*c.WObjDescriptor, objects.wObjectOf(above))) |object| if (object.parent_type == c.WCLASS_WINDOW) {
+        if (@as(?*objects.Object, objects.wObjectOf(above))) |object| if (object.parent_type == .window) {
             const sibling: *Window = @ptrCast(@alignCast(object.parent));
             above = sibling.frame.*.core.*.window;
         };
@@ -93,7 +97,7 @@ const other_height: u16 = directions.vertical | directions.top | directions.bott
 const smallest_move = 3;
 
 fn moveAndResize(window: *Window, request: *const x11_client.ConfigureRequest) void {
-    const frame: *const c.WFrameWindow = window.frame;
+    const frame: *const framewin.Frame = window.frame;
     const mask = request.value_mask;
     var x = if (mask & c.CWX != 0) request.x else window.frame_x;
     var y = if (mask & c.CWY != 0) request.y -% heightAbove(window) else window.frame_y;
@@ -129,7 +133,7 @@ fn moveAndResize(window: *Window, request: *const x11_client.ConfigureRequest) v
 /// How much of the frame is above the place that the program means. With gravity to the
 /// south, the lower edges are in the same place, see wManageWindow().
 fn heightAbove(window: *const Window) c_int {
-    const frame: *const c.WFrameWindow = window.frame;
+    const frame: *const framewin.Frame = window.frame;
     var x: c_int = undefined;
     var y: c_int = undefined;
     wClientGetGravityOffsets(window, &x, &y);
@@ -164,7 +168,7 @@ pub fn wClientCheckProperty(window: *Window, property: c.Atom) void {
         } else if (property == atoms.wmaker.menu) {
             menuChanged(window);
         } else if (property == atoms.gnustep.wm_attr) {
-            var attributes: [*c]c.GNUstepWMAttributes = undefined;
+            var attributes: [*c]gnustep.Attributes = undefined;
             if (properties.PropGetGNUstepWMAttr(window.client_win, &attributes) != 0) {
                 defer c.free(attributes);
                 attributes_zig.wWindowUpdateGNUstepAttr(window, attributes);
@@ -185,7 +189,7 @@ fn nameChanged(window: *Window) void {
 fn commandChanged(window: *const Window) void {
     if (window.main_window == c.None) return;
     const application: *applications.Application = objects.wApplicationOf(window.main_window) orelse return;
-    const icon: *c.WAppIcon = application.app_icon orelse return;
+    const icon: *appicons.AppIcon = application.app_icon orelse return;
     if (icon.docked) return;
     const command = names.GetCommandForWindow(window.main_window);
     if (command == null) return;
@@ -270,7 +274,7 @@ fn showFocus(window: *const Window, state: c_int) void {
 
 /// The menu that the program supplies.
 fn menuChanged(window: *Window) void {
-    const screen: *c.WScreen = window.screen_ptr;
+    const screen: *screens.Screen = window.screen_ptr;
     const application: *applications.Application = objects.wApplicationOf(window.main_window) orelse return;
     if (application.menu) |menu| {
         appmenu.wAppMenuDestroy(menu);
@@ -289,7 +293,7 @@ fn menuChanged(window: *Window) void {
 }
 
 /// The windows that shared an icon get their own: a program with a menu cannot share one.
-fn endGroup(screen: *c.WScreen, group: *c.WFakeGroupLeader) void {
+fn endGroup(screen: *screens.Screen, group: *leaders.Group) void {
     var next: ?*Window = screen.focused_window;
     while (next) |window| : (next = window.prev) {
         if (window.fake_group != group) continue;
@@ -339,7 +343,7 @@ fn readNormalHints(window: *Window, wanted: ?Place) void {
         window.normal_hints = new;
     }
     const hints: *c.XSizeHints = window.normal_hints;
-    const screen: *const c.WScreen = window.screen_ptr;
+    const screen: *const screens.Screen = window.screen_ptr;
     var old: c_int = 0;
     if (properties.PropGetNormalHints(window.client_win, hints, &old) == 0) hints.flags = 0;
     const flags = hints.flags;

@@ -12,6 +12,7 @@ const geometry = @import("geometry.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const windowplace = @import("windowplace.zig");
+const windows = @import("window.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
@@ -22,22 +23,22 @@ const rectOf = @import("heads.zig").rectOf;
 /// A change consists of many events. This many milliseconds after the last one we look.
 const delay = 100;
 
-pub fn init(screen: *c.WScreen) void {
+pub fn init(screen: *screens.Screen) void {
     if (monitors.watch(screen) != 0) readMonitors(screen);
 }
 
-pub fn teardown(screen: *c.WScreen) void {
+pub fn teardown(screen: *screens.Screen) void {
     if (screen.randr_state == null) return;
     timers.stop(&screen.randr_debounce_timer);
     monitors.forget(screen);
 }
 
-pub fn monitorsChanged(screen: *c.WScreen) void {
+pub fn monitorsChanged(screen: *screens.Screen) void {
     timers.stop(&screen.randr_debounce_timer);
     screen.randr_debounce_timer = timers.start(delay, screen, settled);
 }
 
-fn settled(screen: *c.WScreen) void {
+fn settled(screen: *screens.Screen) void {
     screen.randr_debounce_timer = 0;
     if (monitors.update(screen) == 0) return;
 
@@ -60,7 +61,7 @@ fn settled(screen: *c.WScreen) void {
 }
 
 /// The places of the monitors, and as a start all of each is usable.
-fn readMonitors(screen: *c.WScreen) void {
+fn readMonitors(screen: *screens.Screen) void {
     var places: [monitors.max_monitors]geometry.Rect = undefined;
     var primary: c_int = undefined;
     var count: usize = @intCast(monitors.list(screen, &places, &primary));
@@ -93,8 +94,8 @@ fn readMonitors(screen: *c.WScreen) void {
 }
 
 /// Those that are not completely on one monitor.
-fn bringWindowsInside(screen: *c.WScreen) void {
-    var next: ?*c.WWindow = screen.focused_window;
+fn bringWindowsInside(screen: *screens.Screen) void {
+    var next: ?*windows.Window = screen.focused_window;
     while (next) |window| : (next = window.prev) {
         if (!window.flags.mapped or window.flags.hidden) continue;
         const border: i64 = if (common.hasBorder(window)) screen.frame_border_width else 0;

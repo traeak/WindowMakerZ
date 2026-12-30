@@ -3,6 +3,7 @@
 
 const c = @import("common.zig").c;
 const geometry_zig = @import("geometry.zig");
+const textures = @import("texture.zig");
 
 /// List of paths to find pictures, separated by `:`.
 pub var pixmap_path: [*c]u8 = null;
@@ -253,7 +254,7 @@ pub var keychain_timeout_delay: c_int = 0;
 pub var swtileImage: [*c]c.RImage = null;
 pub var swbackImage: [9][*c]c.RImage = @splat(null);
 
-pub var wsmbackTexture: [*c]c.WTexture = null;
+pub var wsmbackTexture: [*c]textures.Texture = null;
 
 pub var show_clip_title: u8 = 0;
 

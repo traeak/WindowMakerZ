@@ -8,6 +8,7 @@ const Levels = @import("levels.zig").Levels;
 const ewmh = @import("ewmh.zig");
 const properties = @import("x11/properties.zig");
 const reserved = @import("reserved.zig");
+const screens = @import("screen.zig");
 const window_zig = @import("window.zig");
 const windowstates = @import("windowstates.zig");
 const workspaces = @import("workspace.zig");
@@ -38,33 +39,33 @@ pub fn start(data: *ewmh.Data) void {
     tellNames(screen);
 }
 
-fn managed(_: *ewmh.Data, window: *c.WWindow) void {
-    const screen: *c.WScreen = window.screen_ptr;
+fn managed(_: *ewmh.Data, window: *window_zig.Window) void {
+    const screen: *screens.Screen = window.screen_ptr;
     tellWindows(screen);
     tellStacking(screen, null);
     windowstates.tell(window, true);
     reserved.update(window);
 }
 
-fn unmanaged(_: *ewmh.Data, window: *c.WWindow) void {
-    const screen: *c.WScreen = window.screen_ptr;
+fn unmanaged(_: *ewmh.Data, window: *window_zig.Window) void {
+    const screen: *screens.Screen = window.screen_ptr;
     tellWindows(screen);
     tellStacking(screen, window);
     windowstates.forget(window);
     reserved.forget(window);
 }
 
-fn changedStacking(_: *ewmh.Data, window: *c.WWindow) void {
+fn changedStacking(_: *ewmh.Data, window: *window_zig.Window) void {
     tellStacking(window.screen_ptr, null);
     windowstates.tell(window, false);
 }
 
-fn changedFocus(data: *ewmh.Data, window: *c.WWindow) void {
+fn changedFocus(data: *ewmh.Data, window: *window_zig.Window) void {
     tellFocus(data.screen);
     windowstates.tell(window, false);
 }
 
-fn changedWorkspace(_: *ewmh.Data, window: *c.WWindow) void {
+fn changedWorkspace(_: *ewmh.Data, window: *window_zig.Window) void {
     windowstates.tellWorkspace(window);
     windowstates.tell(window, true);
 }
@@ -73,17 +74,17 @@ fn changedState(_: *ewmh.Data, change: notifications.StateChange) void {
     windowstates.tell(change.window, change.is_omnipresent);
 }
 
-fn resetStacking(data: *ewmh.Data, screen: *c.WScreen) void {
+fn resetStacking(data: *ewmh.Data, screen: *screens.Screen) void {
     if (screen == data.screen) tellStacking(screen, null);
 }
 
-fn workspacesChanged(_: *ewmh.Data, screen: *c.WScreen) void {
+fn workspacesChanged(_: *ewmh.Data, screen: *screens.Screen) void {
     tellCount(screen);
     tellNames(screen);
     reserved.tellWorkarea(screen);
 }
 
-fn workspaceChanged(_: *ewmh.Data, screen: *c.WScreen) void {
+fn workspaceChanged(_: *ewmh.Data, screen: *screens.Screen) void {
     properties.wSetNumber(screen.root_win, atom(.current_desktop), c.XA_CARDINAL, screen.current_workspace);
 }
 
@@ -91,22 +92,22 @@ fn workspaceRenamed(_: *ewmh.Data, name: notifications.WorkspaceName) void {
     tellNames(name.screen);
 }
 
-fn tellWindows(screen: *c.WScreen) void {
+fn tellWindows(screen: *screens.Screen) void {
     var windows: std.ArrayList(c.Window) = .empty;
     defer windows.deinit(gpa);
-    var next: ?*c.WWindow = screen.focused_window;
+    var next: ?*window_zig.Window = screen.focused_window;
     while (next) |window| : (next = window.prev) windows.append(gpa, window.client_win) catch common.oom();
     properties.wSetNumbers(screen.root_win, atom(.client_list), c.XA_WINDOW, windows.items.ptr, cast(c_int, windows.items.len));
     events.wSendRequests();
 }
 
 /// From bottom to top. One that is about to go away can be left out.
-fn tellStacking(screen: *c.WScreen, leave_out: ?*const c.WWindow) void {
+fn tellStacking(screen: *screens.Screen, leave_out: ?*const window_zig.Window) void {
     var windows: std.ArrayList(c.Window) = .empty;
     defer windows.deinit(gpa);
     var cores = Levels.of(screen).fromTop();
     while (cores.next()) |core| {
-        const window: *c.WWindow = window_zig.wWindowFor(core.window) orelse continue;
+        const window: *window_zig.Window = window_zig.wWindowFor(core.window) orelse continue;
         if (window != leave_out) windows.append(gpa, window.client_win) catch common.oom();
     }
     std.mem.reverse(c.Window, windows.items);
@@ -114,22 +115,22 @@ fn tellStacking(screen: *c.WScreen, leave_out: ?*const c.WWindow) void {
     events.wSendRequests();
 }
 
-fn tellFocus(screen: *c.WScreen) void {
-    const first: ?*c.WWindow = screen.focused_window;
+fn tellFocus(screen: *screens.Screen) void {
+    const first: ?*window_zig.Window = screen.focused_window;
     const window: c.Window = if (first != null and first.?.flags.focused) first.?.client_win else c.None;
     properties.wSetNumber(screen.root_win, atom(.active_window), c.XA_WINDOW, @bitCast(window));
 }
 
 /// Also if a wish for another number of workspaces failed.
-pub fn tellCount(screen: *c.WScreen) void {
+pub fn tellCount(screen: *screens.Screen) void {
     properties.wSetNumber(screen.root_win, atom(.number_of_desktops), c.XA_CARDINAL, screen.workspace_count);
 }
 
-fn workspacesOf(screen: *const c.WScreen) []const [*c]c.WWorkspace {
+fn workspacesOf(screen: *const screens.Screen) []const [*c]workspaces.Workspace {
     return if (screen.workspace_count == 0) &.{} else screen.workspaces[0..cast(usize, screen.workspace_count)];
 }
 
-fn tellNames(screen: *c.WScreen) void {
+fn tellNames(screen: *screens.Screen) void {
     var names: std.ArrayList(u8) = .empty;
     defer names.deinit(gpa);
     // Each of them ends with a null byte
@@ -141,7 +142,7 @@ fn tellNames(screen: *c.WScreen) void {
 }
 
 /// A pager has changed the names, or we have.
-pub fn takeNames(screen: *c.WScreen) void {
+pub fn takeNames(screen: *screens.Screen) void {
     var size: c_int = undefined;
     const names = properties.wGetText(screen.root_win, atom(.desktop_names), atom(.utf8_string), &size) orelse return;
     defer common.free(names);
@@ -158,7 +159,7 @@ pub fn takeNames(screen: *c.WScreen) void {
 }
 
 /// Every workspace is as large as the screen.
-pub fn tellSize(screen: *c.WScreen) void {
+pub fn tellSize(screen: *screens.Screen) void {
     if (screen.workspace_count == 0) return;
     const views = gpa.alloc(c_long, 2 * cast(usize, screen.workspace_count)) catch common.oom();
     defer gpa.free(views);
@@ -169,7 +170,7 @@ pub fn tellSize(screen: *c.WScreen) void {
 }
 
 /// From before a restart, or -1.
-pub fn lastWorkspace(screen: *const c.WScreen) c_int {
+pub fn lastWorkspace(screen: *const screens.Screen) c_int {
     const numbers = properties.wGetNumbers(screen.root_win, atom(.current_desktop), c.XA_CARDINAL, 1, null) orelse return -1;
     defer common.free(numbers);
     return @truncate(numbers[0]);

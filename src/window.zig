@@ -10,22 +10,152 @@ const notifications = @import("notifications.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
 const rootmenu = @import("rootmenu.zig");
+const screens = @import("screen.zig");
 const switchmenu = @import("switchmenu.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 const isOmnipresent = common.isOmnipresent;
 const windowclicks = @import("windowclicks.zig");
+const attributes = @import("attributes.zig");
+const cores = @import("x11/window.zig");
+const framewin = @import("framewin.zig");
+const gnustep = @import("gnustep.zig");
+const icons = @import("icon.zig");
+const inspector_zig = @import("inspector.zig");
+const leaders = @import("leaders.zig");
+const properties = @import("x11/properties.zig");
 
-const Window = c.WWindow;
+/// How a client gets the keyboard, see ICCCM.
+pub const FocusMode = enum(c_uint) { passive, no_input, locally_active, globally_active };
+
+/// A window of a client, or one of our dialogs.
+pub const Window = extern struct {
+    /// The list by focus: prev had it before.
+    prev: [*c]Window,
+    next: [*c]Window,
+    /// See retain() in common.zig.
+    references: c_int,
+    screen_ptr: [*c]screens.Screen,
+    /// What the user has set.
+    user_flags: attributes.Attributes,
+    /// Which of them.
+    defined_user_flags: attributes.Attributes,
+    /// What the client wants, or the defaults.
+    client_flags: attributes.Attributes,
+    /// If it is open.
+    inspector: ?*inspector_zig.Inspector,
+    frame: [*c]framewin.Frame,
+    /// On the screen.
+    frame_x: c_int,
+    frame_y: c_int,
+    /// Before it was maximized or the like.
+    old_geometry: Place,
+    /// Before it became fullscreen.
+    bfs_geometry: Place,
+    maximus_x: c_int,
+    maximus_y: c_int,
+    /// What the client had.
+    old_border_width: c_short,
+    client_win: c.Window,
+    client_descriptor: objects.Object,
+    /// Relative to the root window.
+    client: Place,
+    normal_hints: [*c]c.XSizeHints,
+    /// Can be null.
+    wm_hints: [*c]c.XWMHints,
+    wm_instance: [*c]u8,
+    wm_class: [*c]u8,
+    /// Null for other programs.
+    wm_gnustep_attr: [*c]gnustep.Attributes,
+    /// Of ICCCM.
+    state: c_int,
+    transient_for: c.Window,
+    /// So that several programs have one icon.
+    fake_group: [*c]leaders.Group,
+    group_id: c.Window,
+    client_leader: c.Window,
+    /// Of the application.
+    main_window: c.Window,
+    /// The one that it had before it got a shared icon.
+    orig_main_window: c.Window,
+    cmap_window_no: c_int,
+    cmap_windows: [*c]c.Window,
+    /// For _NET_WM_MOVERESIZE.
+    moveresize: MoveResize,
+    /// What the client understands.
+    protocols: properties.Protocols,
+    focus_mode: FocusMode,
+    /// What we have asked for.
+    event_mask: c_long,
+    flags: Flags,
+    /// Null if it is not miniaturized.
+    icon: [*c]icons.Icon,
+    icon_x: c_int,
+    icon_y: c_int,
+    icon_w: c_int,
+    icon_h: c_int,
+    /// What the client provides.
+    net_icon_image: [*c]c.RImage,
+    type: c.Atom,
+    /// See marks.zig.
+    mark_key_label: [*c]u8,
+
+    pub const Place = extern struct {
+        x: c_int,
+        y: c_int,
+        width: c_uint,
+        height: c_uint,
+    };
+
+    pub const MoveResize = extern struct {
+        /// 1 while it goes on.
+        active: c_int,
+        /// 0 to 7.
+        resize_edge: c_int,
+    };
+
+    pub const Flags = extern struct {
+        mapped: bool,
+        focused: bool,
+        miniaturized: bool,
+        hidden: bool,
+        shaded: bool,
+        maximized: u16,
+        old_maximized: u16,
+        fullscreen: bool,
+        fullscreen_monitors: [4]c_long,
+        omnipresent: bool,
+        semi_focused: bool,
+        urgent: bool,
+        shaped: bool,
+        is_gnustep: bool,
+        is_dockapp: bool,
+        /// By the user.
+        icon_moved: bool,
+        selected: bool,
+        skip_next_animation: bool,
+        internal_window: bool,
+        changing_workspace: bool,
+        inspector_open: bool,
+        destroyed: bool,
+        menu_open_for_me: bool,
+        obscured: bool,
+        net_skip_pager: bool,
+        net_handle_icon: bool,
+        net_show_desktop: bool,
+        /// The name is from _NET_WM_NAME.
+        net_has_title: bool,
+    };
+};
 
 /// The one with this window of a program, or with this frame.
 pub fn wWindowFor(id: c.Window) ?*Window {
     if (id == c.None) return null;
-    const object: *const c.WObjDescriptor = objects.wObjectOf(id) orelse return null;
+    const object: *const objects.Object = objects.wObjectOf(id) orelse return null;
     switch (object.parent_type) {
-        c.WCLASS_WINDOW => return @ptrCast(@alignCast(object.parent)),
-        c.WCLASS_FRAME => {
-            const frame: *const c.WFrameWindow = @ptrCast(@alignCast(object.parent));
+        .window => return @ptrCast(@alignCast(object.parent)),
+        .frame => {
+            const frame: *const framewin.Frame = @ptrCast(@alignCast(object.parent));
             return if (frame.flags.is_client_window_frame) @ptrCast(@alignCast(frame.child)) else null;
         },
         else => return null,
@@ -40,12 +170,12 @@ pub fn wWindowCreate() *Window {
     object.handle_mousedown = windowclicks.pressed;
     object.parent = window;
     object.self = window;
-    object.parent_type = c.WCLASS_WINDOW;
+    object.parent_type = .window;
     return window;
 }
 
 /// The last one of the list. It had the focus longest ago, or never.
-pub fn addToList(screen: *c.WScreen, window: *Window) void {
+pub fn addToList(screen: *screens.Screen, window: *Window) void {
     window.next = null;
     window.prev = null;
     const first: *Window = screen.focused_window orelse {
@@ -64,7 +194,7 @@ pub fn lastFrom(window: *Window) *Window {
 }
 
 /// Whether it is still among the windows of the screen. What handles other events may lose it.
-pub fn wWindowIsThere(screen: *const c.WScreen, wanted: ?*const Window) c.Bool {
+pub fn wWindowIsThere(screen: *const screens.Screen, wanted: ?*const Window) c.Bool {
     var next: ?*const Window = screen.focused_window;
     while (next) |window| : (next = window.prev) if (window == wanted) return c.True;
     return c.False;
@@ -72,7 +202,7 @@ pub fn wWindowIsThere(screen: *const c.WScreen, wanted: ?*const Window) c.Bool {
 
 /// Another window hides it completely.
 pub fn wWindowIsFullyCovered(window: *const Window) c.Bool {
-    const screen: *const c.WScreen = window.screen_ptr;
+    const screen: *const screens.Screen = window.screen_ptr;
     const rect: Rect = .of(window);
     var next: ?*const Window = screen.focused_window;
     while (next) |other| : (next = other.prev) {
@@ -99,7 +229,7 @@ const Rect = struct {
     y2: i64,
 
     fn of(window: *const Window) Rect {
-        const core: *const c.WCoreWindow = window.frame.*.core;
+        const core: *const cores.Core = window.frame.*.core;
         const x: i64 = window.frame_x;
         const y: i64 = window.frame_y;
         return .{ .x1 = x, .y1 = y, .x2 = x + core.width, .y2 = y + core.height };

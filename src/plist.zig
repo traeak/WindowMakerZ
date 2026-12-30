@@ -3,23 +3,24 @@
 const std = @import("std");
 const common = @import("common.zig");
 const defaults = @import("defaults.zig");
+const screens = @import("screen.zig");
 const paths = @import("base").paths;
 const proplist = @import("base").proplist;
-const PropList = proplist.PropList;
+pub const PropList = proplist.PropList;
 const c = common.c;
 
 // Some C structures have property lists. These are the same with another type.
 
-pub fn of(list: ?*c.WMPropList) ?*PropList {
+pub fn of(list: ?*PropList) ?*PropList {
     return @ptrCast(@alignCast(list));
 }
 
-pub fn forC(list: ?*PropList) ?*c.WMPropList {
+pub fn forC(list: ?*PropList) ?*PropList {
     return @ptrCast(list);
 }
 
 /// What the last session has left. Null before it is read.
-pub fn sessionOf(screen: *const c.WScreen) ?*PropList {
+pub fn sessionOf(screen: *const screens.Screen) ?*PropList {
     return of(screen.session_state);
 }
 

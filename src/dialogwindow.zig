@@ -15,14 +15,17 @@ const present = @import("x11/present.zig");
 const properties = @import("x11/properties.zig");
 const selection = @import("x11/selection.zig");
 const balloonpaint = @import("balloonpaint.zig");
+const cores = @import("x11/window.zig");
 const cursors = @import("x11/cursors.zig");
 const focus = @import("focus.zig");
 const framewin = @import("framewin.zig");
 const keyboard = @import("x11/keyboard.zig");
 const manage = @import("manage.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const stacking = @import("stacking.zig");
 const unmanage = @import("unmanage.zig");
+const window_zig = @import("window.zig");
 const windowframe = @import("windowframe.zig");
 const windowplace = @import("windowplace.zig");
 const xinerama = @import("xinerama.zig");
@@ -65,7 +68,7 @@ const events = c.ButtonPressMask | c.ButtonReleaseMask | c.PointerMotionMask |
 
 pub const DialogWindow = struct {
     /// None if there is no window manager.
-    screen: ?*c.WScreen,
+    screen: ?*screens.Screen,
     context: *c.RContext,
     panel: ui.Panel,
     window: c.Window = c.None,
@@ -73,7 +76,7 @@ pub const DialogWindow = struct {
     /// buttons there to notice clicks, which come to the inner window later.
     outer: c.Window = c.None,
     picture: ?present.Picture = null,
-    managed: ?*c.WWindow = null,
+    managed: ?*window_zig.Window = null,
     /// The window that it is about.
     owner: c.Window = c.None,
     /// Whether it gets the keys as soon as it is visible.
@@ -114,7 +117,7 @@ pub const DialogWindow = struct {
         }
     };
 
-    pub fn init(dialog: *DialogWindow, screen: *c.WScreen, w: i32, h: i32) void {
+    pub fn init(dialog: *DialogWindow, screen: *screens.Screen, w: i32, h: i32) void {
         dialog.initAlone(screen.rcontext.?, w, h);
         dialog.screen = screen;
     }
@@ -186,7 +189,7 @@ pub const DialogWindow = struct {
         managed.frame.*.on_click_right = clickClose;
     }
 
-    fn clickClose(_: ?*c.WCoreWindow, data: ?*anyopaque, _: ?*c.WEvent) callconv(.c) void {
+    fn clickClose(_: ?*cores.Core, data: ?*anyopaque, _: ?*x11.Event) callconv(.c) void {
         for (windows.items) |dialog| if (@as(?*anyopaque, @ptrCast(dialog.managed)) == data) {
             if (dialog.waits()) return;
             if (dialog.on_close) |on_close| on_close.call(on_close.context);
@@ -236,7 +239,7 @@ pub const DialogWindow = struct {
         present.raise(dialog.window);
         input.focus(dialog.window);
         while (!done.*) {
-            var event: c.WEvent = undefined;
+            var event: x11.Event = undefined;
             x11.next(&event);
             if (event.type == c.KeyPress) dialog.handleKey(&event) else _ = wDialogHandleEvent(&event);
         }
@@ -356,7 +359,7 @@ pub const DialogWindow = struct {
     }
 
     /// How many there were at the same place without a pause.
-    fn countClicks(dialog: *DialogWindow, event: *const c.WEvent) u32 {
+    fn countClicks(dialog: *DialogWindow, event: *const x11.Event) u32 {
         const last = dialog.last_press;
         const soon = event.time -% last.time <= @as(c.Time, @intCast(preferences.dblclick_time));
         const near = @abs(event.x - last.x) < 4 and @abs(event.y - last.y) < 4;
@@ -365,7 +368,7 @@ pub const DialogWindow = struct {
         return clicks;
     }
 
-    fn handlePointer(dialog: *DialogWindow, event: *const c.WEvent) void {
+    fn handlePointer(dialog: *DialogWindow, event: *const x11.Event) void {
         switch (event.type) {
             c.ButtonPress => switch (event.button) {
                 c.Button1 => dialog.handle(.{ .press = .{ .x = event.x, .y = event.y, .clicks = dialog.countClicks(event) } }),
@@ -393,7 +396,7 @@ pub const DialogWindow = struct {
         }
     }
 
-    fn handleKey(dialog: *DialogWindow, event: *c.WEvent) void {
+    fn handleKey(dialog: *DialogWindow, event: *x11.Event) void {
         var symbol: c.KeySym = c.NoSymbol;
         var buffer: [64]u8 = undefined;
         const text = dialog.input.lookup(event, &symbol, &buffer);
@@ -494,7 +497,7 @@ pub const DialogWindow = struct {
 
 /// Whether the event was for a dialog and for nobody else. Keys come later, when
 /// it is clear that they are no shortcuts.
-pub fn wDialogHandleEvent(event: *const c.WEvent) c.Bool {
+pub fn wDialogHandleEvent(event: *const x11.Event) c.Bool {
     const dialog = for (windows.items) |dialog| {
         if (dialog.window == event.window or dialog.outer == event.window) break dialog;
     } else return c.False;
@@ -522,7 +525,7 @@ pub fn wDialogHandleEvent(event: *const c.WEvent) c.Bool {
 }
 
 /// Whether the window is one of a dialog.
-pub fn wDialogHandleKey(window: *const c.WWindow, event: *c.WEvent) c.Bool {
+pub fn wDialogHandleKey(window: *const window_zig.Window, event: *x11.Event) c.Bool {
     for (windows.items) |dialog| if (dialog.managed == window) {
         if (!dialog.waits()) dialog.handleKey(event);
         return c.True;

@@ -1,5 +1,22 @@
 //! What programs of GNUstep agree upon with the window manager.
 
+const c = @import("common.zig").c;
+
+/// What a program of GNUstep wants for a window.
+pub const Attributes = extern struct {
+    /// See given.
+    flags: c.CARD32,
+    window_style: c.CARD32,
+    window_level: c.CARD32,
+    reserved: c.CARD32,
+    miniaturize_pixmap: c.Pixmap,
+    close_pixmap: c.Pixmap,
+    miniaturize_mask: c.Pixmap,
+    close_mask: c.Pixmap,
+    /// See extra.
+    extra_flags: c.CARD32,
+};
+
 pub const atoms = struct {
     pub const attributes = "_GNUSTEP_WM_ATTR";
     pub const miniaturize = "_GNUSTEP_WM_MINIATURIZE_WINDOW";

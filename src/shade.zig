@@ -7,6 +7,8 @@ const focus = @import("focus.zig");
 const framewin = @import("framewin.zig");
 const notifications = @import("notifications.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
+const windows = @import("window.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
 const cast = common.cast;
@@ -22,14 +24,14 @@ const speeds = [_]Speed{
     .{ .steps = c.SHADE_STEPS_US, .delay = c.SHADE_DELAY_US },
 };
 
-fn changed(window: *c.WWindow) void {
+fn changed(window: *windows.Window) void {
     notifications.changed_state.tell(.{ .window = window });
 }
 
 /// Handles other events at the end. The window may be gone then.
-pub fn wShadeWindow(window: *c.WWindow) void {
+pub fn wShadeWindow(window: *windows.Window) void {
     if (window.flags.shaded) return;
-    const screen: *c.WScreen = window.screen_ptr;
+    const screen: *screens.Screen = window.screen_ptr;
     const frame = window.frame;
 
     x11_client.wClientLower(window);
@@ -49,7 +51,7 @@ pub fn wShadeWindow(window: *c.WWindow) void {
     if (@hasDecl(c, "USE_ANIMATIONS") and !screen.flags.startup) events.wHandlePendingEvents();
 }
 
-pub fn wUnshadeWindow(window: *c.WWindow) void {
+pub fn wUnshadeWindow(window: *windows.Window) void {
     if (!window.flags.shaded) return;
     const frame = window.frame;
     window.flags.shaded = false;
@@ -67,11 +69,11 @@ pub fn wUnshadeWindow(window: *c.WWindow) void {
     changed(window);
 }
 
-fn fullHeight(window: *const c.WWindow) i64 {
+fn fullHeight(window: *const windows.Window) i64 {
     return @as(i64, window.frame.*.top_width) + window.client.height + window.frame.*.bottom_width;
 }
 
-fn isAnimated(window: *const c.WWindow) bool {
+fn isAnimated(window: *const windows.Window) bool {
     return @hasDecl(c, "USE_ANIMATIONS") and !window.flags.skip_next_animation and preferences.no_animations == 0;
 }
 
@@ -79,7 +81,7 @@ fn currentSpeed() Speed {
     return speeds[cast(usize, preferences.shade_speed)];
 }
 
-fn rollUp(window: *c.WWindow) void {
+fn rollUp(window: *windows.Window) void {
     const start = c.time(null);
     const speed = currentSpeed();
     const core = window.frame.*.core;
@@ -100,7 +102,7 @@ fn rollUp(window: *c.WWindow) void {
     x11_client.wClientMove(window, 0, top);
 }
 
-fn unroll(window: *c.WWindow) void {
+fn unroll(window: *windows.Window) void {
     const start = c.time(null);
     const speed = currentSpeed();
     const core = window.frame.*.core;

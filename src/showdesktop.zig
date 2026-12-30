@@ -7,21 +7,22 @@ const ewmh = @import("ewmh.zig");
 const focus = @import("focus.zig");
 const miniaturize = @import("miniaturize.zig");
 const properties = @import("x11/properties.zig");
+const screens = @import("screen.zig");
 const stacking = @import("stacking.zig");
 const window_zig = @import("window.zig");
 const workspaces = @import("workspace.zig");
 const c = common.c;
 const gpa = common.gpa;
-const Window = c.WWindow;
+const Window = window_zig.Window;
 
-pub fn tell(screen: *c.WScreen, shown: bool) void {
+pub fn tell(screen: *screens.Screen, shown: bool) void {
     properties.wSetNumber(screen.root_win, ewmh.atom(.showing_desktop), c.XA_CARDINAL, @intFromBool(shown));
 }
 
 /// Miniaturizing handles other events, and one of them can be the same message.
 var is_hiding = false;
 
-pub fn show(screen: *c.WScreen) void {
+pub fn show(screen: *screens.Screen) void {
     if (is_hiding) return;
     const data = ewmh.dataOf(screen).?;
     if (data.hidden != null) return bringBack(screen);
@@ -49,12 +50,12 @@ pub fn show(screen: *c.WScreen) void {
     tell(screen, true);
 }
 
-fn isThere(screen: *const c.WScreen, window: *const Window) bool {
+fn isThere(screen: *const screens.Screen, window: *const Window) bool {
     return window_zig.wWindowIsThere(screen, window) != 0;
 }
 
 /// Those of the list that are still there, from top to bottom.
-fn byStacking(screen: *c.WScreen, windows: []const *Window) std.ArrayList(*Window) {
+fn byStacking(screen: *screens.Screen, windows: []const *Window) std.ArrayList(*Window) {
     var sorted: std.ArrayList(*Window) = .empty;
     var cores = Levels.of(screen).fromTop();
     while (cores.next()) |core| {
@@ -67,7 +68,7 @@ fn byStacking(screen: *c.WScreen, windows: []const *Window) std.ArrayList(*Windo
 /// Does nothing if the desktop is not shown.
 ///
 /// This handles other events, so any window can be gone afterwards.
-pub fn bringBack(screen: *c.WScreen) void {
+pub fn bringBack(screen: *screens.Screen) void {
     if (is_hiding) return;
     const data = ewmh.dataOf(screen).?;
     const windows = data.hidden orelse return;

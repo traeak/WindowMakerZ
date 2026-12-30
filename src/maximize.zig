@@ -8,14 +8,16 @@ const heads = @import("heads.zig");
 const notifications = @import("notifications.zig");
 const placement = @import("placement.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const shade = @import("shade.zig");
 const windowplace = @import("windowplace.zig");
+const windows = @import("window.zig");
 const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
 const cast = common.cast;
 const hasAttribute = common.hasAttribute;
-const Window = c.WWindow;
+const Window = windows.Window;
 
 /// The numbers may come from programs and settings, so all of this wraps.
 const Place = struct {
@@ -79,7 +81,7 @@ pub fn update_saved_geometry(window: *Window) void {
 /// The monitor matters only if the user did not do this with the mouse.
 pub fn wMaximizeWindow(window: *Window, requested: c_int, wanted_head: c_int) void {
     if (!common.isResizable(window)) return;
-    const screen: *c.WScreen = window.screen_ptr;
+    const screen: *screens.Screen = window.screen_ptr;
     const borders: c_int = if (common.hasBorder(window)) screen.frame_border_width * 2 else 0;
     const covers_all = hasAttribute(window, "full_maximize");
 
@@ -327,7 +329,7 @@ pub const Order = enum { clockwise, counterclockwise };
 /// To the next monitor, at the same place there. It is not maximized anymore, so that one
 /// can maximize it there.
 pub fn moveToNextMonitor(window: *Window, order: Order) void {
-    const screen: *c.WScreen = window.screen_ptr;
+    const screen: *screens.Screen = window.screen_ptr;
     const head = xinerama.wGetHeadForWindow(window);
     const tries: [4]heads.Direction = switch (order) {
         .clockwise => .{ .right, .down, .left, .up },

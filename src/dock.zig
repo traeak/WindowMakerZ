@@ -20,14 +20,46 @@ const names = @import("names.zig");
 const xinerama = @import("xinerama.zig");
 const appicons = @import("appicon.zig");
 const applications = @import("application.zig");
+const menus = @import("menu.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const windowlevels = @import("windowlevels.zig");
+const windows = @import("window.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
 const tr = common.tr;
+
+/// The dock, the clip or a drawer.
+pub const Dock = extern struct {
+    screen_ptr: [*c]screens.Screen,
+    /// Of the first icon.
+    x_pos: c_int,
+    y_pos: c_int,
+    /// An empty slot has null.
+    icon_array: [*c][*c]appicons.AppIcon,
+    max_icons: c_int,
+    icon_count: c_int,
+    /// See kinds.
+    type: c_int,
+    auto_expand_magic: timers.Timer,
+    auto_collapse_magic: timers.Timer,
+    auto_raise_magic: timers.Timer,
+    auto_lower_magic: timers.Timer,
+    auto_collapse: bool,
+    /// When the pointer enters or leaves it.
+    auto_raise_lower: bool,
+    on_right_side: bool,
+    collapsed: bool,
+    mapped: bool,
+    lowered: bool,
+    /// Takes new icons by itself.
+    attract_icons: bool,
+    lclip_button_pushed: bool,
+    rclip_button_pushed: bool,
+    menu: [*c]menus.Menu,
+};
 
 pub const kinds = struct {
     pub const dock: c_int = 0;
@@ -42,9 +74,8 @@ pub const outcome = struct {
     pub const success: c_int = 2;
 };
 
-pub const AppIcon = c.WAppIcon;
-pub const Dock = c.WDock;
-pub const Screen = c.WScreen;
+pub const AppIcon = appicons.AppIcon;
+pub const Screen = screens.Screen;
 
 pub const has_drops = @hasDecl(c, "USE_DOCK_XDND");
 
@@ -61,7 +92,7 @@ pub fn screenOf(icon: *const AppIcon) *Screen {
     return icon.icon.*.core.*.screen_ptr;
 }
 
-pub fn coreOf(icon: *const AppIcon) *c.WCoreWindow {
+pub fn coreOf(icon: *const AppIcon) *cores.Core {
     return icon.icon.*.core;
 }
 
@@ -222,7 +253,7 @@ pub fn isNoCommand(command: [*:0]const u8) bool {
 /// Some programs tell it.
 fn findCommand(icon: *AppIcon) bool {
     if (icon.command != null) return true;
-    const owner: *c.WWindow = icon.icon.*.owner orelse return false;
+    const owner: *windows.Window = icon.icon.*.owner orelse return false;
     icon.command = names.GetCommandForWindow(owner.client_win);
     return icon.command != null;
 }
@@ -324,7 +355,7 @@ pub fn wDockDetach(dock: *Dock, icon: *AppIcon) void {
     // It has to know its dock for this
     _ = wClipMakeIconOmnipresent(icon, c.False);
 
-    const image: *c.WIcon = icon.icon;
+    const image: *icon_zig.Icon = icon.icon;
     icon.docked = false;
     icon.dock = null;
     icon.attracted = false;
@@ -353,7 +384,7 @@ pub fn wDockDetach(dock: *Dock, icon: *AppIcon) void {
         descriptor.handle_mousedown = appicons.appIconMouseDown;
         descriptor.handle_enternotify = null;
         descriptor.handle_leavenotify = null;
-        descriptor.parent_type = c.WCLASS_APPICON;
+        descriptor.parent_type = .app_icon;
         descriptor.parent = icon;
         stacking_zig.ChangeStackingLevel(image.core, windowlevels.icons);
         iconpaint.wIconPaint(image);
@@ -390,7 +421,7 @@ pub fn wClipMakeIconOmnipresent(icon: *AppIcon, omnipresent: c_int) c_int {
 
     if (omnipresent == 0) {
         icon.omnipresent = false;
-        var link: *[*c]c.WAppIconChain = &screen.global_icons;
+        var link: *[*c]appicons.Chain = &screen.global_icons;
         while (link.* != null) : (link = &link.*.*.next) if (link.*.*.aicon == @as([*c]AppIcon, icon)) {
             const found = link.*;
             link.* = found.*.next;
@@ -402,7 +433,7 @@ pub fn wClipMakeIconOmnipresent(icon: *AppIcon, omnipresent: c_int) c_int {
     }
     if (!canBeOmnipresent(icon)) return outcome.failed;
     icon.omnipresent = true;
-    const new = gpa.create(c.WAppIconChain) catch common.oom();
+    const new = gpa.create(appicons.Chain) catch common.oom();
     new.* = .{ .aicon = icon, .next = screen.global_icons };
     screen.global_icons = new;
     screen.global_icon_count += 1;
@@ -416,7 +447,7 @@ pub fn wClipUpdateForWorkspaceChange(screen: *Screen, number: c_int) void {
     if (screen.current_workspace == number) return;
     const old: *Dock = currentClip(screen).?;
 
-    var next: ?*c.WAppIconChain = screen.global_icons;
+    var next: ?*appicons.Chain = screen.global_icons;
     while (next) |link| : (next = link.next) {
         const icon: *AppIcon = link.aicon;
         _ = wDockMoveIconBetweenDocks(icon.dock, clip, icon, icon.xindex, icon.yindex);
@@ -469,7 +500,7 @@ pub fn wDockRaise(dock: *Dock) void {
 }
 
 pub fn wDockRaiseLower(dock: *Dock) void {
-    const stacking: *c.WStacking = coreOf(mainIcon(dock)).stacking;
+    const stacking: *cores.Stacking = coreOf(mainIcon(dock)).stacking;
     const is_on_top = stacking.above == null or stacking.above.*.stacking.*.window_level != stacking.window_level;
     if (is_on_top) wDockLower(dock) else wDockRaise(dock);
 }

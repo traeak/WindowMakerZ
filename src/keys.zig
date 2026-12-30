@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const dialogwindow = @import("dialogwindow.zig");
+const events = @import("x11/events.zig");
 const framepaint = @import("framepaint.zig");
 const global = @import("global.zig");
 const input = @import("x11/input.zig");
@@ -16,15 +17,17 @@ const c = common.c;
 const keycommands = @import("keycommands.zig");
 const keytree = @import("keytree.zig");
 const marks = @import("marks.zig");
+const menus = @import("menu.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const startup = @import("startup.zig");
 const windows = @import("window.zig");
 
 const shortcut = &global.shortcut;
 
-pub fn pressed(event: *c.WEvent) void {
+pub fn pressed(event: *events.Event) void {
     // The pointer may be on a screen that is not ours, but the key is for us
-    const screen: *c.WScreen = startup.wScreenForRootWindow(event.root) orelse startup.wScreenForWindow(event.window) orelse return;
+    const screen: *screens.Screen = startup.wScreenForRootWindow(event.root) orelse startup.wScreenForWindow(event.window) orelse return;
     // Without CapsLock and the like
     const modifiers = event.state & shortcut.modifiers_mask;
     if (screen.flags.mark_capture_mode != marks.purpose.none) return marks.keyPressed(screen, event, modifiers);
@@ -58,13 +61,13 @@ pub fn pressed(event: *c.WEvent) void {
 }
 
 /// Does everything that has this shortcut.
-fn run(key: *const keytree.Node, screen: *c.WScreen, event: *c.WEvent, position: ?*keytree.Node) void {
-    var window: ?*c.WWindow = screen.focused_window;
+fn run(key: *const keytree.Node, screen: *screens.Screen, event: *events.Event, position: ?*keytree.Node) void {
+    var window: ?*windows.Window = screen.focused_window;
     const version = shortcut.tree_version;
     var next: ?*keytree.Action = key.actions;
     while (next) |action| : (next = action.next) {
         if (action.type == .menu) {
-            const entry: *c.WMenuEntry = @ptrCast(@alignCast(action.u.menu.entry));
+            const entry: *menus.Entry = @ptrCast(@alignCast(action.u.menu.entry));
             entry.callback.?(@ptrCast(@alignCast(action.u.menu.menu)), entry);
         } else {
             keycommands.run(action.u.wkbd_idx, screen, window, event);
@@ -85,9 +88,9 @@ fn run(key: *const keytree.Node, screen: *c.WScreen, event: *c.WEvent, position:
 var depth: u8 = 0;
 
 /// Keys for a dialog can get here, and it can send them back.
-fn giveToDialog(screen: *c.WScreen, event: *c.WEvent) void {
+fn giveToDialog(screen: *screens.Screen, event: *events.Event) void {
     if (depth > 10) return common.warning(@src(), "problem with key event processing code", .{});
-    const window: *c.WWindow = screen.focused_window orelse return;
+    const window: *windows.Window = screen.focused_window orelse return;
     if (!window.flags.internal_window) return;
     depth += 1;
     defer depth -= 1;
@@ -99,7 +102,7 @@ fn giveToDialog(screen: *c.WScreen, event: *c.WEvent) void {
 /// The value of wKeyboardGrabs when we grabbed it.
 var chain_grab: c_uint = 0;
 
-fn grabForChain(screen: *c.WScreen) void {
+fn grabForChain(screen: *screens.Screen) void {
     input.wGrabKeyboard(screen.root_win, c.False);
     chain_grab = input.wKeyboardGrabs;
 }
@@ -147,8 +150,8 @@ pub fn keyboardChanged() void {
 /// The user has chosen another language, which belongs to the window from now on.
 pub fn languageChanged() void {
     for (0..@intCast(global.screen_count)) |i| {
-        const screen: *c.WScreen = startup.wScreenWithNumber(@intCast(i)).?;
-        const window: *c.WWindow = screen.focused_window orelse continue;
+        const screen: *screens.Screen = startup.wScreenWithNumber(@intCast(i)).?;
+        const window: *windows.Window = screen.focused_window orelse continue;
         if (!window.flags.focused) continue;
         const frame = window.frame;
         const language = keyboard.wLanguage();

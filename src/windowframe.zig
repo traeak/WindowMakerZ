@@ -12,19 +12,21 @@ const notifications = @import("notifications.zig");
 const pictures = @import("pictures.zig");
 const pixmaps = @import("pixmap.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 const has_language = @import("framepaint.zig").has_language;
 const windowclicks = @import("windowclicks.zig");
 const windowplace = @import("windowplace.zig");
+const windows = @import("window.zig");
 const x11_client = @import("x11/client.zig");
 
-const Window = c.WWindow;
-const Frame = c.WFrameWindow;
+const Window = windows.Window;
+const Frame = framewin.Frame;
 
 /// `like` is what is known about the window of the program, or null for our own ones.
 pub fn create(window: *Window, level: c_int, place: geometry.Rect, parts: c_int, like: ?*const x11_client.Info) *Frame {
-    const screen: *c.WScreen = window.screen_ptr;
+    const screen: *screens.Screen = window.screen_ptr;
     var flags = parts;
     if (has_language and preferences.modelock != 0) flags |= framewin.features.language_button;
     const frame: *Frame = framewin.wFrameWindowCreate(
@@ -82,7 +84,7 @@ pub fn listenToCore(window: *Window) void {
     const object = &window.frame.*.core.*.descriptor;
     object.handle_mousedown = windowclicks.pressed;
     object.parent = window;
-    object.parent_type = c.WCLASS_WINDOW;
+    object.parent_type = .window;
 }
 
 /// After a change of the settings.
@@ -119,19 +121,19 @@ pub fn wWindowUpdateName(window: *Window, title: ?[*:0]const u8) void {
 
 pub fn wWindowUpdateButtonImages(window: *Window) void {
     if (!common.hasTitlebar(window)) return;
-    const screen: *c.WScreen = window.screen_ptr;
+    const screen: *screens.Screen = window.screen_ptr;
     const frame: *Frame = window.frame;
-    const own: ?*const c.GNUstepWMAttributes = window.wm_gnustep_attr;
+    const own: ?*const gnustep.Attributes = window.wm_gnustep_attr;
 
     if (!hasAttribute(window, "no_miniaturize_button")) {
-        const image: ?*c.WPixmap = if (own) |known|
+        const image: ?*pixmaps.Pixmap = if (own) |known|
             ownImage(screen, frame.lbutton_image, known, gnustep.given.miniaturize_pixmap, known.miniaturize_pixmap, gnustep.given.miniaturize_mask, known.miniaturize_mask)
         else
             null;
         setImage(&frame.lbutton_image, image orelse screen.b_pixmaps[pictures.buttons.iconify]);
     }
     if (!hasAttribute(window, "no_close_button")) {
-        const image: ?*c.WPixmap = if (own) |known|
+        const image: ?*pixmaps.Pixmap = if (own) |known|
             ownImage(screen, frame.rbutton_image, known, gnustep.given.close_pixmap, known.close_pixmap, gnustep.given.close_mask, known.close_mask)
         else
             null;
@@ -150,21 +152,21 @@ pub fn wWindowUpdateButtonImages(window: *Window) void {
 /// From the program. Null if it has none for this button. If it is still the same, nothing
 /// is read again.
 fn ownImage(
-    screen: *c.WScreen,
-    old: ?*c.WPixmap,
-    attributes: *const c.GNUstepWMAttributes,
+    screen: *screens.Screen,
+    old: ?*pixmaps.Pixmap,
+    attributes: *const gnustep.Attributes,
     image_flag: c_int,
     image: c.Pixmap,
     mask_flag: c_int,
     wanted_mask: c.Pixmap,
-) ?*c.WPixmap {
+) ?*pixmaps.Pixmap {
     if (attributes.flags & @as(c_uint, @intCast(image_flag)) == 0) return null;
     const mask = if (attributes.flags & @as(c_uint, @intCast(mask_flag)) != 0) wanted_mask else c.None;
     if (old) |known| if (image != c.None and known.client_image == image and known.client_mask == mask) return known;
     return pixmaps.wPixmapCreateFromClient(screen, image, mask);
 }
 
-fn setImage(button: *[*c]c.WPixmap, image: ?*c.WPixmap) void {
+fn setImage(button: *[*c]pixmaps.Pixmap, image: ?*pixmaps.Pixmap) void {
     if (button.* == image) return;
     if (button.* != null and !button.*.*.shared) pixmaps.wPixmapDestroy(button.*);
     button.* = image;

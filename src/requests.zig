@@ -3,6 +3,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const cursors = @import("x11/cursors.zig");
+const events_zig = @import("x11/events.zig");
 const ewmh = @import("ewmh.zig");
 const focus = @import("focus.zig");
 const fullscreen = @import("fullscreen.zig");
@@ -11,6 +12,7 @@ const input = @import("x11/input.zig");
 const movewindow = @import("movewindow.zig");
 const pagerinfo = @import("pagerinfo.zig");
 const resizewindow = @import("resizewindow.zig");
+const screens = @import("screen.zig");
 const showdesktop = @import("showdesktop.zig");
 const startup = @import("startup.zig");
 const windowicon = @import("windowicon.zig");
@@ -24,17 +26,17 @@ const atom = ewmh.atom;
 const hasAttribute = common.hasAttribute;
 
 /// Returns whether the message was one of these.
-pub fn received(event: *const c.WEvent) bool {
+pub fn received(event: *const events_zig.Event) bool {
     if (startup.wScreenForWindow(event.window)) |screen| if (forScreen(screen, event)) return true;
-    const window: *c.WWindow = windows.wWindowFor(event.window) orelse return false;
+    const window: *windows.Window = windows.wWindowFor(event.window) orelse return false;
     return forWindow(window, event);
 }
 
-pub fn rootPropertyChanged(screen: *c.WScreen, property: c.Atom) void {
+pub fn rootPropertyChanged(screen: *screens.Screen, property: c.Atom) void {
     if (property == atom(.desktop_names)) pagerinfo.takeNames(screen);
 }
 
-fn forScreen(screen: *c.WScreen, event: *const c.WEvent) bool {
+fn forScreen(screen: *screens.Screen, event: *const events_zig.Event) bool {
     const kind = event.message_type;
     const first = event.data.l[0];
     if (kind == atom(.current_desktop)) {
@@ -49,7 +51,7 @@ fn forScreen(screen: *c.WScreen, event: *const c.WEvent) bool {
     return true;
 }
 
-fn setWorkspaceCount(screen: *c.WScreen, wanted: c_long) void {
+fn setWorkspaceCount(screen: *screens.Screen, wanted: c_long) void {
     const count = screen.workspace_count;
     if (wanted > count) return workspaces.wWorkspaceMake(screen, @truncate(wanted -% count));
     var number = count - 1;
@@ -59,7 +61,7 @@ fn setWorkspaceCount(screen: *c.WScreen, wanted: c_long) void {
     }
 }
 
-fn forWindow(window: *c.WWindow, event: *const c.WEvent) bool {
+fn forWindow(window: *windows.Window, event: *const events_zig.Event) bool {
     const kind = event.message_type;
     const data = &event.data.l;
     if (kind == atom(.active_window)) {
@@ -88,9 +90,9 @@ fn forWindow(window: *c.WWindow, event: *const c.WEvent) bool {
 
 /// Programs should not take the user to another workspace, unless a pager asks for it or the
 /// settings of the window allow it.
-fn activate(window: *c.WWindow, source: c_long) void {
+fn activate(window: *windows.Window, source: c_long) void {
     const from_pager = 2;
-    const screen: *c.WScreen = window.screen_ptr;
+    const screen: *screens.Screen = window.screen_ptr;
     if (window.frame.*.workspace != screen.current_workspace and source != from_pager and
         !hasAttribute(window, "focus_across_wksp")) return;
     showdesktop.bringBack(screen);
@@ -98,14 +100,14 @@ fn activate(window: *c.WWindow, source: c_long) void {
     if (windows.wWindowIsThere(screen, window) != 0) _ = focus.wMakeWindowVisible(window);
 }
 
-fn moveToWorkspace(window: *c.WWindow, wanted: c_long) void {
+fn moveToWorkspace(window: *windows.Window, wanted: c_long) void {
     if (wanted == -1) return windows.wWindowSetOmnipresent(window, c.True);
     if (common.isOmnipresent(window)) windows.wWindowSetOmnipresent(window, c.False);
     windowplace.wWindowChangeWorkspace(window, @truncate(wanted));
 }
 
 /// Programs that draw their own title bar let us do it when the user drags that.
-fn moveOrResize(window: *c.WWindow, data: *const [5]c_long) void {
+fn moveOrResize(window: *windows.Window, data: *const [5]c_long) void {
     const x: c_int = @truncate(data[0]);
     const y: c_int = @truncate(data[1]);
     const direction: c_int = @truncate(data[2]);
@@ -138,7 +140,7 @@ fn moveOrResize(window: *c.WWindow, data: *const [5]c_long) void {
     window.moveresize.active = 1;
     window.moveresize.resize_edge = direction;
 
-    var event = std.mem.zeroes(c.WEvent);
+    var event = std.mem.zeroes(events_zig.Event);
     event.type = c.MotionNotify;
     event.x_root = x;
     event.y_root = y;

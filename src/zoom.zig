@@ -7,6 +7,7 @@ const geometry = @import("geometry.zig");
 const input = @import("x11/input.zig");
 const outline = @import("x11/outline.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const c = common.c;
 const cast = common.cast;
 
@@ -41,7 +42,7 @@ const Box = struct {
 pub const Rect = struct { x: c_int, y: c_int, width: c_int, height: c_int };
 
 /// In the style that the user likes.
-pub fn animate(screen: *c.WScreen, from: Rect, to: Rect) void {
+pub fn animate(screen: *screens.Screen, from: Rect, to: Rect) void {
     const chosen: c_int = preferences.iconification_style;
     const style = if (chosen == preferences.iconification.random) @mod(rand(), 3) else chosen;
     switch (style) {
@@ -73,7 +74,7 @@ fn between(from: Rect, to: Rect) Box {
 const Turn = struct { steps: comptime_float, frames: comptime_float, turns: comptime_float, delay: c_uint };
 
 fn turn(
-    screen: *c.WScreen,
+    screen: *screens.Screen,
     from: Rect,
     to: Rect,
     comptime how: Turn,
@@ -139,7 +140,7 @@ fn flipped(box: Box, angle: f32) [4]geometry.Point {
 }
 
 /// Straight, with some that follow the first one.
-fn zoom(screen: *c.WScreen, from: Rect, to: Rect) void {
+fn zoom(screen: *screens.Screen, from: Rect, to: Rect) void {
     const steps = c.MINIATURIZE_ANIMATION_STEPS_Z;
     const step = between(from, to).dividedBy(steps);
     var boxes: [c.MINIATURIZE_ANIMATION_FRAMES_Z]Box = @splat(.of(from.x, from.y, from.width, from.height));
@@ -155,6 +156,6 @@ fn zoom(screen: *c.WScreen, from: Rect, to: Rect) void {
     }
 }
 
-fn toggle(screen: *c.WScreen, box: Box) void {
+fn toggle(screen: *screens.Screen, box: Box) void {
     outline.wToggleRectangle(screen, whole(box.x), whole(box.y), whole(box.width), whole(box.height));
 }

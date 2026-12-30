@@ -9,6 +9,7 @@ const maximize_zig = @import("maximize.zig");
 const miniaturize = @import("miniaturize.zig");
 const preferences = @import("preferences.zig");
 const properties = @import("x11/properties.zig");
+const screens = @import("screen.zig");
 const shade = @import("shade.zig");
 const stacking = @import("stacking.zig");
 const switchmenu = @import("switchmenu.zig");
@@ -20,16 +21,16 @@ const atom = ewmh.atom;
 const hasAttribute = common.hasAttribute;
 const isOmnipresent = common.isOmnipresent;
 
-pub fn tellWorkspace(window: *c.WWindow) void {
+pub fn tellWorkspace(window: *windows.Window) void {
     setWorkspace(window, if (isOmnipresent(window)) -1 else window.frame.*.workspace);
 }
 
-fn setWorkspace(window: *c.WWindow, number: c_long) void {
+fn setWorkspace(window: *windows.Window, number: c_long) void {
     properties.wSetNumber(window.client_win, atom(.wm_desktop), c.XA_CARDINAL, number);
 }
 
 /// The workspace too if that may have changed.
-pub fn tell(window: *c.WWindow, moved: bool) void {
+pub fn tell(window: *windows.Window, moved: bool) void {
     const flags = &window.flags;
     const is_everywhere = isOmnipresent(window);
     const has_sticky_icon = preferences.sticky_icons != 0;
@@ -62,14 +63,14 @@ pub fn tell(window: *c.WWindow, moved: bool) void {
 }
 
 /// The window does not belong to us anymore.
-pub fn forget(window: *c.WWindow) void {
+pub fn forget(window: *windows.Window) void {
     properties.wDeleteProperty(window.client_win, atom(.wm_desktop));
     properties.wDeleteProperty(window.client_win, atom(.wm_state));
     if (@hasDecl(c, "USE_XINERAMA")) properties.wDeleteProperty(window.client_win, atom(.wm_fullscreen_monitors));
     properties.wDeleteProperty(window.client_win, atom(.wm_allowed_actions));
 }
 
-pub fn tellActions(window: *c.WWindow) void {
+pub fn tellActions(window: *windows.Window) void {
     const is_resizable = common.isResizable(window);
     var actions: ewmh.List(10) = .{};
     if (!hasAttribute(window, "no_movable") and !window.flags.fullscreen) actions.add(.wm_action_move);
@@ -88,7 +89,7 @@ pub fn tellActions(window: *c.WWindow) void {
 }
 
 /// Before the window is shown for the first time, so this only notes it.
-pub fn startWith(window: *c.WWindow, state: c.Atom) void {
+pub fn startWith(window: *windows.Window, state: c.Atom) void {
     const flags = &window.flags;
     if (state == atom(.wm_state_sticky)) {
         if (!flags.omnipresent) windows.wWindowSetOmnipresent(window, c.True);
@@ -116,8 +117,8 @@ pub fn startWith(window: *c.WWindow, state: c.Atom) void {
 /// A program or a pager asks for a change of up to two states.
 ///
 /// Shading and miniaturizing handle other events, so the window can be gone afterwards.
-pub fn request(window: *c.WWindow, action: c_int, first: c.Atom, second: c.Atom) void {
-    const screen: *c.WScreen = window.screen_ptr;
+pub fn request(window: *windows.Window, action: c_int, first: c.Atom, second: c.Atom) void {
+    const screen: *screens.Screen = window.screen_ptr;
     const maximized = window.flags.maximized;
     for ([_]c.Atom{ first, second }, 0..) |state, i| {
         if (i > 0 and state == c.None) break;
@@ -138,7 +139,7 @@ pub fn request(window: *c.WWindow, action: c_int, first: c.Atom, second: c.Atom)
 const toggle = 2;
 
 /// 0 removes the state, and any other number adds it.
-fn change(window: *c.WWindow, state: c.Atom, action: c_int) void {
+fn change(window: *windows.Window, state: c.Atom, action: c_int) void {
     const flags = &window.flags;
     if (state == atom(.wm_state_sticky)) {
         const wanted = if (action == toggle) @intFromBool(!isOmnipresent(window)) else action;
@@ -177,7 +178,7 @@ fn wants(action: c_int, now: bool) bool {
     return if (action == toggle) !now else action != 0;
 }
 
-fn maximize(window: *c.WWindow, direction: c_int, action: c_int) void {
+fn maximize(window: *windows.Window, direction: c_int, action: c_int) void {
     const now: c_int = window.flags.maximized;
     const wanted = if (wants(action, now & direction != 0)) now | direction else now & ~direction;
     maximize_zig.wMaximizeWindow(window, wanted, xinerama.wGetHeadForWindow(window));

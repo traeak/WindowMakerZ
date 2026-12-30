@@ -12,6 +12,7 @@ const main = @import("main.zig");
 const menus = @import("menu.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const stacking = @import("stacking.zig");
 const startup = @import("startup.zig");
 const windows = @import("window.zig");
@@ -22,10 +23,10 @@ const Corner = @import("corners.zig").Corner;
 const Monitor = @import("corners.zig").Monitor;
 
 /// The pointer is in another window now.
-pub fn entered(event: *c.WEvent) void {
-    const screen: *c.WScreen = startup.wScreenForRootWindow(event.root) orelse return;
+pub fn entered(event: *events.Event) void {
+    const screen: *screens.Screen = startup.wScreenForRootWindow(event.root) orelse return;
 
-    const object: ?*c.WObjDescriptor = objects.wObjectOf(event.window);
+    const object: ?*objects.Object = objects.wObjectOf(event.window);
     if (object) |known| if (known.handle_enternotify) |handle| handle(known, event);
 
     if (windows.wWindowFor(event.window)) |window| {
@@ -47,7 +48,7 @@ pub fn entered(event: *c.WEvent) void {
 
 /// The window comes up after a while, also if it had the focus before: the pointer may
 /// have been on the root window for a moment.
-fn follow(screen: *c.WScreen, window: *c.WWindow) void {
+fn follow(screen: *screens.Screen, window: *windows.Window) void {
     const can_focus = !hasAttribute(window, "no_focusable");
     if (!window.flags.focused and can_focus) focus.wSetFocusTo(screen, window);
     timers.stop(&screen.autoRaiseTimer);
@@ -57,18 +58,18 @@ fn follow(screen: *c.WScreen, window: *c.WWindow) void {
     }
 }
 
-fn raise(screen: *c.WScreen) void {
+fn raise(screen: *screens.Screen) void {
     screen.autoRaiseTimer = 0;
-    const window: *c.WWindow = windows.wWindowFor(screen.autoRaiseWindow) orelse return;
+    const window: *windows.Window = windows.wWindowFor(screen.autoRaiseWindow) orelse return;
     if (window.flags.destroyed or !window.flags.focused) return;
     stacking.wRaiseFrame(window.frame.*.core);
     // Another window may be under the pointer now
     events.wWaitForServer();
 }
 
-pub fn moved(event: *const c.WEvent) void {
+pub fn moved(event: *const events.Event) void {
     if (preferences.scrollable_menus == 0 and preferences.hot_corners == 0) return;
-    const screen: *c.WScreen = startup.wScreenForRootWindow(event.root) orelse return;
+    const screen: *screens.Screen = startup.wScreenForRootWindow(event.root) orelse return;
     const x, const y = .{ event.x_root, event.y_root };
     const rect = xinerama.wGetRectForHead(screen, xinerama.wGetHeadForPoint(screen, .{ .x = x, .y = y }));
     const monitor: Monitor = .{
@@ -87,7 +88,7 @@ pub fn moved(event: *const c.WEvent) void {
 }
 
 /// The pointer has to stay in the corner for a while.
-fn watchCorners(screen: *c.WScreen, monitor: Monitor, x: c_int, y: c_int) void {
+fn watchCorners(screen: *screens.Screen, monitor: Monitor, x: c_int, y: c_int) void {
     const size = preferences.hot_corner_edge;
     const corner: Corner = @fromBackingInt(@intCast(screen.flags.in_hot_corner));
     if (corner == .none) {
@@ -102,7 +103,7 @@ fn watchCorners(screen: *c.WScreen, monitor: Monitor, x: c_int, y: c_int) void {
     }
 }
 
-fn runCorner(screen: *c.WScreen) void {
+fn runCorner(screen: *screens.Screen) void {
     screen.hot_corner_timer = 0;
     const corner = screen.flags.in_hot_corner;
     if (corner == @backingInt(Corner.none)) return;

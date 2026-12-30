@@ -11,10 +11,13 @@ const menupaint = @import("menupaint.zig");
 const menus = @import("menu.zig");
 const notifications = @import("notifications.zig");
 const objects = @import("x11/objects.zig");
+const pixmaps = @import("pixmap.zig");
+const screens = @import("screen.zig");
 const shortcuts = @import("shortcuts.zig");
 const stacking = @import("stacking.zig");
 const wdefaults = @import("wdefaults.zig");
 const windowfocus = @import("windowfocus.zig");
+const windows = @import("window.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -35,17 +38,17 @@ const longest_right_text = c.MAX_WORKSPACENAME_WIDTH + keybindings.text_size + 1
 /// For wMenuInsertCallback().
 const at_end = -1;
 
-fn isGnustepMenu(window: *const c.WWindow) bool {
+fn isGnustepMenu(window: *const windows.Window) bool {
     const attributes = window.wm_gnustep_attr orelse return false;
     return attributes.*.flags & gnustep.given.window_level != 0 and
         (attributes.*.window_level == gnustep.level.main_menu or attributes.*.window_level == gnustep.level.submenu);
 }
 
-fn windowOf(entry: *const c.WMenuEntry) *c.WWindow {
+fn windowOf(entry: *const menus.Entry) *windows.Window {
     return @ptrCast(@alignCast(entry.clientdata));
 }
 
-fn indexOf(menu: *const c.WMenu, window: *const c.WWindow) ?usize {
+fn indexOf(menu: *const menus.Menu, window: *const windows.Window) ?usize {
     for (0..@intCast(menu.entry_no)) |i| {
         if (menu.entries[i].*.clientdata == @as(?*const anyopaque, window)) return i;
     }
@@ -55,7 +58,7 @@ fn indexOf(menu: *const c.WMenu, window: *const c.WWindow) ?usize {
 /// The windows are sorted by workspace, a new one comes before the others of its workspace.
 /// Those that are on all workspaces are at the end. The entry of the window itself does not
 /// count, it is about to be removed.
-fn placeFor(menu: *const c.WMenu, window: *const c.WWindow) c_int {
+fn placeFor(menu: *const menus.Menu, window: *const windows.Window) c_int {
     if (isOmnipresent(window)) return at_end;
     var moves_down = false;
     for (0..@intCast(menu.entry_no)) |i| {
@@ -69,16 +72,16 @@ fn placeFor(menu: *const c.WMenu, window: *const c.WWindow) c_int {
     return at_end;
 }
 
-fn iconFor(screen: *c.WScreen, window: *c.WWindow) ?*c.WPixmap {
+fn iconFor(screen: *screens.Screen, window: *windows.Window) ?*pixmaps.Pixmap {
     const size = @max(fonts.get(screen.menu_entry_font).height + 2, 12);
     const image = icons.wIconValidateIconSize(findImage(screen, window, size) orelse return null, size) orelse return null;
-    const pixmap = gpa.create(c.WPixmap) catch common.oom();
-    pixmap.* = std.mem.zeroInit(c.WPixmap, .{ .picture = image, .width = image.*.width, .height = image.*.height });
+    const pixmap = gpa.create(pixmaps.Pixmap) catch common.oom();
+    pixmap.* = std.mem.zeroInit(pixmaps.Pixmap, .{ .picture = image, .width = image.*.width, .height = image.*.height });
     return pixmap;
 }
 
 /// The icon of the program if it has one, else that of the window.
-fn findImage(screen: *c.WScreen, window: *c.WWindow, size: c_int) ?*c.RImage {
+fn findImage(screen: *screens.Screen, window: *windows.Window, size: c_int) ?*c.RImage {
     if (objects.wApplicationOf(window.main_window)) |application| {
         if (application.app_icon) |app_icon| if (app_icon.*.icon) |icon| {
             if (icon.*.file_image) |image| return c.RRetainImage(image);
@@ -91,14 +94,14 @@ fn findImage(screen: *c.WScreen, window: *c.WWindow, size: c_int) ?*c.RImage {
 }
 
 /// The title as it fits. No more than `limit` bytes are measured, with the zero at the end.
-fn titleOf(screen: *c.WScreen, window: *const c.WWindow, comptime limit: usize) [*:0]u8 {
+fn titleOf(screen: *screens.Screen, window: *const windows.Window, comptime limit: usize) [*:0]u8 {
     var buffer: [limit]u8 = undefined;
     const title: [*:0]const u8 = if (window.frame.*.title) |title| title else c.DEF_WINDOW_TITLE;
     return fonts.shorten(fonts.get(screen.menu_entry_font), common.cut(&buffer, std.mem.span(title)), c.MAX_WINDOWLIST_WIDTH);
 }
 
 /// The mark of the window and its workspace.
-fn writeRightText(entry: *c.WMenuEntry, screen: *const c.WScreen, window: *const c.WWindow) void {
+fn writeRightText(entry: *menus.Entry, screen: *const screens.Screen, window: *const windows.Window) void {
     const mark: ?[*:0]u8 = if (window.mark_key_label) |label| shortcuts.show(label) else null;
     defer common.free(mark);
     const workspace: [*c]const u8 = if (isOmnipresent(window)) "*" else screen.workspaces[@intCast(window.frame.*.workspace)].*.name;
@@ -109,18 +112,18 @@ fn writeRightText(entry: *c.WMenuEntry, screen: *const c.WScreen, window: *const
     }
 }
 
-fn setIndicator(entry: *c.WMenuEntry, kind: u8) void {
+fn setIndicator(entry: *menus.Entry, kind: u8) void {
     entry.flags.indicator_type = kind;
     entry.flags.indicator_on = true;
 }
 
-fn windowChosen(_: [*c]c.WMenu, entry: [*c]c.WMenuEntry) callconv(.c) void {
+fn windowChosen(_: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
     windowfocus.wWindowSingleFocus(windowOf(entry));
 }
 
-fn add(menu: *c.WMenu, screen: *c.WScreen, window: *c.WWindow) void {
+fn add(menu: *menus.Menu, screen: *screens.Screen, window: *windows.Window) void {
     const title = titleOf(screen, window, c.MAX_MENU_TEXT_LENGTH + 6);
-    const entry: *c.WMenuEntry = menus.wMenuInsertCallback(menu, placeFor(menu, window), title, windowChosen, window);
+    const entry: *menus.Entry = menus.wMenuInsertCallback(menu, placeFor(menu, window), title, windowChosen, window);
     common.free(title);
     entry.icon = iconFor(screen, window);
     entry.rtext = common.allocate(u8, longest_right_text).ptr;
@@ -138,8 +141,8 @@ fn add(menu: *c.WMenu, screen: *c.WScreen, window: *c.WWindow) void {
 }
 
 /// To another place, because the workspace of the window has changed.
-fn move(menu: *c.WMenu, index: usize, screen: *c.WScreen, window: *c.WWindow) void {
-    const entry: *c.WMenuEntry = menu.entries[index];
+fn move(menu: *menus.Menu, index: usize, screen: *screens.Screen, window: *windows.Window) void {
+    const entry: *menus.Entry = menu.entries[index];
     writeRightText(entry, screen, window);
     const old = entry.*;
     // They are not destroyed with the entry
@@ -149,7 +152,7 @@ fn move(menu: *c.WMenu, index: usize, screen: *c.WScreen, window: *c.WWindow) vo
     const place = placeFor(menu, window);
     menus.wMenuRemoveItem(menu, @intCast(index));
 
-    const new: *c.WMenuEntry = menus.wMenuInsertCallback(menu, place, old.text, windowChosen, window);
+    const new: *menus.Entry = menus.wMenuInsertCallback(menu, place, old.text, windowChosen, window);
     common.free(old.text);
     new.rtext = old.rtext;
     new.icon = old.icon;
@@ -158,7 +161,7 @@ fn move(menu: *c.WMenu, index: usize, screen: *c.WScreen, window: *c.WWindow) vo
     new.flags.indicator_on = old.flags.indicator_on;
 }
 
-fn showState(entry: *c.WMenuEntry, window: *const c.WWindow) void {
+fn showState(entry: *menus.Entry, window: *const windows.Window) void {
     if (window.flags.hidden) {
         setIndicator(entry, menus.signs.hidden);
     } else if (window.flags.miniaturized) {
@@ -172,8 +175,8 @@ fn showState(entry: *c.WMenuEntry, window: *const c.WWindow) void {
 }
 
 /// Something has happened to the window. `renamed` is for the title and the mark.
-pub fn UpdateSwitchMenu(screen: *c.WScreen, window: *c.WWindow, action: c_int) void {
-    const menu: *c.WMenu = screen.switch_menu orelse return;
+pub fn UpdateSwitchMenu(screen: *screens.Screen, window: *windows.Window, action: c_int) void {
+    const menu: *menus.Menu = screen.switch_menu orelse return;
     if (action == news.added) {
         if (window.flags.internal_window or common.hasAttribute(window, "skip_window_list") or isGnustepMenu(window)) return;
         add(menu, screen, window);
@@ -184,7 +187,7 @@ pub fn UpdateSwitchMenu(screen: *c.WScreen, window: *c.WWindow, action: c_int) v
             sizeChanged(menu);
         },
         news.renamed => {
-            const entry: *c.WMenuEntry = menu.entries[index];
+            const entry: *menus.Entry = menu.entries[index];
             common.free(entry.text);
             entry.text = titleOf(screen, window, c.MAX_MENU_TEXT_LENGTH);
             writeRightText(entry, screen, window);
@@ -200,7 +203,7 @@ pub fn UpdateSwitchMenu(screen: *c.WScreen, window: *c.WWindow, action: c_int) v
     menupaint.wMenuPaint(menu);
 }
 
-fn sizeChanged(menu: *c.WMenu) void {
+fn sizeChanged(menu: *menus.Menu) void {
     menupaint.wMenuRealize(menu);
     common.keepMenuReachable(menu);
 }
@@ -208,9 +211,9 @@ fn sizeChanged(menu: *c.WMenu) void {
 /// Opens the menu, or closes it if it is open. The middle of its title is at x and y. If the
 /// user has torn it off, a second one opens. With the keyboard it opens in the middle of the
 /// screen, if that is where x and y are.
-pub fn OpenSwitchMenu(screen: *c.WScreen, x: c_int, y: c_int, keyboard: c_int) void {
+pub fn OpenSwitchMenu(screen: *screens.Screen, x: c_int, y: c_int, keyboard: c_int) void {
     const at_center = keyboard != 0 and x == @divTrunc(screen.scr_width, 2) and y == @divTrunc(screen.scr_height, 2);
-    if (@as(?*c.WMenu, screen.switch_menu)) |menu| {
+    if (@as(?*menus.Menu, screen.switch_menu)) |menu| {
         const core = menu.frame.*.core;
         const left = x - @divTrunc(cast(c_int, core.*.width), 2);
         if (!menu.flags.mapped) {
@@ -224,9 +227,9 @@ pub fn OpenSwitchMenu(screen: *c.WScreen, x: c_int, y: c_int, keyboard: c_int) v
         return;
     }
 
-    const menu: *c.WMenu = menus.wMenuCreate(screen, common.tr("Windows"), c.True);
+    const menu: *menus.Menu = menus.wMenuCreate(screen, common.tr("Windows"), c.True);
     screen.switch_menu = menu;
-    var next: ?*c.WWindow = screen.focused_window;
+    var next: ?*windows.Window = screen.focused_window;
     while (next) |window| : (next = window.prev) UpdateSwitchMenu(screen, window, news.added);
     if (!menu.flags.realized) menupaint.wMenuRealize(menu);
 
@@ -236,9 +239,9 @@ pub fn OpenSwitchMenu(screen: *c.WScreen, x: c_int, y: c_int, keyboard: c_int) v
 }
 
 /// Something that happens to windows.
-fn updates(comptime action: c_int) fn (*c.WWindow) void {
+fn updates(comptime action: c_int) fn (*windows.Window) void {
     return struct {
-        fn observe(window: *c.WWindow) void {
+        fn observe(window: *windows.Window) void {
             UpdateSwitchMenu(window.screen_ptr, window, action);
         }
     }.observe;
@@ -251,7 +254,7 @@ fn stateChanged(change: notifications.StateChange) void {
 
 fn workspaceRenamed(name: notifications.WorkspaceName) void {
     const screen = name.screen;
-    const menu: *c.WMenu = screen.switch_menu orelse return;
+    const menu: *menus.Menu = screen.switch_menu orelse return;
     for (0..@intCast(menu.entry_no)) |i| {
         const window = windowOf(menu.entries[i]);
         if (window.frame.*.workspace != name.workspace or isOmnipresent(window)) continue;

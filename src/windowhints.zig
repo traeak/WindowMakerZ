@@ -9,6 +9,7 @@ const reserved = @import("reserved.zig");
 const showdesktop = @import("showdesktop.zig");
 const windowframe = @import("windowframe.zig");
 const windowicon = @import("windowicon.zig");
+const windows = @import("window.zig");
 const windowstates = @import("windowstates.zig");
 const windowtypes = @import("windowtypes.zig");
 const c = common.c;
@@ -16,7 +17,7 @@ const cast = common.cast;
 const atom = ewmh.atom;
 
 /// For a new window. Level and workspace stay as they are if it does not ask for any.
-pub fn wNETWMCheckClientHints(window: *c.WWindow, level: *c_int, workspace: *c_int) void {
+pub fn wNETWMCheckClientHints(window: *windows.Window, level: *c_int, workspace: *c_int) void {
     const client = window.client_win;
     if (properties.wGetNumbers(client, atom(.wm_desktop), c.XA_CARDINAL, 1, null)) |numbers| {
         defer common.free(numbers);
@@ -35,19 +36,19 @@ pub fn wNETWMCheckClientHints(window: *c.WWindow, level: *c_int, workspace: *c_i
 }
 
 /// Before the new window has a frame. This handles other events.
-pub fn wNETWMCheckInitialClientState(window: *c.WWindow) void {
+pub fn wNETWMCheckInitialClientState(window: *windows.Window) void {
     showdesktop.bringBack(window.screen_ptr);
     windowtypes.update(window);
     windowicon.updatePlace(window);
     windowicon.update(window);
 }
 
-pub fn wNETWMCheckInitialFrameState(window: *c.WWindow) void {
+pub fn wNETWMCheckInitialFrameState(window: *windows.Window) void {
     copyOpacity(window);
 }
 
 /// We don't need it, but the programs that draw translucent windows look for it at the frame.
-fn copyOpacity(window: *c.WWindow) void {
+fn copyOpacity(window: *windows.Window) void {
     if (window.frame == null) return;
     const frame = window.frame.*.core.*.window;
     if (properties.wGetNumbers(window.client_win, atom(.wm_window_opacity), c.XA_CARDINAL, 1, null)) |numbers| {
@@ -56,7 +57,7 @@ fn copyOpacity(window: *c.WWindow) void {
     } else properties.wDeleteProperty(frame, atom(.wm_window_opacity));
 }
 
-pub fn changed(window: *c.WWindow, property: c.Atom) void {
+pub fn changed(window: *windows.Window, property: c.Atom) void {
     if (property == atom(.wm_strut) or property == atom(.wm_strut_partial)) {
         reserved.update(window);
     } else if (property == atom(.wm_handled_icons) or property == atom(.wm_icon_geometry)) {
@@ -76,7 +77,7 @@ pub fn changed(window: *c.WWindow, property: c.Atom) void {
     }
 }
 
-fn updateName(window: *c.WWindow) void {
+fn updateName(window: *windows.Window) void {
     const good = wNETWMGetWindowName(window.client_win);
     window.flags.net_has_title = good != null;
     // Without it the old property counts
@@ -103,7 +104,7 @@ pub fn wNETWMGetPidForWindow(window: c.Window) c_int {
 }
 
 /// Tells the program how much larger the frame is than its window.
-pub fn wNETFrameExtents(window: *c.WWindow) void {
+pub fn wNETFrameExtents(window: *windows.Window) void {
     const frame = window.frame;
     const border: c_long = if (common.hasBorder(window)) window.screen_ptr.*.frame_border_width else 0;
     const titlebar: c_long = if (frame.*.titlebar != null) frame.*.titlebar.*.height else 0;
@@ -112,6 +113,6 @@ pub fn wNETFrameExtents(window: *c.WWindow) void {
     properties.wSetNumbers(window.client_win, atom(.frame_extents), c.XA_CARDINAL, &extents, extents.len);
 }
 
-pub fn wNETCleanupFrameExtents(window: *c.WWindow) void {
+pub fn wNETCleanupFrameExtents(window: *windows.Window) void {
     properties.wDeleteProperty(window.client_win, atom(.frame_extents));
 }

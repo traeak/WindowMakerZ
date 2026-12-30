@@ -47,26 +47,26 @@ pub fn listen(icon: *AppIcon) void {
     descriptor.handle_mousedown = pressed;
     descriptor.handle_enternotify = entered;
     descriptor.handle_leavenotify = leftIcon;
-    descriptor.parent_type = c.WCLASS_DOCK_ICON;
+    descriptor.parent_type = .dock_icon;
     descriptor.parent = icon;
 }
 
-fn iconOf(descriptor: *const c.WObjDescriptor) *AppIcon {
+fn iconOf(descriptor: *const objects.Object) *AppIcon {
     return @ptrCast(@alignCast(descriptor.parent));
 }
 
-fn has(event: *const c.WEvent, modifiers: c_uint) bool {
+fn has(event: *const events.Event, modifiers: c_uint) bool {
     return event.state & modifiers != 0;
 }
 
-fn hasModifier(event: *const c.WEvent) bool {
+fn hasModifier(event: *const events.Event) bool {
     return has(event, preferences.modifier_mask);
 }
 
 // Clicks
 
-fn pressed(descriptor: [*c]c.WObjDescriptor, press: [*c]c.WEvent) callconv(.c) void {
-    const event: *c.WEvent = press;
+fn pressed(descriptor: [*c]objects.Object, press: [*c]events.Event) callconv(.c) void {
+    const event: *events.Event = press;
     const icon = iconOf(descriptor);
     const dock: *Dock = icon.dock;
     const screen = screenOf(icon);
@@ -106,15 +106,15 @@ fn pressed(descriptor: [*c]c.WObjDescriptor, press: [*c]c.WEvent) callconv(.c) v
     }
 }
 
-fn openWorkspaceMenu(screen: *Screen, event: *c.WEvent) void {
+fn openWorkspaceMenu(screen: *Screen, event: *events.Event) void {
     if (screen.clip_ws_menu == null) screen.clip_ws_menu = workspaces.wWorkspaceMenuMake(screen, c.False);
-    const menu: *c.WMenu = screen.clip_ws_menu orelse return;
+    const menu: *menus.Menu = screen.clip_ws_menu orelse return;
     workspaces.wWorkspaceMenuUpdate(screen, menu);
     dockmenu.show(menu, dockmenu.centered(screen, menu, event), event);
 }
 
 /// A double click, or a single one if the user prefers that.
-fn open(icon: *AppIcon, event: *const c.WEvent) void {
+fn open(icon: *AppIcon, event: *const events.Event) void {
     const dock: *Dock = icon.dock;
     const screen: *Screen = dock.screen_ptr;
     if (icon.icon.*.owner != null and !has(event, c.ControlMask)) return goTo(icon, event);
@@ -139,7 +139,7 @@ fn open(icon: *AppIcon, event: *const c.WEvent) void {
 }
 
 /// To the workspace where the program was used last, or it comes here.
-fn goTo(icon: *AppIcon, event: *const c.WEvent) void {
+fn goTo(icon: *AppIcon, event: *const events.Event) void {
     const screen = screenOf(icon);
     const leader = icon.icon.*.owner.*.main_window;
     const application: *applications.Application = objects.wApplicationOf(leader).?;
@@ -174,12 +174,12 @@ const Button = enum {
 };
 
 /// Changes the workspace if the pointer is still above a button at the end.
-fn hold(screen: *Screen, press: *const c.WEvent) void {
+fn hold(screen: *Screen, press: *const events.Event) void {
     const clip: *Dock = screen.clip_icon.*.dock;
     var button: Button = .at(press.x, press.y);
     button.show(screen, clip);
     while (true) {
-        var event: c.WEvent = undefined;
+        var event: events.Event = undefined;
         events.wWaitForEvent(c.ExposureMask | c.ButtonMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, &event);
         switch (event.type) {
             c.Expose => events.wHandleEvent(&event),
@@ -215,7 +215,7 @@ fn hold(screen: *Screen, press: *const c.WEvent) void {
 // Moving all of them
 
 /// Until the button is released.
-fn moveDock(dock: *Dock, main: *AppIcon, press: *const c.WEvent) void {
+fn moveDock(dock: *Dock, main: *AppIcon, press: *const events.Event) void {
     if (input.wGrabPointer(coreOf(main).window, c.True, input.drag_events, cursors.shapes.normal) == 0)
         common.warning(@src(), "pointer grab failed for dock move", .{});
     var move: Move = .{
@@ -235,7 +235,7 @@ fn moveDock(dock: *Dock, main: *AppIcon, press: *const c.WEvent) void {
     if (dock.type == dock_file.kinds.drawer) move.showShadow(superfluous);
 
     while (true) {
-        var event: c.WEvent = undefined;
+        var event: events.Event = undefined;
         events.wWaitForEvent(c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask | c.ButtonMotionMask |
             c.ExposureMask | c.EnterWindowMask, &event);
         switch (event.type) {
@@ -255,7 +255,7 @@ const Move = struct {
     dock: *Dock,
     main: *AppIcon,
     screen: *Screen,
-    press: *const c.WEvent,
+    press: *const events.Event,
     x: c_int,
     y: c_int,
     /// Where a drawer goes to
@@ -275,7 +275,7 @@ const Move = struct {
         cores.wCoreMap(shadow);
     }
 
-    fn to(move: *Move, event: *const c.WEvent) void {
+    fn to(move: *Move, event: *const events.Event) void {
         const press = move.press;
         if (!move.has_begun) {
             if (@abs(press.x - event.x) < c.MOVE_THRESHOLD and @abs(press.y - event.y) < c.MOVE_THRESHOLD) return;
@@ -383,8 +383,8 @@ fn raisedWith(dock: *Dock) *Dock {
     return if (dock.type == dock_file.kinds.drawer) dock.screen_ptr.*.dock else dock;
 }
 
-fn entered(descriptor: [*c]c.WObjDescriptor, _: [*c]c.WEvent) callconv(.c) void {
-    if (descriptor.*.parent_type != c.WCLASS_DOCK_ICON) return;
+fn entered(descriptor: [*c]objects.Object, _: [*c]events.Event) callconv(.c) void {
+    if (descriptor.*.parent_type != .dock_icon) return;
     const dock: *Dock = iconOf(descriptor).dock orelse return;
 
     const raised = raisedWith(dock);
@@ -395,19 +395,19 @@ fn entered(descriptor: [*c]c.WObjDescriptor, _: [*c]c.WEvent) callconv(.c) void 
     if (dock.auto_collapse) startTimer(&dock.auto_expand_magic, preferences.clip_auto_expand_delay, expand, dock);
 }
 
-fn leftIcon(descriptor: [*c]c.WObjDescriptor, _: [*c]c.WEvent) callconv(.c) void {
-    if (descriptor.*.parent_type != c.WCLASS_DOCK_ICON) return;
+fn leftIcon(descriptor: [*c]objects.Object, _: [*c]events.Event) callconv(.c) void {
+    if (descriptor.*.parent_type != .dock_icon) return;
     left(iconOf(descriptor).dock orelse return);
 }
 
 /// The pointer left an icon, maybe to another one of the dock.
 pub fn left(dock: *Dock) void {
-    var event: c.WEvent = undefined;
+    var event: events.Event = undefined;
     // It is above a window that is gone, so it is still in the clip
     if (events.wTakeEvent(c.EnterNotify, c.None, &event) == 0) return;
     events.wPutBackEvent(&event);
-    if (@as(?*c.WObjDescriptor, objects.wObjectOf(event.window))) |descriptor| {
-        if (descriptor.parent_type == c.WCLASS_DOCK_ICON and iconOf(descriptor).dock == @as([*c]Dock, dock)) return;
+    if (@as(?*objects.Object, objects.wObjectOf(event.window))) |descriptor| {
+        if (descriptor.parent_type == .dock_icon and iconOf(descriptor).dock == @as([*c]Dock, dock)) return;
     }
 
     const raised = raisedWith(dock);

@@ -19,9 +19,11 @@ const windowsize = @import("windowsize.zig");
 const workspaces = @import("workspace.zig");
 const x11_client = @import("x11/client.zig");
 const applications = @import("application.zig");
+const icons = @import("icon.zig");
+const windows = @import("window.zig");
 const Size = windowsize.Size;
 
-const Window = c.WWindow;
+const Window = windows.Window;
 
 pub fn wWindowMap(window: *Window) void {
     cores.wCoreMap(window.frame.*.core);
@@ -41,7 +43,7 @@ pub fn wWindowUnmap(window: *Window) void {
 
 /// The nearest size that the program allows, without the frame.
 pub fn wWindowConstrainSize(window: *const Window, width: *c_uint, height: *c_uint) void {
-    const screen: *const c.WScreen = window.screen_ptr;
+    const screen: *const screens.Screen = window.screen_ptr;
     const icon: i64 = preferences.icon_size;
     var limits: windowsize.Limits = .{
         .max = .{ .w = @as(i64, screen.scr_width) * 2, .h = @as(i64, screen.scr_height) * 2 },
@@ -84,8 +86,8 @@ pub fn wWindowCropSize(window: *const Window, max_width: c_uint, max_height: c_u
 /// The place is that of the frame, the size is that of the program. wWindowConstrainSize()
 /// has to check the size before.
 pub fn wWindowConfigure(window: *Window, wanted_x: c_int, wanted_y: c_int, wanted_width: c_int, wanted_height: c_int) void {
-    const frame: *c.WFrameWindow = window.frame;
-    const core: *c.WCoreWindow = frame.core;
+    const frame: *framewin.Frame = window.frame;
+    const core: *cores.Core = frame.core;
     var x = wanted_x;
     var y = wanted_y;
     const resizes = wanted_width != @as(c_int, @bitCast(window.client.width)) or wanted_height != @as(c_int, @bitCast(window.client.height));
@@ -131,7 +133,7 @@ fn setPlace(window: *Window, x: c_int, y: c_int) void {
 /// The program does not hear of it. That is for the end of a move, with
 /// wWindowSynthConfigureNotify().
 pub fn wWindowMove(window: *Window, wanted_x: c_int, wanted_y: c_int) void {
-    const core: *c.WCoreWindow = window.frame.*.core;
+    const core: *cores.Core = window.frame.*.core;
     var x = wanted_x;
     var y = wanted_y;
     if (hasAttribute(window, "dont_move_off")) _ = screens.wScreenBringInside(window.screen_ptr, &x, &y, core.width, core.height);
@@ -141,7 +143,7 @@ pub fn wWindowMove(window: *Window, wanted_x: c_int, wanted_y: c_int) void {
 
 /// Its monitor may be gone.
 pub fn wWindowSnapToHead(window: *Window) void {
-    const core: *const c.WCoreWindow = window.frame.*.core;
+    const core: *const cores.Core = window.frame.*.core;
     const border = if (common.hasBorder(window)) window.screen_ptr.*.frame_border_width else 0;
     var x = window.frame_x -% border;
     var y = window.frame_y -% border;
@@ -153,8 +155,8 @@ pub fn wWindowSnapToHead(window: *Window) void {
 // Its workspace
 
 pub fn wWindowChangeWorkspace(window: *Window, workspace: c_int) void {
-    const screen: *c.WScreen = window.screen_ptr;
-    const frame: *c.WFrameWindow = window.frame;
+    const screen: *screens.Screen = window.screen_ptr;
+    const frame: *framewin.Frame = window.frame;
     const flags = &window.flags;
     if (workspace >= screen.workspace_count or workspace < 0 or workspace == frame.workspace) return;
 
@@ -184,14 +186,14 @@ pub fn wWindowChangeWorkspace(window: *Window, workspace: c_int) void {
 }
 
 fn showIcon(window: *const Window, there: bool) void {
-    const icon: *c.WIcon = window.icon orelse return;
+    const icon: *icons.Icon = window.icon orelse return;
     if (there) cores.wCoreMap(icon.core) else cores.wCoreUnmap(icon.core);
     icon.mapped = there;
 }
 
 /// Counted from the current one.
 pub fn wWindowChangeWorkspaceRelative(window: *Window, amount: c_int) void {
-    const screen: *c.WScreen = window.screen_ptr;
+    const screen: *screens.Screen = window.screen_ptr;
     const count = screen.workspace_count;
     const workspace = screen.current_workspace + amount;
     const cycles = preferences.ws_cycle != 0;

@@ -1,6 +1,6 @@
 //! The windows that belong to the window manager itself: frames and their parts,
 //! icons and menus. The rest of the window manager should only know them as
-//! WCoreWindow, and not talk to the X server about them.
+//! Core, and not talk to the X server about them.
 
 const common = @import("../common.zig");
 const c = common.c;
@@ -9,9 +9,33 @@ const cursors = @import("cursors.zig");
 const display = @import("display.zig");
 const objects = @import("objects.zig");
 const preferences = @import("../preferences.zig");
+const screens = @import("../screen.zig");
 const x11_client = @import("client.zig");
 const gpa = common.gpa;
-const Core = c.WCoreWindow;
+
+/// The place of a window among the others, see stack.zig.
+pub const Stacking = extern struct {
+    above: [*c]Core,
+    under: [*c]Core,
+    window_level: c_short,
+    /// The owner of a transient window.
+    child_of: [*c]Core,
+};
+
+/// A window of ours.
+pub const Core = extern struct {
+    window: c.Window,
+    width: c_int,
+    height: c_int,
+    screen_ptr: [*c]screens.Screen,
+    /// Only for x11/. Frames are like the window of the client.
+    visual: [*c]c.Visual,
+    depth: c_int,
+    colormap: c.Colormap,
+    descriptor: objects.Object,
+    /// Not all windows have one.
+    stacking: [*c]Stacking,
+};
 
 /// What a window of ours wants to be told.
 const pointer_events = c.ButtonPressMask | c.ButtonReleaseMask | c.ButtonMotionMask |
@@ -19,7 +43,7 @@ const pointer_events = c.ButtonPressMask | c.ButtonReleaseMask | c.ButtonMotionM
 
 /// A child of the root window. It is not visible yet.
 pub fn wCoreCreateTopLevel(
-    screen: *c.WScreen,
+    screen: *screens.Screen,
     x: c_int,
     y: c_int,
     width: c_int,
@@ -62,7 +86,7 @@ pub fn wCoreCreateTopLevel(
 
 /// A part of another window. It is not visible yet.
 pub fn wCoreCreate(parent: *Core, x: c_int, y: c_int, width: c_int, height: c_int) *Core {
-    const screen: *c.WScreen = parent.screen_ptr;
+    const screen: *screens.Screen = parent.screen_ptr;
     var attributes: c.XSetWindowAttributes = undefined;
     attributes.border_pixel = 0;
     attributes.cursor = cursors.wCursorOf(cursors.shapes.normal);
@@ -87,7 +111,7 @@ pub fn wCoreCreate(parent: *Core, x: c_int, y: c_int, width: c_int, height: c_in
 
 /// Shows where an icon will be, below the icon that is dragged. There are no events
 /// for it.
-pub fn wCoreCreateShadow(screen: *c.WScreen, size: c_int) *Core {
+pub fn wCoreCreateShadow(screen: *screens.Screen, size: c_int) *Core {
     const white: c.RColor = .{ .red = 255, .green = 255, .blue = 255, .alpha = 255 };
     var attributes: c.XSetWindowAttributes = undefined;
     attributes.border_pixel = 0;
@@ -113,7 +137,7 @@ pub fn wCoreCreateShadow(screen: *c.WScreen, size: c_int) *Core {
     return create(screen, window, .of(screen), size, size);
 }
 
-fn create(screen: *c.WScreen, window: c.Window, look: colors.Look, width: c_int, height: c_int) *Core {
+fn create(screen: *screens.Screen, window: c.Window, look: colors.Look, width: c_int, height: c_int) *Core {
     const core: *Core = common.create(Core);
     core.window = window;
     core.width = width;
@@ -209,7 +233,7 @@ pub fn wCorePlaceUnder(core: *const Core, above: *const Core) void {
     _ = c.XRestackWindows(display.dpy, &windows, windows.len);
 }
 
-/// Under a window that is not a WCoreWindow.
+/// Under a window that is not a Core.
 pub fn wCorePlaceUnderWindow(core: *const Core, above: c.Window) void {
     var windows = [_]c.Window{ above, core.window };
     _ = c.XRestackWindows(display.dpy, &windows, windows.len);
@@ -237,7 +261,7 @@ pub fn wCoreSaveUnder(core: *const Core, save: c.Bool) void {
 
 /// Where a point of the screen is in the window.
 pub fn wCoreFromScreen(core: *const Core, x: c_int, y: c_int, x_ret: *c_int, y_ret: *c_int) void {
-    const screen: *const c.WScreen = core.screen_ptr;
+    const screen: *const screens.Screen = core.screen_ptr;
     var child: c.Window = undefined;
     _ = c.XTranslateCoordinates(display.dpy, screen.root_win, core.window, x, y, x_ret, y_ret, &child);
 }

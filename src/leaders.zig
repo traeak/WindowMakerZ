@@ -7,31 +7,40 @@ const events = @import("x11/events.zig");
 const names = @import("names.zig");
 const processes = @import("processes.zig");
 const properties = @import("x11/properties.zig");
+const screens = @import("screen.zig");
 const windowhints = @import("windowhints.zig");
+const windows = @import("window.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
 const gpa = common.gpa;
-const Group = c.WFakeGroupLeader;
-const List = std.ArrayList(*Group);
+pub const List = std.ArrayList(*Group);
 
-pub fn init(screen: *c.WScreen) void {
+/// A leader of ours for windows that have no good one.
+pub const Group = extern struct {
+    identifier: [*c]u8,
+    leader: c.Window,
+    origLeader: c.Window,
+    retainCount: c_int,
+};
+
+pub fn init(screen: *screens.Screen) void {
     const list = gpa.create(List) catch common.oom();
     list.* = .empty;
     screen.leaders = @ptrCast(list);
 }
 
-pub fn deinit(screen: *c.WScreen) void {
+pub fn deinit(screen: *screens.Screen) void {
     const list = listOf(screen);
     list.deinit(gpa);
     gpa.destroy(list);
 }
 
-fn listOf(screen: *const c.WScreen) *List {
+fn listOf(screen: *const screens.Screen) *List {
     return @ptrCast(@alignCast(screen.leaders));
 }
 
 /// Also those that no window needs at the moment.
-pub fn all(screen: *const c.WScreen) []const *Group {
+pub fn all(screen: *const screens.Screen) []const *Group {
     return listOf(screen).items;
 }
 
@@ -41,7 +50,7 @@ fn processOf(window: c.Window) c.pid_t {
 }
 
 /// The session and the icons need some properties that not all programs set.
-pub fn completeProperties(window: *const c.WWindow) void {
+pub fn completeProperties(window: *const windows.Window) void {
     const client = window.client_win;
     const hints = properties.wGetHints(client);
     defer common.free(hints);
@@ -80,8 +89,8 @@ fn lead(leader: c.Window, hints: *c.XWMHints) void {
 
 /// All windows of the same class get the same leader. Without a class, that of the window
 /// itself counts.
-pub fn share(window: *c.WWindow) void {
-    const screen: *c.WScreen = window.screen_ptr;
+pub fn share(window: *windows.Window) void {
+    const screen: *screens.Screen = window.screen_ptr;
     var class: [*c]u8 = null;
     var instance: [*c]u8 = null;
     _ = properties.PropGetWMClass(window.main_window, &class, &instance);
@@ -110,14 +119,14 @@ pub fn share(window: *c.WWindow) void {
     join(group, window);
 }
 
-fn find(screen: *const c.WScreen, name: [*:0]const u8) ?*Group {
+fn find(screen: *const screens.Screen, name: [*:0]const u8) ?*Group {
     for (all(screen)) |group| {
         if (std.mem.orderZ(u8, group.identifier, name) == .eq) return group;
     }
     return null;
 }
 
-fn join(group: *Group, window: *c.WWindow) void {
+fn join(group: *Group, window: *windows.Window) void {
     group.retainCount += 1;
     const main = window.main_window;
     if (group.origLeader == c.None and main != c.None and main != window.client_win and main != group.leader) {
@@ -129,7 +138,7 @@ fn join(group: *Group, window: *c.WWindow) void {
 }
 
 /// A window that nobody sees, with the properties of the original leader.
-fn create(screen: *const c.WScreen, original: c.Window, instance: [*c]u8, class: [*c]u8) c.Window {
+fn create(screen: *const screens.Screen, original: c.Window, instance: [*c]u8, class: [*c]u8) c.Window {
     const leader = x11_client.wCreateFakeLeader(screen);
     properties.wSetClass(leader, instance, class);
 
@@ -147,7 +156,7 @@ fn create(screen: *const c.WScreen, original: c.Window, instance: [*c]u8, class:
     return leader;
 }
 
-pub fn leave(window: *c.WWindow) void {
+pub fn leave(window: *windows.Window) void {
     const group: *Group = window.fake_group orelse return;
     if (group.retainCount <= 0) return;
     group.retainCount -= 1;

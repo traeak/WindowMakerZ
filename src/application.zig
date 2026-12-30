@@ -12,6 +12,8 @@ const properties = @import("x11/properties.zig");
 const x11_client = @import("x11/client.zig");
 const appicons = @import("appicon.zig");
 const docklaunch = @import("docklaunch.zig");
+const menus = @import("menu.zig");
+const screens = @import("screen.zig");
 const unmanage = @import("unmanage.zig");
 const wdefaults = @import("wdefaults.zig");
 const windows = @import("window.zig");
@@ -21,12 +23,12 @@ const gpa = common.gpa;
 pub const Application = extern struct {
     /// Of the leader of the group.
     main_window: c.Window = 0,
-    main_window_desc: [*c]c.WWindow = null,
-    menu: [*c]c.WMenu = null,
-    app_icon: [*c]c.WAppIcon = null,
+    main_window_desc: [*c]windows.Window = null,
+    menu: [*c]menus.Menu = null,
+    app_icon: [*c]appicons.AppIcon = null,
     refcount: c_int = 0,
     /// The window that had the focus before the program was hidden.
-    last_focused: [*c]c.WWindow = null,
+    last_focused: [*c]windows.Window = null,
     /// Where it was used last.
     last_workspace: c_int = 0,
     urgent_bounce_timer: timers.Timer = 0,
@@ -40,9 +42,9 @@ pub const Application = extern struct {
 
 /// A description of the main window, also if we do not manage that window. It has the
 /// attributes of the whole program.
-fn describeMainWindow(screen: *c.WScreen, window: c.Window) ?*c.WWindow {
+fn describeMainWindow(screen: *screens.Screen, window: c.Window) ?*windows.Window {
     if (x11_client.wListenToLeader(window) == 0) return null;
-    const main: *c.WWindow = windows.wWindowCreate();
+    const main: *windows.Window = windows.wWindowCreate();
     main.screen_ptr = screen;
     main.client_win = window;
     main.main_window = window;
@@ -53,8 +55,8 @@ fn describeMainWindow(screen: *c.WScreen, window: c.Window) ?*c.WWindow {
 }
 
 /// The program of a new window. NULL if the window names no main window that exists.
-pub fn wApplicationCreate(window: *c.WWindow) ?*Application {
-    const screen: *c.WScreen = window.screen_ptr;
+pub fn wApplicationCreate(window: *windows.Window) ?*Application {
+    const screen: *screens.Screen = window.screen_ptr;
     const main_window = window.main_window;
     if (main_window == c.None or main_window == screen.root_win) return null;
     if (x11_client.wWindowExists(main_window) == 0) return null;
@@ -108,8 +110,8 @@ pub fn wApplicationDestroy(maybe: ?*Application) void {
     appmenu.wAppMenuDestroy(application.menu);
     appicons.removeAppIconFor(application);
 
-    const description: *c.WWindow = application.main_window_desc;
-    const managed: ?*c.WWindow = windows.wWindowFor(description.client_win);
+    const description: *windows.Window = application.main_window_desc;
+    const managed: ?*windows.Window = windows.wWindowFor(description.client_win);
     unmanage.wWindowDestroy(description);
     // That also forgot the window that we manage, because it is the same for X
     if (managed) |window| objects.wObjectAdd(window.client_win, &window.client_descriptor);

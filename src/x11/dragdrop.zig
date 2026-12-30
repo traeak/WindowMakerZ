@@ -12,7 +12,10 @@ const c = common.c;
 const gpa = common.gpa;
 const events = @import("events.zig");
 const properties = @import("properties.zig");
+const screens = @import("../screen.zig");
 const startup = @import("../startup.zig");
+const appicons = @import("../appicon.zig");
+const icons = @import("../icon.zig");
 
 const version = 3;
 
@@ -49,7 +52,7 @@ pub fn wAllowDrops(window: c.Window) void {
 }
 
 /// Whether the message was about something that is dragged.
-pub fn wHandleDragMessage(message: *const c.WEvent) c.Bool {
+pub fn wHandleDragMessage(message: *const events.Event) c.Bool {
     const kind = message.message_type;
     const data = message.data.l;
     const source: c.Window = @bitCast(data[0]);
@@ -87,10 +90,10 @@ fn choose(types: []const c_long) void {
 }
 
 fn accepts(window: c.Window) bool {
-    const screen: *c.WScreen = startup.wScreenForWindow(window) orelse return false;
-    const app: *const c.WAppIcon = docklaunch.iconWith(screen, window) orelse return false;
+    const screen: *screens.Screen = startup.wScreenForWindow(window) orelse return false;
+    const app: *const appicons.AppIcon = docklaunch.iconWith(screen, window) orelse return false;
     // The program in the icon may do it itself
-    const icon: *const c.WIcon = app.icon;
+    const icon: *const icons.Icon = app.icon;
     if (icon.icon_win != c.None) if (properties.readNumbers(icon.icon_win, atoms.get(.XdndAware), c.XA_ATOM, 1, false)) |versions| {
         gpa.free(versions);
         return false;
@@ -107,7 +110,7 @@ pub fn receive(event: *const c.XSelectionEvent) void {
     defer if (text) |bytes| gpa.free(bytes);
     events.sendMessage(source, atoms.get(.XdndFinished), .{ @bitCast(window), 0, 0, 0, 0 });
 
-    const screen: *c.WScreen = startup.wScreenForWindow(window) orelse return;
+    const screen: *screens.Screen = startup.wScreenForWindow(window) orelse return;
     const files = quoteFiles(text orelse return) catch common.oom();
     defer gpa.free(files);
     if (files.len == 0) return;

@@ -34,6 +34,7 @@ const miniaturize = @import("miniaturize.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
 const shade = @import("shade.zig");
+const window_zig = @import("window.zig");
 const windowplace = @import("windowplace.zig");
 const workspaces = @import("workspace.zig");
 const x11_client = @import("x11/client.zig");
@@ -43,29 +44,29 @@ const gpa = common.gpa;
 const tr = common.tr;
 
 /// The ones that we manage, global.screen_count of them.
-var screens: []*c.WScreen = &.{};
+var screens: []*managed.Screen = &.{};
 
-fn known() []const *c.WScreen {
+fn known() []const *managed.Screen {
     return screens[0..cast(usize, global.screen_count)];
 }
 
-pub fn wScreenWithNumber(number: c_int) ?*c.WScreen {
+pub fn wScreenWithNumber(number: c_int) ?*managed.Screen {
     return screens[cast(usize, number)];
 }
 
 /// The window may also be another one. Returns null if its screen is not ours.
-pub fn wScreenForRootWindow(window: c.Window) ?*c.WScreen {
+pub fn wScreenForRootWindow(window: c.Window) ?*managed.Screen {
     if (known().len == 1) return known()[0];
     return withRoot(window) orelse withRoot(x11_client.wRootOf(window));
 }
 
-pub fn wScreenForWindow(window: c.Window) ?*c.WScreen {
+pub fn wScreenForWindow(window: c.Window) ?*managed.Screen {
     if (known().len == 1) return known()[0];
     const root = x11_client.wRootOf(window);
     return if (root != c.None) wScreenForRootWindow(root) else null;
 }
 
-fn withRoot(root: c.Window) ?*c.WScreen {
+fn withRoot(root: c.Window) ?*managed.Screen {
     for (known()) |screen| if (screen.root_win == root) return screen;
     return null;
 }
@@ -192,11 +193,11 @@ fn findExtensions() void {
 fn initScreens(default_only: bool) void {
     windowclicks.readWheelButtons();
     const count = if (default_only) 1 else cast(usize, display.wScreenCount());
-    screens = gpa.alloc(*c.WScreen, count) catch common.oom();
+    screens = gpa.alloc(*managed.Screen, count) catch common.oom();
     global.screen_count = 0;
     for (0..count) |i| {
         const number = if (count == 1) display.wDefaultScreen() else cast(c_int, i);
-        const screen: *c.WScreen = managed.init(number) orelse {
+        const screen: *managed.Screen = managed.init(number) orelse {
             if (count == 1) {
                 common.fatal(@src(), tr("it seems that there is already a window manager running"), .{});
                 main.Exit(1);
@@ -210,7 +211,7 @@ fn initScreens(default_only: bool) void {
 }
 
 /// Brings back what was there before.
-fn restore(screen: *c.WScreen) void {
+fn restore(screen: *managed.Screen) void {
     const flags = &preferences.flags;
     const last_workspace = pagerinfo.lastWorkspace(screen);
     managed.restoreState(screen);
@@ -225,7 +226,7 @@ fn restore(screen: *c.WScreen) void {
     if (last_workspace >= 0) workspaces.wWorkspaceForceChange(screen, last_workspace) else session.wSessionRestoreLastWorkspace(screen);
 }
 
-fn launchDocked(screen: *c.WScreen) void {
+fn launchDocked(screen: *managed.Screen) void {
     const flags = &preferences.flags;
     if (!flags.nodock and screen.dock != null) launch(screen, screen.dock, 0);
     if (!flags.noclip) {
@@ -241,13 +242,13 @@ fn launchDocked(screen: *c.WScreen) void {
     }
 }
 
-fn launch(screen: *c.WScreen, dock: *c.WDock, workspace: c_int) void {
+fn launch(screen: *managed.Screen, dock: *docks.Dock, workspace: c_int) void {
     screen.last_dock = dock;
     docklaunch.wDockDoAutoLaunch(dock, workspace);
 }
 
 /// Manages the windows that are there already. No events can be handled meanwhile.
-fn manageAll(screen: *c.WScreen, after_crash: bool) void {
+fn manageAll(screen: *managed.Screen, after_crash: bool) void {
     input.wGrabServer();
     var count: c_uint = 0;
     const children = x11_client.wChildrenOf(screen.root_win, &count);
@@ -258,7 +259,7 @@ fn manageAll(screen: *c.WScreen, after_crash: bool) void {
     forgetIcons(windows);
     for (windows) |client| {
         if (client == c.None) continue;
-        const window: *c.WWindow = manage.wManageWindow(screen, client) orelse continue;
+        const window: *window_zig.Window = manage.wManageWindow(screen, client) orelse continue;
         applyState(window, windows);
         // It is where it was in the frame, which is gone
         if (after_crash) moveBack(window);
@@ -269,7 +270,7 @@ fn manageAll(screen: *c.WScreen, after_crash: bool) void {
 
     screen.flags.startup2 = true;
     while (events.wPendingEvents() != 0) {
-        var event: c.WEvent = undefined;
+        var event: events.Event = undefined;
         events.wNextEvent(&event);
         events.wHandleEvent(&event);
     }
@@ -295,7 +296,7 @@ fn forgetIcons(windows: []c.Window) void {
 }
 
 /// The state comes from what we have saved, or from the hints.
-fn applyState(window: *c.WWindow, windows: []const c.Window) void {
+fn applyState(window: *window_zig.Window, windows: []const c.Window) void {
     // Shaded and miniaturized at once is not restored correctly
     if (window.flags.shaded) {
         window.flags.shaded = false;
@@ -312,15 +313,15 @@ fn applyState(window: *c.WWindow, windows: []const c.Window) void {
     }
 }
 
-fn moveBack(window: *c.WWindow) void {
+fn moveBack(window: *window_zig.Window) void {
     const border = if (common.hasBorder(window)) window.screen_ptr.*.frame_border_width else 0;
     const titlebar = window.frame.*.titlebar;
     const title: c_int = if (titlebar != null) cast(c_int, titlebar.*.height) else 0;
     windowplace.wWindowMove(window, window.frame_x -% border, window.frame_y -% border -% title);
 }
 
-fn hideAgain(screen: *c.WScreen) void {
-    var next: ?*c.WWindow = screen.focused_window;
+fn hideAgain(screen: *managed.Screen) void {
+    var next: ?*window_zig.Window = screen.focused_window;
     while (next) |window| : (next = window.prev) {
         if (!window.flags.hidden) continue;
         const application = objects.wApplicationOf(window.main_window);

@@ -2,6 +2,8 @@
 
 const common = @import("common.zig");
 const properties = @import("x11/properties.zig");
+const windows = @import("window.zig");
+const attributes = @import("attributes.zig");
 const c = common.c;
 
 /// What the first number says about the others.
@@ -34,7 +36,7 @@ const Decoration = struct {
     const others = border | resize_bar | title | menu | minimize | maximize;
 };
 
-pub fn wMWMCheckClientHints(window: *c.WWindow) void {
+pub fn wMWMCheckClientHints(window: *windows.Window) void {
     const name = properties.wAtom("_MOTIF_WM_HINTS");
     var count: c_int = 0;
     const numbers = properties.wGetNumbers(window.client_win, name, name, 0, &count) orelse return;
@@ -53,7 +55,7 @@ fn exceptWhenAll(bits: c_long, others: c_long) c_long {
     return if (bits & 1 == 0 or named == 0 or named == others) bits else others & ~bits;
 }
 
-fn setDecorations(flags: *c.WWindowAttributes, numbers: c_long) void {
+fn setDecorations(flags: *attributes.Attributes, numbers: c_long) void {
     const wanted = exceptWhenAll(numbers, Decoration.others);
     const all = wanted & Decoration.all != 0;
     const title = all or wanted & Decoration.title != 0;
@@ -69,7 +71,7 @@ fn setDecorations(flags: *c.WWindowAttributes, numbers: c_long) void {
     if (all) flags.no_resizable = false;
 }
 
-fn setFunctions(flags: *c.WWindowAttributes, numbers: c_long) void {
+fn setFunctions(flags: *attributes.Attributes, numbers: c_long) void {
     var wanted = exceptWhenAll(numbers, Function.others);
     // What must not change its size cannot be maximized
     if (numbers & Function.resize != 0) wanted &= ~@as(c_long, Function.maximize);

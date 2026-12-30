@@ -19,6 +19,7 @@ const framewin = @import("framewin.zig");
 const global = @import("global.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const windowfocus = @import("windowfocus.zig");
 const windowlevels = @import("windowlevels.zig");
 const windows = @import("window.zig");
@@ -28,7 +29,7 @@ const cast = common.cast;
 const hasAttribute = common.hasAttribute;
 
 /// The screen that had the focus the last time.
-var last_screen: ?*c.WScreen = null;
+var last_screen: ?*screens.Screen = null;
 
 /// Time stamps begin at zero again after seven weeks.
 fn isLater(time: c.Time, other: c.Time) bool {
@@ -41,14 +42,14 @@ fn deactivate(application: *applications.Application) void {
 }
 
 /// The window becomes the head of the list of windows. Without one nothing has the focus.
-pub fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
+pub fn wSetFocusTo(screen: *screens.Screen, wanted: ?*windows.Window) void {
     const time = global.timestamp.last_event;
-    const head: ?*c.WWindow = screen.focused_window;
+    const head: ?*windows.Window = screen.focused_window;
     if (screen.flags.ignore_focus_events or isLater(global.timestamp.focus_change, time)) return;
 
     const old_screen = last_screen orelse screen;
     last_screen = old_screen;
-    const before: ?*c.WWindow = old_screen.focused_window;
+    const before: ?*windows.Window = old_screen.focused_window;
     global.timestamp.focus_change = time;
     const old_application: ?*applications.Application = if (before) |old| objects.wApplicationOf(old.main_window) else null;
 
@@ -89,11 +90,11 @@ pub fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
     last_screen = screen;
 }
 
-fn give(screen: *c.WScreen, window: *c.WWindow, time: c.Time) void {
+fn give(screen: *screens.Screen, window: *windows.Window, time: c.Time) void {
     if (preferences.colormap_mode == preferences.colormaps.click) colormap.wColormapInstallForWindow(screen, window);
     switch (window.focus_mode) {
-        c.WFM_NO_INPUT => input.wFocusNothing(screen),
-        c.WFM_PASSIVE, c.WFM_LOCALLY_ACTIVE => input.wFocusClient(window),
+        .no_input => input.wFocusNothing(screen),
+        .passive, .locally_active => input.wFocusClient(window),
         // It takes the focus itself
         else => {},
     }
@@ -102,7 +103,7 @@ fn give(screen: *c.WScreen, window: *c.WWindow, time: c.Time) void {
     events.wWaitForServer();
 }
 
-fn moveToHead(screen: *c.WScreen, window: *c.WWindow, head: ?*c.WWindow) void {
+fn moveToHead(screen: *screens.Screen, window: *windows.Window, head: ?*windows.Window) void {
     if (window.prev != null) window.prev.*.next = window.next;
     if (window.next != null) window.next.*.prev = window.prev;
     window.prev = head;
@@ -113,7 +114,7 @@ fn moveToHead(screen: *c.WScreen, window: *c.WWindow, head: ?*c.WWindow) void {
 
 const Point = struct { x: c_long, y: c_long };
 
-fn middleOf(window: *const c.WWindow) Point {
+fn middleOf(window: *const windows.Window) Point {
     const core = window.frame.*.core;
     return .{
         .x = @as(c_long, window.frame_x) + @divTrunc(core.*.width, 2),
@@ -122,15 +123,15 @@ fn middleOf(window: *const c.WWindow) Point {
 }
 
 /// To the nearest window on that side, if there is one.
-pub fn toDirection(screen: *c.WScreen, direction: heads.Direction) void {
-    const focused: *c.WWindow = screen.focused_window orelse return;
+pub fn toDirection(screen: *screens.Screen, direction: heads.Direction) void {
+    const focused: *windows.Window = screen.focused_window orelse return;
     if (!focused.flags.mapped) return;
     const start = middleOf(focused);
 
-    var best: ?*c.WWindow = null;
+    var best: ?*windows.Window = null;
     var least: c_long = undefined;
     // The one that had the focus last comes first
-    var next: ?*c.WWindow = focused.prev;
+    var next: ?*windows.Window = focused.prev;
     while (next) |window| : (next = window.prev) {
         if (!window.flags.mapped or hasAttribute(window, "no_focusable")) continue;
         if (window.frame == null or window.frame.*.workspace != screen.current_workspace) continue;
@@ -162,8 +163,8 @@ pub fn toDirection(screen: *c.WScreen, direction: heads.Direction) void {
 
 /// Goes to its workspace if necessary. Returns whether the window is still there, as other
 /// events may be handled meanwhile.
-pub fn wMakeWindowVisible(window: *c.WWindow) c.Bool {
-    const screen: *c.WScreen = window.screen_ptr;
+pub fn wMakeWindowVisible(window: *windows.Window) c.Bool {
+    const screen: *screens.Screen = window.screen_ptr;
     if (window.frame.*.workspace != screen.current_workspace) {
         workspaces.wWorkspaceChange(screen, window.frame.*.workspace);
         if (windows.wWindowIsThere(screen, window) == 0) return c.False;
@@ -189,7 +190,7 @@ pub fn wMakeWindowVisible(window: *c.WWindow) c.Bool {
 }
 
 /// If the setting for that is on.
-pub fn movePointerTo(window: *c.WWindow) void {
+pub fn movePointerTo(window: *windows.Window) void {
     if (preferences.pointer_with_half_max_windows == 0) return;
     x11_client.wClientListen(window);
     input.wWarpPointer(
@@ -201,8 +202,8 @@ pub fn movePointerTo(window: *c.WWindow) void {
 }
 
 /// Several windows can be selected, to move them together.
-pub fn wSelectWindow(window: *c.WWindow, flag: c.Bool) void {
-    const screen: *c.WScreen = window.screen_ptr;
+pub fn wSelectWindow(window: *windows.Window, flag: c.Bool) void {
+    const screen: *screens.Screen = window.screen_ptr;
     const is_selected = flag != 0;
     window.flags.selected = is_selected;
     framewin.wFrameWindowShowBorder(window.frame, @intFromBool(is_selected));

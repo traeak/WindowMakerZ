@@ -3,11 +3,16 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const cores = @import("window.zig");
 const display = @import("display.zig");
 const c = common.c;
 const events = @import("events.zig");
+const framewin = @import("../framewin.zig");
 const global = @import("../global.zig");
+const icons = @import("../icon.zig");
 const preferences = @import("../preferences.zig");
+const screens = @import("../screen.zig");
+const windows = @import("../window.zig");
 
 /// A window of a program, before we manage it.
 pub const Info = extern struct {
@@ -29,7 +34,7 @@ pub const Info = extern struct {
 /// What we want to know about the windows of programs.
 const client_events = c.StructureNotifyMask | c.PropertyChangeMask | c.EnterWindowMask | c.LeaveWindowMask |
     c.ColormapChangeMask | c.FocusChangeMask | c.VisibilityChangeMask;
-const Window = c.WWindow;
+const Window = windows.Window;
 
 const has_shape = @hasDecl(c, "USE_XSHAPE");
 
@@ -111,7 +116,7 @@ pub fn wClientEnterFrameQuietly(window: *const Window) void {
 }
 
 pub fn wClientEnterFrame(window: *const Window) void {
-    const frame: *const c.WFrameWindow = window.frame;
+    const frame: *const framewin.Frame = window.frame;
     _ = c.XReparentWindow(display.dpy, window.client_win, frame.core.*.window, 0, frame.top_width);
 }
 
@@ -119,8 +124,8 @@ pub fn wClientEnterFrame(window: *const Window) void {
 /// again: gravity to the south means that the lower edges are in the same place, and
 /// static gravity that the window itself is.
 pub fn wClientRestore(window: *const Window) void {
-    const screen: *const c.WScreen = window.screen_ptr;
-    const frame: *const c.WFrameWindow = window.frame;
+    const screen: *const screens.Screen = window.screen_ptr;
+    const frame: *const framewin.Frame = window.frame;
     const y = switch (window.normal_hints.*.win_gravity) {
         c.SouthWestGravity, c.SouthGravity, c.SouthEastGravity => window.frame_y +% frame.top_width +% frame.bottom_width,
         c.StaticGravity => window.frame_y +% frame.top_width,
@@ -176,7 +181,7 @@ pub fn wClientPid(client: c.Window) c.pid_t {
 
 /// Where the window is on the screen.
 pub fn wClientOrigin(window: *const Window, x: *c_int, y: *c_int) void {
-    const screen: *const c.WScreen = window.screen_ptr;
+    const screen: *const screens.Screen = window.screen_ptr;
     var child: c.Window = undefined;
     _ = c.XTranslateCoordinates(display.dpy, window.client_win, screen.root_win, 0, 0, x, y, &child);
 }
@@ -188,7 +193,7 @@ pub fn wClientKill(window: *const Window) void {
 
 /// The size and position on the screen, which the program cannot find out by itself.
 pub fn wWindowSynthConfigureNotify(window: *const Window) void {
-    const frame: *const c.WFrameWindow = window.frame;
+    const frame: *const framewin.Frame = window.frame;
     var event = std.mem.zeroes(c.XEvent);
     event.xconfigure = .{
         .type = c.ConfigureNotify,
@@ -307,7 +312,7 @@ pub fn wListenToLeader(window: c.Window) c.Bool {
 
 /// The window that stands for a group of windows without a leader. See
 /// createFakeWindowGroupLeader().
-pub fn wCreateFakeLeader(screen: *const c.WScreen) c.Window {
+pub fn wCreateFakeLeader(screen: *const screens.Screen) c.Window {
     return c.XCreateSimpleWindow(display.dpy, screen.root_win, 10, 10, 10, 10, 0, 0, 0);
 }
 
@@ -317,7 +322,7 @@ pub fn wDestroyFakeLeader(leader: c.Window) void {
 
 /// Put the window that a program supplies as its icon in the middle of ours.
 /// Returns False if it is gone.
-pub fn wIconTakeWindow(icon: *const c.WIcon) c.Bool {
+pub fn wIconTakeWindow(icon: *const icons.Icon) c.Bool {
     const window = icon.icon_win;
     var root: c.Window = undefined;
     var x: c_int = undefined;
@@ -341,14 +346,14 @@ pub fn wIconTakeWindow(icon: *const c.WIcon) c.Bool {
     return c.True;
 }
 
-pub fn wIconReturnWindow(icon: *const c.WIcon, x: c_int, y: c_int) void {
-    const screen: *const c.WScreen = icon.core.*.screen_ptr;
+pub fn wIconReturnWindow(icon: *const icons.Icon, x: c_int, y: c_int) void {
+    const screen: *const screens.Screen = icon.core.*.screen_ptr;
     _ = c.XUnmapWindow(display.dpy, icon.icon_win);
     _ = c.XReparentWindow(display.dpy, icon.icon_win, screen.root_win, x, y);
 }
 
 /// Whether the program handles clicks in the window of the icon itself.
-pub fn wIconWindowWantsClicks(icon: *const c.WIcon) c.Bool {
+pub fn wIconWindowWantsClicks(icon: *const icons.Icon) c.Bool {
     var attributes: c.XWindowAttributes = undefined;
     if (c.XGetWindowAttributes(display.dpy, icon.icon_win, &attributes) == 0) return c.False;
     return @intFromBool(attributes.all_event_masks & c.ButtonPressMask != 0);
@@ -382,8 +387,8 @@ pub fn wClientIsShaped(client: c.Window) c.Bool {
 /// The frame takes the shape of the window, with the title bar and the resize bar.
 pub fn wWindowSetShape(window: *const Window) void {
     if (!has_shape) return;
-    const frame: *const c.WFrameWindow = window.frame;
-    const core: *const c.WCoreWindow = frame.core;
+    const frame: *const framewin.Frame = window.frame;
+    const core: *const cores.Core = frame.core;
     var bars: [2]c.XRectangle = undefined;
     var count: usize = 0;
     if (common.hasTitlebar(window)) {
@@ -409,13 +414,13 @@ pub fn wWindowSetShape(window: *const Window) void {
 }
 
 /// With the border.
-fn bar(core: *const c.WCoreWindow, y: c_int, height: c_int) c.XRectangle {
+fn bar(core: *const cores.Core, y: c_int, height: c_int) c.XRectangle {
     return .{ .x = -1, .y = @truncate(y), .width = @truncate(@as(c_uint, @bitCast(core.width + 2))), .height = @truncate(@as(c_uint, @bitCast(height + 1))) };
 }
 
 pub fn wWindowClearShape(window: *const Window) void {
     if (!has_shape) return;
-    const frame: *const c.WFrameWindow = window.frame;
+    const frame: *const framewin.Frame = window.frame;
     c.XShapeCombineMask(display.dpy, frame.core.*.window, c.ShapeBounding, 0, frame.top_width, c.None, c.ShapeSet);
     _ = c.XFlush(display.dpy);
 }

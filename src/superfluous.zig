@@ -12,20 +12,24 @@ const xinerama = @import("xinerama.zig");
 const zoom = @import("zoom.zig");
 const applications = @import("application.zig");
 const geometry = @import("geometry.zig");
+const icons = @import("icon.zig");
 const preferences = @import("preferences.zig");
+const windows = @import("window.zig");
+const appicons = @import("appicon.zig");
+const screens = @import("screen.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
 
 /// What the icon looks like, but pale.
-pub fn wShowGhostIcon(icon: *c.WIcon, window: c.Window) void {
+pub fn wShowGhostIcon(icon: *icons.Icon, window: c.Window) void {
     const image: *c.RImage = iconpaint.wIconRenderPicture(icon) orelse return;
     defer c.RReleaseImage(image);
     c.RClearImage(image, &.{ .red = 0xff, .green = 0xff, .blue = 0xff, .alpha = 200 });
     present.wShowImage(icon.core.*.screen_ptr, window, image);
 }
 
-pub fn DoWindowBirth(window: *c.WWindow) void {
+pub fn DoWindowBirth(window: *windows.Window) void {
     if (!@hasDecl(c, "WINDOW_BIRTH_ZOOM")) return;
     const width = cast(c_int, window.frame.*.core.*.width);
     const height = cast(c_int, window.frame.*.core.*.height);
@@ -77,7 +81,7 @@ const Bounce = struct {
 pub fn wAppBounce(application: *applications.Application) void {
     if (preferences.no_animations != 0 or preferences.do_not_make_appicons_bounce != 0) return;
     if (application.flags.bouncing) return;
-    const app_icon: *c.WAppIcon = application.app_icon orelse return;
+    const app_icon: *appicons.AppIcon = application.app_icon orelse return;
 
     // It stays until the icon has come to rest
     application.refcount += 1;
@@ -89,7 +93,7 @@ pub fn wAppBounce(application: *applications.Application) void {
 
 fn move(bounce: *Bounce) void {
     const application = bounce.application;
-    const app_icon: *c.WAppIcon = application.app_icon orelse return;
+    const app_icon: *appicons.AppIcon = application.app_icon orelse return;
     const core = app_icon.icon.*.core;
     const x = app_icon.x_pos;
     const y = app_icon.y_pos;
@@ -114,8 +118,8 @@ fn move(bounce: *Bounce) void {
 }
 
 /// Away from the nearest edge of the monitor. In a dock, away from the dock.
-fn directionOf(app_icon: *c.WAppIcon) Direction {
-    const screen: *c.WScreen = app_icon.icon.*.core.*.screen_ptr;
+fn directionOf(app_icon: *appicons.AppIcon) Direction {
+    const screen: *screens.Screen = app_icon.icon.*.core.*.screen_ptr;
     const size = 64;
     const place: geometry.Rect = .{
         .pos = .{ .x = app_icon.x_pos, .y = app_icon.y_pos },
@@ -152,11 +156,11 @@ fn stillUrgent(application: *applications.Application) void {
 }
 
 fn isUrgent(application: *applications.Application) bool {
-    const leader: *c.WWindow = application.main_window_desc orelse {
+    const leader: *windows.Window = application.main_window_desc orelse {
         common.warning(@src(), "group leader not found for window group", .{});
         return false;
     };
-    var next: ?*c.WWindow = leader.screen_ptr.*.focused_window;
+    var next: ?*windows.Window = leader.screen_ptr.*.focused_window;
     while (next) |window| : (next = window.prev) {
         if (window.main_window == application.main_window and window.flags.urgent) return true;
     }

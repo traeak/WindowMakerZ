@@ -6,6 +6,7 @@
 const std = @import("std");
 const common = @import("../common.zig");
 const display = @import("display.zig");
+const events = @import("events.zig");
 const preferences = @import("../preferences.zig");
 const c = common.c;
 const tr = common.tr;
@@ -33,19 +34,19 @@ pub fn wKeysymOf(key: c.KeyCode) c.KeySym {
     return map.at(key, 0);
 }
 
-pub fn wKeysymOfEvent(event: *c.WEvent) c.KeySym {
+pub fn wKeysymOfEvent(event: *events.Event) c.KeySym {
     return c.XLookupKeysym(&event.x11.xkey, 0);
 }
 
 /// With the modifiers.
-pub fn wKeysymTyped(event: *c.WEvent) c.KeySym {
+pub fn wKeysymTyped(event: *events.Event) c.KeySym {
     var symbol: c.KeySym = c.NoSymbol;
     _ = c.XLookupString(&event.x11.xkey, null, 0, &symbol, null);
     return symbol;
 }
 
 /// What the key writes, in Latin 1. Returns the length.
-pub fn wTextOfKey(event: *c.WEvent, buffer: [*]u8, size: c_int) c_int {
+pub fn wTextOfKey(event: *events.Event, buffer: [*]u8, size: c_int) c_int {
     return c.XLookupString(&event.x11.xkey, buffer, size, null, null);
 }
 

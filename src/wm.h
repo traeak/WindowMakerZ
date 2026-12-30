@@ -1,16 +1,23 @@
-/* The headers of the window manager, as the Zig code sees them. */
+/* The C libraries and the settings of the build, as the Zig code sees them. */
 #include "config.h"
 #include "wconfig.h"
+#include <assert.h>
 #include <ctype.h>
+#include <limits.h>
+#include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <dirent.h>
 #include <sys/stat.h>
+#include <sys/types.h>
 #ifdef HAVE_MALLINFO2
 #include <malloc.h>
 #endif
+#include <X11/Xlib.h>
+#include <X11/Xproto.h>
 #include <X11/Xatom.h>
 #include <X11/Xlib-xcb.h>
 #include <X11/keysym.h>
@@ -31,14 +38,3 @@
 #endif
 #include <fontconfig/fontconfig.h>
 #include <wraster.h>
-#include "WindowMaker.h"
-#include "screen.h"
-#include "window.h"
-#include "framewin.h"
-#include "icon.h"
-#include "appicon.h"
-#include "dock.h"
-#include "menu.h"
-#include "pixmap.h"
-#include "workspace.h"
-#include "eventqueue.h"

@@ -17,6 +17,11 @@ const properties = @import("x11/properties.zig");
 const savedstates = @import("savedstates.zig");
 const workspace_zig = @import("workspace.zig");
 const application_zig = @import("application.zig");
+const screens = @import("screen.zig");
+const window_zig = @import("window.zig");
+const appicons = @import("appicon.zig");
+const docks = @import("dock.zig");
+const drawers = @import("drawers.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
 const getText = plist.getText;
@@ -48,11 +53,11 @@ fn print(dictionary: *PropList, name: []const u8, comptime format: []const u8, a
 // Saving
 
 /// NULL if we do not know how to start the program, or if it has no name.
-fn describe(window: *c.WWindow, application: ?*application_zig.Application) ?*PropList {
-    const screen: *c.WScreen = window.screen_ptr;
+fn describe(window: *window_zig.Window, application: ?*application_zig.Application) ?*PropList {
+    const screen: *screens.Screen = window.screen_ptr;
     const main_window = window.orig_main_window;
     const source = if (main_window != c.None) main_window else window.client_win;
-    const icon: ?*c.WAppIcon = if (application) |known| known.app_icon else null;
+    const icon: ?*appicons.AppIcon = if (application) |known| known.app_icon else null;
 
     const command: [*c]u8 = names.GetCommandForWindow(source) orelse command: {
         const its_icon = icon orelse return null;
@@ -85,13 +90,13 @@ fn describe(window: *c.WWindow, application: ?*application_zig.Application) ?*Pr
     print(state, "Geometry", "{d}x{d}+{d}+{d}", .{ window.client.width, window.client.height, window.frame_x, window.frame_y });
     putText(state, "MarkKey", window.mark_key_label);
     if (icon) |its_icon| {
-        if (@as(?*c.WDock, its_icon.dock)) |dock| putText(state, "Dock", nameOfDock(screen, dock));
+        if (@as(?*docks.Dock, its_icon.dock)) |dock| putText(state, "Dock", nameOfDock(screen, dock));
     }
     return state;
 }
 
 /// One bit for each number that selects the window.
-fn shortcutsOf(window: *c.WWindow) c_uint {
+fn shortcutsOf(window: *window_zig.Window) c_uint {
     var mask: c_uint = 0;
     for (window.screen_ptr.*.shortcutWindows, 0..) |windows, i| {
         if (windowlist.has(windows, window)) mask |= @as(c_uint, 1) << @intCast(i);
@@ -99,13 +104,13 @@ fn shortcutsOf(window: *c.WWindow) c_uint {
     return mask;
 }
 
-fn workspaces(screen: *c.WScreen) []const [*c]c.WWorkspace {
+fn workspaces(screen: *screens.Screen) []const [*c]workspace_zig.Workspace {
     return screen.workspaces[0..@intCast(screen.workspace_count)];
 }
 
 /// Old versions wrote numbers. A name can also begin with one, or be one. -1 if there is
 /// no such workspace.
-fn workspaceWithName(screen: *c.WScreen, name: [*:0]const u8) c_int {
+fn workspaceWithName(screen: *screens.Screen, name: [*:0]const u8) c_int {
     for (workspaces(screen), 0..) |workspace, i| {
         if (same(workspace.*.name, name)) return @intCast(i);
     }
@@ -113,19 +118,19 @@ fn workspaceWithName(screen: *c.WScreen, name: [*:0]const u8) c_int {
 }
 
 /// The clip of a workspace has the name of the workspace, a drawer that of its icon.
-fn nameOfDock(screen: *c.WScreen, dock: *c.WDock) [*c]const u8 {
-    if (dock == @as(?*c.WDock, screen.dock)) return "Dock";
+fn nameOfDock(screen: *screens.Screen, dock: *docks.Dock) [*c]const u8 {
+    if (dock == @as(?*docks.Dock, screen.dock)) return "Dock";
     for (workspaces(screen)) |workspace| {
-        if (dock == @as(?*c.WDock, workspace.*.clip)) return workspace.*.name;
+        if (dock == @as(?*docks.Dock, workspace.*.clip)) return workspace.*.name;
     }
-    var next: ?*c.WDrawerChain = screen.drawers;
+    var next: ?*drawers.Chain = screen.drawers;
     while (next) |drawer| : (next = drawer.next) {
-        if (dock == @as(?*c.WDock, drawer.adrawer)) break;
+        if (dock == @as(?*docks.Dock, drawer.adrawer)) break;
     }
     return dock.icon_array[0].*.wm_instance;
 }
 
-pub fn wSessionSaveState(screen: *c.WScreen) void {
+pub fn wSessionSaveState(screen: *screens.Screen) void {
     if (screen.session_state == null) screen.session_state = plist.forC(plist.newDictionary());
     const session = plist.sessionOf(screen).?;
 
@@ -133,7 +138,7 @@ pub fn wSessionSaveState(screen: *c.WScreen) void {
     var saved: std.ArrayList(c.Window) = .empty;
     defer saved.deinit(gpa);
 
-    var next: ?*c.WWindow = screen.focused_window;
+    var next: ?*window_zig.Window = screen.focused_window;
     while (next) |window| : (next = window.prev) {
         const id = window.orig_main_window;
         if (window.transient_for != c.None and window.transient_for != screen.root_win) continue;
@@ -150,7 +155,7 @@ pub fn wSessionSaveState(screen: *c.WScreen) void {
     putText(session, workspace_key, workspaces(screen)[@intCast(screen.current_workspace)].*.name);
 }
 
-pub fn wSessionClearState(screen: *c.WScreen) void {
+pub fn wSessionClearState(screen: *screens.Screen) void {
     const session = plist.sessionOf(screen) orelse return;
     session.unset(applications);
     session.unset(workspace_key);
@@ -159,7 +164,7 @@ pub fn wSessionClearState(screen: *c.WScreen) void {
 // Restoring
 
 /// Without a shell. Returns 0 or less if it did not work.
-fn start(screen: *c.WScreen, command: [*:0]const u8) c.pid_t {
+fn start(screen: *screens.Screen, command: [*:0]const u8) c.pid_t {
     const words: Arguments = .of(std.mem.span(command));
     defer words.free();
     const arguments = words.list;
@@ -176,7 +181,7 @@ fn start(screen: *c.WScreen, command: [*:0]const u8) c.pid_t {
 
 extern "c" fn execvp(file: [*:0]const u8, arguments: [*:null]const ?[*:0]const u8) c_int;
 
-fn readState(screen: *c.WScreen, saved: *const PropList) *savedstates.State {
+fn readState(screen: *screens.Screen, saved: *const PropList) *savedstates.State {
     const state = gpa.create(savedstates.State) catch common.oom();
     state.* = std.mem.zeroInit(savedstates.State, .{
         .workspace = if (getText(saved, workspace_key)) |name| workspaceWithName(screen, name) else -1,
@@ -200,16 +205,16 @@ fn readState(screen: *c.WScreen, saved: *const PropList) *savedstates.State {
 }
 
 /// See nameOfDock(). Old versions wrote 0 for the dock, and numbers for the clips.
-fn dockWithName(screen: *c.WScreen, name: [*:0]const u8) ?*c.WDock {
+fn dockWithName(screen: *screens.Screen, name: [*:0]const u8) ?*docks.Dock {
     if (std.ascii.eqlIgnoreCase(std.mem.span(name), "Dock")) {
-        if (@as(?*c.WDock, screen.dock)) |dock| return dock;
+        if (@as(?*docks.Dock, screen.dock)) |dock| return dock;
     }
     for (workspaces(screen)) |workspace| {
         if (!same(workspace.*.name, name)) continue;
-        if (@as(?*c.WDock, workspace.*.clip)) |clip| return clip;
+        if (@as(?*docks.Dock, workspace.*.clip)) |clip| return clip;
         break;
     }
-    var next: ?*c.WDrawerChain = screen.drawers;
+    var next: ?*drawers.Chain = screen.drawers;
     while (next) |drawer| : (next = drawer.next) {
         if (same(drawer.adrawer.*.icon_array[0].*.wm_instance, name)) return drawer.adrawer;
     }
@@ -226,7 +231,7 @@ fn same(a: [*c]const u8, b: [*c]const u8) bool {
     return names.WMStrEqual(a, b) != 0;
 }
 
-pub fn wSessionRestoreState(screen: *c.WScreen) void {
+pub fn wSessionRestoreState(screen: *screens.Screen) void {
     const session = plist.sessionOf(screen) orelse return;
     proplist.case_sensitive = true;
     defer proplist.case_sensitive = false;
@@ -234,7 +239,7 @@ pub fn wSessionRestoreState(screen: *c.WScreen) void {
     for (list.items() orelse return) |saved| restore(screen, saved);
 }
 
-fn restore(screen: *c.WScreen, saved: *const PropList) void {
+fn restore(screen: *screens.Screen, saved: *const PropList) void {
     const command = getText(saved, "Command") orelse return;
     const name = names.parseWindowName(saved.get("Name") orelse return, "session");
     if (name.isEmpty()) return;
@@ -244,7 +249,7 @@ fn restore(screen: *c.WScreen, saved: *const PropList) void {
     if (getText(saved, "Dock")) |dock_name| {
         if (dockWithName(screen, dock_name)) |dock| {
             for (dock.icon_array[0..@intCast(dock.max_icons)]) |maybe| {
-                const icon: *c.WAppIcon = maybe orelse continue;
+                const icon: *appicons.AppIcon = maybe orelse continue;
                 if (!same(name.instance, icon.wm_instance) or !same(name.class, icon.wm_class) or
                     !same(command, icon.command) or icon.launching) continue;
                 return docklaunch.wDockLaunchWithState(icon, state);
@@ -261,7 +266,7 @@ fn restore(screen: *c.WScreen, saved: *const PropList) void {
     }
 }
 
-pub fn wSessionRestoreLastWorkspace(screen: *c.WScreen) void {
+pub fn wSessionRestoreLastWorkspace(screen: *screens.Screen) void {
     const session = plist.sessionOf(screen) orelse return;
     proplist.case_sensitive = true;
     const name = getText(session, workspace_key);

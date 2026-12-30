@@ -39,10 +39,10 @@ const wdefaults = @import("wdefaults.zig");
 const windowlevels = @import("windowlevels.zig");
 const windowplace = @import("windowplace.zig");
 
-const Window = c.WWindow;
+const Window = windows.Window;
 
 /// A window of a program. Null if nobody should manage it, or if it is gone already.
-pub fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
+pub fn wManageWindow(screen: *screens.Screen, id: c.Window) ?*Window {
     input.wGrabServer();
     properties.wAskForProperties(id);
     var info: x11_client.Info = undefined;
@@ -152,7 +152,7 @@ pub fn wManageWindow(screen: *c.WScreen, id: c.Window) ?*Window {
 }
 
 /// Whether it does not want to be shown, because it is for the dock.
-fn readProperties(screen: *c.WScreen, window: *Window, id: c.Window, info: *const x11_client.Info) bool {
+fn readProperties(screen: *screens.Screen, window: *Window, id: c.Window, info: *const x11_client.Info) bool {
     const flags = &window.flags;
     objects.wObjectAdd(id, &window.client_descriptor);
     flags.shaped = x11_client.wClientIsShaped(id) != 0;
@@ -197,7 +197,7 @@ fn readProperties(screen: *c.WScreen, window: *Window, id: c.Window, info: *cons
 }
 
 /// For a dialog, the window that it belongs to if we manage that.
-fn readOwner(screen: *const c.WScreen, window: *Window) ?*Window {
+fn readOwner(screen: *const screens.Screen, window: *Window) ?*Window {
     if (properties.wGetTransientFor(window.client_win, &window.transient_for) == 0) {
         window.transient_for = c.None;
         return null;
@@ -237,7 +237,7 @@ fn setInitialState(window: *Window) void {
 }
 
 /// `saved` is from the last session.
-fn restoreStates(screen: *c.WScreen, window: *Window, saved: ?*const savedstates.Saved, withdraw: bool, workspace: *c_int) void {
+fn restoreStates(screen: *screens.Screen, window: *Window, saved: ?*const savedstates.Saved, withdraw: bool, workspace: *c_int) void {
     const flags = &window.flags;
     const session: ?*const savedstates.State = if (saved) |known| known.state else null;
     if (session) |state| if (!withdraw) {
@@ -278,7 +278,7 @@ fn lowBits(directions: c_int) u16 {
     return @truncate(@as(c_uint, @bitCast(directions)));
 }
 
-fn sessionWorkspace(screen: *c.WScreen, window: *const Window, state: *const savedstates.State) c_int {
+fn sessionWorkspace(screen: *screens.Screen, window: *const Window, state: *const savedstates.State) c_int {
     if (isOmnipresent(window)) return screen.current_workspace;
     const wanted = wdefaults.wDefaultGetStartWorkspace(screen, window.wm_instance, window.wm_class);
     if (wanted >= 0 and wanted < screen.workspace_count) return wanted;
@@ -286,7 +286,7 @@ fn sessionWorkspace(screen: *c.WScreen, window: *const Window, state: *const sav
 }
 
 /// `known` is negative if nothing said so far where the window belongs.
-fn startWorkspace(screen: *c.WScreen, window: *const Window, owner: ?*const Window, known: c_int) c_int {
+fn startWorkspace(screen: *screens.Screen, window: *const Window, owner: ?*const Window, known: c_int) c_int {
     const count = screen.workspace_count;
     if (known >= 0) return @rem(known, count);
     const wanted = wdefaults.wDefaultGetStartWorkspace(screen, window.wm_instance, window.wm_class);
@@ -307,7 +307,7 @@ const Place = struct {
     }
 
     /// False if it stays where the program wants it.
-    fn choose(place: *Place, screen: *c.WScreen, window: *Window, owner: ?*const Window, old_size: ?*const savedstates.State) bool {
+    fn choose(place: *Place, screen: *screens.Screen, window: *Window, owner: ?*const Window, old_size: ?*const savedstates.State) bool {
         const flags = &window.flags;
         const by_hand = preferences.window_placement == preferences.placement.manual;
         const wishes = window.normal_hints.*.flags;
@@ -343,9 +343,9 @@ const Place = struct {
     }
 
     /// Near the middle of its owner, on the same monitor.
-    fn putOn(place: *Place, screen: *c.WScreen, owner: *const Window) void {
-        const frame: *const c.WFrameWindow = owner.frame;
-        const core: *const c.WCoreWindow = frame.core;
+    fn putOn(place: *Place, screen: *screens.Screen, owner: *const Window) void {
+        const frame: *const framewin.Frame = owner.frame;
+        const core: *const cores.Core = frame.core;
         const offset = @max(20, 2 * @as(c_int, frame.top_width));
         place.x = owner.frame_x +% distance(core.width, place.width, 2) +% offset;
         place.y = owner.frame_y +% distance(core.height, place.height, 3) +% offset;
@@ -376,7 +376,7 @@ const Place = struct {
     }
 
     /// From a place that is on no monitor. It may be to the left of all, or above.
-    fn bringTo(place: *Place, screen: *c.WScreen, head: c_int) void {
+    fn bringTo(place: *Place, screen: *screens.Screen, head: c_int) void {
         const area = xinerama.wGetRectForHead(screen, head);
         place.x = scaled(place.x, area.pos.x, area.size.width, screen.scr_width);
         place.y = scaled(place.y, area.pos.y, area.size.height, screen.scr_height);
@@ -387,19 +387,19 @@ const Place = struct {
         return @truncate(start + @divTrunc(@as(i64, position) * @as(c_int, @bitCast(length)), whole));
     }
 
-    fn bringInside(place: *Place, screen: *c.WScreen) void {
+    fn bringInside(place: *Place, screen: *screens.Screen) void {
         _ = screens.wScreenBringInside(screen, &place.x, &place.y, @bitCast(place.width), @bitCast(place.height));
     }
 
     /// The program does not know of the frame. With some gravities, its window should stay
     /// where it is.
-    fn addFrame(place: *Place, screen: *const c.WScreen, window: *Window) void {
+    fn addFrame(place: *Place, screen: *const screens.Screen, window: *Window) void {
         // After a crash, it is where it was in its old frame. See startup.zig
         if (screen.flags.startup and preferences.flags.restarting == 2) return;
         var x: c_int = undefined;
         var y: c_int = undefined;
         client_zig.wClientGetGravityOffsets(window, &x, &y);
-        const frame: *const c.WFrameWindow = window.frame;
+        const frame: *const framewin.Frame = window.frame;
         if (y > 0) {
             place.y -%= @as(c_int, frame.top_width) + frame.bottom_width;
         } else if (window.normal_hints.*.win_gravity == c.StaticGravity) {
@@ -449,7 +449,7 @@ fn joinApplication(window: *Window, workspace: c_int) bool {
     return appeared;
 }
 
-fn show(screen: *const c.WScreen, window: *Window) void {
+fn show(screen: *const screens.Screen, window: *Window) void {
     // Some programs crash if this comes later
     const hints: ?*const c.XWMHints = window.wm_hints;
     const has_wish = hints != null and hints.?.flags & c.StateHint != 0;
@@ -466,7 +466,7 @@ fn show(screen: *const c.WScreen, window: *Window) void {
 
 /// One of our own dialogs. `owner` can be None.
 pub fn wManageInternalWindow(
-    screen: *c.WScreen,
+    screen: *screens.Screen,
     id: c.Window,
     owner: c.Window,
     title: ?[*:0]const u8,
@@ -483,7 +483,7 @@ pub fn wManageInternalWindow(
     client.no_shadeable = true;
     client.no_resizable = true;
     client.no_miniaturizable = true;
-    window.focus_mode = c.WFM_PASSIVE;
+    window.focus_mode = .passive;
     window.client_win = id;
     window.screen_ptr = screen;
     window.transient_for = owner;

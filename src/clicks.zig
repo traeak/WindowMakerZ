@@ -12,13 +12,14 @@ const input = @import("x11/input.zig");
 const menus = @import("menu.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const startup = @import("startup.zig");
 const windowfocus = @import("windowfocus.zig");
 const workspaces = @import("workspace.zig");
 const c = common.c;
 
 /// Whether it belongs to the click before. The next one starts from the beginning then.
-pub fn IsDoubleClick(screen: *c.WScreen, event: *const c.WEvent) c.Bool {
+pub fn IsDoubleClick(screen: *screens.Screen, event: *const events.Event) c.Bool {
     const longest: c.Time = @bitCast(@as(c_long, preferences.dblclick_time));
     if (screen.last_click_time == 0 or event.time -% screen.last_click_time > longest) return c.False;
     if (event.button != @as(c_uint, @bitCast(screen.last_click_button)) or event.window != screen.last_click_window) return c.False;
@@ -27,16 +28,16 @@ pub fn IsDoubleClick(screen: *c.WScreen, event: *const c.WEvent) c.Bool {
     return c.True;
 }
 
-pub fn pressed(event: *c.WEvent) void {
-    const screen: *c.WScreen = startup.wScreenForRootWindow(event.root) orelse return;
+pub fn pressed(event: *events.Event) void {
+    const screen: *screens.Screen = startup.wScreenForRootWindow(event.root) orelse return;
     if (@hasDecl(c, "BALLOON_TEXT")) balloon.wBalloonHide(screen);
     if (preferences.disable_root_mouse == 0 and event.window == screen.root_win) onRootWindow(screen, event);
 
     // An action may have changed the window
-    const object: *c.WObjDescriptor = objects.wObjectOf(event.subwindow) orelse objects.wObjectOf(event.window) orelse return;
+    const object: *objects.Object = objects.wObjectOf(event.subwindow) orelse objects.wObjectOf(event.window) orelse return;
     switch (object.parent_type) {
         // The click stopped the pointer
-        c.WCLASS_WINDOW => {
+        .window => {
             events.wWaitForServer();
             if (event.state & (preferences.modifier_mask | c.ControlMask) != 0) {
                 input.wReleasePointer();
@@ -46,7 +47,7 @@ pub fn pressed(event: *c.WEvent) void {
             }
             events.wWaitForServer();
         },
-        c.WCLASS_APPICON, c.WCLASS_MINIWINDOW, c.WCLASS_DOCK_ICON => if (event.state & preferences.modifier_mask != 0) {
+        .app_icon, .miniwindow, .dock_icon => if (event.state & preferences.modifier_mask != 0) {
             events.wWaitForServer();
             input.wReleasePointer();
             events.wWaitForServer();
@@ -71,7 +72,7 @@ const button7 = 7;
 const button8 = 8;
 const button9 = 9;
 
-fn onRootWindow(screen: *c.WScreen, event: *c.WEvent) void {
+fn onRootWindow(screen: *screens.Screen, event: *events.Event) void {
     switch (event.button) {
         c.Button1 => act(screen, event, preferences.mouse_button1),
         c.Button2 => act(screen, event, preferences.mouse_button2),
@@ -86,7 +87,7 @@ fn onRootWindow(screen: *c.WScreen, event: *c.WEvent) void {
     }
 }
 
-fn turn(screen: *c.WScreen, action: c_int, forward: bool) void {
+fn turn(screen: *screens.Screen, action: c_int, forward: bool) void {
     switch (action) {
         preferences.root_action.switch_workspaces => workspaces.wWorkspaceRelativeChange(screen, if (forward) 1 else -1),
         preferences.root_action.switch_windows => focusNeighbour(screen, forward),
@@ -94,11 +95,11 @@ fn turn(screen: *c.WScreen, action: c_int, forward: bool) void {
     }
 }
 
-fn focusNeighbour(screen: *c.WScreen, forward: bool) void {
+fn focusNeighbour(screen: *screens.Screen, forward: bool) void {
     if (forward) windowfocus.wWindowFocusNext(screen.focused_window, c.True) else windowfocus.wWindowFocusPrev(screen.focused_window, c.True);
 }
 
-fn act(screen: *c.WScreen, event: *c.WEvent, action: c_int) void {
+fn act(screen: *screens.Screen, event: *events.Event, action: c_int) void {
     switch (action) {
         preferences.root_action.select_windows => {
             selectwindows.unselectAll(screen);
@@ -121,7 +122,7 @@ fn act(screen: *c.WScreen, event: *c.WEvent, action: c_int) void {
     }
 }
 
-fn closeRootMenu(screen: *c.WScreen) void {
+fn closeRootMenu(screen: *screens.Screen) void {
     const menu = screen.root_menu orelse return;
     menus.wMenuDestroy(menu, c.True);
     screen.root_menu = null;
@@ -131,7 +132,7 @@ fn closeRootMenu(screen: *c.WScreen) void {
 }
 
 /// The menu goes on with the click that opened it.
-fn giveTo(menu: *c.WMenu, event: *c.WEvent) void {
+fn giveTo(menu: *menus.Menu, event: *events.Event) void {
     const shown = if (menu.brother.*.flags.mapped) menu.brother else menu;
     event.window = shown.*.frame.*.core.*.window;
 }

@@ -4,10 +4,11 @@ const std = @import("std");
 const base = @import("base");
 const builtin = @import("builtin");
 
-/// The headers of the window manager.
+/// The C libraries and the settings of the build.
 pub const c = @import("c");
 pub const cast = @import("cast").cast;
 const menus = @import("menu.zig");
+const windows = @import("window.zig");
 
 /// C code may free this memory with free().
 pub const gpa = std.heap.c_allocator;
@@ -17,7 +18,7 @@ pub fn oom() noreturn {
     std.process.exit(1);
 }
 
-/// Frees what one of the headers or structures has, which does not say how long it is. It may
+/// Frees what a library or a structure has, which does not say how long it is. It may
 /// also be null.
 pub fn free(memory: anytype) void {
     std.c.free(@ptrCast(@constCast(memory)));
@@ -37,7 +38,7 @@ pub fn create(comptime Item: type) *Item {
     return item;
 }
 
-/// A longer list for a structure of the headers. What is new has no value yet.
+/// A longer list for a structure. What is new has no value yet.
 pub fn grow(list: anytype, count: c_int) @TypeOf(list) {
     const size = @sizeOf(std.meta.Child(@TypeOf(list))) * cast(usize, count);
     return @ptrCast(@alignCast(std.c.realloc(@ptrCast(list), size) orelse base.exhausted()));
@@ -54,7 +55,7 @@ pub fn release(object: anytype) void {
     if (object.references == 0) gpa.destroy(object);
 }
 
-/// For a structure of the headers. Free it with free().
+/// For a structure. Free it with free().
 pub fn copyText(text: [*:0]const u8) [*:0]u8 {
     return base.dupe(std.mem.span(text)).ptr;
 }
@@ -93,38 +94,38 @@ pub fn fatal(src: std.builtin.SourceLocation, format: [*:0]const u8, args: anyty
 }
 
 /// What the user wants matters more than what the program wants.
-pub fn hasAttribute(window: *const c.WWindow, comptime name: []const u8) bool {
+pub fn hasAttribute(window: *const windows.Window, comptime name: []const u8) bool {
     return if (@field(window.defined_user_flags, name)) @field(window.user_flags, name) else @field(window.client_flags, name);
 }
 
 /// It is on all workspaces.
-pub fn isOmnipresent(window: *const c.WWindow) bool {
+pub fn isOmnipresent(window: *const windows.Window) bool {
     return window.flags.omnipresent or hasAttribute(window, "omnipresent");
 }
 
 /// A menu that became narrower may be out of reach on the left.
-pub fn keepMenuReachable(menu: *c.WMenu) void {
+pub fn keepMenuReachable(menu: *menus.Menu) void {
     const leftmost = menu.frame.*.top_width + 5 - cast(c_int, menu.frame.*.core.*.width);
     if (menu.frame_x < leftmost) menus.wMenuMove(menu, leftmost, menu.frame_y, c.False);
 }
 
-pub fn isMovable(window: *const c.WWindow) bool {
+pub fn isMovable(window: *const windows.Window) bool {
     return !hasAttribute(window, "no_movable") and !window.flags.fullscreen;
 }
 
-pub fn isResizable(window: *const c.WWindow) bool {
+pub fn isResizable(window: *const windows.Window) bool {
     return !hasAttribute(window, "no_resizable") and !window.flags.fullscreen;
 }
 
-pub fn hasTitlebar(window: *const c.WWindow) bool {
+pub fn hasTitlebar(window: *const windows.Window) bool {
     return !hasAttribute(window, "no_titlebar") and !window.flags.fullscreen;
 }
 
-pub fn hasResizebar(window: *const c.WWindow) bool {
+pub fn hasResizebar(window: *const windows.Window) bool {
     return !hasAttribute(window, "no_resizebar") and !window.flags.fullscreen;
 }
 
-pub fn hasBorder(window: *const c.WWindow) bool {
+pub fn hasBorder(window: *const windows.Window) bool {
     return !hasAttribute(window, "no_border") and !window.flags.fullscreen;
 }
 

@@ -7,8 +7,10 @@ const icons = @import("icon.zig");
 const imagefile = @import("imagefile.zig");
 const plist = @import("plist.zig");
 const appicons = @import("appicon.zig");
+const attributes_zig = @import("attributes.zig");
 const global = @import("global.zig");
 const preferences = @import("preferences.zig");
+const screens = @import("screen.zig");
 const workspaces = @import("workspace.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
@@ -105,8 +107,8 @@ fn get(dictionary: ?*PropList, name: [:0]const u8) ?*PropList {
 pub fn wDefaultFillAttributes(
     instance: ?[*:0]const u8,
     class: ?[*:0]const u8,
-    flags: *c.WWindowAttributes,
-    defined: ?*c.WWindowAttributes,
+    flags: *attributes_zig.Attributes,
+    defined: ?*attributes_zig.Attributes,
     use_default: c.Bool,
 ) void {
     const settings: Settings = .of(instance, class, use_default != 0);
@@ -120,7 +122,7 @@ pub fn wDefaultFillAttributes(
 }
 
 /// Returns -1 if the user has not chosen one. There may be no such workspace.
-pub fn wDefaultGetStartWorkspace(screen: *c.WScreen, instance: ?[*:0]const u8, class: ?[*:0]const u8) c_int {
+pub fn wDefaultGetStartWorkspace(screen: *screens.Screen, instance: ?[*:0]const u8, class: ?[*:0]const u8) c_int {
     const name = Settings.of(instance, class, true).text("StartWorkspace") orelse return -1;
     return if (name.len == 0) -1 else workspaces.wGetWorkspaceNumber(screen, name);
 }
@@ -161,7 +163,7 @@ fn find(file: ?[*:0]u8) ?[*:0]u8 {
     return imagefile.FindImage(preferences.icon_path, file orelse return null);
 }
 
-pub fn get_rimage_from_file(screen: *c.WScreen, path: ?[*:0]const u8, max_size: c_int) ?*c.RImage {
+pub fn get_rimage_from_file(screen: *screens.Screen, path: ?[*:0]const u8, max_size: c_int) ?*c.RImage {
     const file = path orelse return null;
     const image = c.RLoadImage(screen.rcontext, file, 0);
     if (image == null)
@@ -169,7 +171,7 @@ pub fn get_rimage_from_file(screen: *c.WScreen, path: ?[*:0]const u8, max_size: 
     return icons.wIconValidateIconSize(image, max_size);
 }
 
-pub fn get_default_image(screen: *c.WScreen) ?*c.RImage {
+pub fn get_default_image(screen: *screens.Screen) ?*c.RImage {
     const path = get_default_image_path() orelse return null;
     defer common.free(path);
     return get_rimage_from_file(screen, path, preferences.icon_size) orelse {
@@ -178,7 +180,7 @@ pub fn get_default_image(screen: *c.WScreen) ?*c.RImage {
     };
 }
 
-pub fn get_icon_image(screen: *c.WScreen, instance: ?[*:0]const u8, class: ?[*:0]const u8, max_size: c_int) ?*c.RImage {
+pub fn get_icon_image(screen: *screens.Screen, instance: ?[*:0]const u8, class: ?[*:0]const u8, max_size: c_int) ?*c.RImage {
     const path = get_icon_filename(instance, class, null, c.True);
     defer common.free(path);
     return get_rimage_from_file(screen, path, max_size);

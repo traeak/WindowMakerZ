@@ -22,6 +22,7 @@ const docklaunch = @import("docklaunch.zig");
 const global = @import("global.zig");
 const manage = @import("manage.zig");
 const objects = @import("x11/objects.zig");
+const screens = @import("screen.zig");
 const startup = @import("startup.zig");
 const unmanage = @import("unmanage.zig");
 const windowplace = @import("windowplace.zig");
@@ -29,7 +30,7 @@ const windows = @import("window.zig");
 const workspaces = @import("workspace.zig");
 const c = common.c;
 
-fn known(window: c.Window) ?*c.WWindow {
+fn known(window: c.Window) ?*windows.Window {
     return windows.wWindowFor(window);
 }
 
@@ -37,8 +38,8 @@ fn known(window: c.Window) ?*c.WWindow {
 pub fn mapRequested(parent: c.Window, window: c.Window) void {
     if (known(window)) |managed| return showAgain(managed);
 
-    const screen: *c.WScreen = startup.wScreenForRootWindow(parent).?;
-    const maybe: ?*c.WWindow = manage.wManageWindow(screen, window);
+    const screen: *screens.Screen = startup.wScreenForRootWindow(parent).?;
+    const maybe: ?*windows.Window = manage.wManageWindow(screen, window);
     // The dock may have started the program. That matters for programs that were docked by force
     if (screen.last_dock) |dock| {
         const leader = if (maybe) |managed| managed.main_window else c.None;
@@ -75,7 +76,7 @@ pub fn mapRequested(parent: c.Window, window: c.Window) void {
     }
 }
 
-fn showAgain(window: *c.WWindow) void {
+fn showAgain(window: *windows.Window) void {
     if (window.flags.shaded) shade.wUnshadeWindow(window);
     if (window.flags.miniaturized) return miniaturize.wDeiconifyWindow(window);
     if (!window.flags.hidden) return;
@@ -88,14 +89,14 @@ fn showAgain(window: *c.WWindow) void {
 }
 
 pub fn destroyed(parent: c.Window, window: c.Window) void {
-    const maybe_screen: ?*c.WScreen = startup.wScreenForRootWindow(parent);
+    const maybe_screen: ?*screens.Screen = startup.wScreenForRootWindow(parent);
     if (known(window)) |managed| unmanage.wUnmanageWindow(managed, c.False, c.True);
     if (maybe_screen) |screen| forgetLeader(screen, window);
 
     const application: *applications.Application = objects.wApplicationOf(window) orelse return;
     if (window == application.main_window) {
         application.refcount = 0;
-        var next: ?*c.WWindow = application.main_window_desc.*.screen_ptr.*.focused_window;
+        var next: ?*windows.Window = application.main_window_desc.*.screen_ptr.*.focused_window;
         while (next) |member| : (next = member.prev) {
             if (member.main_window == window) member.main_window = c.None;
         }
@@ -104,7 +105,7 @@ pub fn destroyed(parent: c.Window, window: c.Window) void {
 }
 
 /// The programs that share an icon have a leader that we made.
-fn forgetLeader(screen: *c.WScreen, window: c.Window) void {
+fn forgetLeader(screen: *screens.Screen, window: c.Window) void {
     for (leaders.all(screen)) |group| {
         if (group.origLeader != window) continue;
         if (group.retainCount > 0) {
@@ -133,7 +134,7 @@ pub fn mapped(window: c.Window) void {
 /// anymore, also if it is not visible.
 pub fn unmapped(parent: c.Window, window: c.Window, sent: bool) void {
     const managed = known(window) orelse return;
-    const screen: *const c.WScreen = managed.screen_ptr;
+    const screen: *const screens.Screen = managed.screen_ptr;
     const flags = &managed.flags;
     if (!(sent and parent == screen.root_win)) {
         if (managed.client_win != parent) return;
@@ -159,7 +160,7 @@ pub fn unmapped(parent: c.Window, window: c.Window, sent: bool) void {
 
 pub fn propertyChanged(window: c.Window, property: c.Atom) void {
     for (0..@intCast(global.screen_count)) |i| {
-        const screen: *c.WScreen = startup.wScreenWithNumber(@intCast(i)).?;
+        const screen: *screens.Screen = startup.wScreenWithNumber(@intCast(i)).?;
         if (screen.root_win == window) return requests.rootPropertyChanged(screen, property);
     }
     if (known(window)) |managed| {

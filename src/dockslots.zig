@@ -8,6 +8,7 @@ const geometry = @import("geometry.zig");
 const preferences = @import("preferences.zig");
 const slots = @import("slots.zig");
 const xinerama = @import("xinerama.zig");
+const appicons = @import("appicon.zig");
 const c = common.c;
 const gpa = common.gpa;
 const cast = common.cast;
@@ -159,7 +160,7 @@ fn freePlace(dock: *Dock) ?Place {
     var taken: std.ArrayList(Place) = .empty;
     defer taken.deinit(gpa);
     for (iconsOf(dock)) |maybe| if (maybe) |icon| taken.append(gpa, .{ .x = icon.xindex, .y = icon.yindex }) catch common.oom();
-    var next: ?*c.WAppIconChain = screen.global_icons;
+    var next: ?*appicons.Chain = screen.global_icons;
     while (next) |link| : (next = link.next) taken.append(gpa, .{ .x = link.aicon.*.xindex, .y = link.aicon.*.yindex }) catch common.oom();
 
     const size = iconSize();

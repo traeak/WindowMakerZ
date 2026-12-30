@@ -12,6 +12,7 @@ const Scale = dialogwindow.Scale;
 const fonts = @import("fonts.zig");
 const global = @import("global.zig");
 const paint = @import("paint.zig");
+const screens = @import("screen.zig");
 const render = @import("render");
 const ui = @import("ui");
 
@@ -34,7 +35,7 @@ const Panel = struct {
     }
 };
 
-fn show(screen: *c.WScreen, kind: Kind) error{OutOfMemory}!void {
+fn show(screen: *screens.Screen, kind: Kind) error{OutOfMemory}!void {
     if (panels.get(kind)) |open| {
         if (open.dialog.screen == screen) open.dialog.raise();
         return;
@@ -53,15 +54,15 @@ fn show(screen: *c.WScreen, kind: Kind) error{OutOfMemory}!void {
     panels.set(kind, panel);
 }
 
-pub fn wShowInfoPanel(screen: *c.WScreen) void {
+pub fn wShowInfoPanel(screen: *screens.Screen) void {
     show(screen, .info) catch common.oom();
 }
 
-pub fn wShowLegalPanel(screen: *c.WScreen) void {
+pub fn wShowLegalPanel(screen: *screens.Screen) void {
     show(screen, .legal) catch common.oom();
 }
 
-fn fillInfo(dialog: *DialogWindow, screen: *c.WScreen) error{OutOfMemory}!void {
+fn fillInfo(dialog: *DialogWindow, screen: *screens.Screen) error{OutOfMemory}!void {
     const scale: Scale = .current();
     dialog.init(screen, scale.x(392), scale.y(270));
     const panel = &dialog.panel;
@@ -118,7 +119,7 @@ fn thisYear() c_int {
 }
 
 /// What the program runs on and what it can do.
-fn description(allocator: std.mem.Allocator, screen: *c.WScreen) error{OutOfMemory}![]const u8 {
+fn description(allocator: std.mem.Allocator, screen: *screens.Screen) error{OutOfMemory}![]const u8 {
     var text: std.ArrayList(u8) = .empty;
     const system = std.posix.uname();
     const name = try systemName(allocator) orelse try allocator.dupeSentinel(u8, std.mem.sliceTo(&system.sysname, 0), 0);
@@ -226,7 +227,7 @@ test prettyName {
     try testing.expectEqual(null, try prettyName(testing.allocator, "NAME=x"));
 }
 
-fn fillLegal(dialog: *DialogWindow, screen: *c.WScreen) error{OutOfMemory}!void {
+fn fillLegal(dialog: *DialogWindow, screen: *screens.Screen) error{OutOfMemory}!void {
     const scale: Scale = .current();
     const w = scale.x(440);
     const h = scale.y(270);

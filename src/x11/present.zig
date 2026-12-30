@@ -7,6 +7,7 @@ const c = common.c;
 const colors = @import("colors.zig");
 const display = @import("display.zig");
 const global = @import("../global.zig");
+const screens = @import("../screen.zig");
 const render = @import("render");
 const Image = render.Image;
 
@@ -58,13 +59,13 @@ pub fn setBackground(context: *c.RContext, window: c.Window, image: *Image) void
     _ = c.XClearWindow(display.dpy, window);
 }
 
-pub fn wShowImage(screen: *const c.WScreen, window: c.Window, image: *c.RImage) void {
+pub fn wShowImage(screen: *const screens.Screen, window: c.Window, image: *c.RImage) void {
     setBackground(screen.rcontext.?, window, @ptrCast(image));
 }
 
 /// What there is to see in a part of a window. Null if a part of it is not on the
 /// screen.
-pub fn wGrabArea(screen: *const c.WScreen, window: c.Window, x: c_int, y: c_int, width: c_int, height: c_int) ?*c.RImage {
+pub fn wGrabArea(screen: *const screens.Screen, window: c.Window, x: c_int, y: c_int, width: c_int, height: c_int) ?*c.RImage {
     if (width <= 0 or height <= 0) return null;
     const contents: *c.XImage = c.XGetImage(display.dpy, window, x, y, @intCast(width), @intCast(height), c.AllPlanes, c.ZPixmap) orelse return null;
     defer _ = contents.f.destroy_image.?(contents);
@@ -72,7 +73,7 @@ pub fn wGrabArea(screen: *const c.WScreen, window: c.Window, x: c_int, y: c_int,
 }
 
 /// All of a pixmap or window, where the mask has bits if there is one.
-pub fn wGrabAll(screen: *const c.WScreen, drawable: c.Drawable, mask: c.Pixmap) ?*c.RImage {
+pub fn wGrabAll(screen: *const screens.Screen, drawable: c.Drawable, mask: c.Pixmap) ?*c.RImage {
     if (drawable == c.None) return null;
     return c.RCreateImageFromDrawable(screen.rcontext, drawable, mask);
 }
@@ -139,7 +140,7 @@ pub fn createWindow(context: *c.RContext, name: [*:0]const u8, place: render.Rec
 
 /// Like above, for what is written in C. Something that comes and goes often, so the
 /// server should keep what it covers. It has no size yet, and no events.
-pub fn wCreatePopup(screen: *const c.WScreen, border_width: c_int, background: c.RColor) c.Window {
+pub fn wCreatePopup(screen: *const screens.Screen, border_width: c_int, background: c.RColor) c.Window {
     var attributes: c.XSetWindowAttributes = undefined;
     attributes.save_under = c.True;
     attributes.override_redirect = c.True;
@@ -187,7 +188,7 @@ pub fn map(window: c.Window) void {
 }
 
 /// A window around this one, which is visible as soon as that one is.
-pub fn wrap(screen: *const c.WScreen, window: c.Window, width: c_int, height: c_int) c.Window {
+pub fn wrap(screen: *const screens.Screen, window: c.Window, width: c_int, height: c_int) c.Window {
     const outer = c.XCreateSimpleWindow(display.dpy, screen.root_win, 0, 0, @intCast(width), @intCast(height), 0, 0, 0);
     _ = c.XReparentWindow(display.dpy, window, outer, 0, 0);
     map(window);
@@ -216,7 +217,7 @@ pub fn wDestroyPopup(window: c.Window) void {
 }
 
 /// Everything has to be painted again after something has covered it.
-pub fn wRepaintScreen(screen: *const c.WScreen) void {
+pub fn wRepaintScreen(screen: *const screens.Screen) void {
     var attributes: c.XSetWindowAttributes = undefined;
     attributes.backing_store = c.NotUseful;
     attributes.save_under = c.False;
@@ -231,7 +232,7 @@ pub fn wRepaintScreen(screen: *const c.WScreen) void {
 
 /// For windows that disappear under the pointer. We tell it ourselves with an
 /// event, so that it holds for those that the server sends in between.
-pub fn ignoreFocusEvents(screen: *c.WScreen, ignore: bool) void {
+pub fn ignoreFocusEvents(screen: *screens.Screen, ignore: bool) void {
     var event = std.mem.zeroes(c.XEvent);
     event.xclient.type = c.ClientMessage;
     event.xclient.message_type = global.atom.wm.ignore_focus_events;

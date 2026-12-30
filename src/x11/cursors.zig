@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("../common.zig");
 const display = @import("display.zig");
+const screens = @import("../screen.zig");
 const c = common.c;
 
 /// One of `shapes`.
@@ -155,7 +156,7 @@ fn readBitmap(name: [*:0]const u8) ?Bitmap {
 }
 
 /// From now on, instead of the one that there was.
-pub fn wUseCursor(screen: *const c.WScreen, which: Shape, cursor: c.Cursor) void {
+pub fn wUseCursor(screen: *const screens.Screen, which: Shape, cursor: c.Cursor) void {
     if (cursors[which] != c.None) _ = c.XFreeCursor(display.dpy, cursors[which]);
     cursors[which] = cursor;
     if (which == shapes.root and cursor != c.None) wShowCursor(screen.root_win, which);

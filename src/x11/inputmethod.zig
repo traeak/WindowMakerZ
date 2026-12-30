@@ -4,6 +4,7 @@
 const std = @import("std");
 const common = @import("../common.zig");
 const display = @import("display.zig");
+const events_zig = @import("events.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -57,7 +58,7 @@ pub const Context = struct {
 
     /// The text is in the buffer, or somewhere else if it is too long for it;
     /// `free` has to be called with it.
-    pub fn lookup(context: Context, event: *c.WEvent, symbol: *c.KeySym, buffer: []u8) []const u8 {
+    pub fn lookup(context: Context, event: *events_zig.Event, symbol: *c.KeySym, buffer: []u8) []const u8 {
         const ic = context.get();
         if (ic == null) {
             var latin: [32]u8 = undefined;
