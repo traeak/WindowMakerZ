@@ -18,7 +18,6 @@ const windows = @import("window.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
-const Corner = @import("corners.zig").Corner;
 const Monitor = @import("corners.zig").Monitor;
 
 /// The pointer is in another window now.
@@ -89,22 +88,19 @@ pub fn moved(event: *const events.Event) void {
 /// The pointer has to stay in the corner for a while.
 fn watchCorners(screen: *screens.Screen, monitor: Monitor, x: c_int, y: c_int) void {
     const size = preferences.hot_corner_edge;
-    const corner: Corner = @fromBackingInt(@intCast(screen.flags.in_hot_corner));
-    if (corner == .none) {
-        const now = monitor.cornerAt(size, x, y);
-        screen.flags.in_hot_corner = @backingInt(now);
-        if (now != .none and screen.hot_corner_timer == 0) {
+    if (screen.hot_corner == .none) {
+        screen.hot_corner = monitor.cornerAt(size, x, y);
+        if (screen.hot_corner != .none and screen.hot_corner_timer == 0) {
             screen.hot_corner_timer = timers.start(preferences.hot_corner_delay, screen, runCorner);
         }
-    } else if (!monitor.isIn(corner, size, x, y)) {
-        screen.flags.in_hot_corner = @backingInt(Corner.none);
+    } else if (!monitor.isIn(screen.hot_corner, size, x, y)) {
+        screen.hot_corner = .none;
         timers.stop(&screen.hot_corner_timer);
     }
 }
 
 fn runCorner(screen: *screens.Screen) void {
     screen.hot_corner_timer = 0;
-    const corner = screen.flags.in_hot_corner;
-    if (corner == @backingInt(Corner.none)) return;
-    if (preferences.hot_corner_actions[corner - 1]) |command| main.ExecuteShellCommand(screen, command);
+    if (screen.hot_corner == .none) return;
+    if (preferences.hot_corner_actions[@backingInt(screen.hot_corner) - 1]) |command| main.ExecuteShellCommand(screen, command);
 }

@@ -102,8 +102,8 @@ pub fn run(command: c_int, screen: *screens.Screen, window: ?*window_zig.Window,
             docks.wDockRaiseLower(workspaces.currentOf(screen).clip.?);
         },
         keybindings.raise_or_lower_dock => if (!preferences.flags.nodock) docks.wDockRaiseLower(screen.dock.?),
-        keybindings.mark_bring => marks.wait(screen, marks.purpose.bring),
-        keybindings.mark_jump => marks.wait(screen, marks.purpose.jump),
+        keybindings.mark_bring => marks.wait(screen, .bring),
+        keybindings.mark_jump => marks.wait(screen, .jump),
         else => if (@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) {
             if (command == keybindings.toggle_language) toggleLanguage(screen);
         },
@@ -173,9 +173,9 @@ fn forFocused(command: c_int, screen: *screens.Screen, window: *window_zig.Windo
         },
         keybindings.select => toggleSelected(window),
         keybindings.relaunch => _ = main.RelaunchWindow(window),
-        keybindings.mark_set => marks.wait(screen, marks.purpose.set),
+        keybindings.mark_set => marks.wait(screen, .set),
         keybindings.mark_unset => if (window.mark_key_label != null) window_zig.wWindowUnsetMark(window),
-        keybindings.mark_swap => marks.wait(screen, marks.purpose.swap),
+        keybindings.mark_swap => marks.wait(screen, .swap),
         else => return false,
     }
     return true;

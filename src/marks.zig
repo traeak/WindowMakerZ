@@ -17,44 +17,38 @@ const windows = @import("window.zig");
 const workspaces = @import("workspace.zig");
 
 /// What the next key is for.
-pub const purpose = struct {
-    pub const none: c_int = 0;
-    pub const set: c_int = 1;
-    pub const bring: c_int = 2;
-    pub const jump: c_int = 3;
-    pub const swap: c_int = 4;
-};
+pub const Purpose = enum { set, bring, jump, swap };
 
 /// The next key is for the mark.
-pub fn wait(screen: *screens.Screen, mode: u8) void {
+pub fn wait(screen: *screens.Screen, purpose: Purpose) void {
     keys.wCancelKeyChain();
-    screen.flags.mark_capture_mode = mode;
+    screen.mark_wanted = purpose;
     input.wGrabKeyboard(screen.root_win, c.False);
 }
 
-pub fn keyPressed(screen: *screens.Screen, event: *events.Event, modifiers: c_uint) void {
-    const mode = screen.flags.mark_capture_mode;
+pub fn keyPressed(screen: *screens.Screen, purpose: Purpose, event: *events.Event, modifiers: c_uint) void {
     const symbol = keyboard.wKeysymOfEvent(event);
     if (symbol == c.NoSymbol or c.IsModifierKey(symbol)) return;
-    screen.flags.mark_capture_mode = purpose.none;
+    screen.mark_wanted = null;
     input.wUngrabKeyboard();
 
     var buffer: [keybindings.text_size]u8 = undefined;
     const label = shortcuts.canonical(modifiers, symbol, &buffer) orelse "?";
-    if (mode == purpose.set) return set(screen, event, modifiers, label);
+    if (purpose == .set) return set(screen, event, modifiers, label);
 
     const marked = withMark(screen.focused_window, label) orelse {
         return common.warning(@src(), "window mark: no window labelled '%s'", .{label.ptr});
     };
-    switch (mode) {
-        purpose.bring => {
+    switch (purpose) {
+        .set => unreachable, // Done above
+        .bring => {
             if (marked.frame.?.workspace != screen.current_workspace) {
                 windowplace.wWindowChangeWorkspace(marked, screen.current_workspace);
             }
             _ = focus.wMakeWindowVisible(marked);
         },
-        purpose.jump => _ = focus.wMakeWindowVisible(marked),
-        else => swap(screen, marked),
+        .jump => _ = focus.wMakeWindowVisible(marked),
+        .swap => swap(screen, marked),
     }
 }
 

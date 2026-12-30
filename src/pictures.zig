@@ -2,14 +2,7 @@
 //! title bars as XPM.
 
 /// What the pictures of title bars are for.
-pub const buttons = struct {
-    pub const close: c_int = 0;
-    pub const broken_close: c_int = 1;
-    pub const iconify: c_int = 2;
-    pub const kill: c_int = 3;
-
-    pub const count = 4;
-};
+pub const Button = enum { close, broken_close, iconify, kill };
 
 /// Signs at the beginning of an entry, one bit for each pixel.
 pub const signs = struct {

@@ -14,6 +14,7 @@ const freespace = @import("freespace.zig");
 const paths = @import("base").paths;
 const plist = @import("plist.zig");
 const rootmenu = @import("rootmenu.zig");
+const screenshot = @import("screenshot.zig");
 const session = @import("session.zig");
 const colors = @import("x11/colors.zig");
 const cursors = @import("x11/cursors.zig");
@@ -30,9 +31,11 @@ const randr = @import("randr.zig");
 const selection = @import("x11/selection.zig");
 const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
+const Corner = @import("corners.zig").Corner;
 const docks = @import("dock.zig");
 const geometry = @import("geometry.zig");
 const global = @import("global.zig");
+const marks = @import("marks.zig");
 const menus = @import("menu.zig");
 const pictures = @import("pictures.zig");
 const pixmaps = @import("pixmap.zig");
@@ -137,26 +140,9 @@ pub const Screen = struct {
     icon_title_color: c.RColor = no_color,
     /// What outlines are drawn with.
     outline: ?*outline.Outline = null,
-    /// See buttons in pictures.zig.
-    b_pixmaps: [pictures.buttons.count]?*pixmaps.Pixmap = @splat(null),
-    /// The marks of menus.
-    menu_radio_indicator: ?*pixmaps.Pixmap = null,
-    menu_check_indicator: ?*pixmaps.Pixmap = null,
-    menu_mini_indicator: ?*pixmaps.Pixmap = null,
-    menu_hide_indicator: ?*pixmaps.Pixmap = null,
-    menu_shade_indicator: ?*pixmaps.Pixmap = null,
-    menu_snap_vertical_indicator: ?*pixmaps.Pixmap = null,
-    menu_snap_horizontal_indicator: ?*pixmaps.Pixmap = null,
-    menu_snap_rh_indicator: ?*pixmaps.Pixmap = null,
-    menu_snap_lh_indicator: ?*pixmaps.Pixmap = null,
-    menu_snap_th_indicator: ?*pixmaps.Pixmap = null,
-    menu_snap_bh_indicator: ?*pixmaps.Pixmap = null,
-    menu_snap_tl_indicator: ?*pixmaps.Pixmap = null,
-    menu_snap_tr_indicator: ?*pixmaps.Pixmap = null,
-    menu_snap_bl_indicator: ?*pixmaps.Pixmap = null,
-    menu_snap_br_indicator: ?*pixmaps.Pixmap = null,
-    menu_snap_tiled_indicator: ?*pixmaps.Pixmap = null,
-    menu_central_indicator: ?*pixmaps.Pixmap = null,
+    /// For title bars.
+    button_pictures: std.EnumArray(pictures.Button, ?*pixmaps.Pixmap) = .initFill(null),
+    menu_signs: std.EnumArray(menus.Sign, ?*pixmaps.Pixmap) = .initFill(null),
     root_menu: ?*menus.Menu = null,
     /// The list of windows.
     switch_menu: ?*menus.Menu = null,
@@ -208,10 +194,11 @@ pub const Screen = struct {
     workspace_name: c.Window = c.None,
     workspace_name_timer: timers.Timer = 0,
     workspace_name_data: ?*workspacename.Fading = null,
-    mini_screenshot: c.Window = c.None,
-    mini_screenshot_timeout: c.time_t = 0,
+    screenshot_preview: ?screenshot.Preview = null,
     autoRaiseTimer: timers.Timer = 0,
     autoRaiseWindow: c.Window = c.None,
+    /// The one with the pointer, if those are used.
+    hot_corner: Corner = .none,
     hot_corner_timer: timers.Timer = 0,
     randr_debounce_timer: timers.Timer = 0,
     randr_state: ?*monitors.Outputs = null,
@@ -221,6 +208,8 @@ pub const Screen = struct {
     netdata: ?*ewmh.Data = null,
     helper_fd: c_int = 0,
     helper_pid: c.pid_t = 0,
+    /// What the next key is for, if it is the name of a mark.
+    mark_wanted: ?marks.Purpose = null,
     flags: Flags = .{},
 
     /// With a sign, because it is compared with numbers from outside and calculated with.
@@ -243,9 +232,6 @@ pub const Screen = struct {
         doing_alt_tab: bool = false,
         jump_back_pending: bool = false,
         ignore_focus_events: bool = false,
-        in_hot_corner: u8 = 0,
-        /// See marks.zig.
-        mark_capture_mode: u8 = 0,
     };
 };
 
@@ -323,44 +309,44 @@ pub fn deinit(screen: *Screen) void {
     if (@hasDecl(c, "USE_RANDR")) randr.teardown(screen);
 }
 
-const indicators = .{
-    .{ "menu_radio_indicator", &pictures.signs.radio, pictures.signs.width },
-    .{ "menu_check_indicator", &pictures.signs.check, pictures.signs.width },
-    .{ "menu_mini_indicator", &pictures.signs.miniwindow, pictures.signs.width },
-    .{ "menu_hide_indicator", &pictures.signs.hidden, pictures.signs.width },
-    .{ "menu_shade_indicator", &pictures.signs.shaded, pictures.signs.width },
-    .{ "menu_snap_vertical_indicator", &pictures.signs.snap_vertically, pictures.signs.wide_width },
-    .{ "menu_snap_horizontal_indicator", &pictures.signs.snap_horizontally, pictures.signs.wide_width },
-    .{ "menu_central_indicator", &pictures.signs.central, pictures.signs.wide_width },
-    .{ "menu_snap_rh_indicator", &pictures.signs.snap_right, pictures.signs.wide_width },
-    .{ "menu_snap_lh_indicator", &pictures.signs.snap_left, pictures.signs.wide_width },
-    .{ "menu_snap_th_indicator", &pictures.signs.snap_top, pictures.signs.wide_width },
-    .{ "menu_snap_bh_indicator", &pictures.signs.snap_bottom, pictures.signs.wide_width },
-    .{ "menu_snap_tl_indicator", &pictures.signs.snap_top_left, pictures.signs.wide_width },
-    .{ "menu_snap_tr_indicator", &pictures.signs.snap_top_right, pictures.signs.wide_width },
-    .{ "menu_snap_bl_indicator", &pictures.signs.snap_bottom_left, pictures.signs.wide_width },
-    .{ "menu_snap_br_indicator", &pictures.signs.snap_bottom_right, pictures.signs.wide_width },
-    .{ "menu_snap_tiled_indicator", &pictures.signs.tiled, pictures.signs.wide_width },
+const signs = .{
+    .{ menus.Sign.diamond, &pictures.signs.radio, pictures.signs.width },
+    .{ menus.Sign.check, &pictures.signs.check, pictures.signs.width },
+    .{ menus.Sign.miniwindow, &pictures.signs.miniwindow, pictures.signs.width },
+    .{ menus.Sign.hidden, &pictures.signs.hidden, pictures.signs.width },
+    .{ menus.Sign.shaded, &pictures.signs.shaded, pictures.signs.width },
+    .{ menus.Sign.snap_vertically, &pictures.signs.snap_vertically, pictures.signs.wide_width },
+    .{ menus.Sign.snap_horizontally, &pictures.signs.snap_horizontally, pictures.signs.wide_width },
+    .{ menus.Sign.central, &pictures.signs.central, pictures.signs.wide_width },
+    .{ menus.Sign.snap_right, &pictures.signs.snap_right, pictures.signs.wide_width },
+    .{ menus.Sign.snap_left, &pictures.signs.snap_left, pictures.signs.wide_width },
+    .{ menus.Sign.snap_top, &pictures.signs.snap_top, pictures.signs.wide_width },
+    .{ menus.Sign.snap_bottom, &pictures.signs.snap_bottom, pictures.signs.wide_width },
+    .{ menus.Sign.snap_top_left, &pictures.signs.snap_top_left, pictures.signs.wide_width },
+    .{ menus.Sign.snap_top_right, &pictures.signs.snap_top_right, pictures.signs.wide_width },
+    .{ menus.Sign.snap_bottom_left, &pictures.signs.snap_bottom_left, pictures.signs.wide_width },
+    .{ menus.Sign.snap_bottom_right, &pictures.signs.snap_bottom_right, pictures.signs.wide_width },
+    .{ menus.Sign.tiled, &pictures.signs.tiled, pictures.signs.wide_width },
 };
 
 /// Those that windows and menus share. Nobody frees them.
 fn createPixmaps(screen: *Screen) void {
-    inline for (indicators) |indicator| {
-        const name, const data, const width = indicator;
+    inline for (signs) |one| {
+        const sign, const data, const width = one;
         const height = pictures.signs.height;
         comptime std.debug.assert(data.len == (width + 7) / 8 * height);
-        @field(screen, name) = shared(pixmaps.wPixmapCreateFromXBMData(data, width, height));
+        screen.menu_signs.set(sign, shared(pixmaps.wPixmapCreateFromXBMData(data, width, height)));
     }
     create_logo_image(screen);
 
     const next = preferences.new_style == preferences.titlebars.next;
-    const buttons = [_]struct { usize, [*:null]const ?[*:0]const u8 }{
-        .{ pictures.buttons.close, if (next) &pictures.next.close else &pictures.classic.close },
-        .{ pictures.buttons.broken_close, if (next) &pictures.next.broken_close else &pictures.classic.broken_close },
-        .{ pictures.buttons.iconify, if (next) &pictures.next.iconify else &pictures.classic.iconify },
-        .{ pictures.buttons.kill, if (next) &pictures.next.kill else &pictures.classic.kill },
+    const buttons = [_]struct { pictures.Button, [*:null]const ?[*:0]const u8 }{
+        .{ .close, if (next) &pictures.next.close else &pictures.classic.close },
+        .{ .broken_close, if (next) &pictures.next.broken_close else &pictures.classic.broken_close },
+        .{ .iconify, if (next) &pictures.next.iconify else &pictures.classic.iconify },
+        .{ .kill, if (next) &pictures.next.kill else &pictures.classic.kill },
     };
-    for (buttons) |button| screen.b_pixmaps[button[0]] = shared(pixmaps.wPixmapCreateFromXPMData(screen, button[1]));
+    for (buttons) |button| screen.button_pictures.set(button[0], shared(pixmaps.wPixmapCreateFromXPMData(screen, button[1])));
 }
 
 fn shared(pixmap: ?*pixmaps.Pixmap) ?*pixmaps.Pixmap {

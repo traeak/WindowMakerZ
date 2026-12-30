@@ -171,17 +171,23 @@ fn previewPlace(screen: *const screens.Screen) Area {
     return .{ .x = screen.scr_width - w - margin, .y = screen.scr_height - h - margin, .w = w, .h = h };
 }
 
+/// The small copy, in `screenshot_preview` of the screen while it is shown.
+pub const Preview = struct {
+    window: c.Window,
+    until: c.time_t,
+};
+
 fn showPreview(screen: *screens.Screen, image: *c.RImage) void {
     // The one of a screenshot shortly before may still be there
-    const is_new = screen.mini_screenshot_timeout == 0;
-    if (is_new) screen.mini_screenshot = present.wCreatePopup(screen, screen.frame_border_width, .{ .red = 0, .green = 0, .blue = 0, .alpha = 255 });
+    const old = screen.screenshot_preview;
+    const window = if (old) |preview| preview.window else present.wCreatePopup(screen, screen.frame_border_width, .{ .red = 0, .green = 0, .blue = 0, .alpha = 255 });
     const place = previewPlace(screen);
-    present.wShowImage(screen, screen.mini_screenshot, image);
-    present.wShowPopup(screen.mini_screenshot, place.x, place.y, place.w, place.h);
+    present.wShowImage(screen, window, image);
+    present.wShowPopup(window, place.x, place.y, place.w, place.h);
     events.wSendRequests();
 
-    if (is_new) wait(screen);
-    screen.mini_screenshot_timeout = c.time(null) + 2;
+    if (old == null) wait(screen);
+    screen.screenshot_preview = .{ .window = window, .until = c.time(null) + 2 };
 }
 
 fn wait(screen: *screens.Screen) void {
@@ -189,10 +195,11 @@ fn wait(screen: *screens.Screen) void {
 }
 
 fn hidePreview(screen: *screens.Screen) void {
-    if (c.time(null) < screen.mini_screenshot_timeout) return wait(screen);
+    const preview = screen.screenshot_preview.?;
+    if (c.time(null) < preview.until) return wait(screen);
     const place = previewPlace(screen);
-    slide.slide_window(screen.mini_screenshot, place.x, place.y, place.x + place.w, place.y);
-    present.wHidePopup(screen.mini_screenshot);
-    present.wDestroyPopup(screen.mini_screenshot);
-    screen.mini_screenshot_timeout = 0;
+    slide.slide_window(preview.window, place.x, place.y, place.x + place.w, place.y);
+    present.wHidePopup(preview.window);
+    present.wDestroyPopup(preview.window);
+    screen.screenshot_preview = null;
 }

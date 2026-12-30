@@ -12,7 +12,6 @@ const render = @import("render");
 const paint = @import("paint.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
-const pixmaps = @import("pixmap.zig");
 const textures = @import("texture.zig");
 const colorOf = paint.colorOf;
 
@@ -225,24 +224,6 @@ fn iconOf(entry: *const menus.Entry) ?*Image {
 }
 
 fn indicatorOf(screen: *const screens.Screen, sign: menus.Sign) ?*Image {
-    const pixmap: *const pixmaps.Pixmap = switch (sign) {
-        .diamond => screen.menu_radio_indicator,
-        .check => screen.menu_check_indicator,
-        .miniwindow => screen.menu_mini_indicator,
-        .hidden => screen.menu_hide_indicator,
-        .shaded => screen.menu_shade_indicator,
-        .snap_vertically => screen.menu_snap_vertical_indicator,
-        .snap_horizontally => screen.menu_snap_horizontal_indicator,
-        .central => screen.menu_central_indicator,
-        .snap_right => screen.menu_snap_rh_indicator,
-        .snap_left => screen.menu_snap_lh_indicator,
-        .snap_top => screen.menu_snap_th_indicator,
-        .snap_bottom => screen.menu_snap_bh_indicator,
-        .snap_top_left => screen.menu_snap_tl_indicator,
-        .snap_top_right => screen.menu_snap_tr_indicator,
-        .snap_bottom_left => screen.menu_snap_bl_indicator,
-        .snap_bottom_right => screen.menu_snap_br_indicator,
-        .tiled => screen.menu_snap_tiled_indicator,
-    } orelse return null;
+    const pixmap = screen.menu_signs.get(sign) orelse return null;
     return @ptrCast(@alignCast(pixmap.picture));
 }

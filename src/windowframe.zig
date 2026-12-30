@@ -9,7 +9,6 @@ const gnustep = @import("gnustep.zig");
 const iconpaint = @import("iconpaint.zig");
 const icons = @import("icon.zig");
 const notifications = @import("notifications.zig");
-const pictures = @import("pictures.zig");
 const pixmaps = @import("pixmap.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
@@ -129,21 +128,21 @@ pub fn wWindowUpdateButtonImages(window: *Window) void {
             ownImage(screen, frame.lbutton_image, known, gnustep.given.miniaturize_pixmap, known.miniaturize_pixmap, gnustep.given.miniaturize_mask, known.miniaturize_mask)
         else
             null;
-        setImage(&frame.lbutton_image, image orelse screen.b_pixmaps[pictures.buttons.iconify]);
+        setImage(&frame.lbutton_image, image orelse screen.button_pictures.get(.iconify));
     }
     if (!hasAttribute(window, "no_close_button")) {
         const image: ?*pixmaps.Pixmap = if (own) |known|
             ownImage(screen, frame.rbutton_image, known, gnustep.given.close_pixmap, known.close_pixmap, gnustep.given.close_mask, known.close_mask)
         else
             null;
-        setImage(&frame.rbutton_image, image orelse screen.b_pixmaps[
+        setImage(&frame.rbutton_image, image orelse screen.button_pictures.get(
             if (hasAttribute(window, "kill_close"))
-                pictures.buttons.kill
+                .kill
             else if (window.client_flags.broken_close)
-                pictures.buttons.broken_close
+                .broken_close
             else
-                pictures.buttons.close
-        ]);
+                .close,
+        ));
     }
     framepaint.wFrameWindowPaint(frame);
 }

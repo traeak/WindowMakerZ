@@ -18,7 +18,6 @@ const keyboard_zig = @import("x11/keyboard.zig");
 const menupaint = @import("menupaint.zig");
 const notifications = @import("notifications.zig");
 const objects = @import("x11/objects.zig");
-const pictures = @import("pictures.zig");
 const pixmaps = @import("pixmap.zig");
 const timers = @import("timers.zig");
 const c = common.c;
@@ -266,7 +265,7 @@ fn createOne(screen: *screens.Screen, title: ?[*:0]const u8, is_main: bool, entr
         frame.on_dblclick_titlebar = titleDoubleClicked;
     }
     frame.flags.justification = preferences.justification.left;
-    frame.rbutton_image = screen.b_pixmaps[pictures.buttons.close];
+    frame.rbutton_image = screen.button_pictures.get(.close);
     frame.on_click_right = closeClicked;
     frame.child = menu;
 
