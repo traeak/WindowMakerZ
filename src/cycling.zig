@@ -28,7 +28,7 @@ const Cycle = struct {
     /// Only windows of the same application.
     class_only: bool,
     /// The key that started it.
-    binding: c.WShortKey,
+    binding: keybindings.Shortcut,
     focused: *Window,
     /// Gets the focus at the end.
     chosen: ?*Window,

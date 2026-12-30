@@ -30,7 +30,7 @@ pub fn pressed(event: *c.WEvent) void {
     if (screen.flags.mark_capture_mode != marks.purpose.none) return marks.keyPressed(screen, event, modifiers);
 
     const code: c.KeyCode = @truncate(event.keycode);
-    if (@as(?*c.WKeyNode, shortcut.curpos)) |position| {
+    if (@as(?*keytree.Node, shortcut.curpos)) |position| {
         const cancel = keybindings.bindings[keybindings.keychain_cancel];
         if (event.keycode == cancel.keycode and modifiers == cancel.modifier) return leaveChain();
         const key = keytree.find(position.first_child, modifiers, code) orelse return leaveChain();
@@ -40,7 +40,7 @@ pub fn pressed(event: *c.WEvent) void {
             return;
         }
         // With a key that ends the sequence, it goes on after the action if there are others
-        const parent: *c.WKeyNode = key.parent;
+        const parent: *keytree.Node = key.parent;
         const stays = cancel.keycode != 0 and parent.first_child.*.next_sibling != null;
         if (stays) {
             shortcut.curpos = parent;
@@ -58,12 +58,12 @@ pub fn pressed(event: *c.WEvent) void {
 }
 
 /// Does everything that has this shortcut.
-fn run(key: *const c.WKeyNode, screen: *c.WScreen, event: *c.WEvent, position: ?*c.WKeyNode) void {
+fn run(key: *const keytree.Node, screen: *c.WScreen, event: *c.WEvent, position: ?*keytree.Node) void {
     var window: ?*c.WWindow = screen.focused_window;
     const version = shortcut.tree_version;
-    var next: ?*c.WKeyAction = key.actions;
+    var next: ?*keytree.Action = key.actions;
     while (next) |action| : (next = action.next) {
-        if (action.type == c.WKN_MENU) {
+        if (action.type == .menu) {
             const entry: *c.WMenuEntry = @ptrCast(@alignCast(action.u.menu.entry));
             entry.callback.?(@ptrCast(@alignCast(action.u.menu.menu)), entry);
         } else {

@@ -4,8 +4,21 @@
 const std = @import("std");
 const c = @import("common.zig").c;
 
+/// One key, or several that are pressed one after the other.
+pub const Shortcut = extern struct {
+    /// Of the first key.
+    modifier: c_uint = 0,
+    keycode: c.KeyCode = 0,
+
+    /// How many keys there are. The others are in the lists, which free() can free. They are
+    /// null if there is only one.
+    chain_length: c_int = 0,
+    chain_modifiers: [*c]c_uint = null,
+    chain_keycodes: [*c]c.KeyCode = null,
+};
+
 /// The keys of each command, see settingshortcuts.zig.
-pub var bindings: [count]c.WShortKey = std.mem.zeroes([count]c.WShortKey);
+pub var bindings: [count]Shortcut = std.mem.zeroes([count]Shortcut);
 
 /// So long can the text for a key be, with the 0 at the end.
 pub const text_size: c_int = 64;

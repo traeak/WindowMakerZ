@@ -22,7 +22,7 @@ const Plist = @import("base").proplist.PropList;
 const longest = keybindings.text_size - 1;
 
 /// Several keys, one after the other, have spaces between them. What is longer than `longest` is cut.
-pub fn read(context: Context, value: *Plist) ?c.WShortKey {
+pub fn read(context: Context, value: *Plist) ?keybindings.Shortcut {
     const string = context.text(value, "Key spec");
     if (std.ascii.eqlIgnoreCase(string, "NONE")) return single(0, 0);
 
@@ -42,7 +42,7 @@ pub fn read(context: Context, value: *Plist) ?c.WShortKey {
     return shortcut;
 }
 
-fn single(modifiers: c_uint, code: c.KeyCode) c.WShortKey {
+fn single(modifiers: c_uint, code: c.KeyCode) keybindings.Shortcut {
     return .{ .modifier = modifiers, .keycode = code, .chain_length = 1, .chain_modifiers = null, .chain_keycodes = null };
 }
 
@@ -79,7 +79,7 @@ fn parse(context: Context, name: []const u8) ?struct { c_uint, c.KeyCode } {
 }
 
 /// The chain belongs to the bindings from now on.
-pub fn use(screen: *c.WScreen, number: usize, shortcut: c.WShortKey) Refresh {
+pub fn use(screen: *c.WScreen, number: usize, shortcut: keybindings.Shortcut) Refresh {
     const place = &keybindings.bindings[number];
     shortcuts.wShortKeyFree(place);
     place.* = shortcut;
@@ -98,7 +98,7 @@ pub fn use(screen: *c.WScreen, number: usize, shortcut: c.WShortKey) Refresh {
     } };
 }
 
-pub fn isBound(number: usize, shortcut: c.WShortKey) bool {
+pub fn isBound(number: usize, shortcut: keybindings.Shortcut) bool {
     const old = keybindings.bindings[number];
     if (old.modifier != shortcut.modifier or old.keycode != shortcut.keycode) return false;
     if (old.chain_length != shortcut.chain_length) return false;
@@ -129,7 +129,7 @@ pub fn rebuildTree() void {
             @memcpy(codes[1..count], shortcut.chain_keycodes[0 .. count - 1]);
         }
         const leaf = keytree.wKeyTreeInsert(&keytree.tree, &modifiers, &codes, @intCast(count)).?;
-        keytree.wKeyNodeAddAction(leaf, c.WKN_WKBD).u.wkbd_idx = @intCast(number);
+        keytree.wKeyNodeAddAction(leaf, .command).u.wkbd_idx = @intCast(number);
     }
     rootmenu.wRootMenuInsertIntoTree();
 }

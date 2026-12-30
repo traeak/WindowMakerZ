@@ -58,7 +58,7 @@ pub fn show(shortcut: [*:0]const u8) ?[*:0]u8 {
 }
 
 /// With all keys of a chain. For free(), or null if there is no such key.
-pub fn showKey(key: c.WShortKey) ?[*:0]u8 {
+pub fn showKey(key: keybindings.Shortcut) ?[*:0]u8 {
     var result = showOne(key.modifier, key.keycode) orelse return null;
     var i: usize = 0;
     while (i + 1 < key.chain_length) : (i += 1) {
@@ -77,9 +77,9 @@ fn showOne(modifiers: c_uint, key: c.KeyCode) ?[*:0]u8 {
     return show(canonical(modifiers, keyboard.wKeysymOf(key), &buffer) orelse return null);
 }
 
-pub fn wShortKeyFree(maybe: ?*c.WShortKey) void {
+pub fn wShortKeyFree(maybe: ?*keybindings.Shortcut) void {
     const key = maybe orelse return;
     common.free(key.chain_modifiers);
     common.free(key.chain_keycodes);
-    key.* = std.mem.zeroes(c.WShortKey);
+    key.* = std.mem.zeroes(keybindings.Shortcut);
 }

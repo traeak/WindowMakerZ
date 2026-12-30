@@ -160,7 +160,7 @@ pub fn wRootMenuInsertIntoTree() void {
         const shortcut: *const Shortcut = .from(node);
         const count: c_int = @intCast(shortcut.codes.items.len);
         const leaf = keytree.wKeyTreeInsert(&keytree.tree, shortcut.modifiers.items.ptr, shortcut.codes.items.ptr, count) orelse continue;
-        const action: *c.WKeyAction = keytree.wKeyNodeAddAction(leaf, c.WKN_MENU);
+        const action: *keytree.Action = keytree.wKeyNodeAddAction(leaf, .menu);
         action.u.menu.menu = shortcut.menu;
         action.u.menu.entry = shortcut.entry;
     }

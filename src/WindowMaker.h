@@ -29,7 +29,6 @@
 #include <limits.h>
 #include <X11/Xlib.h>
 #include <wraster.h>
-#include "keytree.h"
 #include "eventqueue.h"
 
 typedef unsigned long WMPixel;

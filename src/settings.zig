@@ -36,7 +36,7 @@ fn number(comptime key: [:0]const u8, comptime default: [:0]const u8, comptime f
 
 fn shortcut(comptime key: [:0]const u8, comptime default: [:0]const u8, comptime index: usize) Setting {
     var result = make(key, default, shortcuts.read, struct {
-        fn use(screen: *c.WScreen, value: c.WShortKey) Refresh {
+        fn use(screen: *c.WScreen, value: keybindings.Shortcut) Refresh {
             return shortcuts.use(screen, index, value);
         }
     }.use);

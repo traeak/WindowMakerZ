@@ -43,6 +43,4 @@
 #include "pixmap.h"
 #include "workspace.h"
 #include "defaults.h"
-#include "keybind.h"
-#include "keytree.h"
 #include "eventqueue.h"
