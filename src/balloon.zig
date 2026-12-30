@@ -9,7 +9,6 @@ const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
 const x11_client = @import("x11/client.zig");
 const applications = @import("application.zig");
-const cores = @import("x11/window.zig");
 const framewin = @import("framewin.zig");
 const icons = @import("icon.zig");
 const screens = @import("screen.zig");
@@ -93,7 +92,7 @@ pub fn wBalloonEnteredObject(screen: *screens.Screen, maybe: ?*objects.Object) v
 /// Only for titles that are too long for their title bar.
 fn enteredFrame(object: *objects.Object) void {
     const frame: *framewin.Frame = @ptrCast(@alignCast(object.parent));
-    const screen: *screens.Screen = frame.core.screen_ptr;
+    const screen = frame.core.screen_ptr;
     const titlebar = frame.titlebar;
 
     if (@as(?*anyopaque, @ptrCast(titlebar)) != object.self or !frame.flags.is_client_window_frame) return wBalloonHide(screen);
@@ -108,7 +107,7 @@ fn enteredFrame(object: *objects.Object) void {
 
 fn enteredMiniwindow(object: *objects.Object) void {
     const icon: *icons.Icon = @ptrCast(@alignCast(object.parent));
-    const screen: *screens.Screen = icon.core.?.screen_ptr;
+    const screen = icon.core.?.screen_ptr;
 
     if (icon.icon_name == null) return wBalloonHide(screen);
     const balloon = Balloon.of(screen);
@@ -122,8 +121,8 @@ fn enteredMiniwindow(object: *objects.Object) void {
 
 fn enteredAppIcon(object: *objects.Object) void {
     const app_icon: *appicons.AppIcon = @ptrCast(@alignCast(object.parent));
-    const core: *cores.Core = app_icon.icon.*.core.?;
-    const screen: *screens.Screen = core.screen_ptr;
+    const core = app_icon.icon.*.core.?;
+    const screen = core.screen_ptr;
     const balloon = Balloon.of(screen);
 
     balloon.text = describe(screen, app_icon, object.parent_type == .dock_icon) orelse return wBalloonHide(screen);

@@ -8,7 +8,6 @@ const directions_zig = @import("directions.zig");
 const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const framepaint = @import("framepaint.zig");
-const framewin = @import("framewin.zig");
 const global = @import("global.zig");
 const hide = @import("hide.zig");
 const input = @import("x11/input.zig");
@@ -75,7 +74,7 @@ pub fn resizebarPressed(_: *Core, data: ?*anyopaque, event_: *events.Event) void
 pub fn titlePressed(_: *Core, data: ?*anyopaque, event_: *events.Event) void {
     const window = windowOf(data);
     const event: *events.Event = event_;
-    const frame: *framewin.Frame = window.frame.?;
+    const frame = window.frame.?;
     begin(window, event);
     focusIfClicked(window, event);
 
@@ -276,7 +275,7 @@ pub fn miniaturizeClicked(_: *Core, data: ?*anyopaque, event_: *events.Event) vo
 /// The next layout of the keyboard, or the one before if there is no other.
 pub fn languageClicked(_: *Core, data: ?*anyopaque, event: *events.Event) void {
     const window = windowOf(data);
-    const frame: *framewin.Frame = window.frame.?;
+    const frame = window.frame.?;
     const button = event.*.button;
     if (button != c.Button1 and button != c.Button3) return;
 

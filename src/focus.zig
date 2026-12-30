@@ -206,7 +206,7 @@ pub fn wSelectWindow(window: *windows.Window, flag: c.Bool) void {
     const screen: *screens.Screen = window.screen_ptr;
     const is_selected = flag != 0;
     window.flags.selected = is_selected;
-    framewin.wFrameWindowShowBorder(window.frame.?, @intFromBool(is_selected));
+    framewin.wFrameWindowShowBorder(window.frame.?, is_selected);
     if (!common.hasBorder(window)) {
         cores.wCoreSetBorderWidth(window.frame.?.core, if (is_selected) @bitCast(screen.frame_border_width) else 0);
     }

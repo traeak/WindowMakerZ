@@ -572,7 +572,7 @@ fn unhide(icon: *AppIcon, event: *const events.Event) void {
 pub fn wHandleAppIconMove(icon: *AppIcon, press: *events.Event) c.Bool {
     if (preferences.flags.noupdates and icon.dock != null) return c.False;
 
-    const core: *cores.Core = icon.icon.*.core.?;
+    const core = icon.icon.*.core.?;
     if (!has(press, preferences.modifier_mask)) {
         stacking.wRaiseFrame(core);
     } else if (icon.dock == null) stacking.wLowerFrame(core); // Else the user wants to take it out of the dock

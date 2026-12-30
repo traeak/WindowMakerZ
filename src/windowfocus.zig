@@ -54,7 +54,7 @@ pub fn wWindowFocus(window: *Window, before: ?*Window) void {
         if (preferences.modelock != 0) keyboard.wUseLanguage(window.frame.?.languagemode);
     }
     window.flags.semi_focused = false;
-    show(window, framewin.look.focused);
+    show(window, .focused);
     window.flags.focused = true;
     windows.wWindowResetMouseGrabs(window);
     notifications.changed_focus.tell(window);
@@ -83,7 +83,7 @@ pub fn wWindowFocus(window: *Window, before: ?*Window) void {
 
 pub fn wWindowUnfocus(window: *Window) void {
     winmenu.CloseWindowMenu(window.screen_ptr);
-    show(window, if (window.flags.semi_focused) framewin.look.semi_focused else framewin.look.unfocused);
+    show(window, if (window.flags.semi_focused) .semi_focused else .unfocused);
 
     if (window.transient_for != c.None and window.transient_for != window.screen_ptr.*.root_win) {
         const owner: ?*Window = windows.wWindowFor(window.transient_for);
@@ -101,6 +101,6 @@ pub fn wWindowUnfocus(window: *Window) void {
 }
 
 /// Programs with GNUstep paint their title bars themselves.
-fn show(window: *Window, state: c_int) void {
-    if (!window.flags.is_gnustep) framewin.wFrameWindowChangeState(window.frame.?, state);
+fn show(window: *Window, look: framewin.Look) void {
+    if (!window.flags.is_gnustep) framewin.wFrameWindowChangeState(window.frame.?, look);
 }

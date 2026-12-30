@@ -8,7 +8,6 @@ const notifications = @import("notifications.zig");
 const objects = @import("x11/objects.zig");
 const screens = @import("screen.zig");
 const c = common.c;
-const cast = common.cast;
 const gpa = common.gpa;
 const stack = @import("stack.zig");
 const window_zig = @import("window.zig");
@@ -72,7 +71,7 @@ pub fn CommitStacking(screen: *screens.Screen) void {
     defer cores.deinit(gpa);
     var all = Levels.of(screen).fromTop();
     while (all.next()) |core| cores.append(gpa, core) catch common.oom();
-    x11_window_zig.wCoreRestack(cores.items.ptr, cast(c_int, cores.items.len));
+    x11_window_zig.wCoreRestack(cores.items);
     tellOrderChanged(screen);
 }
 
@@ -124,7 +123,7 @@ pub fn wRaiseLowerFrame(core: *Core) void {
 
 /// To the top of its level, but under its transients.
 pub fn AddToStackList(core: *Core) void {
-    const screen: *screens.Screen = core.screen_ptr;
+    const screen = core.screen_ptr;
     screen.window_count += 1;
     objects.wStackedAdd(core);
     if (stack.lowestTransient(topOf(screen, levelOf(core)), core)) |transient| {
@@ -155,11 +154,11 @@ pub fn RemoveFromStackList(core: *Core) void {
 
 /// Does not tell anybody, because it may come back. Returns whether it was there.
 fn remove(core: *Core) bool {
-    if (objects.wStackedRemove(core) == 0) {
+    if (!objects.wStackedRemove(core)) {
         common.warning(@src(), "the window is not in the stacking list", .{});
         return false;
     }
-    const screen: *screens.Screen = core.screen_ptr;
+    const screen = core.screen_ptr;
     takeOut(core);
     screen.window_count -= 1;
     return true;

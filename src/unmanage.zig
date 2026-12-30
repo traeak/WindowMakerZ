@@ -31,7 +31,7 @@ const Window = window_zig.Window;
 /// not exist anymore.
 pub fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) void {
     const screen: *screens.Screen = window.screen_ptr;
-    const frame: *framewin.Frame = window.frame.?;
+    const frame = window.frame.?;
     if (window.flags.inspector_open) inspector.wCloseInspectorForWindow(window);
     if (window.flags.menu_open_for_me) winmenu.CloseWindowMenu(screen);
     if (screen.bfs_focused_window == window) screen.bfs_focused_window = null;
@@ -52,7 +52,7 @@ pub fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) void
     if (!window.flags.internal_window) notifications.unmanaged.tell(window);
     if (had_focus) {
         if (half_focused) |owner| if (owner != next and !window.flags.is_gnustep) {
-            framewin.wFrameWindowChangeState(owner.frame.?, framewin.look.unfocused);
+            framewin.wFrameWindowChangeState(owner.frame.?, .unfocused);
         };
         focus.wSetFocusTo(screen, next);
     }

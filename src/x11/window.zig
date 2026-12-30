@@ -256,9 +256,9 @@ pub fn wCoreSetBackground(core: *const Core, color: c.RColor) void {
 }
 
 /// Whether the server should keep what the window covers.
-pub fn wCoreSaveUnder(core: *const Core, save: c.Bool) void {
+pub fn wCoreSaveUnder(core: *const Core, save: bool) void {
     var attributes: c.XSetWindowAttributes = undefined;
-    attributes.save_under = save;
+    attributes.save_under = @intFromBool(save);
     _ = c.XChangeWindowAttributes(display.dpy, core.window, c.CWSaveUnder, &attributes);
 }
 
@@ -270,9 +270,9 @@ pub fn wCoreFromScreen(core: *const Core, x: c_int, y: c_int, x_ret: *c_int, y_r
 }
 
 /// The first one is the uppermost.
-pub fn wCoreRestack(cores: [*]const *const Core, count: c_int) void {
-    const windows = gpa.alloc(c.Window, @intCast(count)) catch common.oom();
+pub fn wCoreRestack(cores: []const *const Core) void {
+    const windows = gpa.alloc(c.Window, cores.len) catch common.oom();
     defer gpa.free(windows);
     for (windows, cores) |*window, core| window.* = core.window;
-    _ = c.XRestackWindows(display.dpy, windows.ptr, count);
+    _ = c.XRestackWindows(display.dpy, windows.ptr, common.cast(c_int, windows.len));
 }

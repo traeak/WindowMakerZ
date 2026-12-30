@@ -83,6 +83,6 @@ pub fn wStackedAdd(core: *cores.Core) void {
 }
 
 /// Returns whether it was there.
-pub fn wStackedRemove(core: *const cores.Core) c.Bool {
-    return @intFromBool(stacked.remove(core.window));
+pub fn wStackedRemove(core: *const cores.Core) bool {
+    return stacked.remove(core.window);
 }

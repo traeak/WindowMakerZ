@@ -250,11 +250,11 @@ fn ownerChanged(window: *Window) void {
     if (window.flags.focused) {
         if (windows.wWindowFor(window.transient_for)) |owner| if (owner.flags.semi_focused) {
             owner.flags.semi_focused = false;
-            showFocus(owner, framewin.look.unfocused);
+            showFocus(owner, .unfocused);
         };
         if (windows.wWindowFor(new)) |owner| if (!owner.flags.semi_focused) {
             owner.flags.semi_focused = true;
-            showFocus(owner, framewin.look.semi_focused);
+            showFocus(owner, .semi_focused);
         };
     }
     window.transient_for = new;
@@ -268,9 +268,9 @@ fn ownerChanged(window: *Window) void {
 }
 
 /// GNUstep draws its title bars itself.
-fn showFocus(window: *const Window, state: c_int) void {
+fn showFocus(window: *const Window, look: framewin.Look) void {
     if (window.flags.is_gnustep) return;
-    if (window.frame) |frame| framewin.wFrameWindowChangeState(frame, state);
+    if (window.frame) |frame| framewin.wFrameWindowChangeState(frame, look);
 }
 
 /// The menu that the program supplies.

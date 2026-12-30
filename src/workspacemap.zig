@@ -185,7 +185,7 @@ fn draw(map: *const Map) void {
     present.setShape(map.window, image, 250);
 
     const line: Rect = .{ .x = 0, .y = 0, .w = map.w, .h = line_h };
-    drawTexture(image, screen.window_title_texture[framewin.look.focused], line);
+    drawTexture(image, screen.window_title_texture[framewin.Look.focused.index()], line);
     paint.drawFrame(canvas, line);
 
     var i: i32 = 0;
@@ -196,12 +196,12 @@ fn draw(map: *const Map) void {
         const place = map.placeOf(i);
         drawPicture(map, canvas, workspace.map, current, place);
 
-        const state: usize = if (current) framewin.look.focused else framewin.look.unfocused;
+        const look: framewin.Look = if (current) .focused else .unfocused;
         const font = screen.info_text_font.?;
         const label: Rect = .{ .x = place.x, .y = place.y - font.height, .w = place.w, .h = font.height };
         canvas.fill(label, paint.gray(screen));
-        drawTexture(image, screen.window_title_texture[state], label);
-        canvas.clipped(label).text(font, label.x + 4, label.y, paint.textOf(workspace.name), paint.colorOf(screen.window_title_color[state]));
+        drawTexture(image, screen.window_title_texture[look.index()], label);
+        canvas.clipped(label).text(font, label.x + 4, label.y, paint.textOf(workspace.name), paint.colorOf(screen.window_title_color[look.index()]));
     }
     present.setBackground(screen.rcontext.?, map.window, image);
 }
@@ -217,7 +217,7 @@ fn drawPicture(map: *const Map, canvas: Canvas, picture: ?*c.RImage, current: bo
     const part = canvas.clipped(place);
     const known = picture orelse {
         // Nobody was there yet
-        const texture: ?*const textures.Texture = screen.window_title_texture[framewin.look.unfocused];
+        const texture: ?*const textures.Texture = screen.window_title_texture[framewin.Look.unfocused.index()];
         part.fill(place, if (texture) |t| paint.colorOf(t.any.color) else paint.gray(screen));
         const font = fonts.system(.bold, @divTrunc(place.w, 3));
         const x = place.x + @divTrunc(place.w, 2) - @divTrunc(font.width("?"), 2);

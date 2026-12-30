@@ -35,14 +35,14 @@ pub fn wMouseMoveWindow(window: *windows.Window, press: *const events.Event) c.B
     if (!common.isMovable(window)) return c.False;
     const screen: *screens.Screen = window.screen_ptr;
     const monitor = drag.monitorOf(window);
-    if (needsSaveUnder()) cores.wCoreSaveUnder(window.frame.?.core, c.True);
+    if (needsSaveUnder()) cores.wCoreSaveUnder(window.frame.?.core, true);
     if (!window.flags.selected) selectwindows.unselectAll(screen);
 
     var move: Move = .init(window, press);
     defer move.others.deinit(gpa);
     if (move.run() == .gone) return c.True;
 
-    if (needsSaveUnder()) cores.wCoreSaveUnder(window.frame.?.core, c.False);
+    if (needsSaveUnder()) cores.wCoreSaveUnder(window.frame.?.core, false);
     if (!move.started) return c.False;
     drag.arrangeIfMoved(window, monitor);
     maximize.update_saved_geometry(window);

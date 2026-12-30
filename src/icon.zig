@@ -340,7 +340,7 @@ pub fn wIconUpdate(icon: *Icon) void {
 /// The one it has, or the default one.
 fn useOwnImage(icon: *Icon) void {
     if (icon.file_image != null) return;
-    const screen: *screens.Screen = icon.core.?.screen_ptr;
+    const screen = icon.core.?.screen_ptr;
     if (screen.def_icon_rimage == null) screen.def_icon_rimage = wdefaults.get_default_image(screen);
     forgetImage(icon);
     icon.file_image = c.RRetainImage(screen.def_icon_rimage);

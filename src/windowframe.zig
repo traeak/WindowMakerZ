@@ -54,7 +54,7 @@ pub fn create(window: *Window, level: c_int, place: geometry.Rect, parts: c_int,
 
 /// Only now, because the buttons look different after that.
 pub fn listen(window: *Window) void {
-    const frame: *Frame = window.frame.?;
+    const frame = window.frame.?;
     frame.child = window;
     if (has_language and preferences.modelock != 0) frame.on_click_language = windowclicks.languageClicked;
     frame.on_click_right = windowclicks.closeClicked;
@@ -65,7 +65,7 @@ pub fn listen(window: *Window) void {
 
 /// Only for windows of programs.
 pub fn listenToButtons(window: *Window) void {
-    const frame: *Frame = window.frame.?;
+    const frame = window.frame.?;
     frame.on_click_left = windowclicks.miniaturizeClicked;
     frame.on_dblclick_right = windowclicks.closeDoubleClicked;
 }
@@ -107,7 +107,7 @@ pub fn settingsChanged(window: *Window, changes: notifications.Appearance) void 
 pub fn wWindowUpdateName(window: *Window, title: ?[*:0]const u8) void {
     const frame = window.frame orelse return;
     // The program may have removed it
-    if (framewin.wFrameWindowChangeTitle(frame, title orelse c.DEF_WINDOW_TITLE) != 0) {
+    if (framewin.wFrameWindowChangeTitle(frame, title orelse c.DEF_WINDOW_TITLE)) {
         notifications.changed_name.tell(window);
     }
     // A miniwindow shows it if there is no other name for the icon
@@ -122,7 +122,7 @@ pub fn wWindowUpdateName(window: *Window, title: ?[*:0]const u8) void {
 pub fn wWindowUpdateButtonImages(window: *Window) void {
     if (!common.hasTitlebar(window)) return;
     const screen: *screens.Screen = window.screen_ptr;
-    const frame: *Frame = window.frame.?;
+    const frame = window.frame.?;
     const own: ?*const gnustep.Attributes = window.wm_gnustep_attr;
 
     if (!hasAttribute(window, "no_miniaturize_button")) {

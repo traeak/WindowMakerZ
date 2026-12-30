@@ -39,10 +39,10 @@ pub fn wFrameWindowPaint(frame: *framewin.Frame) void {
 }
 
 /// Paints one of the buttons in the title bar.
-pub fn wFrameWindowPaintButton(frame: *framewin.Frame, button: *cores.Core, pushed: c_int) void {
-    const back: Back = if (preferences.new_style == preferences.titlebars.new) .of(frame) else .{ .texture = frame.title_texture[frame.flags.state], .image = null };
+pub fn wFrameWindowPaintButton(frame: *framewin.Frame, button: *cores.Core, pushed: bool) void {
+    const back: Back = if (preferences.new_style == preferences.titlebars.new) .of(frame) else .{ .texture = frame.title_texture[frame.flags.look.index()], .image = null };
     defer back.release();
-    show(button, renderButton(frame, button, back, pushed != 0));
+    show(button, renderButton(frame, button, back, pushed));
 }
 
 fn show(window: *cores.Core, image: ?*Image) void {
@@ -67,7 +67,7 @@ const Back = struct {
     image: ?*Image,
 
     fn of(frame: *const framewin.Frame) Back {
-        const texture: *textures.Texture = frame.title_texture[frame.flags.state];
+        const texture: *textures.Texture = frame.title_texture[frame.flags.look.index()];
         return .{
             .texture = texture,
             .image = if (texture.any.type == textures.kinds.solid)
@@ -165,7 +165,7 @@ fn renderTitle(frame: *const framewin.Frame, titlebar: *const cores.Core, back: 
 
     // Some fonts start one pixel too far to the left
     const area: render.Rect = .{ .x = x - 1, .y = y, .w = w + 2, .h = h };
-    Canvas.init(image).clipped(area).text(font, x, y, title, paint.colorOf(frame.title_color[frame.flags.state]));
+    Canvas.init(image).clipped(area).text(font, x, y, title, paint.colorOf(frame.title_color[frame.flags.look.index()]));
     return image;
 }
 
@@ -224,7 +224,7 @@ fn drawSymbol(frame: *const framewin.Frame, canvas: Canvas, symbol: *const Image
     const part = canvas.clipped(.{ .x = x, .y = y, .w = width, .h = symbol.height });
 
     const color: ?Color = switch (preferences.new_style) {
-        preferences.titlebars.new => if (pushed) paint.black else paint.colorOf(frame.title_color[frame.flags.state]),
+        preferences.titlebars.new => if (pushed) paint.black else paint.colorOf(frame.title_color[frame.flags.look.index()]),
         preferences.titlebars.old => if (pushed) paint.darkGray(frame.screen_ptr) else null,
         else => null,
     };
@@ -246,7 +246,7 @@ fn drawLanguage(frame: *const framewin.Frame, canvas: Canvas, pushed: bool) void
     const font = fonts.system(.bold, @divTrunc(frame.font.*.?.height * 55, 100));
 
     const color: Color = switch (preferences.new_style) {
-        preferences.titlebars.new => if (pushed) paint.black else paint.colorOf(frame.title_color[frame.flags.state]),
+        preferences.titlebars.new => if (pushed) paint.black else paint.colorOf(frame.title_color[frame.flags.look.index()]),
         preferences.titlebars.old => if (pushed) paint.darkGray(frame.screen_ptr) else paint.black,
         else => .{ .red = 0xc0, .green = 0xc0, .blue = 0xc0, .alpha = 255 },
     };

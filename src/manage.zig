@@ -127,7 +127,7 @@ pub fn wManageWindow(screen: *screens.Screen, id: c.Window) ?*Window {
     if (title != null) common.free(title);
     input.wUngrabServer();
 
-    framewin.wFrameWindowChangeState(window.frame.?, framewin.look.unfocused);
+    framewin.wFrameWindowChangeState(window.frame.?, .unfocused);
     if (!flags.miniaturized and workspace == screen.current_workspace and !flags.hidden) {
         const wants = preferences.auto_focus != 0 or (owner != null and owner.?.flags.focused);
         // Not if the pointer is on another screen
@@ -511,7 +511,7 @@ pub fn wManageInternalWindow(
     frame.core.stacking.?.child_of = if (parent) |known| known.frame.?.core else null;
     windows.addToList(screen, window);
 
-    framewin.wFrameWindowChangeState(frame, framewin.look.unfocused);
+    framewin.wFrameWindowChangeState(frame, .unfocused);
     focus.wSetFocusTo(screen, window);
     windows.wWindowResetMouseGrabs(window);
     windows.wWindowSetKeyGrabs(window);

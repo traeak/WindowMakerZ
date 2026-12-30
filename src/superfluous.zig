@@ -16,7 +16,6 @@ const icons = @import("icon.zig");
 const preferences = @import("preferences.zig");
 const windows = @import("window.zig");
 const appicons = @import("appicon.zig");
-const screens = @import("screen.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -119,7 +118,7 @@ fn move(bounce: *Bounce) void {
 
 /// Away from the nearest edge of the monitor. In a dock, away from the dock.
 fn directionOf(app_icon: *appicons.AppIcon) Direction {
-    const screen: *screens.Screen = app_icon.icon.*.core.?.screen_ptr;
+    const screen = app_icon.icon.*.core.?.screen_ptr;
     const size = 64;
     const place: geometry.Rect = .{
         .pos = .{ .x = app_icon.x_pos, .y = app_icon.y_pos },

@@ -85,8 +85,8 @@ pub fn wWindowCropSize(window: *const Window, max_width: c_uint, max_height: c_u
 /// The place is that of the frame, the size is that of the program. wWindowConstrainSize()
 /// has to check the size before.
 pub fn wWindowConfigure(window: *Window, wanted_x: c_int, wanted_y: c_int, wanted_width: c_int, wanted_height: c_int) void {
-    const frame: *framewin.Frame = window.frame.?;
-    const core: *cores.Core = frame.core;
+    const frame = window.frame.?;
+    const core = frame.core;
     var x = wanted_x;
     var y = wanted_y;
     const resizes = wanted_width != @as(c_int, @bitCast(window.client.width)) or wanted_height != @as(c_int, @bitCast(window.client.height));
@@ -132,7 +132,7 @@ fn setPlace(window: *Window, x: c_int, y: c_int) void {
 /// The program does not hear of it. That is for the end of a move, with
 /// wWindowSynthConfigureNotify().
 pub fn wWindowMove(window: *Window, wanted_x: c_int, wanted_y: c_int) void {
-    const core: *cores.Core = window.frame.?.core;
+    const core = window.frame.?.core;
     var x = wanted_x;
     var y = wanted_y;
     if (hasAttribute(window, "dont_move_off")) _ = screens.wScreenBringInside(window.screen_ptr, &x, &y, core.width, core.height);
@@ -155,7 +155,7 @@ pub fn wWindowSnapToHead(window: *Window) void {
 
 pub fn wWindowChangeWorkspace(window: *Window, workspace: c_int) void {
     const screen: *screens.Screen = window.screen_ptr;
-    const frame: *framewin.Frame = window.frame.?;
+    const frame = window.frame.?;
     const flags = &window.flags;
     if (workspace >= screen.workspace_count or workspace < 0 or workspace == frame.workspace) return;
 

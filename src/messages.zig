@@ -48,9 +48,9 @@ pub fn received(event: *events.Event) void {
     } else if (kind == atoms.gnustep.titlebar_state) {
         const window = maybe orelse return;
         framewin.wFrameWindowChangeState(window.frame.?, switch (first) {
-            gnustep.titlebar.normal => framewin.look.unfocused,
-            gnustep.titlebar.main => framewin.look.semi_focused,
-            gnustep.titlebar.key => framewin.look.focused,
+            gnustep.titlebar.normal => .unfocused,
+            gnustep.titlebar.main => .semi_focused,
+            gnustep.titlebar.key => .focused,
             else => return,
         });
     } else if (kind == atoms.wm.ignore_focus_events) {
