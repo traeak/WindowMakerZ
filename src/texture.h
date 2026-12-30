@@ -86,17 +86,6 @@ typedef struct WTexTGradient {
     int opacity;
 } WTexTGradient;
 
-typedef struct WTexFunction {
-    short type;
-    char subtype;
-    RColor normal;
-
-    void *handle;
-    RImage *(*render) (int, char**, int, int, int);
-    int argc;
-    char **argv;
-} WTexFunction;
-
 typedef union WTexture {
     WTexAny any;
     WTexSolid solid;
@@ -105,7 +94,6 @@ typedef union WTexture {
     WTexMGradient mgradient;
     WTexPixmap pixmap;
     WTexTGradient tgradient;
-    WTexFunction function;
 } WTexture;
 
 #endif
