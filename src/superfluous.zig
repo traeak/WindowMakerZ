@@ -42,7 +42,7 @@ pub fn DoWindowBirth(window: *c.WWindow) void {
 const Direction = enum { right, left, down, up };
 
 const Bounce = struct {
-    application: *c.WApplication,
+    application: *applications.Application,
     direction: Direction,
     timer: timers.Timer = 0,
     /// How often it has touched the ground.
@@ -73,7 +73,7 @@ const Bounce = struct {
     }
 };
 
-pub fn wAppBounce(application: *c.WApplication) void {
+pub fn wAppBounce(application: *applications.Application) void {
     if (preferences.no_animations != 0 or preferences.do_not_make_appicons_bounce != 0) return;
     if (application.flags.bouncing) return;
     const app_icon: *c.WAppIcon = application.app_icon orelse return;
@@ -137,7 +137,7 @@ fn directionOf(app_icon: *c.WAppIcon) Direction {
 
 const urgent_delay = 3000; // ms
 
-pub fn wAppBounceWhileUrgent(maybe: ?*c.WApplication) void {
+pub fn wAppBounceWhileUrgent(maybe: ?*applications.Application) void {
     const application = maybe orelse return;
     if (!isUrgent(application)) return timers.stop(&application.urgent_bounce_timer);
     if (application.urgent_bounce_timer != 0) return;
@@ -145,12 +145,12 @@ pub fn wAppBounceWhileUrgent(maybe: ?*c.WApplication) void {
     stillUrgent(application);
 }
 
-fn stillUrgent(application: *c.WApplication) void {
+fn stillUrgent(application: *applications.Application) void {
     if (!isUrgent(application)) return timers.stop(&application.urgent_bounce_timer);
     if (preferences.bounce_appicons_when_urgent != 0) wAppBounce(application);
 }
 
-fn isUrgent(application: *c.WApplication) bool {
+fn isUrgent(application: *applications.Application) bool {
     const leader: *c.WWindow = application.main_window_desc orelse {
         common.warning(@src(), "group leader not found for window group", .{});
         return false;

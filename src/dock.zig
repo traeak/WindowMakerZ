@@ -19,6 +19,7 @@ const iconpaint = @import("iconpaint.zig");
 const names = @import("names.zig");
 const xinerama = @import("xinerama.zig");
 const appicons = @import("appicon.zig");
+const applications = @import("application.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
@@ -340,7 +341,7 @@ pub fn wDockDetach(dock: *Dock, icon: *AppIcon) void {
     dock.icon_count -= 1;
     icon_zig.remove_cache_icon(image.file);
 
-    const application: ?*c.WApplication = objects.wApplicationOf(icon.main_window);
+    const application: ?*applications.Application = objects.wApplicationOf(icon.main_window);
     if (!icon.running or application == null) {
         // One that should not have an icon runs without the dock knowing
         if (application) |known| if (known.app_icon == @as([*c]AppIcon, icon)) {

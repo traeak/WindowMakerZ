@@ -12,6 +12,7 @@ const slots = @import("dockslots.zig");
 const superfluous_zig = @import("superfluous.zig");
 const aboutpanels = @import("aboutpanels.zig");
 const appicons = @import("appicon.zig");
+const applications = @import("application.zig");
 const arrange = @import("arrange.zig");
 const clicks = @import("clicks.zig");
 const cores = @import("x11/window.zig");
@@ -141,7 +142,7 @@ fn open(icon: *AppIcon, event: *const c.WEvent) void {
 fn goTo(icon: *AppIcon, event: *const c.WEvent) void {
     const screen = screenOf(icon);
     const leader = icon.icon.*.owner.*.main_window;
-    const application: *c.WApplication = objects.wApplicationOf(leader).?;
+    const application: *applications.Application = objects.wApplicationOf(leader).?;
     const comes_here = has(event, c.ShiftMask);
     if (!comes_here and application.last_workspace != screen.current_workspace) workspaces.wWorkspaceChange(screen, application.last_workspace);
     // It may quit during the change of the workspace, and again here

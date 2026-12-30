@@ -41,6 +41,7 @@ const window_zig = @import("window.zig");
 const windowlevels = @import("windowlevels.zig");
 const windowplace = @import("windowplace.zig");
 const workspaces = @import("workspace.zig");
+const applications = @import("application.zig");
 
 /// The window is the one that had the focus when the key was pressed. Most commands are only
 /// for a window that has it and is visible.
@@ -135,7 +136,7 @@ fn forFocused(command: c_int, screen: *c.WScreen, window: *c.WWindow, event: *co
             } else miniaturize.wIconifyWindow(window);
         },
         keybindings.hide => {
-            const application: ?*c.WApplication = objects.wApplicationOf(window.main_window);
+            const application: ?*applications.Application = objects.wApplicationOf(window.main_window);
             winmenu.CloseWindowMenu(screen);
             if (application) |known| if (!hasAttribute(known.main_window_desc, "no_appicon")) hide.wHideApplication(known);
         },

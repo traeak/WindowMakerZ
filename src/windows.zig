@@ -81,7 +81,7 @@ fn showAgain(window: *c.WWindow) void {
     if (!window.flags.hidden) return;
 
     const leader = window.main_window;
-    const application: *c.WApplication = objects.wApplicationOf(leader) orelse return hide.showWindow(window);
+    const application: *applications.Application = objects.wApplicationOf(leader) orelse return hide.showWindow(window);
     workspaces.wWorkspaceChange(window.screen_ptr, application.last_workspace);
     // It may have quit meanwhile
     hide.wUnhideApplication(objects.wApplicationOf(leader), c.False, c.False);
@@ -92,7 +92,7 @@ pub fn destroyed(parent: c.Window, window: c.Window) void {
     if (known(window)) |managed| unmanage.wUnmanageWindow(managed, c.False, c.True);
     if (maybe_screen) |screen| forgetLeader(screen, window);
 
-    const application: *c.WApplication = objects.wApplicationOf(window) orelse return;
+    const application: *applications.Application = objects.wApplicationOf(window) orelse return;
     if (window == application.main_window) {
         application.refcount = 0;
         var next: ?*c.WWindow = application.main_window_desc.*.screen_ptr.*.focused_window;

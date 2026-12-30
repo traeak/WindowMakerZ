@@ -221,7 +221,7 @@ fn findLeader(window: *Window, withdraw: bool) void {
     if (window.flags.is_gnustep or window.flags.is_dockapp) client.shared_appicon = false;
     if (main == c.None) return;
     if (properties.wHasProperty(main, global.atom.wmaker.menu) != 0) client.shared_appicon = false;
-    const application: ?*const c.WApplication = objects.wApplicationOf(main);
+    const application: ?*const applications.Application = objects.wApplicationOf(main);
     if (application) |known| if (known.app_icon != null) {
         client.shared_appicon = false;
     };
@@ -430,7 +430,7 @@ fn joinApplication(window: *Window, workspace: c_int) bool {
         known.main_window = known.client_win;
     };
 
-    const application: *c.WApplication = applications.wApplicationCreate(window) orelse return false;
+    const application: *applications.Application = applications.wApplicationCreate(window) orelse return false;
     application.last_workspace = workspace;
     var appeared = false;
     if (window.flags.hidden) {

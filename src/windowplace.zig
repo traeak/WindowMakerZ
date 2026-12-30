@@ -18,6 +18,7 @@ const isOmnipresent = common.isOmnipresent;
 const windowsize = @import("windowsize.zig");
 const workspaces = @import("workspace.zig");
 const x11_client = @import("x11/client.zig");
+const applications = @import("application.zig");
 const Size = windowsize.Size;
 
 const Window = c.WWindow;
@@ -166,7 +167,7 @@ pub fn wWindowChangeWorkspace(window: *Window, workspace: c_int) void {
             wWindowMap(window);
         }
     } else if ((flags.mapped or flags.shaded or icon_changes) and !isOmnipresent(window) and !flags.changing_workspace) {
-        const application: ?*c.WApplication = objects.wApplicationOf(window.main_window);
+        const application: ?*applications.Application = objects.wApplicationOf(window.main_window);
         if (application) |known| known.last_workspace = workspace;
         if (flags.miniaturized) {
             showIcon(window, false);

@@ -35,7 +35,7 @@ fn isLater(time: c.Time, other: c.Time) bool {
     return time != other and time -% other < 60000;
 }
 
-fn deactivate(application: *c.WApplication) void {
+fn deactivate(application: *applications.Application) void {
     appmenu.wAppMenuUnmap(application.menu);
     if (preferences.highlight_active_app != 0) applications.wApplicationDeactivate(application);
 }
@@ -50,7 +50,7 @@ pub fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
     last_screen = old_screen;
     const before: ?*c.WWindow = old_screen.focused_window;
     global.timestamp.focus_change = time;
-    const old_application: ?*c.WApplication = if (before) |old| objects.wApplicationOf(old.main_window) else null;
+    const old_application: ?*applications.Application = if (before) |old| objects.wApplicationOf(old.main_window) else null;
 
     const window = wanted orelse {
         input.wFocusNothing(screen);
@@ -62,7 +62,7 @@ pub fn wSetFocusTo(screen: *c.WScreen, wanted: ?*c.WWindow) void {
     if (old_screen != screen) if (before) |old| windowfocus.wWindowUnfocus(old);
 
     const had_focus = window.flags.focused;
-    const application: ?*c.WApplication = objects.wApplicationOf(window.main_window);
+    const application: ?*applications.Application = objects.wApplicationOf(window.main_window);
     if (application) |known| known.last_workspace = window.frame.*.workspace;
 
     const is_focusable = !hasAttribute(window, "no_focusable");

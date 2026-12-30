@@ -20,12 +20,13 @@ const preferences = @import("preferences.zig");
 const window_zig = @import("window.zig");
 const windowplace = @import("windowplace.zig");
 const xinerama = @import("xinerama.zig");
+const applications = @import("application.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
 const hasAttribute = common.hasAttribute;
 const Window = c.WWindow;
-const Application = c.WApplication;
+const Application = applications.Application;
 
 fn changed(window: *Window) void {
     notifications.changed_state.tell(.{ .window = window });

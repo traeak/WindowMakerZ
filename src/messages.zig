@@ -16,6 +16,7 @@ const objects = @import("x11/objects.zig");
 const stacking = @import("stacking.zig");
 const startup = @import("startup.zig");
 const windows = @import("window.zig");
+const applications = @import("application.zig");
 const c = common.c;
 const tr = common.tr;
 
@@ -69,7 +70,7 @@ fn obey(data: *const [20]u8) void {
 
 /// The message can be about a program or about one of its windows.
 fn hide(window: c.Window, maybe: ?*c.WWindow, function: c_long) void {
-    const application: ?*c.WApplication = objects.wApplicationOf(window);
+    const application: ?*applications.Application = objects.wApplicationOf(window);
     switch (function) {
         gnustep.request.hide_other_applications => if (application) |known| {
             hide_zig.wHideOtherApplications(known.main_window_desc);

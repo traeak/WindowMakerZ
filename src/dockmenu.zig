@@ -19,6 +19,7 @@ const shortName = @import("appicon.zig").shortName;
 const slots = @import("dockslots.zig");
 const x11_client = @import("x11/client.zig");
 const appicons = @import("appicon.zig");
+const applications = @import("application.zig");
 const global = @import("global.zig");
 const menupaint = @import("menupaint.zig");
 const menus = @import("menu.zig");
@@ -268,7 +269,7 @@ fn unhideHere(_: *Menu, entry: *Entry) void {
 fn hideOrUnhide(_: *Menu, entry: *Entry) void {
     const icon = iconOf(entry);
     const leader = icon.icon.*.owner.*.main_window;
-    const application: *c.WApplication = objects.wApplicationOf(leader).?;
+    const application: *applications.Application = objects.wApplicationOf(leader).?;
     if (!application.flags.hidden) return hide.wHideApplication(application);
     workspace_zig.wWorkspaceChange(screenOf(icon), application.last_workspace);
     // It may have quit meanwhile
@@ -652,7 +653,7 @@ fn updateWorkspaces(menu: *Menu, icon: *AppIcon) void {
 
 fn updateProgramPart(walk: *Walk, icon: *AppIcon) void {
     const owner: ?*c.WWindow = icon.icon.*.owner;
-    const application: ?*c.WApplication = if (owner) |window| objects.wApplicationOf(window.main_window) else null;
+    const application: ?*applications.Application = if (owner) |window| objects.wApplicationOf(window.main_window) else null;
     const is_running = icon.running and owner != null;
     const is_hidden = application != null and application.?.flags.hidden;
 

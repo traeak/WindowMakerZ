@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("../common.zig");
+const application_zig = @import("../application.zig");
 const c = common.c;
 
 fn Table(comptime T: type) type {
@@ -11,7 +12,7 @@ fn Table(comptime T: type) type {
 /// Windows of ours, and those of the clients that we manage.
 var objects: Table(c.WObjDescriptor) = .empty;
 /// By the window that leads the group.
-var applications: Table(c.WApplication) = .empty;
+var applications: Table(application_zig.Application) = .empty;
 /// Those that have a place in the stacking order.
 var stacked: Table(c.WCoreWindow) = .empty;
 
@@ -28,11 +29,11 @@ pub fn wObjectRemove(window: c.Window) void {
     _ = objects.remove(window);
 }
 
-pub fn wApplicationOf(window: c.Window) ?*c.WApplication {
+pub fn wApplicationOf(window: c.Window) ?*application_zig.Application {
     return applications.get(window);
 }
 
-pub fn wApplicationAdd(window: c.Window, application: *c.WApplication) void {
+pub fn wApplicationAdd(window: c.Window, application: *application_zig.Application) void {
     applications.put(common.gpa, window, application) catch common.oom();
 }
 

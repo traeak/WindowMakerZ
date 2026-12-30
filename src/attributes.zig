@@ -14,6 +14,7 @@ const windowframe = @import("windowframe.zig");
 const windowhints = @import("windowhints.zig");
 const windowlevels = @import("windowlevels.zig");
 const windows = @import("window.zig");
+const applications = @import("application.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
 
@@ -68,7 +69,7 @@ pub fn wWindowSetupInitialAttributes(window: *c.WWindow, level: *c_int, workspac
     // Some do not go together
     if (user.no_appicon and defined.no_appicon) user.emulate_appicon = false;
     if (window.main_window != c.None) {
-        const application: ?*const c.WApplication = objects.wApplicationOf(window.main_window);
+        const application: ?*const applications.Application = objects.wApplicationOf(window.main_window);
         if (application) |known| if (!known.flags.emulated) {
             user.emulate_appicon = false;
         };

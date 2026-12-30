@@ -29,6 +29,7 @@ const windowlevels = @import("windowlevels.zig");
 const windowplace = @import("windowplace.zig");
 const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
+const applications = @import("application.zig");
 const c = common.c;
 const cast = common.cast;
 const tr = common.tr;
@@ -440,7 +441,7 @@ fn update(menu: *c.WMenu, window: *c.WWindow) void {
     setText(entryOf(menu, .shade), if (flags.shaded) tr("Unshade") else tr("Shade"));
     setText(entryOf(menu, .select), if (flags.selected) tr("Deselect") else tr("Select"));
 
-    const application: ?*c.WApplication = objects.wApplicationOf(window.main_window);
+    const application: ?*applications.Application = objects.wApplicationOf(window.main_window);
     enable(menu, .hide, if (application) |it| !hasAttribute(it.main_window_desc, "no_appicon") else false);
     enable(menu, .close, window.protocols.DELETE_WINDOW and !hasAttribute(window, "no_closable"));
     enable(menu, .miniaturize, !hasAttribute(window, "no_miniaturizable"));

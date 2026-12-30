@@ -37,7 +37,6 @@
 #include "framewin.h"
 #include "icon.h"
 #include "appicon.h"
-#include "application.h"
 #include "dock.h"
 #include "menu.h"
 #include "pixmap.h"

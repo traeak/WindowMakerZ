@@ -11,6 +11,7 @@ const objects = @import("x11/objects.zig");
 const paint = @import("paint.zig");
 const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
+const applications = @import("application.zig");
 const render = @import("render");
 const Canvas = render.Canvas;
 const Color = render.Color;
@@ -139,7 +140,7 @@ fn drawAppIcon(aicon: *const c.WAppIcon, canvas: Canvas) void {
 
 fn isHidden(aicon: *const c.WAppIcon) bool {
     const owner: *c.WWindow = aicon.icon.*.owner orelse return false;
-    const application: *c.WApplication = objects.wApplicationOf(owner.main_window) orelse return false;
+    const application: *applications.Application = objects.wApplicationOf(owner.main_window) orelse return false;
     return application.flags.hidden;
 }
 

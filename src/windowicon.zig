@@ -10,6 +10,7 @@ const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
 const properties = @import("x11/properties.zig");
 const stacking = @import("stacking.zig");
+const applications = @import("application.zig");
 const c = common.c;
 const cast = common.cast;
 const atom = ewmh.atom;
@@ -59,7 +60,7 @@ pub fn update(window: *c.WWindow) void {
     if (window.net_icon_image != null) c.RReleaseImage(window.net_icon_image);
     window.net_icon_image = read(window.client_win);
     if (window.icon != null) icons.wIconUpdate(window.icon);
-    const application: *c.WApplication = objects.wApplicationOf(window.main_window) orelse return;
+    const application: *applications.Application = objects.wApplicationOf(window.main_window) orelse return;
     if (application.app_icon != null) icons.wIconUpdate(application.app_icon.*.icon);
 }
 

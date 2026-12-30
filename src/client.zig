@@ -184,7 +184,7 @@ fn nameChanged(window: *Window) void {
 /// The icon of the program knows how to start it.
 fn commandChanged(window: *const Window) void {
     if (window.main_window == c.None) return;
-    const application: *c.WApplication = objects.wApplicationOf(window.main_window) orelse return;
+    const application: *applications.Application = objects.wApplicationOf(window.main_window) orelse return;
     const icon: *c.WAppIcon = application.app_icon orelse return;
     if (icon.docked) return;
     const command = names.GetCommandForWindow(window.main_window);
@@ -226,7 +226,7 @@ fn groupChanged(window: *Window, old: c.Window, new: c.Window) void {
 
 fn updateIcons(window: *const Window) void {
     if (window.flags.miniaturized) if (window.icon) |icon| icons.wIconUpdate(icon);
-    const application: *const c.WApplication = objects.wApplicationOf(window.main_window) orelse return;
+    const application: *const applications.Application = objects.wApplicationOf(window.main_window) orelse return;
     if (application.app_icon) |icon| icons.wIconUpdate(icon.*.icon);
 }
 
@@ -271,7 +271,7 @@ fn showFocus(window: *const Window, state: c_int) void {
 /// The menu that the program supplies.
 fn menuChanged(window: *Window) void {
     const screen: *c.WScreen = window.screen_ptr;
-    const application: *c.WApplication = objects.wApplicationOf(window.main_window) orelse return;
+    const application: *applications.Application = objects.wApplicationOf(window.main_window) orelse return;
     if (application.menu) |menu| {
         appmenu.wAppMenuDestroy(menu);
         application.menu = null;

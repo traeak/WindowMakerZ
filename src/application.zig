@@ -18,6 +18,26 @@ const windows = @import("window.zig");
 const c = common.c;
 const gpa = common.gpa;
 
+pub const Application = extern struct {
+    /// Of the leader of the group.
+    main_window: c.Window = 0,
+    main_window_desc: [*c]c.WWindow = null,
+    menu: [*c]c.WMenu = null,
+    app_icon: [*c]c.WAppIcon = null,
+    refcount: c_int = 0,
+    /// The window that had the focus before the program was hidden.
+    last_focused: [*c]c.WWindow = null,
+    /// Where it was used last.
+    last_workspace: c_int = 0,
+    urgent_bounce_timer: timers.Timer = 0,
+    flags: extern struct {
+        skip_next_animation: bool = false,
+        hidden: bool = false,
+        emulated: bool = false,
+        bouncing: bool = false,
+    } = .{},
+};
+
 /// A description of the main window, also if we do not manage that window. It has the
 /// attributes of the whole program.
 fn describeMainWindow(screen: *c.WScreen, window: c.Window) ?*c.WWindow {
@@ -33,7 +53,7 @@ fn describeMainWindow(screen: *c.WScreen, window: c.Window) ?*c.WWindow {
 }
 
 /// The program of a new window. NULL if the window names no main window that exists.
-pub fn wApplicationCreate(window: *c.WWindow) ?*c.WApplication {
+pub fn wApplicationCreate(window: *c.WWindow) ?*Application {
     const screen: *c.WScreen = window.screen_ptr;
     const main_window = window.main_window;
     if (main_window == c.None or main_window == screen.root_win) return null;
@@ -52,8 +72,8 @@ pub fn wApplicationCreate(window: *c.WWindow) ?*c.WApplication {
     description.net_icon_image = c.RRetainImage(window.net_icon_image);
     if (windows.wWindowFor(main_window)) |leader| leader.main_window = main_window;
 
-    const application = gpa.create(c.WApplication) catch common.oom();
-    application.* = std.mem.zeroInit(c.WApplication, .{
+    const application = gpa.create(Application) catch common.oom();
+    application.* = std.mem.zeroInit(Application, .{
         .refcount = 1,
         .main_window = main_window,
         .main_window_desc = description,
@@ -72,7 +92,7 @@ pub fn wApplicationCreate(window: *c.WWindow) ?*c.WApplication {
 }
 
 /// One of its windows is gone. The program itself is, too, if it was the last one.
-pub fn wApplicationDestroy(maybe: ?*c.WApplication) void {
+pub fn wApplicationDestroy(maybe: ?*Application) void {
     const application = maybe orelse return;
     application.refcount -= 1;
     if (application.refcount > 0) return;
@@ -96,10 +116,10 @@ pub fn wApplicationDestroy(maybe: ?*c.WApplication) void {
     gpa.destroy(application);
 }
 
-pub fn wApplicationActivate(application: *c.WApplication) void {
+pub fn wApplicationActivate(application: *Application) void {
     if (application.app_icon) |icon| icons.wIconSetHighlited(icon.*.icon, c.True);
 }
 
-pub fn wApplicationDeactivate(application: *c.WApplication) void {
+pub fn wApplicationDeactivate(application: *Application) void {
     if (application.app_icon) |icon| icons.wIconSetHighlited(icon.*.icon, c.False);
 }

@@ -36,6 +36,7 @@ const preferences = @import("preferences.zig");
 const wdefaults = @import("wdefaults.zig");
 const workspaces = @import("workspace.zig");
 const xinerama = @import("xinerama.zig");
+const applications = @import("application.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
 const c = common.c;
@@ -45,7 +46,7 @@ const tr = common.tr;
 const hasAttribute = common.hasAttribute;
 
 const AppIcon = c.WAppIcon;
-const Application = c.WApplication;
+const Application = applications.Application;
 const Dock = c.WDock;
 const Screen = c.WScreen;
 const Window = c.WWindow;

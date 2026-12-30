@@ -16,6 +16,7 @@ const plist = @import("plist.zig");
 const properties = @import("x11/properties.zig");
 const savedstates = @import("savedstates.zig");
 const workspace_zig = @import("workspace.zig");
+const application_zig = @import("application.zig");
 const proplist = @import("base").proplist;
 const PropList = proplist.PropList;
 const getText = plist.getText;
@@ -47,7 +48,7 @@ fn print(dictionary: *PropList, name: []const u8, comptime format: []const u8, a
 // Saving
 
 /// NULL if we do not know how to start the program, or if it has no name.
-fn describe(window: *c.WWindow, application: ?*c.WApplication) ?*PropList {
+fn describe(window: *c.WWindow, application: ?*application_zig.Application) ?*PropList {
     const screen: *c.WScreen = window.screen_ptr;
     const main_window = window.orig_main_window;
     const source = if (main_window != c.None) main_window else window.client_win;

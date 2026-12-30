@@ -29,6 +29,7 @@ const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
 const wdefaults = @import("wdefaults.zig");
 const windowlevels = @import("windowlevels.zig");
+const applications = @import("application.zig");
 const c = common.c;
 const gpa = common.gpa;
 
@@ -53,7 +54,7 @@ pub fn icon_create_for_wwindow(window: *Window) *Icon {
     icon.owner = window;
     if (window.wm_hints != null and window.wm_hints.*.flags & c.IconWindowHint != 0) {
         // The icon of the application may already have that window
-        const application: ?*c.WApplication = if (window.client_win == window.main_window) objects.wApplicationOf(window.client_win) else null;
+        const application: ?*applications.Application = if (window.client_win == window.main_window) objects.wApplicationOf(window.client_win) else null;
         if (application == null or application.?.app_icon == null) icon.icon_win = window.wm_hints.*.icon_window;
     }
     icon.show_title = !@hasDecl(c, "NO_MINIWINDOW_TITLES");

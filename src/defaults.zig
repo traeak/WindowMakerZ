@@ -24,6 +24,7 @@ pub const Domain = extern struct {
     /// When the file was changed, in nanoseconds: two changes may be in the same second.
     timestamp: c_longlong = 0,
 };
+
 const Plist = proplist.PropList;
 
 var is_prepared = false;

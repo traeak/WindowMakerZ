@@ -27,7 +27,6 @@
 
 #include "window.h"
 #include "icon.h"
-#include "application.h"
 
 typedef struct WAppIcon {
 	short xindex;

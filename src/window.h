@@ -29,7 +29,6 @@
 #include "GNUstep.h"
 #include "texture.h"
 #include "menu.h"
-#include "application.h"
 
 typedef enum {
     WFM_PASSIVE, WFM_NO_INPUT, WFM_LOCALLY_ACTIVE, WFM_GLOBALLY_ACTIVE

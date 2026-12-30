@@ -57,9 +57,9 @@ pub fn wUnmanageWindow(window: *Window, restore: c.Bool, destroyed: c.Bool) void
         focus.wSetFocusTo(screen, next);
     }
 
-    const old: ?*c.WApplication = objects.wApplicationOf(window.main_window);
+    const old: ?*applications.Application = objects.wApplicationOf(window.main_window);
     const first: ?*const Window = screen.focused_window;
-    const current: ?*c.WApplication = if (first) |known| objects.wApplicationOf(known.main_window) else null;
+    const current: ?*applications.Application = if (first) |known| objects.wApplicationOf(known.main_window) else null;
     if (old) |application| if (application != current) {
         appmenu.wAppMenuUnmap(application.menu);
         if (preferences.highlight_active_app != 0) applications.wApplicationDeactivate(application);
