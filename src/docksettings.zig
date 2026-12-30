@@ -50,7 +50,7 @@ pub const DockSettings = struct {
         const screen: *screens.Screen = icon.icon.*.core.*.screen_ptr;
         const scale: Scale = .current();
         try settings.fill(screen, scale);
-        icon.panel = @ptrCast(settings);
+        icon.panel = settings;
         icon.editing = true;
 
         // Next to the dock
@@ -287,7 +287,6 @@ pub fn ShowDockAppSettingsPanel(icon: *appicons.AppIcon) void {
     DockSettings.open(icon) catch common.oom();
 }
 
-pub fn DestroyDockAppSettingsPanel(panel: *anyopaque) void {
-    const settings: *DockSettings = @ptrCast(@alignCast(panel));
+pub fn DestroyDockAppSettingsPanel(settings: *DockSettings) void {
     settings.close();
 }

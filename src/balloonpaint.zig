@@ -21,7 +21,7 @@ const Image = render.Image;
 pub fn wBalloonShowText(screen: *screens.Screen, window: c.Window, x: c_int, y: c_int, w: c_int, h: c_int, string: [*c]const u8) void {
     const object: render.Rect = .{ .x = x, .y = y, .w = w, .h = h };
     if (@hasDecl(c, "SHAPED_BALLOON"))
-        showBubble(screen, window, object, fonts.get(screen.info_text_font), paint.textOf(string))
+        showBubble(screen, window, object, screen.info_text_font.?, paint.textOf(string))
     else
         showBox(screen, window, object, paint.textOf(string));
 }
@@ -35,7 +35,7 @@ pub fn showBubble(screen: *screens.Screen, window: c.Window, object: render.Rect
 }
 
 fn showBox(screen: *screens.Screen, window: c.Window, object: render.Rect, string: []const u8) void {
-    const font = fonts.get(screen.info_text_font);
+    const font = screen.info_text_font.?;
     const text_w, const text_h = ui.bubble.sizeOf(font, string);
     const w = text_w + 8;
     const h = text_h + 4;
@@ -55,9 +55,9 @@ fn showBox(screen: *screens.Screen, window: c.Window, object: render.Rect, strin
 /// What a miniaturized window contained, and its title above that if there is one.
 pub fn wBalloonShowPreview(screen: *screens.Screen, window: c.Window, object_x: c_int, object_y: c_int, title: [*c]const u8, preview: *const c.RImage) void {
     const border = icons.preview_border;
-    const font = fonts.get(screen.info_text_font);
+    const font = screen.info_text_font.?;
     const w: i32 = preferences.minipreview_size;
-    const shortened: [*c]u8 = if (title != null) fonts.shorten(fonts.get(screen.info_text_font), title, w - border * 2) else null;
+    const shortened: [*c]u8 = if (title != null) fonts.shorten(screen.info_text_font.?, title, w - border * 2) else null;
     defer if (shortened != null) common.free(shortened);
     const title_h = if (shortened != null) ui.bubble.sizeOf(font, paint.textOf(shortened))[1] + 4 else 0;
     const h = w + title_h;

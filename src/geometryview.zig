@@ -30,7 +30,7 @@ pub const GeometryView = struct {
 
 /// Every screen that is managed has one.
 pub fn of(screen: *const screens.Screen) *GeometryView {
-    return @ptrCast(@alignCast(screen.gview.?));
+    return screen.gview.?;
 }
 
 fn font() *render.Font {

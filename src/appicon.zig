@@ -370,7 +370,7 @@ fn useImage(file: [*:0]const u8, instance: ?[*:0]const u8, class: ?[*:0]const u8
     defer common.free(name);
     const program = std.mem.span(name);
 
-    const all = plist.of(global.domain.window_attr.*.dictionary).?;
+    const all = global.domain.window_attr.*.dictionary.?;
     const attributes = all.get(program) orelse new: {
         const attributes: *PropList = .create(.{ .dictionary = .empty });
         defer attributes.release();

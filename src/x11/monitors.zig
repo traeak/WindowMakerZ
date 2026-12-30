@@ -66,7 +66,7 @@ pub const Outputs = struct {
     count: usize = 0,
 
     fn of(screen: *const screens.Screen) *Outputs {
-        return @ptrCast(@alignCast(screen.randr_state.?));
+        return screen.randr_state.?;
     }
 
     fn all(outputs: *Outputs) []Output {

@@ -31,7 +31,7 @@ pub const Fading = struct {
     timeout: i64,
 
     fn of(screen: *const screens.Screen) ?*Fading {
-        return @ptrCast(@alignCast(screen.workspace_name_data));
+        return screen.workspace_name_data;
     }
 
     fn end(screen: *screens.Screen) void {
@@ -54,7 +54,7 @@ pub fn wWorkspaceNameShow(screen: *screens.Screen, workspace: c_int) void {
     Fading.end(screen);
 
     const name = paint.textOf(screen.workspaces[@intCast(workspace)].*.name);
-    const font = fonts.get(screen.workspace_name_font);
+    const font = screen.workspace_name_font.?;
     const w = font.width(name) + 2 * outline;
     const h = font.height + 2 * outline;
 
@@ -83,7 +83,7 @@ pub fn wWorkspaceNameShow(screen: *screens.Screen, workspace: c_int) void {
             .back = image,
             .timeout = seconds() + 2 + (c.WORKSPACE_NAME_DELAY + c.WORKSPACE_NAME_FADE_DELAY * fade_steps) / 1000,
         };
-        screen.workspace_name_data = @ptrCast(fading);
+        screen.workspace_name_data = fading;
         callLater(screen, c.WORKSPACE_NAME_DELAY);
     } else {
         // It stays as long, but disappears at once

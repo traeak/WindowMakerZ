@@ -423,7 +423,7 @@ fn freeEntry(entry: *Entry) void {
     common.free(entry.text);
     common.free(entry.rtext);
     if (entry.icon) |icon| pixmaps.wPixmapDestroy(icon);
-    if (@hasDecl(c, "USER_MENU")) if (entry.instances) |instances| plist.of(instances).?.release();
+    if (@hasDecl(c, "USER_MENU")) if (entry.instances) |instances| instances.release();
     if (entry.clientdata) |data| if (entry.free_cdata) |release_data| release_data(data);
     gpa.destroy(entry);
 }
@@ -1177,7 +1177,7 @@ pub const JumpBack = struct {
     y: c_int,
 
     fn of(menu: *const Menu) ?*JumpBack {
-        return @ptrCast(@alignCast(menu.jump_back));
+        return menu.jump_back;
     }
 
     fn finish(jump: *JumpBack) void {

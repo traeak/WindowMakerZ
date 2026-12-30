@@ -52,7 +52,7 @@ pub fn open(name: [:0]const u8, needs_dictionary: bool) *Domain {
             domain.timestamp = time;
         } else unreadable(domain);
     }
-    domain.dictionary = plist.forC(together(readShared(name, needs_dictionary), own));
+    domain.dictionary = together(readShared(name, needs_dictionary), own);
     return domain;
 }
 
@@ -112,7 +112,7 @@ fn together(maybe_shared: ?*Plist, maybe_own: ?*Plist) ?*Plist {
 
 /// The administrator can add entries for everybody to the root menu.
 pub fn addSharedMenus(domain: *Domain) void {
-    const menu = plist.of(domain.dictionary) orelse return;
+    const menu = domain.dictionary orelse return;
     if (menu.value != .array) return;
     // The title comes first
     addMenu(menu, c.GLOBAL_PREAMBLE_MENU_FILE, 1);
@@ -157,8 +157,8 @@ fn readAgain(domain: *const Domain) ?*Plist {
 }
 
 fn replace(domain: *Domain, dictionary: *Plist) void {
-    if (plist.of(domain.dictionary)) |old| old.release();
-    domain.dictionary = plist.forC(dictionary);
+    if (domain.dictionary) |old| old.release();
+    domain.dictionary = dictionary;
 }
 
 fn checkSettings() void {
@@ -171,7 +171,7 @@ fn checkSettings() void {
 
 /// Only looks at what is new, unless they are read for the first time.
 pub fn readSettings(screen: *screens.Screen, dictionary: ?*Plist) void {
-    const old = plist.of(global.domain.wmaker.*.dictionary);
+    const old = global.domain.wmaker.*.dictionary;
     settings.read(screen, dictionary, if (old != dictionary) old else null);
 }
 

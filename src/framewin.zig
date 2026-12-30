@@ -366,7 +366,7 @@ pub fn newTitleHeight(screen: *const screens.Screen) c_int {
 }
 
 fn heightFor(title_font: ?*fonts.Font, clearance: c_int, least: c_int, most: c_int) c_int {
-    const height = fonts.get(title_font).height + (clearance + c.TITLEBAR_EXTEND_SPACE) * 2;
+    const height = title_font.?.height + (clearance + c.TITLEBAR_EXTEND_SPACE) * 2;
     return @max(0, @min(height, most), least);
 }
 
@@ -496,7 +496,7 @@ pub fn wFrameWindowChangeTitle(frame: *Frame, title: ?[*:0]const u8) c_int {
 /// The balloon shows titles that do not fit.
 fn checkTitleSize(frame: *Frame) void {
     frame.flags.incomplete_title = frame.title != null and
-        (frame.titlebar == null or fonts.get(frame.font.*).width(std.mem.span(@as([*:0]const u8, frame.title))) > titleSpace(frame));
+        (frame.titlebar == null or frame.font.*.?.width(std.mem.span(@as([*:0]const u8, frame.title))) > titleSpace(frame));
 }
 
 fn titleSpace(frame: *Frame) c_int {

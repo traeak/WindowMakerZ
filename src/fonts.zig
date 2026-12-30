@@ -15,19 +15,10 @@ pub const Font = render.Font;
 pub const Weight = fontnames.Weight;
 const Fonts = fontnames.Fonts(common, settings);
 
-/// The headers know the type only by its name.
-pub fn get(font: ?*Font) *render.Font {
-    return @ptrCast(@alignCast(font.?));
-}
-
 /// One that the user has chosen. Null if it cannot be opened.
 pub fn chosen(name: [:0]const u8) ?*Font {
     prepare();
-    return forHeaders((Fonts.keep(name) orelse return null).font);
-}
-
-pub fn forHeaders(font: *render.Font) *Font {
-    return @ptrCast(font);
+    return (Fonts.keep(name) orelse return null).font;
 }
 
 /// The fonts for text in dialogs. Size 0 is the usual one.

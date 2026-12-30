@@ -32,8 +32,7 @@ pub const Heads = extern struct {
 pub fn known(screen: *const screen_zig.Screen) []const geometry.Rect {
     const count = screen.xine_info.count;
     if (count <= 0) return &.{};
-    const all: [*]const geometry.Rect = @ptrCast(@alignCast(screen.xine_info.screens.?));
-    return all[0..@intCast(count)];
+    return screen.xine_info.screens.?[0..@intCast(count)];
 }
 
 /// Of each head, or of the whole screen: the parts that icons may use, and those that windows
@@ -44,16 +43,16 @@ pub const UsableAreas = struct {
 
     /// Null as long as there are none.
     pub fn of(screen: *const screen_zig.Screen) ?UsableAreas {
-        const icons: [*]geometry.Area = @ptrCast(@alignCast(screen.usableArea orelse return null));
-        const windows: [*]geometry.Area = @ptrCast(@alignCast(screen.totalUsableArea.?));
+        const icons = screen.usableArea orelse return null;
+        const windows = screen.totalUsableArea.?;
         const count: usize = @intCast(@max(1, screen.xine_info.count));
         return .{ .icons = icons[0..count], .windows = windows[0..count] };
     }
 
     /// Takes the list, and uses it for both.
     pub fn set(screen: *screen_zig.Screen, areas: []geometry.Area) void {
-        screen.usableArea = @ptrCast(areas.ptr);
-        screen.totalUsableArea = @ptrCast((gpa.dupe(geometry.Area, areas) catch common.oom()).ptr);
+        screen.usableArea = areas.ptr;
+        screen.totalUsableArea = (gpa.dupe(geometry.Area, areas) catch common.oom()).ptr;
     }
 };
 

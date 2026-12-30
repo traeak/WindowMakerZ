@@ -151,7 +151,7 @@ fn readSettings() void {
     domains.wmaker = defaults.open("WindowMaker", true);
     checkDomain(domains.wmaker);
     // What does not change until a restart, and is the same for all screens
-    settings.readLasting(plist.of(domains.wmaker.*.dictionary));
+    settings.readLasting(domains.wmaker.*.dictionary);
 
     const size = &preferences.icon_size;
     if (size.* < 16) {
@@ -172,7 +172,7 @@ fn readSettings() void {
     proplist.case_sensitive = false;
     checkDomain(domains.window_attr);
     // So that something can be added
-    if (domains.window_attr.*.dictionary == null) domains.window_attr.*.dictionary = plist.forC(.create(.{ .dictionary = .empty }));
+    if (domains.window_attr.*.dictionary == null) domains.window_attr.*.dictionary = .create(.{ .dictionary = .empty });
 }
 
 fn checkDomain(domain: *const defaults.Domain) void {

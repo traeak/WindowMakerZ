@@ -131,7 +131,7 @@ fn nameOfDock(screen: *screens.Screen, dock: *docks.Dock) [*c]const u8 {
 }
 
 pub fn wSessionSaveState(screen: *screens.Screen) void {
-    if (screen.session_state == null) screen.session_state = plist.forC(plist.newDictionary());
+    if (screen.session_state == null) screen.session_state = plist.newDictionary();
     const session = plist.sessionOf(screen).?;
 
     const list = plist.newArray();

@@ -36,7 +36,7 @@ pub const Balloon = struct {
     at_once: bool = false,
 
     fn of(screen: *screens.Screen) *Balloon {
-        return @ptrCast(@alignCast(screen.balloon));
+        return screen.balloon.?;
     }
 
     fn forget(balloon: *Balloon) void {
@@ -50,7 +50,7 @@ pub const Balloon = struct {
 pub fn wBalloonInitialize(screen: *screens.Screen) void {
     const balloon = gpa.create(Balloon) catch common.oom();
     balloon.* = .{ .window = present.wCreatePopup(screen, 1, screen.icon_back_texture.*.normal) };
-    screen.balloon = @ptrCast(balloon);
+    screen.balloon = balloon;
 }
 
 pub fn wBalloonHide(maybe: ?*screens.Screen) void {

@@ -140,10 +140,10 @@ fn renderTitle(frame: *const framewin.Frame, back: Back) ?*Image {
     }
     const all_buttons = new_style or (shown.left and (shown.language or !has_language) and shown.right);
 
-    const shortened = fonts.shorten(fonts.get(frame.font.*), frame.title, titlebar.width - left - right);
+    const shortened = fonts.shorten(frame.font.*.?, frame.title, titlebar.width - left - right);
     defer common.free(shortened);
     const title = paint.textOf(shortened);
-    const font = fonts.get(frame.font.*);
+    const font = frame.font.*.?;
     const w = font.width(title);
     const x = switch (frame.flags.justification) {
         preferences.justification.left => left,
@@ -242,7 +242,7 @@ fn drawLanguage(frame: *const framewin.Frame, canvas: Canvas, pushed: bool) void
     const area: render.Rect = .{ .x = start, .y = start, .w = canvas.image.width - 3, .h = canvas.image.height - 3 };
     if (area.isEmpty()) return;
 
-    const font = fonts.system(.bold, @divTrunc(fonts.get(frame.font.*).height * 55, 100));
+    const font = fonts.system(.bold, @divTrunc(frame.font.*.?.height * 55, 100));
 
     const color: Color = switch (preferences.new_style) {
         preferences.titlebars.new => if (pushed) paint.black else paint.colorOf(frame.title_color[frame.flags.state]),

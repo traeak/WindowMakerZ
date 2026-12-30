@@ -26,7 +26,7 @@ pub const Group = extern struct {
 pub fn init(screen: *screens.Screen) void {
     const list = gpa.create(List) catch common.oom();
     list.* = .empty;
-    screen.leaders = @ptrCast(list);
+    screen.leaders = list;
 }
 
 pub fn deinit(screen: *screens.Screen) void {
@@ -36,7 +36,7 @@ pub fn deinit(screen: *screens.Screen) void {
 }
 
 fn listOf(screen: *const screens.Screen) *List {
-    return @ptrCast(@alignCast(screen.leaders));
+    return screen.leaders.?;
 }
 
 /// Also those that no window needs at the moment.

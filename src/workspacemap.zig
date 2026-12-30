@@ -75,7 +75,7 @@ const Map = struct {
 };
 
 fn nameHeight(screen: *screens.Screen) i32 {
-    return fonts.get(screen.info_text_font).height;
+    return screen.info_text_font.?.height;
 }
 
 /// Keeps a picture of the current workspace.
@@ -198,7 +198,7 @@ fn draw(map: *const Map) void {
         drawPicture(map, canvas, workspace.map, current, place);
 
         const state: usize = if (current) framewin.look.focused else framewin.look.unfocused;
-        const font = fonts.get(screen.info_text_font);
+        const font = screen.info_text_font.?;
         const label: Rect = .{ .x = place.x, .y = place.y - font.height, .w = place.w, .h = font.height };
         canvas.fill(label, paint.gray(screen));
         drawTexture(image, screen.window_title_texture[state], label);

@@ -54,7 +54,7 @@ pub fn wInitOutline(screen: *screens.Screen) void {
     outline.font = c.XLoadQueryFont(display.dpy, "-adobe-helvetica-bold-r-*-*-12-*-*-*-*-*-*-*") orelse
         c.XLoadQueryFont(display.dpy, "fixed");
     if (outline.font) |font| _ = c.XSetFont(display.dpy, outline.line, font.fid);
-    screen.outline = @ptrCast(outline);
+    screen.outline = outline;
 }
 
 pub fn wToggleRectangle(screen: *const screens.Screen, x: c_int, y: c_int, width: c_int, height: c_int) void {

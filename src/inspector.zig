@@ -261,7 +261,7 @@ pub const Inspector = struct {
         };
         try inspectors.append(gpa, inspector);
         window.flags.inspector_open = true;
-        window.inspector = @ptrCast(inspector);
+        window.inspector = inspector;
 
         // The window can go away while there is a message about the icon
         dialog.hold();
@@ -274,7 +274,7 @@ pub const Inspector = struct {
     }
 
     fn of(window: *window_zig.Window) ?*Inspector {
-        return @ptrCast(@alignCast(window.inspector));
+        return window.inspector;
     }
 
     fn close(inspector: *Inspector) void {
@@ -841,7 +841,7 @@ pub const Inspector = struct {
         defer gpa.free(name);
 
         const domain = global.domain.window_attr;
-        const all = plist.of(domain.*.dictionary).?;
+        const all = domain.*.dictionary.?;
 
         proplist.case_sensitive = true;
         defer proplist.case_sensitive = false;

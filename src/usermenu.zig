@@ -125,7 +125,7 @@ fn createMenu(screen: *screens.Screen, description: *const PropList) ?*menus.Men
         entry.free_cdata = Command.destroy;
         if (shortcut.?.text()) |shown| entry.rtext = shortcuts.show(shown);
         if (itemAt(item, 3)) |instances| if (instances.items()) |list| {
-            if (list.len > 0) entry.instances = plist.forC(instances.retain());
+            if (list.len > 0) entry.instances = instances.retain();
         };
     }
     return menu;
@@ -150,7 +150,7 @@ pub fn wUserMenuRefreshInstances(maybe: ?*menus.Menu, window: *windows.Window) v
     var changed = false;
     for (0..@intCast(menu.entry_no)) |i| {
         const entry: *menus.Entry = menu.entries[i];
-        const instances = plist.of(entry.instances) orelse continue;
+        const instances = entry.instances orelse continue;
         const enabled = contains(instances, window.wm_instance);
         if (enabled != entry.flags.enabled) changed = true;
         entry.flags.enabled = enabled;

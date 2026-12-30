@@ -143,7 +143,7 @@ fn timedOut(_: @TypeOf(shortcut)) void {
 /// The keys may have other codes now.
 pub fn keyboardChanged() void {
     for (0..@intCast(global.screen_count)) |i| {
-        settings.readShortcuts(startup.wScreenWithNumber(@intCast(i)).?, plist.of(global.domain.wmaker.*.dictionary));
+        settings.readShortcuts(startup.wScreenWithNumber(@intCast(i)).?, global.domain.wmaker.*.dictionary);
     }
 }
 

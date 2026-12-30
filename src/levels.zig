@@ -21,7 +21,7 @@ pub const Levels = struct {
     };
 
     pub fn of(screen: *const screens.Screen) *Levels {
-        return @ptrCast(@alignCast(screen.levels));
+        return screen.levels.?;
     }
 
     /// The top window of a level.

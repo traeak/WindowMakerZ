@@ -30,7 +30,7 @@ pub const Surface = struct {
     picture: Picture,
 
     fn of(menu: *menus.Menu) ?*Surface {
-        return @ptrCast(@alignCast(menu.surface));
+        return menu.surface;
     }
 };
 
@@ -57,11 +57,11 @@ fn realize(menu: *menus.Menu) void {
     var title_height: i32 = 0;
     if (menu.flags.titled) {
         title_height = frame.*.top_width;
-        title_width = fonts.get(screen.menu_title_font).width(textOf(frame.*.title)) + title_height +
+        title_width = screen.menu_title_font.?.width(textOf(frame.*.title)) + title_height +
             @as(i32, if (preferences.new_style == preferences.titlebars.new) 16 else 8);
     }
 
-    const font = fonts.get(screen.menu_entry_font);
+    const font = screen.menu_entry_font.?;
     const entry_height = font.height + 6 + preferences.menu_text_clearance * 2;
     var left: i32 = 0;
     var right: i32 = 0;
@@ -103,7 +103,7 @@ pub fn wMenuPaint(menu: *menus.Menu) void {
     };
     const surface = gpa.create(Surface) catch common.oom();
     surface.* = .{ .background = background, .image = image, .picture = picture };
-    menu.surface = @ptrCast(surface);
+    menu.surface = surface;
 }
 
 /// For a menu that leaves the screen.
@@ -180,7 +180,7 @@ fn drawEntry(menu: *menus.Menu, image: *Image, index: usize, selected: bool) voi
         screen.select_text_color
     else
         screen.mtext_color);
-    const font = fonts.get(screen.menu_entry_font);
+    const font = screen.menu_entry_font.?;
     const text_y = y + 3 + preferences.menu_text_clearance;
     var x: i32 = 5;
     if (entry.flags.indicator) x += c.MENU_INDICATOR_SPACE + 2;

@@ -9,19 +9,9 @@ const proplist = @import("base").proplist;
 pub const PropList = proplist.PropList;
 const c = common.c;
 
-// Some C structures have property lists. These are the same with another type.
-
-pub fn of(list: ?*PropList) ?*PropList {
-    return @ptrCast(@alignCast(list));
-}
-
-pub fn forC(list: ?*PropList) ?*PropList {
-    return @ptrCast(list);
-}
-
 /// What the last session has left. Null before it is read.
 pub fn sessionOf(screen: *const screens.Screen) ?*PropList {
-    return of(screen.session_state);
+    return screen.session_state;
 }
 
 pub fn newDictionary() *PropList {
@@ -63,7 +53,7 @@ pub fn isTrue(value: ?*const PropList) bool {
 
 /// Writes the file of the user, without what is the same for everybody.
 pub fn save(domain: *const defaults.Domain) void {
-    const all = of(domain.dictionary).?;
+    const all = domain.dictionary.?;
     const own = withoutShared(all, std.mem.span(domain.domain_name)) orelse {
         _ = proplist.saveFile(all, domain.path);
         return;

@@ -255,7 +255,7 @@ pub fn init(number: c_int) ?*Screen {
     screen.* = std.mem.zeroes(Screen);
     const levels = gpa.create(Levels) catch common.oom();
     levels.* = .{};
-    screen.levels = @ptrCast(levels);
+    screen.levels = levels;
     screen.screen = number;
     screen.root_win = display.wGetRootWindow(number);
     display.wGetScreenSize(number, &screen.scr_width, &screen.scr_height, &screen.depth);
@@ -267,7 +267,7 @@ pub fn init(number: c_int) ?*Screen {
         return null;
     }
     outline.wInitOutline(screen);
-    defaults.readSettings(screen, plist.of(global.domain.wmaker.*.dictionary));
+    defaults.readSettings(screen, global.domain.wmaker.*.dictionary);
 
     input.wInitFocus(screen);
     screen.dock_shadow = cores.wCoreCreateShadow(screen, preferences.icon_size);
@@ -284,8 +284,8 @@ pub fn init(number: c_int) ?*Screen {
         properties.wSetNumber(window, noticeboard, c.XA_WINDOW, @bitCast(screen.info_window));
 
     if (@hasDecl(c, "BALLOON_TEXT")) balloon.wBalloonInitialize(screen);
-    screen.info_text_font = fonts.forHeaders(fonts.system(.bold, 12));
-    screen.gview = @ptrCast(geometryview.WCreateGeometryView(screen.rcontext));
+    screen.info_text_font = fonts.system(.bold, 12);
+    screen.gview = geometryview.WCreateGeometryView(screen.rcontext);
     wScreenUpdateUsableArea(screen);
     return screen;
 }
@@ -498,7 +498,7 @@ pub fn restoreState(screen: *Screen) void {
     menus.wMenuUnmap(screen.root_menu);
 
     const state = readState(screen);
-    screen.session_state = plist.forC(state);
+    screen.session_state = state;
     const flags = &preferences.flags;
     if (!flags.nodock) screen.dock = dockstate.restoreDock(screen, state.get("Dock"), docks.kinds.dock);
     if (!flags.noclip) screen.clip_icon = dockstate.restoreClipIcon(screen, state.get("Clip"));
@@ -547,7 +547,7 @@ pub fn wScreenSaveState(screen: *Screen) void {
     if (flags.noupdates) return;
 
     const new = plist.newDictionary();
-    screen.session_state = plist.forC(new);
+    screen.session_state = new;
     {
         // The names of programs may differ only in case
         proplist.case_sensitive = true;

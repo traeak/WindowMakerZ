@@ -76,7 +76,7 @@ fn renderPicture(icon: *const icons.Icon) ?*Image {
     if (icon.icon_win == c.None and icon.file_image != null) {
         const picture: *c.RImage = icon.file_image;
         const size: c_int = preferences.icon_size;
-        const above = if (icon.show_title) fonts.get(screen.icon_title_font).height else 0;
+        const above = if (icon.show_title) screen.icon_title_font.?.height else 0;
         const w = @min(size, picture.width);
         const h = if (picture.height + above > size) size - above else picture.height;
         if (h > 0) c.RCombineArea(
@@ -105,7 +105,7 @@ fn renderPicture(icon: *const icons.Icon) ?*Image {
 
 fn drawTitle(icon: *const icons.Icon, canvas: Canvas) void {
     const screen: *const screens.Screen = icon.core.*.screen_ptr;
-    const font = fonts.get(screen.icon_title_font);
+    const font = screen.icon_title_font.?;
     const back: *const textures.Solid = screen.icon_title_texture;
     const w = canvas.image.width;
     const bottom = font.height + 1;
@@ -115,7 +115,7 @@ fn drawTitle(icon: *const icons.Icon, canvas: Canvas) void {
     canvas.line(w - 1, 0, w - 1, bottom, paint.colorOf(back.dim));
 
     if (icon.icon_name == null) return;
-    const shortened = fonts.shorten(fonts.get(screen.icon_title_font), icon.icon_name, w - 4);
+    const shortened = fonts.shorten(screen.icon_title_font.?, icon.icon_name, w - 4);
     defer common.free(shortened);
     const title = paint.textOf(shortened);
     const length = font.width(title);
@@ -155,7 +155,7 @@ fn drawWorkspaceNumber(screen: *const screens.Screen, canvas: Canvas) void {
     var buffer: [32]u8 = undefined;
     const current = screen.current_workspace;
     const string = std.fmt.bufPrint(&buffer, "{d} [ {d} ]", .{ current + 1, @divTrunc(current, 10) + 1 }) catch return;
-    const font = fonts.get(screen.icon_title_font);
+    const font = screen.icon_title_font.?;
     canvas.text(font, 4, 3, string, paint.black);
     canvas.text(font, 3, 2, string, paint.white);
 }
@@ -189,7 +189,7 @@ fn drawClip(aicon: *const appicons.AppIcon, canvas: Canvas) void {
         const workspace: *const workspaces.Workspace = screen.workspaces[@intCast(screen.current_workspace)];
         const collapsed = !preferences.flags.noclip and workspace.clip != null and workspace.clip.*.collapsed;
         const color = if (collapsed) paint.colorOf(screen.clip_title_color[clip_look.collapsed]) else normal;
-        const font = fonts.get(screen.clip_title_font);
+        const font = screen.clip_title_font.?;
         if (preferences.show_clip_title != 0)
             canvas.text(font, corner, size - font.height - 3, paint.textOf(workspace.name), color);
         var buffer: [16]u8 = undefined;

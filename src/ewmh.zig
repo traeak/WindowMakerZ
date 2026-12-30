@@ -141,7 +141,7 @@ pub const Data = struct {
 
 /// Null before start().
 pub fn dataOf(screen: *const screens.Screen) ?*Data {
-    return @ptrCast(@alignCast(screen.netdata));
+    return screen.netdata;
 }
 
 /// All that we make use of. Pagers and toolkits look at it.
@@ -249,7 +249,7 @@ pub fn start(screen: *screens.Screen) void {
     properties.wAtoms(@ptrCast(&names), names.len, &atoms);
     const data = common.gpa.create(Data) catch common.oom();
     data.* = .{ .screen = screen };
-    screen.netdata = @ptrCast(data);
+    screen.netdata = data;
 
     describeUs(screen);
     pagerinfo.start(data);

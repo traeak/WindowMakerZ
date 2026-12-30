@@ -929,7 +929,7 @@ fn readFile(screen: *screens.Screen, path: [*:0]const u8) ?*menus.Menu {
 /// As the user wants it now. Null if the one that we have is up to date, or after a warning.
 fn createRootMenu(screen: *screens.Screen) ?*menus.Menu {
     const domain = global.domain.root_menu;
-    const definition = plist.of(domain.*.dictionary) orelse return null;
+    const definition = domain.*.dictionary orelse return null;
     if (definition.items() == null) return createFrom(screen, definition);
     if (@as(?*menus.Menu, screen.root_menu)) |old| if (old.timestamp == domain.*.timestamp) return null;
     const menu = createFrom(screen, definition) orelse return null;
