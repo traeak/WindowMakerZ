@@ -101,13 +101,13 @@ pub fn wWorkspaceMake(screen: *screens.Screen, count: c_int) void {
     var i: c_int = 0;
     while (i < count) : (i += 1) {
         // A program can ask for any number of them
-        if (wWorkspaceNew(screen) < 0) return;
+        _ = wWorkspaceNew(screen) orelse return;
     }
 }
 
-/// Returns its number, or -1 if there are too many.
-pub fn wWorkspaceNew(screen: *screens.Screen) c_int {
-    if (screen.workspace_count >= c.MAX_WORKSPACES) return -1;
+/// Returns its number, or null if there are too many.
+pub fn wWorkspaceNew(screen: *screens.Screen) ?c_int {
+    if (screen.workspace_count >= c.MAX_WORKSPACES) return null;
     const number = screen.workspace_count;
     screen.workspace_count += 1;
 
@@ -138,10 +138,10 @@ fn newClip(screen: *screens.Screen) *docks.Dock {
 
 /// Only for the last one: the windows on the others would get another workspace. Fails if
 /// there are windows on it.
-pub fn wWorkspaceDelete(screen: *screens.Screen, number: c_int) c.Bool {
-    if (number <= 0) return c.False;
+pub fn wWorkspaceDelete(screen: *screens.Screen, number: c_int) bool {
+    if (number <= 0) return false;
     // The user answers a question about an icon, maybe about one in the clip of the workspace
-    if (global.program.state == .modal) return c.False;
+    if (global.program.state == .modal) return false;
     const workspace = at(screen, number);
 
     var next: ?*windows.Window = screen.focused_window;
@@ -150,15 +150,15 @@ pub fn wWorkspaceDelete(screen: *screens.Screen, number: c_int) c.Bool {
         var text: [256]u8 = undefined;
         _ = c.snprintf(&text, text.len, tr("Workspace \"%s\" in use; cannot delete"), workspace.name);
         _ = dialogs.wMessageDialog(screen, tr("Error"), &text, tr("OK"), null, null);
-        return c.False;
+        return false;
     }
 
     // The change needs both workspaces
     if (number == screen.current_workspace) {
         wWorkspaceChange(screen, number - 1);
-        if (screen.current_workspace == number) return c.False;
+        if (screen.current_workspace == number) return false;
         // The change handles events, one may have asked for the same
-        if (number >= screen.workspace_count) return c.True;
+        if (number >= screen.workspace_count) return true;
     }
 
     if (hasClips()) docks.wDockDestroy(workspace.clip.?);
@@ -183,7 +183,7 @@ pub fn wWorkspaceDelete(screen: *screens.Screen, number: c_int) c.Bool {
     notifications.workspace_destroyed.tell(screen);
 
     if (screen.last_workspace >= screen.workspace_count) screen.last_workspace = 0;
-    return c.True;
+    return true;
 }
 
 fn shorten(menu: *menus.Menu, count: usize) void {
@@ -388,8 +388,7 @@ fn workspaceChosen(menu: *menus.Menu, entry: *menus.Entry) void {
 
 fn newChosen(menu: *menus.Menu, _: *menus.Entry) void {
     const screen = screenOf(menu);
-    const number = wWorkspaceNew(screen);
-    if (number >= 0) wWorkspaceChange(screen, number);
+    if (wWorkspaceNew(screen)) |number| wWorkspaceChange(screen, number);
 }
 
 fn destroyLastChosen(menu: *menus.Menu, _: *menus.Entry) void {

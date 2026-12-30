@@ -147,7 +147,7 @@ fn goTo(icon: *AppIcon, event: *const events.Event) void {
     const comes_here = has(event, c.ShiftMask);
     if (!comes_here and application.last_workspace != screen.current_workspace) workspaces.wWorkspaceChange(screen, application.last_workspace);
     // It may quit during the change of the workspace, and again here
-    hide.wUnhideApplication(objects.wApplicationOf(leader), @intFromBool(event.button == c.Button2), @intFromBool(comes_here));
+    hide.wUnhideApplication(objects.wApplicationOf(leader), .{ .all = event.button == c.Button2, .bring_here = comes_here });
     if (hasModifier(event) and objects.wApplicationOf(leader) != null) hide.wHideOtherApplications(icon.icon.owner);
 }
 

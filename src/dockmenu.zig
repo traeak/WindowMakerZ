@@ -257,7 +257,7 @@ fn openSettings(_: *Menu, entry: *Entry) void {
 }
 
 fn unhideHere(_: *Menu, entry: *Entry) void {
-    hide.wUnhideApplication(objects.wApplicationOf(iconOf(entry).icon.owner.?.main_window), c.False, c.True);
+    hide.wUnhideApplication(objects.wApplicationOf(iconOf(entry).icon.owner.?.main_window), .{ .bring_here = true });
 }
 
 fn hideOrUnhide(_: *Menu, entry: *Entry) void {
@@ -267,7 +267,7 @@ fn hideOrUnhide(_: *Menu, entry: *Entry) void {
     if (!application.flags.hidden) return hide.wHideApplication(application);
     workspace_zig.wWorkspaceChange(screenOf(icon), application.last_workspace);
     // It may have quit meanwhile
-    hide.wUnhideApplication(objects.wApplicationOf(leader), c.False, c.False);
+    hide.wUnhideApplication(objects.wApplicationOf(leader), .{});
 }
 
 fn kill(menu: *Menu, entry: *Entry) void {

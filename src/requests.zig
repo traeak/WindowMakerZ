@@ -57,7 +57,7 @@ fn setWorkspaceCount(screen: *screens.Screen, wanted: c_long) void {
     var number = count - 1;
     while (number >= wanted) : (number -= 1) {
         // There may be windows on it
-        if (workspaces.wWorkspaceDelete(screen, number) == 0) return pagerinfo.tellCount(screen);
+        if (!workspaces.wWorkspaceDelete(screen, number)) return pagerinfo.tellCount(screen);
     }
 }
 

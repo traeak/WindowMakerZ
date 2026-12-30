@@ -441,7 +441,7 @@ fn joinApplication(window: *Window, workspace: c_int) bool {
         if (hasAttribute(application.main_window_desc, "start_hidden")) {
             window.flags.hidden = true;
         } else {
-            hide.wUnhideApplication(application, c.False, c.False);
+            hide.wUnhideApplication(application, .{});
             appeared = true;
         }
     }

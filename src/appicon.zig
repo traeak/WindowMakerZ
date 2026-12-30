@@ -412,7 +412,7 @@ fn applicationOf(entry: *menus.Entry) *Application {
 }
 
 fn unhideHere(_: *menus.Menu, entry: *menus.Entry) void {
-    hide.wUnhideApplication(applicationOf(entry), c.False, c.True);
+    hide.wUnhideApplication(applicationOf(entry), .{ .bring_here = true });
 }
 
 fn hideOrUnhide(menu: *menus.Menu, entry: *menus.Entry) void {
@@ -421,7 +421,7 @@ fn hideOrUnhide(menu: *menus.Menu, entry: *menus.Entry) void {
         const leader = application.main_window;
         workspaces.wWorkspaceChange(menu.menu.screen_ptr, application.last_workspace);
         // It may have quit meanwhile
-        hide.wUnhideApplication(objects.wApplicationOf(leader), c.False, c.False);
+        hide.wUnhideApplication(objects.wApplicationOf(leader), .{});
     } else hide.wHideApplication(application);
 }
 
@@ -549,7 +549,7 @@ fn unhide(icon: *AppIcon, event: *const events.Event) void {
         workspaces.wWorkspaceChange(screen, application.last_workspace);
     // It may have quit meanwhile
     if (objects.wApplicationOf(leader) == null) return;
-    hide.wUnhideApplication(objects.wApplicationOf(leader), @intFromBool(event.button == c.Button2), @intFromBool(is_here));
+    hide.wUnhideApplication(objects.wApplicationOf(leader), .{ .all = event.button == c.Button2, .bring_here = is_here });
     if (has(event, preferences.modifier_mask)) hide.wHideOtherApplications(owner);
 }
 

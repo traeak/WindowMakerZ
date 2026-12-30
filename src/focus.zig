@@ -175,7 +175,7 @@ pub fn wMakeWindowVisible(window: *windows.Window) c.Bool {
         if (objects.wApplicationOf(window.main_window)) |application| {
             // So that this one gets the focus
             application.last_focused = window;
-            hide.wUnhideApplication(application, c.False, c.False);
+            hide.wUnhideApplication(application, .{});
         } else if (window.flags.miniaturized) {
             window.flags.hidden = false;
         } else hide.showWindow(window);

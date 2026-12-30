@@ -84,7 +84,7 @@ fn showAgain(window: *windows.Window) void {
     const application: *applications.Application = objects.wApplicationOf(leader) orelse return hide.showWindow(window);
     workspaces.wWorkspaceChange(window.screen_ptr, application.last_workspace);
     // It may have quit meanwhile
-    hide.wUnhideApplication(objects.wApplicationOf(leader), c.False, c.False);
+    hide.wUnhideApplication(objects.wApplicationOf(leader), .{});
 }
 
 pub fn destroyed(parent: c.Window, window: c.Window) void {

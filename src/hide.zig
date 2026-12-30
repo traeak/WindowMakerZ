@@ -152,13 +152,19 @@ fn paintIcon(application: *const Application) void {
     if (application.app_icon) |icon| iconpaint.wIconPaint(icon.icon);
 }
 
-/// With `all` those that are miniaturized or shaded too. That handles other events, and the
-/// application may be gone then.
-pub fn wUnhideApplication(maybe: ?*Application, all: c.Bool, bring_here: c.Bool) void {
+pub const Unhide = struct {
+    /// Also those that are miniaturized or shaded. That handles other events, and the
+    /// application may be gone then.
+    all: bool = false,
+    /// To the current workspace.
+    bring_here: bool = false,
+};
+
+pub fn wUnhideApplication(maybe: ?*Application, how: Unhide) void {
     const application = maybe orelse return;
     const leader = application.main_window;
     const screen: *screens.Screen = application.main_window_desc.screen_ptr;
-    const is_here = bring_here != 0;
+    const is_here = how.bring_here;
 
     var focused: ?*Window = null;
     var animate = !application.flags.skip_next_animation;
@@ -174,7 +180,7 @@ pub fn wUnhideApplication(maybe: ?*Application, all: c.Bool, bring_here: c.Bool)
                 showIcon(screen, window, is_here);
                 if (is_here) windowplace.wWindowChangeWorkspace(window, screen.current_workspace);
                 window.flags.hidden = false;
-                if (all != 0 and window.frame.?.workspace == screen.current_workspace) {
+                if (how.all and window.frame.?.workspace == screen.current_workspace) {
                     miniaturize.wDeiconifyWindow(window);
                     // Any of them may be gone
                     if (objects.wApplicationOf(leader) != application) return;
@@ -192,7 +198,7 @@ pub fn wUnhideApplication(maybe: ?*Application, all: c.Bool, bring_here: c.Bool)
                 stacking.wRaiseFrame(window.frame.?.core);
                 if (window.frame.?.workspace == screen.current_workspace) {
                     cores.wCoreMap(window.frame.?.core);
-                    if (all != 0) shade.wUnshadeWindow(window);
+                    if (how.all) shade.wUnshadeWindow(window);
                 }
                 changed(window);
             } else if (window.flags.hidden) {
@@ -310,7 +316,7 @@ pub fn showAll(screen: *screens.Screen) void {
 fn show(window: *Window) void {
     if (window.flags.hidden and !window.flags.miniaturized) {
         if (objects.wApplicationOf(window.main_window)) |application| {
-            return wUnhideApplication(application, c.False, c.False);
+            return wUnhideApplication(application, .{});
         }
     } else if (!window.flags.miniaturized) return;
     window.flags.skip_next_animation = true;
