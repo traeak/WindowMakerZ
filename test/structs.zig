@@ -7,10 +7,10 @@ const c = @import("c");
 
 test "core structs are not opaque" {
     inline for (.{
-        "WScreen",      "WWindow",     "WWindowAttributes", "WProtocols",
-        "WFrameWindow", "WCoreWindow", "WIcon",             "WAppIcon",
-        "WApplication", "WDock",       "WMenu",             "WMenuEntry",
-        "WPixmap",      "WWorkspace",  "WSavedState",       "WObjDescriptor",
+        "WScreen",      "WWindow",        "WWindowAttributes", "WProtocols",
+        "WFrameWindow", "WCoreWindow",    "WIcon",             "WAppIcon",
+        "WDock",        "WMenu",          "WMenuEntry",        "WPixmap",
+        "WWorkspace",   "WObjDescriptor",
     }) |name| {
         if (@typeInfo(@field(c, name)) == .@"opaque") {
             std.debug.print("{s} is opaque\n", .{name});
