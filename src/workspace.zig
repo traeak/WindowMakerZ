@@ -80,7 +80,8 @@ fn fitting(name: []const u8) []const u8 {
     return name[0..end];
 }
 
-fn replaceText(text: *[*c]u8, new: [*:0]const u8) void {
+/// Of a workspace or an entry.
+fn replaceText(text: anytype, new: [*:0]const u8) void {
     common.free(text.*);
     text.* = common.copyText(new);
 }
@@ -363,37 +364,37 @@ fn entryFor(menu: *menus.Menu, workspace: usize) *menus.Entry {
     return menu.entries[first_in_menu + workspace];
 }
 
-fn screenOf(menu: [*c]menus.Menu) *screens.Screen {
-    return menu.*.frame.*.screen_ptr;
+fn screenOf(menu: *menus.Menu) *screens.Screen {
+    return menu.frame.screen_ptr;
 }
 
-fn numberOf(entry: [*c]menus.Entry) c_int {
-    return @intCast(@intFromPtr(entry.*.clientdata));
+fn numberOf(entry: *menus.Entry) c_int {
+    return @intCast(@intFromPtr(entry.clientdata));
 }
 
-fn workspaceChosen(menu: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
+fn workspaceChosen(menu: *menus.Menu, entry: *menus.Entry) void {
     wWorkspaceChange(screenOf(menu), numberOf(entry));
 }
 
-fn newChosen(menu: [*c]menus.Menu, _: [*c]menus.Entry) callconv(.c) void {
+fn newChosen(menu: *menus.Menu, _: *menus.Entry) void {
     const screen = screenOf(menu);
     const number = wWorkspaceNew(screen);
     if (number >= 0) wWorkspaceChange(screen, number);
 }
 
-fn destroyLastChosen(menu: [*c]menus.Menu, _: [*c]menus.Entry) callconv(.c) void {
+fn destroyLastChosen(menu: *menus.Menu, _: *menus.Entry) void {
     const screen = screenOf(menu);
     _ = wWorkspaceDelete(screen, screen.workspace_count - 1);
 }
 
-fn lastUsedChosen(menu: [*c]menus.Menu, _: [*c]menus.Entry) callconv(.c) void {
+fn lastUsedChosen(menu: *menus.Menu, _: *menus.Entry) void {
     const screen = screenOf(menu);
     wWorkspaceChange(screen, screen.last_workspace);
 }
 
 /// wWorkspaceMenuUpdate() adds the workspaces.
 pub fn wWorkspaceMenuMake(screen: *screens.Screen, titled: c.Bool) *menus.Menu {
-    const menu: *menus.Menu = menus.wMenuCreate(screen, if (titled != 0) tr("Workspaces") else null, c.False);
+    const menu = menus.wMenuCreate(screen, if (titled != 0) tr("Workspaces") else null, c.False);
     _ = menus.wMenuInsertCallback(menu, -1, tr("New"), newChosen, null);
     _ = menus.wMenuInsertCallback(menu, -1, tr("Destroy Last"), destroyLastChosen, null);
     const last_used = menus.wMenuInsertCallback(menu, -1, tr("Last Used"), lastUsedChosen, null);
@@ -411,8 +412,8 @@ pub fn wWorkspaceMenuUpdate(screen: *screens.Screen, maybe: ?*menus.Menu) void {
         const title = copy(fitting(std.mem.span(workspace.*.name)));
         defer gpa.free(title);
         const entry = menus.wMenuInsertCallback(menu, -1, title, workspaceChosen, @ptrFromInt(i));
-        entry.*.flags.indicator = true;
-        entry.*.flags.editable = true;
+        entry.flags.indicator = true;
+        entry.flags.editable = true;
     }
     for (0..all(screen).len) |i| {
         const entry = entryFor(menu, i);
@@ -466,7 +467,7 @@ pub fn wWorkspaceRestoreState(screen: *screens.Screen) void {
         // Old versions wrote only the name
         const name = state.text() orelse plist.getText(state, name_key);
         if (name) |text| replaceText(&workspace.name, text);
-        if (@as(?*menus.Menu, screen.workspace_menu)) |menu| {
+        if (screen.workspace_menu) |menu| {
             replaceText(&entryFor(menu, i).text, workspace.name);
             menu.flags.realized = false;
         }

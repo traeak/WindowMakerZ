@@ -400,7 +400,7 @@ fn pressed(descriptor: [*c]objects.Object, event: [*c]events.Event) callconv(.c)
     } else if (button == c.Button3) {
         winmenu.OpenMiniwindowMenu(window, event.*.x_root, event.*.y_root);
         // The button can stay pressed to choose an entry
-        const menu = &window.screen_ptr.*.window_menu.*.menu.*.descriptor;
+        const menu = &window.screen_ptr.*.window_menu.?.menu.descriptor;
         event.*.send_event = c.True;
         return menu.handle_mousedown.?(menu, event);
     }

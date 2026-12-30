@@ -58,7 +58,7 @@ pub const Dock = extern struct {
     attract_icons: bool,
     lclip_button_pushed: bool,
     rclip_button_pushed: bool,
-    menu: [*c]menus.Menu,
+    menu: ?*menus.Menu,
 };
 
 pub const kinds = struct {

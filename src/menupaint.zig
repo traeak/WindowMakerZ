@@ -43,7 +43,7 @@ pub fn wMenuRealize(menu: *menus.Menu) void {
 }
 
 fn realize(menu: *menus.Menu) void {
-    const screen: *screens.Screen = menu.frame.*.screen_ptr;
+    const screen: *screens.Screen = menu.frame.screen_ptr;
     const frame = menu.frame;
 
     var flags: c_int = framewin.features.border;
@@ -85,15 +85,15 @@ fn realize(menu: *menus.Menu) void {
 /// Paints all of the menu, if it is on the screen.
 pub fn wMenuPaint(menu: *menus.Menu) void {
     if (!menu.flags.mapped or !menu.flags.realized) return;
-    const width = menu.menu.*.width;
-    const height = menu.menu.*.height;
+    const width = menu.menu.width;
+    const height = menu.menu.height;
     wMenuReleaseSurface(menu);
     if (width < 1 or height < 1) return;
 
     const background = renderBackground(menu, width, height) orelse return;
     const image = background.clone() catch common.oom();
     for (0..entriesOf(menu).len) |i| drawEntry(menu, image, i, i == menu.selected_entry);
-    const picture = Picture.show(menu.menu.*.screen_ptr.*.rcontext.?, menu.menu.*.window, image) orelse {
+    const picture = Picture.show(menu.menu.screen_ptr.*.rcontext.?, menu.menu.window, image) orelse {
         background.release();
         image.release();
         return;
@@ -124,11 +124,11 @@ pub fn wMenuPaintEntry(menu: *menus.Menu, index: c_int, selected: c_int) void {
 }
 
 fn entryArea(menu: *const menus.Menu, index: usize) render.Rect {
-    return .{ .x = 0, .y = cast(i32, index) * menu.entry_height, .w = menu.menu.*.width, .h = menu.entry_height };
+    return .{ .x = 0, .y = cast(i32, index) * menu.entry_height, .w = menu.menu.width, .h = menu.entry_height };
 }
 
 fn renderBackground(menu: *menus.Menu, width: i32, height: i32) ?*Image {
-    const texture = menu.menu.*.screen_ptr.*.menu_item_texture;
+    const texture = menu.menu.screen_ptr.*.menu_item_texture;
     const image = Image.create(cast(usize, width), cast(usize, height), .rgb) catch {
         common.warning(@src(), common.tr("could not allocate image buffer"), .{});
         return null;
@@ -159,7 +159,7 @@ fn renderBackground(menu: *menus.Menu, width: i32, height: i32) ?*Image {
 }
 
 fn drawEntry(menu: *menus.Menu, image: *Image, index: usize, selected: bool) void {
-    const screen: *screens.Screen = menu.menu.*.screen_ptr;
+    const screen: *screens.Screen = menu.menu.screen_ptr;
     const entry = entriesOf(menu)[index];
     const area = entryArea(menu, index);
     const canvas = Canvas.init(image).clipped(area);
@@ -223,8 +223,9 @@ fn drawFrame(canvas: Canvas, relief: *const textures.Solid, area: render.Rect, e
 }
 
 fn iconOf(entry: *const menus.Entry) ?*Image {
-    if (preferences.window_list_app_icons == 0 or entry.icon == null) return null;
-    return @ptrCast(@alignCast(entry.icon.*.picture));
+    if (preferences.window_list_app_icons == 0) return null;
+    const icon = entry.icon orelse return null;
+    return @ptrCast(@alignCast(icon.picture));
 }
 
 fn indicatorOf(screen: *const screens.Screen, kind: u8) ?*Image {

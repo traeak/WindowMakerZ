@@ -93,7 +93,7 @@ pub fn titlePressed(_: [*c]Core, data: ?*anyopaque, event_: [*c]events.Event) ca
             if (!grab(event, frame.titlebar, c.False)) return;
             winmenu.OpenWindowMenu(window, event.x_root, window.frame_y + frame.top_width, c.False);
             // The user can keep the button and choose with it
-            const menu = &window.screen_ptr.*.window_menu.*.menu.*.descriptor;
+            const menu = &window.screen_ptr.*.window_menu.?.menu.descriptor;
             event.send_event = c.True;
             menu.handle_mousedown.?(menu, event);
         },

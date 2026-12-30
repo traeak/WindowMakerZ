@@ -258,7 +258,7 @@ pub fn miniaturizeAll(screen: *screens.Screen) void {
     // First only a list of them, as the order changes meanwhile
     var windows: std.ArrayList(*Window) = .empty;
     defer windows.deinit(gpa);
-    if (@as(?*menus.Menu, screen.switch_menu)) |menu| {
+    if (screen.switch_menu) |menu| {
         for (0..cast(usize, menu.entry_no)) |i| {
             windows.append(gpa, @ptrCast(@alignCast(menu.entries[i].*.clientdata))) catch common.oom();
         }

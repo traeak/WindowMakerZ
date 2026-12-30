@@ -34,8 +34,8 @@ const Text = [longest_text + 1]u8;
 
 const Item = struct { window: c.Window, tag: c_short };
 
-fn itemChosen(_: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
-    const item: *const Item = @ptrCast(@alignCast(entry.*.clientdata));
+fn itemChosen(_: *menus.Menu, entry: *menus.Entry) void {
+    const item: *const Item = @ptrCast(@alignCast(entry.clientdata));
     x11_client.wSendMenuMessage(item.window, selected, item.tag);
 }
 
@@ -61,7 +61,7 @@ const Parser = struct {
             common.warning(@src(), tr("appmenu: menu command size exceeded in window %lx"), .{self.window});
             return error.BadMenu;
         }
-        const new: *menus.Menu = menus.wMenuCreateForApp(self.screen, title, @intFromBool(self.next == 1));
+        const new = menus.wMenuCreateForApp(self.screen, title, @intFromBool(self.next == 1));
         errdefer menus.wMenuDestroy(new, c.True);
         self.next += 1;
 
@@ -99,9 +99,9 @@ const Parser = struct {
         const data = gpa.create(Item) catch common.oom();
         data.* = .{ .window = self.window, .tag = @truncate(tag) };
         var text: Text = undefined;
-        const entry: *menus.Entry = menus.wMenuInsertCallback(to, -1, shortened(rest(line, length), &text), itemChosen, data);
+        const entry = menus.wMenuInsertCallback(to, -1, shortened(rest(line, length), &text), itemChosen, data);
         if (with_key) entry.rtext = common.copyText(@ptrCast(&key));
-        entry.free_cdata = c.free;
+        entry.free_cdata = menus.freeData;
         self.next += 1;
     }
 
@@ -173,7 +173,7 @@ pub fn wAppMenuMap(shown: ?*menus.Menu, beside: ?*windows.Window) void {
         // At least so much of it is visible
         const min = 20;
         const edge = if (window.frame_x > min) window.frame_x else min;
-        menus.wMenuMove(menu, edge - menu.frame.*.core.*.width, window.frame_y, c.True);
+        menus.wMenuMove(menu, edge - menu.frame.core.*.width, window.frame_y, c.True);
     };
     forAllOpen(menu, cores.wCoreMap);
 }
@@ -184,8 +184,8 @@ pub fn wAppMenuUnmap(menu: ?*menus.Menu) void {
 }
 
 fn forAllOpen(menu: *menus.Menu, do: *const fn (*const cores.Core) void) void {
-    if (menu.flags.mapped) do(menu.frame.*.core);
-    if (menu.brother.*.flags.mapped) do(menu.brother.*.frame.*.core);
+    if (menu.flags.mapped) do(menu.frame.core);
+    if (menu.brother.flags.mapped) do(menu.brother.frame.*.core);
     for (0..@intCast(menu.cascade_no)) |i| {
         if (menu.cascades[i]) |submenu| forAllOpen(submenu, do);
     }

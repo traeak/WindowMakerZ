@@ -75,14 +75,14 @@ const Command = struct {
         return command;
     }
 
-    fn destroy(data: ?*anyopaque) callconv(.c) void {
+    fn destroy(data: *anyopaque) void {
         const command: *Command = @ptrCast(@alignCast(data));
         gpa.free(command.keys);
         gpa.destroy(command);
     }
 
-    fn chosen(_: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
-        const command: *const Command = @ptrCast(@alignCast(entry.*.clientdata));
+    fn chosen(_: *menus.Menu, entry: *menus.Entry) void {
+        const command: *const Command = @ptrCast(@alignCast(entry.clientdata));
         const window = command.screen.focused_window.*.client_win;
         for (command.keys) |key| input.wSendKey(window, key.code, key.modifiers);
     }
@@ -95,7 +95,7 @@ fn itemAt(array: *const PropList, index: usize) ?*PropList {
 
 fn createMenu(screen: *screens.Screen, description: *const PropList) ?*menus.Menu {
     const title = description.textAt(0) orelse return null;
-    const menu: *menus.Menu = menus.wMenuCreateForApp(screen, title, c.True);
+    const menu = menus.wMenuCreateForApp(screen, title, c.True);
 
     for (description.items().?[1..], 1..) |item, i| {
         const number = cast(c_int, i);
@@ -105,7 +105,7 @@ fn createMenu(screen: *screens.Screen, description: *const PropList) ?*menus.Men
                 common.warning(@src(), tr("menu \"%s\" of the user: the submenu in entry %d has no title"), .{ title.ptr, number });
                 continue;
             };
-            menus.wMenuEntrySetCascade(menu, menus.wMenuInsertCallback(menu, -1, submenu.frame.*.title, null, null), submenu);
+            menus.wMenuEntrySetCascade(menu, menus.wMenuInsertCallback(menu, -1, submenu.frame.title, null, null), submenu);
             continue;
         }
         const text = item.textAt(0);
@@ -120,7 +120,7 @@ fn createMenu(screen: *screens.Screen, description: *const PropList) ?*menus.Men
             continue;
         };
 
-        const entry: *menus.Entry = menus.wMenuInsertCallback(menu, -1, text.?, Command.chosen, command);
+        const entry = menus.wMenuInsertCallback(menu, -1, text.?, Command.chosen, command);
         entry.free_cdata = Command.destroy;
         if (shortcut.?.text()) |shown| entry.rtext = shortcuts.show(shown);
         if (itemAt(item, 3)) |instances| if (instances.items()) |list| {
@@ -148,14 +148,14 @@ pub fn wUserMenuRefreshInstances(maybe: ?*menus.Menu, window: *windows.Window) v
     const menu = maybe orelse return;
     var changed = false;
     for (0..@intCast(menu.entry_no)) |i| {
-        const entry: *menus.Entry = menu.entries[i];
+        const entry = menu.entries[i];
         const instances = entry.instances orelse continue;
         const enabled = contains(instances, window.wm_instance);
         if (enabled != entry.flags.enabled) changed = true;
         entry.flags.enabled = enabled;
     }
     for (0..@intCast(menu.cascade_no)) |i| {
-        const submenu: *menus.Menu = menu.cascades[i];
+        const submenu = menu.cascades[i].?;
         wUserMenuRefreshInstances(if (submenu.flags.brother) submenu.brother else submenu, window);
     }
     if (changed) menupaint.wMenuPaint(menu);

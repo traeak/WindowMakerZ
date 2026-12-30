@@ -159,28 +159,28 @@ pub const Screen = extern struct {
     menu_central_indicator: [*c]pixmaps.Pixmap,
     app_menu_x: c_int,
     app_menu_y: c_int,
-    root_menu: [*c]menus.Menu,
+    root_menu: ?*menus.Menu,
     /// The list of windows.
-    switch_menu: [*c]menus.Menu,
-    workspace_menu: [*c]menus.Menu,
+    switch_menu: ?*menus.Menu,
+    workspace_menu: ?*menus.Menu,
     /// With the commands for a window.
-    window_menu: [*c]menus.Menu,
-    icon_menu: [*c]menus.Menu,
+    window_menu: ?*menus.Menu,
+    icon_menu: ?*menus.Menu,
     /// Of window_menu.
-    workspace_submenu: [*c]menus.Menu,
+    workspace_submenu: ?*menus.Menu,
     dock: [*c]docks.Dock,
-    dock_pos_menu: [*c]menus.Menu,
+    dock_pos_menu: ?*menus.Menu,
     /// Where an icon goes when it is dropped.
     dock_shadow: [*c]cores.Core,
     /// The main icon of the clip, or of the dock if they are merged.
     clip_icon: [*c]appicons.AppIcon,
-    clip_menu: [*c]menus.Menu,
+    clip_menu: ?*menus.Menu,
     /// The workspaces for an icon of the clip.
-    clip_submenu: [*c]menus.Menu,
-    clip_options: [*c]menus.Menu,
+    clip_submenu: ?*menus.Menu,
+    clip_options: ?*menus.Menu,
     /// The workspaces.
-    clip_ws_menu: [*c]menus.Menu,
-    drawer_menu: [*c]menus.Menu,
+    clip_ws_menu: ?*menus.Menu,
+    drawer_menu: ?*menus.Menu,
     last_dock: [*c]docks.Dock,
     /// Those of the clip that are on all workspaces.
     global_icons: [*c]appicons.Chain,
@@ -494,7 +494,7 @@ fn rectOf(x: c_int, y: c_int, width: c_int, height: c_int) geometry.Rect {
 /// Brings back the dock, the clip, the drawers and the workspaces.
 pub fn restoreState(screen: *Screen) void {
     rootmenu.OpenRootMenu(screen, -10000, -10000, c.False);
-    menus.wMenuUnmap(screen.root_menu);
+    menus.wMenuUnmap(screen.root_menu.?);
 
     const state = readState(screen);
     screen.session_state = state;

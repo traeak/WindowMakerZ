@@ -388,24 +388,25 @@ fn useImage(file: [*:0]const u8, instance: ?[*:0]const u8, class: ?[*:0]const u8
 
 fn openMenu(application: *Application, x: c_int, y: c_int) *menus.Menu {
     const screen: *Screen = application.main_window_desc.*.screen_ptr;
-    if (screen.icon_menu == null) {
-        screen.icon_menu = createMenu(screen);
+    const menu = screen.icon_menu orelse new: {
+        const new = createMenu(screen);
         // From now on it is one of two that nobody frees
-        common.free(screen.icon_menu.*.entries[1].*.text);
-    }
-    const menu: *menus.Menu = screen.icon_menu;
+        common.free(new.entries[1].*.text);
+        screen.icon_menu = new;
+        break :new new;
+    };
     menu.entries[1].*.text = @constCast(if (application.flags.hidden) tr("Unhide") else tr("Hide"));
     menu.flags.realized = false;
     menupaint.wMenuRealize(menu);
-    for (menu.entries[0..@intCast(menu.entry_no)]) |entry| entry.*.clientdata = application;
+    for (menu.entries[0..@intCast(menu.entry_no)]) |entry| entry.clientdata = application;
 
-    const width = menu.frame.*.core.*.width;
+    const width = menu.frame.core.*.width;
     menus.wMenuMapAt(menu, @max(0, @min(x - @divTrunc(width, 2), screen.scr_width - width)), y, c.False);
     return menu;
 }
 
 fn createMenu(screen: *Screen) *menus.Menu {
-    const menu: *menus.Menu = menus.wMenuCreate(screen, null, c.False);
+    const menu = menus.wMenuCreate(screen, null, c.False);
     _ = menus.wMenuInsertCallback(menu, -1, tr("Unhide Here"), unhideHere, null);
     _ = menus.wMenuInsertCallback(menu, -1, tr("Hide"), hideOrUnhide, null);
     _ = menus.wMenuInsertCallback(menu, -1, tr("Launch"), launch, null);
@@ -414,25 +415,25 @@ fn createMenu(screen: *Screen) *menus.Menu {
     return menu;
 }
 
-fn applicationOf(entry: [*c]menus.Entry) *Application {
-    return @ptrCast(@alignCast(entry.*.clientdata));
+fn applicationOf(entry: *menus.Entry) *Application {
+    return @ptrCast(@alignCast(entry.clientdata));
 }
 
-fn unhideHere(_: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
+fn unhideHere(_: *menus.Menu, entry: *menus.Entry) void {
     hide.wUnhideApplication(applicationOf(entry), c.False, c.True);
 }
 
-fn hideOrUnhide(menu: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
+fn hideOrUnhide(menu: *menus.Menu, entry: *menus.Entry) void {
     const application = applicationOf(entry);
     if (application.flags.hidden) {
         const leader = application.main_window;
-        workspaces.wWorkspaceChange(menu.*.menu.*.screen_ptr, application.last_workspace);
+        workspaces.wWorkspaceChange(menu.menu.screen_ptr, application.last_workspace);
         // It may have quit meanwhile
         hide.wUnhideApplication(objects.wApplicationOf(leader), c.False, c.False);
     } else hide.wHideApplication(application);
 }
 
-fn launch(_: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
+fn launch(_: *menus.Menu, entry: *menus.Entry) void {
     launchAgain(applicationOf(entry));
 }
 
@@ -446,7 +447,7 @@ fn launchAgain(application: *Application) void {
     }
 }
 
-fn chooseImage(_: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
+fn chooseImage(_: *menus.Menu, entry: *menus.Entry) void {
     const icon: *AppIcon = applicationOf(entry).app_icon.?;
     if (icon.editing) return;
     icon.editing = true;
@@ -468,7 +469,7 @@ fn chooseImage(_: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
     }
 }
 
-fn kill(menu: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
+fn kill(menu: *menus.Menu, entry: *menus.Entry) void {
     const state = &global.program.state;
     if (state.* != .normal) return;
     state.* = .modal;
@@ -487,7 +488,7 @@ fn kill(menu: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
     common.retain(leader);
     defer common.release(leader);
     if (preferences.dont_confirm_kill == 0 and
-        dialogs.wMessageDialog(menu.*.frame.*.screen_ptr, tr("Kill Application"), question, tr("Yes"), tr("No"), null) != dialogs.Answer.default) return;
+        dialogs.wMessageDialog(menu.frame.screen_ptr, tr("Kill Application"), question, tr("Yes"), tr("No"), null) != dialogs.Answer.default) return;
 
     if (group != null) {
         var next: ?*Window = leader.screen_ptr.*.focused_window;
@@ -541,7 +542,7 @@ pub fn appIconMouseDown(descriptor: [*c]objects.Object, pressed: [*c]events.Even
             const menu = openMenu(application, event.x_root, event.y_root);
             // The button can stay pressed to choose an entry
             event.send_event = c.True;
-            menu.menu.*.descriptor.handle_mousedown.?(&menu.menu.*.descriptor, event);
+            menu.menu.descriptor.handle_mousedown.?(&menu.menu.descriptor, event);
         },
         else => {
             const moved = wHandleAppIconMove(icon, event) != 0;

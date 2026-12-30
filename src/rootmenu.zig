@@ -83,7 +83,7 @@ const max_files = 16;
 const read_again = 0;
 const keep = 1;
 
-const Callback = fn ([*c]menus.Menu, [*c]menus.Entry) callconv(.c) void;
+const Callback = menus.Callback;
 
 // Shortcuts
 
@@ -183,14 +183,14 @@ fn bindAgain(screen: *screens.Screen) void {
 }
 
 /// The menu is about to be destroyed.
-fn removeShortcuts(menu: [*c]menus.Menu) callconv(.c) void {
+fn removeShortcuts(menu: *menus.Menu) void {
     var old = shortcuts;
     shortcuts = .{};
     while (old.popFirst()) |node| {
         const shortcut: *Shortcut = .from(node);
         if (shortcut.menu == @as(*menus.Menu, menu)) shortcut.destroy() else shortcuts.prepend(node);
     }
-    const screen = menu.*.menu.*.screen_ptr;
+    const screen = menu.menu.screen_ptr;
     screen.*.flags.root_menu_changed_shortcuts = true;
     // It still knows the entries of this menu
     settingshortcuts.rebuildTree();
@@ -199,11 +199,11 @@ fn removeShortcuts(menu: [*c]menus.Menu) callconv(.c) void {
 // What the entries do
 
 fn screenOf(menu: *const menus.Menu) *screens.Screen {
-    return menu.frame.*.screen_ptr;
+    return menu.frame.screen_ptr;
 }
 
-fn execute(menu: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
-    commands.ExecuteInputCommand(screenOf(menu), @ptrCast(entry.*.clientdata));
+fn execute(menu: *menus.Menu, entry: *menus.Entry) void {
+    commands.ExecuteInputCommand(screenOf(menu), @ptrCast(entry.clientdata));
 }
 
 /// EXIT and SHUTDOWN have this instead of data.
@@ -211,11 +211,11 @@ fn isQuick(entry: *const menus.Entry) bool {
     return @intFromPtr(entry.clientdata) == commands.quick;
 }
 
-fn exit(menu: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
+fn exit(menu: *menus.Menu, entry: *menus.Entry) void {
     commands.ExecuteExitCommand(screenOf(menu), if (isQuick(entry)) commands.quick else 0);
 }
 
-fn shutdown(menu: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
+fn shutdown(menu: *menus.Menu, entry: *menus.Entry) void {
     // The dialog lets the user open the menu again
     const static = struct {
         var inside = false;
@@ -241,44 +241,44 @@ fn shutdown(menu: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
     shutdown_zig.Shutdown(.kill);
 }
 
-fn restart(_: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
+fn restart(_: *menus.Menu, entry: *menus.Entry) void {
     shutdown_zig.Shutdown(.restart);
-    main.Restart(@ptrCast(entry.*.clientdata), c.False);
+    main.Restart(@ptrCast(entry.clientdata), c.False);
     main.Restart(null, c.True);
 }
 
-fn refresh(menu: [*c]menus.Menu, _: [*c]menus.Entry) callconv(.c) void {
+fn refresh(menu: *menus.Menu, _: *menus.Entry) void {
     present.wRepaintScreen(screenOf(menu));
 }
 
-fn arrangeIcons(menu: [*c]menus.Menu, _: [*c]menus.Entry) callconv(.c) void {
+fn arrangeIcons(menu: *menus.Menu, _: *menus.Entry) void {
     arrange.wArrangeIcons(screenOf(menu), c.True);
 }
 
-fn showAll(menu: [*c]menus.Menu, _: [*c]menus.Entry) callconv(.c) void {
+fn showAll(menu: *menus.Menu, _: *menus.Entry) void {
     hide.showAll(screenOf(menu));
 }
 
-fn hideOthers(menu: [*c]menus.Menu, _: [*c]menus.Entry) callconv(.c) void {
+fn hideOthers(menu: *menus.Menu, _: *menus.Entry) void {
     hide.wHideOtherApplications(screenOf(menu).focused_window);
 }
 
-fn saveSession(menu: [*c]menus.Menu, _: [*c]menus.Entry) callconv(.c) void {
+fn saveSession(menu: *menus.Menu, _: *menus.Entry) void {
     const screen = screenOf(menu);
     if (preferences.save_session_on_exit == 0) session.wSessionSaveState(screen);
     screens.wScreenSaveState(screen);
 }
 
-fn clearSession(menu: [*c]menus.Menu, _: [*c]menus.Entry) callconv(.c) void {
+fn clearSession(menu: *menus.Menu, _: *menus.Entry) void {
     session.wSessionClearState(screenOf(menu));
     screens.wScreenSaveState(screenOf(menu));
 }
 
-fn showInfoPanel(menu: [*c]menus.Menu, _: [*c]menus.Entry) callconv(.c) void {
+fn showInfoPanel(menu: *menus.Menu, _: *menus.Entry) void {
     aboutpanels.wShowInfoPanel(screenOf(menu));
 }
 
-fn showLegalPanel(menu: [*c]menus.Menu, _: [*c]menus.Entry) callconv(.c) void {
+fn showLegalPanel(menu: *menus.Menu, _: *menus.Entry) void {
     aboutpanels.wShowLegalPanel(screenOf(menu));
 }
 
@@ -297,7 +297,7 @@ const simple_commands: std.StaticStringMap(*const Callback) = .initComptime(.{
 // Entries
 
 fn createMenu(screen: *screens.Screen, title: ?[*:0]const u8, is_main: bool) *menus.Menu {
-    const menu: *menus.Menu = menus.wMenuCreate(screen, title, @intFromBool(is_main));
+    const menu = menus.wMenuCreate(screen, title, @intFromBool(is_main));
     menu.on_destroy = removeShortcuts;
     return menu;
 }
@@ -309,7 +309,7 @@ fn add(menu: *menus.Menu, title: ?[*:0]const u8, callback: ?*const Callback, dat
 /// The entry frees the text.
 fn addWithText(menu: *menus.Menu, title: ?[*:0]const u8, callback: *const Callback, text: ?[*:0]u8) *menus.Entry {
     const entry = add(menu, title, callback, text);
-    entry.free_cdata = c.free;
+    entry.free_cdata = menus.freeData;
     return entry;
 }
 
@@ -335,7 +335,7 @@ fn addWorkspaces(menu: *menus.Menu, title: ?[*:0]const u8) ?*menus.Entry {
         return null;
     }
     screen.flags.added_workspace_menu = true;
-    const submenu: *menus.Menu = workspaces.wWorkspaceMenuMake(screen, c.True);
+    const submenu = workspaces.wWorkspaceMenuMake(screen, c.True);
     submenu.on_destroy = forgetWorkspaces;
     screen.workspace_menu = submenu;
     const entry = addSubmenu(menu, title, submenu);
@@ -343,7 +343,7 @@ fn addWorkspaces(menu: *menus.Menu, title: ?[*:0]const u8) ?*menus.Entry {
     return entry;
 }
 
-fn forgetWorkspaces(menu: [*c]menus.Menu) callconv(.c) void {
+fn forgetWorkspaces(menu: *menus.Menu) void {
     const screen = screenOf(menu);
     if (screen.workspace_menu == menu) screen.workspace_menu = null;
 }
@@ -355,7 +355,7 @@ fn addWindows(menu: *menus.Menu, title: ?[*:0]const u8) ?*menus.Entry {
         return null;
     }
     screen.flags.added_windows_menu = true;
-    const submenu: *menus.Menu = menus.wMenuCreate(screen, tr("Window List"), c.False);
+    const submenu = menus.wMenuCreate(screen, tr("Window List"), c.False);
     submenu.on_destroy = forgetWindows;
     screen.switch_menu = submenu;
     var next: ?*windows.Window = screen.focused_window;
@@ -363,7 +363,7 @@ fn addWindows(menu: *menus.Menu, title: ?[*:0]const u8) ?*menus.Entry {
     return addSubmenu(menu, title, submenu);
 }
 
-fn forgetWindows(menu: [*c]menus.Menu) callconv(.c) void {
+fn forgetWindows(menu: *menus.Menu) void {
     const screen = screenOf(menu);
     if (screen.switch_menu == menu) screen.switch_menu = null;
 }
@@ -416,7 +416,7 @@ fn addItem(menu: *menus.Menu, item: Item, source: [*:0]const u8) void {
     }
     const shortcut = Shortcut.create(source, text, menu, entry) orelse return;
     shortcuts.prepend(&shortcut.node);
-    menu.menu.*.screen_ptr.*.flags.root_menu_changed_shortcuts = true;
+    menu.menu.screen_ptr.*.flags.root_menu_changed_shortcuts = true;
     entry.rtext = labels.show(text);
 }
 
@@ -497,8 +497,8 @@ fn replaceSubmenu(menu: *menus.Menu, entry: *menus.Entry, submenu: *menus.Menu) 
 }
 
 /// OPEN_MENU
-fn openMenu(menu: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
-    const text: [*:0]const u8 = @ptrCast(entry.*.clientdata);
+fn openMenu(menu: *menus.Menu, entry: *menus.Entry) void {
+    const text: [*:0]const u8 = @ptrCast(entry.clientdata);
     var source: Source = .parse(text);
     defer source.arena.deinit();
     if (!source.isValid()) {
@@ -513,8 +513,8 @@ fn openMenu(menu: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
 }
 
 /// OPEN_PLMENU
-fn openPlistMenu(menu: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
-    const text: [*:0]const u8 = @ptrCast(entry.*.clientdata);
+fn openPlistMenu(menu: *menus.Menu, entry: *menus.Entry) void {
+    const text: [*:0]const u8 = @ptrCast(entry.clientdata);
     var source: Source = .parse(text);
     defer source.arena.deinit();
     if (!source.isValid()) {
@@ -835,7 +835,7 @@ fn createFrom(screen: *screens.Screen, definition: *const PropList) ?*menus.Menu
     for (items[1..]) |description| {
         if (isSubmenu(description)) {
             const submenu = createFrom(screen, description) orelse continue;
-            _ = addSubmenu(menu, submenu.frame.*.title, submenu);
+            _ = addSubmenu(menu, submenu.frame.title, submenu);
         } else if (itemFrom(description)) |item| {
             addItem(menu, item, "WMRootMenu");
         } else warnAboutFormat(description);
@@ -898,7 +898,7 @@ fn createFromFile(screen: *screens.Screen, name_in_menu: [:0]const u8) ?*menus.M
         return null;
     };
     const timestamp = @max(modified(stat), global.domain.root_menu.*.timestamp);
-    if (@as(?*menus.Menu, screen.root_menu)) |old| if (timestamp <= old.timestamp) return null;
+    if (screen.root_menu) |old| if (timestamp <= old.timestamp) return null;
     if (is_default)
         common.warning(@src(), tr("using default menu file \"%s\" as the menu referenced in WMRootMenu could not be found "), .{path.ptr});
 
@@ -930,14 +930,14 @@ fn createRootMenu(screen: *screens.Screen) ?*menus.Menu {
     const domain = global.domain.root_menu;
     const definition = domain.*.dictionary orelse return null;
     if (definition.items() == null) return createFrom(screen, definition);
-    if (@as(?*menus.Menu, screen.root_menu)) |old| if (old.timestamp == domain.*.timestamp) return null;
+    if (screen.root_menu) |old| if (old.timestamp == domain.*.timestamp) return null;
     const menu = createFrom(screen, definition) orelse return null;
     menu.timestamp = domain.*.timestamp;
     return menu;
 }
 
 fn replaceRootMenu(screen: *screens.Screen, menu: *menus.Menu) void {
-    if (@as(?*menus.Menu, screen.root_menu)) |old| menus.wMenuDestroy(old, c.True);
+    if (screen.root_menu) |old| menus.wMenuDestroy(old, c.True);
     screen.root_menu = menu;
 }
 
@@ -958,12 +958,12 @@ pub fn wRootMenuReparse(screen: *screens.Screen) void {
 /// Closes it if it is open, or moves it here if it was torn off.
 pub fn OpenRootMenu(screen: *screens.Screen, x: c_int, y: c_int, keyboard: c_int) void {
     resetFlags(screen);
-    if (@as(?*menus.Menu, screen.root_menu)) |menu| if (menu.flags.mapped) {
+    if (screen.root_menu) |menu| if (menu.flags.mapped) {
         if (!menu.flags.buttoned) {
             menus.wMenuUnmap(menu);
             return;
         }
-        stacking.wRaiseFrame(menu.frame.*.core);
+        stacking.wRaiseFrame(menu.frame.core);
         if (keyboard != 0) menus.wMenuMapAt(menu, 0, 0, c.True) else menus.wMenuMapAt(menu.brother, x - halfWidth(menu), y, c.False);
         return;
     };
@@ -982,12 +982,12 @@ pub fn OpenRootMenu(screen: *screens.Screen, x: c_int, y: c_int, keyboard: c_int
         screen.root_menu = createDefaultMenu(screen);
     }
 
-    const menu: *menus.Menu = screen.root_menu;
+    const menu = screen.root_menu.?;
     if (keyboard != 0 and x == 0 and y == 0) {
         menus.wMenuMapAt(menu, 0, 0, keyboard);
     } else {
         const in_center = keyboard != 0 and x == @divTrunc(screen.scr_width, 2) and y == @divTrunc(screen.scr_height, 2);
-        const above: c_int = if (in_center) @divTrunc(menu.frame.*.core.*.height, 2) else 0;
+        const above: c_int = if (in_center) @divTrunc(menu.frame.core.*.height, 2) else 0;
         menus.wMenuMapAt(menu, x - halfWidth(menu), y - above, keyboard);
     }
 
@@ -998,11 +998,11 @@ pub fn OpenRootMenu(screen: *screens.Screen, x: c_int, y: c_int, keyboard: c_int
 }
 
 fn halfWidth(menu: *const menus.Menu) c_int {
-    return @divTrunc(menu.frame.*.core.*.width, 2);
+    return @divTrunc(menu.frame.core.*.width, 2);
 }
 
 fn createDefaultMenu(screen: *screens.Screen) *menus.Menu {
-    const menu: *menus.Menu = menus.wMenuCreate(screen, tr("Commands"), c.True);
+    const menu = menus.wMenuCreate(screen, tr("Commands"), c.True);
     _ = add(menu, "XTerm", execute, @constCast("xterm"));
     _ = add(menu, "rxvt", execute, @constCast("rxvt"));
     _ = add(menu, tr("Restart"), restart, null);

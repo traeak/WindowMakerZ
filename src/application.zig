@@ -24,7 +24,7 @@ pub const Application = extern struct {
     /// Of the leader of the group.
     main_window: c.Window = 0,
     main_window_desc: [*c]windows.Window = null,
-    menu: [*c]menus.Menu = null,
+    menu: ?*menus.Menu = null,
     app_icon: [*c]appicons.AppIcon = null,
     refcount: c_int = 0,
     /// The window that had the focus before the program was hidden.

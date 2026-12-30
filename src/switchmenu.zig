@@ -117,16 +117,16 @@ fn setIndicator(entry: *menus.Entry, kind: u8) void {
     entry.flags.indicator_on = true;
 }
 
-fn windowChosen(_: [*c]menus.Menu, entry: [*c]menus.Entry) callconv(.c) void {
+fn windowChosen(_: *menus.Menu, entry: *menus.Entry) void {
     windowfocus.wWindowSingleFocus(windowOf(entry));
 }
 
 fn add(menu: *menus.Menu, screen: *screens.Screen, window: *windows.Window) void {
     const title = titleOf(screen, window, c.MAX_MENU_TEXT_LENGTH + 6);
-    const entry: *menus.Entry = menus.wMenuInsertCallback(menu, placeFor(menu, window), title, windowChosen, window);
+    const entry = menus.wMenuInsertCallback(menu, placeFor(menu, window), title, windowChosen, window);
     common.free(title);
     entry.icon = iconFor(screen, window);
-    entry.rtext = common.allocate(u8, longest_right_text).ptr;
+    entry.rtext = @ptrCast(common.allocate(u8, longest_right_text).ptr);
     writeRightText(entry, screen, window);
     entry.flags.indicator = true;
     if (window.flags.hidden) {
@@ -142,18 +142,18 @@ fn add(menu: *menus.Menu, screen: *screens.Screen, window: *windows.Window) void
 
 /// To another place, because the workspace of the window has changed.
 fn move(menu: *menus.Menu, index: usize, screen: *screens.Screen, window: *windows.Window) void {
-    const entry: *menus.Entry = menu.entries[index];
+    const entry = menu.entries[index];
     writeRightText(entry, screen, window);
+    const title = common.copyText(entry.text);
+    defer common.free(title);
     const old = entry.*;
     // They are not destroyed with the entry
-    entry.text = null;
     entry.rtext = null;
     entry.icon = null;
     const place = placeFor(menu, window);
     menus.wMenuRemoveItem(menu, @intCast(index));
 
-    const new: *menus.Entry = menus.wMenuInsertCallback(menu, place, old.text, windowChosen, window);
-    common.free(old.text);
+    const new = menus.wMenuInsertCallback(menu, place, title, windowChosen, window);
     new.rtext = old.rtext;
     new.icon = old.icon;
     new.flags.indicator = true;
@@ -176,7 +176,7 @@ fn showState(entry: *menus.Entry, window: *const windows.Window) void {
 
 /// Something has happened to the window. `renamed` is for the title and the mark.
 pub fn UpdateSwitchMenu(screen: *screens.Screen, window: *windows.Window, action: c_int) void {
-    const menu: *menus.Menu = screen.switch_menu orelse return;
+    const menu = screen.switch_menu orelse return;
     if (action == news.added) {
         if (window.flags.internal_window or common.hasAttribute(window, "skip_window_list") or isGnustepMenu(window)) return;
         add(menu, screen, window);
@@ -187,7 +187,7 @@ pub fn UpdateSwitchMenu(screen: *screens.Screen, window: *windows.Window, action
             sizeChanged(menu);
         },
         news.renamed => {
-            const entry: *menus.Entry = menu.entries[index];
+            const entry = menu.entries[index];
             common.free(entry.text);
             entry.text = titleOf(screen, window, c.MAX_MENU_TEXT_LENGTH);
             writeRightText(entry, screen, window);
@@ -213,8 +213,8 @@ fn sizeChanged(menu: *menus.Menu) void {
 /// screen, if that is where x and y are.
 pub fn OpenSwitchMenu(screen: *screens.Screen, x: c_int, y: c_int, keyboard: c_int) void {
     const at_center = keyboard != 0 and x == @divTrunc(screen.scr_width, 2) and y == @divTrunc(screen.scr_height, 2);
-    if (@as(?*menus.Menu, screen.switch_menu)) |menu| {
-        const core = menu.frame.*.core;
+    if (screen.switch_menu) |menu| {
+        const core = menu.frame.core;
         const left = x - @divTrunc(cast(c_int, core.*.width), 2);
         if (!menu.flags.mapped) {
             menus.wMenuMapAt(menu, left, if (at_center) y - @divTrunc(cast(c_int, core.*.height), 2) else y, keyboard);
@@ -227,14 +227,14 @@ pub fn OpenSwitchMenu(screen: *screens.Screen, x: c_int, y: c_int, keyboard: c_i
         return;
     }
 
-    const menu: *menus.Menu = menus.wMenuCreate(screen, common.tr("Windows"), c.True);
+    const menu = menus.wMenuCreate(screen, common.tr("Windows"), c.True);
     screen.switch_menu = menu;
     var next: ?*windows.Window = screen.focused_window;
     while (next) |window| : (next = window.prev) UpdateSwitchMenu(screen, window, news.added);
     if (!menu.flags.realized) menupaint.wMenuRealize(menu);
 
     if (keyboard != 0 and x == 0 and y == 0) return menus.wMenuMapAt(menu, 0, 0, keyboard);
-    const core = menu.frame.*.core;
+    const core = menu.frame.core;
     menus.wMenuMapAt(menu, x - @divTrunc(cast(c_int, core.*.width), 2), if (at_center) y - @divTrunc(cast(c_int, core.*.height), 2) else y, keyboard);
 }
 
@@ -254,7 +254,7 @@ fn stateChanged(change: notifications.StateChange) void {
 
 fn workspaceRenamed(name: notifications.WorkspaceName) void {
     const screen = name.screen;
-    const menu: *menus.Menu = screen.switch_menu orelse return;
+    const menu = screen.switch_menu orelse return;
     for (0..@intCast(menu.entry_no)) |i| {
         const window = windowOf(menu.entries[i]);
         if (window.frame.*.workspace != name.workspace or isOmnipresent(window)) continue;

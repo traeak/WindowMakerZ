@@ -72,7 +72,7 @@ fn pressed(descriptor: [*c]objects.Object, press: [*c]events.Event) callconv(.c)
     if (icon.editing or global.program.state == .modal) return;
 
     screen.last_dock = dock;
-    if (dock.menu.*.flags.mapped) menus.wMenuUnmap(dock.menu);
+    if (dock.menu.?.flags.mapped) menus.wMenuUnmap(dock.menu.?);
 
     const is_main = icon.xindex == 0 and icon.yindex == 0;
     const is_clip = dock.type == dock_file.kinds.clip;
@@ -107,7 +107,7 @@ fn pressed(descriptor: [*c]objects.Object, press: [*c]events.Event) callconv(.c)
 
 fn openWorkspaceMenu(screen: *Screen, event: *events.Event) void {
     if (screen.clip_ws_menu == null) screen.clip_ws_menu = workspaces.wWorkspaceMenuMake(screen, c.False);
-    const menu: *menus.Menu = screen.clip_ws_menu orelse return;
+    const menu = screen.clip_ws_menu.?;
     workspaces.wWorkspaceMenuUpdate(screen, menu);
     dockmenu.show(menu, dockmenu.centered(screen, menu, event), event);
 }
