@@ -1,6 +1,5 @@
 //! What happens after a click, in particular on the root window.
 
-const std = @import("std");
 const common = @import("common.zig");
 const rootmenu = @import("rootmenu.zig");
 const shortcuts = @import("settingshortcuts.zig");

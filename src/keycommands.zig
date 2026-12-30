@@ -1,6 +1,5 @@
 //! What the shortcuts of the settings do, for example MiniaturizeKey.
 
-const std = @import("std");
 const common = @import("common.zig");
 const cycling = @import("cycling.zig");
 const directions = @import("directions.zig");

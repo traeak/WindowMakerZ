@@ -4,7 +4,6 @@ const common = @import("common.zig");
 const properties = @import("x11/properties.zig");
 const windows = @import("window.zig");
 const attributes = @import("attributes.zig");
-const c = common.c;
 
 /// What the first number says about the others.
 const Given = struct {

@@ -1,7 +1,6 @@
 //! What the frame of a window or a menu looks like: the title bar, its buttons
 //! and the resize bar. The rest of the frames is in framewin.zig.
 
-const std = @import("std");
 const common = @import("common.zig");
 const cores = @import("x11/window.zig");
 const c = common.c;

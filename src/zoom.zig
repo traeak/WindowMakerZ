@@ -9,7 +9,6 @@ const outline = @import("x11/outline.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const c = common.c;
-const cast = common.cast;
 
 extern "c" fn atan2f(y: f32, x: f32) f32;
 extern "c" fn rand() c_int;

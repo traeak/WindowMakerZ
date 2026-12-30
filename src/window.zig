@@ -1,6 +1,5 @@
 //! The windows that we manage: finding them, and what does not fit elsewhere.
 
-const std = @import("std");
 const common = @import("common.zig");
 const cursors = @import("x11/cursors.zig");
 const events = @import("x11/events.zig");

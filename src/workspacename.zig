@@ -6,7 +6,6 @@ const events = @import("x11/events.zig");
 const timers = @import("timers.zig");
 const c = common.c;
 const gpa = common.gpa;
-const fonts = @import("fonts.zig");
 const paint = @import("paint.zig");
 const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");

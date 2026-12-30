@@ -1,6 +1,5 @@
 //! What happens when the windows of programs appear, change and go away.
 
-const std = @import("std");
 const common = @import("common.zig");
 const dispatch = @import("x11/dispatch.zig");
 const leaders = @import("leaders.zig");

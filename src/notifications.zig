@@ -6,7 +6,6 @@ const common = @import("common.zig");
 const screens = @import("screen.zig");
 const windows = @import("window.zig");
 const Observers = @import("observers.zig").Observers;
-const c = common.c;
 const gpa = common.gpa;
 
 // Windows

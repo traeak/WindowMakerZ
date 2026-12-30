@@ -1,12 +1,10 @@
 //! What a menu looks like. The rest of the menus is in menu.zig.
 
-const std = @import("std");
 const common = @import("common.zig");
 const cores = @import("x11/window.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
-const fonts = @import("fonts.zig");
 const framewin = @import("framewin.zig");
 const menus = @import("menu.zig");
 const Picture = @import("x11/present.zig").Picture;
@@ -19,7 +17,6 @@ const colorOf = paint.colorOf;
 
 const textOf = paint.textOf;
 const Canvas = render.Canvas;
-const Color = render.Color;
 const Image = render.Image;
 
 /// Exists as long as the menu is on the screen.

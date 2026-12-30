@@ -21,7 +21,6 @@ const x11_client = @import("x11/client.zig");
 const applications = @import("application.zig");
 const icons = @import("icon.zig");
 const windows = @import("window.zig");
-const Size = windowsize.Size;
 
 const Window = windows.Window;
 

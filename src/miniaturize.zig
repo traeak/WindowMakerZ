@@ -24,7 +24,6 @@ const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
-const cast = common.cast;
 const tr = common.tr;
 const hasAttribute = common.hasAttribute;
 const Window = windows.Window;

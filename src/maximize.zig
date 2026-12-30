@@ -1,6 +1,5 @@
 //! Makes windows as large as possible in some directions, and moves them to other monitors.
 
-const std = @import("std");
 const common = @import("common.zig");
 const directions = @import("directions.zig");
 const geometry = @import("geometry.zig");

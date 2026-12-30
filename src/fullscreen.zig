@@ -11,7 +11,6 @@ const windowlevels = @import("windowlevels.zig");
 const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
 const xinerama = @import("xinerama.zig");
-const c = common.c;
 const cast = common.cast;
 
 fn changed(window: *windows.Window) void {

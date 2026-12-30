@@ -1,6 +1,5 @@
 //! What the mouse does with the icons of the dock, the clip and the drawers.
 
-const std = @import("std");
 const common = @import("common.zig");
 const timers = @import("timers.zig");
 const dock_file = @import("dock.zig");

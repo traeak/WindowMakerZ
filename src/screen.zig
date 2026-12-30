@@ -200,7 +200,6 @@ pub const Screen = extern struct {
     drawer_tile: [*c]c.RImage,
     /// For programs without an icon.
     def_icon_rimage: [*c]c.RImage,
-    dialog_data: ?*anyopaque,
     gview: ?*geometryview.GeometryView,
     /// For the placement in a cascade.
     cascade_index: c_short,

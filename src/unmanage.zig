@@ -4,7 +4,6 @@ const common = @import("common.zig");
 const notifications = @import("notifications.zig");
 const windowlist = @import("windowlist.zig");
 const c = common.c;
-const gpa = common.gpa;
 const hasAttribute = common.hasAttribute;
 const leaders = @import("leaders.zig");
 const appmenu = @import("appmenu.zig");

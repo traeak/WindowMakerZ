@@ -1,7 +1,6 @@
 //! The workspace map: small pictures of the workspaces at the lower edge of the
 //! screen, to choose one of them.
 
-const std = @import("std");
 const common = @import("common.zig");
 const events = @import("x11/events.zig");
 const c = common.c;

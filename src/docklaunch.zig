@@ -11,7 +11,6 @@ const drawers = @import("drawers.zig");
 const loop = @import("loop.zig");
 const main = @import("main.zig");
 const dockmenu = @import("dockmenu.zig");
-const mouse = @import("dockmouse.zig");
 const placement = @import("placement.zig");
 const properties = @import("x11/properties.zig");
 const slide = @import("slide.zig");

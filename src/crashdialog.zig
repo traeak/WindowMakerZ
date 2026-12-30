@@ -2,7 +2,6 @@
 //! manager then, and this runs in another process: nothing of the usual state of
 //! the program is there.
 
-const std = @import("std");
 const common = @import("common.zig");
 const c = common.c;
 const colors = @import("x11/colors.zig");

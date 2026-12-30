@@ -1,7 +1,6 @@
 //! What happens after a key that is a shortcut. A shortcut can be a sequence of keys. All of
 //! them are in the tree of keytree.zig.
 
-const std = @import("std");
 const common = @import("common.zig");
 const dialogwindow = @import("dialogwindow.zig");
 const events = @import("x11/events.zig");
@@ -11,7 +10,6 @@ const input = @import("x11/input.zig");
 const keybindings = @import("keybindings.zig");
 const keyboard = @import("x11/keyboard.zig");
 const timers = @import("timers.zig");
-const plist = @import("plist.zig");
 const settings = @import("settings.zig");
 const c = common.c;
 const keycommands = @import("keycommands.zig");

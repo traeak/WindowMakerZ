@@ -18,7 +18,7 @@ pub const Outline = struct {
     font: ?*c.XFontStruct,
 
     fn of(screen: *const screens.Screen) *const Outline {
-        return @ptrCast(@alignCast(screen.outline));
+        return screen.outline.?;
     }
 };
 

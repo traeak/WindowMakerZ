@@ -42,7 +42,6 @@ const base = @import("base");
 const common = @import("common.zig");
 const hide = @import("hide.zig");
 const labels = @import("shortcuts.zig");
-const plist = @import("plist.zig");
 const session = @import("session.zig");
 const proplist = base.proplist;
 const settingshortcuts = @import("settingshortcuts.zig");

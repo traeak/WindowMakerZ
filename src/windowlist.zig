@@ -4,7 +4,6 @@
 const std = @import("std");
 const common = @import("common.zig");
 const window_zig = @import("window.zig");
-const c = common.c;
 const gpa = common.gpa;
 const Window = window_zig.Window;
 const List = std.ArrayList(*Window);

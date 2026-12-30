@@ -16,7 +16,6 @@ const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const workspaces = @import("workspace.zig");
 const c = common.c;
-const gpa = common.gpa;
 const tr = common.tr;
 const getText = plist.getText;
 const newDictionary = plist.newDictionary;

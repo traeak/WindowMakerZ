@@ -7,7 +7,6 @@ const defaults = @import("defaults.zig");
 const display = @import("x11/display.zig");
 const dragdrop = @import("x11/dragdrop.zig");
 const main = @import("main.zig");
-const plist = @import("plist.zig");
 const proplist = @import("base").proplist;
 const settings = @import("settings.zig");
 const shortcuts = @import("settingshortcuts.zig");

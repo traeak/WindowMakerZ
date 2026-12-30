@@ -24,7 +24,6 @@ const keyboard = @import("x11/keyboard.zig");
 const menupaint = @import("menupaint.zig");
 const menus = @import("menu.zig");
 const files = @import("base").files;
-const plist = @import("plist.zig");
 const screens = @import("screen.zig");
 const proplist = @import("base").proplist;
 const shortcuts = @import("shortcuts.zig");

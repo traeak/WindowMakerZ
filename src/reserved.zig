@@ -1,6 +1,5 @@
 //! The parts of a screen that panels and docks of others reserve for themselves.
 
-const std = @import("std");
 const common = @import("common.zig");
 const ewmh = @import("ewmh.zig");
 const geometry = @import("geometry.zig");

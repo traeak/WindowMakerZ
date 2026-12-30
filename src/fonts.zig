@@ -2,7 +2,6 @@
 
 const std = @import("std");
 const common = @import("common.zig");
-const c = common.c;
 const display = @import("x11/display.zig");
 const gpa = common.gpa;
 const fontnames = @import("fontnames");

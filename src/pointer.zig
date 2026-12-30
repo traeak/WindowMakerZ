@@ -1,7 +1,6 @@
 //! What happens when the pointer moves: windows get the focus and come up, and the corners
 //! of the monitors start programs.
 
-const std = @import("std");
 const common = @import("common.zig");
 const timers = @import("timers.zig");
 const colormap = @import("x11/colormap.zig");
