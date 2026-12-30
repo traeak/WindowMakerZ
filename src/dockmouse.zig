@@ -198,7 +198,7 @@ fn hold(screen: *Screen, press: *const events.Event) void {
     clip.rclip_button_pushed = false;
 
     const current = screen.current_workspace;
-    const last = screen.workspace_count - 1;
+    const last = screen.workspaceCount() - 1;
     const can_add = preferences.ws_advance != 0 or has(press, c.ControlMask);
     const cycles = preferences.ws_cycle != 0;
     switch (button) {
@@ -325,8 +325,7 @@ const Move = struct {
             const row = move.wrappedRow(icon) orelse continue;
             dock_file.wDockReattachIcon(dock, icon, icon.xindex, row.index);
         };
-        var others: drawers.Iterator = .of(dock);
-        while (others.next()) |drawer| {
+        for (drawers.of(dock)) |drawer| {
             const main = dock_file.mainIcon(drawer);
             const row = move.wrappedRow(main) orelse continue;
             dock_file.move(drawer, main.x_pos, row.y);

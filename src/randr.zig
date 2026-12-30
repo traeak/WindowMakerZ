@@ -76,14 +76,11 @@ fn readMonitors(screen: *screens.Screen) void {
     }
 
     const known = &screen.xine_info;
-    if (known.screens != null) common.free(known.screens);
-    known.screens = @ptrCast((gpa.dupe(geometry.Rect, places[0..count]) catch common.oom()).ptr);
-    known.count = @intCast(count);
+    gpa.free(known.rects);
+    known.rects = gpa.dupe(geometry.Rect, places[0..count]) catch common.oom();
     known.primary_head = primary;
     display.wGetScreenSize(screen.screen, &screen.scr_width, &screen.scr_height, null);
 
-    common.free(screen.usableArea);
-    common.free(screen.totalUsableArea);
     const usable = gpa.alloc(geometry.Area, count) catch common.oom();
     for (usable, places[0..count]) |*area, place| area.* = .{
         .x1 = place.pos.x,

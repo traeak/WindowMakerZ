@@ -50,11 +50,11 @@ const first_in_menu = 3;
 const longest_name = c.MAX_WORKSPACENAME_WIDTH;
 
 pub fn all(screen: *const screens.Screen) []*Workspace {
-    return if (screen.workspace_count == 0) &.{} else screen.workspaces.?[0..@intCast(screen.workspace_count)];
+    return screen.workspaces.items;
 }
 
 pub fn at(screen: *const screens.Screen, number: c_int) *Workspace {
-    return screen.workspaces.?[@intCast(number)];
+    return screen.workspaces.items[@intCast(number)];
 }
 
 pub fn currentOf(screen: *const screens.Screen) *Workspace {
@@ -107,18 +107,15 @@ pub fn wWorkspaceMake(screen: *screens.Screen, count: c_int) void {
 
 /// Returns its number, or null if there are too many.
 pub fn wWorkspaceNew(screen: *screens.Screen) ?c_int {
-    if (screen.workspace_count >= c.MAX_WORKSPACES) return null;
-    const number = screen.workspace_count;
-    screen.workspace_count += 1;
+    const number = screen.workspaceCount();
+    if (number >= c.MAX_WORKSPACES) return null;
 
     const workspace = gpa.create(Workspace) catch common.oom();
     workspace.* = .{
         .name = defaultName(number).ptr,
         .clip = if (hasClips()) newClip(screen) else null,
     };
-    const old: []*Workspace = if (screen.workspaces) |list| list[0..@intCast(number)] else &.{};
-    screen.workspaces = (gpa.realloc(old, old.len + 1) catch common.oom()).ptr;
-    all(screen)[@intCast(number)] = workspace;
+    screen.workspaces.append(gpa, workspace) catch common.oom();
 
     wWorkspaceMenuUpdate(screen, screen.workspace_menu);
     wWorkspaceMenuUpdate(screen, screen.clip_ws_menu);
@@ -158,18 +155,14 @@ pub fn wWorkspaceDelete(screen: *screens.Screen, number: c_int) bool {
         wWorkspaceChange(screen, number - 1);
         if (screen.current_workspace == number) return false;
         // The change handles events, one may have asked for the same
-        if (number >= screen.workspace_count) return true;
+        if (number >= screen.workspaceCount()) return true;
     }
 
     if (hasClips()) docks.wDockDestroy(workspace.clip.?);
     common.free(workspace.name);
     if (workspace.map) |map| c.RReleaseImage(map);
     gpa.destroy(workspace);
-    const index: usize = @intCast(number);
-    const list = all(screen);
-    @memmove(list[index .. list.len - 1], list[index + 1 ..]);
-    screen.workspaces = (gpa.realloc(list, list.len - 1) catch common.oom()).ptr;
-    screen.workspace_count -= 1;
+    _ = screen.workspaces.orderedRemove(@intCast(number));
 
     wWorkspaceMenuUpdate(screen, screen.workspace_menu);
     wWorkspaceMenuUpdate(screen, screen.clip_ws_menu);
@@ -182,7 +175,7 @@ pub fn wWorkspaceDelete(screen: *screens.Screen, number: c_int) bool {
     pagerinfo.tellSize(screen);
     notifications.workspace_destroyed.tell(screen);
 
-    if (screen.last_workspace >= screen.workspace_count) screen.last_workspace = 0;
+    if (screen.last_workspace >= screen.workspaceCount()) screen.last_workspace = 0;
     return true;
 }
 
@@ -205,7 +198,7 @@ pub fn wGetWorkspaceNumber(screen: *screens.Screen, text: [*:0]const u8) c_int {
 
 /// Without a name it gets the default one.
 pub fn wWorkspaceRename(screen: *screens.Screen, number: c_int, text: [*:0]const u8) void {
-    if (number >= screen.workspace_count) return;
+    if (number >= screen.workspaceCount()) return;
     const trimmed = std.mem.trim(u8, std.mem.span(text), &std.ascii.whitespace);
     const name = if (trimmed.len > 0) copy(fitting(trimmed)) else defaultName(number);
     defer gpa.free(name);
@@ -234,7 +227,7 @@ pub fn wWorkspaceRelativeChange(screen: *screens.Screen, amount: c_int) void {
     // A window that is still flying to its place would land in the new workspace
     if (global.ignore_workspace_change != 0) return;
     const wanted = screen.current_workspace + amount;
-    const count = screen.workspace_count;
+    const count = screen.workspaceCount();
     if (amount < 0) {
         if (wanted >= 0) {
             wWorkspaceChange(screen, wanted);
@@ -257,7 +250,7 @@ pub fn wWorkspaceForceChange(screen: *screens.Screen, number: c_int) void {
     if (number >= c.MAX_WORKSPACES or number < 0) return;
     if (preferences.enable_workspace_pager != 0 and global.process_workspacemap_event == 0) workspacemap.wWorkspaceMapUpdate(screen);
     backgrounds.SendHelperMessage(screen, 'C', number + 1, null);
-    wWorkspaceMake(screen, number - screen.workspace_count + 1);
+    wWorkspaceMake(screen, number - screen.workspaceCount() + 1);
     docks.wClipUpdateForWorkspaceChange(screen, number);
     screen.last_workspace = screen.current_workspace;
     screen.current_workspace = number;
@@ -393,7 +386,7 @@ fn newChosen(menu: *menus.Menu, _: *menus.Entry) void {
 
 fn destroyLastChosen(menu: *menus.Menu, _: *menus.Entry) void {
     const screen = screenOf(menu);
-    _ = wWorkspaceDelete(screen, screen.workspace_count - 1);
+    _ = wWorkspaceDelete(screen, screen.workspaceCount() - 1);
 }
 
 fn lastUsedChosen(menu: *menus.Menu, _: *menus.Entry) void {
@@ -433,7 +426,7 @@ pub fn wWorkspaceMenuUpdate(screen: *screens.Screen, maybe: ?*menus.Menu) void {
     }
     menupaint.wMenuRealize(menu);
 
-    enable(menu, .destroy_last, current != screen.workspace_count - 1);
+    enable(menu, .destroy_last, current != screen.workspaceCount() - 1);
     enable(menu, .last_used, screen.last_workspace != current);
     common.keepMenuReachable(menu);
     menupaint.wMenuPaint(menu);
@@ -471,7 +464,7 @@ pub fn wWorkspaceRestoreState(screen: *screens.Screen) void {
     const list = (plist.sessionOf(screen) orelse return).get(list_key) orelse return;
     const states = list.items() orelse return;
     for (states[0..@min(states.len, c.MAX_WORKSPACES)], 0..) |state, i| {
-        if (i >= screen.workspace_count) _ = wWorkspaceNew(screen);
+        if (i >= screen.workspaceCount()) _ = wWorkspaceNew(screen);
         const workspace = all(screen)[i];
         // Old versions wrote only the name
         const name = state.text() orelse plist.getText(state, name_key);

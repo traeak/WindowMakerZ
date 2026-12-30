@@ -255,7 +255,7 @@ const Change = struct {
         const right: i64 = screen.scr_width;
         const bottom: i64 = screen.scr_height;
         const current = screen.current_workspace;
-        const last = screen.workspace_count - 1;
+        const last = screen.workspaceCount() - 1;
         if (rect.x + rect.w < least) {
             if (preferences.ws_cycle != 0) {
                 workspaces.wWorkspaceChange(screen, if (current == 0) last else current - 1);

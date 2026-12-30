@@ -81,7 +81,7 @@ pub fn freeArea(screen: *screens.Screen, head: c_int) ?geometry.Area {
 pub fn tellWorkarea(screen: *screens.Screen) void {
     if (screen.netdata == null) return;
     var all: geometry.Area = .{ .x1 = 0, .y1 = 0, .x2 = screen.scr_width, .y2 = screen.scr_height };
-    if (xinerama.UsableAreas.of(screen)) |usable| {
+    if (screen.usable) |usable| {
         all = usable.icons[0];
         for (usable.icons) |area| {
             all.x1 = @min(all.x1, area.x1);
@@ -90,7 +90,7 @@ pub fn tellWorkarea(screen: *screens.Screen) void {
             all.y2 = @max(all.y2, area.y2);
         }
     }
-    const count = cast(usize, if (screen.workspace_count == 0) 1 else screen.workspace_count);
+    const count = cast(usize, if (screen.workspaceCount() == 0) 1 else screen.workspaceCount());
     const areas = gpa.alloc([4]c_long, count) catch common.oom();
     defer gpa.free(areas);
     @memset(areas, .{ all.x1, all.y1, all.x2 -% all.x1, all.y2 -% all.y1 });

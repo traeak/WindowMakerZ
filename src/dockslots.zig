@@ -8,7 +8,6 @@ const geometry = @import("geometry.zig");
 const preferences = @import("preferences.zig");
 const slots = @import("slots.zig");
 const xinerama = @import("xinerama.zig");
-const appicons = @import("appicon.zig");
 const workspaces = @import("workspace.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -154,14 +153,13 @@ fn freePlace(dock: *Dock) ?Place {
     }
     // Those that are on all workspaces are only in the clip of the current one
     const is_other_clip = dock.type == .clip and dock != dock_file.currentClip(screen);
-    const others = if (is_other_clip) screen.global_icon_count else 0;
+    const others = if (is_other_clip) common.cast(c_int, screen.global_icons.items.len) else 0;
     if (dock.icon_count + others >= dock.maxIcons()) return null;
 
     var taken: std.ArrayList(Place) = .empty;
     defer taken.deinit(gpa);
     for (iconsOf(dock)) |maybe| if (maybe) |icon| taken.append(gpa, .{ .x = icon.xindex, .y = icon.yindex }) catch common.oom();
-    var next: ?*appicons.Chain = screen.global_icons;
-    while (next) |link| : (next = link.next) taken.append(gpa, .{ .x = link.aicon.xindex, .y = link.aicon.yindex }) catch common.oom();
+    for (screen.global_icons.items) |icon| taken.append(gpa, .{ .x = icon.xindex, .y = icon.yindex }) catch common.oom();
 
     const size = iconSize();
     if (dock.type == .clip) {

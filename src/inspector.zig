@@ -506,7 +506,7 @@ pub const Inspector = struct {
             font,
         );
         frame.hint = paint.textOf(tr("The workspace to place the window when it's first shown."));
-        const count: usize = @intCast(screen.workspace_count);
+        const count: usize = @intCast(screen.workspaceCount());
         const items = try gpa.alloc(ui.PopUp.Item, count + 1);
         defer gpa.free(items);
         items[0] = .{ .text = paint.textOf(tr("Nowhere in particular")) };
@@ -521,7 +521,7 @@ pub const Inspector = struct {
     /// As the index of the item for it.
     fn savedWorkspace(screen: *screens.Screen, instance: [*c]const u8, class: [*c]const u8) usize {
         const number = wdefaults.wDefaultGetStartWorkspace(screen, instance, class);
-        return if (number >= 0 and number < screen.workspace_count) @intCast(number + 1) else 0;
+        return if (number >= 0 and number < screen.workspaceCount()) @intCast(number + 1) else 0;
     }
 
     fn changePage(inspector: *Inspector, pages: *ui.Widget) void {
@@ -861,7 +861,7 @@ pub const Inspector = struct {
             if (entry.put(shared, "Icon", file, false)) has_shared = true;
         }
         const workspace = inspector.workspace.choice();
-        if (workspace > 0 and workspace <= screen.workspace_count) {
+        if (workspace > 0 and workspace <= screen.workspaceCount()) {
             if (entry.put(own, "StartWorkspace", paint.textOf(workspaces.all(screen)[workspace - 1].name), false)) has_own = true;
         }
         inline for (window_attributes, inspector.window_switches) |attribute, widget| {

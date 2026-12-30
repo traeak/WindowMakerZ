@@ -130,7 +130,7 @@ pub fn wWindowDestroy(window: *Window) void {
     notifications.window_appearance.remove(window);
     window.flags.destroyed = true;
     for (&screen.shortcutWindows) |*windows| {
-        windowlist.remove(windows.*, window);
+        windowlist.remove(windows, window);
         if (windowlist.windows(windows.*).len == 0) windowlist.free(windows);
     }
     window_zig.wWindowUnsetMark(window);

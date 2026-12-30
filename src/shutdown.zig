@@ -3,7 +3,6 @@
 
 const std = @import("std");
 const common = @import("common.zig");
-const Levels = @import("levels.zig").Levels;
 const ewmh = @import("ewmh.zig");
 const managed = @import("screen.zig");
 const colormap = @import("x11/colormap.zig");
@@ -68,7 +67,7 @@ fn releaseWindows(screen: *managed.Screen) void {
     var all: std.ArrayList(*windows.Window) = .empty;
     defer all.deinit(gpa);
 
-    const levels = Levels.of(screen).entries.items;
+    const levels = screen.levels.entries.items;
     var left = levels.len;
     while (left > 0) {
         left -= 1;

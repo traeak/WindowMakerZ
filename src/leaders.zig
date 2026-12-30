@@ -23,25 +23,9 @@ pub const Group = extern struct {
     retainCount: c_int,
 };
 
-pub fn init(screen: *screens.Screen) void {
-    const list = gpa.create(List) catch common.oom();
-    list.* = .empty;
-    screen.leaders = list;
-}
-
-pub fn deinit(screen: *screens.Screen) void {
-    const list = listOf(screen);
-    list.deinit(gpa);
-    gpa.destroy(list);
-}
-
-fn listOf(screen: *const screens.Screen) *List {
-    return screen.leaders.?;
-}
-
 /// Also those that no window needs at the moment.
 pub fn all(screen: *const screens.Screen) []const *Group {
-    return listOf(screen).items;
+    return screen.leaders.items;
 }
 
 fn processOf(window: c.Window) c.pid_t {
@@ -110,7 +94,7 @@ pub fn share(window: *windows.Window) void {
             .origLeader = c.None,
             .retainCount = 0,
         };
-        listOf(screen).append(gpa, new) catch common.oom();
+        screen.leaders.append(gpa, new) catch common.oom();
         return join(new, window);
     };
     common.free(name);

@@ -176,7 +176,7 @@ fn drawClip(aicon: *const appicons.AppIcon, canvas: Canvas) void {
     const corner = @divTrunc(c.CLIP_BUTTON_SIZE * size, 64);
 
     // There are no workspaces yet when the clip is created
-    if (screen.workspace_count > 0) {
+    if (screen.workspaceCount() > 0) {
         const workspace = workspaces.currentOf(screen);
         const collapsed = !preferences.flags.noclip and workspace.clip != null and workspace.clip.?.collapsed;
         const color = if (collapsed) paint.colorOf(screen.clip_title_color[clip_look.collapsed]) else normal;

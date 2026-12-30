@@ -3,7 +3,6 @@
 
 const std = @import("std");
 const common = @import("common.zig");
-const Levels = @import("levels.zig").Levels;
 const notifications = @import("notifications.zig");
 const objects = @import("x11/objects.zig");
 const screens = @import("screen.zig");
@@ -20,15 +19,15 @@ fn levelOf(core: *const Core) c_int {
 }
 
 fn topOf(screen: *const screens.Screen, level: c_int) ?*Core {
-    return Levels.of(screen).top(level);
+    return screen.levels.top(level);
 }
 
-fn setTop(screen: *const screens.Screen, level: c_int, core: ?*Core) void {
-    Levels.of(screen).setTop(gpa, level, core) catch common.oom();
+fn setTop(screen: *screens.Screen, level: c_int, core: ?*Core) void {
+    screen.levels.setTop(gpa, level, core) catch common.oom();
 }
 
 fn putOnTop(core: *Core) void {
-    const screen: *const screens.Screen = core.screen_ptr;
+    const screen = core.screen_ptr;
     stack.insertOver(core, topOf(screen, levelOf(core)));
     setTop(screen, levelOf(core), core);
 }
@@ -55,7 +54,7 @@ pub fn RemakeStackList(screen: *screens.Screen) void {
         return;
     };
     defer common.free(windows);
-    Levels.of(screen).entries.clearRetainingCapacity();
+    screen.levels.entries.clearRetainingCapacity();
     screen.window_count = 0;
     for (windows[0..count]) |window| {
         const core: *Core = objects.wStackedOf(window) orelse continue;
@@ -69,7 +68,7 @@ pub fn RemakeStackList(screen: *screens.Screen) void {
 pub fn CommitStacking(screen: *screens.Screen) void {
     var cores: std.ArrayList(*Core) = .empty;
     defer cores.deinit(gpa);
-    var all = Levels.of(screen).fromTop();
+    var all = screen.levels.fromTop();
     while (all.next()) |core| cores.append(gpa, core) catch common.oom();
     x11_window_zig.wCoreRestack(cores.items);
     tellOrderChanged(screen);
@@ -79,7 +78,7 @@ pub fn CommitStacking(screen: *screens.Screen) void {
 pub fn CommitStackingForWindow(core: *Core) void {
     if (stack.above(core)) |above| {
         x11_window_zig.wCorePlaceUnder(core, above);
-    } else if (Levels.of(core.screen_ptr).topAbove(levelOf(core))) |top| {
+    } else if (core.screen_ptr.levels.topAbove(levelOf(core))) |top| {
         x11_window_zig.wCorePlaceUnder(core, stack.lowest(top));
     } else {
         x11_window_zig.wCoreRaise(core);
@@ -151,7 +150,7 @@ pub fn MoveInStackListUnder(other: ?*Core, core: *Core) void {
 pub fn RemoveFromStackList(core: *Core) void {
     if (!remove(core)) return;
     tellOrderChanged(core.screen_ptr);
-    for (Levels.of(core.screen_ptr).entries.items) |level| stack.disown(level.top, core);
+    for (core.screen_ptr.levels.entries.items) |level| stack.disown(level.top, core);
 }
 
 /// Does not tell anybody, because it may come back. Returns whether it was there.

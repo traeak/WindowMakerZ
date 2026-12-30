@@ -52,7 +52,7 @@ fn forScreen(screen: *screens.Screen, event: *const events_zig.Event) bool {
 }
 
 fn setWorkspaceCount(screen: *screens.Screen, wanted: c_long) void {
-    const count = screen.workspace_count;
+    const count = screen.workspaceCount();
     if (wanted > count) return workspaces.wWorkspaceMake(screen, @truncate(wanted -% count));
     var number = count - 1;
     while (number >= wanted) : (number -= 1) {

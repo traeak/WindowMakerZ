@@ -22,7 +22,6 @@ const names = @import("names.zig");
 const xinerama = @import("xinerama.zig");
 const appicons = @import("appicon.zig");
 const attributes_zig = @import("attributes.zig");
-const icons = @import("icon.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
 const savedstates = @import("savedstates.zig");
@@ -171,8 +170,7 @@ fn launchedAs(screen: *Screen, pid: c.pid_t) ?*AppIcon {
     for (workspaces.all(screen)) |workspace| {
         if (launchedIn(workspace.clip, pid)) |icon| return icon;
     }
-    var others: drawers.Iterator = .all(screen);
-    while (others.next()) |drawer| if (launchedIn(drawer, pid)) |icon| return icon;
+    for (screen.drawers.items) |drawer| if (launchedIn(drawer, pid)) |icon| return icon;
     return null;
 }
 
@@ -216,8 +214,7 @@ pub fn wDockDoAutoLaunch(dock: *Dock, workspace: c_int) void {
 pub fn iconWith(screen: *Screen, window: c.Window) ?*AppIcon {
     if (withWindow(screen.dock, window)) |icon| return icon;
     if (withWindow(dock_file.currentClip(screen), window)) |icon| return icon;
-    var others: drawers.Iterator = .all(screen);
-    while (others.next()) |drawer| if (withWindow(drawer, window)) |icon| return icon;
+    for (screen.drawers.items) |drawer| if (withWindow(drawer, window)) |icon| return icon;
     return null;
 }
 

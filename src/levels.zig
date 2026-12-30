@@ -4,7 +4,6 @@
 const std = @import("std");
 const stack = @import("stack.zig");
 const x11_window_zig = @import("x11/window.zig");
-const screens = @import("screen.zig");
 const Core = x11_window_zig.Core;
 
 pub const Levels = struct {
@@ -19,10 +18,6 @@ pub const Levels = struct {
             return std.math.order(level, entry.level);
         }
     };
-
-    pub fn of(screen: *const screens.Screen) *Levels {
-        return screen.levels.?;
-    }
 
     /// The top window of a level.
     pub fn top(levels: *const Levels, level: c_int) ?*Core {

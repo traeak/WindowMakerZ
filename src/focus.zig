@@ -211,5 +211,5 @@ pub fn wSelectWindow(window: *windows.Window, is_selected: bool) void {
     }
     if (is_selected) {
         windowlist.add(&screen.selected_windows, window);
-    } else windowlist.remove(screen.selected_windows, window);
+    } else windowlist.remove(&screen.selected_windows, window);
 }

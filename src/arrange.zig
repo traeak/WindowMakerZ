@@ -58,7 +58,7 @@ const Yard = struct {
 
 /// Without `all` those that the user moved stay where they are.
 pub fn wArrangeIcons(screen: *screens.Screen, all: c.Bool) void {
-    const count = screen.xine_info.count;
+    const count = screen.xine_info.count();
     const yards = gpa.alloc(Yard, cast(usize, if (count != 0) count else 1)) catch common.oom();
     defer gpa.free(yards);
     for (yards, 0..) |*yard, head| yard.* = .of(screen, cast(c_int, head));

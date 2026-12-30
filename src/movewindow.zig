@@ -262,7 +262,7 @@ const Move = struct {
         if (resists and (dx != 0 or dy != 0)) {
             const head = xinerama.wGetHeadForPointerLocation(move.screen);
             const monitor = heads.rectOf(xinerama.wGetRectForHead(move.screen, head));
-            const usable = xinerama.UsableAreas.of(move.screen).?.windows[@intCast(head)];
+            const usable = move.screen.usable.?.windows[@intCast(head)];
             const how: @import("resistance.zig").Settings = .{
                 .distance = @divTrunc(@as(i64, preferences.edge_resistance) * 20, 30),
                 .attract = preferences.attract != 0,
@@ -322,7 +322,7 @@ const Move = struct {
     fn changeWorkspace(move: *Move) bool {
         const screen = move.screen;
         const current = screen.current_workspace;
-        const last = screen.workspace_count - 1;
+        const last = screen.workspaceCount() - 1;
         const cycles = preferences.ws_cycle != 0;
         if (move.pointer.x <= 1) {
             if (current > 0) return move.cross(current - 1, .left);
@@ -332,7 +332,7 @@ const Move = struct {
         } else if (current < last) {
             return move.cross(current + 1, .right);
         } else if (current == last) {
-            if (cycles or screen.workspace_count == c.MAX_WORKSPACES) return move.cross(0, .right);
+            if (cycles or screen.workspaceCount() == c.MAX_WORKSPACES) return move.cross(0, .right);
             // Whoever insists gets a new one
             if (move.old_pointer.x == move.pointer.x and preferences.ws_advance != 0) move.countRubs();
             if (@abs(move.rubs) > 2) {

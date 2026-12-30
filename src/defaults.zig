@@ -201,8 +201,7 @@ fn updateIcons(screen: *screens.Screen) void {
     }
     if (screen.clip_icon) |icon| iconpaint.wIconPaint(icon.icon);
 
-    var next_drawer: ?*drawers.Chain = screen.drawers;
-    while (next_drawer) |drawer| : (next_drawer = drawer.next) iconpaint.wIconPaint(docks.mainIcon(drawer.adrawer).icon);
+    for (screen.drawers.items) |drawer| iconpaint.wIconPaint(docks.mainIcon(drawer).icon);
 
     var next_window: ?*windows.Window = screen.focused_window;
     while (next_window) |window| : (next_window = window.prev) {

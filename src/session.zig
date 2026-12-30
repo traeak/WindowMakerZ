@@ -112,10 +112,6 @@ fn nameOfDock(screen: *screens.Screen, dock: *docks.Dock) [*c]const u8 {
     for (workspace_zig.all(screen)) |workspace| {
         if (dock == workspace.clip) return workspace.name;
     }
-    var next: ?*drawers.Chain = screen.drawers;
-    while (next) |drawer| : (next = drawer.next) {
-        if (dock == drawer.adrawer) break;
-    }
     return docks.mainIcon(dock).wm_instance;
 }
 
@@ -203,15 +199,14 @@ fn dockWithName(screen: *screens.Screen, name: [*:0]const u8) ?*docks.Dock {
         if (workspace.clip) |clip| return clip;
         break;
     }
-    var next: ?*drawers.Chain = screen.drawers;
-    while (next) |drawer| : (next = drawer.next) {
-        if (same(docks.mainIcon(drawer.adrawer).wm_instance, name)) return drawer.adrawer;
+    for (screen.drawers.items) |drawer| {
+        if (same(docks.mainIcon(drawer).wm_instance, name)) return drawer;
     }
 
     var number: c_int = undefined;
     if (c.sscanf(name, "%i", &number) != 1) return null;
     if (number == 0) return screen.dock;
-    if (number < 0 or number > screen.workspace_count) return null;
+    if (number < 0 or number > screen.workspaceCount()) return null;
     return workspace_zig.at(screen, number - 1).clip;
 }
 
@@ -261,5 +256,5 @@ pub fn wSessionRestoreLastWorkspace(screen: *screens.Screen) void {
     const name = getText(session, workspace_key);
     proplist.case_sensitive = false;
     const workspace = workspaceWithName(screen, name orelse return);
-    if (workspace >= 0 and workspace != screen.current_workspace and workspace < screen.workspace_count) workspace_zig.wWorkspaceChange(screen, workspace);
+    if (workspace >= 0 and workspace != screen.current_workspace and workspace < screen.workspaceCount()) workspace_zig.wWorkspaceChange(screen, workspace);
 }

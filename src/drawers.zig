@@ -25,49 +25,9 @@ const mainIcon = dock_file.mainIcon;
 const position = dock_file.position;
 const programsOf = dock_file.programsOf;
 
-/// A list of them.
-pub const Chain = struct {
-    adrawer: *Dock,
-    next: ?*Chain,
-};
-
-/// All drawers.
-pub const Iterator = struct {
-    link: ?*Chain,
-
-    pub fn all(screen: *const Screen) Iterator {
-        return .{ .link = screen.drawers };
-    }
-
-    /// Those that belong to it: none if it is not the dock itself.
-    pub fn of(dock: *const Dock) Iterator {
-        return if (dock.type == .dock) .all(dock.screen_ptr) else .{ .link = null };
-    }
-
-    pub fn next(iterator: *Iterator) ?*Dock {
-        const link = iterator.link orelse return null;
-        iterator.link = link.next;
-        return link.adrawer;
-    }
-};
-
-pub fn append(screen: *Screen, drawer: *Dock) void {
-    var link = &screen.drawers;
-    while (link.*) |other| link = &other.next;
-    const new = gpa.create(Chain) catch common.oom();
-    new.* = .{ .adrawer = drawer, .next = null };
-    link.* = new;
-    screen.drawer_count += 1;
-}
-
-fn remove(screen: *Screen, drawer: *Dock) void {
-    var link = &screen.drawers;
-    while (link.*) |found| : (link = &found.next) if (found.adrawer == drawer) {
-        link.* = found.next;
-        gpa.destroy(found);
-        screen.drawer_count -= 1;
-        return;
-    };
+/// Those that belong to it: none if it is not the dock itself.
+pub fn of(dock: *const Dock) []const *Dock {
+    return if (dock.type == .dock) dock.screen_ptr.drawers.items else &.{};
 }
 
 /// Valid until the next call.
@@ -77,8 +37,7 @@ pub fn newName(screen: *const Screen) [*:0]const u8 {
     };
     for (0..128) |i| {
         const name = std.fmt.bufPrintSentinel(&static.buffer, "Drawer{d}", .{i}, 0) catch unreachable;
-        var others: Iterator = .all(screen);
-        while (others.next()) |drawer| {
+        for (screen.drawers.items) |drawer| {
             if (std.mem.orderZ(u8, mainIcon(drawer).wm_instance.?, name) == .eq) break;
         } else return name;
     }
@@ -93,15 +52,13 @@ pub fn isMainIcon(icon: *const AppIcon) bool {
 
 /// The drawer that is there instead of an icon of the dock.
 pub fn inRow(screen: *const Screen, row: c_int) ?*Dock {
-    var others: Iterator = .all(screen);
-    while (others.next()) |drawer| if (drawer.y_pos -% screen.dock.?.y_pos == row *% iconSize()) return drawer;
+    for (screen.drawers.items) |drawer| if (drawer.y_pos -% screen.dock.?.y_pos == row *% iconSize()) return drawer;
     return null;
 }
 
 fn isFree(dock: *const Dock, row: c_int) bool {
     for (iconsOf(dock)) |maybe| if (maybe) |icon| if (icon.yindex == row) return false;
-    var others: Iterator = .of(dock);
-    while (others.next()) |drawer| if (@divTrunc(drawer.y_pos -% dock.y_pos, iconSize()) == row) return false;
+    for (of(dock)) |drawer| if (@divTrunc(drawer.y_pos -% dock.y_pos, iconSize()) == row) return false;
     return slots.isOnScreen(dock.screen_ptr, dock.x_pos, position(dock.y_pos, row));
 }
 
@@ -117,7 +74,7 @@ fn freeRow(dock: *const Dock) ?c_int {
 /// Nothing happens if there is no room.
 pub fn add(screen: *Screen) void {
     const dock: *Dock = screen.dock.?;
-    if (dock.icon_count + screen.drawer_count >= dock.maxIcons()) return;
+    if (dock.icon_count + common.cast(c_int, screen.drawers.items.len) >= dock.maxIcons()) return;
     const row = freeRow(dock) orelse return;
 
     const drawer = dock_file.wDockCreate(screen, .drawer, null);
@@ -149,7 +106,7 @@ pub fn destroy(drawer: *Dock) void {
     } else if (icons.items.len > 0) dock_file.takeAllOut(drawer, icons.items);
 
     appicons.wAppIconDestroy(main);
-    remove(screen, drawer);
+    _ = screen.drawers.orderedRemove(std.mem.findScalar(*Dock, screen.drawers.items, drawer).?);
     if (screen.attracting_drawer == drawer) screen.attracting_drawer = null;
     dock_file.free(drawer);
 }
@@ -159,8 +116,7 @@ pub fn swap(screen: *Screen, x: c_int) void {
     if (screen.drawer_tile) |old| c.RReleaseImage(old);
     screen.drawer_tile = dock_file.wDrawerMakeTile(screen, screen.icon_tile.?);
 
-    var others: Iterator = .all(screen);
-    while (others.next()) |drawer| {
+    for (screen.drawers.items) |drawer| {
         drawer.on_right_side = screen.dock.?.on_right_side;
         drawer.x_pos = x;
         for (iconsOf(drawer)) |maybe| if (maybe) |icon| {

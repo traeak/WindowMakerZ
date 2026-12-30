@@ -157,7 +157,7 @@ pub fn wWindowChangeWorkspace(window: *Window, workspace: c_int) void {
     const screen: *screens.Screen = window.screen_ptr;
     const frame = window.frame.?;
     const flags = &window.flags;
-    if (workspace >= screen.workspace_count or workspace < 0 or workspace == frame.workspace) return;
+    if (workspace >= screen.workspaceCount() or workspace < 0 or workspace == frame.workspace) return;
 
     var disappears = false;
     const icon_changes = flags.miniaturized and preferences.sticky_icons == 0;
@@ -193,7 +193,7 @@ fn showIcon(window: *const Window, there: bool) void {
 /// Counted from the current one.
 pub fn wWindowChangeWorkspaceRelative(window: *Window, amount: c_int) void {
     const screen: *screens.Screen = window.screen_ptr;
-    const count = screen.workspace_count;
+    const count = screen.workspaceCount();
     const workspace = screen.current_workspace + amount;
     const cycles = preferences.ws_cycle != 0;
     if (amount < 0) {

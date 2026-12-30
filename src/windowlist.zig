@@ -7,7 +7,7 @@ const window_zig = @import("window.zig");
 const gpa = common.gpa;
 const Window = window_zig.Window;
 const List = std.ArrayList(*Window);
-pub const Handle = ?*List;
+pub const Handle = ?List;
 
 /// None if there is no list.
 pub fn windows(handle: Handle) []const *Window {
@@ -30,18 +30,13 @@ pub fn set(handle: *Handle, new: []const *Window) void {
 }
 
 fn append(handle: *Handle, new: []const *Window) void {
-    const list = handle.* orelse made: {
-        const made = gpa.create(List) catch common.oom();
-        made.* = .empty;
-        handle.* = made;
-        break :made made;
-    };
-    list.appendSlice(gpa, new) catch common.oom();
+    if (handle.* == null) handle.* = .empty;
+    handle.*.?.appendSlice(gpa, new) catch common.oom();
 }
 
 /// The list stays, also without windows.
-pub fn remove(handle: Handle, window: *const Window) void {
-    const list = handle orelse return;
+pub fn remove(handle: *Handle, window: *const Window) void {
+    const list = if (handle.*) |*known| known else return;
     const i = std.mem.findScalar(*const Window, list.items, window) orelse return;
     _ = list.orderedRemove(i);
 }
@@ -53,8 +48,6 @@ pub fn rotate(handle: Handle) void {
 }
 
 pub fn free(handle: *Handle) void {
-    const list = handle.* orelse return;
-    list.deinit(gpa);
-    gpa.destroy(list);
+    if (handle.*) |*list| list.deinit(gpa);
     handle.* = null;
 }

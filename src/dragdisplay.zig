@@ -122,7 +122,7 @@ pub fn centerDisplay(screen: *screens.Screen, x: i64, y: i64) void {
     const place: Point = .{ .x = x - w / 2, .y = y - h / 2 };
 
     var area: Rect = .{ .x = 0, .y = 0, .w = screen.scr_width, .h = screen.scr_height };
-    if (screen.xine_info.count != 0) {
+    if (screen.xine_info.count() != 0) {
         var flags: c_int = undefined;
         const head = xinerama.wGetRectPlacementInfo(screen, .{
             .pos = .{ .x = int(place.x), .y = int(place.y) },
@@ -253,7 +253,7 @@ pub fn isShift(event: *const events.Event) bool {
 
 /// The monitor where the window is, if icons have to follow it to another one.
 pub fn monitorOf(window: *windows.Window) ?c_int {
-    if (preferences.auto_arrange_icons == 0 or window.screen_ptr.xine_info.count <= 1) return null;
+    if (preferences.auto_arrange_icons == 0 or window.screen_ptr.xine_info.count() <= 1) return null;
     return xinerama.wGetHeadForWindow(window);
 }
 

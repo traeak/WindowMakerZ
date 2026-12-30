@@ -230,13 +230,12 @@ fn launchDocked(screen: *managed.Screen) void {
     if (!flags.nodock) if (screen.dock) |dock| launch(screen, dock, 0);
     if (!flags.noclip) {
         var i: c_int = 0;
-        while (i < screen.workspace_count) : (i += 1) {
+        while (i < screen.workspaceCount()) : (i += 1) {
             if (workspaces.at(screen, i).clip) |clip| launch(screen, clip, i);
         }
     }
     if (!flags.nodrawer) {
-        var next = screen.drawers;
-        while (next) |drawer| : (next = drawer.next) launch(screen, drawer.adrawer, 0);
+        for (screen.drawers.items) |drawer| launch(screen, drawer, 0);
     }
 }
 

@@ -120,8 +120,7 @@ pub fn describeClip(workspace: *const workspaces.Workspace) *PropList {
 
 pub fn wDrawersSaveState(screen: *Screen) void {
     const list = plist.newArray();
-    var all: drawers.Iterator = .all(screen);
-    while (all.next()) |drawer| {
+    for (screen.drawers.items) |drawer| {
         const main = mainIcon(drawer);
         const state = newDictionary();
         putText(state, "Name", main.wm_instance);

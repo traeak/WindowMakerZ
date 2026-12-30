@@ -2,7 +2,6 @@
 
 const std = @import("std");
 const common = @import("common.zig");
-const Levels = @import("levels.zig").Levels;
 const ewmh = @import("ewmh.zig");
 const focus = @import("focus.zig");
 const miniaturize = @import("miniaturize.zig");
@@ -57,7 +56,7 @@ fn isThere(screen: *const screens.Screen, window: *const Window) bool {
 /// Those of the list that are still there, from top to bottom.
 fn byStacking(screen: *screens.Screen, windows: []const *Window) std.ArrayList(*Window) {
     var sorted: std.ArrayList(*Window) = .empty;
-    var cores = Levels.of(screen).fromTop();
+    var cores = screen.levels.fromTop();
     while (cores.next()) |core| {
         const window: *Window = window_zig.wWindowFor(core.window) orelse continue;
         if (std.mem.findScalar(*Window, windows, window) != null) sorted.append(gpa, window) catch common.oom();

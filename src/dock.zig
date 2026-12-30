@@ -151,7 +151,7 @@ pub fn wDockCreate(screen: *Screen, kind: Kind, name: ?[*:0]const u8) *Dock {
     dock.menu = dockmenu.create(screen, kind);
 
     if (kind == .drawer) {
-        drawers.append(screen, dock);
+        screen.drawers.append(gpa, dock) catch common.oom();
         dock.auto_collapse = true;
         // Unlike a clip, it never disappears with its workspace
         dock.mapped = true;
@@ -400,7 +400,7 @@ fn canBeOmnipresent(icon: *const AppIcon) bool {
     for (workspaces.all(screen)) |workspace| {
         const clip = workspace.clip.?;
         if (icon.dock == clip) continue;
-        if (clip.icon_count + screen.global_icon_count >= clip.maxIcons()) return false;
+        if (clip.icon_count + cast(c_int, screen.global_icons.items.len) >= clip.maxIcons()) return false;
         for (iconsOf(clip)) |maybe| if (maybe) |other| {
             if (other.xindex == icon.xindex and other.yindex == icon.yindex) return false;
         };
@@ -416,21 +416,13 @@ pub fn wClipMakeIconOmnipresent(icon: *AppIcon, omnipresent: bool) Outcome {
 
     if (!omnipresent) {
         icon.omnipresent = false;
-        var link = &screen.global_icons;
-        while (link.*) |found| : (link = &found.next) if (found.aicon == icon) {
-            link.* = found.next;
-            gpa.destroy(found);
-            screen.global_icon_count -= 1;
-            break;
-        };
+        const icons = &screen.global_icons;
+        if (std.mem.findScalar(*AppIcon, icons.items, icon)) |i| _ = icons.orderedRemove(i);
         return .success;
     }
     if (!canBeOmnipresent(icon)) return .failed;
     icon.omnipresent = true;
-    const new = gpa.create(appicons.Chain) catch common.oom();
-    new.* = .{ .aicon = icon, .next = screen.global_icons };
-    screen.global_icons = new;
-    screen.global_icon_count += 1;
+    screen.global_icons.insert(gpa, 0, icon) catch common.oom();
     return .success;
 }
 
@@ -441,9 +433,7 @@ pub fn wClipUpdateForWorkspaceChange(screen: *Screen, number: c_int) void {
     if (screen.current_workspace == number) return;
     const old: *Dock = currentClip(screen).?;
 
-    var next: ?*appicons.Chain = screen.global_icons;
-    while (next) |link| : (next = link.next) {
-        const icon = link.aicon;
+    for (screen.global_icons.items) |icon| {
         _ = wDockMoveIconBetweenDocks(icon.dock.?, clip, icon, icon.xindex, icon.yindex);
         if (clip.collapsed) cores.wCoreUnmap(coreOf(icon));
     }
@@ -481,16 +471,14 @@ pub fn wDockShowIcons(maybe: ?*Dock) void {
 
 /// With those of the drawers, if it is the dock.
 pub fn wDockLower(dock: *Dock) void {
-    var others: drawers.Iterator = .of(dock);
-    while (others.next()) |drawer| wDockLower(drawer);
+    for (drawers.of(dock)) |drawer| wDockLower(drawer);
     for (iconsOf(dock)) |maybe| if (maybe) |icon| stacking_zig.wLowerFrame(coreOf(icon));
 }
 
 pub fn wDockRaise(dock: *Dock) void {
     const icons = iconsOf(dock);
     for (0..icons.len) |i| if (icons[icons.len - 1 - i]) |icon| stacking_zig.wRaiseFrame(coreOf(icon));
-    var others: drawers.Iterator = .of(dock);
-    while (others.next()) |drawer| wDockRaise(drawer);
+    for (drawers.of(dock)) |drawer| wDockRaise(drawer);
 }
 
 pub fn wDockRaiseLower(dock: *Dock) void {
@@ -507,8 +495,7 @@ pub fn toggleLowered(dock: *Dock) void {
         if (dock.lowered) stacking_zig.wLowerFrame(coreOf(icon));
     };
     if (dock.type != .dock) return;
-    var others: drawers.Iterator = .of(dock);
-    while (others.next()) |drawer| toggleLowered(drawer);
+    for (drawers.of(dock)) |drawer| toggleLowered(drawer);
     screens.wScreenUpdateUsableArea(dock.screen_ptr);
 }
 
@@ -523,8 +510,7 @@ pub fn toggleCollapsed(dock: *Dock) void {
 
 /// The dock takes its drawers with it.
 pub fn move(dock: *Dock, x: c_int, y: c_int) void {
-    var others: drawers.Iterator = .of(dock);
-    while (others.next()) |drawer| move(drawer, x, drawer.y_pos -% dock.y_pos +% y);
+    for (drawers.of(dock)) |drawer| move(drawer, x, drawer.y_pos -% dock.y_pos +% y);
     dock.x_pos = x;
     dock.y_pos = y;
     for (iconsOf(dock)) |maybe| if (maybe) |icon| {

@@ -109,12 +109,6 @@ pub const AppIcon = struct {
     lock: bool = false,
 };
 
-/// A list of them.
-pub const Chain = struct {
-    aicon: *AppIcon,
-    next: ?*Chain,
-};
-
 // Their life
 
 pub fn wAppIconCreateForDock(
@@ -249,9 +243,8 @@ fn findInDocks(screen: *Screen, main_window: c.Window) ?*AppIcon {
     for (workspaces.all(screen)) |workspace| {
         if (findInDock(workspace.clip, main_window)) |icon| return icon;
     }
-    var next = screen.drawers;
-    while (next) |link| : (next = link.next) {
-        if (findInDock(link.adrawer, main_window)) |icon| return icon;
+    for (screen.drawers.items) |drawer| {
+        if (findInDock(drawer, main_window)) |icon| return icon;
     }
     return null;
 }
@@ -642,8 +635,7 @@ const Move = struct {
         };
         if (!isDockable(icon)) return move;
         if (home) |dock| move.add(dock);
-        var next = screen.drawers;
-        while (next) |link| : (next = link.next) move.addOther(link.adrawer);
+        for (screen.drawers.items) |drawer| move.addOther(drawer);
         if (!preferences.flags.nodock) move.addOther(screen.dock);
         if (!preferences.flags.noclip) move.addOther(currentClip(screen));
         return move;
@@ -736,7 +728,7 @@ const Move = struct {
     fn forOtherClips(move: *Move, comptime change: fn (?*Dock) void) void {
         const screen = move.screen;
         var i: c_int = 0;
-        while (i < screen.workspace_count) : (i += 1) {
+        while (i < screen.workspaceCount()) : (i += 1) {
             if (i != screen.current_workspace) change(workspaces.at(screen, i).clip);
         }
     }

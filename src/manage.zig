@@ -275,13 +275,13 @@ fn restoreStates(screen: *screens.Screen, window: *Window, saved: ?*const saveds
 fn sessionWorkspace(screen: *screens.Screen, window: *const Window, state: *const savedstates.State) c_int {
     if (isOmnipresent(window)) return screen.current_workspace;
     const wanted = wdefaults.wDefaultGetStartWorkspace(screen, window.wm_instance, window.wm_class);
-    if (wanted >= 0 and wanted < screen.workspace_count) return wanted;
-    return if (state.workspace >= screen.workspace_count) screen.current_workspace else state.workspace;
+    if (wanted >= 0 and wanted < screen.workspaceCount()) return wanted;
+    return if (state.workspace >= screen.workspaceCount()) screen.current_workspace else state.workspace;
 }
 
 /// `known` is negative if nothing said so far where the window belongs.
 fn startWorkspace(screen: *screens.Screen, window: *const Window, owner: ?*const Window, known: c_int) c_int {
-    const count = screen.workspace_count;
+    const count = screen.workspaceCount();
     if (known >= 0) return @rem(known, count);
     const wanted = wdefaults.wDefaultGetStartWorkspace(screen, window.wm_instance, window.wm_class);
     if (wanted >= 0 and wanted < count and !isOmnipresent(window)) return wanted;
@@ -325,7 +325,7 @@ const Place = struct {
             if (by_hand and hasAttribute(window, "dont_move_off")) place.bringInside(screen);
             return true;
         }
-        if (screen.xine_info.count != 0 and wishes & c.PPosition != 0) {
+        if (screen.xine_info.count() != 0 and wishes & c.PPosition != 0) {
             const head = xinerama.wGetRectPlacementInfo(screen, place.rect(), &where);
             if (where & xinerama.is_on_multiple != 0) {
                 place.limitTo(xinerama.wGetRectForHead(screen, head));

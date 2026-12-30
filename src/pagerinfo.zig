@@ -4,7 +4,6 @@ const std = @import("std");
 const common = @import("common.zig");
 const events = @import("x11/events.zig");
 const notifications = @import("notifications.zig");
-const Levels = @import("levels.zig").Levels;
 const ewmh = @import("ewmh.zig");
 const properties = @import("x11/properties.zig");
 const reserved = @import("reserved.zig");
@@ -105,7 +104,7 @@ fn tellWindows(screen: *screens.Screen) void {
 fn tellStacking(screen: *screens.Screen, leave_out: ?*const window_zig.Window) void {
     var windows: std.ArrayList(c.Window) = .empty;
     defer windows.deinit(gpa);
-    var cores = Levels.of(screen).fromTop();
+    var cores = screen.levels.fromTop();
     while (cores.next()) |core| {
         const window: *window_zig.Window = window_zig.wWindowFor(core.window) orelse continue;
         if (window != leave_out) windows.append(gpa, window.client_win) catch common.oom();
@@ -123,7 +122,7 @@ fn tellFocus(screen: *screens.Screen) void {
 
 /// Also if a wish for another number of workspaces failed.
 pub fn tellCount(screen: *screens.Screen) void {
-    properties.wSetNumber(screen.root_win, atom(.number_of_desktops), c.XA_CARDINAL, screen.workspace_count);
+    properties.wSetNumber(screen.root_win, atom(.number_of_desktops), c.XA_CARDINAL, screen.workspaceCount());
 }
 
 fn tellNames(screen: *screens.Screen) void {
@@ -147,7 +146,7 @@ pub fn takeNames(screen: *screens.Screen) void {
     // Renaming writes the property again, so it must stop when there is nothing new.
     var at: usize = 0;
     var number: c_int = 0;
-    while (number < screen.workspace_count and at < size) : (number += 1) {
+    while (number < screen.workspaceCount() and at < size) : (number += 1) {
         const name: [*:0]const u8 = @ptrCast(names + at);
         if (std.mem.orderZ(u8, name, workspaces.at(screen, number).name) != .eq) workspaces.wWorkspaceRename(screen, number, name);
         at += std.mem.len(name) + 1;
@@ -156,8 +155,8 @@ pub fn takeNames(screen: *screens.Screen) void {
 
 /// Every workspace is as large as the screen.
 pub fn tellSize(screen: *screens.Screen) void {
-    if (screen.workspace_count == 0) return;
-    const views = gpa.alloc(c_long, 2 * cast(usize, screen.workspace_count)) catch common.oom();
+    if (screen.workspaceCount() == 0) return;
+    const views = gpa.alloc(c_long, 2 * cast(usize, screen.workspaceCount())) catch common.oom();
     defer gpa.free(views);
     @memset(views, 0);
     const size = [2]c_long{ screen.scr_width, screen.scr_height };

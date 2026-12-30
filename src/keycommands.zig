@@ -218,7 +218,7 @@ fn forWindow(command: c_int, screen: *screens.Screen, window: *window_zig.Window
         keybindings.move_workspace1...keybindings.move_workspace10 => {
             const number = inThisLayer(screen, command - keybindings.move_workspace1);
             if (!mayGoTo(screen, number)) return true;
-            workspaces.wWorkspaceMake(screen, number - screen.workspace_count + 1);
+            workspaces.wWorkspaceMake(screen, number - screen.workspaceCount() + 1);
             windowplace.wWindowChangeWorkspace(window, number);
         },
         keybindings.move_next_workspace => windowplace.wWindowChangeWorkspaceRelative(window, 1),
@@ -242,11 +242,11 @@ fn inThisLayer(screen: *const screens.Screen, key: c_int) c_int {
 }
 
 fn hasNextLayer(screen: *const screens.Screen) bool {
-    return inThisLayer(screen, layer) < screen.workspace_count;
+    return inThisLayer(screen, layer) < screen.workspaceCount();
 }
 
 fn mayGoTo(screen: *const screens.Screen, number: c_int) bool {
-    return preferences.ws_advance != 0 or number < screen.workspace_count;
+    return preferences.ws_advance != 0 or number < screen.workspaceCount();
 }
 
 /// The first time it gives the shortcut to the windows, and after that it brings them back.

@@ -19,23 +19,19 @@ const has_randr = @hasDecl(c, "USE_RANDR");
 /// More are not looked at.
 pub const max_monitors = 32;
 
-/// What the Xinerama extension says, for servers without a RandR that we can use. NULL
-/// if it is not in use. Free it with free().
-pub fn wGetHeads(count: *c_int) ?[*]geometry.Rect {
-    count.* = 0;
-    if (!@hasDecl(c, "USE_XINERAMA")) return null;
-    if (c.XineramaIsActive(display.dpy) == 0) return null;
-    const heads: [*c]c.XineramaScreenInfo = c.XineramaQueryScreens(display.dpy, count);
+/// What the Xinerama extension says, for servers without a RandR that we can use. Empty
+/// if it is not in use. The caller frees it.
+pub fn wGetHeads() []geometry.Rect {
+    if (!@hasDecl(c, "USE_XINERAMA")) return &.{};
+    if (c.XineramaIsActive(display.dpy) == 0) return &.{};
+    var count: c_int = 0;
+    const heads: [*c]c.XineramaScreenInfo = c.XineramaQueryScreens(display.dpy, &count);
     defer if (heads != null) {
         _ = c.XFree(heads);
     };
-    const number: usize = @intCast(count.*);
-    const result = common.allocate(geometry.Rect, number + 1);
-    for (0..number) |i| {
-        const head = heads[i];
-        result[i] = rect(head.x_org, head.y_org, head.width, head.height);
-    }
-    return result.ptr;
+    const result = gpa.alloc(geometry.Rect, @intCast(count)) catch common.oom();
+    for (result, 0..) |*one, i| one.* = rect(heads[i].x_org, heads[i].y_org, heads[i].width, heads[i].height);
+    return result;
 }
 
 fn rect(x: c_int, y: c_int, w: c_int, h: c_int) geometry.Rect {

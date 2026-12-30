@@ -2,7 +2,6 @@
 
 const std = @import("std");
 const common = @import("common.zig");
-const Levels = @import("levels.zig").Levels;
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -15,7 +14,6 @@ const x11_window_zig = @import("x11/window.zig");
 const windowlevels = @import("windowlevels.zig");
 const windows = @import("window.zig");
 const xinerama = @import("xinerama.zig");
-const icons = @import("icon.zig");
 const Area = freespace.Area;
 const Point = freespace.Point;
 const Rect = freespace.Rect;
@@ -57,7 +55,7 @@ fn iconPosition(object: *const x11_window_zig.Core, workspace: c_int) ?Point {
 /// The screen consists of slots with the size of an icon. An icon that is between
 /// them needs more than one.
 fn isTaken(screen: *screens.Screen, area: Area, size: i64, place: Point) bool {
-    var cores = Levels.of(screen).fromTop();
+    var cores = screen.levels.fromTop();
     while (cores.next()) |object| {
         const icon = iconPosition(object, screen.current_workspace) orelse continue;
         if (icon.x < area.x1 - size or icon.x > area.x2 or icon.y < area.y1 - size or icon.y > area.y2) continue;

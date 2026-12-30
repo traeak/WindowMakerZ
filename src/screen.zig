@@ -44,8 +44,6 @@ const windowlist = @import("windowlist.zig");
 const workspaces = @import("workspace.zig");
 const xinerama = @import("xinerama.zig");
 const appicons = @import("appicon.zig");
-const drawers_zig = @import("drawers.zig");
-const levels_zig = @import("levels.zig");
 const monitors = @import("x11/monitors.zig");
 const textures = @import("texture.zig");
 const timers = @import("timers.zig");
@@ -81,7 +79,7 @@ pub const Screen = struct {
     w_visual: ?*c.Visual = null,
     w_depth: c_int = 0,
     w_colormap: c.Colormap = c.None,
-    xine_info: xinerama.Heads = .{ .screens = null, .count = 0, .primary_head = 0 },
+    xine_info: xinerama.Heads = .{},
     /// Has the focus when nobody else can have it.
     no_focus_win: c.Window = c.None,
     /// The first of the list of all windows.
@@ -90,20 +88,17 @@ pub const Screen = struct {
     bfs_focused_window: ?*window_zig.Window = null,
     selected_windows: windowlist.Handle = null,
     /// Those that we made.
-    leaders: ?*leaders.List = null,
+    leaders: leaders.List = .empty,
     app_icon_list: ?*appicons.AppIcon = null,
     /// The stacking order.
-    levels: ?*levels_zig.Levels = null,
+    levels: Levels = .{},
     window_count: c_int = 0,
-    workspace_count: c_int = 0,
-    /// See all() in workspace.zig.
-    workspaces: ?[*]*workspaces.Workspace = null,
+    workspaces: std.ArrayList(*workspaces.Workspace) = .empty,
     current_workspace: c_int = 0,
     /// The one before.
     last_workspace: c_int = 0,
-    /// See UsableAreas in xinerama.zig.
-    usableArea: ?[*]geometry.Area = null,
-    totalUsableArea: ?[*]geometry.Area = null,
+    /// Null until we know the monitors.
+    usable: ?xinerama.UsableAreas = null,
     title_font: ?*fonts.Font = null,
     menu_title_font: ?*fonts.Font = null,
     menu_entry_font: ?*fonts.Font = null,
@@ -186,10 +181,8 @@ pub const Screen = struct {
     drawer_menu: ?*menus.Menu = null,
     last_dock: ?*docks.Dock = null,
     /// Those of the clip that are on all workspaces.
-    global_icons: ?*appicons.Chain = null,
-    global_icon_count: c_int = 0,
-    drawers: ?*drawers_zig.Chain = null,
-    drawer_count: c_int = 0,
+    global_icons: std.ArrayList(*appicons.AppIcon) = .empty,
+    drawers: std.ArrayList(*docks.Dock) = .empty,
     /// Takes new icons by itself.
     attracting_drawer: ?*docks.Dock = null,
     /// Of wrlib.
@@ -230,6 +223,11 @@ pub const Screen = struct {
     helper_pid: c.pid_t = 0,
     flags: Flags = .{},
 
+    /// With a sign, because it is compared with numbers from outside and calculated with.
+    pub fn workspaceCount(screen: *const Screen) c_int {
+        return @intCast(screen.workspaces.items.len);
+    }
+
     pub const Flags = struct {
         /// The window manager is starting.
         startup: bool = false,
@@ -255,12 +253,8 @@ pub const Screen = struct {
 pub fn init(number: c_int) ?*Screen {
     const screen = gpa.create(Screen) catch common.oom();
     screen.* = .{ .screen = number, .root_win = display.wGetRootWindow(number) };
-    const levels = gpa.create(Levels) catch common.oom();
-    levels.* = .{};
-    screen.levels = levels;
     display.wGetScreenSize(number, &screen.scr_width, &screen.scr_height, &screen.depth);
     initMonitors(screen);
-    leaders.init(screen);
 
     if (!manage(screen)) {
         giveUp(screen);
@@ -317,13 +311,10 @@ fn manage(screen: *Screen) bool {
 fn giveUp(screen: *Screen) void {
     manager.wStopManaging(screen);
     deinit(screen);
-    common.free(screen.xine_info.screens);
-    leaders.deinit(screen);
-    common.free(screen.totalUsableArea);
-    common.free(screen.usableArea);
-    const levels: *Levels = .of(screen);
-    levels.entries.deinit(gpa);
-    gpa.destroy(levels);
+    gpa.free(screen.xine_info.rects);
+    screen.leaders.deinit(gpa);
+    if (screen.usable) |areas| areas.free();
+    screen.levels.entries.deinit(gpa);
     gpa.destroy(screen);
 }
 
@@ -388,7 +379,7 @@ pub fn create_logo_image(screen: *Screen) void {
 }
 
 fn headCount(screen: *const Screen) usize {
-    return @intCast(@max(1, screen.xine_info.count));
+    return @intCast(@max(1, screen.xine_info.count()));
 }
 
 fn areaOf(rect: geometry.Rect) geometry.Area {
@@ -404,7 +395,7 @@ fn areaOf(rect: geometry.Rect) geometry.Area {
 ///
 /// The numbers of programs and settings can be anything, so this must not overflow.
 pub fn wScreenUpdateUsableArea(screen: *Screen) void {
-    const usable = xinerama.UsableAreas.of(screen).?;
+    const usable = screen.usable.?;
     for (usable.icons, usable.windows, 0..) |*for_icons, *for_windows, i| {
         const head = cast(c_int, i);
         const all = areaOf(xinerama.wGetRectForHead(screen, head));

@@ -20,19 +20,19 @@ const docks = @import("dock.zig");
 const Rect = freespace.Rect;
 
 /// What we know about the monitors.
-pub const Heads = extern struct {
-    /// See known().
-    screens: ?[*]geometry.Rect,
-    /// 0 if we do not know about any.
-    count: c_int,
-    primary_head: c_int,
+pub const Heads = struct {
+    /// Empty if we do not know about any.
+    rects: []geometry.Rect = &.{},
+    primary_head: c_int = 0,
+
+    pub fn count(self: *const Heads) c_int {
+        return @intCast(self.rects.len);
+    }
 };
 
 /// Empty if we do not know about any.
 pub fn known(screen: *const screen_zig.Screen) []const geometry.Rect {
-    const count = screen.xine_info.count;
-    if (count <= 0) return &.{};
-    return screen.xine_info.screens.?[0..@intCast(count)];
+    return screen.xine_info.rects;
 }
 
 /// Of each head, or of the whole screen: the parts that icons may use, and those that windows
@@ -41,18 +41,15 @@ pub const UsableAreas = struct {
     icons: []geometry.Area,
     windows: []geometry.Area,
 
-    /// Null as long as there are none.
-    pub fn of(screen: *const screen_zig.Screen) ?UsableAreas {
-        const icons = screen.usableArea orelse return null;
-        const windows = screen.totalUsableArea.?;
-        const count: usize = @intCast(@max(1, screen.xine_info.count));
-        return .{ .icons = icons[0..count], .windows = windows[0..count] };
+    /// Takes the list, and uses it for both. The old ones are gone then.
+    pub fn set(screen: *screen_zig.Screen, areas: []geometry.Area) void {
+        if (screen.usable) |old| old.free();
+        screen.usable = .{ .icons = areas, .windows = gpa.dupe(geometry.Area, areas) catch common.oom() };
     }
 
-    /// Takes the list, and uses it for both.
-    pub fn set(screen: *screen_zig.Screen, areas: []geometry.Area) void {
-        screen.usableArea = areas.ptr;
-        screen.totalUsableArea = (gpa.dupe(geometry.Area, areas) catch common.oom()).ptr;
+    pub fn free(areas: UsableAreas) void {
+        gpa.free(areas.icons);
+        gpa.free(areas.windows);
     }
 };
 
@@ -61,12 +58,11 @@ fn rectOfHead(screen: *const screen_zig.Screen, head: c_int) Rect {
 }
 
 pub fn wInitXinerama(screen: *screen_zig.Screen) void {
-    screen.xine_info.primary_head = 0;
-    screen.xine_info.screens = @ptrCast(monitors.wGetHeads(&screen.xine_info.count));
+    screen.xine_info = .{ .rects = monitors.wGetHeads() };
 }
 
 pub fn wXineramaHeads(screen: *const screen_zig.Screen) c_int {
-    return if (screen.xine_info.count != 0) screen.xine_info.count else 1;
+    return @max(1, screen.xine_info.count());
 }
 
 /// The flags of wGetRectPlacementInfo(): the rectangle is on no head, on more than one, or
@@ -82,7 +78,7 @@ pub fn wGetRectPlacementInfo(screen: *screen_zig.Screen, rect: geometry.Rect, fl
         .pos = .{ .x = 0, .y = 0 },
         .size = .{ .width = @intCast(screen.scr_width), .height = @intCast(screen.scr_height) },
     }};
-    const several = screen.xine_info.count > 1;
+    const several = screen.xine_info.count() > 1;
     const cover = heads.cover(if (several) known(screen) else &whole, heads.rectOf(rect));
     if (cover.multiple) flags.* |= is_on_multiple;
     if (cover.partial) flags.* |= is_partial;
@@ -135,7 +131,7 @@ pub fn wGetHeadForPoint(screen: *screen_zig.Screen, point: geometry.Point) c_int
 
 pub fn wGetHeadForPointerLocation(screen: *screen_zig.Screen) c_int {
     var point: geometry.Point = undefined;
-    if (screen.xine_info.count == 0 or input.wQueryPointer(screen, null, &point.x, &point.y, null) == 0) {
+    if (screen.xine_info.count() == 0 or input.wQueryPointer(screen, null, &point.x, &point.y, null) == 0) {
         return screen.xine_info.primary_head;
     }
     return wGetHeadForPoint(screen, point);
@@ -162,8 +158,8 @@ pub fn wGetUsableAreaForHead(screen: *screen_zig.Screen, head: c_int, total: ?*g
     if (total) |t| t.* = all;
 
     var area = all;
-    if (head >= 0 and head < @max(1, screen.xine_info.count)) {
-        const usable = UsableAreas.of(screen).?;
+    if (head >= 0 and head < @max(1, screen.xine_info.count())) {
+        const usable = screen.usable.?;
         area = (if (without_icons != 0) usable.windows else usable.icons)[@intCast(head)];
     }
     if (without_icons == 0 or screen.dock == null) return area;

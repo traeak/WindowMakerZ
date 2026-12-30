@@ -40,7 +40,7 @@ const Map = struct {
     pressed: ?i32 = null,
 
     fn count(map: *const Map) i32 {
-        return @min(per_page, map.screen.workspace_count - map.page * per_page);
+        return @min(per_page, map.screen.workspaceCount() - map.page * per_page);
     }
 
     /// Where the picture is. The name is above.
@@ -66,7 +66,7 @@ const Map = struct {
     }
 
     fn showPage(map: *Map, page: i32) void {
-        if (page < 0 or page == map.page or page * per_page >= map.screen.workspace_count) return;
+        if (page < 0 or page == map.page or page * per_page >= map.screen.workspaceCount()) return;
         map.page = page;
         map.pressed = null;
         draw(map);
@@ -88,11 +88,11 @@ pub fn wWorkspaceMapUpdate(screen: *screens.Screen) void {
 }
 
 pub fn StartWorkspaceMap(screen: *screens.Screen) void {
-    if (screen.workspace_count == 0) return;
+    if (screen.workspaceCount() == 0) return;
     // Before the map covers a part of it
     wWorkspaceMapUpdate(screen);
 
-    const rows: i32 = if (screen.workspace_count > per_row) 2 else 1;
+    const rows: i32 = if (screen.workspaceCount() > per_row) 2 else 1;
     const h = line_h + nameHeight(screen) + rows * (@divTrunc(screen.scr_height, ratio) + 2 * separator);
     var map: Map = .{ .screen = screen, .w = screen.scr_width, .h = h };
     map.window = present.createWindow(

@@ -158,7 +158,7 @@ fn description(allocator: std.mem.Allocator, screen: *screens.Screen) error{OutO
     if (@hasDecl(c, "USE_DOCK_XDND")) try add(allocator, &text, ", XDnD");
     if (@hasDecl(c, "USE_XRES")) try add(allocator, &text, ", XRes");
     if (@hasDecl(c, "USE_XINERAMA")) {
-        const heads = screen.xine_info.count;
+        const heads = screen.xine_info.count();
         try add(allocator, &text, "\n");
         if (@hasDecl(c, "SOLARIS_XINERAMA")) try add(allocator, &text, tr("Solaris "));
         try add(allocator, &text, tr("Xinerama: "));

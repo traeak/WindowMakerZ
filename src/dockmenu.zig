@@ -373,8 +373,7 @@ fn toggleAttracting(menu: *Menu, entry: *Entry) void {
 fn setAutoRaise(dock: *Dock, yes: bool) void {
     dock.auto_raise_lower = yes;
     // Their menu shows it
-    var others: drawers.Iterator = .of(dock);
-    while (others.next()) |drawer| drawer.auto_raise_lower = yes;
+    for (drawers.of(dock)) |drawer| drawer.auto_raise_lower = yes;
 }
 
 fn putAmongWindows(_: *Menu, entry: *Entry) void {

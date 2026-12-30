@@ -92,7 +92,7 @@ pub fn arrangeIcons(screen: *Screen) Refresh {
 }
 
 pub fn showStickyIcons(screen: *Screen) Refresh {
-    if (screen.workspaces != null) {
+    if (screen.workspaces.items.len > 0) {
         workspaces.wWorkspaceForceChange(screen, screen.current_workspace);
         arrange.wArrangeIcons(screen, c.False);
     }
