@@ -97,9 +97,8 @@ pub const Screen = struct {
     levels: Levels = .{},
     window_count: c_int = 0,
     workspaces: std.ArrayList(*workspaces.Workspace) = .empty,
-    current_workspace: c_int = 0,
-    /// The one before.
-    last_workspace: c_int = 0,
+    /// Those that change together. For now all of them do.
+    workspace_set: workspaces.Set = .{},
     /// Null until we know the monitors.
     usable: ?xinerama.UsableAreas = null,
     title_font: ?*fonts.Font = null,

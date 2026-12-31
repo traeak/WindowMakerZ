@@ -79,17 +79,15 @@ pub fn run(command: c_int, screen: *screens.Screen, window: ?*window_zig.Window,
         keybindings.focus_up => focus.toDirection(screen, .up),
         keybindings.focus_down => focus.toDirection(screen, .down),
         keybindings.workspace1...keybindings.workspace10 => {
-            const number = inThisLayer(screen, command - keybindings.workspace1);
-            if (mayGoTo(screen, number)) workspaces.wWorkspaceChange(screen, number);
+            if (forKey(screen, command - keybindings.workspace1)) |number| workspaces.wWorkspaceChange(screen, number);
         },
         keybindings.next_workspace => workspaces.wWorkspaceRelativeChange(screen, 1),
         keybindings.previous_workspace => workspaces.wWorkspaceRelativeChange(screen, -1),
         keybindings.last_workspace => workspaces.wWorkspaceChange(screen, workspaces.last(screen)),
-        keybindings.next_layer => {
-            const number = workspaces.active(screen) + layer;
-            if (hasNextLayer(screen) and mayGoTo(screen, number)) workspaces.wWorkspaceChange(screen, number);
+        keybindings.next_layer => if (hasNextLayer(screen)) {
+            if (upTo(screen, position(screen) + workspaces.layer)) |number| workspaces.wWorkspaceChange(screen, number);
         },
-        keybindings.previous_layer => if (workspaces.active(screen) >= layer) workspaces.wWorkspaceChange(screen, workspaces.active(screen) - layer),
+        keybindings.previous_layer => if (inOtherLayer(screen, -workspaces.layer)) |number| workspaces.wWorkspaceChange(screen, number),
         keybindings.window1...keybindings.window10 => windowShortcut(screen, window, @intCast(command - keybindings.window1)),
         keybindings.switch_screen => pointToNextMonitor(screen),
         keybindings.run => commands.ExecuteInputCommand(screen, common.tr("exec %A(Run, Type command:)")),
@@ -216,16 +214,13 @@ fn toggleSelected(window: *window_zig.Window) void {
 fn forWindow(command: c_int, screen: *screens.Screen, window: *window_zig.Window) bool {
     switch (command) {
         keybindings.move_workspace1...keybindings.move_workspace10 => {
-            const number = inThisLayer(screen, command - keybindings.move_workspace1);
-            if (!mayGoTo(screen, number)) return true;
-            workspaces.wWorkspaceMake(screen, number - screen.workspaceCount() + 1);
-            windowplace.wWindowChangeWorkspace(window, number);
+            if (forKey(screen, command - keybindings.move_workspace1)) |number| windowplace.wWindowChangeWorkspace(window, number);
         },
         keybindings.move_next_workspace => windowplace.wWindowChangeWorkspaceRelative(window, 1),
         keybindings.move_previous_workspace => windowplace.wWindowChangeWorkspaceRelative(window, -1),
         keybindings.move_last_workspace => windowplace.wWindowChangeWorkspace(window, workspaces.last(screen)),
-        keybindings.move_next_layer => if (hasNextLayer(screen)) windowplace.wWindowChangeWorkspace(window, workspaces.active(screen) + layer),
-        keybindings.move_previous_layer => if (workspaces.active(screen) >= layer) windowplace.wWindowChangeWorkspace(window, workspaces.active(screen) - layer),
+        keybindings.move_next_layer => if (inOtherLayer(screen, workspaces.layer)) |number| windowplace.wWindowChangeWorkspace(window, number),
+        keybindings.move_previous_layer => if (inOtherLayer(screen, -workspaces.layer)) |number| windowplace.wWindowChangeWorkspace(window, number),
         keybindings.move_12_to_6_head => maximize.moveToNextMonitor(window, .clockwise),
         keybindings.move_6_to_12_head => maximize.moveToNextMonitor(window, .counterclockwise),
         else => return false,
@@ -233,20 +228,34 @@ fn forWindow(command: c_int, screen: *screens.Screen, window: *window_zig.Window
     return true;
 }
 
-// Workspaces are in layers of ten, because there are ten keys for them
+// The workspaces of the user
 
-const layer = 10;
+fn position(screen: *const screens.Screen) c_int {
+    return workspaces.positionOf(screen, workspaces.active(screen));
+}
 
-fn inThisLayer(screen: *const screens.Screen, key: c_int) c_int {
-    return @divTrunc(workspaces.active(screen), layer) * layer + key;
+/// Where its layer begins.
+fn layerStart(screen: *const screens.Screen) c_int {
+    return @divTrunc(position(screen), workspaces.layer) * workspaces.layer;
+}
+
+/// In the layer where the user is.
+fn forKey(screen: *screens.Screen, key: c_int) ?c_int {
+    return upTo(screen, layerStart(screen) + key);
+}
+
+/// Those that are missing are made if the settings allow it.
+fn upTo(screen: *screens.Screen, wanted: c_int) ?c_int {
+    const current = workspaces.active(screen);
+    return if (preferences.ws_advance) workspaces.makeUpTo(screen, current, wanted) else workspaces.atPosition(screen, current, wanted);
 }
 
 fn hasNextLayer(screen: *const screens.Screen) bool {
-    return inThisLayer(screen, layer) < screen.workspaceCount();
+    return layerStart(screen) + workspaces.layer < workspaces.countOf(screen, workspaces.active(screen));
 }
 
-fn mayGoTo(screen: *const screens.Screen, number: c_int) bool {
-    return preferences.ws_advance or number < screen.workspaceCount();
+fn inOtherLayer(screen: *const screens.Screen, amount: c_int) ?c_int {
+    return workspaces.atPosition(screen, workspaces.active(screen), position(screen) + amount);
 }
 
 /// The first time it gives the shortcut to the windows, and after that it brings them back.

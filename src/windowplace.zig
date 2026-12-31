@@ -214,25 +214,6 @@ fn showIcon(window: *const Window, there: bool) void {
 
 /// Counted from the current one.
 pub fn wWindowChangeWorkspaceRelative(window: *Window, amount: c_int) void {
-    const screen: *screens.Screen = window.screen_ptr;
-    const count = screen.workspaceCount();
-    const workspace = workspaces.near(window) + amount;
-    const cycles = preferences.ws_cycle;
-    if (amount < 0) {
-        if (workspace >= 0) {
-            wWindowChangeWorkspace(window, workspace);
-        } else if (cycles) {
-            wWindowChangeWorkspace(window, count + workspace);
-        }
-    } else if (amount > 0) {
-        if (workspace < count) {
-            wWindowChangeWorkspace(window, workspace);
-        } else if (preferences.ws_advance) {
-            const last = @min(workspace, c.MAX_WORKSPACES - 1);
-            workspaces.wWorkspaceMake(screen, last - count + 1);
-            wWindowChangeWorkspace(window, last);
-        } else if (cycles) {
-            wWindowChangeWorkspace(window, @rem(workspace, count));
-        }
-    }
+    const number = workspaces.further(window.screen_ptr, workspaces.near(window), amount) orelse return;
+    wWindowChangeWorkspace(window, number);
 }

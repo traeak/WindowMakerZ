@@ -322,22 +322,21 @@ const Move = struct {
     fn changeWorkspace(move: *Move) bool {
         const screen = move.screen;
         const current = workspaces.near(move.window);
-        const last = screen.workspaceCount() - 1;
+        const position = workspaces.positionOf(screen, current);
+        const last = workspaces.countOf(screen, current) - 1;
         const cycles = preferences.ws_cycle;
         if (move.pointer.x <= 1) {
-            if (current > 0) return move.cross(current - 1, .left);
-            if (current == 0 and cycles) return move.cross(last, .left);
+            if (position > 0 or cycles) return move.cross(workspaces.around(screen, current, -1), .left);
         } else if (move.pointer.x < screen.scr_width - 2) {
             move.rubs = 0;
-        } else if (current < last) {
-            return move.cross(current + 1, .right);
-        } else if (current == last) {
-            if (cycles or screen.workspaceCount() == c.MAX_WORKSPACES) return move.cross(0, .right);
+        } else if (position < last or cycles or screen.workspaceCount() == c.MAX_WORKSPACES) {
+            return move.cross(workspaces.around(screen, current, 1), .right);
+        } else {
             // Whoever insists gets a new one
             if (move.old_pointer.x == move.pointer.x and preferences.ws_advance) move.countRubs();
             if (@abs(move.rubs) > 2) {
-                _ = workspaces.wWorkspaceNew(screen);
-                return move.cross(workspaces.near(move.window) + 1, .right);
+                const new = workspaces.makeUpTo(screen, current, last + 1) orelse return false;
+                return move.cross(new, .right);
             }
         }
         return false;

@@ -274,7 +274,7 @@ fn manageAll(screen: *managed.Screen, after_crash: bool) void {
         events.wNextEvent(&event);
         events.wHandleEvent(&event);
     }
-    screen.last_workspace = 0;
+    screen.workspace_set.last = 0;
     workspaces.wWorkspaceForceChange(screen, 0);
     if (!preferences.flags.noclip) docks.wDockShowIcons(workspaces.currentOf(screen).clip);
     screen.flags.startup2 = false;

@@ -255,17 +255,16 @@ const Change = struct {
         const right: i64 = screen.scr_width;
         const bottom: i64 = screen.scr_height;
         const current = workspaces.near(change.window);
-        const last = screen.workspaceCount() - 1;
         if (rect.x + rect.w < least) {
             if (preferences.ws_cycle) {
-                workspaces.wWorkspaceChange(screen, if (current == 0) last else current - 1);
+                workspaces.wWorkspaceChange(screen, workspaces.around(screen, current, -1));
                 rect.x += right;
             } else {
                 rect.x = least - rect.w;
             }
         } else if (rect.x + least > right) {
             if (preferences.ws_cycle) {
-                workspaces.wWorkspaceChange(screen, if (current == last) 0 else current + 1);
+                workspaces.wWorkspaceChange(screen, workspaces.around(screen, current, 1));
                 rect.x -= right;
             } else {
                 rect.x = right - least;

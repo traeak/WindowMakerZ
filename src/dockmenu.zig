@@ -106,7 +106,7 @@ fn meantBy(entry: *const Entry) Icons {
 
 fn renameWorkspace(_: *Menu, entry: *Entry) void {
     const screen: *Screen = dockOf(entry).screen_ptr;
-    const number = workspace_zig.active(screen);
+    const number = workspace_zig.ofClip(dockOf(entry));
     var message: [128]u8 = undefined;
     _ = c.snprintf(&message, message.len, tr("Type the name for workspace %i:"), number + 1);
     const name = askForText(screen, tr("Rename Workspace"), @ptrCast(&message), workspace_zig.at(screen, number).name) orelse return;
@@ -222,7 +222,7 @@ fn attractIcons(_: *Menu, entry: *Entry) void {
 fn moveToWorkspace(_: *Menu, entry: *Entry) void {
     const clicked = iconOf(entry);
     const screen = screenOf(clicked);
-    if (entry.order == workspace_zig.active(screen)) return;
+    if (entry.order == workspace_zig.ofClip(clicked.dock.?)) return;
     const from: *Dock = clicked.dock.?;
     const to = workspace_zig.all(screen)[entry.order].clip.?;
     var icons = selectedOf(from);

@@ -197,19 +197,19 @@ fn hold(screen: *Screen, press: *const events.Event) void {
     clip.lclip_button_pushed = false;
     clip.rclip_button_pushed = false;
 
-    const current = workspaces.active(screen);
-    const last = screen.workspaceCount() - 1;
+    const current = workspaces.ofClip(clip);
+    const place = workspaces.positionOf(screen, current);
+    const last = workspaces.countOf(screen, current) - 1;
     const can_add = preferences.ws_advance or has(press, c.ControlMask);
     const cycles = preferences.ws_cycle;
-    switch (button) {
-        .forward => if (current < last or (can_add and current < c.MAX_WORKSPACES - 1)) {
-            workspaces.wWorkspaceChange(screen, current + 1);
-        } else if (cycles) workspaces.wWorkspaceChange(screen, 0),
-        .back => if (current > 0) {
-            workspaces.wWorkspaceChange(screen, current - 1);
-        } else if (cycles) workspaces.wWorkspaceChange(screen, last),
-        .none => {},
-    }
+    const wanted: ?c_int = switch (button) {
+        .forward => if (place == last and can_add and screen.workspaceCount() < c.MAX_WORKSPACES)
+            workspaces.makeUpTo(screen, current, last + 1)
+        else if (place < last or cycles) workspaces.around(screen, current, 1) else null,
+        .back => if (place > 0 or cycles) workspaces.around(screen, current, -1) else null,
+        .none => null,
+    };
+    if (wanted) |number| workspaces.wWorkspaceChange(screen, number);
     iconpaint.wIconPaint(screen.clip_icon.?.icon);
 }
 
