@@ -18,6 +18,23 @@ with keyboard" in WPrefs) also controls whether windows that are fully
 obscured by others are raised when receiving focus this way.
 
 
+Workspaces for every monitor
+----------------------------
+
+With several monitors, every monitor has workspaces of its own. Changing to
+another workspace only changes the monitor with the pointer, the others stay
+as they are. Every monitor also has its own clip, workspace map and, with
+"WorkspaceSpecificBack", its own background.
+
+A window that is moved to another monitor gets the workspace that is visible
+there. The workspaces of a monitor that is disconnected go to the primary one,
+and come back when it is connected again.
+
+If all monitors should change together, as before, turn off "Separate
+workspaces for every monitor" in WPrefs under "Workspace Preferences", or
+set "SeparateWorkspaces" to NO. With one monitor, nothing is different.
+
+
 Maximized windows follow the resolution
 ---------------------------------------
 

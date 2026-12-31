@@ -13,6 +13,8 @@ pub const Workspace = struct {
     /// Windows can be dragged to another workspace.
     links: *Widget,
     creates: *Widget,
+    /// Every monitor has its own.
+    separates: *Widget,
     position: *Widget,
 
     pub const title = N_("Workspace Preferences");
@@ -33,23 +35,27 @@ pub const Workspace = struct {
 
     pub fn create(workspace: *Workspace, host: *host_zig.Host) error{OutOfMemory}!void {
         const group = try host.addFrame(.{ .x = 15, .y = 8, .w = 490, .h = 210 }, N_("Workspace Navigation"));
-        workspace.cycles = try group.addSwitch(group.at(75, 26, 410, 34), N_("Wrap to the first workspace from the last workspace"));
-        try group.addImage(group.at(10, 12, 60, 60), "cycleworkspaces");
-        workspace.links = try group.addSwitch(group.at(75, 73, 410, 34), N_("Switch workspaces while dragging windows"));
-        try group.addImage(group.at(10, 77, 60, 40), "dontlinkworkspaces");
-        workspace.creates = try group.addSwitch(group.at(75, 115, 410, 34), N_("Automatically create new workspaces"));
-        try group.addImage(group.at(10, 123, 60, 20), "advancetonewworkspace");
-        _ = try host.panel.addLabel(group.at(75, 161, 275, 30), .{ .text = common.tr("Position of workspace name display"), .font = host.font, .wrap = true });
-        try group.addImage(group.at(10, 156, 60, 40), "workspacename");
+        workspace.cycles = try group.addSwitch(group.at(75, 19, 410, 34), N_("Wrap to the first workspace from the last workspace"));
+        try group.addImage(group.at(10, 6, 60, 60), "cycleworkspaces");
+        workspace.links = try group.addSwitch(group.at(75, 63, 410, 34), N_("Switch workspaces while dragging windows"));
+        try group.addImage(group.at(10, 67, 60, 40), "dontlinkworkspaces");
+        workspace.creates = try group.addSwitch(group.at(75, 98, 410, 34), N_("Automatically create new workspaces"));
+        try group.addImage(group.at(10, 109, 60, 20), "advancetonewworkspace");
+        workspace.separates = try group.addSwitch(group.at(75, 132, 410, 34), N_("Separate workspaces for every monitor"));
+        try group.addImage(group.at(10, 139, 60, 20), "separateworkspaces");
+        _ = try host.panel.addLabel(group.at(75, 170, 275, 30), .{ .text = common.tr("Position of workspace name display"), .font = host.font, .wrap = true });
+        try group.addImage(group.at(10, 165, 60, 40), "workspacename");
         var items: [positions.len]ui.PopUp.Item = undefined;
         for (&items, positions) |*item, position| item.* = .{ .text = common.tr(position[1]) };
-        workspace.position = try host.panel.addPopUp(group.at(350, 166, 125, 20), .{ .font = host.font, .items = &items }, null);
+        workspace.position = try host.panel.addPopUp(group.at(350, 175, 125, 20), .{ .font = host.font, .items = &items }, null);
     }
 
     pub fn load(workspace: *Workspace) error{OutOfMemory}!void {
         workspace.links.setSelected(!settings.boolean("DontLinkWorkspaces"));
         workspace.cycles.setSelected(settings.boolean("CycleWorkspaces"));
         workspace.creates.setSelected(settings.boolean("AdvanceToNewWorkspace"));
+        // It is on if nobody has set it
+        workspace.separates.setSelected(!settings.isSet("SeparateWorkspaces") or settings.boolean("SeparateWorkspaces"));
         const wanted = settings.string("WorkspaceNameDisplayPosition") orelse "center";
         workspace.position.choose(for (positions, 0..) |position, i| {
             if (settings.eql(position[0], wanted)) break i;
@@ -60,6 +66,7 @@ pub const Workspace = struct {
         settings.setBoolean("DontLinkWorkspaces", !workspace.links.isSelected());
         settings.setBoolean("CycleWorkspaces", workspace.cycles.isSelected());
         settings.setBoolean("AdvanceToNewWorkspace", workspace.creates.isSelected());
+        settings.setBoolean("SeparateWorkspaces", workspace.separates.isSelected());
         settings.setString("WorkspaceNameDisplayPosition", positions[workspace.position.choice()][0]);
     }
 };

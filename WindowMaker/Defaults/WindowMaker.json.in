@@ -45,6 +45,7 @@
   "Superfluous": true,
   "AdvanceToNewWorkspace": false,
   "CycleWorkspaces": false,
+  "SeparateWorkspaces": true,
   "WorkspaceNameDisplayPosition": "center",
   "WorkspaceBorder": "None",
   "WorkspaceBorderSize": 0,
