@@ -160,7 +160,7 @@ fn countWindows(app_icon: *appicons.AppIcon) c_uint {
     const application: *applications.Application = objects.wApplicationOf(app_icon.main_window) orelse return 0;
     const leader: *window_zig.Window = application.main_window_desc;
     const group = leader.fake_group orelse return 0;
-    return @bitCast(group.retainCount - 1);
+    return @bitCast(group.uses - 1);
 }
 
 /// From one icon to the next there is no delay.

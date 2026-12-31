@@ -28,11 +28,11 @@ pub var timestamp: struct {
     focus_change: c.Time = 0,
 } = .{};
 
-/// The files with the configuration.
+/// The files with the configuration. Null until they are read.
 pub var domain: struct {
-    wmaker: [*c]defaults.Domain = null,
-    window_attr: [*c]defaults.Domain = null,
-    root_menu: [*c]defaults.Domain = null,
+    wmaker: ?*defaults.Domain = null,
+    window_attr: ?*defaults.Domain = null,
+    root_menu: ?*defaults.Domain = null,
 } = .{};
 
 pub var screen_count: c_int = 0;

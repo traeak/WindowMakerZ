@@ -841,8 +841,8 @@ pub const Inspector = struct {
             try gpa.dupeSentinel(u8, paint.textOf(if (isChosen(inspector.instance)) window.wm_instance else window.wm_class), 0);
         defer gpa.free(name);
 
-        const domain = global.domain.window_attr;
-        const all = domain.*.dictionary.?;
+        const domain = global.domain.window_attr.?;
+        const all = domain.dictionary.?;
 
         proplist.case_sensitive = true;
         defer proplist.case_sensitive = false;

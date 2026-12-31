@@ -28,7 +28,6 @@ const savedstates = @import("savedstates.zig");
 const wdefaults = @import("wdefaults.zig");
 const workspaces = @import("workspace.zig");
 const c = common.c;
-const gpa = common.gpa;
 const tr = common.tr;
 
 const AppIcon = dock_file.AppIcon;
@@ -95,7 +94,7 @@ pub fn launch(icon: *AppIcon, kind: Kind) void {
 
 /// Starts the command. Returns its process, or nothing above 0. The icon may be destroyed after
 /// this: use common.retain().
-fn execute(icon: *AppIcon, command: [*:0]const u8, saved: ?*savedstates.State) c.pid_t {
+fn execute(icon: *AppIcon, command: [*:0]const u8, saved: ?savedstates.State) c.pid_t {
     const screen = screenOf(icon);
     // It may ask the user, and the icon may get another command in the settings meanwhile
     const line: [*c]u8 = line: {
@@ -109,19 +108,12 @@ fn execute(icon: *AppIcon, command: [*:0]const u8, saved: ?*savedstates.State) c
 
     const pid = if (line != null and !icon.destroyed) start(screen, line) else 0;
     if (pid <= 0) {
-        if (saved) |state| state.destroy();
+        if (saved) |state| state.free();
         return pid;
     }
-    const state = saved orelse new: {
-        const state = gpa.create(savedstates.State) catch common.oom();
+    const state: savedstates.State = saved orelse new: {
         const is_everywhere = icon.dock == screen.dock or icon.dock.?.type == .drawer or icon.omnipresent;
-        state.* = std.mem.zeroInit(savedstates.State, .{
-            .workspace = if (is_everywhere) -1 else screen.current_workspace,
-            .hidden = -1,
-            .miniaturized = -1,
-            .shaded = -1,
-        });
-        break :new state;
+        break :new .{ .workspace = if (is_everywhere) -1 else screen.current_workspace };
     };
     savedstates.wWindowAddSavedState(icon.wm_instance, icon.wm_class, line, pid, state);
     loop.wAddDeathHandler(pid, ended, screen);
@@ -187,9 +179,9 @@ pub fn wDockFinishLaunch(icon: *AppIcon) void {
 }
 
 /// With what we know about its windows. It belongs to the function then.
-pub fn wDockLaunchWithState(maybe: ?*AppIcon, state: *savedstates.State) void {
-    const icon = maybe orelse return state.destroy();
-    if (icon.command == null or icon.running or icon.launching) return state.destroy();
+pub fn wDockLaunchWithState(maybe: ?*AppIcon, state: savedstates.State) void {
+    const icon = maybe orelse return state.free();
+    if (icon.command == null or icon.running or icon.launching) return state.free();
     icon.drop_launch = false;
     icon.paste_launch = false;
     common.retain(icon);
@@ -202,9 +194,7 @@ pub fn wDockLaunchWithState(maybe: ?*AppIcon, state: *savedstates.State) void {
 
 pub fn wDockDoAutoLaunch(dock: *Dock, workspace: c_int) void {
     for (iconsOf(dock)) |maybe| if (maybe) |icon| if (icon.auto_launch) {
-        const state = gpa.create(savedstates.State) catch common.oom();
-        state.* = std.mem.zeroInit(savedstates.State, .{ .workspace = workspace });
-        wDockLaunchWithState(icon, state);
+        wDockLaunchWithState(icon, .{ .workspace = workspace });
     };
 }
 

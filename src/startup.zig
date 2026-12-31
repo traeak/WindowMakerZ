@@ -147,10 +147,11 @@ pub fn manageScreens(default_screen_only: bool) void {
 
 fn readSettings() void {
     const domains = &global.domain;
-    domains.wmaker = defaults.open("WindowMaker", true);
-    checkDomain(domains.wmaker);
+    const own = defaults.open("WindowMaker", true);
+    domains.wmaker = own;
+    checkDomain(own);
     // What does not change until a restart, and is the same for all screens
-    settings.readLasting(domains.wmaker.*.dictionary);
+    settings.readLasting(own.dictionary);
 
     const size = &preferences.icon_size;
     if (size.* < 16) {
@@ -161,21 +162,23 @@ fn readSettings() void {
         size.* = 1024;
     }
 
-    domains.root_menu = defaults.open("WMRootMenu", false);
-    checkDomain(domains.root_menu);
-    defaults.addSharedMenus(domains.root_menu);
+    const root_menu = defaults.open("WMRootMenu", false);
+    domains.root_menu = root_menu;
+    checkDomain(root_menu);
+    defaults.addSharedMenus(root_menu);
 
     // The names of programs may differ only in case, like xterm and XTerm
     proplist.case_sensitive = true;
-    domains.window_attr = defaults.open("WMWindowAttributes", true);
+    const window_attr = defaults.open("WMWindowAttributes", true);
+    domains.window_attr = window_attr;
     proplist.case_sensitive = false;
-    checkDomain(domains.window_attr);
+    checkDomain(window_attr);
     // So that something can be added
-    if (domains.window_attr.*.dictionary == null) domains.window_attr.*.dictionary = .create(.{ .dictionary = .empty });
+    if (window_attr.dictionary == null) window_attr.dictionary = .create(.{ .dictionary = .empty });
 }
 
 fn checkDomain(domain: *const defaults.Domain) void {
-    if (domain.dictionary == null) common.warning(@src(), tr("could not read domain \"%s\" from defaults database"), .{domain.domain_name});
+    if (domain.dictionary == null) common.warning(@src(), tr("could not read domain \"%s\" from defaults database"), .{domain.name.ptr});
 }
 
 fn findExtensions() void {

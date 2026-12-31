@@ -54,7 +54,7 @@ pub fn isTrue(value: ?*const PropList) bool {
 /// Writes the file of the user, without what is the same for everybody.
 pub fn save(domain: *const defaults.Domain) void {
     const all = domain.dictionary.?;
-    const own = withoutShared(all, std.mem.span(domain.domain_name)) orelse {
+    const own = withoutShared(all, domain.name) orelse {
         _ = proplist.saveFile(all, domain.path);
         return;
     };

@@ -44,14 +44,15 @@ const Window = windows.Window;
 pub fn wManageWindow(screen: *screens.Screen, id: c.Window) ?*Window {
     input.wGrabServer();
     properties.wAskForProperties(id);
-    var info: x11_client.Info = undefined;
-    if (x11_client.wGetWindowInfo(id, &info) == 0 or info.unmanaged != 0) {
+    const found = x11_client.wGetWindowInfo(id);
+    if (found == null or found.?.unmanaged) {
         input.wUngrabServer();
         return null;
     }
+    const info = found.?;
     const old_state = properties.PropGetWindowState(id);
     // At the start, only those that somebody can see or that were managed before
-    if (screen.flags.startup and old_state < 0 and info.mapped == 0) {
+    if (screen.flags.startup and old_state < 0 and !info.mapped) {
         input.wUngrabServer();
         return null;
     }
@@ -91,13 +92,13 @@ pub fn wManageWindow(screen: *screens.Screen, id: c.Window) ?*Window {
     };
     workspace = startWorkspace(screen, window, owner, workspace);
 
-    const old_size: ?*const savedstates.State = if (saved) |known| (if (known.state.w > 0) known.state else null) else null;
-    if (old_size) |state| {
-        place.width = state.w;
-        place.height = state.h;
+    const old_place = if (saved) |known| known.state.place else null;
+    if (old_place) |old| {
+        place.width = old.width;
+        place.height = old.height;
     }
     windowplace.wWindowConstrainSize(window, &place.width, &place.height);
-    const placed = place.choose(screen, window, owner, old_size);
+    const placed = place.choose(screen, window, owner, old_place);
     windowtypes.wNETWMPositionSplash(window, &place.x, &place.y, @bitCast(place.width), @bitCast(place.height));
     if (window.flags.urgent and !isOmnipresent(window)) window.flags.omnipresent = true;
 
@@ -237,24 +238,24 @@ fn setInitialState(window: *Window) void {
 /// `saved` is from the last session.
 fn restoreStates(screen: *screens.Screen, window: *Window, saved: ?*const savedstates.Saved, withdraw: bool, workspace: *c_int) void {
     const flags = &window.flags;
-    const session: ?*const savedstates.State = if (saved) |known| known.state else null;
+    const session: ?*const savedstates.State = if (saved) |known| &known.state else null;
     if (session) |state| if (!withdraw) {
-        if (state.hidden > 0) flags.hidden = true;
-        if (state.shaded > 0 and !hasAttribute(window, "no_shadeable")) flags.shaded = true;
-        if (state.miniaturized > 0 and !hasAttribute(window, "no_miniaturizable")) flags.miniaturized = true;
-        if (state.maximized > 0) flags.maximized = .fromNumber(state.maximized);
+        if (state.hidden) flags.hidden = true;
+        if (state.shaded and !hasAttribute(window, "no_shadeable")) flags.shaded = true;
+        if (state.miniaturized and !hasAttribute(window, "no_miniaturizable")) flags.miniaturized = true;
+        if (state.maximized) |directions| flags.maximized = directions;
         workspace.* = sessionWorkspace(screen, window, state);
     };
 
     // This matters more
     const restart = savedstates.beforeRestart(window.client_win);
-    defer if (restart) |state| common.free(state.mark_key);
+    defer if (restart) |state| state.free();
     if (restart) |state| {
-        flags.shaded = state.shaded != 0;
-        flags.hidden = state.hidden != 0;
-        flags.miniaturized = state.miniaturized != 0;
-        flags.maximized = .fromNumber(state.maximized);
-        if (flags.maximized.any()) window.old_geometry = .{ .x = state.x, .y = state.y, .width = state.w, .height = state.h };
+        flags.shaded = state.shaded;
+        flags.hidden = state.hidden;
+        flags.miniaturized = state.miniaturized;
+        flags.maximized = state.maximized.?;
+        if (flags.maximized.any()) window.old_geometry = state.place.?;
         workspace.* = state.workspace;
     }
 
@@ -301,14 +302,14 @@ const Place = struct {
     }
 
     /// False if it stays where the program wants it.
-    fn choose(place: *Place, screen: *screens.Screen, window: *Window, owner: ?*const Window, old_size: ?*const savedstates.State) bool {
+    fn choose(place: *Place, screen: *screens.Screen, window: *Window, owner: ?*const Window, old_place: ?Window.Place) bool {
         const flags = &window.flags;
         const by_hand = preferences.window_placement == preferences.placement.manual;
         const wishes = window.normal_hints.?.flags;
         var where: c_int = undefined;
-        if (old_size) |state| {
-            place.x = state.x;
-            place.y = state.y;
+        if (old_place) |old| {
+            place.x = old.x;
+            place.y = old.y;
             // Its monitor may be gone
             const head = xinerama.wGetRectPlacementInfo(screen, place.rect(), &where);
             if (where & xinerama.is_dead != 0) place.bringTo(screen, head);

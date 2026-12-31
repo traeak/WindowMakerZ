@@ -105,16 +105,16 @@ pub fn destroyed(parent: c.Window, window: c.Window) void {
 /// The programs that share an icon have a leader that we made.
 fn forgetLeader(screen: *screens.Screen, window: c.Window) void {
     for (leaders.all(screen)) |group| {
-        if (group.origLeader != window) continue;
-        if (group.retainCount > 0) {
-            group.retainCount -= 1;
-            if (group.retainCount == 0 and group.leader != c.None) {
+        if (group.original_leader != window) continue;
+        if (group.uses > 0) {
+            group.uses -= 1;
+            if (group.uses == 0 and group.leader != c.None) {
                 x11_client.wDestroyFakeLeader(group.leader);
                 group.leader = c.None;
                 events.wSendRequests();
             }
         }
-        group.origLeader = c.None;
+        group.original_leader = c.None;
     }
 }
 

@@ -892,7 +892,7 @@ fn createFromFile(screen: *screens.Screen, name_in_menu: [:0]const u8) ?*menus.M
         common.err(@src(), tr("could not access menu \"%s\" referenced in WMRootMenu"), .{path.ptr});
         return null;
     };
-    const timestamp = @max(modified(stat), global.domain.root_menu.*.timestamp);
+    const timestamp = @max(modified(stat), global.domain.root_menu.?.timestamp);
     if (screen.root_menu) |old| if (timestamp <= old.timestamp) return null;
     if (is_default)
         common.warning(@src(), tr("using default menu file \"%s\" as the menu referenced in WMRootMenu could not be found "), .{path.ptr});
@@ -922,12 +922,12 @@ fn readFile(screen: *screens.Screen, path: [*:0]const u8) ?*menus.Menu {
 
 /// As the user wants it now. Null if the one that we have is up to date, or after a warning.
 fn createRootMenu(screen: *screens.Screen) ?*menus.Menu {
-    const domain = global.domain.root_menu;
-    const definition = domain.*.dictionary orelse return null;
+    const domain = global.domain.root_menu.?;
+    const definition = domain.dictionary orelse return null;
     if (definition.items() == null) return createFrom(screen, definition);
-    if (screen.root_menu) |old| if (old.timestamp == domain.*.timestamp) return null;
+    if (screen.root_menu) |old| if (old.timestamp == domain.timestamp) return null;
     const menu = createFrom(screen, definition) orelse return null;
-    menu.timestamp = domain.*.timestamp;
+    menu.timestamp = domain.timestamp;
     return menu;
 }
 
@@ -944,7 +944,7 @@ fn resetFlags(screen: *screens.Screen) void {
 
 /// The user may have changed WMRootMenu. The caller has to call rebuildTree().
 pub fn wRootMenuReparse(screen: *screens.Screen) void {
-    if (global.domain.root_menu.*.dictionary == null) return;
+    if (global.domain.root_menu.?.dictionary == null) return;
     resetFlags(screen);
     if (createRootMenu(screen)) |menu| replaceRootMenu(screen, menu);
     if (screen.flags.root_menu_changed_shortcuts) bindAgain(screen);

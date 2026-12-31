@@ -16,11 +16,15 @@ const gpa = common.gpa;
 pub const List = std.ArrayList(*Group);
 
 /// A leader of ours for windows that have no good one.
-pub const Group = extern struct {
-    identifier: [*c]u8,
+pub const Group = struct {
+    /// What the windows have in common.
+    identifier: [*:0]const u8,
+    /// None while no window needs it.
     leader: c.Window,
-    origLeader: c.Window,
-    retainCount: c_int,
+    /// The one that the first window named, or none.
+    original_leader: c.Window = c.None,
+    /// By windows, and by the original leader.
+    uses: c_int = 0,
 };
 
 /// Also those that no window needs at the moment.
@@ -91,14 +95,12 @@ pub fn share(window: *windows.Window) void {
         new.* = .{
             .identifier = name,
             .leader = create(screen, window.main_window, instance, class),
-            .origLeader = c.None,
-            .retainCount = 0,
         };
         screen.leaders.append(gpa, new) catch common.oom();
         return join(new, window);
     };
     common.free(name);
-    if (group.retainCount == 0) group.leader = create(screen, window.main_window, instance, class);
+    if (group.uses == 0) group.leader = create(screen, window.main_window, instance, class);
     join(group, window);
 }
 
@@ -110,11 +112,11 @@ fn find(screen: *const screens.Screen, name: [*:0]const u8) ?*Group {
 }
 
 fn join(group: *Group, window: *windows.Window) void {
-    group.retainCount += 1;
+    group.uses += 1;
     const main = window.main_window;
-    if (group.origLeader == c.None and main != c.None and main != window.client_win and main != group.leader) {
-        group.retainCount += 1;
-        group.origLeader = main;
+    if (group.original_leader == c.None and main != c.None and main != window.client_win and main != group.leader) {
+        group.uses += 1;
+        group.original_leader = main;
     }
     window.fake_group = group;
     window.main_window = group.leader;
@@ -141,11 +143,11 @@ fn create(screen: *const screens.Screen, original: c.Window, instance: [*:0]cons
 
 pub fn leave(window: *windows.Window) void {
     const group = window.fake_group orelse return;
-    if (group.retainCount <= 0) return;
-    group.retainCount -= 1;
-    if (group.retainCount != 0 or group.leader == c.None) return;
+    if (group.uses <= 0) return;
+    group.uses -= 1;
+    if (group.uses != 0 or group.leader == c.None) return;
     x11_client.wDestroyFakeLeader(group.leader);
     group.leader = c.None;
-    group.origLeader = c.None;
+    group.original_leader = c.None;
     events.wSendRequests();
 }

@@ -65,7 +65,7 @@ const Settings = struct {
     fn of(instance: ?[*:0]const u8, class: ?[*:0]const u8, with_everything: bool) Settings {
         proplist.case_sensitive = true;
         defer proplist.case_sensitive = false;
-        const all = global.domain.window_attr.*.dictionary;
+        const all = global.domain.window_attr.?.dictionary;
         var settings: Settings = .{ .entries = @splat(null) };
         if (instance != null and class != null) {
             const both = nameOf(instance, class);
@@ -193,7 +193,7 @@ pub fn get_icon_image(screen: *screens.Screen, instance: ?[*:0]const u8, class: 
 pub fn wDefaultChangeIcon(instance: ?[*:0]const u8, class: ?[*:0]const u8, file: ?[*:0]const u8) void {
     proplist.case_sensitive = true;
     defer proplist.case_sensitive = false;
-    const all = global.domain.window_attr.*.dictionary.?;
+    const all = global.domain.window_attr.?.dictionary.?;
     const both: ?[:0]u8 = if (instance != null and class != null) nameOf(instance, class) else null;
     defer if (both) |name| gpa.free(name);
     const program = both orelse std.mem.span(instance orelse class orelse everything);
@@ -226,12 +226,12 @@ pub fn wDefaultPurgeInfo(instance: ?[*:0]const u8, class: ?[*:0]const u8) void {
     const name = nameOf(instance, class);
     defer gpa.free(name);
 
-    const all = global.domain.window_attr.*.dictionary.?;
+    const all = global.domain.window_attr.?.dictionary.?;
     if (all.get(name) == null) return;
     all.unset(name);
     save();
 }
 
 fn save() void {
-    if (!preferences.flags.noupdates) plist.save(global.domain.window_attr);
+    if (!preferences.flags.noupdates) plist.save(global.domain.window_attr.?);
 }

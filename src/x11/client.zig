@@ -15,20 +15,21 @@ const screens = @import("../screen.zig");
 const windows = @import("../window.zig");
 
 /// A window of a program, before we manage it.
-pub const Info = extern struct {
-    x: c_int = 0,
-    y: c_int = 0,
-    width: c_int = 0,
-    height: c_int = 0,
-    border_width: c_int = 0,
+pub const Info = struct {
+    x: c_int,
+    y: c_int,
+    width: c_int,
+    height: c_int,
+    border_width: c_int,
     /// Nobody should manage it.
-    unmanaged: c.Bool = c.False,
-    mapped: c.Bool = c.False,
+    unmanaged: bool,
+    mapped: bool,
 
     // Only for x11/
-    visual: [*c]c.Visual = null,
-    depth: c_int = 0,
-    colormap: c.Colormap = 0,
+    /// Null for windows that can show nothing.
+    visual: ?*const c.Visual,
+    depth: c_int,
+    colormap: c.Colormap,
 };
 
 /// What we want to know about the windows of programs.
@@ -268,23 +269,22 @@ pub fn wRootOf(window: c.Window) c.Window {
     return if (geometryOf(window)) |place| place.root else c.None;
 }
 
-/// For any window; nobody has to manage it. False if it is gone.
-pub fn wGetWindowInfo(window: c.Window, info: *Info) c.Bool {
+/// For any window; nobody has to manage it. Null if it is gone.
+pub fn wGetWindowInfo(window: c.Window) ?Info {
     var attributes: c.XWindowAttributes = undefined;
-    if (c.XGetWindowAttributes(display.dpy, window, &attributes) == 0) return c.False;
-    info.* = .{
+    if (c.XGetWindowAttributes(display.dpy, window, &attributes) == 0) return null;
+    return .{
         .x = attributes.x,
         .y = attributes.y,
         .width = attributes.width,
         .height = attributes.height,
         .border_width = attributes.border_width,
-        .unmanaged = attributes.override_redirect,
-        .mapped = @intFromBool(attributes.map_state != c.IsUnmapped),
+        .unmanaged = attributes.override_redirect != 0,
+        .mapped = attributes.map_state != c.IsUnmapped,
         .visual = attributes.visual,
         .depth = attributes.depth,
         .colormap = attributes.colormap,
     };
-    return c.True;
 }
 
 /// The lowest one is the first. Not all of them have to be ours. NULL if the window is

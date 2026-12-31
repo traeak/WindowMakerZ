@@ -355,7 +355,7 @@ fn useImage(file: [*:0]const u8, instance: ?[*:0]const u8, class: ?[*:0]const u8
     defer common.free(name);
     const program = std.mem.span(name);
 
-    const all = global.domain.window_attr.*.dictionary.?;
+    const all = global.domain.window_attr.?.dictionary.?;
     const attributes = all.get(program) orelse new: {
         const attributes: *PropList = .create(.{ .dictionary = .empty });
         defer attributes.release();
@@ -366,7 +366,7 @@ fn useImage(file: [*:0]const u8, instance: ?[*:0]const u8, class: ?[*:0]const u8
     const value: *PropList = .createString(std.mem.span(file));
     defer value.release();
     attributes.set("Icon", value);
-    if (!preferences.flags.noupdates) plist.save(global.domain.window_attr);
+    if (!preferences.flags.noupdates) plist.save(global.domain.window_attr.?);
 }
 
 // The menu

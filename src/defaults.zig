@@ -6,7 +6,6 @@ const global = @import("global.zig");
 const iconpaint = @import("iconpaint.zig");
 const icons = @import("icon.zig");
 const paths = @import("base").paths;
-const plist = @import("plist.zig");
 const rootmenu = @import("rootmenu.zig");
 const screens = @import("screen.zig");
 const proplist = @import("base").proplist;
@@ -21,10 +20,11 @@ const c = common.c;
 const gpa = common.gpa;
 
 /// A file with settings.
-pub const Domain = extern struct {
-    domain_name: [*c]const u8 = null,
-    dictionary: ?*plist.PropList = null,
-    path: [*c]const u8 = null,
+pub const Domain = struct {
+    name: [:0]const u8,
+    path: [:0]const u8,
+    /// What is in it. Null if there is nothing.
+    dictionary: ?*Plist = null,
     /// When the file was changed, in nanoseconds: two changes may be in the same second.
     timestamp: c_longlong = 0,
 };
@@ -42,7 +42,7 @@ pub fn open(name: [:0]const u8, needs_dictionary: bool) *Domain {
     }
 
     const domain = gpa.create(Domain) catch common.oom();
-    domain.* = .{ .domain_name = name.ptr, .dictionary = null, .path = paths.ofDomain(name).ptr, .timestamp = 0 };
+    domain.* = .{ .name = name, .path = paths.ofDomain(name) };
     var own: ?*Plist = null;
     if (modifiedFile(domain.path)) |time| {
         if (readFile(domain)) |list| {
@@ -58,11 +58,11 @@ pub fn open(name: [:0]const u8, needs_dictionary: bool) *Domain {
 }
 
 fn readFile(domain: *const Domain) ?*Plist {
-    return proplist.readFile(std.mem.span(domain.path));
+    return proplist.readFile(domain.path);
 }
 
 /// When the file was changed, or nothing if there is none.
-fn modifiedFile(path: [*c]const u8) ?c_longlong {
+fn modifiedFile(path: [*:0]const u8) ?c_longlong {
     var info: c.struct_stat = undefined;
     return if (c.stat(path, &info) >= 0) modified(info) else null;
 }
@@ -77,23 +77,23 @@ fn isDictionary(list: *const Plist) bool {
 }
 
 fn corrupted(domain: *const Domain) void {
-    common.warning(@src(), tr("Domain %s (%s) of defaults database is corrupted!"), .{ domain.domain_name, domain.path });
+    common.warning(@src(), tr("Domain %s (%s) of defaults database is corrupted!"), .{ domain.name.ptr, domain.path.ptr });
 }
 
 fn unreadable(domain: *const Domain) void {
-    common.warning(@src(), tr("could not load domain %s from user defaults database"), .{domain.domain_name});
+    common.warning(@src(), tr("could not load domain %s from user defaults database"), .{domain.name.ptr});
 }
 
-fn readShared(name: [*:0]const u8, needs_dictionary: bool) ?*Plist {
-    const path = paths.ofGlobalDomain(std.mem.span(name));
+fn readShared(name: [:0]const u8, needs_dictionary: bool) ?*Plist {
+    const path = paths.ofGlobalDomain(name);
     defer gpa.free(path);
     if (modifiedFile(path) == null) return null;
     const shared = proplist.readFile(path) orelse {
-        common.warning(@src(), tr("could not load domain %s from global defaults database"), .{name});
+        common.warning(@src(), tr("could not load domain %s from global defaults database"), .{name.ptr});
         return null;
     };
     if (!needs_dictionary or isDictionary(shared)) return shared;
-    common.warning(@src(), tr("Domain %s (%s) of global defaults database is corrupted!"), .{ name, path.ptr });
+    common.warning(@src(), tr("Domain %s (%s) of global defaults database is corrupted!"), .{ name.ptr, path.ptr });
     shared.release();
     return null;
 }
@@ -147,7 +147,7 @@ fn changed(domain: *const Domain) ?c_longlong {
 }
 
 fn readAgain(domain: *const Domain) ?*Plist {
-    const shared = readShared(domain.domain_name, true);
+    const shared = readShared(domain.name, true);
     if (readFile(domain)) |list| {
         if (isDictionary(list)) return together(shared, list);
         list.release();
@@ -163,7 +163,7 @@ fn replace(domain: *Domain, dictionary: *Plist) void {
 }
 
 fn checkSettings() void {
-    const domain: *Domain = global.domain.wmaker;
+    const domain = global.domain.wmaker.?;
     domain.timestamp = changed(domain) orelse return;
     const dictionary = readAgain(domain) orelse return;
     for (0..screenCount()) |i| if (screenAt(i)) |screen| readSettings(screen, dictionary);
@@ -172,12 +172,12 @@ fn checkSettings() void {
 
 /// Only looks at what is new, unless they are read for the first time.
 pub fn readSettings(screen: *screens.Screen, dictionary: ?*Plist) void {
-    const old = global.domain.wmaker.*.dictionary;
+    const old = global.domain.wmaker.?.dictionary;
     settings.read(screen, dictionary, if (old != dictionary) old else null);
 }
 
 fn checkAttributes() void {
-    const domain: *Domain = global.domain.window_attr;
+    const domain = global.domain.window_attr.?;
     domain.timestamp = changed(domain) orelse return;
     const dictionary = read: {
         // The names of programs are not the same in capitals
@@ -210,7 +210,7 @@ fn updateIcons(screen: *screens.Screen) void {
 }
 
 fn checkMenu() void {
-    const domain: *Domain = global.domain.root_menu;
+    const domain = global.domain.root_menu.?;
     domain.timestamp = changed(domain) orelse return;
     if (readFile(domain)) |menu| {
         // A text is the name of a file with the menu

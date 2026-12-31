@@ -52,7 +52,7 @@ pub fn wCoreCreateTopLevel(
     like: ?*const x11_client.Info,
 ) *Core {
     const look: colors.Look = if (like) |other|
-        .{ .visual = other.visual, .depth = other.depth, .colormap = other.colormap }
+        .{ .visual = other.visual.?, .depth = other.depth, .colormap = other.colormap }
     else
         .of(screen);
     var mask: c_ulong = c.CWBorderPixel | c.CWCursor | c.CWEventMask | c.CWOverrideRedirect | c.CWColormap;

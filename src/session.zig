@@ -166,25 +166,23 @@ fn start(screen: *screens.Screen, command: [*:0]const u8) c.pid_t {
 
 extern "c" fn execvp(file: [*:0]const u8, arguments: [*:null]const ?[*:0]const u8) c_int;
 
-fn readState(screen: *screens.Screen, saved: *const PropList) *savedstates.State {
-    const state = gpa.create(savedstates.State) catch common.oom();
-    state.* = std.mem.zeroInit(savedstates.State, .{
+fn readState(screen: *screens.Screen, saved: *const PropList) savedstates.State {
+    const maximized: c_int = @bitCast(getNumber(saved, "Maximized", "0x%04X"));
+    var state: savedstates.State = .{
         .workspace = if (getText(saved, workspace_key)) |name| workspaceWithName(screen, name) else -1,
-        .shaded = @intFromBool(getBool(saved, "Shaded")),
-        .miniaturized = @intFromBool(getBool(saved, "Miniaturized")),
-        .maximized = @as(c_int, @bitCast(getNumber(saved, "Maximized", "0x%04X"))),
-        .hidden = @intFromBool(getBool(saved, "Hidden")),
+        .shaded = getBool(saved, "Shaded"),
+        .miniaturized = getBool(saved, "Miniaturized"),
+        .maximized = if (maximized > 0) .fromNumber(maximized) else null,
+        .hidden = getBool(saved, "Hidden"),
         .window_shortcuts = getNumber(saved, "ShortcutMask", "%u"),
-    });
+    };
     if (getText(saved, "MarkKey")) |label| {
         if (label.len > 0) state.mark_key = common.copyText(label);
     }
     if (getText(saved, "Geometry")) |text| {
-        const complete = c.sscanf(text.ptr, "%ix%i+%i+%i", &state.w, &state.h, &state.x, &state.y) == 4;
-        if (!complete or state.w == 0 or state.h == 0) {
-            state.w = 0;
-            state.h = 0;
-        }
+        var place: window_zig.Window.Place = .{};
+        const complete = c.sscanf(text.ptr, "%ix%i+%i+%i", &place.width, &place.height, &place.x, &place.y) == 4;
+        if (complete and place.width != 0 and place.height != 0) state.place = place;
     }
     return state;
 }
@@ -245,7 +243,7 @@ fn restore(screen: *screens.Screen, saved: *const PropList) void {
     if (pid > 0) {
         savedstates.wWindowAddSavedState(name.instance, name.class, command, pid, state);
     } else {
-        state.destroy();
+        state.free();
     }
 }
 

@@ -154,8 +154,7 @@ pub fn wClientCheckProperty(window: *Window, property: c.Atom) void {
         c.XA_WM_COMMAND => commandChanged(window),
         c.XA_WM_HINTS => hintsChanged(window),
         c.XA_WM_NORMAL_HINTS => {
-            var info: x11_client.Info = undefined;
-            if (x11_client.wGetWindowInfo(window.client_win, &info) != 0) readNormalHints(window, null);
+            if (x11_client.wGetWindowInfo(window.client_win) != null) readNormalHints(window, null);
         },
         c.XA_WM_TRANSIENT_FOR => ownerChanged(window),
         else => if (property == atoms.wm.protocols) {
@@ -310,9 +309,9 @@ fn endGroup(screen: *screens.Screen, group: *leaders.Group) void {
         if (window.main_window != c.None) _ = applications.wApplicationCreate(window);
     }
     if (group.leader != c.None) x11_client.wDestroyFakeLeader(group.leader);
-    group.retainCount = 0;
+    group.uses = 0;
     group.leader = c.None;
-    group.origLeader = c.None;
+    group.original_leader = c.None;
 }
 
 const Place = struct { x: *c_int, y: *c_int, width: *c_uint, height: *c_uint };

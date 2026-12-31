@@ -4,34 +4,32 @@
 const std = @import("std");
 const common = @import("common.zig");
 const cores = @import("x11/window.zig");
+const Directions = @import("directions.zig").Directions;
 const global = @import("global.zig");
 const names = @import("names.zig");
 const properties = @import("x11/properties.zig");
-const window_zig = @import("window.zig");
+const Window = @import("window.zig").Window;
 const windowlist = @import("windowlist.zig");
 const c = common.c;
 const gpa = common.gpa;
 
 /// What is kept of a window.
-pub const State = extern struct {
-    workspace: c_int = 0,
-    miniaturized: c_int = 0,
-    maximized: c_int = 0,
-    shaded: c_int = 0,
-    hidden: c_int = 0,
-    /// The original geometry, if it is maximized.
-    x: c_int = 0,
-    y: c_int = 0,
-    w: c_uint = 0,
-    h: c_uint = 0,
+pub const State = struct {
+    /// Negative if that is not known.
+    workspace: c_int = -1,
+    miniaturized: bool = false,
+    shaded: bool = false,
+    hidden: bool = false,
+    /// Null if that is not known.
+    maximized: ?Directions = null,
+    /// The original one, if it is maximized. Null if that is not known.
+    place: ?Window.Place = null,
     /// One bit for each number.
     window_shortcuts: c_uint = 0,
-    mark_key: [*c]u8 = null,
+    mark_key: ?[*:0]u8 = null,
 
-    /// If no window needs it.
-    pub fn destroy(state: *State) void {
+    pub fn free(state: State) void {
         common.free(state.mark_key);
-        gpa.destroy(state);
     }
 };
 
@@ -42,14 +40,14 @@ pub const Saved = struct {
     class: ?[*:0]u8,
     command: ?[*:0]u8,
     process: c.pid_t,
-    state: *State,
+    state: State,
     next: ?*Saved,
 
     fn destroy(saved: *Saved) void {
         common.free(saved.instance);
         common.free(saved.class);
         common.free(saved.command);
-        saved.state.destroy();
+        saved.state.free();
         gpa.destroy(saved);
     }
 };
@@ -57,8 +55,8 @@ pub const Saved = struct {
 /// The newest one first.
 var first: ?*Saved = null;
 
-/// Copies the texts and takes the state, which free() can free.
-pub fn wWindowAddSavedState(instance: ?[*:0]const u8, class: ?[*:0]const u8, command: ?[*:0]const u8, process: c.pid_t, state: *State) void {
+/// Copies the texts and takes the state.
+pub fn wWindowAddSavedState(instance: ?[*:0]const u8, class: ?[*:0]const u8, command: ?[*:0]const u8, process: c.pid_t, state: State) void {
     const saved = gpa.create(Saved) catch common.oom();
     saved.* = .{
         .instance = copy(instance),
@@ -113,32 +111,39 @@ pub fn forgetProcess(process: c.pid_t) void {
 
 // Properties, for a restart of the window manager
 
-/// Free the mark with free().
+/// For free().
 pub fn beforeRestart(window: c.Window) ?State {
     const atoms = &global.atom.wmaker;
     const data = properties.wTakeNumbers(window, atoms.state, atoms.state, 10, null) orelse return null;
     defer common.free(data);
     var state: State = .{
         .workspace = @truncate(data[0]),
-        .miniaturized = @truncate(data[1]),
-        .shaded = @truncate(data[2]),
-        .hidden = @truncate(data[3]),
-        .maximized = @truncate(data[4]),
-        .x = @truncate(data[5]),
-        .y = @truncate(data[6]),
-        .w = @truncate(@as(c_ulong, @bitCast(data[7]))),
-        .h = @truncate(@as(c_ulong, @bitCast(data[8]))),
+        .miniaturized = isSet(data[1]),
+        .shaded = isSet(data[2]),
+        .hidden = isSet(data[3]),
+        .maximized = .fromNumber(@truncate(data[4])),
+        .place = .{
+            .x = @truncate(data[5]),
+            .y = @truncate(data[6]),
+            .width = @truncate(@as(c_ulong, @bitCast(data[7]))),
+            .height = @truncate(@as(c_ulong, @bitCast(data[8]))),
+        },
         .window_shortcuts = @truncate(@as(c_ulong, @bitCast(data[9]))),
         .mark_key = properties.wTakeText(window, atoms.mark_key, c.XA_STRING, null),
     };
-    if (state.mark_key != null and state.mark_key[0] == 0) {
-        common.free(state.mark_key);
+    if (state.mark_key) |label| if (label[0] == 0) {
+        common.free(label);
         state.mark_key = null;
-    }
+    };
     return state;
 }
 
-pub fn wWindowSaveState(window: *const window_zig.Window) void {
+/// Only 32 bits of a number count.
+fn isSet(number: c_long) bool {
+    return @as(c_int, @truncate(number)) != 0;
+}
+
+pub fn wWindowSaveState(window: *const Window) void {
     const atoms = &global.atom.wmaker;
     const flags = &window.flags;
     const core: *const cores.Core = window.frame.?.core;
