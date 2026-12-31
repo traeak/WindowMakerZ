@@ -101,8 +101,8 @@ fn readAll(input: c_int, longest: usize) error{ OutOfMemory, TooLong, Failed }![
 
 var last_error: c_int = c.Success;
 
-fn rememberError(_: ?*c.Display, event: [*c]c.XErrorEvent) callconv(.c) c_int {
-    last_error = event.*.error_code;
+fn rememberError(_: ?*c.Display, event: ?*c.XErrorEvent) callconv(.c) c_int {
+    last_error = event.?.error_code;
     return 0;
 }
 

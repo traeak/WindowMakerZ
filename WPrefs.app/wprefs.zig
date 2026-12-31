@@ -15,9 +15,10 @@ const window = @import("window.zig");
 const c = common.c;
 const tr = common.tr;
 
-pub export fn main(count: c_int, arguments: [*c][*c]u8) c_int {
-    base.start(arguments[0]);
-    resources.init(std.mem.span(@as([*:0]const u8, arguments[0])));
+pub export fn main(count: c_int, arguments: [*:null]?[*:0]u8) c_int {
+    const program = arguments[0].?;
+    base.start(program);
+    resources.init(std.mem.span(program));
     if (@hasDecl(c, "I18N")) openTranslations();
 
     const argv: []const [*:0]const u8 = @ptrCast(arguments[0..@intCast(count)]);

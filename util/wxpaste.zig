@@ -81,11 +81,11 @@ fn receive(display: *c.Display, window: c.Window, property: c.Atom, wanted: c.At
     var bits: c_int = 0;
     var length: c_ulong = 0;
     var rest: c_ulong = 0;
-    var data: [*c]u8 = null;
+    var data: ?[*]u8 = null;
     const longest = 4 * 1024 * 1024;
     if (c.XGetWindowProperty(display, window, property, 0, longest / 4, c.False, wanted, &kind, &bits, &length, &rest, &data) != c.Success) return null;
     if (kind != wanted or bits != 8) return null;
-    return data[0..length];
+    return (data orelse return null)[0..length];
 }
 
 /// The standard for selections does not allow CurrentTime. The time comes with the event for a

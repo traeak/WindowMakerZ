@@ -49,13 +49,13 @@ pub const Clipboard = struct {
     pub fn copy(clipboard: *Clipboard, image: *c.RImage) void {
         clipboard.forget();
         for (&clipboard.formats) |*format| {
-            var data: [*c]u8 = undefined;
+            var data: ?[*]u8 = null;
             var size: usize = undefined;
             if (c.RSaveRawImage(image, format.name, &data, &size) == 0) {
                 _ = c.fprintf(c.stderr, "Error: failed to convert image to %s\n", format.name.ptr);
                 return clipboard.forget();
             }
-            format.data = data[0..size];
+            format.data = data.?[0..size];
         }
         _ = c.XSetSelectionOwner(clipboard.display, clipboard.selection, clipboard.window, c.CurrentTime);
         if (c.XGetSelectionOwner(clipboard.display, clipboard.selection) != clipboard.window) {

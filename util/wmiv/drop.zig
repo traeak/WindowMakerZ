@@ -98,12 +98,12 @@ pub const Drop = struct {
         var bits: c_int = undefined;
         var count: c_ulong = undefined;
         var left: c_ulong = undefined;
-        var data: [*c]u8 = null;
+        var data: ?[*]u8 = null;
         if (c.XGetWindowProperty(protocol.display, protocol.window, protocol.atom(.WMIV_DROP), 0, 0x1fffffff, c.True, c.AnyPropertyType, &kind, &bits, &count, &left, &data) != c.Success) return .nothing;
         defer _ = c.XFree(data);
         if (kind == protocol.atom(.INCR)) return .parts;
         if (kind == c.None) return .nothing;
-        if (bits == 8) drop.text.appendSlice(gpa, data[0..count]) catch common.oom();
+        if (bits == 8) drop.text.appendSlice(gpa, data.?[0..count]) catch common.oom();
         return .text;
     }
 

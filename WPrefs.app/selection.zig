@@ -44,13 +44,13 @@ pub fn receive(answer: *const c.XSelectionEvent, buffer: *Buffer) ?[]const u8 {
     var format: c_int = 0;
     var length: c_ulong = 0;
     var left: c_ulong = 0;
-    var data: [*c]u8 = null;
+    var data: ?[*]u8 = null;
     if (c.XGetWindowProperty(display, answer.requestor, answer.property, 0, longest / 4, c.True, c.AnyPropertyType, &kind, &format, &length, &left, &data) != c.Success) return null;
-    if (data == null) return null;
-    defer _ = c.XFree(data);
+    const bytes = data orelse return null;
+    defer _ = c.XFree(bytes);
     if (format != 8) return null;
-    if (kind == c.XA_STRING) return inputmethod.fromLatin1(data[0..length], buffer);
-    @memcpy(buffer[0..length], data[0..length]);
+    if (kind == c.XA_STRING) return inputmethod.fromLatin1(bytes[0..length], buffer);
+    @memcpy(buffer[0..length], bytes[0..length]);
     return buffer[0..length];
 }
 

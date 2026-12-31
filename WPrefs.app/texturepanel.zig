@@ -246,7 +246,7 @@ pub const TexturePanel = struct {
             } else if (std.ascii.toLower(kind[0]) == 't') {
                 texture.kind.choose(@backingInt(Kind.textured_gradient));
                 const text = wanted.textAt(2).?;
-                var end: [*c]u8 = null;
+                var end: ?[*]u8 = null;
                 const opacity = c.strtol(text, &end, 0);
                 texture.opacity.setValue(if (end == @constCast(text.ptr)) 180 else std.math.lossyCast(i32, opacity));
                 texture.setWell(texture.from, wanted, 3);

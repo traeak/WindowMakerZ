@@ -86,7 +86,7 @@ const Saver = struct {
     row: []u8,
     library: c.jpeg_compress_struct,
     /// Allocated by libjpeg.
-    file: [*c]u8 = null,
+    file: ?[*]u8 = null,
     len: c_ulong = 0,
     has_file: bool = false,
 
@@ -129,7 +129,7 @@ pub fn save(image: *const Image, title: ?[*:0]const u8) error{ OutOfMemory, Libr
         if (saver.has_file) saver.library.dest.*.term_destination.?(&saver.library);
         return error.Library;
     }
-    return gpa.dupe(u8, saver.file[0..saver.len]);
+    return gpa.dupe(u8, saver.file.?[0..saver.len]);
 }
 
 /// There is no transparency in these files: what cannot be seen at all becomes white.

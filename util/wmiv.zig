@@ -47,7 +47,7 @@ const options = [_]c.option{
     std.mem.zeroes(c.option),
 };
 
-pub export fn main(count: c_int, arguments: [*c][*c]u8) c_int {
+pub export fn main(count: c_int, arguments: [*:null]?[*:0]u8) c_int {
     var skips_unknown = false;
     while (true) switch (c.getopt_long(count, arguments, "hiv", &options, null)) {
         -1 => break,
@@ -75,7 +75,7 @@ pub export fn main(count: c_int, arguments: [*c][*c]u8) c_int {
     _ = c.atexit(archive.removeFolders);
     var files: Files = .{ .gpa = gpa };
     const names = arguments[@intCast(c.optind)..@intCast(count)];
-    for (names) |name| add(&files, std.mem.span(name)) catch common.oom();
+    for (names) |name| add(&files, std.mem.span(name.?)) catch common.oom();
     if (names.len == 0) files.add(".") catch common.oom();
 
     var viewer: Viewer = .{
@@ -110,8 +110,9 @@ var our_window: c.Window = c.None;
 var default_error_handler: c.XErrorHandler = null;
 
 /// Windows of other programs can be gone at any time.
-fn ignoreLostWindows(display: ?*c.Display, event: [*c]c.XErrorEvent) callconv(.c) c_int {
-    if (event.*.error_code == c.BadWindow and event.*.resourceid != our_window) return 0;
+fn ignoreLostWindows(display: ?*c.Display, event: ?*c.XErrorEvent) callconv(.c) c_int {
+    const failure = event.?;
+    if (failure.error_code == c.BadWindow and failure.resourceid != our_window) return 0;
     return default_error_handler.?(display, event);
 }
 
@@ -159,7 +160,7 @@ const Program = struct {
         };
     }
 
-    fn createWindow(program: *Program, count: c_int, arguments: [*c][*c]u8) void {
+    fn createWindow(program: *Program, count: c_int, arguments: [*:null]?[*:0]u8) void {
         const display = program.display;
         const window = program.window;
         _ = c.XSelectInput(display, window, c.KeyPressMask | c.StructureNotifyMask | c.ExposureMask | c.ButtonPressMask |
@@ -185,10 +186,10 @@ const Program = struct {
 
         var size_hints = std.mem.zeroes(c.XSizeHints);
         var class: c.XClassHint = .{ .res_name = @constCast("wmiv"), .res_class = @constCast("wmiv") };
-        var names = [_][*c]u8{@constCast("wmiv")};
+        var names = [_]?[*]u8{@constCast("wmiv")};
         var icon_name: c.XTextProperty = undefined;
         const has_name = c.XStringListToTextProperty(&names, 1, &icon_name) != 0;
-        c.XSetWMProperties(display, window, null, if (has_name) &icon_name else null, arguments, count, &size_hints, &hints, &class);
+        c.XSetWMProperties(display, window, null, if (has_name) &icon_name else null, @ptrCast(arguments), count, &size_hints, &hints, &class);
         if (has_name) _ = c.XFree(icon_name.value);
         _ = c.XMapWindow(display, window);
 
@@ -223,12 +224,12 @@ const Program = struct {
             var bits: c_int = undefined;
             var count: c_ulong = undefined;
             var left: c_ulong = undefined;
-            var data: [*c]u8 = null;
+            var data: ?[*]u8 = null;
             if (c.XGetWindowProperty(program.display, program.window, property, 0, 4, c.False, c.XA_CARDINAL, &kind, &bits, &count, &left, &data) == c.Success) {
                 defer _ = c.XFree(data);
                 if (kind == c.XA_CARDINAL and bits == 32 and count == 4) {
                     // Left, right, top and bottom
-                    const sides: *const [4]c_ulong = @ptrCast(@alignCast(data));
+                    const sides: *const [4]c_ulong = @ptrCast(@alignCast(data.?));
                     return .{ .width = @intCast(sides[0] + sides[1]), .height = @intCast(sides[2] + sides[3]) };
                 }
             }

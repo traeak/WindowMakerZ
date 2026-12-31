@@ -14,7 +14,7 @@ fn jumpOf(png: *c.png_struct) *c.jmp_buf {
 /// Libpng tells the user what is wrong, except when testing.
 const on_error = if (@import("builtin").is_test) &leave else null;
 
-fn leave(png: ?*c.png_struct, _: [*c]const u8) callconv(.c) void {
+fn leave(png: ?*c.png_struct, _: ?[*]const u8) callconv(.c) void {
     c.png_longjmp(png, 1);
 }
 
@@ -28,10 +28,10 @@ const Loader = struct {
     image: ?*Image = null,
     out_of_memory: bool = false,
 
-    fn read(png: ?*c.png_struct, to: [*c]u8, len: usize) callconv(.c) void {
+    fn read(png: ?*c.png_struct, to: ?[*]u8, len: usize) callconv(.c) void {
         const loader: *Loader = @ptrCast(@alignCast(c.png_get_io_ptr(png)));
         if (loader.file.len < len) c.png_error(png, "Read Error");
-        @memcpy(to[0..len], loader.file[0..len]);
+        @memcpy(to.?[0..len], loader.file[0..len]);
         loader.file = loader.file[len..];
     }
 
@@ -92,9 +92,9 @@ const Saver = struct {
     info: ?*c.png_info = null,
     file: std.ArrayList(u8) = .empty,
 
-    fn write(png: ?*c.png_struct, from: [*c]u8, len: usize) callconv(.c) void {
+    fn write(png: ?*c.png_struct, from: ?[*]u8, len: usize) callconv(.c) void {
         const saver: *Saver = @ptrCast(@alignCast(c.png_get_io_ptr(png)));
-        saver.file.appendSlice(gpa, from[0..len]) catch c.png_error(png, "Out of memory");
+        saver.file.appendSlice(gpa, from.?[0..len]) catch c.png_error(png, "Out of memory");
     }
 
     fn flush(_: ?*c.png_struct) callconv(.c) void {}

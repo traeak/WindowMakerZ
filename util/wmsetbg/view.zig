@@ -90,6 +90,6 @@ fn findMonitors(display: *c.Display) ?[]const Rect {
 }
 
 /// Why wrlib failed.
-pub fn reason() [*c]const u8 {
+pub fn reason() [*:0]const u8 {
     return c.RMessageForError(c.RErrorCode);
 }

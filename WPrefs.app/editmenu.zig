@@ -636,12 +636,13 @@ const Target = struct {
         for (shared.all.items) |menu| if (menu.window()) |own| if (own.top.id == window) return menu;
         var root: c.Window = undefined;
         var parent: c.Window = undefined;
-        var children: [*c]c.Window = null;
+        var found: ?[*]c.Window = null;
         var count: c_uint = 0;
         // Windows may disappear meanwhile
         const old_handler = c.XSetErrorHandler(ignoreError);
         defer _ = c.XSetErrorHandler(old_handler);
-        if (c.XQueryTree(display, window, &root, &parent, &children, &count) == 0 or children == null) return null;
+        if (c.XQueryTree(display, window, &root, &parent, &found, &count) == 0) return null;
+        const children = found orelse return null;
         defer _ = c.XFree(children);
         var i: usize = count;
         while (i > 0) {
@@ -655,7 +656,7 @@ const Target = struct {
         return null;
     }
 
-    fn ignoreError(_: ?*c.Display, _: [*c]c.XErrorEvent) callconv(.c) c_int {
+    fn ignoreError(_: ?*c.Display, _: ?*c.XErrorEvent) callconv(.c) c_int {
         return 0;
     }
 };

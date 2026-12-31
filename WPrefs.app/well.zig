@@ -142,7 +142,7 @@ fn wellAt(host: *const Host, place: [2]i32) ?*Well {
     } else null;
 }
 
-fn ignoreError(_: ?*c.Display, _: [*c]c.XErrorEvent) callconv(.c) c_int {
+fn ignoreError(_: ?*c.Display, _: ?*c.XErrorEvent) callconv(.c) c_int {
     return 0;
 }
 

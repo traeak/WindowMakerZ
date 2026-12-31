@@ -153,11 +153,11 @@ fn use(context: *c.RContext, info: *const c.XVisualInfo) void {
 fn useColormap(context: *c.RContext) void {
     const root = c.XRootWindow(context.dpy, context.screen_number);
     const visual: *const c.Visual = context.visual;
-    var maps: [*c]c.XStandardColormap = null;
+    var maps: ?[*]c.XStandardColormap = null;
     var count: c_int = 0;
     if (c.XGetRGBColormaps(context.dpy, root, &maps, &count, c.XA_RGB_DEFAULT_MAP) != 0) {
         defer _ = c.XFree(maps);
-        for (maps[0..@intCast(count)]) |map| {
+        for (maps.?[0..@intCast(count)]) |map| {
             if (map.visualid != visual.visualid or map.colormap == c.None) continue;
             context.cmap = map.colormap;
             return;

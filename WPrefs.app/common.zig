@@ -45,9 +45,9 @@ pub const fatal = base.fatal;
 
 /// The caller has to free it. The format is that of printf().
 pub fn print(format: [*:0]const u8, args: anytype) error{OutOfMemory}![:0]u8 {
-    const n = @call(.auto, c.snprintf, .{ @as([*c]u8, null), @as(usize, 0), format } ++ args);
+    const n = @call(.auto, c.snprintf, .{ @as(?[*]u8, null), @as(usize, 0), format } ++ args);
     const result = try gpa.allocSentinel(u8, @intCast(n), 0);
-    _ = @call(.auto, c.snprintf, .{ @as([*c]u8, result.ptr), result.len + 1, format } ++ args);
+    _ = @call(.auto, c.snprintf, .{ result.ptr, result.len + 1, format } ++ args);
     return result;
 }
 

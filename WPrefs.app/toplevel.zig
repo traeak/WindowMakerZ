@@ -213,7 +213,7 @@ pub const TopLevel = struct {
 
     pub fn setTitle(window: *TopLevel, title: [:0]const u8) void {
         const display = window.display;
-        var list = [_][*c]u8{@constCast(title.ptr)};
+        var list = [_]?[*]u8{@constCast(title.ptr)};
         var property: c.XTextProperty = undefined;
         const result = c.XmbTextListToTextProperty(display, &list, 1, c.XStdICCTextStyle, &property);
         if (result == c.XNoMemory or result == c.XLocaleNotSupported) {

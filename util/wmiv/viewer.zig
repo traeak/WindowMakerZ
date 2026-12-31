@@ -174,7 +174,7 @@ pub const Viewer = struct {
             std.fmt.allocPrintSentinel(gpa, "wmiv - {d}/{d} - {s}", .{ viewer.files.position + 1, viewer.files.count(), path }, 0)) catch common.oom();
         defer gpa.free(title);
 
-        var list = [_][*c]u8{title.ptr};
+        var list = [_]?[*]u8{title.ptr};
         var property: c.XTextProperty = undefined;
         if (c.Xutf8TextListToTextProperty(viewer.display, &list, 1, c.XUTF8StringStyle, &property) < 0) return;
         defer _ = c.XFree(property.value);

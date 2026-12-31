@@ -62,7 +62,7 @@ fn announce(view: *const View, pixmap: c.Pixmap) void {
     _ = c.XSync(display, c.False);
 }
 
-fn ignoreError(_: ?*c.Display, _: [*c]c.XErrorEvent) callconv(.c) c_int {
+fn ignoreError(_: ?*c.Display, _: ?*c.XErrorEvent) callconv(.c) c_int {
     return 0;
 }
 
@@ -71,10 +71,10 @@ fn pixmapIn(view: *const View, property: c.Atom) c.Pixmap {
     var format: c_int = undefined;
     var length: c_ulong = undefined;
     var rest: c_ulong = undefined;
-    var data: [*c]u8 = null;
+    var data: ?[*]u8 = null;
     if (c.XGetWindowProperty(view.display, view.root, property, 0, 1, c.False, c.AnyPropertyType, &kind, &format, &length, &rest, &data) != c.Success) return c.None;
-    if (data == null) return c.None;
-    defer _ = c.XFree(data);
+    const bytes = data orelse return c.None;
+    defer _ = c.XFree(bytes);
     if (kind != c.XA_PIXMAP or format != 32 or length != 1) return c.None;
-    return std.mem.bytesToValue(c.Pixmap, data[0..@sizeOf(c.Pixmap)]);
+    return std.mem.bytesToValue(c.Pixmap, bytes[0..@sizeOf(c.Pixmap)]);
 }

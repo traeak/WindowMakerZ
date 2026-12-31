@@ -45,10 +45,9 @@ pub fn gradient(w: i32, h: i32, from: c.RColor, to: c.RColor, direction: Directi
 
 /// There has to be at least one color.
 pub fn multiGradient(w: i32, h: i32, colors: []const c.RColor, direction: Direction) *render.Image {
-    const pointers = common.gpa.alloc([*c]c.RColor, colors.len + 1) catch common.oom();
+    const pointers = common.gpa.allocSentinel(?*c.RColor, colors.len, null) catch common.oom();
     defer common.gpa.free(pointers);
-    for (pointers[0..colors.len], colors) |*pointer, *color| pointer.* = @constCast(color);
-    pointers[colors.len] = null;
+    for (pointers, colors) |*pointer, *color| pointer.* = @constCast(color);
     return made(c.RRenderMultiGradient(@intCast(w), @intCast(h), pointers.ptr, direction.style()));
 }
 

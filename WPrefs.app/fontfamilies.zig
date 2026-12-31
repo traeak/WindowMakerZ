@@ -145,9 +145,9 @@ pub fn read() error{OutOfMemory}![]const Family {
 
 /// Valid as long as the pattern.
 pub fn nameOf(pattern: *c.FcPattern) ?[:0]const u8 {
-    var name: [*c]c.FcChar8 = undefined;
-    if (c.FcPatternGetString(pattern, c.FC_FAMILY, 0, &name) != c.FcResultMatch) return null;
-    return std.mem.span(@as([*:0]const u8, name));
+    var name: ?[*:0]c.FcChar8 = null;
+    if (c.FcPatternGetString(pattern, c.FC_FAMILY, 0, @ptrCast(&name)) != c.FcResultMatch) return null;
+    return std.mem.span(name.?);
 }
 
 fn integer(pattern: *c.FcPattern, property: [*:0]const u8) ?c_int {
