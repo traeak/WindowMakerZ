@@ -24,6 +24,7 @@
 #include <X11/XKBlib.h>
 #include <X11/cursorfont.h>
 #include <X11/extensions/Xrender.h>
+#include <X11/extensions/sync.h>
 #ifdef USE_RANDR
 #include <X11/extensions/Xrandr.h>
 #endif

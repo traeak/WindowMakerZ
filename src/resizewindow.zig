@@ -10,6 +10,7 @@ const ewmh = @import("ewmh.zig");
 const framewin = @import("framewin.zig");
 const geometryview = @import("geometryview.zig");
 const input = @import("x11/input.zig");
+const Pace = @import("x11/pace.zig").Pace;
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const Rect = @import("freespace.zig").Rect;
@@ -83,10 +84,15 @@ pub fn wMouseResizeWindow(window: *windows.Window, press: *const events.Event) v
     selectwindows.unselectAll(window.screen_ptr);
 
     var resize: Resize = .init(window, press);
+    defer resize.pace.stop();
     var event: events.Event = undefined;
     while (true) {
-        events.wWaitForEvent(c.KeyPressMask | c.ButtonMotionMask | c.ButtonReleaseMask |
-            c.PointerMotionHintMask | c.ButtonPressMask | c.ExposureMask, &event);
+        if (!resize.pace.wait(c.KeyPressMask | c.ButtonMotionMask | c.ButtonReleaseMask |
+            c.PointerMotionHintMask | c.ButtonPressMask | c.ExposureMask, &event))
+        {
+            resize.catchUp();
+            continue;
+        }
         if (drag.isTooSoon(&event)) continue;
         switch (event.type) {
             c.KeyPress => resize.keyPressed(&event),
@@ -113,6 +119,10 @@ const Resize = struct {
     is_opaque: bool,
     started: bool = false,
     sides: Sides,
+    /// How fast the program can draw.
+    pace: Pace,
+    /// The window does not have the last size yet.
+    is_late: bool = false,
 
     /// The height of the title bar and the resize bar.
     bars: i64,
@@ -133,6 +143,7 @@ const Resize = struct {
             .press = press,
             .is_opaque = preferences.opaque_resize,
             .sides = if (window.asked_drag) |direction| .wanted(direction) else .{},
+            .pace = if (preferences.opaque_resize) .start(window) else .{ .window = window },
             .bars = @as(i64, frame.top_width) + frame.bottom_width,
             .before = rect,
             .rect = rect,
@@ -183,9 +194,25 @@ const Resize = struct {
             resize.showSize();
             input.wUngrabServer();
             resize.centerDisplay();
-            resize.configure();
+            resize.is_late = resize.pace.is_drawing;
+            if (!resize.is_late) resize.configureInPace();
             resize.showSize();
         }
+    }
+
+    /// The program is done with the size before.
+    fn catchUp(resize: *Resize) void {
+        if (!resize.is_late) return;
+        resize.is_late = false;
+        resize.showSize();
+        resize.configureInPace();
+        resize.showSize();
+    }
+
+    fn configureInPace(resize: *Resize) void {
+        const client = resize.window.client;
+        if (resize.rect.w != client.width or resize.rect.h - resize.bars != client.height) resize.pace.announce();
+        resize.configure();
     }
 
     fn centerDisplay(resize: *const Resize) void {

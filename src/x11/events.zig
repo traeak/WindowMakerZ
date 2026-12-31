@@ -82,23 +82,44 @@ pub fn wNextEvent(event: *Event) void {
 
 /// The oldest one that the mask selects, or the next to come.
 pub fn wWaitForEvent(mask: c_long, event: *Event) void {
+    const always = true;
+    _ = wWaitForEventWhile(&always, mask, null, event);
+}
+
+/// Also takes those of another type, which may have no mask. Returns false if a timer has
+/// changed the condition meanwhile.
+pub fn wWaitForEventWhile(condition: *const bool, mask: c_long, kind: ?c_int, event: *Event) bool {
+    const wanted: Wanted = .{ .mask = mask, .kind = kind };
     handlers.checkTimers();
-    while (!wTakeEventOf(mask, c.None, event)) {
-        while (!arrives(mask, false) and handlers.checkIdle()) handlers.checkTimers();
-        if (wTakeEventOf(mask, c.None, event)) return;
-        _ = arrives(mask, true);
+    while (condition.*) {
+        if (wanted.take(event)) return true;
+        while (!arrives(wanted, false) and handlers.checkIdle()) handlers.checkTimers();
+        if (wanted.take(event)) return true;
+        if (!condition.*) break;
+        _ = arrives(wanted, true);
         handlers.checkTimers();
     }
+    return false;
 }
+
+const Wanted = struct {
+    mask: c_long,
+    kind: ?c_int,
+
+    fn take(wanted: Wanted, event: *Event) bool {
+        if (wTakeEventOf(wanted.mask, c.None, event)) return true;
+        return wTakeEvent(wanted.kind orelse return false, c.None, event);
+    }
+};
 
 /// Whether there is one. If it has to wait, it also returns when a timer is due,
 /// or when something else than the server wants attention.
-fn arrives(mask: ?c_long, wait: bool) bool {
-    // Both send our requests if there is no event yet, so we do not need an answer
-    if (mask) |wanted| {
-        var event: c.XEvent = undefined;
-        if (c.XCheckMaskEvent(display.dpy, wanted, &event) != 0) {
-            _ = c.XPutBackEvent(display.dpy, &event);
+fn arrives(which: ?Wanted, wait: bool) bool {
+    // All of them send our requests if there is no event yet, so we do not need an answer
+    if (which) |wanted| {
+        var event: Event = undefined;
+        if (wanted.take(&event)) {
+            putBack(&event.x11);
             return true;
         }
     } else if (c.XPending(display.dpy) != 0) return true;

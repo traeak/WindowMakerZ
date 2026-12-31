@@ -49,6 +49,9 @@ pub fn wFindExtensions() void {
     var first_error: c_int = undefined;
     if (@hasDecl(c, "USE_XSHAPE")) known.shape.supported = c.XShapeQueryExtension(dpy, &known.shape.event_base, &first_error) != 0;
     if (@hasDecl(c, "USE_RANDR")) known.randr.supported = findRandR(&known.randr.event_base);
+    var major: c_int = undefined;
+    var minor: c_int = undefined;
+    known.sync.supported = c.XSyncQueryExtension(dpy, &known.sync.event_base, &first_error) != 0 and c.XSyncInitialize(dpy, &major, &minor) != 0;
     known.xkb.supported = c.XkbQueryExtension(dpy, null, &known.xkb.event_base, null, null, null) != 0;
 }
 

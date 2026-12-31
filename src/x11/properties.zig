@@ -7,6 +7,7 @@
 const std = @import("std");
 const common = @import("../common.zig");
 const display = @import("display.zig");
+const ewmh = @import("../ewmh.zig");
 const global = @import("../global.zig");
 const gnustep = @import("../gnustep.zig");
 const screens = @import("../screen.zig");
@@ -21,6 +22,8 @@ pub const Protocols = struct {
     SAVE_YOURSELF: bool = false,
     /// Of GNUstep.
     MINIATURIZE_WINDOW: bool = false,
+    /// Tells when it has drawn the new size.
+    SYNC_REQUEST: bool = false,
 };
 
 const Property = struct {
@@ -511,6 +514,8 @@ pub fn PropGetProtocols(window: c.Window, protocols: *Protocols) void {
             protocols.SAVE_YOURSELF = true;
         } else if (protocol == atoms.gnustep.wm_miniaturize_window) {
             protocols.MINIATURIZE_WINDOW = true;
+        } else if (protocol == ewmh.atom(.wm_sync_request)) {
+            protocols.SYNC_REQUEST = true;
         }
     }
 }

@@ -92,6 +92,7 @@ pub var xext: struct {
     shape: Extension = .{},
     xkb: Extension = .{},
     randr: Extension = .{},
+    sync: Extension = .{},
 } = .{};
 
 /// For the keyboard.
