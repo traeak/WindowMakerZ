@@ -126,7 +126,8 @@ fn moveToWorkspace(window: *windows.Window, wanted: c_long) void {
 fn place(window: *windows.Window, data: *const [5]c_long) void {
     const given: c_ulong = @bitCast(data[0]);
     const gravity: c_int = @intCast(given & 0xff);
-    const hints = window.normal_hints.?;
+    // Our own dialogs have none
+    const hints = window.normal_hints orelse return;
     const usual = hints.win_gravity;
     if (gravity != 0) hints.win_gravity = gravity;
     // The window may get other hints meanwhile, but not lose them
