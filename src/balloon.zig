@@ -11,6 +11,7 @@ const present = @import("x11/present.zig");
 const x11_client = @import("x11/client.zig");
 const applications = @import("application.zig");
 const framewin = @import("framewin.zig");
+const docks = @import("dock.zig");
 const icons = @import("icon.zig");
 const screens = @import("screen.zig");
 const appicons = @import("appicon.zig");
@@ -132,7 +133,7 @@ fn enteredAppIcon(app_icon: *appicons.AppIcon, kind: objects.Kind) void {
 }
 
 fn describe(screen: *screens.Screen, app_icon: *appicons.AppIcon, docked: bool) ?[*:0]u8 {
-    if (app_icon == screen.clip_icon) {
+    if (docks.isMainClipIcon(app_icon)) {
         // There is not much space for the name of the workspace
         const name = workspaces.at(screen, workspaces.ofClip(app_icon.dock.?)).name;
         return if (std.mem.span(name).len > 5) common.copyText(name) else null;

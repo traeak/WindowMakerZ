@@ -88,7 +88,7 @@ fn pressed(object: *objects.Object, event: *events.Event) void {
             if (has(event, c.ShiftMask) and !dock_file.isMainClipIcon(icon) and dock.type != .dock) return icons.wIconSelect(icon.icon);
             if (is_main) {
                 const has_buttons = is_clip or (dock.type == .dock and preferences.flags.clip_merged_in_dock);
-                if (button != .none and has_buttons) hold(screen, event) else moveDock(dock, icon, event);
+                if (button != .none and has_buttons) hold(icon, event) else moveDock(dock, icon, event);
             } else if (!appicons.wHandleAppIconMove(icon, event) and preferences.single_click) open(icon, event);
         },
         c.Button2 => if (dock_file.isMainClipIcon(icon)) {
@@ -126,7 +126,7 @@ fn open(icon: *AppIcon, event: *const events.Event) void {
         dock_file.toggleLowered(dock);
     } else if (dock_file.isMainClipIcon(icon)) {
         if (Button.at(event.x, event.y) != .none) {
-            hold(screen, event);
+            hold(icon, event);
         } else if (!preferences.flags.clip_merged_in_dock) {
             dock_file.toggleCollapsed(dock);
         } else if (icon.command == null) {
@@ -167,18 +167,20 @@ const Button = enum {
         return .none;
     }
 
-    fn show(button: Button, screen: *Screen, clip: *Dock) void {
+    fn show(button: Button, icon: *AppIcon) void {
+        const clip: *Dock = icon.dock.?;
         clip.lclip_button_pushed = button == .back;
         clip.rclip_button_pushed = button == .forward;
-        iconpaint.wIconPaint(screen.clip_icon.?.icon);
+        iconpaint.wIconPaint(icon.icon);
     }
 };
 
 /// Changes the workspace if the pointer is still above a button at the end.
-fn hold(screen: *Screen, press: *const events.Event) void {
-    const clip: *Dock = screen.clip_icon.?.dock.?;
+fn hold(icon: *AppIcon, press: *const events.Event) void {
+    const clip: *Dock = icon.dock.?;
+    const screen: *Screen = clip.screen_ptr;
     var button: Button = .at(press.x, press.y);
-    button.show(screen, clip);
+    button.show(icon);
     while (true) {
         var event: events.Event = undefined;
         events.wWaitForEvent(c.ExposureMask | c.ButtonMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, &event);
@@ -188,7 +190,7 @@ fn hold(screen: *Screen, press: *const events.Event) void {
                 const now: Button = .at(event.x, event.y);
                 if (now == button) continue;
                 button = now;
-                button.show(screen, clip);
+                button.show(icon);
             },
             c.ButtonRelease => if (event.button == press.button) break,
             else => {},
@@ -210,7 +212,7 @@ fn hold(screen: *Screen, press: *const events.Event) void {
         .none => null,
     };
     if (wanted) |number| workspaces.wWorkspaceChange(screen, number);
-    iconpaint.wIconPaint(screen.clip_icon.?.icon);
+    iconpaint.wIconPaint(icon.icon);
 }
 
 // Moving all of them

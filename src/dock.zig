@@ -112,8 +112,11 @@ fn indexOf(dock: *const Dock, icon: ?*AppIcon) ?usize {
     return null;
 }
 
-pub fn isMainClipIcon(icon: *AppIcon) bool {
-    return screenOf(icon).clip_icon == icon;
+/// That of the dock if the clip is a part of it.
+pub fn isMainClipIcon(icon: *const AppIcon) bool {
+    const dock = icon.dock orelse return false;
+    const is_clip = dock.type == .clip or (dock.type == .dock and preferences.flags.clip_merged_in_dock);
+    return is_clip and dock.icon_array[0] == icon;
 }
 
 pub fn currentClip(screen: *const Screen) ?*Dock {

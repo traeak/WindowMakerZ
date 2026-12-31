@@ -286,7 +286,7 @@ fn restorePrograms(dock: *Dock, state: *const PropList) void {
         cores.wCoreMove(coreOf(default), dock.x_pos, dock.y_pos);
     } else if (mainIcon(dock) != default) {
         // The clip can be a part of the dock
-        if (dock_file.isMainClipIcon(default)) screen.clip_icon = mainIcon(dock);
+        if (screen.clip_icon == default) screen.clip_icon = mainIcon(dock);
         appicons.wAppIconDestroy(default);
     }
 }

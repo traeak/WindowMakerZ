@@ -37,7 +37,7 @@ pub fn wIconPaint(icon: ?*icons.Icon) void {
 
     if (painted.show_title) drawTitle(painted, canvas);
     if (core.descriptor.owner.appIcon()) |aicon| {
-        if (aicon == core.screen_ptr.clip_icon)
+        if (docks.isMainClipIcon(aicon))
             drawClip(aicon, canvas)
         else if (drawers.isMainIcon(aicon))
             drawDrawer(aicon, canvas)
