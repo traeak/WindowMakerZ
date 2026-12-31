@@ -7,6 +7,7 @@ const main = @import("main.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const workspaces = @import("workspace.zig");
+const workspacesets = @import("workspacesets.zig");
 const xinerama = @import("xinerama.zig");
 const cast = common.cast;
 const tr = common.tr;
@@ -70,11 +71,19 @@ fn reason() [*:0]const u8 {
     return c.strerror(std.c._errno().*);
 }
 
-/// Shows the background of the visible workspace.
+/// Shows the background of the visible workspace, on each monitor if there are several.
 pub fn show(screen: *screens.Screen) void {
     if (!screen.flags.backimage_helper_launched) return;
     tellMonitors(screen);
-    SendHelperMessage(screen, 'C', workspaces.active(screen) + 1, null);
+    if (!workspacesets.areSeveral(screen)) return SendHelperMessage(screen, 'C', workspaces.active(screen) + 1, null);
+
+    var text: std.ArrayList(u8) = .empty;
+    defer text.deinit(gpa);
+    for (0..xinerama.known(screen).len) |head| {
+        text.print(gpa, "{d} ", .{workspacesets.ofHead(screen, @intCast(head)).current + 1}) catch common.oom();
+    }
+    text.append(gpa, 0) catch common.oom();
+    SendHelperMessage(screen, 'V', -1, @ptrCast(text.items.ptr));
 }
 
 /// The helper only knows the monitors that were there when it started.

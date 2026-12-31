@@ -16,6 +16,25 @@ pub fn show(view: *const View, texture: *const Texture) void {
     announce(view, copy(view, texture));
 }
 
+/// One for each monitor. A monitor without one is black.
+pub fn showSeveral(view: *const View, textures: []const ?*const Texture) void {
+    const display = view.display;
+    const all = view.newPixmap(view.width, view.height);
+    defer _ = c.XFreePixmap(display, all);
+    view.fill(all, c.XBlackPixel(display, view.number), view.width, view.height);
+
+    // Each part is as if the background was on the whole screen
+    const gc = c.XCreateGC(display, view.root, 0, null);
+    defer _ = c.XFreeGC(display, gc);
+    _ = c.XSetFillStyle(display, gc, c.FillTiled);
+    for (view.monitors, textures) |monitor, maybe| {
+        const texture = maybe orelse continue;
+        _ = c.XSetTile(display, gc, texture.pixmap);
+        _ = c.XFillRectangle(display, all, gc, monitor.x, monitor.y, @intCast(monitor.width), @intCast(monitor.height));
+    }
+    show(view, &.{ .text = "", .pixmap = all, .width = view.width, .height = view.height });
+}
+
 /// It stays when we end. Only the connection that made it stays with it, so that all the rest
 /// that we have is freed.
 fn copy(view: *const View, texture: *const Texture) c.Pixmap {

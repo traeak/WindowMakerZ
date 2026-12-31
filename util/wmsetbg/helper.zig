@@ -4,6 +4,7 @@
 //!   S, a workspace and a texture   the background of this workspace
 //!   U and a workspace              it has none of its own any more
 //!   C and a workspace              shows the background of this workspace
+//!   V and workspaces               shows the background of one on each monitor
 //!   P and folders                  where the pictures are
 //!   M and numbers                  the size of the screen, and the places of the monitors
 //!   K                              ends
@@ -15,6 +16,7 @@ const std = @import("std");
 const base = @import("base");
 const common = @import("../common.zig");
 const show = @import("show.zig").show;
+const showSeveral = @import("show.zig").showSeveral;
 const Texture = @import("texture.zig").Texture;
 const View = @import("view.zig").View;
 const c = common.c;
@@ -41,6 +43,7 @@ const Helper = struct {
                 helper.has_own_dirs = true;
                 return;
             },
+            'V' => return helper.showEach(message[1..]),
             'M' => return if (helper.view.setMonitors(message[1..])) helper.makeAgain(),
             else => {},
         }
@@ -55,9 +58,28 @@ const Helper = struct {
                 helper.leave(texture.*);
                 texture.* = null;
             },
-            'C' => if (texture.* orelse helper.textures[0]) |known| show(helper.view, known),
+            'C' => if (helper.textureOf(number)) |known| show(helper.view, known),
             else => common.warning(@src(), "unknown message received", .{}),
         }
+    }
+
+    fn textureOf(helper: *const Helper, number: c_int) ?*const Texture {
+        if (number < 0 or number >= helper.textures.len) return null;
+        return helper.textures[@intCast(number)] orelse helper.textures[0];
+    }
+
+    /// The workspaces are in the order of the monitors.
+    fn showEach(helper: *const Helper, text: []const u8) void {
+        const textures = common.gpa.alloc(?*const Texture, helper.view.monitors.len) catch common.oom();
+        defer common.gpa.free(textures);
+        var parts = std.mem.tokenizeScalar(u8, text, ' ');
+        for (textures) |*texture| {
+            texture.* = helper.textureOf(std.fmt.parseInt(c_int, parts.next() orelse "", 10) catch -1);
+        }
+        for (textures) |texture| {
+            if (texture != textures[0]) return showSeveral(helper.view, textures);
+        }
+        if (textures[0]) |known| show(helper.view, known);
     }
 
     /// The pictures were made for other monitors.
