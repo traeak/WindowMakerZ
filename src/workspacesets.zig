@@ -103,6 +103,20 @@ pub fn headOf(window: *const windows.Window) ?c_int {
     return if (areSeveral(screen)) ofWindow(window).head else null;
 }
 
+/// Where the icon of a program belongs: the leader of its windows may have no place itself.
+pub fn headOfProgram(maybe: ?*const windows.Window) c_int {
+    const leader = maybe orelse return 0;
+    const screen = leader.screen_ptr;
+    if (areSeveral(screen)) if (objects.wApplicationOf(leader.main_window)) |application| {
+        const number = @min(application.last_workspace, screen.workspaceCount() - 1);
+        if (workspaces.at(screen, number).set.head) |head| {
+            // When a monitor has gone, the icons may move before update()
+            if (head < xinerama.wXineramaHeads(screen)) return head;
+        }
+    };
+    return xinerama.wGetHeadForWindow(leader);
+}
+
 fn ofWindow(window: *const windows.Window) *Set {
     return workspaces.at(window.screen_ptr, window.frame.?.workspace).set;
 }

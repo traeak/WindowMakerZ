@@ -8,6 +8,7 @@ const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const windows = @import("window.zig");
 const workspaces = @import("workspace.zig");
+const workspacesets = @import("workspacesets.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -69,8 +70,7 @@ pub fn wArrangeIcons(screen: *screens.Screen, all: bool) void {
     while (app_icon) |icon| : (app_icon = icon.next orelse break) {}
     while (app_icon) |icon| : (app_icon = icon.prev) {
         if (icon.docked) continue;
-        // Where most of the main window is
-        const head = xinerama.wGetHeadForWindow(icon.icon.owner);
+        const head = workspacesets.headOfProgram(icon.icon.owner);
         const place = yards[cast(usize, head)].next();
         if (@hasDecl(c, "USE_ANIMATIONS") and !preferences.no_animations and
             (icon.x_pos != place.x or icon.y_pos != place.y))

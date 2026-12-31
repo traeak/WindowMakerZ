@@ -53,14 +53,14 @@ fn iconPosition(object: *const x11_window_zig.Core) ?Point {
     }
 }
 
-/// The screen consists of slots with the size of an icon. An icon that is between
+/// The monitor consists of slots with the size of an icon. An icon that is between
 /// them needs more than one.
-fn isTaken(screen: *screens.Screen, area: Area, size: i64, place: Point) bool {
+fn isTaken(screen: *screens.Screen, corner: Point, area: Area, size: i64, place: Point) bool {
     var cores = screen.levels.fromTop();
     while (cores.next()) |object| {
         const icon = iconPosition(object) orelse continue;
         if (icon.x < area.x1 - size or icon.x > area.x2 or icon.y < area.y1 - size or icon.y > area.y2) continue;
-        if (usesSlot(icon.x, place.x, size) and usesSlot(icon.y, place.y, size)) return true;
+        if (usesSlot(icon.x - corner.x, place.x - corner.x, size) and usesSlot(icon.y - corner.y, place.y - corner.y, size)) return true;
     }
     return false;
 }
@@ -78,13 +78,15 @@ pub fn PlaceIcon(screen: *screens.Screen, x: *c_int, y: *c_int, head: c_int) voi
         const offset = size + c.DOCK_EXTRA_SPACE;
         if (screen.dock.?.on_right_side) area.x2 -= offset else area.x1 += offset;
     }
-    const place = freeSlot(screen, area, size) orelse Point{ .x = 0, .y = 0 };
+    const all = xinerama.wGetRectForHead(screen, head).pos;
+    const corner: Point = .{ .x = all.x, .y = all.y };
+    const place = freeSlot(screen, corner, area, size) orelse corner;
     x.* = cast(c_int, place.x);
     y.* = cast(c_int, place.y);
 }
 
 /// The first one, from the corner that the user has chosen.
-fn freeSlot(screen: *screens.Screen, area: Area, size: i64) ?Point {
+fn freeSlot(screen: *screens.Screen, corner: Point, area: Area, size: i64) ?Point {
     const yard = preferences.icon_yard;
     const vertical = yard.vertical;
     const columns = @divTrunc(area.x2 - area.x1, size);
@@ -98,7 +100,7 @@ fn freeSlot(screen: *screens.Screen, area: Area, size: i64) ?Point {
                 .x = if (yard.at_right) area.x2 - size * (column + 1) else area.x1 + size * column,
                 .y = if (yard.at_top) area.y1 + size * row else area.y2 - size * (row + 1),
             };
-            if (!isTaken(screen, area, size, place)) return place;
+            if (!isTaken(screen, corner, area, size, place)) return place;
         }
     }
     return null;

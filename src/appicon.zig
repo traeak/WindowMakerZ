@@ -36,7 +36,6 @@ const preferences = @import("preferences.zig");
 const wdefaults = @import("wdefaults.zig");
 const workspaces = @import("workspace.zig");
 const workspacesets = @import("workspacesets.zig");
-const xinerama = @import("xinerama.zig");
 const applications = @import("application.zig");
 const docksettings = @import("docksettings.zig");
 const screens = @import("screen.zig");
@@ -277,7 +276,7 @@ pub fn paint_app_icon(maybe: ?*Application) void {
         icon.icon.shadowed = true;
         _ = dock_zig.wDockAttachIcon(attracting.?, icon, x, y);
     } else if (is_new) {
-        placement.PlaceIcon(screen, &x, &y, xinerama.wGetHeadForWindow(leader));
+        placement.PlaceIcon(screen, &x, &y, workspacesets.headOfProgram(leader));
         wAppIconMove(icon, x, y);
         stacking.wLowerFrame(icon.icon.core);
     }

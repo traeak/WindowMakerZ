@@ -219,7 +219,7 @@ pub fn takeOut(dock: *Dock, icon: *AppIcon) void {
     const is_hidden = !dock.mapped or dock.collapsed;
     wDockDetach(dock, icon);
     if (!stays) return;
-    placement.PlaceIcon(dock.screen_ptr, &icon.x_pos, &icon.y_pos, xinerama.wGetHeadForWindow(icon.icon.owner));
+    placement.PlaceIcon(dock.screen_ptr, &icon.x_pos, &icon.y_pos, workspacesets.headOfProgram(icon.icon.owner));
     cores.wCoreMove(coreOf(icon), icon.x_pos, icon.y_pos);
     if (is_hidden) cores.wCoreMap(coreOf(icon));
 }
