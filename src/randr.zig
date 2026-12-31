@@ -5,7 +5,6 @@ const common = @import("common.zig");
 const display = @import("x11/display.zig");
 const monitors = @import("x11/monitors.zig");
 const timers = @import("timers.zig");
-const reserved = @import("reserved.zig");
 const arrange = @import("arrange.zig");
 const docks = @import("dock.zig");
 const geometry = @import("geometry.zig");
@@ -49,7 +48,6 @@ fn settled(screen: *screens.Screen) void {
             dock.x_pos < 0 or dock.x_pos >= screen.scr_width) docks.wDockSwap(dock);
     }
     screens.wScreenUpdateUsableArea(screen);
-    reserved.tellWorkarea(screen);
     if (has_monitors) {
         workspaces.updateSets(screen);
         if (!preferences.flags.noclip) for (screen.workspace_sets.items) |set| {

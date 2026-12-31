@@ -24,6 +24,7 @@ pub const Name = enum {
     desktop_names,
     active_window,
     workarea,
+    gtk_workareas,
     supporting_wm_check,
     virtual_roots,
     desktop_layout,
@@ -119,7 +120,8 @@ const names: [all.len][*:0]const u8 = blk: {
         const tag = @tagName(name);
         var buffer: [tag.len]u8 = undefined;
         const upper = std.ascii.upperString(&buffer, tag)[0..tag.len].*;
-        result[i] = if (name == .utf8_string) &upper ++ "" else "_NET_" ++ upper;
+        const prefix = if (name == .utf8_string) "" else if (std.mem.startsWith(u8, tag, "gtk_")) "_" else "_NET_";
+        result[i] = prefix ++ upper ++ "";
     }
     break :blk result;
 };
@@ -135,6 +137,7 @@ pub const Data = struct {
     screen: *screens.Screen,
     /// By panels and the like
     areas: std.ArrayList(reserved.Area) = .empty,
+    told: reserved.Told = .{},
     /// Those that are hidden to show the desktop, or null if it is not shown
     hidden: ?[]*windows.Window = null,
 };
@@ -155,6 +158,7 @@ const supported = [_]Name{
     .desktop_names,
     .active_window,
     .workarea,
+    .gtk_workareas,
     .supporting_wm_check,
     .showing_desktop,
     .wm_moveresize,
@@ -260,4 +264,5 @@ pub fn start(screen: *screens.Screen) void {
 /// The next window manager starts with a clean root window.
 pub fn cleanUp(screen: *screens.Screen) void {
     for (atoms) |name| properties.wDeleteProperty(screen.root_win, name);
+    reserved.cleanUp(screen);
 }

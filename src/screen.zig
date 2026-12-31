@@ -406,6 +406,7 @@ pub fn wScreenUpdateUsableArea(screen: *Screen) void {
         addBorder(&windows);
         for_windows.* = windows;
     }
+    reserved.tellWorkarea(screen);
     if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, true);
 }
 

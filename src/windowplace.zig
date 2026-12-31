@@ -11,6 +11,7 @@ const heads = @import("heads.zig");
 const notifications = @import("notifications.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
+const reserved = @import("reserved.zig");
 const screens = @import("screen.zig");
 const windowhints = @import("windowhints.zig");
 const c = common.c;
@@ -123,6 +124,7 @@ pub fn wWindowConfigure(window: *Window, wanted_x: c_int, wanted_y: c_int, wante
     if (!resizes) x11_client.wWindowSynthConfigureNotify(window);
     windowhints.wNETFrameExtents(window);
     workspacesets.followPlace(window);
+    reserved.moved(window);
     events.wSendRequests();
 }
 
@@ -144,6 +146,7 @@ pub fn wWindowMove(window: *Window, wanted_x: c_int, wanted_y: c_int) void {
     cores.wCoreMove(core, x, y);
     setPlace(window, x, y);
     workspacesets.followPlace(window);
+    reserved.moved(window);
 }
 
 /// Moves it unless it is completely on one monitor.
