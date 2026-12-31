@@ -294,7 +294,7 @@ const Program = struct {
             const encoded = uri.encodedPath(std.mem.cutSuffix(u8, line, "\r") orelse line) orelse continue;
             const path = uri.decode(gpa, encoded) catch common.oom();
             defer gpa.free(path);
-            files.add(path) catch common.oom();
+            add(&files, path) catch common.oom();
         }
         if (files.count() > 0) program.viewer.replaceFiles(files) else files.deinit();
     }

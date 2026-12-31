@@ -11,7 +11,7 @@ pub fn encodedPath(uri: []const u8) ?[]const u8 {
 }
 
 /// Stops to decode at the first mistake.
-pub fn decode(gpa: std.mem.Allocator, encoded: []const u8) ![]u8 {
+pub fn decode(gpa: std.mem.Allocator, encoded: []const u8) ![:0]u8 {
     var result: std.ArrayList(u8) = .empty;
     errdefer result.deinit(gpa);
     var rest = encoded;
@@ -20,12 +20,12 @@ pub fn decode(gpa: std.mem.Allocator, encoded: []const u8) ![]u8 {
         const byte = std.fmt.parseInt(u8, rest[start + 1 ..][0..2], 16) catch break;
         try result.appendSlice(gpa, rest[0..start]);
         // No path has this
-        if (byte == 0) return result.toOwnedSlice(gpa);
+        if (byte == 0) return result.toOwnedSliceSentinel(gpa, 0);
         try result.append(gpa, byte);
         rest = rest[start + 3 ..];
     }
     try result.appendSlice(gpa, rest);
-    return result.toOwnedSlice(gpa);
+    return result.toOwnedSliceSentinel(gpa, 0);
 }
 
 pub fn ofPath(gpa: std.mem.Allocator, path: []const u8) ![]u8 {
