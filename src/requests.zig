@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const attention = @import("attention.zig");
 const cursors = @import("x11/cursors.zig");
 const events_zig = @import("x11/events.zig");
 const ewmh = @import("ewmh.zig");
@@ -89,12 +90,12 @@ fn forWindow(window: *windows.Window, event: *const events_zig.Event) bool {
 }
 
 /// Programs should not take the user to another workspace, unless a pager asks for it or the
-/// settings of the window allow it.
+/// settings of the window allow it. The user can see that they want it, though.
 fn activate(window: *windows.Window, source: c_long) void {
     const from_pager = 2;
     const screen: *screens.Screen = window.screen_ptr;
     if (!workspaces.isOnVisible(window) and source != from_pager and
-        !hasAttribute(window, "focus_across_wksp")) return;
+        !hasAttribute(window, "focus_across_wksp")) return attention.want(window);
     showdesktop.bringBack(screen);
     // That handles other events, and this window can go away
     if (windows.wWindowIsThere(screen, window)) _ = focus.wMakeWindowVisible(window);

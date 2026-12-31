@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const attention = @import("attention.zig");
 const notifications = @import("notifications.zig");
 const windowlist = @import("windowlist.zig");
 const c = common.c;
@@ -149,9 +150,14 @@ pub fn wManageWindow(screen: *screens.Screen, id: c.Window) ?*Window {
         const wants = preferences.auto_focus or (owner != null and owner.?.flags.focused);
         // Not if the pointer is on another screen
         if (wants and !hasAttribute(window, "no_focusable") and input.wQueryPointer(screen, null, null, null, null)) {
-            focus.wSetFocusTo(screen, window);
+            switch (attention.focusFor(screen, window, owner)) {
+                .take => focus.wSetFocusTo(screen, window),
+                .leave => {},
+                .ask => attention.want(window),
+            }
         }
     }
+    if (flags.demands_attention) attention.show(window);
     windows.wWindowResetMouseGrabs(window);
     if (!hasAttribute(window, "no_bind_keys")) windows.wWindowSetKeyGrabs(window);
     notifications.managed.tell(window);

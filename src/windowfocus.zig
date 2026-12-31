@@ -1,6 +1,7 @@
 //! What changes for the windows when one gets the focus. See focus.zig, which gives it.
 
 const common = @import("common.zig");
+const attention = @import("attention.zig");
 const focus = @import("focus.zig");
 const framepaint = @import("framepaint.zig");
 const framewin = @import("framewin.zig");
@@ -56,6 +57,7 @@ pub fn wWindowFocus(window: *Window, before: ?*Window) void {
     window.flags.semi_focused = false;
     show(window, .focused);
     window.flags.focused = true;
+    attention.forget(window);
     windows.wWindowResetMouseGrabs(window);
     notifications.changed_focus.tell(window);
 

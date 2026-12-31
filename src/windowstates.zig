@@ -2,6 +2,7 @@
 //! and changes them if they ask for it. Also what one may do with a window.
 
 const common = @import("common.zig");
+const attention = @import("attention.zig");
 const Directions = @import("directions.zig").Directions;
 const ewmh = @import("ewmh.zig");
 const fullscreen = @import("fullscreen.zig");
@@ -55,6 +56,7 @@ pub fn tell(window: *windows.Window, moved: bool) void {
     if (hasAttribute(window, "floating")) states.add(.wm_state_above);
     if (flags.fullscreen) states.add(.wm_state_fullscreen);
     if (flags.focused) states.add(.wm_state_focused);
+    if (flags.demands_attention) states.add(.wm_state_demands_attention);
     states.set(window.client_win, .wm_state);
 
     if (@hasDecl(c, "USE_XINERAMA") and flags.fullscreen and flags.fullscreen_monitors[0] != -1) {
@@ -111,6 +113,8 @@ pub fn startWith(window: *windows.Window, state: c.Atom) void {
         window.client_flags.floating = true;
     } else if (state == atom(.wm_state_below)) {
         window.client_flags.sunken = true;
+    } else if (state == atom(.wm_state_demands_attention)) {
+        flags.demands_attention = true;
     }
 }
 
@@ -170,6 +174,8 @@ fn change(window: *windows.Window, state: c.Atom, action: c_int) void {
     } else if (state == atom(.wm_state_below)) {
         window.client_flags.sunken = wants(action, window.client_flags.sunken);
         stacking.ChangeStackingLevel(window.frame.?.core, windowtypes.levelOf(window));
+    } else if (state == atom(.wm_state_demands_attention)) {
+        if (wants(action, flags.demands_attention)) attention.want(window) else attention.forget(window);
     }
 }
 

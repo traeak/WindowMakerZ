@@ -129,6 +129,8 @@ pub const Window = struct {
         omnipresent: bool = false,
         semi_focused: bool = false,
         urgent: bool = false,
+        /// The same with _NET_WM_STATE. Ends when it gets the focus.
+        demands_attention: bool = false,
         shaped: bool = false,
         /// The frame lets those on the shadow through.
         passes_clicks: bool = false,

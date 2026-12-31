@@ -69,6 +69,7 @@ pub const Name = enum {
     wm_state_above,
     wm_state_below,
     wm_state_focused,
+    wm_state_demands_attention,
     wm_allowed_actions,
     wm_action_move,
     wm_action_resize,
@@ -91,6 +92,9 @@ pub const Name = enum {
     frame_extents,
 
     wm_ping,
+    wm_user_time,
+    wm_user_time_window,
+    startup_id,
     wm_sync_request,
     wm_sync_request_counter,
 
@@ -197,6 +201,7 @@ const supported = [_]Name{
     .wm_state_above,
     .wm_state_below,
     .wm_state_focused,
+    .wm_state_demands_attention,
 
     .wm_allowed_actions,
     .wm_action_move,
@@ -214,6 +219,8 @@ const supported = [_]Name{
     .wm_icon_geometry,
     .wm_icon,
     .wm_handled_icons,
+    .wm_user_time,
+    .wm_user_time_window,
     .wm_window_opacity,
 
     .frame_extents,
