@@ -404,6 +404,14 @@ pub fn wWorkspaceChange(screen: *screens.Screen, number: c_int) void {
     if (!isVisible(screen, number)) wWorkspaceForceChange(screen, number);
 }
 
+/// The user has chosen this one, which another monitor may already show.
+pub fn goTo(screen: *screens.Screen, number: c_int) void {
+    if (number < 0 or number >= screen.workspaceCount() or !isVisible(screen, number)) return wWorkspaceChange(screen, number);
+    if (at(screen, number).set == screen.active_set) return;
+    workspacesets.setActive(screen, at(screen, number).set);
+    focusOne(screen, null);
+}
+
 pub fn wWorkspaceRelativeChange(screen: *screens.Screen, amount: c_int) void {
     // A window that is still flying to its place would land in the new workspace
     if (global.ignore_workspace_change) return;
@@ -462,6 +470,10 @@ pub fn updateSets(screen: *screens.Screen) void {
         }
         if (screen.focused_window) |window| if (window.flags.focused and !isOnVisible(window) and !isOmnipresent(window)) focusOne(screen, null);
     }
+    // Its monitor may have come back
+    if (screen.focused_window) |window| if (window.flags.focused and isOnVisible(window) and !isOmnipresent(window)) {
+        screen.active_set = at(screen, window.frame.?.workspace).set;
+    };
     backgrounds.show(screen);
     docks.arrangeClips(screen);
     updateMenus(screen);
@@ -604,7 +616,7 @@ fn numberOf(entry: *menus.Entry) c_int {
 }
 
 fn workspaceChosen(menu: *menus.Menu, entry: *menus.Entry) void {
-    wWorkspaceChange(screenOf(menu), numberOf(entry));
+    goTo(screenOf(menu), numberOf(entry));
 }
 
 fn newChosen(menu: *menus.Menu, _: *menus.Entry) void {

@@ -40,7 +40,7 @@ fn forScreen(screen: *screens.Screen, event: *const events_zig.Event) bool {
     const kind = event.message_type;
     const first = event.data.l[0];
     if (kind == atom(.current_desktop)) {
-        workspaces.wWorkspaceChange(screen, @truncate(first));
+        workspaces.goTo(screen, @truncate(first));
     } else if (kind == atom(.number_of_desktops)) {
         setWorkspaceCount(screen, first);
     } else if (kind == atom(.showing_desktop)) {
