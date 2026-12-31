@@ -43,6 +43,26 @@ that fits now. Before, they kept their old size and could reach beyond the
 edge of the screen.
 
 
+Newer protocols between programs and the window manager
+-------------------------------------------------------
+
+Window Maker now knows more of what current programs expect:
+
+   - the shadow that GTK programs draw around their windows does not count
+     when windows are placed, maximized or moved to an edge
+     (_GTK_FRAME_EXTENTS). GTK only draws it with a compositor;
+   - with "OpaqueResize", a window is only resized as fast as its program can
+     draw (_NET_WM_SYNC_REQUEST);
+   - a window that appears after the user has done something else does not
+     take the focus. The icon of its program jumps instead, if
+     "BounceAppIconsWhenUrgent" is set (_NET_WM_USER_TIME,
+     _NET_WM_STATE_DEMANDS_ATTENTION);
+   - if a program does not respond when its window is closed, Window Maker
+     offers to kill it (_NET_WM_PING);
+   - pagers and scripts can place and restack windows
+     (_NET_MOVERESIZE_WINDOW, _NET_RESTACK_WINDOW).
+
+
 Vim-like window marking
 -----------------------
 
