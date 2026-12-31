@@ -113,7 +113,7 @@ fn execute(icon: *AppIcon, command: [*:0]const u8, saved: ?savedstates.State) c.
     }
     const state: savedstates.State = saved orelse new: {
         const is_everywhere = icon.dock == screen.dock or icon.dock.?.type == .drawer or icon.omnipresent;
-        break :new .{ .workspace = if (is_everywhere) -1 else screen.current_workspace };
+        break :new .{ .workspace = if (is_everywhere) -1 else workspaces.forNewWindows(screen) };
     };
     savedstates.wWindowAddSavedState(icon.wm_instance, icon.wm_class, expanded, pid, state);
     loop.wAddDeathHandler(pid, ended, screen);

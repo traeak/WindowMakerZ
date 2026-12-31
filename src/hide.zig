@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const workspaces = @import("workspace.zig");
 const focus = @import("focus.zig");
 const inspector = @import("inspector.zig");
 const miniaturize = @import("miniaturize.zig");
@@ -100,7 +101,7 @@ fn showFrom(window: *Window, maybe: ?*const appicons.AppIcon) void {
         );
     };
     window.flags.skip_next_animation = false;
-    if (screen.current_workspace == window.frame.?.workspace) {
+    if (workspaces.isOnVisible(window)) {
         x11_client.wClientMap(window);
         cores.wCoreMap(core);
         client.wClientSetState(window, c.NormalState, c.None);
@@ -178,9 +179,9 @@ pub fn wUnhideApplication(maybe: ?*Application, how: Unhide) void {
 
             if (window.flags.miniaturized) {
                 showIcon(screen, window, is_here);
-                if (is_here) windowplace.wWindowChangeWorkspace(window, screen.current_workspace);
+                if (is_here) windowplace.wWindowChangeWorkspace(window, workspaces.near(window));
                 window.flags.hidden = false;
-                if (how.all and window.frame.?.workspace == screen.current_workspace) {
+                if (how.all and workspaces.isOnVisible(window)) {
                     miniaturize.wDeiconifyWindow(window);
                     // Any of them may be gone
                     if (objects.wApplicationOf(leader) != application) return;
@@ -193,21 +194,21 @@ pub fn wUnhideApplication(maybe: ?*Application, how: Unhide) void {
                 }
                 if (isThere(screen, window)) changed(window);
             } else if (window.flags.shaded) {
-                if (is_here) windowplace.wWindowChangeWorkspace(window, screen.current_workspace);
+                if (is_here) windowplace.wWindowChangeWorkspace(window, workspaces.near(window));
                 window.flags.hidden = false;
                 stacking.wRaiseFrame(window.frame.?.core);
-                if (window.frame.?.workspace == screen.current_workspace) {
+                if (workspaces.isOnVisible(window)) {
                     cores.wCoreMap(window.frame.?.core);
                     if (how.all) shade.wUnshadeWindow(window);
                 }
                 changed(window);
             } else if (window.flags.hidden) {
-                if (is_here) windowplace.wWindowChangeWorkspace(window, screen.current_workspace);
+                if (is_here) windowplace.wWindowChangeWorkspace(window, workspaces.near(window));
                 showFrom(window, if (animate) application.app_icon else null);
                 animate = false;
             } else {
-                if (is_here and window.frame.?.workspace != screen.current_workspace) {
-                    windowplace.wWindowChangeWorkspace(window, screen.current_workspace);
+                if (is_here and window.frame.?.workspace != workspaces.near(window)) {
+                    windowplace.wWindowChangeWorkspace(window, workspaces.near(window));
                 }
                 stacking.wRaiseFrame(window.frame.?.core);
             }
@@ -230,7 +231,7 @@ pub fn wUnhideApplication(maybe: ?*Application, how: Unhide) void {
 
 /// That of a miniaturized window, if one can see it on this workspace.
 fn showIcon(screen: *screens.Screen, window: *Window, is_here: bool) void {
-    if (!is_here and !preferences.sticky_icons and window.frame.?.workspace != screen.current_workspace) return;
+    if (!is_here and !preferences.sticky_icons and !workspaces.isOnVisible(window)) return;
     const icon: *icons.Icon = window.icon orelse return;
     if (!icon.mapped) {
         var x: c_int = undefined;
@@ -245,8 +246,8 @@ fn showIcon(screen: *screens.Screen, window: *Window, is_here: bool) void {
     stacking.wRaiseFrame(icon.core);
 }
 
-fn canBeHidden(screen: *const screens.Screen, window: *const Window) bool {
-    return window.frame.?.workspace == screen.current_workspace and !window.flags.miniaturized and
+fn canBeHidden(window: *const Window) bool {
+    return workspaces.isOnVisible(window) and !window.flags.miniaturized and
         !window.flags.hidden and !window.flags.internal_window;
 }
 
@@ -268,7 +269,7 @@ pub fn miniaturizeAll(screen: *screens.Screen) void {
         while (next) |window| : (next = window.prev) windows.append(gpa, window) catch common.oom();
     }
     // Other events are handled in between, so some can be gone
-    for (windows.items) |window| if (isThere(screen, window) and canBeHidden(screen, window)) miniaturizeAtOnce(window);
+    for (windows.items) |window| if (isThere(screen, window) and canBeHidden(window)) miniaturizeAtOnce(window);
 }
 
 /// Hides the applications of the other windows, and miniaturizes windows without one.
@@ -277,7 +278,7 @@ pub fn wHideOtherApplications(maybe: ?*Window) void {
     const screen: *screens.Screen = stays.screen_ptr;
     var next: ?*Window = screen.focused_window;
     while (next) |window| {
-        if (window != stays and canBeHidden(screen, window) and
+        if (window != stays and canBeHidden(window) and
             inspector.wGetWindowOfInspectorForWindow(window) != stays and !hasAttribute(window, "no_hide_others"))
         {
             hideOther(window, stays);
@@ -306,7 +307,7 @@ pub fn showAll(screen: *screens.Screen) void {
     var next = focused;
     while (next) |window| {
         if (!window.flags.internal_window and
-            (window.frame.?.workspace == screen.current_workspace or common.isOmnipresent(window))) show(window);
+            (window.frame.?.workspace == workspaces.active(screen) or common.isOmnipresent(window))) show(window);
         // Other events are handled meanwhile, so windows can be gone
         next = if (isThere(screen, window)) window.prev else screen.focused_window;
     }

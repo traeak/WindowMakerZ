@@ -254,7 +254,7 @@ const Change = struct {
         const screen = change.screen;
         const right: i64 = screen.scr_width;
         const bottom: i64 = screen.scr_height;
-        const current = screen.current_workspace;
+        const current = workspaces.near(change.window);
         const last = screen.workspaceCount() - 1;
         if (rect.x + rect.w < least) {
             if (preferences.ws_cycle) {
@@ -290,7 +290,7 @@ const Change = struct {
             change.configure();
             x11_client.wWindowSynthConfigureNotify(window);
         }
-        windowplace.wWindowChangeWorkspace(window, change.screen.current_workspace);
+        windowplace.wWindowChangeWorkspace(window, workspaces.near(window));
         focus.wSetFocusTo(change.screen, window);
     }
 };

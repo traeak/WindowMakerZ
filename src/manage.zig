@@ -24,6 +24,7 @@ const superfluous = @import("superfluous.zig");
 const windowframe = @import("windowframe.zig");
 const windowhints = @import("windowhints.zig");
 const windows = @import("window.zig");
+const workspaces = @import("workspace.zig");
 const windowtypes = @import("windowtypes.zig");
 const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
@@ -114,7 +115,7 @@ pub fn wManageWindow(screen: *screens.Screen, id: c.Window) ?*Window {
     x11_client.wClientLower(window);
 
     const flags = &window.flags;
-    if (!flags.miniaturized and (workspace == screen.current_workspace or isOmnipresent(window)) and !flags.hidden and !withdraw) {
+    if (!flags.miniaturized and (workspaces.isVisible(screen, workspace) or isOmnipresent(window)) and !flags.hidden and !withdraw) {
         show(screen, window);
     }
     window.frame.?.core.stacking.?.child_of = if (owner) |known| known.frame.?.core else null;
@@ -128,7 +129,7 @@ pub fn wManageWindow(screen: *screens.Screen, id: c.Window) ?*Window {
     input.wUngrabServer();
 
     framewin.wFrameWindowChangeState(window.frame.?, .unfocused);
-    if (!flags.miniaturized and workspace == screen.current_workspace and !flags.hidden) {
+    if (!flags.miniaturized and workspaces.isVisible(screen, workspace) and !flags.hidden) {
         const wants = preferences.auto_focus or (owner != null and owner.?.flags.focused);
         // Not if the pointer is on another screen
         if (wants and !hasAttribute(window, "no_focusable") and input.wQueryPointer(screen, null, null, null, null)) {
@@ -274,10 +275,10 @@ fn restoreStates(screen: *screens.Screen, window: *Window, saved: ?*const saveds
 }
 
 fn sessionWorkspace(screen: *screens.Screen, window: *const Window, state: *const savedstates.State) c_int {
-    if (isOmnipresent(window)) return screen.current_workspace;
+    if (isOmnipresent(window)) return workspaces.forNewWindows(screen);
     const wanted = wdefaults.wDefaultGetStartWorkspace(screen, window.wm_instance, window.wm_class);
     if (wanted >= 0 and wanted < screen.workspaceCount()) return wanted;
-    return if (state.workspace >= screen.workspaceCount()) screen.current_workspace else state.workspace;
+    return if (state.workspace >= screen.workspaceCount()) workspaces.forNewWindows(screen) else state.workspace;
 }
 
 /// `known` is negative if nothing said so far where the window belongs.
@@ -287,7 +288,7 @@ fn startWorkspace(screen: *screens.Screen, window: *const Window, owner: ?*const
     const wanted = wdefaults.wDefaultGetStartWorkspace(screen, window.wm_instance, window.wm_class);
     if (wanted >= 0 and wanted < count and !isOmnipresent(window)) return wanted;
     if (preferences.open_transients_with_parent) if (owner) |parent| return parent.frame.?.workspace;
-    return screen.current_workspace;
+    return workspaces.forNewWindows(screen);
 }
 
 /// That of the frame, but the size is without it.
@@ -492,7 +493,7 @@ pub fn wManageInternalWindow(
     windowframe.wWindowUpdateButtonImages(window);
     framewin.wFrameWindowHideButton(frame, framewin.features.right_button);
     windowframe.listen(window);
-    frame.workspace = @truncate(screen.current_workspace);
+    frame.workspace = @truncate(workspaces.forNewWindows(screen));
     window.client.y +%= frame.top_width;
 
     x11_client.wClientEnterFrame(window);

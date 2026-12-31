@@ -12,6 +12,7 @@ const screens = @import("screen.zig");
 const selection_zig = @import("x11/selection.zig");
 const shutdown = @import("shutdown.zig");
 const windows = @import("window.zig");
+const workspaces = @import("workspace.zig");
 const tr = common.tr;
 const c = common.c;
 const gpa = common.gpa;
@@ -65,7 +66,7 @@ fn expand(screen: *screens.Screen, line: [:0]const u8, reader: enum { shell, arg
                     try result.print(gpa, "0x{x}", .{@as(u32, @truncate(window.client_win))})
                 else
                     try result.append(gpa, ' '),
-                'W' => try result.print(gpa, "0x{x}", .{@as(u32, @bitCast(screen.current_workspace)) +% 1}),
+                'W' => try result.print(gpa, "0x{x}", .{@as(u32, @bitCast(workspaces.active(screen))) +% 1}),
                 'a', 'A' => |kind| {
                     const texts: Texts = try .read(line, &i);
                     defer texts.deinit();

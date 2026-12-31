@@ -144,7 +144,7 @@ fn isHidden(aicon: *const appicons.AppIcon) bool {
 
 fn drawWorkspaceNumber(screen: *const screens.Screen, canvas: Canvas) void {
     var buffer: [32]u8 = undefined;
-    const current = screen.current_workspace;
+    const current = workspaces.active(screen);
     const string = std.fmt.bufPrint(&buffer, "{d} [ {d} ]", .{ current + 1, @divTrunc(current, 10) + 1 }) catch return;
     const font = screen.icon_title_font.?;
     canvas.text(font, 4, 3, string, paint.black);
@@ -184,7 +184,7 @@ fn drawClip(aicon: *const appicons.AppIcon, canvas: Canvas) void {
         if (preferences.show_clip_title)
             canvas.text(font, corner, size - font.height - 3, paint.textOf(workspace.name), color);
         var buffer: [16]u8 = undefined;
-        const number = std.fmt.bufPrint(&buffer, "{d}", .{screen.current_workspace + 1}) catch unreachable;
+        const number = std.fmt.bufPrint(&buffer, "{d}", .{workspaces.active(screen) + 1}) catch unreachable;
         canvas.text(font, @divTrunc(@divTrunc(size, 2) - font.width(number), 2), 2, number, color);
     }
     if (aicon.launching) drawStipple(canvas);

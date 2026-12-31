@@ -17,6 +17,7 @@ const applications = @import("application.zig");
 const events = @import("x11/events.zig");
 const screens = @import("screen.zig");
 const windows = @import("window.zig");
+const workspaces = @import("workspace.zig");
 const render = @import("render");
 const Canvas = render.Canvas;
 const Image = render.Image;
@@ -207,7 +208,7 @@ const Focus = enum { never, hidden, possible };
 fn focusOf(window: *windows.Window) Focus {
     const all_workspaces = preferences.cycle_all_workspaces;
     const screen = window.screen_ptr;
-    if (!all_workspaces and window.frame.?.workspace != screen.current_workspace) return .never;
+    if (!all_workspaces and !workspaces.isOnVisible(window)) return .never;
     if (preferences.cycle_active_head_only and xinerama.wGetHeadForWindow(window) != xinerama.wGetHeadForPointerLocation(screen)) return .never;
     if (common.hasAttribute(window, "no_focusable")) return .never;
     const flags = window.flags;

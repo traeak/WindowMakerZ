@@ -307,7 +307,7 @@ const Move = struct {
         input.wUngrabKeyboard();
         input.wUngrabServer();
         if (!move.is_opaque) {
-            windowplace.wWindowChangeWorkspace(window, screen.current_workspace);
+            windowplace.wWindowChangeWorkspace(window, workspaces.near(window));
             focus.wSetFocusTo(screen, window);
         }
         // They would change the focus
@@ -321,7 +321,7 @@ const Move = struct {
     /// If the pointer is at the edge of the screen. Returns whether it has happened.
     fn changeWorkspace(move: *Move) bool {
         const screen = move.screen;
-        const current = screen.current_workspace;
+        const current = workspaces.near(move.window);
         const last = screen.workspaceCount() - 1;
         const cycles = preferences.ws_cycle;
         if (move.pointer.x <= 1) {
@@ -337,7 +337,7 @@ const Move = struct {
             if (move.old_pointer.x == move.pointer.x and preferences.ws_advance) move.countRubs();
             if (@abs(move.rubs) > 2) {
                 _ = workspaces.wWorkspaceNew(screen);
-                return move.cross(screen.current_workspace + 1, .right);
+                return move.cross(workspaces.near(move.window) + 1, .right);
             }
         }
         return false;
@@ -411,7 +411,7 @@ fn othersOf(window: *const windows.Window) Others {
     var next: ?*const windows.Window = screen.focused_window;
     while (next) |one| : (next = one.prev) {
         const flags = one.flags;
-        if (one == window or one.frame.?.workspace != screen.current_workspace) continue;
+        if (one == window or !workspaces.isOnVisible(one)) continue;
         if (flags.miniaturized or flags.hidden or flags.obscured or common.hasAttribute(one, "sunken")) continue;
         list.append(gpa, edgesOf(one)) catch common.oom();
     }

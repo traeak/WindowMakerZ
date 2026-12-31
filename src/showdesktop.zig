@@ -72,7 +72,7 @@ pub fn bringBack(screen: *screens.Screen) void {
     const data = ewmh.dataOf(screen).?;
     const windows = data.hidden orelse return;
     defer gpa.free(windows);
-    const workspace = screen.current_workspace;
+    const workspace = workspaces.active(screen);
     // Each window that comes back is raised and gets the focus
     var sorted = byStacking(screen, windows);
     defer sorted.deinit(gpa);
@@ -97,7 +97,7 @@ pub fn bringBack(screen: *screens.Screen) void {
         if (isThere(screen, window) and !window.flags.miniaturized) stacking.wRaiseFrame(window.frame.?.core);
     }
 
-    if (workspace != screen.current_workspace) workspaces.wWorkspaceChange(screen, workspace);
+    if (workspace != workspaces.active(screen)) workspaces.wWorkspaceChange(screen, workspace);
 
     // The last one can be on another workspace, if that was changed meanwhile
     for (windows) |window| if (isThere(screen, window) and window.flags.mapped) {

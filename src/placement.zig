@@ -13,6 +13,7 @@ const screens = @import("screen.zig");
 const x11_window_zig = @import("x11/window.zig");
 const windowlevels = @import("windowlevels.zig");
 const windows = @import("window.zig");
+const workspaces = @import("workspace.zig");
 const xinerama = @import("xinerama.zig");
 const Area = freespace.Area;
 const Point = freespace.Point;
@@ -31,20 +32,20 @@ fn areaOf(screen: *screens.Screen, head: c_int, without_icons: bool) Area {
 
 // Icons
 
-fn isHere(window: *const windows.Window, workspace: c_int) bool {
-    return window.frame.?.workspace == workspace or window.flags.omnipresent or
+fn isHere(window: *const windows.Window) bool {
+    return workspaces.isOnVisible(window) or window.flags.omnipresent or
         common.hasAttribute(window, "omnipresent") or preferences.sticky_icons;
 }
 
 /// Null if it is not an icon, and has none that the user has moved.
-fn iconPosition(object: *const x11_window_zig.Core, workspace: c_int) ?Point {
+fn iconPosition(object: *const x11_window_zig.Core) ?Point {
     switch (object.descriptor.owner) {
         .app_icon => |icon| return if (icon.docked) null else .{ .x = icon.x_pos, .y = icon.y_pos },
         .miniwindow => |icon| {
             const window = icon.owner.?;
-            return if (isHere(window, workspace) and icon.mapped) .{ .x = window.icon_x, .y = window.icon_y } else null;
+            return if (isHere(window) and icon.mapped) .{ .x = window.icon_x, .y = window.icon_y } else null;
         },
-        .window => |window| return if (window.flags.icon_moved and isHere(window, workspace))
+        .window => |window| return if (window.flags.icon_moved and isHere(window))
             .{ .x = window.icon_x, .y = window.icon_y }
         else
             null,
@@ -57,7 +58,7 @@ fn iconPosition(object: *const x11_window_zig.Core, workspace: c_int) ?Point {
 fn isTaken(screen: *screens.Screen, area: Area, size: i64, place: Point) bool {
     var cores = screen.levels.fromTop();
     while (cores.next()) |object| {
-        const icon = iconPosition(object, screen.current_workspace) orelse continue;
+        const icon = iconPosition(object) orelse continue;
         if (icon.x < area.x1 - size or icon.x > area.x2 or icon.y < area.y1 - size or icon.y > area.y2) continue;
         if (usesSlot(icon.x, place.x, size) and usesSlot(icon.y, place.y, size)) return true;
     }
@@ -137,7 +138,7 @@ const Others = struct {
         while (next) |window| : (next = window.next) {
             const flags = window.flags;
             const frame: *const framewin.Frame = window.frame.?;
-            if (!flags.mapped and !(flags.shaded and frame.workspace == screen.current_workspace and !flags.miniaturized and !flags.hidden)) continue;
+            if (!flags.mapped and !(flags.shaded and workspaces.isVisible(screen, frame.workspace) and !flags.miniaturized and !flags.hidden)) continue;
             const core: *const x11_window_zig.Core = frame.core;
             const rect: Rect = .{ .x = window.frame_x, .y = window.frame_y, .w = core.width, .h = core.height };
             try others.all.append(gpa, rect);

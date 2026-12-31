@@ -7,6 +7,7 @@ const appicons = @import("appicon.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const windows = @import("window.zig");
+const workspaces = @import("workspace.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -86,7 +87,7 @@ pub fn wArrangeIcons(screen: *screens.Screen, all: bool) void {
             window.flags.icon_moved = false;
         };
         if (window.icon == null or !window.flags.miniaturized or window.flags.hidden) continue;
-        if (window.frame.?.workspace != screen.current_workspace and !common.isOmnipresent(window) and
+        if (!workspaces.isOnVisible(window) and !common.isOmnipresent(window) and
             !preferences.sticky_icons) continue;
         const head = xinerama.wGetHeadForWindow(window);
         if (!all and window.flags.icon_moved) continue;

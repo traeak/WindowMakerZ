@@ -192,7 +192,7 @@ fn draw(map: *const Map) void {
     while (i < map.count()) : (i += 1) {
         const number = map.page * per_page + i;
         const workspace = workspaces.at(screen, number);
-        const current = number == screen.current_workspace;
+        const current = number == workspaces.active(screen);
         const place = map.placeOf(i);
         drawPicture(map, canvas, workspace.map, current, place);
 

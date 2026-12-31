@@ -84,12 +84,12 @@ pub fn run(command: c_int, screen: *screens.Screen, window: ?*window_zig.Window,
         },
         keybindings.next_workspace => workspaces.wWorkspaceRelativeChange(screen, 1),
         keybindings.previous_workspace => workspaces.wWorkspaceRelativeChange(screen, -1),
-        keybindings.last_workspace => workspaces.wWorkspaceChange(screen, screen.last_workspace),
+        keybindings.last_workspace => workspaces.wWorkspaceChange(screen, workspaces.last(screen)),
         keybindings.next_layer => {
-            const number = screen.current_workspace + layer;
+            const number = workspaces.active(screen) + layer;
             if (hasNextLayer(screen) and mayGoTo(screen, number)) workspaces.wWorkspaceChange(screen, number);
         },
-        keybindings.previous_layer => if (screen.current_workspace >= layer) workspaces.wWorkspaceChange(screen, screen.current_workspace - layer),
+        keybindings.previous_layer => if (workspaces.active(screen) >= layer) workspaces.wWorkspaceChange(screen, workspaces.active(screen) - layer),
         keybindings.window1...keybindings.window10 => windowShortcut(screen, window, @intCast(command - keybindings.window1)),
         keybindings.switch_screen => pointToNextMonitor(screen),
         keybindings.run => commands.ExecuteInputCommand(screen, common.tr("exec %A(Run, Type command:)")),
@@ -223,9 +223,9 @@ fn forWindow(command: c_int, screen: *screens.Screen, window: *window_zig.Window
         },
         keybindings.move_next_workspace => windowplace.wWindowChangeWorkspaceRelative(window, 1),
         keybindings.move_previous_workspace => windowplace.wWindowChangeWorkspaceRelative(window, -1),
-        keybindings.move_last_workspace => windowplace.wWindowChangeWorkspace(window, screen.last_workspace),
-        keybindings.move_next_layer => if (hasNextLayer(screen)) windowplace.wWindowChangeWorkspace(window, screen.current_workspace + layer),
-        keybindings.move_previous_layer => if (screen.current_workspace >= layer) windowplace.wWindowChangeWorkspace(window, screen.current_workspace - layer),
+        keybindings.move_last_workspace => windowplace.wWindowChangeWorkspace(window, workspaces.last(screen)),
+        keybindings.move_next_layer => if (hasNextLayer(screen)) windowplace.wWindowChangeWorkspace(window, workspaces.active(screen) + layer),
+        keybindings.move_previous_layer => if (workspaces.active(screen) >= layer) windowplace.wWindowChangeWorkspace(window, workspaces.active(screen) - layer),
         keybindings.move_12_to_6_head => maximize.moveToNextMonitor(window, .clockwise),
         keybindings.move_6_to_12_head => maximize.moveToNextMonitor(window, .counterclockwise),
         else => return false,
@@ -238,7 +238,7 @@ fn forWindow(command: c_int, screen: *screens.Screen, window: *window_zig.Window
 const layer = 10;
 
 fn inThisLayer(screen: *const screens.Screen, key: c_int) c_int {
-    return @divTrunc(screen.current_workspace, layer) * layer + key;
+    return @divTrunc(workspaces.active(screen), layer) * layer + key;
 }
 
 fn hasNextLayer(screen: *const screens.Screen) bool {
@@ -278,7 +278,7 @@ fn showWindows(screen: *screens.Screen, windows: *windowlist.Handle) void {
     const several = list.len > 1;
 
     selectwindows.unselectAll(screen);
-    const workspace = screen.current_workspace;
+    const workspace = workspaces.active(screen);
     var i = list.len;
     while (i > 0) {
         i -= 1;
@@ -340,7 +340,7 @@ fn toggleLanguage(screen: *screens.Screen) void {
     const window: *window_zig.Window = screen.focused_window orelse return;
     const flags = &window.flags;
     const frame = window.frame.?;
-    if (!flags.mapped or flags.miniaturized or flags.hidden or frame.workspace != screen.current_workspace) return;
+    if (!flags.mapped or flags.miniaturized or flags.hidden or !workspaces.isOnVisible(window)) return;
     const language = keyboard.wLanguage();
     frame.languagemode = frame.last_languagemode;
     frame.last_languagemode = language;

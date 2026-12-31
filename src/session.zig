@@ -251,5 +251,5 @@ pub fn wSessionRestoreLastWorkspace(screen: *screens.Screen) void {
     const name = getText(session, workspace_key);
     proplist.case_sensitive = false;
     const workspace = workspaceWithName(screen, name orelse return);
-    if (workspace >= 0 and workspace != screen.current_workspace and workspace < screen.workspaceCount()) workspace_zig.wWorkspaceChange(screen, workspace);
+    if (workspace >= 0 and workspace != workspace_zig.active(screen) and workspace < screen.workspaceCount()) workspace_zig.wWorkspaceChange(screen, workspace);
 }

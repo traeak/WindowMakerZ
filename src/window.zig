@@ -1,6 +1,7 @@
 //! The windows that we manage: finding them, and what does not fit elsewhere.
 
 const common = @import("common.zig");
+const workspaces = @import("workspace.zig");
 const cursors = @import("x11/cursors.zig");
 const Directions = @import("directions.zig").Directions;
 const events = @import("x11/events.zig");
@@ -200,7 +201,7 @@ pub fn wWindowIsFullyCovered(window: *const Window) bool {
     var next: ?*const Window = screen.focused_window;
     while (next) |other| : (next = other.prev) {
         if (other == window or !other.flags.mapped or other.frame == null) continue;
-        if (other.frame.?.workspace != screen.current_workspace) continue;
+        if (!workspaces.isOnVisible(other)) continue;
         const cover: Rect = .of(other);
         if (cover.x1 <= rect.x1 and cover.y1 <= rect.y1 and cover.x2 >= rect.x2 and cover.y2 >= rect.y2) return true;
     }

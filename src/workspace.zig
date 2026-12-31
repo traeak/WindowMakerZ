@@ -58,7 +58,39 @@ pub fn at(screen: *const screens.Screen, number: c_int) *Workspace {
 }
 
 pub fn currentOf(screen: *const screens.Screen) *Workspace {
-    return at(screen, screen.current_workspace);
+    return at(screen, active(screen));
+}
+
+// Other files do not look at the numbers in the screen. They ask one of these questions
+
+/// Where the user is. Commands without a window mean this one.
+pub fn active(screen: *const screens.Screen) c_int {
+    return screen.current_workspace;
+}
+
+/// The one before.
+pub fn last(screen: *const screens.Screen) c_int {
+    return screen.last_workspace;
+}
+
+/// Whether one can see it now.
+pub fn isVisible(screen: *const screens.Screen, number: c_int) bool {
+    return number == screen.current_workspace;
+}
+
+/// Whether one can see the workspace of the window. The window itself may be hidden.
+pub fn isOnVisible(window: *const windows.Window) bool {
+    return isVisible(window.screen_ptr, window.frame.?.workspace);
+}
+
+/// The visible one where the window is. It may be on another one itself.
+pub fn near(window: *const windows.Window) c_int {
+    return active(window.screen_ptr);
+}
+
+/// Where windows appear if nothing else is said.
+pub fn forNewWindows(screen: *const screens.Screen) c_int {
+    return active(screen);
 }
 
 fn hasClips() bool {

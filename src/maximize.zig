@@ -11,6 +11,7 @@ const screens = @import("screen.zig");
 const shade = @import("shade.zig");
 const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
+const workspaces = @import("workspace.zig");
 const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
 const hasAttribute = common.hasAttribute;
@@ -228,7 +229,7 @@ const Others = struct {
 
     /// Those that had the focus before it.
     fn of(window: *const Window) Others {
-        const current = window.screen_ptr.current_workspace;
+        const current = workspaces.near(window);
         return .{ .next = window.prev, .workspace = if (common.isOmnipresent(window)) current else window.frame.?.workspace };
     }
 

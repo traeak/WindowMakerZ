@@ -42,8 +42,8 @@ pub fn keyPressed(screen: *screens.Screen, purpose: Purpose, event: *events.Even
     switch (purpose) {
         .set => unreachable, // Done above
         .bring => {
-            if (marked.frame.?.workspace != screen.current_workspace) {
-                windowplace.wWindowChangeWorkspace(marked, screen.current_workspace);
+            if (marked.frame.?.workspace != workspaces.active(screen)) {
+                windowplace.wWindowChangeWorkspace(marked, workspaces.active(screen));
             }
             _ = focus.wMakeWindowVisible(marked);
         },

@@ -22,6 +22,7 @@ const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
+const workspaces = @import("workspace.zig");
 const xinerama = @import("xinerama.zig");
 const c = common.c;
 const tr = common.tr;
@@ -131,7 +132,7 @@ pub fn wIconifyWindow(window: *Window) void {
     if (window.flags.miniaturized) return;
     if (isDialog(window)) if (windows.wWindowFor(window.transient_for)) |owner| if (owner.flags.miniaturized) return;
 
-    const is_here = window.frame.?.workspace == screen.current_workspace;
+    const is_here = workspaces.isOnVisible(window);
     // Creating the icon may take a while
     if (is_here) {
         _ = input.wGrabPointer(screen.root_win, false, c.ButtonMotionMask | c.ButtonReleaseMask, cursors.shapes.normal);
@@ -154,7 +155,7 @@ pub fn wIconifyWindow(window: *Window) void {
 
     if (hasMiniwindow(window)) {
         const core = window.icon.?.core;
-        if (screen.current_workspace == window.frame.?.workspace or common.isOmnipresent(window) or
+        if (workspaces.isOnVisible(window) or common.isOmnipresent(window) or
             preferences.sticky_icons) cores.wCoreMap(core);
         stacking.AddToStackList(core);
         stacking.wLowerFrame(core);
@@ -232,8 +233,8 @@ pub fn wDeiconifyWindow(window: *Window) void {
     defer global.ignore_workspace_change = false;
 
     // It was hidden to show the desktop of another workspace
-    const stays_there = window.flags.net_show_desktop and window.frame.?.workspace != screen.current_workspace;
-    if (!stays_there) windowplace.wWindowChangeWorkspace(window, screen.current_workspace);
+    const stays_there = window.flags.net_show_desktop and !workspaces.isOnVisible(window);
+    if (!stays_there) windowplace.wWindowChangeWorkspace(window, workspaces.near(window));
     if (!window.flags.miniaturized) return;
 
     if (isDialog(window)) if (ownerOf(window)) |owner| if (owner.flags.miniaturized) {

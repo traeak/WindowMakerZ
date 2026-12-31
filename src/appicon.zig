@@ -537,7 +537,7 @@ fn unhide(icon: *AppIcon, event: *const events.Event) void {
     if (has(event, c.ControlMask)) return launchAgain(application);
 
     const is_here = has(event, c.ShiftMask);
-    if (!is_here and application.last_workspace != screen.current_workspace)
+    if (!is_here and !workspaces.isVisible(screen, application.last_workspace))
         workspaces.wWorkspaceChange(screen, application.last_workspace);
     // It may have quit meanwhile
     if (objects.wApplicationOf(leader) == null) return;
@@ -728,7 +728,7 @@ const Move = struct {
         const screen = move.screen;
         var i: c_int = 0;
         while (i < screen.workspaceCount()) : (i += 1) {
-            if (i != screen.current_workspace) change(workspaces.at(screen, i).clip);
+            if (!workspaces.isVisible(screen, i)) change(workspaces.at(screen, i).clip);
         }
     }
 

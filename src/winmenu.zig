@@ -357,7 +357,7 @@ fn updateWorkspaces(menu: *menus.Menu) void {
             menu.flags.realized = false;
         }
         // The keys are for the ten workspaces around the current one
-        const near = i / 10 == @divTrunc(screen.current_workspace, 10);
+        const near = i / 10 == @divTrunc(workspaces.active(screen), 10);
         setShortcut(menu.entries.items[i], if (near) shortcutOf(keybindings.move_workspace1 + i % 10) else null);
     }
     if (!menu.flags.realized) menupaint.wMenuRealize(menu);
@@ -461,7 +461,7 @@ fn update(menu: *menus.Menu, window: *window_zig.Window) void {
 
     for (menu.entries.items) |entry| entry.clientdata = window;
     const screen: *screens.Screen = window.screen_ptr;
-    enableWorkspaces(screen.workspace_submenu.?, window, screen.current_workspace);
+    enableWorkspaces(screen.workspace_submenu.?, window, workspaces.near(window));
 
     menu.flags.realized = false;
     menupaint.wMenuRealize(menu);

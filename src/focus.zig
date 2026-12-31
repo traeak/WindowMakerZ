@@ -134,7 +134,7 @@ pub fn toDirection(screen: *screens.Screen, direction: heads.Direction) void {
     var next: ?*windows.Window = focused.prev;
     while (next) |window| : (next = window.prev) {
         if (!window.flags.mapped or hasAttribute(window, "no_focusable")) continue;
-        if (window.frame == null or window.frame.?.workspace != screen.current_workspace) continue;
+        if (window.frame == null or !workspaces.isOnVisible(window)) continue;
         // One cannot see it, and it will not be raised
         if (!preferences.circ_raise and windows.wWindowIsFullyCovered(window)) continue;
 
@@ -165,7 +165,7 @@ pub fn toDirection(screen: *screens.Screen, direction: heads.Direction) void {
 /// events may be handled meanwhile.
 pub fn wMakeWindowVisible(window: *windows.Window) bool {
     const screen: *screens.Screen = window.screen_ptr;
-    if (window.frame.?.workspace != screen.current_workspace) {
+    if (!workspaces.isOnVisible(window)) {
         workspaces.wWorkspaceChange(screen, window.frame.?.workspace);
         if (!windows.wWindowIsThere(screen, window)) return false;
     }

@@ -429,7 +429,7 @@ pub fn wClipUpdateForWorkspaceChange(screen: *Screen, number: c_int) void {
     if (preferences.flags.noclip) return;
     const clip = workspaces.at(screen, number).clip.?;
     screen.clip_icon.?.dock = clip;
-    if (screen.current_workspace == number) return;
+    if (workspaces.active(screen) == number) return;
     const old: *Dock = currentClip(screen).?;
 
     for (screen.global_icons.items) |icon| {

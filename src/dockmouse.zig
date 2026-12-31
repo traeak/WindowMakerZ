@@ -145,7 +145,7 @@ fn goTo(icon: *AppIcon, event: *const events.Event) void {
     const leader = icon.icon.owner.?.main_window;
     const application: *applications.Application = objects.wApplicationOf(leader).?;
     const comes_here = has(event, c.ShiftMask);
-    if (!comes_here and application.last_workspace != screen.current_workspace) workspaces.wWorkspaceChange(screen, application.last_workspace);
+    if (!comes_here and !workspaces.isVisible(screen, application.last_workspace)) workspaces.wWorkspaceChange(screen, application.last_workspace);
     // It may quit during the change of the workspace, and again here
     hide.wUnhideApplication(objects.wApplicationOf(leader), .{ .all = event.button == c.Button2, .bring_here = comes_here });
     if (hasModifier(event) and objects.wApplicationOf(leader) != null) hide.wHideOtherApplications(icon.icon.owner);
@@ -197,7 +197,7 @@ fn hold(screen: *Screen, press: *const events.Event) void {
     clip.lclip_button_pushed = false;
     clip.rclip_button_pushed = false;
 
-    const current = screen.current_workspace;
+    const current = workspaces.active(screen);
     const last = screen.workspaceCount() - 1;
     const can_add = preferences.ws_advance or has(press, c.ControlMask);
     const cycles = preferences.ws_cycle;

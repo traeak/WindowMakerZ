@@ -138,7 +138,7 @@ pub fn unmapped(parent: c.Window, window: c.Window, sent: bool) void {
         if (managed.client_win != parent) return;
         // It should be visible, so we have seen this before
         if (!flags.mapped and !flags.miniaturized and !flags.hidden and
-            managed.frame.?.workspace == screen.current_workspace) return;
+            workspaces.isOnVisible(managed)) return;
     }
 
     input.wGrabServer();

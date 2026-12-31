@@ -96,7 +96,7 @@ const Rows = struct {
 /// Beside another one.
 fn inClip(clip: *Dock, icon: *AppIcon, wanted: Place, stays: bool) ?Place {
     const screen: *Screen = clip.screen_ptr;
-    const current: usize = @intCast(screen.current_workspace);
+    const current: usize = @intCast(workspaces.active(screen));
     const all = workspaces.all(screen);
     const searched = if (icon.omnipresent) all else all[current..][0..1];
 

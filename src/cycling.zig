@@ -17,6 +17,7 @@ const switchpanel = @import("switchpanel.zig");
 const windowfocus = @import("windowfocus.zig");
 const windowlevels = @import("windowlevels.zig");
 const windows = @import("window.zig");
+const workspaces = @import("workspace.zig");
 const c = common.c;
 
 const Panel = switchpanel.Panel;
@@ -159,7 +160,7 @@ pub fn StartWindozeCycle(window: ?*Window, start: *const events.Event, forward: 
         .class_only = class_only,
         .binding = binding,
         .focused = first,
-        .chosen = if (first.frame.?.workspace == screen.current_workspace) first else null,
+        .chosen = if (workspaces.isOnVisible(first)) first else null,
     };
     if (cycle.panel) |panel| {
         cycle.choose(if (first.flags.mapped and !preferences.panel_only_open)

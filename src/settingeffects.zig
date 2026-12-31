@@ -93,7 +93,7 @@ pub fn arrangeIcons(screen: *Screen) Refresh {
 
 pub fn showStickyIcons(screen: *Screen) Refresh {
     if (screen.workspaces.items.len > 0) {
-        workspaces.wWorkspaceForceChange(screen, screen.current_workspace);
+        workspaces.wWorkspaceForceChange(screen, workspaces.active(screen));
         arrange.wArrangeIcons(screen, false);
     }
     return .{};
@@ -258,7 +258,7 @@ pub fn setWorkspaceBacks(screen: *Screen, list: *Plist) Refresh {
         } else backgrounds.SendHelperMessage(screen, 'U', number, null);
     }
     // The one of this workspace may be new
-    if (was_running) backgrounds.SendHelperMessage(screen, 'C', screen.current_workspace + 1, null);
+    if (was_running) backgrounds.SendHelperMessage(screen, 'C', workspaces.active(screen) + 1, null);
     _ = std.c.nanosleep(&.{ .sec = 1, .nsec = 0 }, null);
     return .{};
 }
@@ -275,7 +275,7 @@ pub fn setWorkspaceBack(screen: *Screen, background: setting.Background) Refresh
     if (has_helper) {
         // For all workspaces that have no other one
         backgrounds.SendHelperMessage(screen, 'S', 0, text.ptr);
-        backgrounds.SendHelperMessage(screen, 'C', screen.current_workspace + 1, null);
+        backgrounds.SendHelperMessage(screen, 'C', workspaces.active(screen) + 1, null);
     } else if (std.mem.findAny(u8, text, "'\\") == null) {
         const command = std.fmt.allocPrintSentinel(gpa, "wmsetbg {s}{s} -p '{s}' &", .{
             if (preferences.no_dithering) "-m" else "-d",
