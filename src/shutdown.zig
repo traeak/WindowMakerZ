@@ -13,11 +13,13 @@ const input = @import("x11/input.zig");
 const inspector = @import("inspector.zig");
 const loop = @import("loop.zig");
 const main = @import("main.zig");
+const pagerinfo = @import("pagerinfo.zig");
 const properties = @import("x11/properties.zig");
 const stack = @import("stack.zig");
 const startup = @import("startup.zig");
 const unmanage = @import("unmanage.zig");
 const windows = @import("window.zig");
+const workspaces = @import("workspace.zig");
 const x11_client = @import("x11/client.zig");
 const c = common.c;
 const gpa = common.gpa;
@@ -32,7 +34,11 @@ pub fn Shutdown(mode: Mode) void {
         const screen: *managed.Screen = startup.wScreenWithNumber(number) orelse continue;
         if (screen.helper_pid != 0) _ = std.c.kill(screen.helper_pid, .KILL);
         managed.wScreenSaveState(screen);
+        // Without the windows, the focus goes elsewhere
+        const workspace = workspaces.active(screen);
         if (mode == .kill) closeWindows(screen) else RestoreDesktop(screen);
+        // The start looks at it to come back here
+        if (mode == .restart) pagerinfo.tellCurrent(screen, workspace);
         managed.deinit(screen);
     }
     if (mode == .restart) return;

@@ -84,7 +84,11 @@ fn workspacesChanged(_: *ewmh.Data, screen: *screens.Screen) void {
 }
 
 fn workspaceChanged(_: *ewmh.Data, screen: *screens.Screen) void {
-    properties.wSetNumber(screen.root_win, atom(.current_desktop), c.XA_CARDINAL, workspaces.active(screen));
+    tellCurrent(screen, workspaces.active(screen));
+}
+
+pub fn tellCurrent(screen: *screens.Screen, number: c_int) void {
+    properties.wSetNumber(screen.root_win, atom(.current_desktop), c.XA_CARDINAL, number);
 }
 
 fn workspaceRenamed(_: *ewmh.Data, name: notifications.WorkspaceName) void {
