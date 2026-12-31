@@ -641,6 +641,7 @@ pub fn wWorkspaceMenuUpdate(screen: *screens.Screen, maybe: ?*menus.Menu) void {
         if (first_in_menu + i < menu.entries.items.len) continue;
         const entry = menus.wMenuInsertCallback(menu, null, label(screen, i, &buffer), workspaceChosen, @ptrFromInt(i));
         entry.flags.indicator = true;
+        entry.flags.indicator_type = .diamond;
         entry.flags.editable = true;
     }
     for (0..all(screen).len) |i| {
