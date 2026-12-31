@@ -11,6 +11,7 @@ const fonts = @import("fonts.zig");
 const paint = @import("paint.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
+const xinerama = @import("xinerama.zig");
 const render = @import("render");
 const ui = @import("ui");
 
@@ -147,17 +148,22 @@ const Input = struct {
         const scale: Scale = .current();
         const font = fonts.system(.normal, 0);
         input.* = .{ .dialog = undefined, .field = undefined, .ok = undefined };
-        input.dialog.init(screen, scale.x(320), scale.y(160));
-        const panel = &input.dialog.panel;
+        const large = fonts.system(.bold, scale.y(24));
         const x = scale.x(20);
-        const w = scale.x(320) - 2 * x;
+        // Wide enough for the texts, if the monitor is
+        const text_w = @max(large.width(paint.textOf(title)), font.width(paint.textOf(message))) + scale.x(4);
+        const head = xinerama.wGetRectForHead(screen, xinerama.wGetHeadForPointerLocation(screen));
+        const widest = common.cast(i32, head.size.width) - 2 * x;
+        const w = @max(scale.x(320) - 2 * x, @min(text_w, widest - 2 * x));
+        const whole_w = w + 2 * x;
+        input.dialog.init(screen, whole_w, scale.y(160));
+        const panel = &input.dialog.panel;
         if (title != null) {
-            const large = fonts.system(.bold, scale.y(24));
             _ = try panel.addLabel(.{ .x = x, .y = scale.y(16), .w = w, .h = large.height + scale.y(4) }, .{ .text = paint.textOf(title), .font = large });
         }
         if (message != null) _ = try panel.addLabel(
             .{ .x = x, .y = scale.y(50), .w = w, .h = 2 * font.height },
-            .{ .text = paint.textOf(message), .font = font },
+            .{ .text = paint.textOf(message), .font = font, .wrap = text_w > w },
         );
         input.field = try panel.addField(.{ .x = x, .y = scale.y(85), .w = w, .h = scale.y(20) }, font, paint.textOf(text), true);
 
@@ -165,7 +171,7 @@ const Input = struct {
         const cancel = paint.textOf(tr("Cancel"));
         const button_w = @max(font.width(ok) + ui.arrow.width(), font.width(cancel)) + scale.x(30);
         const step = button_w + scale.x(10);
-        const place: render.Rect = .{ .x = scale.x(310) - step, .y = scale.y(124), .w = button_w, .h = scale.y(24) };
+        const place: render.Rect = .{ .x = whole_w - scale.x(10) - step, .y = scale.y(124), .w = button_w, .h = scale.y(24) };
         input.ok = try panel.addButton(place, .{ .text = ok, .font = font, .picture = .{ ui.arrow, ui.pushed_arrow } }, .init(input, choose));
         var left = place;
         left.x -= step;
