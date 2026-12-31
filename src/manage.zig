@@ -390,7 +390,7 @@ const Place = struct {
     /// where it is.
     fn addFrame(place: *Place, screen: *const screens.Screen, window: *Window) void {
         // After a crash, it is where it was in its old frame. See startup.zig
-        if (screen.flags.startup and preferences.flags.restarting == 2) return;
+        if (screen.flags.startup and preferences.flags.start == .after_crash) return;
         var x: c_int = undefined;
         var y: c_int = undefined;
         client_zig.wClientGetGravityOffsets(window, &x, &y);

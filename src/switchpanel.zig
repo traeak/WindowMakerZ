@@ -70,7 +70,7 @@ const Look = struct {
 };
 
 pub fn wInitSwitchPanel(screen: *screens.Screen, current: *windows.Window, class_only: c.Bool) ?*Panel {
-    const visible = preferences.swtileImage != null;
+    const visible = preferences.switch_tile != null;
     const entries = listWindows(screen, visible, class_only != 0);
     if (entries.len == 0) return null;
 
@@ -96,10 +96,10 @@ pub fn wInitSwitchPanel(screen: *screens.Screen, current: *windows.Window, class
     const label_h = scaled(25);
     const w = panel.visible_count * tile_size + 2 * border;
     const h = label_h + tile_size + 2 * border;
-    const back = if (preferences.swbackImage[8] != null) stretchBack(w, h) else null;
+    const back = stretchBack(w, h);
     panel.look = .{
         .back = back,
-        .tile = c.RScaleImage(preferences.swtileImage, @intCast(tile_size), @intCast(tile_size)),
+        .tile = c.RScaleImage(preferences.switch_tile, @intCast(tile_size), @intCast(tile_size)),
         .font = fonts.system(.bold, scaled(12)),
         .w = w,
         .h = if (back == null) h + label_gap else h,
@@ -317,19 +317,20 @@ fn drawTitle(panel: *const Panel, canvas: Canvas) void {
     canvas.text(font, x, look.h - look.border - look.label_h + @divTrunc(font.height, 2), string, paint.white);
 }
 
-/// The picture is cut in nine parts. The corners keep their size.
+/// Null without a picture. It is cut in nine parts, of which the corners keep their size.
 ///     0 1 2
 ///     3 4 5
 ///     6 7 8
 fn stretchBack(w: i32, h: i32) ?*Image {
-    const parts = &preferences.swbackImage;
-    const left = parts[0].*.width;
-    const top = parts[0].*.height;
-    const inner_w = w - left - parts[2].*.width;
-    const inner_h = h - top - parts[6].*.height;
+    var parts: [9]*c.RImage = undefined;
+    for (&parts, preferences.switch_back) |*part, image| part.* = image orelse return null;
+    const left = parts[0].width;
+    const top = parts[0].height;
+    const inner_w = w - left - parts[2].width;
+    const inner_h = h - top - parts[6].height;
     if (inner_w <= 0 or inner_h <= 0) return null;
-    const right = w - parts[2].*.width;
-    const bottom = h - parts[6].*.height;
+    const right = w - parts[2].width;
+    const bottom = h - parts[6].height;
 
     const image = Image.create(@intCast(w), @intCast(h), .rgba) catch return null;
     image.fill(paint.black);

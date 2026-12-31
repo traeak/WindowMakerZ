@@ -219,9 +219,9 @@ fn restore(screen: *managed.Screen) void {
     managed.restoreState(screen);
 
     if (!flags.nodock and screen.dock != null) screen.last_dock = screen.dock;
-    manageAll(screen, flags.restarting == 2);
+    manageAll(screen, flags.start == .after_crash);
     menus.wMenuRestoreState(screen);
-    if (flags.restarting == 0 and !flags.norestore) session.wSessionRestoreState(screen);
+    if (flags.start == .first and !flags.norestore) session.wSessionRestoreState(screen);
     if (!flags.noautolaunch) launchDocked(screen);
 
     // Where we were before a restart

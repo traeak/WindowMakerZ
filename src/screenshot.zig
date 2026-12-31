@@ -84,7 +84,7 @@ fn choosePath() ?[:0]u8 {
 
 /// Without the file type.
 fn nameOfNow(buffer: []u8) ?[]const u8 {
-    const template = preferences.screenshot_filename_template;
+    const template = preferences.screenshot_filename_template.?;
     if (template[0] == 0) return "";
     const now = c.time(null);
     const length = c.strftime(buffer.ptr, buffer.len, template, c.localtime(&now));

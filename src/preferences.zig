@@ -6,9 +6,9 @@ const geometry_zig = @import("geometry.zig");
 const textures = @import("texture.zig");
 
 /// List of paths to find pictures, separated by `:`.
-pub var pixmap_path: [*c]u8 = null;
+pub var pixmap_path: ?[*:0]u8 = null;
 /// List of paths to find icons, separated by `:`.
-pub var icon_path: [*c]u8 = null;
+pub var icon_path: ?[*:0]u8 = null;
 pub var smooth_workspace_back: bool = false;
 /// Display type for resize geometry.
 pub var size_display: Display = .line;
@@ -108,9 +108,9 @@ pub var workspace_name_display_position: NamePosition = .none;
 /// Mask to use as kbd modifier.
 pub var modifier_mask: c_uint = 0;
 /// Names of the modifiers.
-pub var modifier_labels: [7][*c]u8 = @splat(null);
+pub var modifier_labels: [7]?[*:0]u8 = @splat(null);
 /// Short names of the modifiers.
-pub var modifier_short_labels: [9][*c]u8 = @splat(null);
+pub var modifier_short_labels: [9]?[*:0]u8 = @splat(null);
 
 /// Create new workspace and advance.
 pub var ws_advance: bool = false;
@@ -232,10 +232,12 @@ pub var clip_auto_collapse_delay: c_int = 0;
 /// Delay after which a keychain is reset, 0 means disabled.
 pub var keychain_timeout_delay: c_int = 0;
 
-pub var swtileImage: [*c]c.RImage = null;
-pub var swbackImage: [9][*c]c.RImage = @splat(null);
+/// Behind the icon that is chosen in the switch panel. There is no panel without it.
+pub var switch_tile: ?*c.RImage = null;
+/// The nine parts of the panel, all of them or none.
+pub var switch_back: [9]?*c.RImage = @splat(null);
 
-pub var wsmbackTexture: ?*textures.Texture = null;
+pub var workspace_map_back: ?*textures.Texture = null;
 
 pub var show_clip_title: bool = false;
 
@@ -246,7 +248,7 @@ pub var hot_corner_delay: c_int = 0;
 /// Hot corner edge size.
 pub var hot_corner_edge: c_int = 0;
 /// Action of each corner.
-pub var hot_corner_actions: [4][*c]u8 = @splat(null);
+pub var hot_corner_actions: [4]?[*:0]u8 = @splat(null);
 /// Show app icons in window list.
 pub var window_list_app_icons: bool = false;
 
@@ -270,15 +272,18 @@ pub var flags: struct {
     noautolaunch: bool = false,
     /// Don't restore session.
     norestore: bool = false,
-    restarting: u8 = 0,
+    start: Start = .first,
 } = .{};
 
 /// Icon size in switch panel.
 pub var switch_panel_icon_size: c_int = 0;
 /// Strftime format for screenshot filenames.
-pub var screenshot_filename_template: [*c]u8 = null;
+pub var screenshot_filename_template: ?[*:0]u8 = null;
 
 // The values
+
+/// Why this process was started.
+pub const Start = enum { first, restart, after_crash };
 
 /// Where the size or the position is shown while a window is resized or moved.
 pub const Display = enum {

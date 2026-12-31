@@ -181,9 +181,9 @@ fn readOptions(argv: []const [*:0]const u8) void {
             c.exit(1);
         };
         switch (option) {
-            .first_start => flags.restarting = 0,
-            .restart => flags.restarting = 1,
-            .after_crash => flags.restarting = 2,
+            .first_start => flags.start = .first,
+            .restart => flags.start = .restart,
+            .after_crash => flags.start = .after_crash,
             .no_cpp => common.warning(@src(), tr("option \"%s\" is deprecated, please remove it from your script"), .{name}),
             .no_autolaunch => flags.noautolaunch = true,
             .dont_restore => flags.norestore = true,

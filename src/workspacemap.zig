@@ -180,7 +180,7 @@ fn draw(map: *const Map) void {
     const canvas: Canvas = .init(image);
     const all: Rect = .{ .x = 0, .y = 0, .w = map.w, .h = map.h };
     image.fill(paint.gray(screen));
-    drawTexture(image, preferences.wsmbackTexture, all);
+    drawTexture(image, preferences.workspace_map_back, all);
     // Pictures behind it may give it a shape
     present.setShape(map.window, image, 250);
 

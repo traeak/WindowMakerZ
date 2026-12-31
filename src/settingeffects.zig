@@ -191,8 +191,8 @@ pub fn setMenuTextBack(screen: *Screen, texture: *texture_zig.Texture) Refresh {
 }
 
 pub fn setWorkspaceMapBack(_: *Screen, texture: *texture_zig.Texture) Refresh {
-    if (preferences.wsmbackTexture) |old| texture_zig.wTextureDestroy(old);
-    preferences.wsmbackTexture = texture;
+    if (preferences.workspace_map_back) |old| texture_zig.wTextureDestroy(old);
+    preferences.workspace_map_back = texture;
     return .{ .window_textures = true };
 }
 
@@ -296,7 +296,7 @@ pub fn SwitchPanelImages(comptime key: [:0]const u8) type {
         pub fn use(screen: *Screen, list: *Plist) Refresh {
             const items = list.items() orelse &.{};
             switch (items.len) {
-                0 => replaceImage(&preferences.swtileImage, null),
+                0 => replaceImage(&preferences.switch_tile, null),
                 1 => setTile(screen, items[0]),
                 4 => {
                     const file, const width, const height = .{
@@ -324,7 +324,7 @@ pub fn SwitchPanelImages(comptime key: [:0]const u8) type {
             };
             const path = find(file) orelse return;
             defer common.free(path);
-            replaceImage(&preferences.swtileImage, load(screen, path));
+            replaceImage(&preferences.switch_tile, load(screen, path));
         }
 
         fn find(file: [*:0]const u8) ?[*:0]u8 {
@@ -357,11 +357,11 @@ pub fn SwitchPanelImages(comptime key: [:0]const u8) type {
             const columns = [_][2]c_int{ .{ 0, side }, .{ side, width }, .{ side + width, side } };
             const rows = [_][2]c_int{ .{ 0, end }, .{ end, height }, .{ end + height, end } };
             var has_all = true;
-            for (&preferences.swbackImage, 0..) |*part, i| {
+            for (&preferences.switch_back, 0..) |*part, i| {
                 replaceImage(part, cut(image, columns[i % 3], rows[i / 3]));
                 if (part.* == null) has_all = false;
             }
-            if (!has_all) for (&preferences.swbackImage) |*part| replaceImage(part, null);
+            if (!has_all) for (&preferences.switch_back) |*part| replaceImage(part, null);
         }
 
         fn cut(image: *c.RImage, column: [2]c_int, row: [2]c_int) ?*c.RImage {
