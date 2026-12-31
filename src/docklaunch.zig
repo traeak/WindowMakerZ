@@ -102,7 +102,7 @@ fn execute(icon: *AppIcon, command: [*:0]const u8, saved: ?savedstates.State) c.
         defer common.free(copy);
         const question: dockmenu.Question = .begin();
         defer question.end();
-        break :expanded commands.ExpandOptions(screen, copy);
+        break :expanded commands.expandForArguments(screen, copy);
     };
     defer common.free(expanded);
 

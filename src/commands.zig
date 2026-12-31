@@ -29,10 +29,16 @@ const span = std.mem.span;
 /// A backslash stands before a character that is meant as it is, and \n, \r and \t are
 /// known. NULL if something is not there, or if the user does not want it any more.
 pub fn ExpandOptions(screen: *screens.Screen, command: [*:0]const u8) ?[*:0]u8 {
-    return expand(screen, span(command)) catch common.oom();
+    return expand(screen, span(command), .shell) catch common.oom();
 }
 
-fn expand(screen: *screens.Screen, line: [:0]const u8) error{OutOfMemory}!?[*:0]u8 {
+/// The same for a command that is split by Arguments afterwards. That takes the backslashes
+/// away, so they stay here, and those of the selection get another one.
+pub fn expandForArguments(screen: *screens.Screen, command: [*:0]const u8) ?[*:0]u8 {
+    return expand(screen, span(command), .arguments) catch common.oom();
+}
+
+fn expand(screen: *screens.Screen, line: [:0]const u8, reader: enum { shell, arguments }) error{OutOfMemory}!?[*:0]u8 {
     var result: std.ArrayList(u8) = .empty;
     defer result.deinit(gpa);
     var selection: ?[*:0]u8 = null;
@@ -42,12 +48,15 @@ fn expand(screen: *screens.Screen, line: [:0]const u8) error{OutOfMemory}!?[*:0]
     while (i < line.len) : (i += 1) switch (line[i]) {
         '\\' => {
             i += 1;
-            if (i < line.len) try result.append(gpa, switch (line[i]) {
-                'n' => '\n',
-                'r' => '\r',
-                't' => '\t',
-                else => |character| character,
-            });
+            if (i < line.len) switch (line[i]) {
+                'n' => try result.append(gpa, '\n'),
+                'r' => try result.append(gpa, '\r'),
+                't' => try result.append(gpa, '\t'),
+                else => |character| {
+                    if (reader == .arguments) try result.append(gpa, '\\');
+                    try result.append(gpa, character);
+                },
+            };
         },
         '%' => {
             i += 1;
@@ -70,10 +79,13 @@ fn expand(screen: *screens.Screen, line: [:0]const u8) error{OutOfMemory}!?[*:0]
                     try result.appendSlice(gpa, "%d"),
                 's' => {
                     if (selection == null) selection = selection_zig.wSelectedText(screen);
-                    try result.appendSlice(gpa, span(selection orelse {
+                    for (span(selection orelse {
                         common.warning(@src(), tr("selection not available"), .{});
                         return null;
-                    }));
+                    })) |character| {
+                        if (character == '\\' and reader == .arguments) try result.append(gpa, '\\');
+                        try result.append(gpa, character);
+                    }
                 },
                 else => |character| try result.appendSlice(gpa, &.{ '%', character }),
             } else try result.append(gpa, '%');

@@ -72,8 +72,8 @@ pub fn join(words: []const []const u8) [:0]u8 {
     return line.toOwnedSliceSentinel(gpa, 0) catch oom();
 }
 
-/// A quote stands in quotes of the other kind and not after a backslash, because the dock
-/// takes backslashes away before it splits a command.
+/// A quote stands in quotes of the other kind. A backslash protects a percent sign, which the
+/// dock would replace together with the letter after it.
 fn append(line: *std.ArrayList(u8), word: []const u8) error{OutOfMemory}!void {
     const has_double = std.mem.findScalar(u8, word, '"') != null;
     const has_single = std.mem.findScalar(u8, word, '\'') != null;
@@ -91,7 +91,7 @@ fn append(line: *std.ArrayList(u8), word: []const u8) error{OutOfMemory}!void {
         };
         if (needed != open) try line.appendSlice(gpa, &.{ open.?, needed.? });
         open = needed;
-        if (character == '\\') try line.append(gpa, '\\');
+        if (character == '\\' or character == '%') try line.append(gpa, '\\');
         try line.append(gpa, character);
     }
     if (open) |quote| try line.append(gpa, quote);
@@ -129,6 +129,7 @@ test join {
     try expectJoined("xterm \"a b\" c", &.{ "xterm", "a b", "c" });
     try expectJoined("a \"\" \"\" b \"\"", &.{ "a", "", "", "b", "" });
     try expectJoined("'C \"d' \"it's\" x\\\\y \"\\\\ \"", &.{ "C \"d", "it's", "x\\y", "\\ " });
+    try expectJoined("date +\\%s \"100\\% \"", &.{ "date", "+%s", "100% " });
     try expectJoined("\"it's \"'\"so\"' \"\t\"", &.{ "it's \"so\"", "\t" });
 }
 

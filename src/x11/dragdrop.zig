@@ -124,13 +124,20 @@ pub fn receive(event: *const c.XSelectionEvent) void {
 fn quoteFiles(list: []const u8) ![:0]u8 {
     var result: std.ArrayList(u8) = .empty;
     errdefer result.deinit(gpa);
+    var name: std.ArrayList(u8) = .empty;
+    defer name.deinit(gpa);
     var lines = std.mem.splitScalar(u8, std.mem.sliceTo(list, 0), '\n');
     while (lines.next()) |line| {
         const uri = std.mem.sliceTo(line, '\r');
         const prefix = "file://";
         if (!std.mem.startsWith(u8, uri, prefix)) continue;
         try result.appendSlice(gpa, " \"");
-        try appendDecoded(&result, uri[prefix.len..]);
+        name.clearRetainingCapacity();
+        try appendDecoded(&name, uri[prefix.len..]);
+        for (name.items) |character| {
+            if (character == '"' or character == '\\') try result.append(gpa, '\\');
+            try result.append(gpa, character);
+        }
         try result.append(gpa, '"');
     }
     return result.toOwnedSliceSentinel(gpa, 0);
@@ -157,6 +164,7 @@ test quoteFiles {
         .{ "file:///a", " \"/a\"" },
         .{ "file:///a%20b\r\nhttp://x\r\n\r\nfile:///%C3%A4\r\n", " \"/a b\" \"/\xc3\xa4\"" },
         .{ "file:///%41%zz%42\nfile://%4", " \"/A%zz%42\" \"%4\"" },
+        .{ "file:///a%22b%5Cc%5C", " \"/a\\\"b\\\\c\\\\\"" },
         .{ "file:///a%00b\nfile:///c\x00file:///d", " \"/a\" \"/c\"" },
     };
     for (cases) |case| {
