@@ -17,6 +17,10 @@ pub const Watcher = struct {
     pub fn start() ?Watcher {
         var sockets: [2]c.fd_t = undefined;
         if (c.socketpair(c.AF.UNIX, c.SOCK.STREAM, 0, &sockets) != 0) return null;
+        // They are often sent to both processes. The other one never gets them, not even right
+        // after its start
+        const held: HeldSignals = .start();
+        defer held.release();
         const process = c.fork();
         if (process == 0) watch(sockets[1]);
         _ = c.close(sockets[1]);
@@ -34,12 +38,24 @@ pub const Watcher = struct {
     }
 };
 
-fn watch(socket: c.fd_t) noreturn {
-    // They are often sent to both processes
-    for ([_]c.SIG{ .HUP, .INT, .QUIT, .TERM }) |signal| {
-        const ignore: c.Sigaction = .{ .handler = .{ .handler = c.SIG.IGN }, .mask = std.mem.zeroes(c.sigset_t), .flags = 0 };
-        _ = c.sigaction(signal, &ignore, null);
+/// Those that ask us to end wait until they are released.
+pub const HeldSignals = struct {
+    before: c.sigset_t,
+
+    pub fn start() HeldSignals {
+        var signals = std.posix.sigemptyset();
+        for ([_]c.SIG{ .HUP, .INT, .QUIT, .TERM }) |signal| std.posix.sigaddset(&signals, signal);
+        var held: HeldSignals = undefined;
+        _ = c.sigprocmask(c.SIG.BLOCK, &signals, &held.before);
+        return held;
     }
+
+    pub fn release(held: HeldSignals) void {
+        _ = c.sigprocmask(c.SIG.SETMASK, &held.before, null);
+    }
+};
+
+fn watch(socket: c.fd_t) noreturn {
     // The window would stay as long as the connection to the X server is open here
     _ = c.dup2(socket, 0);
     _ = close_range(1, std.math.maxInt(c_uint), 0);

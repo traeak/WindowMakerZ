@@ -4,7 +4,8 @@ const std = @import("std");
 const common = @import("../common.zig");
 const c = common.c;
 const gpa = common.gpa;
-const Watcher = @import("watcher.zig").Watcher;
+const watcher_zig = @import("watcher.zig");
+const Watcher = watcher_zig.Watcher;
 const Dir = std.Io.Dir;
 
 const io = std.Io.Threaded.global_single_threaded.io();
@@ -26,8 +27,10 @@ pub fn removeFolders() callconv(.c) void {
     folders.clearRetainingCapacity();
 }
 
-/// The folder with the pictures. The caller frees the name.
-pub fn unpack(path: [*:0]const u8) ?[]const u8 {
+fn newFolder() ?[:0]const u8 {
+    // The watcher has to know the folder before we can end
+    const held: watcher_zig.HeldSignals = .start();
+    defer held.release();
     const folder = gpa.dupeSentinel(u8, "/tmp/wmiv_XXXXXX", 0) catch common.oom();
     if (c.mkdtemp(folder.ptr) == null) {
         c.perror("mkdtemp");
@@ -37,6 +40,12 @@ pub fn unpack(path: [*:0]const u8) ?[]const u8 {
     folders.append(gpa, folder) catch common.oom();
     if (watcher == null) watcher = .start();
     if (watcher) |known| known.add(folder);
+    return folder;
+}
+
+/// The folder with the pictures. The caller frees the name.
+pub fn unpack(path: [*:0]const u8) ?[]const u8 {
+    const folder = newFolder() orelse return null;
     if (!unpackInto(path, folder)) return null;
     return findFiles(folder) orelse gpa.dupe(u8, folder) catch common.oom();
 }
