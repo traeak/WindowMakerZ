@@ -45,11 +45,12 @@ const Context = struct {
     }
 };
 
-/// The module c of the utilities.
-fn utilityHeaders(b: *Build, cx: Context, path: []const u8) *Module {
+/// The module c of the utilities and of WPrefs. The libraries are those whose headers it has.
+fn utilityHeaders(b: *Build, cx: Context, path: []const u8, libs: []const []const u8) *Module {
     const headers = b.addTranslateC(.{ .root_source_file = b.path(path), .target = cx.target, .optimize = cx.optimize });
     for ([_]LazyPath{ cx.gen.path(b, "src"), cx.gen, cx.gen.path(b, "wraster") }) |dir| headers.addIncludePath(dir);
     headers.defineCMacro("_GNU_SOURCE", "1");
+    pkgHeaders(headers, libs);
     return headers.createModule();
 }
 
@@ -63,6 +64,11 @@ fn sources(m: *Module, b: *Build, dir: []const u8, files: []const []const u8, ex
 
 fn pkg(m: *Module, names: []const []const u8) void {
     for (names) |name| m.linkSystemLibrary(name, .{ .use_pkg_config = .force });
+}
+
+/// The headers can be anywhere, only pkg-config knows.
+fn pkgHeaders(headers: *Build.Step.TranslateC, names: []const []const u8) void {
+    for (names) |name| headers.linkSystemLibrary(name, .{ .use_pkg_config = .force });
 }
 
 fn words(b: *Build, argv: []const []const u8) []const []const u8 {
@@ -166,16 +172,16 @@ pub fn build(b: *Build) void {
     wraster_m.addImport("image", image_m);
     const wraster_c = b.addTranslateC(.{ .root_source_file = b.path("wrlib/x11_c.h"), .target = target, .optimize = optimize });
     wraster_c.addIncludePath(b.path("wrlib"));
-    wraster_c.linkSystemLibrary("x11", .{ .use_pkg_config = .force });
+    pkgHeaders(wraster_c, &.{"x11"});
     wraster_m.addImport("x11_c", wraster_c.createModule());
     const formats_c = b.addTranslateC(.{ .root_source_file = b.path("wrlib/formats_c.h"), .target = target, .optimize = optimize });
-    for ([_][]const u8{ "libpng", "libjpeg" }) |lib| formats_c.linkSystemLibrary(lib, .{ .use_pkg_config = .force });
+    pkgHeaders(formats_c, &.{ "libpng", "libjpeg" });
     wraster_m.addImport("formats_c", formats_c.createModule());
     sources(wraster_m, b, "wrlib", &.{"guard.c"}, &.{});
     inline for (formats, 0..) |f, i| {
         if (enabled[i]) {
             formats_c.defineCMacro(f[1], "1");
-            formats_c.linkSystemLibrary(f[2], .{ .use_pkg_config = .force });
+            pkgHeaders(formats_c, &.{f[2]});
             pkg(wraster_m, &.{f[2]});
         }
     }
@@ -191,7 +197,7 @@ pub fn build(b: *Build) void {
     wmlib_m.root_source_file = b.path("wmlib/wmlib.zig");
     const wmlib_c = b.addTranslateC(.{ .root_source_file = b.path("wmlib/wmlib_c.h"), .target = target, .optimize = optimize });
     wmlib_c.addIncludePath(b.path("wmlib"));
-    wmlib_c.linkSystemLibrary("x11", .{ .use_pkg_config = .force });
+    pkgHeaders(wmlib_c, &.{"x11"});
     wmlib_m.addImport("c", wmlib_c.createModule());
     pkg(wmlib_m, &.{"x11"});
     const wmlib = cx.library("WMaker", wmlib_m);
@@ -202,9 +208,7 @@ pub fn build(b: *Build) void {
     // Has no X library, so that nothing of X can get into it
     const text_c = b.addTranslateC(.{ .root_source_file = b.path("render/text_c.h"), .target = target, .optimize = optimize });
     const render_m = b.createModule(.{ .root_source_file = b.path("render/render.zig"), .target = target, .optimize = optimize, .link_libc = true });
-    for ([_][]const u8{ "pangoft2", "freetype2", "fontconfig" }) |name| {
-        text_c.linkSystemLibrary(name, .{ .use_pkg_config = .force });
-    }
+    pkgHeaders(text_c, &.{ "pangoft2", "freetype2", "fontconfig" });
     pkg(render_m, &.{ "pangoft2", "freetype2", "fontconfig" });
     render_m.addImport("text_c", text_c.createModule());
     render_m.addImport("image", image_m);
@@ -229,7 +233,7 @@ pub fn build(b: *Build) void {
     }
     wm_headers.defineCMacro("HAVE_CONFIG_H", "1");
     wm_headers.defineCMacro("_GNU_SOURCE", "1");
-    for ([_][]const u8{ "x11-xcb", "xrender", "fontconfig" }) |name| wm_headers.linkSystemLibrary(name, .{ .use_pkg_config = .force });
+    pkgHeaders(wm_headers, &.{ "x11", "x11-xcb", "xcb", "xcb-res", "xext", "xrandr", "xinerama", "xrender", "fontconfig" });
     const wm_c = wm_headers.createModule();
 
     const wmaker_m = cx.module(&.{ cx.gen.path(b, "src"), b.path("src") });
@@ -249,7 +253,7 @@ pub fn build(b: *Build) void {
     // WPrefs
     const wprefs_m = cx.module(&.{});
     wprefs_m.root_source_file = b.path("WPrefs.app/wprefs.zig");
-    wprefs_m.addImport("c", utilityHeaders(b, cx, "WPrefs.app/headers.h"));
+    wprefs_m.addImport("c", utilityHeaders(b, cx, "WPrefs.app/headers.h", &.{ "x11", "xext", "fontconfig" }));
     wprefs_m.addImport("render", render_m);
     wprefs_m.addImport("ui", ui_m);
     wprefs_m.addImport("fontsettings", fontsettings_m);
@@ -260,11 +264,11 @@ pub fn build(b: *Build) void {
     b.installArtifact(b.addExecutable(.{ .name = "WPrefs", .root_module = wprefs_m }));
 
     // Command line utilities
-    const util_c = utilityHeaders(b, cx, "util/util.h");
+    const util_c = utilityHeaders(b, cx, "util/util.h", &.{ "x11", "xinerama" });
     for (utilities) |u| {
         const m = cx.module(&.{});
         m.root_source_file = b.path(u.root);
-        m.addImport("c", if (u.headers) |path| utilityHeaders(b, cx, path) else util_c);
+        m.addImport("c", if (u.headers) |path| utilityHeaders(b, cx, path, &.{ "x11", "xinerama", "xrandr", "libarchive" }) else util_c);
         pkg(m, u.libs);
         if (u.wraster) m.linkLibrary(wraster);
         m.addImport("base", base_m);
@@ -336,6 +340,7 @@ pub fn build(b: *Build) void {
         .target = target,
         .optimize = optimize,
     });
+    pkgHeaders(smoke_c, &.{ "xcb", "xcb-xtest" });
     const smoke_m = b.createModule(.{
         .root_source_file = b.path("test/smoke.zig"),
         .target = target,
