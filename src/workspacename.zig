@@ -13,6 +13,7 @@ const screens = @import("screen.zig");
 const xinerama = @import("xinerama.zig");
 const render = @import("render");
 const workspaces = @import("workspace.zig");
+const workspacesets = @import("workspacesets.zig");
 const Canvas = render.Canvas;
 const Image = render.Image;
 
@@ -68,7 +69,7 @@ pub fn wWorkspaceNameShow(screen: *screens.Screen, workspace: c_int) void {
     text.fill(paint.black);
     Canvas.init(text).text(font, outline, outline, name, paint.white);
 
-    const x, const y = placeFor(screen, w, h);
+    const x, const y = placeFor(screen, workspaces.at(screen, workspace).set, w, h);
     present.putAt(window, .{ .x = x, .y = y, .w = w, .h = h });
     present.setShape(window, shape, 127);
     present.setBackground(screen.rcontext.?, window, text);
@@ -102,19 +103,23 @@ fn callLater(screen: *screens.Screen, delay: c_int) void {
     screen.workspace_name_timer = timers.start(delay, screen, fade);
 }
 
-fn placeFor(screen: *screens.Screen, w: i32, h: i32) struct { i32, i32 } {
+/// On the monitor of the workspace, or on that with the pointer if they share them.
+fn placeFor(screen: *screens.Screen, set: *const workspacesets.Set, w: i32, h: i32) struct { i32, i32 } {
     const position = preferences.workspace_name_display_position;
-    const head = xinerama.wGetRectForHead(screen, xinerama.wGetHeadForPointerLocation(screen));
+    const own = if (workspacesets.areSeveral(screen)) set.head else null;
+    const head = xinerama.wGetRectForHead(screen, own orelse xinerama.wGetHeadForPointerLocation(screen));
     const center_x = head.pos.x + @divTrunc(@as(i32, @intCast(head.size.width)) - w, 2);
     const center_y = head.pos.y + @divTrunc(@as(i32, @intCast(head.size.height)) - h, 2);
-    const right = screen.scr_width - w - padding;
-    const bottom = screen.scr_height - h - padding;
+    const left = head.pos.x + padding;
+    const top = head.pos.y + padding;
+    const right = head.pos.x + @as(i32, @intCast(head.size.width)) - w - padding;
+    const bottom = head.pos.y + @as(i32, @intCast(head.size.height)) - h - padding;
     return switch (position) {
-        .top => .{ center_x, padding },
+        .top => .{ center_x, top },
         .bottom => .{ center_x, bottom },
-        .top_left => .{ padding, padding },
-        .top_right => .{ right, padding },
-        .bottom_left => .{ padding, bottom },
+        .top_left => .{ left, top },
+        .top_right => .{ right, top },
+        .bottom_left => .{ left, bottom },
         .bottom_right => .{ right, bottom },
         else => .{ center_x, center_y },
     };
