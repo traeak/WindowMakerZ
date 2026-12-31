@@ -10,6 +10,7 @@ const showdesktop = @import("showdesktop.zig");
 const windowframe = @import("windowframe.zig");
 const windowicon = @import("windowicon.zig");
 const windows = @import("window.zig");
+const shadows = @import("shadow.zig");
 const windowstates = @import("windowstates.zig");
 const windowtypes = @import("windowtypes.zig");
 const c = common.c;
@@ -32,6 +33,7 @@ pub fn wNETWMCheckClientHints(window: *windows.Window, level: *c_int, workspace:
     }
     if (windowtypes.read(window)) |wanted| level.* = wanted;
     windowstates.tellActions(window);
+    shadows.read(window);
     reserved.update(window);
 }
 
@@ -45,6 +47,7 @@ pub fn wNETWMCheckInitialClientState(window: *windows.Window) void {
 
 pub fn wNETWMCheckInitialFrameState(window: *windows.Window) void {
     copyOpacity(window);
+    shadows.passClicks(window);
 }
 
 /// We don't need it, but the programs that draw translucent windows look for it at the frame.
@@ -62,6 +65,8 @@ pub fn changed(window: *windows.Window, property: c.Atom) void {
         reserved.update(window);
     } else if (property == atom(.wm_handled_icons) or property == atom(.wm_icon_geometry)) {
         windowicon.updatePlace(window);
+    } else if (property == atom(.gtk_frame_extents)) {
+        shadows.changed(window);
     } else if (property == atom(.wm_window_type)) {
         windowtypes.update(window);
     } else if (property == atom(.wm_name)) {

@@ -10,6 +10,7 @@ const freespace = @import("freespace.zig");
 const handplacement = @import("handplacement.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
+const shadows = @import("shadow.zig");
 const x11_window_zig = @import("x11/window.zig");
 const windowlevels = @import("windowlevels.zig");
 const windows = @import("window.zig");
@@ -142,7 +143,7 @@ const Others = struct {
             const frame: *const framewin.Frame = window.frame.?;
             if (!flags.mapped and !(flags.shaded and workspaces.isVisible(screen, frame.workspace) and !flags.miniaturized and !flags.hidden)) continue;
             const core: *const x11_window_zig.Core = frame.core;
-            const rect: Rect = .{ .x = window.frame_x, .y = window.frame_y, .w = core.width, .h = core.height };
+            const rect = shadows.visiblePart(window);
             try others.all.append(gpa, rect);
             if (core.stacking.?.window_level >= windowlevels.normal) try others.normal.append(gpa, rect);
         }
@@ -178,6 +179,7 @@ fn random(start: i64, end: i64, size: i64) i64 {
     return start + @rem(c.rand(), places);
 }
 
+/// The size and the result are without the shadow of the program.
 fn choose(window: *windows.Window, area: Area, client: Size) error{OutOfMemory}!Point {
     const screen: *screens.Screen = window.screen_ptr;
     const origin = preferences.window_place_origin;
@@ -207,7 +209,11 @@ fn choose(window: *windows.Window, area: Area, client: Size) error{OutOfMemory}!
             const x = random(start.x, area.x2, size.w);
             return .{ .x = x, .y = random(start.y, area.y2, size.h) };
         },
-        else => return handplacement.ask(window, client),
+        else => {
+            const shadow = shadows.of(window);
+            const place = handplacement.ask(window, .{ .w = client.w + shadow.width(), .h = client.h + shadow.height() });
+            return .{ .x = place.x + shadow.left, .y = place.y + shadow.top };
+        },
     }
 }
 
@@ -219,7 +225,9 @@ fn clip(place: i64, size: i64, start: i64, end: i64) c_int {
 pub fn PlaceWindow(window: *windows.Window, x: *c_int, y: *c_int, width: c_uint, height: c_uint) void {
     const screen: *screens.Screen = window.screen_ptr;
     const area = areaOf(screen, xinerama.wGetHeadForPointerLocation(screen), true);
-    const place = choose(window, area, .{ .w = width, .h = height }) catch common.oom();
-    x.* = clip(place.x, width, area.x1, area.x2);
-    y.* = clip(place.y, height, area.y1, area.y2);
+    const shadow = shadows.of(window);
+    const size: Size = .{ .w = @max(1, @as(i64, width) - shadow.width()), .h = @max(1, @as(i64, height) - shadow.height()) };
+    const place = choose(window, area, size) catch common.oom();
+    x.* = clip(place.x, size.w, area.x1, area.x2) - shadow.left;
+    y.* = clip(place.y, size.h, area.y1, area.y2) - shadow.top;
 }

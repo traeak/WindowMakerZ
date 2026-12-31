@@ -16,6 +16,7 @@ const cores = @import("x11/window.zig");
 const events = @import("x11/events.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
+const shadows = @import("shadow.zig");
 const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
 const Point = freespace.Point;
@@ -40,10 +41,10 @@ pub fn rectOf(window: *const windows.Window) Rect {
 /// Where it is after such a move. A part of it stays on the screen.
 fn moved(window: *const windows.Window, dx: i64, dy: i64) Rect {
     const screen: *const screens.Screen = window.screen_ptr;
-    var rect = rectOf(window);
+    var rect = shadows.visiblePart(window);
     rect.x = reachable(rect.x + dx, rect.w, screen.scr_width);
     rect.y = reachable(rect.y + dy, rect.h, screen.scr_height);
-    return rect;
+    return shadows.with(window, rect);
 }
 
 fn reachable(place: i64, size: i64, end: i64) i64 {
@@ -81,8 +82,9 @@ pub fn forgetMaximized(window: *windows.Window, width: bool, height: bool) void 
 
 // The outline. Drawing it again removes it.
 
-/// The size is without the border.
-pub fn toggleOutline(window: *const windows.Window, rect: Rect) void {
+/// The size is without the border. The shadow of the program is not in the outline.
+pub fn toggleOutline(window: *const windows.Window, frame: Rect) void {
+    const rect = shadows.without(window, frame);
     const screen: *const screens.Screen = window.screen_ptr;
     const border = borderOf(window);
     const w = rect.w + 2 * border;
@@ -164,11 +166,12 @@ pub fn startPosition(window: *windows.Window, rect: Rect) void {
     if (kind == .line or kind == .none) return;
     placeDisplay(window, kind, rect);
     geometryview.WMapGeometryView(geometryview.of(screen));
-    geometryview.WSetGeometryViewShownPosition(geometryview.of(screen), int(rect.x), int(rect.y));
+    showPosition(window, rect.x, rect.y);
 }
 
 pub fn showPosition(window: *const windows.Window, x: i64, y: i64) void {
-    if (preferences.move_display != .line) geometryview.WSetGeometryViewShownPosition(geometryview.of(window.screen_ptr), int(x), int(y));
+    const shadow = shadows.of(window);
+    if (preferences.move_display != .line) geometryview.WSetGeometryViewShownPosition(geometryview.of(window.screen_ptr), int(x + shadow.left), int(y + shadow.top));
 }
 
 /// The next kind. There is no position on the outline.
@@ -191,8 +194,9 @@ pub fn startSize(window: *windows.Window, rect: Rect) void {
 }
 
 /// In the units of the program. If it is shown on the outline, this also removes it.
-pub fn showSize(window: *const windows.Window, rect: Rect, at_right: bool) void {
+pub fn showSize(window: *const windows.Window, whole: Rect, at_right: bool) void {
     const screen: *const screens.Screen = window.screen_ptr;
+    const rect = shadows.without(window, whole);
     const frame: *const framewin.Frame = window.frame.?;
     const hints = window.normal_hints.?;
     const height = rect.h - frame.top_width - frame.bottom_width;

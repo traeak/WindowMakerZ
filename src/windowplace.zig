@@ -13,6 +13,7 @@ const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
 const reserved = @import("reserved.zig");
 const screens = @import("screen.zig");
+const shadows = @import("shadow.zig");
 const windowhints = @import("windowhints.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
@@ -121,7 +122,7 @@ pub fn wWindowConfigure(window: *Window, wanted_x: c_int, wanted_y: c_int, wante
     setPlace(window, x, y);
 
     if (resizes and window.flags.shaped and global.xext.shape.supported) x11_client.wWindowSetShape(window);
-    if (!resizes) x11_client.wWindowSynthConfigureNotify(window);
+    if (resizes) shadows.passClicks(window) else x11_client.wWindowSynthConfigureNotify(window);
     windowhints.wNETFrameExtents(window);
     workspacesets.followPlace(window);
     reserved.moved(window);
@@ -152,13 +153,8 @@ pub fn wWindowMove(window: *Window, wanted_x: c_int, wanted_y: c_int) void {
 /// Moves it unless it is completely on one monitor.
 pub fn bringInside(window: *Window) void {
     const border: i64 = if (common.hasBorder(window)) window.screen_ptr.frame_border_width else 0;
-    const core = window.frame.?.core;
-    const rect: Rect = .{
-        .x = window.frame_x - border,
-        .y = window.frame_y - border,
-        .w = core.width + 2 * border,
-        .h = core.height + 2 * border,
-    };
+    const seen = shadows.visiblePart(window);
+    const rect: Rect = .{ .x = seen.x - border, .y = seen.y - border, .w = seen.w + 2 * border, .h = seen.h + 2 * border };
     for (xinerama.known(window.screen_ptr)) |head| if (contains(heads.rectOf(head), rect)) return;
     wWindowSnapToHead(window);
 }
@@ -172,10 +168,11 @@ fn contains(outer: Rect, inner: Rect) bool {
 pub fn wWindowSnapToHead(window: *Window) void {
     const core: *const cores.Core = window.frame.?.core;
     const border = if (common.hasBorder(window)) window.screen_ptr.frame_border_width else 0;
-    var x = window.frame_x -% border;
-    var y = window.frame_y -% border;
-    if (screens.wScreenBringInside(window.screen_ptr, &x, &y, core.width +% 2 * border, core.height +% 2 * border)) {
-        wWindowMove(window, x +% border, y +% border);
+    const shadow = shadows.of(window);
+    var x = window.frame_x -% border +% shadow.left;
+    var y = window.frame_y -% border +% shadow.top;
+    if (screens.wScreenBringInside(window.screen_ptr, &x, &y, core.width +% 2 * border -% shadow.width(), core.height +% 2 * border -% shadow.height())) {
+        wWindowMove(window, x +% border -% shadow.left, y +% border -% shadow.top);
     }
 }
 

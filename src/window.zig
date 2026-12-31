@@ -12,6 +12,7 @@ const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
 const rootmenu = @import("rootmenu.zig");
 const screens = @import("screen.zig");
+const shadow_zig = @import("shadow.zig");
 const switchmenu = @import("switchmenu.zig");
 const c = common.c;
 const hasAttribute = common.hasAttribute;
@@ -62,6 +63,8 @@ pub const Window = struct {
     client_descriptor: objects.Object,
     /// Relative to the root window.
     client: Place = .{},
+    /// That the program draws. shadow.zig knows whether it counts.
+    shadow: shadow_zig.Shadow = .{},
     /// Null for our dialogs, and mostly for descriptions.
     normal_hints: ?*c.XSizeHints = null,
     /// Null if the client has none.
@@ -127,6 +130,8 @@ pub const Window = struct {
         semi_focused: bool = false,
         urgent: bool = false,
         shaped: bool = false,
+        /// The frame lets those on the shadow through.
+        passes_clicks: bool = false,
         is_gnustep: bool = false,
         is_dockapp: bool = false,
         /// By the user.

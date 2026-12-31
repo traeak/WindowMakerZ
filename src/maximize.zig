@@ -9,6 +9,7 @@ const notifications = @import("notifications.zig");
 const placement = @import("placement.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
+const shadows = @import("shadow.zig");
 const shade = @import("shade.zig");
 const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
@@ -94,6 +95,12 @@ pub fn wMaximizeWindow(window: *Window, wanted: Directions, wanted_head: ?c_int)
 pub fn fitAgain(window: *Window) void {
     if (!window.flags.maximized.any()) return;
     window.flags.monitors_changed = true;
+    fitToShadow(window);
+}
+
+/// The shadow that the program draws has another size now.
+pub fn fitToShadow(window: *Window) void {
+    if (!window.flags.maximized.any()) return;
     // Fullscreen ones are not resizable, and come here again when they leave it
     if (!common.isResizable(window)) return;
     // The size of a shaded window would replace it
@@ -136,8 +143,19 @@ fn cover(window: *Window, wanted: Directions, head: c_int) void {
 
     window.flags.maximized = if (!wanted.any() and window.flags.old_maximized.maximus) .{ .maximus = true } else wanted;
 
+    // The shadow is outside of the area
+    const shadow = shadows.of(window);
+    if (wanted.hasAny(.{ .horizontal = true, .left = true, .right = true, .maximus = true })) {
+        place.x -= shadow.left;
+        place.width +%= unsigned(shadow.width());
+    }
+    if (wanted.hasAny(.{ .vertical = true, .top = true, .bottom = true, .maximus = true })) {
+        place.y -= shadow.top;
+        place.height +%= unsigned(shadow.height());
+    }
+
     windowplace.wWindowConstrainSize(window, &place.width, &place.height);
-    windowplace.wWindowCropSize(window, unsigned(area.x2 - area.x1), unsigned(area.y2 - area.y1), &place.width, &place.height);
+    windowplace.wWindowCropSize(window, unsigned(area.x2 - area.x1 + shadow.width()), unsigned(area.y2 - area.y1 + shadow.height()), &place.width, &place.height);
     windowplace.wWindowConfigure(window, place.x, place.y, @bitCast(place.width), @bitCast(place.height));
     x11_client.wWindowSynthConfigureNotify(window);
     changed(window);
@@ -209,8 +227,8 @@ const Edges = struct {
     bottom: c_int,
 
     fn of(window: *const Window) Edges {
-        const core = window.frame.?.core;
-        return from(window.frame_x, window.frame_y, core.width, core.height);
+        const seen = shadows.visiblePart(window);
+        return from(@intCast(seen.x), @intCast(seen.y), @intCast(seen.w), @intCast(seen.h));
     }
 
     fn from(x: c_int, y: c_int, width: c_int, height: c_int) Edges {
@@ -344,15 +362,16 @@ pub fn moveToMonitor(window: *Window, head: c_int) void {
     if (flags.fullscreen or flags.maximized.any()) return moveBy(window, to.x1 -% from.x1, to.y1 -% from.y1);
 
     const border = if (common.hasBorder(window)) screen.frame_border_width else 0;
+    const shadow = shadows.of(window);
     var width: c_int = @bitCast(window.client.width);
     var height: c_int = @bitCast(window.client.height);
     if (common.isResizable(window) and !flags.shaded) {
         const frame = window.frame.?;
-        width = @min(width, to.x2 -% to.x1 -% 2 * border);
-        height = @min(height, to.y2 -% to.y1 -% 2 * border -% frame.top_width -% frame.bottom_width);
+        width = @min(width, to.x2 -% to.x1 -% 2 * border +% shadow.width());
+        height = @min(height, to.y2 -% to.y1 -% 2 * border -% frame.top_width -% frame.bottom_width +% shadow.height());
     }
-    const x = inside(to.x1 +% (window.frame_x -% from.x1), to.x1, to.x2 -% 2 * border, width);
-    const y = inside(to.y1 +% (window.frame_y -% from.y1), to.y1, to.y2 -% 2 * border, window.frame.?.core.height);
+    const x = inside(to.x1 +% (window.frame_x +% shadow.left -% from.x1), to.x1, to.x2 -% 2 * border, width -% shadow.width()) -% shadow.left;
+    const y = inside(to.y1 +% (window.frame_y +% shadow.top -% from.y1), to.y1, to.y2 -% 2 * border, window.frame.?.core.height -% shadow.height()) -% shadow.top;
     windowplace.wWindowConfigure(window, x, y, width, height);
 }
 
@@ -388,8 +407,9 @@ pub fn moveToNextMonitor(window: *Window, order: Order) void {
     const to = xinerama.wGetUsableAreaForHead(screen, next, &whole, true);
     const width: c_int = @bitCast(window.client.width);
     const height: c_int = @bitCast(window.client.height);
-    const x = inside(to.x1 +% (window.frame_x -% from.x1), to.x1, to.x2, width);
-    const y = inside(to.y1 +% (window.frame_y -% from.y1), to.y1, to.y2, height);
+    const shadow = shadows.of(window);
+    const x = inside(to.x1 +% (window.frame_x +% shadow.left -% from.x1), to.x1, to.x2, width -% shadow.width()) -% shadow.left;
+    const y = inside(to.y1 +% (window.frame_y +% shadow.top -% from.y1), to.y1, to.y2, height -% shadow.height()) -% shadow.top;
 
     window.flags.maximized = .none;
     windowplace.wWindowConfigure(window, x, y, width, height);

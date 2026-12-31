@@ -18,6 +18,7 @@ const notifications = @import("notifications.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
+const shadows = @import("shadow.zig");
 const windows = @import("window.zig");
 const workspaces = @import("workspace.zig");
 const xinerama = @import("xinerama.zig");
@@ -92,9 +93,7 @@ pub fn areaOf(screen: *const screens.Screen, set: *const Set) geometry.Rect {
 
 /// The monitor that shows most of it, or null if none does.
 fn headUnder(window: *const windows.Window) ?c_int {
-    const core = window.frame.?.core;
-    const rect: Rect = .{ .x = window.frame_x, .y = window.frame_y, .w = core.width, .h = core.height };
-    return @intCast(heads.cover(xinerama.known(window.screen_ptr), rect).best orelse return null);
+    return @intCast(heads.cover(xinerama.known(window.screen_ptr), shadows.visiblePart(window)).best orelse return null);
 }
 
 /// The monitor of its workspace. Null if that is all of them.

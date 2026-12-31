@@ -18,6 +18,7 @@ const maximize = @import("maximize.zig");
 const preferences = @import("preferences.zig");
 const present = @import("x11/present.zig");
 const screens = @import("screen.zig");
+const shadows = @import("shadow.zig");
 const Other = @import("resistance.zig").Other;
 const Others = @import("resistance.zig").Others;
 const selectwindows = @import("selectwindows.zig");
@@ -273,8 +274,10 @@ const Move = struct {
                 .x2 = @min(usable.x2, monitor.x + monitor.w),
                 .y2 = @min(usable.y2, monitor.y + monitor.h),
             };
-            if (move.others.stopX(rect, dx, move.wanted.x, area, how)) |stop| x = stop;
-            if (move.others.stopY(rect, dy, move.wanted.y, area, how)) |stop| y = stop;
+            const shadow = shadows.of(window);
+            const seen = shadows.without(window, rect);
+            if (move.others.stopX(seen, dx, move.wanted.x + shadow.left, area, how)) |stop| x = stop - shadow.left;
+            if (move.others.stopY(seen, dy, move.wanted.y + shadow.top, area, how)) |stop| y = stop - shadow.top;
         }
         if (x == rect.x and y == rect.y) return;
 
@@ -287,7 +290,10 @@ const Move = struct {
         }
         move.toggle();
         if (move.isAlone()) drag.showPosition(window, x, y);
-        if (resists) move.others.update(rect, x, y);
+        if (resists) {
+            const shadow = shadows.of(window);
+            move.others.update(shadows.without(window, rect), x + shadow.left, y + shadow.top);
+        }
     }
 
     fn finish(move: *Move, release: *const events.Event) void {
@@ -398,7 +404,7 @@ const Move = struct {
         var rect = move.snap.partOf(heads.rectOf(xinerama.wGetRectForHead(move.screen, head)));
         rect.w -= border;
         rect.h -= border;
-        drag.toggleOutline(window, rect);
+        drag.toggleOutline(window, shadows.with(window, rect));
     }
 };
 
@@ -418,7 +424,7 @@ fn othersOf(window: *const windows.Window) Others {
 }
 
 fn edgesOf(window: *const windows.Window) Other {
-    const rect = drag.rectOf(window);
+    const rect = shadows.visiblePart(window);
     const border = 2 * drag.borderOf(window);
     return .{ .left = rect.x, .top = rect.y, .right = rect.x + rect.w + border - 1, .bottom = rect.y + rect.h + border - 1 };
 }

@@ -14,6 +14,7 @@ const monitors = @import("x11/monitors.zig");
 const preferences = @import("preferences.zig");
 const screen_zig = @import("screen.zig");
 const window_zig = @import("window.zig");
+const shadows = @import("shadow.zig");
 const appicons = @import("appicon.zig");
 const cores = @import("x11/window.zig");
 const docks = @import("dock.zig");
@@ -97,11 +98,9 @@ pub fn wGetHeadForRect(screen: *screen_zig.Screen, rect: geometry.Rect) c_int {
 
 pub fn wGetHeadForWindow(window: ?*const window_zig.Window) c_int {
     const w = window orelse return 0;
-    const core = (w.frame orelse return 0).core;
-    return wGetHeadForRect(w.screen_ptr, .{
-        .pos = .{ .x = w.frame_x, .y = w.frame_y },
-        .size = .{ .width = @intCast(core.width), .height = @intCast(core.height) },
-    });
+    if (w.frame == null) return 0;
+    if (heads.cover(known(w.screen_ptr), shadows.visiblePart(w)).best) |best| return @intCast(best);
+    return wGetHeadForPointerLocation(w.screen_ptr);
 }
 
 pub fn wWindowTouchesHead(window: ?*window_zig.Window, head: c_int) bool {

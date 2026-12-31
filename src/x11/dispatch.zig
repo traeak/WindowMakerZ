@@ -20,6 +20,7 @@ const objects = @import("objects.zig");
 const preferences = @import("../preferences.zig");
 const randr = @import("../randr.zig");
 const screens = @import("../screen.zig");
+const shadows = @import("../shadow.zig");
 const startup = @import("../startup.zig");
 const window_zig = @import("../window.zig");
 const x11_client = @import("client.zig");
@@ -171,9 +172,11 @@ fn extension(event: *events.Event) void {
 /// Takes those that change nothing more.
 fn shapeChanged(event: *c.XEvent) void {
     const shape: *c.XShapeEvent = @ptrCast(event);
+    var changes_input = shape.kind == c.ShapeInput;
     var next: c.XEvent = undefined;
     while (events.take(event.type, shape.window, &next)) {
         const other: *const c.XShapeEvent = @ptrCast(&next);
+        if (other.kind == c.ShapeInput) changes_input = true;
         if (other.kind != c.ShapeBounding) continue;
         if (other.shaped != shape.shaped) {
             events.putBack(&next);
@@ -183,6 +186,7 @@ fn shapeChanged(event: *c.XEvent) void {
     }
 
     const window = windowOf(shape.window) orelse return;
+    if (changes_input) shadows.passClicks(window);
     if (shape.kind != c.ShapeBounding) return;
     if (shape.shaped != 0) {
         window.flags.shaped = true;

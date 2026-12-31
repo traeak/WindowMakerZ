@@ -413,6 +413,15 @@ pub fn wWindowSetShape(window: *const Window) void {
     _ = c.XFlush(display.dpy);
 }
 
+/// The frame takes clicks only where the program does, or everywhere.
+pub fn wWindowSetInput(window: *const Window, like_client: bool) void {
+    if (!has_shape or !global.xext.shape.supported) return;
+    const frame: *const framewin.Frame = window.frame.?;
+    if (like_client) {
+        c.XShapeCombineShape(display.dpy, frame.core.window, c.ShapeInput, 0, frame.top_width, window.client_win, c.ShapeInput, c.ShapeSet);
+    } else c.XShapeCombineMask(display.dpy, frame.core.window, c.ShapeInput, 0, 0, c.None, c.ShapeSet);
+}
+
 /// With the border.
 fn bar(core: *const cores.Core, y: c_int, height: c_int) c.XRectangle {
     return .{ .x = -1, .y = @truncate(y), .width = @truncate(@as(c_uint, @bitCast(core.width + 2))), .height = @truncate(@as(c_uint, @bitCast(height + 1))) };
