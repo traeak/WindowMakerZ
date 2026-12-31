@@ -1,6 +1,9 @@
 //! What programs say about their windows with the properties of EWMH.
 
 const common = @import("common.zig");
+const startup = @import("startup.zig");
+const motif = @import("motif.zig");
+const framewin = @import("framewin.zig");
 const ewmh = @import("ewmh.zig");
 const iconpaint = @import("iconpaint.zig");
 const icons = @import("icon.zig");
@@ -116,6 +119,21 @@ pub fn wNETFrameExtents(window: *windows.Window) void {
     const resizebar: c_long = if (frame.resizebar) |bar| bar.height else 0;
     const extents = [4]c_long{ border, border, border + titlebar, border + resizebar };
     properties.wSetNumbers(window.client_win, atom(.frame_extents), c.XA_CARDINAL, &extents, extents.len);
+}
+
+/// The program wants to know them before it shows the window. What the user has set for it
+/// may still change them.
+pub fn guessFrameExtents(client: c.Window) void {
+    const screen = startup.wScreenForWindow(client) orelse return;
+    const parts: motif.Parts = if (@hasDecl(c, "USE_MWM_HINTS")) motif.wantedParts(client) else .{};
+    const border: c_long = if (parts.border) screen.frame_border_width else 0;
+    const extents = [4]c_long{
+        border,
+        border,
+        border + if (parts.titlebar) framewin.newTitleHeight(screen) else 0,
+        border + if (parts.resizebar) c.RESIZEBAR_HEIGHT else 0,
+    };
+    properties.wSetNumbers(client, atom(.frame_extents), c.XA_CARDINAL, &extents, extents.len);
 }
 
 pub fn wNETCleanupFrameExtents(window: *windows.Window) void {

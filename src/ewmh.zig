@@ -90,6 +90,8 @@ pub const Name = enum {
     wm_window_opacity,
 
     frame_extents,
+    request_frame_extents,
+    restack_window,
 
     wm_ping,
     wm_user_time,
@@ -170,6 +172,9 @@ const supported = [_]Name{
     .supporting_wm_check,
     .showing_desktop,
     .wm_moveresize,
+    .moveresize_window,
+    .restack_window,
+    .request_frame_extents,
     .wm_sync_request,
     .wm_desktop,
 } ++ (if (@hasDecl(c, "USE_XINERAMA")) [_]Name{.wm_fullscreen_monitors} else [_]Name{}) ++ [_]Name{

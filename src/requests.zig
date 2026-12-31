@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const client = @import("client.zig");
 const attention = @import("attention.zig");
 const cursors = @import("x11/cursors.zig");
 const events_zig = @import("x11/events.zig");
@@ -16,6 +17,7 @@ const resizewindow = @import("resizewindow.zig");
 const screens = @import("screen.zig");
 const showdesktop = @import("showdesktop.zig");
 const startup = @import("startup.zig");
+const windowhints = @import("windowhints.zig");
 const windowicon = @import("windowicon.zig");
 const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
@@ -29,7 +31,11 @@ const hasAttribute = common.hasAttribute;
 /// Returns whether the message was one of these.
 pub fn received(event: *const events_zig.Event) bool {
     if (startup.wScreenForWindow(event.window)) |screen| if (forScreen(screen, event)) return true;
-    const window: *windows.Window = windows.wWindowFor(event.window) orelse return false;
+    const window: *windows.Window = windows.wWindowFor(event.window) orelse {
+        if (event.message_type != atom(.request_frame_extents)) return false;
+        windowhints.guessFrameExtents(event.window);
+        return true;
+    };
     return forWindow(window, event);
 }
 
@@ -79,6 +85,12 @@ fn forWindow(window: *windows.Window, event: *const events_zig.Event) bool {
         moveToWorkspace(window, data[0]);
     } else if (kind == atom(.wm_moveresize)) {
         moveOrResize(window, data);
+    } else if (kind == atom(.moveresize_window)) {
+        place(window, data);
+    } else if (kind == atom(.restack_window)) {
+        restack(window, data);
+    } else if (kind == atom(.request_frame_extents)) {
+        windowhints.wNETFrameExtents(window);
     } else if (@hasDecl(c, "USE_XINERAMA") and kind == atom(.wm_fullscreen_monitors)) {
         const source: c_ulong = @bitCast(data[4]);
         if (source > 1) {
@@ -105,6 +117,47 @@ fn moveToWorkspace(window: *windows.Window, wanted: c_long) void {
     if (wanted == -1) return windows.wWindowSetOmnipresent(window, true);
     if (common.isOmnipresent(window)) windows.wWindowSetOmnipresent(window, false);
     windowplace.wWindowChangeWorkspace(window, @truncate(wanted));
+}
+
+/// Like a program does it with its own window, but the gravity can be another one.
+fn place(window: *windows.Window, data: *const [5]c_long) void {
+    const given: c_ulong = @bitCast(data[0]);
+    const gravity: c_int = @intCast(given & 0xff);
+    const hints = window.normal_hints.?;
+    const usual = hints.win_gravity;
+    if (gravity != 0) hints.win_gravity = gravity;
+    // The window may get other hints meanwhile, but not lose them
+    defer window.normal_hints.?.win_gravity = usual;
+    client.wClientConfigure(window, &.{
+        .window = window.client_win,
+        .value_mask = (given >> 8) & (c.CWX | c.CWY | c.CWWidth | c.CWHeight),
+        .x = @truncate(data[1]),
+        .y = @truncate(data[2]),
+        .width = @truncate(data[3]),
+        .height = @truncate(data[4]),
+        .border_width = 0,
+        .above = c.None,
+        .detail = c.Above,
+    });
+}
+
+/// Above or below another one, or all.
+fn restack(window: *windows.Window, data: *const [5]c_long) void {
+    if (data[2] < c.Above or data[2] > c.Opposite) return;
+    // X only knows siblings, and those are our frames
+    const sibling: ?*windows.Window = windows.wWindowFor(@bitCast(data[1]));
+    if (data[1] != c.None and sibling == null) return;
+    client.wClientConfigure(window, &.{
+        .window = window.client_win,
+        .value_mask = c.CWStackMode | if (sibling != null) @as(c_ulong, c.CWSibling) else 0,
+        .x = 0,
+        .y = 0,
+        .width = 0,
+        .height = 0,
+        .border_width = 0,
+        .above = @bitCast(data[1]),
+        .detail = @truncate(data[2]),
+    });
 }
 
 /// Programs that draw their own title bar let us do it when the user drags that.

@@ -54,6 +54,19 @@ fn exceptWhenAll(bits: c_long, others: c_long) c_long {
     return if (bits & 1 == 0 or named == 0 or named == others) bits else others & ~bits;
 }
 
+pub const Parts = struct { border: bool = true, titlebar: bool = true, resizebar: bool = true };
+
+/// Of the frame, for a window that we do not manage yet.
+pub fn wantedParts(client: common.c.Window) Parts {
+    const name = properties.wAtom("_MOTIF_WM_HINTS");
+    const numbers = properties.wGetNumbers(client, name, name, 4, null) orelse return .{};
+    defer common.free(numbers);
+    if (numbers[0] & Given.decorations == 0) return .{};
+    var flags: attributes.Attributes = .{};
+    setDecorations(&flags, numbers[2]);
+    return .{ .border = !flags.no_border, .titlebar = !flags.no_titlebar, .resizebar = !flags.no_resizebar };
+}
+
 fn setDecorations(flags: *attributes.Attributes, numbers: c_long) void {
     const wanted = exceptWhenAll(numbers, Decoration.others);
     const all = wanted & Decoration.all != 0;
