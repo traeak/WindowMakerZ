@@ -101,6 +101,15 @@ pub fn remove(unwanted: *Saved) void {
     }
 }
 
+/// The workspace is gone, and those behind it have other numbers now.
+pub fn renumber(gone: c_int) void {
+    var next = first;
+    while (next) |saved| : (next = saved.next) {
+        const number = &saved.state.workspace;
+        if (number.* == gone) number.* = -1 else if (number.* > gone) number.* -= 1;
+    }
+}
+
 /// The program has ended.
 pub fn forgetProcess(process: c.pid_t) void {
     var next = first;

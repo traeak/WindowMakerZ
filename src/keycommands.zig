@@ -40,6 +40,7 @@ const window_zig = @import("window.zig");
 const windowlevels = @import("windowlevels.zig");
 const windowplace = @import("windowplace.zig");
 const workspaces = @import("workspace.zig");
+const workspacesets = @import("workspacesets.zig");
 const applications = @import("application.zig");
 const cores = @import("x11/window.zig");
 const geometry = @import("geometry.zig");
@@ -97,7 +98,7 @@ pub fn run(command: c_int, screen: *screens.Screen, window: ?*window_zig.Window,
         keybindings.print_window => screenshot.ScreenCapture(screen, screenshot.subject.window),
         keybindings.print_part => screenshot.ScreenCapture(screen, screenshot.subject.part),
         keybindings.raise_or_lower_clip => if (!preferences.flags.noclip) {
-            docks.wDockRaiseLower(workspaces.currentOf(screen).clip.?);
+            docks.wDockRaiseLower(docks.currentClip(screen).?);
         },
         keybindings.raise_or_lower_dock => if (!preferences.flags.nodock) docks.wDockRaiseLower(screen.dock.?),
         keybindings.mark_bring => marks.wait(screen, .bring),
@@ -336,6 +337,7 @@ fn pointToNextMonitor(screen: *screens.Screen) void {
         if (next < count) {
             const middle = middleOf(xinerama.wGetRectForHead(other, next));
             input.wWarpPointer(other, middle.x, middle.y);
+            workspacesets.userIsAt(other, middle.x, middle.y);
             events.wSendRequests();
             return;
         }

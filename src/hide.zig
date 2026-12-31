@@ -179,7 +179,7 @@ pub fn wUnhideApplication(maybe: ?*Application, how: Unhide) void {
 
             if (window.flags.miniaturized) {
                 showIcon(screen, window, is_here);
-                if (is_here) windowplace.wWindowChangeWorkspace(window, workspaces.near(window));
+                if (is_here) windowplace.wWindowChangeWorkspace(window, workspaces.active(screen));
                 window.flags.hidden = false;
                 if (how.all and workspaces.isOnVisible(window)) {
                     miniaturize.wDeiconifyWindow(window);
@@ -194,7 +194,7 @@ pub fn wUnhideApplication(maybe: ?*Application, how: Unhide) void {
                 }
                 if (isThere(screen, window)) changed(window);
             } else if (window.flags.shaded) {
-                if (is_here) windowplace.wWindowChangeWorkspace(window, workspaces.near(window));
+                if (is_here) windowplace.wWindowChangeWorkspace(window, workspaces.active(screen));
                 window.flags.hidden = false;
                 stacking.wRaiseFrame(window.frame.?.core);
                 if (workspaces.isOnVisible(window)) {
@@ -203,12 +203,12 @@ pub fn wUnhideApplication(maybe: ?*Application, how: Unhide) void {
                 }
                 changed(window);
             } else if (window.flags.hidden) {
-                if (is_here) windowplace.wWindowChangeWorkspace(window, workspaces.near(window));
+                if (is_here) windowplace.wWindowChangeWorkspace(window, workspaces.active(screen));
                 showFrom(window, if (animate) application.app_icon else null);
                 animate = false;
             } else {
-                if (is_here and window.frame.?.workspace != workspaces.near(window)) {
-                    windowplace.wWindowChangeWorkspace(window, workspaces.near(window));
+                if (is_here and window.frame.?.workspace != workspaces.active(screen)) {
+                    windowplace.wWindowChangeWorkspace(window, workspaces.active(screen));
                 }
                 stacking.wRaiseFrame(window.frame.?.core);
             }

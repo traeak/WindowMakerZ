@@ -2,6 +2,7 @@
 
 const common = @import("common.zig");
 const directions = @import("directions.zig");
+const fullscreen = @import("fullscreen.zig");
 const geometry = @import("geometry.zig");
 const heads = @import("heads.zig");
 const notifications = @import("notifications.zig");
@@ -333,6 +334,39 @@ pub fn wUnmaximizeWindow(window: *Window) void {
     changed(window);
 }
 
+/// To about the same place on another monitor. It stays maximized or fullscreen.
+pub fn moveToMonitor(window: *Window, head: c_int) void {
+    const screen: *screens.Screen = window.screen_ptr;
+    const flags = &window.flags;
+    var whole: geometry.Area = undefined;
+    const from = xinerama.wGetUsableAreaForHead(screen, xinerama.wGetHeadForWindow(window), &whole, true);
+    const to = xinerama.wGetUsableAreaForHead(screen, head, &whole, true);
+    if (flags.fullscreen or flags.maximized.any()) return moveBy(window, to.x1 -% from.x1, to.y1 -% from.y1);
+
+    const border = if (common.hasBorder(window)) screen.frame_border_width else 0;
+    var width: c_int = @bitCast(window.client.width);
+    var height: c_int = @bitCast(window.client.height);
+    if (common.isResizable(window) and !flags.shaded) {
+        const frame = window.frame.?;
+        width = @min(width, to.x2 -% to.x1 -% 2 * border);
+        height = @min(height, to.y2 -% to.y1 -% 2 * border -% frame.top_width -% frame.bottom_width);
+    }
+    const x = inside(to.x1 +% (window.frame_x -% from.x1), to.x1, to.x2 -% 2 * border, width);
+    const y = inside(to.y1 +% (window.frame_y -% from.y1), to.y1, to.y2 -% 2 * border, window.frame.?.core.height);
+    windowplace.wWindowConfigure(window, x, y, width, height);
+}
+
+/// The monitor has moved, or the window moves to one. The places where it goes back to come
+/// along.
+pub fn moveBy(window: *Window, dx: c_int, dy: c_int) void {
+    window.old_geometry.x +%= dx;
+    window.old_geometry.y +%= dy;
+    window.bfs_geometry.x +%= dx;
+    window.bfs_geometry.y +%= dy;
+    windowplace.wWindowConfigure(window, window.frame_x +% dx, window.frame_y +% dy, @bitCast(window.client.width), @bitCast(window.client.height));
+    if (window.flags.fullscreen) fullscreen.fitAgain(window) else fitAgain(window);
+}
+
 pub const Order = enum { clockwise, counterclockwise };
 
 /// To the next monitor, at the same place there. It is not maximized anymore, so that one
@@ -363,5 +397,5 @@ pub fn moveToNextMonitor(window: *Window, order: Order) void {
 
 /// At least where it begins.
 fn inside(place: c_int, first: c_int, last: c_int, size: c_int) c_int {
-    return @max(first, if (place > last) last -% size else place);
+    return @max(first, if (place > last -% size) last -% size else place);
 }

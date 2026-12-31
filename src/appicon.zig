@@ -23,6 +23,7 @@ const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
 const cursors = @import("x11/cursors.zig");
 const dock_zig = @import("dock.zig");
+const currentClip = dock_zig.currentClip;
 const docklaunch = @import("docklaunch.zig");
 const dockslots = @import("dockslots.zig");
 const drawers = @import("drawers.zig");
@@ -282,10 +283,6 @@ pub fn paint_app_icon(maybe: ?*Application) void {
 
     if (attracting == null or !icon.attracted or !attracting.?.collapsed) cores.wCoreMap(icon.icon.core);
     if (preferences.auto_arrange_icons and !icon.attracted) arrange.wArrangeIcons(screen, true);
-}
-
-fn currentClip(screen: *const Screen) ?*Dock {
-    return workspaces.currentOf(screen).clip;
 }
 
 /// Hides it, if it is not in the dock.

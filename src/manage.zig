@@ -25,6 +25,7 @@ const windowframe = @import("windowframe.zig");
 const windowhints = @import("windowhints.zig");
 const windows = @import("window.zig");
 const workspaces = @import("workspace.zig");
+const workspacesets = @import("workspacesets.zig");
 const windowtypes = @import("windowtypes.zig");
 const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
@@ -91,7 +92,8 @@ pub fn wManageWindow(screen: *screens.Screen, id: c.Window) ?*Window {
         window.flags.miniaturized = false;
         if (window.wm_hints) |hints| hints.initial_state = c.NormalState;
     };
-    workspace = startWorkspace(screen, window, owner, workspace);
+    const wanted_workspace = startWorkspace(screen, window, owner, workspace);
+    workspace = wanted_workspace orelse workspaces.forNewWindows(screen);
 
     const old_place = if (saved) |known| known.state.place else null;
     if (old_place) |old| {
@@ -101,6 +103,20 @@ pub fn wManageWindow(screen: *screens.Screen, id: c.Window) ?*Window {
     windowplace.wWindowConstrainSize(window, &place.width, &place.height);
     const placed = place.choose(screen, window, owner, old_place);
     windowtypes.wNETWMPositionSplash(window, &place.x, &place.y, @bitCast(place.width), @bitCast(place.height));
+    if (workspacesets.areSeveral(screen)) {
+        // The place and the workspace have to be on the same monitor
+        const head = xinerama.wGetHeadForRect(screen, place.rect());
+        const its = workspaces.at(screen, workspace).set;
+        if (its.head != head) {
+            if (wanted_workspace != null) {
+                const from = xinerama.wGetRectForHead(screen, head);
+                const to = xinerama.wGetRectForHead(screen, its.head.?);
+                place.x +%= to.pos.x -% from.pos.x;
+                place.y +%= to.pos.y -% from.pos.y;
+                place.limitTo(to);
+            } else workspace = workspacesets.ofHead(screen, head).current;
+        }
+    }
     if (window.flags.urgent and !isOmnipresent(window)) window.flags.omnipresent = true;
 
     addFrame(window, level, workspace, place, &info);
@@ -281,14 +297,15 @@ fn sessionWorkspace(screen: *screens.Screen, window: *const Window, state: *cons
     return if (state.workspace >= screen.workspaceCount()) workspaces.forNewWindows(screen) else state.workspace;
 }
 
-/// `known` is negative if nothing said so far where the window belongs.
-fn startWorkspace(screen: *screens.Screen, window: *const Window, owner: ?*const Window, known: c_int) c_int {
+/// Null if nothing says where the window belongs. `known` is negative if nothing did so far.
+fn startWorkspace(screen: *screens.Screen, window: *const Window, owner: ?*const Window, known: c_int) ?c_int {
+    if (workspacesets.areSeveral(screen) and isOmnipresent(window)) return null;
     const count = screen.workspaceCount();
     if (known >= 0) return @rem(known, count);
     const wanted = wdefaults.wDefaultGetStartWorkspace(screen, window.wm_instance, window.wm_class);
     if (wanted >= 0 and wanted < count and !isOmnipresent(window)) return wanted;
     if (preferences.open_transients_with_parent) if (owner) |parent| return parent.frame.?.workspace;
-    return workspaces.forNewWindows(screen);
+    return null;
 }
 
 /// That of the frame, but the size is without it.

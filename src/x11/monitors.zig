@@ -19,6 +19,9 @@ const has_randr = @hasDecl(c, "USE_RANDR");
 /// More are not looked at.
 pub const max_monitors = 32;
 
+/// Of an output, with a null byte at the end.
+pub const Name = [64]u8;
+
 /// What the Xinerama extension says, for servers without a RandR that we can use. Empty
 /// if it is not in use. The caller frees it.
 pub fn wGetHeads() []geometry.Rect {
@@ -38,7 +41,7 @@ fn rect(x: c_int, y: c_int, w: c_int, h: c_int) geometry.Rect {
 
 const Output = struct {
     id: c.RROutput,
-    name: [64]u8 = @splat(0),
+    name: Name = @splat(0),
     connected: bool = false,
     crtc: c.RRCrtc = c.None,
     /// The size is 0 if it shows nothing.
@@ -287,7 +290,7 @@ pub fn update(screen: *screens.Screen) bool {
 
 /// Those that show something, but only one of those that show the same. Returns how
 /// many there are; `primary` is the number of the one that the user prefers.
-pub fn list(screen: *const screens.Screen, places: [*]geometry.Rect, primary: *c_int) c_int {
+pub fn list(screen: *const screens.Screen, places: [*]geometry.Rect, names: [*]Name, primary: *c_int) c_int {
     var ids: [max_monitors]c.RROutput = undefined;
     var count: usize = 0;
     for (Outputs.of(screen).all()) |*output| {
@@ -298,6 +301,7 @@ pub fn list(screen: *const screens.Screen, places: [*]geometry.Rect, primary: *c
         if (known) continue;
         places[count] = rect(output.x, output.y, output.w, output.h);
         ids[count] = output.id;
+        names[count] = output.name;
         count += 1;
     }
     const preferred = c.XRRGetOutputPrimary(display.dpy, screen.root_win);

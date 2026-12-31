@@ -225,7 +225,10 @@ fn restore(screen: *managed.Screen) void {
     if (!flags.noautolaunch) launchDocked(screen);
 
     // Where we were before a restart
-    if (last_workspace >= 0) workspaces.wWorkspaceForceChange(screen, last_workspace) else session.wSessionRestoreLastWorkspace(screen);
+    if (last_workspace >= 0) {
+        workspaces.showLast(screen);
+        workspaces.wWorkspaceForceChange(screen, last_workspace);
+    } else session.wSessionRestoreLastWorkspace(screen);
 }
 
 fn launchDocked(screen: *managed.Screen) void {
@@ -274,9 +277,8 @@ fn manageAll(screen: *managed.Screen, after_crash: bool) void {
         events.wNextEvent(&event);
         events.wHandleEvent(&event);
     }
-    screen.workspace_set.last = 0;
-    workspaces.wWorkspaceForceChange(screen, 0);
-    if (!preferences.flags.noclip) docks.wDockShowIcons(workspaces.currentOf(screen).clip);
+    workspaces.showFirst(screen);
+    if (!preferences.flags.noclip) docks.wDockShowIcons(docks.currentClip(screen));
     screen.flags.startup2 = false;
 }
 

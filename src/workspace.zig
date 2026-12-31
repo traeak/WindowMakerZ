@@ -26,27 +26,27 @@ const menupaint = @import("menupaint.zig");
 const menus = @import("menu.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
+const savedstates = @import("savedstates.zig");
 const screens = @import("screen.zig");
 const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
 const workspacename = @import("workspacename.zig");
+const workspacesets = @import("workspacesets.zig");
+const xinerama = @import("xinerama.zig");
+const Set = workspacesets.Set;
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
 const isOmnipresent = common.isOmnipresent;
 
-/// Workspaces of which one is visible at a time.
-pub const Set = struct {
-    current: c_int = 0,
-    /// The one before.
-    last: c_int = 0,
-};
-
 pub const Workspace = struct {
     name: [*:0]u8,
     /// Null if there are no clips.
     clip: ?*docks.Dock,
+    /// The monitor that shows it.
     set: *Set,
+    /// The one that it belongs to. Its monitor may not be there now.
+    home: *Set,
     /// How it looked last, for the workspace map.
     map: ?*c.RImage = null,
 };
@@ -73,12 +73,12 @@ pub fn currentOf(screen: *const screens.Screen) *Workspace {
 
 /// Where the user is. Commands without a window mean this one.
 pub fn active(screen: *const screens.Screen) c_int {
-    return screen.workspace_set.current;
+    return if (screen.active_set) |set| set.current else 0;
 }
 
 /// The one before.
 pub fn last(screen: *const screens.Screen) c_int {
-    return screen.workspace_set.last;
+    return if (screen.active_set) |set| set.last else 0;
 }
 
 /// Whether one can see it now.
@@ -95,7 +95,7 @@ pub fn isOnVisible(window: *const windows.Window) bool {
 
 /// The visible one where the window is. It may be on another one itself.
 pub fn near(window: *const windows.Window) c_int {
-    return active(window.screen_ptr);
+    return workspacesets.ofHead(window.screen_ptr, xinerama.wGetHeadForWindow(window)).current;
 }
 
 /// Where windows appear if nothing else is said.
@@ -128,6 +128,11 @@ pub fn countOf(screen: *const screens.Screen, beside: c_int) c_int {
     return count;
 }
 
+pub fn firstOf(screen: *const screens.Screen, set: *const Set) ?c_int {
+    for (all(screen), 0..) |workspace, i| if (workspace.set == set) return @intCast(i);
+    return null;
+}
+
 /// Null if there are not so many.
 pub fn atPosition(screen: *const screens.Screen, beside: c_int, position: c_int) ?c_int {
     if (position < 0) return null;
@@ -142,7 +147,7 @@ pub fn atPosition(screen: *const screens.Screen, beside: c_int, position: c_int)
 
 /// Makes those that are missing, if there may be so many.
 pub fn makeUpTo(screen: *screens.Screen, beside: c_int, position: c_int) ?c_int {
-    while (countOf(screen, beside) <= position) _ = wWorkspaceNew(screen) orelse return null;
+    while (countOf(screen, beside) <= position) _ = makeIn(screen, at(screen, beside).set) orelse return null;
     return atPosition(screen, beside, position);
 }
 
@@ -216,16 +221,26 @@ pub fn wWorkspaceMake(screen: *screens.Screen, count: c_int) void {
     }
 }
 
-/// Returns its number, or null if there are too many.
+/// Where the user is.
 pub fn wWorkspaceNew(screen: *screens.Screen) ?c_int {
+    return makeIn(screen, screen.active_set.?);
+}
+
+/// Returns its number, or null if there are too many.
+pub fn makeIn(screen: *screens.Screen, set: *Set) ?c_int {
     const number = screen.workspaceCount();
     if (number >= c.MAX_WORKSPACES) return null;
 
+    var position: c_int = 0;
+    for (all(screen)) |other| {
+        if (other.set == set) position += 1;
+    }
     const workspace = gpa.create(Workspace) catch common.oom();
     workspace.* = .{
-        .name = defaultName(number).ptr,
+        .name = defaultName(position).ptr,
         .clip = if (hasClips()) newClip(screen) else null,
-        .set = &screen.workspace_set,
+        .set = set,
+        .home = set,
     };
     screen.workspaces.append(gpa, workspace) catch common.oom();
 
@@ -245,10 +260,10 @@ fn newClip(screen: *screens.Screen) *docks.Dock {
     return clip;
 }
 
-/// Only for the last one: the windows on the others would get another workspace. Fails if
-/// there are windows on it.
+/// Those behind it get other numbers. Fails if there are windows on it, or if it is the only
+/// one of its monitor.
 pub fn wWorkspaceDelete(screen: *screens.Screen, number: c_int) bool {
-    if (number <= 0) return false;
+    if (number < 0 or countOf(screen, number) < 2) return false;
     // The user answers a question about an icon, maybe about one in the clip of the workspace
     if (global.program.state == .modal) return false;
     const workspace = at(screen, number);
@@ -264,7 +279,7 @@ pub fn wWorkspaceDelete(screen: *screens.Screen, number: c_int) bool {
 
     // The change needs both workspaces
     if (isVisible(screen, number)) {
-        wWorkspaceChange(screen, number - 1);
+        wWorkspaceChange(screen, around(screen, number, -1));
         if (isVisible(screen, number)) return false;
         // The change handles events, one may have asked for the same
         if (number >= screen.workspaceCount()) return true;
@@ -275,6 +290,7 @@ pub fn wWorkspaceDelete(screen: *screens.Screen, number: c_int) bool {
     if (workspace.map) |map| c.RReleaseImage(map);
     gpa.destroy(workspace);
     _ = screen.workspaces.orderedRemove(@intCast(number));
+    renumber(screen, number);
 
     wWorkspaceMenuUpdate(screen, screen.workspace_menu);
     wWorkspaceMenuUpdate(screen, screen.clip_ws_menu);
@@ -287,9 +303,32 @@ pub fn wWorkspaceDelete(screen: *screens.Screen, number: c_int) bool {
     pagerinfo.tellSize(screen);
     notifications.workspace_destroyed.tell(screen);
 
-    const set = &screen.workspace_set;
-    if (set.last >= screen.workspaceCount()) set.last = 0;
     return true;
+}
+
+/// This one is gone.
+fn renumber(screen: *screens.Screen, gone: c_int) void {
+    for (screen.workspace_sets.items) |set| {
+        if (set.last == gone) set.last = set.current;
+        if (set.last > gone) set.last -= 1;
+        if (set.current > gone) set.current -= 1;
+    }
+    savedstates.renumber(gone);
+    // Several windows can have the same program
+    var done: std.AutoHashMapUnmanaged(*anyopaque, void) = .empty;
+    defer done.deinit(gpa);
+    var next: ?*windows.Window = screen.focused_window;
+    while (next) |window| : (next = window.prev) {
+        const frame = window.frame orelse continue;
+        if (objects.wApplicationOf(window.main_window)) |application| {
+            const known = done.getOrPut(gpa, application) catch common.oom();
+            const number = &application.last_workspace;
+            if (known.found_existing) {} else if (number.* == gone) number.* = active(screen) else if (number.* > gone) number.* -= 1;
+        }
+        if (frame.workspace <= gone) continue;
+        frame.workspace -= 1;
+        notifications.changed_workspace.tell(window);
+    }
 }
 
 fn shorten(menu: *menus.Menu, count: usize) void {
@@ -313,7 +352,7 @@ pub fn wGetWorkspaceNumber(screen: *screens.Screen, text: [*:0]const u8) c_int {
 pub fn wWorkspaceRename(screen: *screens.Screen, number: c_int, text: [*:0]const u8) void {
     if (number >= screen.workspaceCount()) return;
     const trimmed = std.mem.trim(u8, std.mem.span(text), &std.ascii.whitespace);
-    const name = if (trimmed.len > 0) copy(fitting(trimmed)) else defaultName(number);
+    const name = if (trimmed.len > 0) copy(fitting(trimmed)) else defaultName(positionOf(screen, number));
     defer gpa.free(name);
     replaceText(&at(screen, number).name, name);
 
@@ -348,8 +387,9 @@ pub fn wWorkspaceForceChange(screen: *screens.Screen, number: c_int) void {
     if (preferences.enable_workspace_pager and !global.process_workspacemap_event) workspacemap.wWorkspaceMapUpdate(screen);
     backgrounds.SendHelperMessage(screen, 'C', number + 1, null);
     wWorkspaceMake(screen, number - screen.workspaceCount() + 1);
-    docks.wClipUpdateForWorkspaceChange(screen, number);
     const set = at(screen, number).set;
+    if (set == workspacesets.withClip(screen)) docks.wClipUpdateForWorkspaceChange(screen, number);
+    screen.active_set = set;
     set.last = set.current;
     set.current = number;
     wWorkspaceMenuUpdate(screen, screen.workspace_menu);
@@ -367,7 +407,7 @@ pub fn wWorkspaceForceChange(screen: *screens.Screen, number: c_int) void {
     // The icons of several workspaces could lie on top of each other
     if (!preferences.sticky_icons) arrange.wArrangeIcons(screen, false);
     if (screen.dock) |dock| iconpaint.wIconPaint(docks.mainIcon(dock).icon);
-    const clip = at(screen, number).clip;
+    const clip = docks.currentClip(screen);
     if (hasClips() and (clip.?.auto_collapse or clip.?.auto_raise_lower)) {
         // Then it notices if the pointer is on it
         cores.wCoreUnmap(screen.clip_icon.?.icon.core);
@@ -381,6 +421,50 @@ pub fn wWorkspaceForceChange(screen: *screens.Screen, number: c_int) void {
     notifications.workspace_changed.tell(screen);
 }
 
+/// The monitors or the settings have changed.
+pub fn updateSets(screen: *screens.Screen) void {
+    const old_clip = docks.currentClip(screen);
+    if (workspacesets.update(screen)) {
+        for (screen.workspace_sets.items) |set| {
+            if (set.head == null or screen.focused_window == null) continue;
+            _ = showWindows(screen, set.current);
+        }
+        if (screen.focused_window) |window| if (window.flags.focused and !isOnVisible(window) and !isOmnipresent(window)) focusOne(screen, null);
+    }
+    const clip = docks.currentClip(screen);
+    if (hasClips() and clip != old_clip) docks.showClip(screen, old_clip.?, clip.?);
+    updateMenus(screen);
+    pagerinfo.tellSize(screen);
+    notifications.workspace_changed.tell(screen);
+}
+
+/// At the start, on every monitor.
+pub fn showFirst(screen: *screens.Screen) void {
+    const start = screen.active_set.?;
+    for (screen.workspace_sets.items) |set| {
+        if (set.head == null or set == start) continue;
+        wWorkspaceForceChange(screen, firstOf(screen, set) orelse continue);
+        set.last = set.current;
+    }
+    // This one has the user in the end
+    start.last = firstOf(screen, start).?;
+    wWorkspaceForceChange(screen, start.last);
+}
+
+/// Those that were visible before a restart.
+pub fn showLast(screen: *screens.Screen) void {
+    if (!workspacesets.areSeveral(screen)) return;
+    const states = (plist.sessionOf(screen) orelse return).get(list_key) orelse return;
+    for (states.items() orelse return, 0..) |state, i| {
+        if (i < all(screen).len and plist.isTrue(state.get(visible_key))) wWorkspaceForceChange(screen, @intCast(i));
+    }
+}
+
+pub fn updateMenus(screen: *screens.Screen) void {
+    wWorkspaceMenuUpdate(screen, screen.workspace_menu);
+    wWorkspaceMenuUpdate(screen, screen.clip_ws_menu);
+}
+
 fn isShown(window: *const windows.Window) bool {
     return window.flags.mapped or window.flags.shaded;
 }
@@ -389,7 +473,7 @@ fn canHaveFocus(window: *const windows.Window) bool {
     return !common.hasAttribute(window, "no_focusable");
 }
 
-/// Shows the windows of the workspace, then hides those of the others. Returns the one that
+/// Shows the windows of the workspace, then hides those of the others of the same monitor. Returns the one that
 /// should have the focus.
 fn showWindows(screen: *screens.Screen, number: c_int) ?*windows.Window {
     var hidden: std.ArrayList(*windows.Window) = .empty;
@@ -397,11 +481,15 @@ fn showWindows(screen: *screens.Screen, number: c_int) ?*windows.Window {
     var wanted: ?*windows.Window = null;
     var omnipresent: ?*windows.Window = null;
 
+    const set = at(screen, number).set;
     const focused: *windows.Window = screen.focused_window.?;
-    if ((isOmnipresent(focused) and isShown(focused) and canHaveFocus(focused)) or focused.flags.changing_workspace) wanted = focused;
+    if (at(screen, focused.frame.?.workspace).set != set) {
+        // The user goes to the other monitor
+    } else if ((isOmnipresent(focused) and isShown(focused) and canHaveFocus(focused)) or focused.flags.changing_workspace) wanted = focused;
 
     var next: ?*windows.Window = focused;
     while (next) |window| : (next = window.prev) {
+        if (at(screen, window.frame.?.workspace).set != set) continue;
         if (window.flags.selected) {
             // They come along
             windowplace.wWindowChangeWorkspace(window, number);
@@ -409,6 +497,7 @@ fn showWindows(screen: *screens.Screen, number: c_int) ?*windows.Window {
         } else if (window.frame.?.workspace == number) {
             if (window.flags.hidden) continue;
             if (!window.flags.mapped and !window.flags.miniaturized) {
+                workspacesets.followWorkspace(window);
                 windowplace.wWindowMap(window);
                 if (wanted == null and canHaveFocus(window)) wanted = window;
             }
@@ -449,7 +538,13 @@ fn focusOne(screen: *screens.Screen, maybe: ?*windows.Window) void {
     }
     // All windows may be gone by now
     if (screen.focused_window) |window| {
-        if (wanted == null and window.flags.mapped) wanted = window;
+        if (wanted == null and window.flags.mapped and at(screen, window.frame.?.workspace).set == screen.active_set) wanted = window;
+        // The last one can be on another monitor
+        var next: ?*windows.Window = if (screen.workspace_sets.items.len > 1) window else null;
+        while (next) |other| : (next = other.prev) {
+            if (wanted != null) break;
+            if (other.flags.mapped and canHaveFocus(other) and at(screen, other.frame.?.workspace).set == screen.active_set) wanted = other;
+        }
     }
     if (preferences.focus_mode == .click) return focus.wSetFocusTo(screen, wanted);
 
@@ -484,7 +579,12 @@ fn newChosen(menu: *menus.Menu, _: *menus.Entry) void {
 
 fn destroyLastChosen(menu: *menus.Menu, _: *menus.Entry) void {
     const screen = screenOf(menu);
-    _ = wWorkspaceDelete(screen, screen.workspaceCount() - 1);
+    _ = wWorkspaceDelete(screen, lastOf(screen));
+}
+
+/// The one at the end where the user is.
+fn lastOf(screen: *const screens.Screen) c_int {
+    return around(screen, active(screen), countOf(screen, active(screen)) - 1 - positionOf(screen, active(screen)));
 }
 
 fn lastUsedChosen(menu: *menus.Menu, _: *menus.Entry) void {
@@ -517,6 +617,13 @@ pub fn wWorkspaceMenuUpdate(screen: *screens.Screen, maybe: ?*menus.Menu) void {
     }
     for (0..all(screen).len) |i| {
         const entry = entryFor(menu, i);
+        // Another one may have this number now
+        const title = fitting(std.mem.span(all(screen)[i].name));
+        if (!std.mem.eql(u8, std.mem.span(entry.text), title)) {
+            const new = copy(title);
+            defer gpa.free(new);
+            replaceText(&entry.text, new);
+        }
         if (entry.rtext) |old| common.free(old);
         // The keys are for the ten workspaces around the current one
         entry.rtext = if (keyOf(screen, i)) |key| shortcuts.showKey(keybindings.bindings[@intCast(keybindings.workspace1 + key)]) else null;
@@ -524,7 +631,7 @@ pub fn wWorkspaceMenuUpdate(screen: *screens.Screen, maybe: ?*menus.Menu) void {
     }
     menupaint.wMenuRealize(menu);
 
-    enable(menu, .destroy_last, current != screen.workspaceCount() - 1);
+    enable(menu, .destroy_last, current != lastOf(screen));
     enable(menu, .last_used, last(screen) != current);
     common.keepMenuReachable(menu);
     menupaint.wMenuPaint(menu);
@@ -539,6 +646,9 @@ fn enable(menu: *menus.Menu, command: Command, yes: bool) void {
 const list_key = "Workspaces";
 const name_key = "Name";
 const clip_key = "Clip";
+/// Only with several monitors.
+const monitor_key = "Monitor";
+const visible_key = "Visible";
 
 /// Without the clip its old state is kept.
 pub fn saveState(screen: *screens.Screen, old_state: *const PropList) void {
@@ -548,6 +658,8 @@ pub fn saveState(screen: *screens.Screen, old_state: *const PropList) void {
     for (all(screen), 0..) |workspace, i| {
         const state = plist.newDictionary();
         plist.putText(state, name_key, workspace.name);
+        if (screen.workspace_sets.items.len > 1) plist.putText(state, monitor_key, workspace.home.nameText());
+        if (workspacesets.areSeveral(screen)) plist.putBool(state, visible_key, isVisible(screen, @intCast(i)));
         if (hasClips()) {
             plist.put(state, clip_key, dockstate.describeClip(workspace));
         } else if (i < old.len) {
@@ -564,6 +676,9 @@ pub fn wWorkspaceRestoreState(screen: *screens.Screen) void {
     for (states[0..@min(states.len, c.MAX_WORKSPACES)], 0..) |state, i| {
         if (i >= screen.workspaceCount()) _ = wWorkspaceNew(screen);
         const workspace = all(screen)[i];
+        if (plist.getText(state, monitor_key)) |monitor| {
+            if (monitor.len > 0) workspace.home = workspacesets.named(screen, monitor);
+        }
         // Old versions wrote only the name
         const name = state.text() orelse plist.getText(state, name_key);
         if (name) |text| replaceText(&workspace.name, text);
@@ -574,6 +689,9 @@ pub fn wWorkspaceRestoreState(screen: *screens.Screen) void {
         if (hasClips()) restoreClip(screen, i, state.get(clip_key));
         notifications.workspace_renamed.tell(.{ .screen = screen, .workspace = @intCast(i) });
     }
+    // They may belong to other monitors now
+    _ = workspacesets.update(screen);
+    updateMenus(screen);
 }
 
 fn restoreClip(screen: *screens.Screen, number: usize, state: ?*const PropList) void {

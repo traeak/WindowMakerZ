@@ -23,6 +23,8 @@ const Rect = freespace.Rect;
 pub const Heads = struct {
     /// Empty if we do not know about any.
     rects: []geometry.Rect = &.{},
+    /// Of their outputs. Empty if we do not know them.
+    names: []monitors.Name = &.{},
     primary_head: c_int = 0,
 
     pub fn count(self: *const Heads) c_int {
@@ -93,7 +95,7 @@ pub fn wGetHeadForRect(screen: *screen_zig.Screen, rect: geometry.Rect) c_int {
     return wGetHeadForPointerLocation(screen);
 }
 
-pub fn wGetHeadForWindow(window: ?*window_zig.Window) c_int {
+pub fn wGetHeadForWindow(window: ?*const window_zig.Window) c_int {
     const w = window orelse return 0;
     const core = (w.frame orelse return 0).core;
     return wGetHeadForRect(w.screen_ptr, .{

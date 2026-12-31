@@ -99,6 +99,12 @@ pub fn showStickyIcons(screen: *Screen) Refresh {
     return .{};
 }
 
+/// Before the start there are none.
+pub fn updateSets(screen: *Screen) Refresh {
+    if (screen.workspaces.items.len > 0) workspaces.updateSets(screen);
+    return .{};
+}
+
 pub fn moveDock(screen: *Screen) Refresh {
     if (screen.dock) |dock| docks.wDockSwap(dock);
     return .{};

@@ -27,6 +27,7 @@ const screens = @import("screen.zig");
 const windowlevels = @import("windowlevels.zig");
 const windows = @import("window.zig");
 const workspaces = @import("workspace.zig");
+const workspacesets = @import("workspacesets.zig");
 const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
@@ -116,7 +117,7 @@ pub fn isMainClipIcon(icon: *AppIcon) bool {
 }
 
 pub fn currentClip(screen: *const Screen) ?*Dock {
-    return workspaces.currentOf(screen).clip;
+    return workspaces.at(screen, workspacesets.withClip(screen).current).clip;
 }
 
 // Their life
@@ -429,9 +430,13 @@ pub fn wClipUpdateForWorkspaceChange(screen: *Screen, number: c_int) void {
     if (preferences.flags.noclip) return;
     const clip = workspaces.at(screen, number).clip.?;
     screen.clip_icon.?.dock = clip;
-    if (workspaces.active(screen) == number) return;
     const old: *Dock = currentClip(screen).?;
+    if (old != clip) showClip(screen, old, clip);
+}
 
+/// Instead of the old one.
+pub fn showClip(screen: *Screen, old: *Dock, clip: *Dock) void {
+    screen.clip_icon.?.dock = clip;
     for (screen.global_icons.items) |icon| {
         _ = wDockMoveIconBetweenDocks(icon.dock.?, clip, icon, icon.xindex, icon.yindex);
         if (clip.collapsed) cores.wCoreUnmap(coreOf(icon));

@@ -18,6 +18,7 @@ const hasAttribute = common.hasAttribute;
 const isOmnipresent = common.isOmnipresent;
 const windowsize = @import("windowsize.zig");
 const workspaces = @import("workspace.zig");
+const workspacesets = @import("workspacesets.zig");
 const x11_client = @import("x11/client.zig");
 const applications = @import("application.zig");
 const icons = @import("icon.zig");
@@ -121,6 +122,7 @@ pub fn wWindowConfigure(window: *Window, wanted_x: c_int, wanted_y: c_int, wante
     if (resizes and window.flags.shaped and global.xext.shape.supported) x11_client.wWindowSetShape(window);
     if (!resizes) x11_client.wWindowSynthConfigureNotify(window);
     windowhints.wNETFrameExtents(window);
+    workspacesets.followPlace(window);
     events.wSendRequests();
 }
 
@@ -141,6 +143,7 @@ pub fn wWindowMove(window: *Window, wanted_x: c_int, wanted_y: c_int) void {
     if (hasAttribute(window, "dont_move_off")) _ = screens.wScreenBringInside(window.screen_ptr, &x, &y, core.width, core.height);
     cores.wCoreMove(core, x, y);
     setPlace(window, x, y);
+    workspacesets.followPlace(window);
 }
 
 /// Moves it unless it is completely on one monitor.
@@ -180,6 +183,12 @@ pub fn wWindowChangeWorkspace(window: *Window, workspace: c_int) void {
     const frame = window.frame.?;
     const flags = &window.flags;
     if (workspace >= screen.workspaceCount() or workspace < 0 or workspace == frame.workspace) return;
+    if (!isOmnipresent(window) and workspaces.at(screen, workspace).set != workspaces.at(screen, frame.workspace).set) {
+        const was_visible = workspaces.isOnVisible(window);
+        frame.workspace = @truncate(workspace);
+        // One that comes from a hidden workspace has to be shown at its new place
+        if (was_visible or workspaces.isVisible(screen, workspace)) workspacesets.followWorkspace(window);
+    }
 
     var disappears = false;
     const icon_changes = flags.miniaturized and !preferences.sticky_icons;

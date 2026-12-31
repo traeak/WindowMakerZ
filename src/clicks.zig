@@ -13,6 +13,7 @@ const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const startup = @import("startup.zig");
+const workspacesets = @import("workspacesets.zig");
 const windowfocus = @import("windowfocus.zig");
 const workspaces = @import("workspace.zig");
 const c = common.c;
@@ -29,6 +30,7 @@ pub fn IsDoubleClick(screen: *screens.Screen, event: *const events.Event) bool {
 
 pub fn pressed(event: *events.Event) void {
     const screen: *screens.Screen = startup.wScreenForRootWindow(event.root) orelse return;
+    workspacesets.userIsAt(screen, event.x_root, event.y_root);
     if (@hasDecl(c, "BALLOON_TEXT")) balloon.wBalloonHide(screen);
     if (!preferences.disable_root_mouse and event.window == screen.root_win) onRootWindow(screen, event);
 

@@ -76,6 +76,11 @@ pub fn enter(window: *windows.Window) void {
     changed(window);
 }
 
+/// It is on another monitor now, or its monitor has another size.
+pub fn fitAgain(window: *windows.Window) void {
+    if (window.flags.fullscreen) cover(window, xinerama.wGetRectForHead(window.screen_ptr, xinerama.wGetHeadForWindow(window)));
+}
+
 pub fn leave(window: *windows.Window) void {
     if (!window.flags.fullscreen) return;
     window.flags.fullscreen = false;

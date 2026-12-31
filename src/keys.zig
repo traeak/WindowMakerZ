@@ -18,6 +18,7 @@ const marks = @import("marks.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const startup = @import("startup.zig");
+const workspacesets = @import("workspacesets.zig");
 const windows = @import("window.zig");
 
 const shortcut = &global.shortcut;
@@ -25,6 +26,7 @@ const shortcut = &global.shortcut;
 pub fn pressed(event: *events.Event) void {
     // The pointer may be on a screen that is not ours, but the key is for us
     const screen: *screens.Screen = startup.wScreenForRootWindow(event.root) orelse startup.wScreenForWindow(event.window) orelse return;
+    workspacesets.userIsAt(screen, event.x_root, event.y_root);
     // Without CapsLock and the like
     const modifiers = event.state & shortcut.modifiers_mask;
     if (screen.mark_wanted) |purpose| return marks.keyPressed(screen, purpose, event, modifiers);

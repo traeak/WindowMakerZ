@@ -14,6 +14,7 @@ const shade = @import("shade.zig");
 const stacking = @import("stacking.zig");
 const switchmenu = @import("switchmenu.zig");
 const windows = @import("window.zig");
+const workspacesets = @import("workspacesets.zig");
 const windowtypes = @import("windowtypes.zig");
 const c = common.c;
 const atom = ewmh.atom;
@@ -130,7 +131,7 @@ pub fn request(window: *windows.Window, action: c_int, first: c.Atom, second: c.
         if (!now.any()) {
             window.flags.maximized = maximized;
             maximize_zig.wUnmaximizeWindow(window);
-        } else maximize_zig.wMaximizeWindow(window, now, null);
+        } else maximize_zig.wMaximizeWindow(window, now, workspacesets.headOf(window));
     }
     tell(window, false);
 }
@@ -179,5 +180,5 @@ fn wants(action: c_int, now: bool) bool {
 fn maximize(window: *windows.Window, direction: Directions, action: c_int) void {
     const now = window.flags.maximized;
     const wanted = if (wants(action, now.hasAll(direction))) now.with(direction) else now.without(direction);
-    maximize_zig.wMaximizeWindow(window, wanted, null);
+    maximize_zig.wMaximizeWindow(window, wanted, workspacesets.headOf(window));
 }

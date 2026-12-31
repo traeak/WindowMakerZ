@@ -132,6 +132,8 @@ pub var dont_blink: bool = false;
 pub var keep_dock_on_primary_head: bool = false;
 /// Auto-(de)activate monitors. Only with USE_RANDR.
 pub var hotplug_monitor: bool = false;
+/// Every monitor has its own.
+pub var separate_workspaces: bool = false;
 
 // Appearance options
 

@@ -24,6 +24,7 @@ const windowfocus = @import("windowfocus.zig");
 const windowlevels = @import("windowlevels.zig");
 const windows = @import("window.zig");
 const workspaces = @import("workspace.zig");
+const workspacesets = @import("workspacesets.zig");
 const c = common.c;
 const cast = common.cast;
 const hasAttribute = common.hasAttribute;
@@ -65,6 +66,7 @@ pub fn wSetFocusTo(screen: *screens.Screen, wanted: ?*windows.Window) void {
     const had_focus = window.flags.focused;
     const application: ?*applications.Application = objects.wApplicationOf(window.main_window);
     if (application) |known| known.last_workspace = window.frame.?.workspace;
+    if (workspaces.isOnVisible(window)) workspacesets.setActive(screen, workspaces.at(screen, window.frame.?.workspace).set);
 
     const is_focusable = !hasAttribute(window, "no_focusable");
     if (window.flags.mapped and is_focusable) give(screen, window, time) else input.wFocusNothing(screen);

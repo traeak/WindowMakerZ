@@ -45,6 +45,7 @@ const wdefaults = @import("wdefaults.zig");
 const window_zig = @import("window.zig");
 const windowlist = @import("windowlist.zig");
 const workspaces = @import("workspace.zig");
+const workspacesets = @import("workspacesets.zig");
 const xinerama = @import("xinerama.zig");
 const appicons = @import("appicon.zig");
 const monitors = @import("x11/monitors.zig");
@@ -97,8 +98,10 @@ pub const Screen = struct {
     levels: Levels = .{},
     window_count: c_int = 0,
     workspaces: std.ArrayList(*workspaces.Workspace) = .empty,
-    /// Those that change together. For now all of them do.
-    workspace_set: workspaces.Set = .{},
+    /// Those that change together.
+    workspace_sets: std.ArrayList(*workspacesets.Set) = .empty,
+    /// The one where the user is. Null until there are workspaces.
+    active_set: ?*workspacesets.Set = null,
     /// Null until we know the monitors.
     usable: ?xinerama.UsableAreas = null,
     title_font: ?*fonts.Font = null,
@@ -252,7 +255,7 @@ pub fn init(number: c_int) ?*Screen {
     screen.dock_shadow = cores.wCoreCreateShadow(screen, preferences.icon_size);
     screen.workspace_name = present.wCreatePopup(screen, 0, screen.icon_back_texture.normal);
     ewmh.start(screen);
-    _ = workspaces.wWorkspaceNew(screen);
+    _ = workspacesets.update(screen);
     createPixmaps(screen);
 
     properties.wSetIconSizes(screen.root_win, 8, preferences.icon_size - 4);
@@ -297,6 +300,7 @@ fn giveUp(screen: *Screen) void {
     manager.wStopManaging(screen);
     deinit(screen);
     gpa.free(screen.xine_info.rects);
+    gpa.free(screen.xine_info.names);
     screen.leaders.deinit(gpa);
     if (screen.usable) |areas| areas.free();
     screen.levels.entries.deinit(gpa);

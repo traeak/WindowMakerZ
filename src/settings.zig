@@ -233,6 +233,7 @@ const changeable = [_]Setting{
     flag("OpaqueResize", "NO", "opaque_resize"),
     flag("OpaqueMoveResizeKeyboard", "NO", "opaque_move_resize_keyboard"),
     flag("DisableAnimations", "NO", "no_animations"),
+    make("SeparateWorkspaces", "YES", setting.flag, InThen("separate_workspaces", effects.updateSets).use),
     flag("DontLinkWorkspaces", "YES", "no_autowrap"),
     flag("WindowSnapping", "NO", "window_snapping"),
     number("SnapEdgeDetect", "1", "snap_edge_detect"),

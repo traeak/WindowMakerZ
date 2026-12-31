@@ -55,16 +55,21 @@ fn settled(screen: *screens.Screen) void {
     }
     screens.wScreenUpdateUsableArea(screen);
     reserved.tellWorkarea(screen);
-    if (has_monitors) fitMaximizedWindows(screen);
-    bringWindowsInside(screen);
+    if (has_monitors) {
+        workspaces.updateSets(screen);
+        fitMaximizedWindows(screen);
+        bringWindowsInside(screen);
+    }
     arrange.wArrangeIcons(screen, true);
 }
 
 /// The places of the monitors, and as a start all of each is usable. Returns whether one is on.
 fn readMonitors(screen: *screens.Screen) bool {
     var places: [monitors.max_monitors]geometry.Rect = undefined;
+    var names: [monitors.max_monitors]monitors.Name = undefined;
     var primary: c_int = undefined;
-    var count: usize = @intCast(monitors.list(screen, &places, &primary));
+    var count: usize = @intCast(monitors.list(screen, &places, &names, &primary));
+    const known = &screen.xine_info;
     const has_monitors = count > 0;
     if (!has_monitors) {
         // There is always at least one
@@ -73,9 +78,12 @@ fn readMonitors(screen: *screens.Screen) bool {
             .size = .{ .width = @intCast(screen.scr_width), .height = @intCast(screen.scr_height) },
         };
         count = 1;
+        // The workspaces stay as they are
+        if (known.names.len > 0) names[0] = known.names[0] else names[0] = @splat(0);
     }
 
-    const known = &screen.xine_info;
+    gpa.free(known.names);
+    known.names = gpa.dupe(monitors.Name, names[0..count]) catch common.oom();
     gpa.free(known.rects);
     known.rects = gpa.dupe(geometry.Rect, places[0..count]) catch common.oom();
     known.primary_head = primary;

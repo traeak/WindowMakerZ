@@ -26,6 +26,7 @@ const unmanage = @import("unmanage.zig");
 const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
 const workspaces = @import("workspace.zig");
+const workspacesets = @import("workspacesets.zig");
 const c = common.c;
 
 fn known(window: c.Window) ?*windows.Window {
@@ -48,7 +49,7 @@ pub fn mapRequested(parent: c.Window, window: c.Window) void {
     client.wClientSetState(managed, c.NormalState, c.None);
     const flags = &managed.flags;
     // These have an effect only if the window is not in that state yet
-    if (flags.maximized.any()) maximize.wMaximizeWindow(managed, flags.maximized, null);
+    if (flags.maximized.any()) maximize.wMaximizeWindow(managed, flags.maximized, workspacesets.headOf(managed));
     if (flags.shaded) {
         flags.shaded = false;
         flags.skip_next_animation = true;
