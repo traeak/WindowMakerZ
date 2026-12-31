@@ -29,6 +29,7 @@ const putText = plist.putText;
 
 const applications = "Applications";
 const workspace_key = "Workspace";
+const monitor_key = "Monitor";
 
 // Property lists
 
@@ -74,18 +75,43 @@ fn describe(window: *window_zig.Window, application: ?*application_zig.Applicati
     defer common.free(name);
     putText(state, "Name", name);
     putText(state, "Command", command);
-    putText(state, workspace_key, workspace_zig.at(screen, window.frame.?.workspace).name);
+    const workspace = workspace_zig.at(screen, window.frame.?.workspace);
+    putText(state, workspace_key, workspace.name);
+    putMonitor(state, screen, workspace);
     putBool(state, "Shaded", window.flags.shaded);
     putBool(state, "Miniaturized", window.flags.miniaturized);
     print(state, "Maximized", "0x{X:0>4}", .{window.flags.maximized.toNumber()});
     putBool(state, "Hidden", window.flags.hidden);
     print(state, "ShortcutMask", "{d}", .{shortcutsOf(window)});
-    print(state, "Geometry", "{d}x{d}+{d}+{d}", .{ window.client.width, window.client.height, window.frame_x, window.frame_y });
+    const place = originalPlace(window);
+    print(state, "Geometry", "{d}x{d}+{d}+{d}", .{ place.width, place.height, place.x, place.y });
     putText(state, "MarkKey", window.mark_key_label);
     if (icon) |its_icon| {
         if (its_icon.dock) |dock| putText(state, "Dock", nameOfDock(screen, dock));
     }
     return state;
+}
+
+/// The one that it had before it was maximized or fullscreen.
+fn originalPlace(window: *const window_zig.Window) window_zig.Window.Place {
+    var place: window_zig.Window.Place = .{ .x = window.frame_x, .y = window.frame_y, .width = window.client.width, .height = window.client.height };
+    if (window.flags.fullscreen and window.bfs_geometry.width != 0) place = window.bfs_geometry;
+    const old = window.old_geometry;
+    const maximized = window.flags.maximized;
+    if (old.width != 0 and (maximized.horizontal or maximized.maximus)) {
+        place.x = old.x;
+        place.width = old.width;
+    }
+    if (old.height != 0 and (maximized.vertical or maximized.maximus)) {
+        place.y = old.y;
+        place.height = old.height;
+    }
+    return place;
+}
+
+/// The workspaces of several monitors can have the same name.
+fn putMonitor(state: *PropList, screen: *const screens.Screen, workspace: *const workspace_zig.Workspace) void {
+    if (screen.workspace_sets.items.len > 1) putText(state, monitor_key, workspace.home.nameText());
 }
 
 /// One bit for each number that selects the window.
@@ -99,7 +125,13 @@ fn shortcutsOf(window: *window_zig.Window) c_uint {
 
 /// Old versions wrote numbers. A name can also begin with one, or be one. -1 if there is
 /// no such workspace.
-fn workspaceWithName(screen: *screens.Screen, name: [*:0]const u8) c_int {
+fn workspaceOf(screen: *screens.Screen, state: *const PropList) c_int {
+    const name = getText(state, workspace_key) orelse return -1;
+    if (getText(state, monitor_key)) |monitor| {
+        for (workspace_zig.all(screen), 0..) |workspace, i| {
+            if (same(workspace.name, name) and std.mem.eql(u8, workspace.home.nameText(), monitor)) return @intCast(i);
+        }
+    }
     for (workspace_zig.all(screen), 0..) |workspace, i| {
         if (same(workspace.name, name)) return @intCast(i);
     }
@@ -138,12 +170,15 @@ pub fn wSessionSaveState(screen: *screens.Screen) void {
     session.unset(applications);
     plist.put(session, applications, list);
     putText(session, workspace_key, workspace_zig.currentOf(screen).name);
+    session.unset(monitor_key);
+    putMonitor(session, screen, workspace_zig.currentOf(screen));
 }
 
 pub fn wSessionClearState(screen: *screens.Screen) void {
     const session = plist.sessionOf(screen) orelse return;
     session.unset(applications);
     session.unset(workspace_key);
+    session.unset(monitor_key);
 }
 
 // Restoring
@@ -169,7 +204,7 @@ extern "c" fn execvp(file: [*:0]const u8, arguments: [*:null]const ?[*:0]const u
 fn readState(screen: *screens.Screen, saved: *const PropList) savedstates.State {
     const maximized: c_int = @bitCast(getNumber(saved, "Maximized", "0x%04X"));
     var state: savedstates.State = .{
-        .workspace = if (getText(saved, workspace_key)) |name| workspaceWithName(screen, name) else -1,
+        .workspace = workspaceOf(screen, saved),
         .shaded = getBool(saved, "Shaded"),
         .miniaturized = getBool(saved, "Miniaturized"),
         .maximized = if (maximized > 0) .fromNumber(maximized) else null,
@@ -248,8 +283,10 @@ fn restore(screen: *screens.Screen, saved: *const PropList) void {
 pub fn wSessionRestoreLastWorkspace(screen: *screens.Screen) void {
     const session = plist.sessionOf(screen) orelse return;
     proplist.case_sensitive = true;
-    const name = getText(session, workspace_key);
+    const is_known = getText(session, workspace_key) != null;
+    const workspace = workspaceOf(screen, session);
     proplist.case_sensitive = false;
-    const workspace = workspaceWithName(screen, name orelse return);
+    if (!is_known) return;
+    workspace_zig.showLast(screen);
     if (workspace >= 0 and workspace != workspace_zig.active(screen) and workspace < screen.workspaceCount()) workspace_zig.wWorkspaceChange(screen, workspace);
 }

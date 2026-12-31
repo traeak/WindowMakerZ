@@ -84,7 +84,7 @@ pub fn wManageWindow(screen: *screens.Screen, id: c.Window) ?*Window {
             withdraw = true;
         }
     }
-    const saved = savedstates.find(if (window.main_window != c.None) window.main_window else id);
+    const saved = savedstates.find(if (window.main_window != c.None) window.main_window else id, windowhints.wNETWMGetPidForWindow(id));
     restoreStates(screen, window, saved, withdraw, &workspace);
 
     // A dialog of a window that is not miniaturized

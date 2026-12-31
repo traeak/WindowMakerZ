@@ -43,6 +43,12 @@ pub const Saved = struct {
     state: State,
     next: ?*Saved,
 
+    /// The leader may have another class.
+    fn isOf(saved: *const Saved, instance: ?[*:0]const u8, class: ?[*:0]const u8) bool {
+        if (saved.instance != null and !names.WMStrEqual(instance, saved.instance)) return false;
+        return saved.class == null or names.WMStrEqual(class, saved.class);
+    }
+
     fn destroy(saved: *Saved) void {
         common.free(saved.instance);
         common.free(saved.class);
@@ -73,21 +79,27 @@ fn copy(text: ?[*:0]const u8) ?[*:0]u8 {
     return if (text) |known| common.copyText(known) else null;
 }
 
-/// The one for a window with this command and this class, or null.
-pub fn find(window: c.Window) ?*Saved {
+/// The one for a window of this class, or null. `leader` has its command. The process is 0
+/// if it is not known.
+pub fn find(leader: c.Window, process: c.pid_t) ?*Saved {
     if (first == null) return null;
-    const command = names.GetCommandForWindow(window) orelse return null;
-    defer common.free(command);
-    const name = properties.PropGetWMClass(window);
+    const name = properties.PropGetWMClass(leader);
     defer name.free();
     if (!name.is_known) return null;
 
+    // Some programs change the command that they tell us: xterm writes /usr/bin/xterm for
+    // /bin/xterm
     var next = first;
     while (next) |saved| : (next = saved.next) {
-        // The leader may have another class
-        if (saved.instance != null and !names.WMStrEqual(name.instance, saved.instance)) continue;
-        if (saved.class != null and !names.WMStrEqual(name.class, saved.class)) continue;
-        if (names.WMStrEqual(command, saved.command)) return saved;
+        if (process > 0 and saved.process == process and saved.isOf(name.instance, name.class)) return saved;
+    }
+
+    // The process that we started may have started another one
+    const command = names.GetCommandForWindow(leader) orelse return null;
+    defer common.free(command);
+    next = first;
+    while (next) |saved| : (next = saved.next) {
+        if (saved.isOf(name.instance, name.class) and names.WMStrEqual(command, saved.command)) return saved;
     }
     return null;
 }
