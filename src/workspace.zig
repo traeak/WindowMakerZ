@@ -353,11 +353,11 @@ fn focusOne(screen: *screens.Screen, maybe: ?*windows.Window) void {
     if (screen.focused_window) |window| {
         if (wanted == null and window.flags.mapped) wanted = window;
     }
-    if (preferences.focus_mode == preferences.focus.click) return focus.wSetFocusTo(screen, wanted);
+    if (preferences.focus_mode == .click) return focus.wSetFocusTo(screen, wanted);
 
     var below: c.Window = undefined;
     const under_pointer: ?*windows.Window = if (input.wQueryPointer(screen, &below, null, null, null) != 0) windows.wWindowFor(below) else null;
-    const use_wanted = under_pointer == null and preferences.focus_mode == preferences.focus.sloppy;
+    const use_wanted = under_pointer == null and preferences.focus_mode == .sloppy;
     focus.wSetFocusTo(screen, if (use_wanted) wanted else under_pointer);
 }
 

@@ -11,15 +11,15 @@ pub var pixmap_path: [*c]u8 = null;
 pub var icon_path: [*c]u8 = null;
 pub var smooth_workspace_back: bool = false;
 /// Display type for resize geometry.
-pub var size_display: i8 = 0;
+pub var size_display: Display = .line;
 /// Display type for move geometry.
-pub var move_display: i8 = 0;
+pub var move_display: Display = .line;
 /// Window placement mode.
-pub var window_placement: i8 = 0;
+pub var window_placement: Placement = .manual;
 /// Colormap focus mode.
-pub var colormap_mode: i8 = 0;
+pub var colormap_mode: Colormaps = .click;
 /// Window focusing mode.
-pub var focus_mode: i8 = 0;
+pub var focus_mode: Focus = .click;
 
 /// Update window position during move.
 pub var opaque_move: bool = false;
@@ -48,7 +48,7 @@ pub var ignore_focus_click: bool = false;
 /// Open transient window in same workspace as parent.
 pub var open_transients_with_parent: bool = false;
 /// Titlebar text alignment.
-pub var title_justification: i8 = 0;
+pub var title_justification: Justification = .center;
 pub var window_title_clearance: c_int = 0;
 pub var window_title_min_height: c_int = 0;
 pub var window_title_max_height: c_int = 0;
@@ -72,7 +72,7 @@ pub var snap_edge_detect: c_int = 0;
 pub var snap_corner_detect: c_int = 0;
 pub var snap_to_top_maximizes_fullscreen: bool = false;
 /// Behavior when a maximized window is dragged.
-pub var drag_maximized_window: u8 = 0;
+pub var drag_maximized_window: MaximizedDrag = .move;
 /// Move half maximized window between available heads.
 pub var move_half_max_between_heads: bool = false;
 /// Alternative half-maximize feature behavior.
@@ -84,7 +84,7 @@ pub var highlight_active_app: bool = false;
 /// Automagically arrange icons.
 pub var auto_arrange_icons: bool = false;
 /// How windows become icons.
-pub var iconification_style: i8 = 0;
+pub var iconification_style: Iconification = .zoom;
 /// Disable button events in root window.
 pub var disable_root_mouse: bool = false;
 /// Focus window when it's mapped.
@@ -95,7 +95,7 @@ pub var enforce_icon_margin: bool = false;
 pub var mouse_wheel_focus: bool = false;
 
 /// Aka iconbox.
-pub var icon_yard: i8 = 0;
+pub var icon_yard: Yard = .{};
 
 /// Delay for autoraise. 0 is disabled.
 pub var raise_delay: c_int = 0;
@@ -103,8 +103,8 @@ pub var raise_delay: c_int = 0;
 /// Size of the icon.
 pub var icon_size: c_int = 0;
 /// Menu decoration style.
-pub var menu_style: i8 = 0;
-pub var workspace_name_display_position: i8 = 0;
+pub var menu_style: MenuStyle = .normal;
+pub var workspace_name_display_position: NamePosition = .none;
 /// Mask to use as kbd modifier.
 pub var modifier_mask: c_uint = 0;
 /// Names of the modifiers.
@@ -135,27 +135,26 @@ pub var hotplug_monitor: bool = false;
 
 // Appearance options
 
-/// Use newstyle buttons.
-pub var new_style: u8 = 0;
+pub var titlebars: Titlebars = .new;
 /// Use superfluous things.
 pub var superfluous: bool = false;
 
 // Root window mouse bindings
 
 /// Action for left mouse button.
-pub var mouse_button1: i8 = 0;
+pub var mouse_button1: RootAction = .none;
 /// Action for middle mouse button.
-pub var mouse_button2: i8 = 0;
+pub var mouse_button2: RootAction = .none;
 /// Action for right mouse button.
-pub var mouse_button3: i8 = 0;
+pub var mouse_button3: RootAction = .none;
 /// Action for 4th button aka backward mouse button.
-pub var mouse_button8: i8 = 0;
+pub var mouse_button8: RootAction = .none;
 /// Action for 5th button aka forward mouse button.
-pub var mouse_button9: i8 = 0;
+pub var mouse_button9: RootAction = .none;
 /// Action for mouse wheel scroll.
-pub var mouse_wheel_scroll: i8 = 0;
+pub var mouse_wheel_scroll: RootAction = .none;
 /// Action for mouse wheel tilt.
-pub var mouse_wheel_tilt: i8 = 0;
+pub var mouse_wheel_tilt: RootAction = .none;
 
 // Balloon text
 
@@ -173,16 +172,16 @@ pub var dblclick_time: c_int = 0;
 // Animate menus
 
 /// How fast menus are scrolled.
-pub var menu_scroll_speed: i8 = 0;
+pub var menu_scroll_speed: Speed = .ultra_fast;
 
 // Animate icon sliding
 
 /// Icon slide animation speed.
-pub var icon_slide_speed: i8 = 0;
+pub var icon_slide_speed: Speed = .ultra_fast;
 
 // Shading animation
 
-pub var shade_speed: i8 = 0;
+pub var shade_speed: Speed = .ultra_fast;
 
 // Bouncing animation
 
@@ -197,7 +196,7 @@ pub var attract: bool = false;
 /// Size in pixels of the workspace border.
 pub var workspace_border_size: c_uint = 0;
 /// Where to leave a workspace border.
-pub var workspace_border_position: u8 = 0;
+pub var workspace_border_position: Border = .{};
 /// Single click to launch applications.
 pub var single_click: bool = false;
 /// History of "Run..." dialog.
@@ -282,123 +281,78 @@ pub var screenshot_filename_template: [*c]u8 = null;
 // The values
 
 /// Where the size or the position is shown while a window is resized or moved.
-pub const geometry = struct {
-    pub const line: c_int = 0;
-    pub const center: c_int = 1;
-    pub const corner: c_int = 2;
-    pub const floating: c_int = 3;
-    pub const none: c_int = 4;
+pub const Display = enum {
+    line,
+    center,
+    corner,
+    floating,
+    none,
+
+    /// For the key that changes it.
+    pub fn next(display: Display) Display {
+        return switch (display) {
+            .line => .center,
+            .center => .corner,
+            .corner => .floating,
+            .floating => .none,
+            .none => .line,
+        };
+    }
 };
 
 /// What gives a window the focus.
-pub const focus = struct {
-    pub const click: c_int = 0;
-    pub const sloppy: c_int = 2;
-};
+pub const Focus = enum { click, sloppy };
 
 /// Which window has its colormap installed.
-pub const colormaps = struct {
-    pub const click: c_int = 0;
-    pub const pointer: c_int = 1;
-};
+pub const Colormaps = enum { click, pointer };
 
 /// Where new windows go.
-pub const placement = struct {
-    pub const manual: c_int = 0;
-    pub const cascade: c_int = 1;
-    pub const smart: c_int = 2;
-    pub const random: c_int = 3;
-    pub const auto: c_int = 4;
-    pub const center: c_int = 5;
-};
+pub const Placement = enum { manual, cascade, smart, random, auto, center };
 
 /// Where the title is in its bar.
-pub const justification = struct {
-    pub const center: c_int = 0;
-    pub const left: c_int = 1;
-    pub const right: c_int = 2;
-};
+pub const Justification = enum { center, left, right };
 
 /// How a window becomes an icon.
-pub const iconification = struct {
-    pub const zoom: c_int = 0;
-    pub const twist: c_int = 1;
-    pub const flip: c_int = 2;
-    pub const none: c_int = 3;
-    pub const random: c_int = 4;
-};
+pub const Iconification = enum { zoom, twist, flip, none, random };
 
 /// Of animations.
-pub const speed = struct {
-    pub const ultra_fast: c_int = 0;
-    pub const fast: c_int = 1;
-    pub const medium: c_int = 2;
-    pub const slow: c_int = 3;
-    pub const ultra_slow: c_int = 4;
-};
+pub const Speed = enum { ultra_fast, fast, medium, slow, ultra_slow };
 
-/// Where the icons are, one of each pair.
-pub const yard = struct {
-    pub const vertical: c_int = 1;
-    pub const horizontal: c_int = 0;
-    pub const top: c_int = 2;
-    pub const bottom: c_int = 0;
-    pub const right: c_int = 4;
-    pub const left: c_int = 0;
+/// Where the icons are: at the bottom on the left, side by side, if none of these is true.
+pub const Yard = struct {
+    vertical: bool = false,
+    at_top: bool = false,
+    at_right: bool = false,
 };
 
 /// What menus look like.
-pub const menus = struct {
-    pub const normal: c_int = 0;
-    pub const single_texture: c_int = 1;
-    pub const flat: c_int = 2;
-};
+pub const MenuStyle = enum { normal, single_texture, flat };
 
 /// What a button or the wheel does on the root window.
-pub const root_action = struct {
-    pub const none: c_int = 0;
-    pub const select_windows: c_int = 1;
-    pub const open_applications: c_int = 2;
-    pub const open_window_list: c_int = 3;
-    pub const switch_workspaces: c_int = 4;
-    pub const previous_workspace: c_int = 5;
-    pub const next_workspace: c_int = 6;
-    pub const switch_windows: c_int = 7;
-    pub const previous_window: c_int = 8;
-    pub const next_window: c_int = 9;
+pub const RootAction = enum {
+    none,
+    select_windows,
+    open_applications,
+    open_window_list,
+    switch_workspaces,
+    previous_workspace,
+    next_workspace,
+    switch_windows,
+    previous_window,
+    next_window,
 };
 
 /// Where the name of the workspace is shown.
-pub const name_position = struct {
-    pub const none: c_int = 0;
-    pub const center: c_int = 1;
-    pub const top: c_int = 2;
-    pub const bottom: c_int = 3;
-    pub const top_left: c_int = 4;
-    pub const top_right: c_int = 5;
-    pub const bottom_left: c_int = 6;
-    pub const bottom_right: c_int = 7;
-};
+pub const NamePosition = enum { none, center, top, bottom, top_left, top_right, bottom_left, bottom_right };
 
 /// What title bars look like.
-pub const titlebars = struct {
-    pub const new: c_int = 0;
-    pub const old: c_int = 1;
-    pub const next: c_int = 2;
-};
+pub const Titlebars = enum { new, old, next };
 
 /// Where a border around the workspace is left free.
-pub const workspace_border = struct {
-    pub const none: c_int = 0;
-    pub const left_right: c_int = 1;
-    pub const top_bottom: c_int = 2;
-    pub const all: c_int = 3;
+pub const Border = struct {
+    left_right: bool = false,
+    top_bottom: bool = false,
 };
 
 /// What happens when a maximized window is dragged.
-pub const maximized_drag = struct {
-    pub const move: c_int = 0;
-    pub const restore: c_int = 1;
-    pub const unmaximize: c_int = 2;
-    pub const no_move: c_int = 3;
-};
+pub const MaximizedDrag = enum { move, restore, unmaximize, no_move };

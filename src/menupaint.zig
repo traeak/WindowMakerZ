@@ -50,7 +50,7 @@ fn realize(menu: *menus.Menu) void {
     if (menu.flags.titled) {
         title_height = frame.top_width;
         title_width = screen.menu_title_font.?.width(textOf(frame.title)) + title_height +
-            @as(i32, if (preferences.new_style == preferences.titlebars.new) 16 else 8);
+            @as(i32, if (preferences.titlebars == .new) 16 else 8);
     }
 
     const font = screen.menu_entry_font.?;
@@ -133,7 +133,7 @@ fn renderBackground(menu: *menus.Menu, width: i32, height: i32) ?*Image {
     if (texture.fill == .solid) return image;
 
     // Each entry has its own bevel, or there is one around all of them
-    const each = preferences.menu_style == preferences.menus.normal;
+    const each = preferences.menu_style == .normal;
     const part: *Image = @ptrCast(textures.wTextureRenderImage(texture, width, if (each) menu.entry_height else height + 1, .menu_entry) orelse return image);
     defer part.release();
     // The alpha channel means nothing here: a bevel changes it
@@ -142,7 +142,7 @@ fn renderBackground(menu: *menus.Menu, width: i32, height: i32) ?*Image {
         return image;
     }
     canvas.copy(part, 0, 0);
-    if (preferences.menu_style == preferences.menus.single_texture) {
+    if (preferences.menu_style == .single_texture) {
         for (1..@max(1, menu.entries.items.len)) |i| {
             const y = entryArea(menu, i).y;
             image.line(.subtract, 0, y - 2, width - 1, y - 2, .{ .red = 40, .green = 40, .blue = 40, .alpha = 0 });
@@ -202,7 +202,7 @@ fn drawEntry(menu: *menus.Menu, image: *Image, index: usize, selected: bool) voi
 const Edges = struct { top: bool, bottom: bool };
 
 fn edgesOf(menu: *const menus.Menu, index: usize) Edges {
-    if (preferences.menu_style != preferences.menus.flat or menu.entries.items.len <= 1) return .{ .top = true, .bottom = true };
+    if (preferences.menu_style != .flat or menu.entries.items.len <= 1) return .{ .top = true, .bottom = true };
     return .{ .top = index == 0, .bottom = index == menu.entries.items.len - 1 };
 }
 

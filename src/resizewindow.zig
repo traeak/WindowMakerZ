@@ -173,10 +173,10 @@ const Resize = struct {
 
         const rect = resize.rect;
         if (!resize.is_opaque) drag.toggleOutline(resize.window, old);
-        if (preferences.size_display == preferences.geometry.floating) resize.centerDisplay();
+        if (preferences.size_display == .floating) resize.centerDisplay();
         resize.toggle();
         if (rect.w != old.w or rect.h != old.h) {
-            if (preferences.size_display == preferences.geometry.line) drag.showSize(resize.window, old, resize.sides.left);
+            if (preferences.size_display == .line) drag.showSize(resize.window, old, resize.sides.left);
             resize.showSize();
         }
         if (resize.is_opaque) {

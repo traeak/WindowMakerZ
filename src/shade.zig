@@ -1,5 +1,6 @@
 //! Windows that are rolled up, so that only the title bar is left.
 
+const std = @import("std");
 const common = @import("common.zig");
 const cores = @import("x11/window.zig");
 const events = @import("x11/events.zig");
@@ -15,14 +16,13 @@ const cast = common.cast;
 
 const Speed = struct { steps: c_int, delay: c_uint };
 
-/// The fastest one first.
-const speeds = [_]Speed{
-    .{ .steps = c.SHADE_STEPS_UF, .delay = c.SHADE_DELAY_UF },
-    .{ .steps = c.SHADE_STEPS_F, .delay = c.SHADE_DELAY_F },
-    .{ .steps = c.SHADE_STEPS_M, .delay = c.SHADE_DELAY_M },
-    .{ .steps = c.SHADE_STEPS_S, .delay = c.SHADE_DELAY_S },
-    .{ .steps = c.SHADE_STEPS_US, .delay = c.SHADE_DELAY_US },
-};
+const speeds: std.EnumArray(preferences.Speed, Speed) = .init(.{
+    .ultra_fast = .{ .steps = c.SHADE_STEPS_UF, .delay = c.SHADE_DELAY_UF },
+    .fast = .{ .steps = c.SHADE_STEPS_F, .delay = c.SHADE_DELAY_F },
+    .medium = .{ .steps = c.SHADE_STEPS_M, .delay = c.SHADE_DELAY_M },
+    .slow = .{ .steps = c.SHADE_STEPS_S, .delay = c.SHADE_DELAY_S },
+    .ultra_slow = .{ .steps = c.SHADE_STEPS_US, .delay = c.SHADE_DELAY_US },
+});
 
 fn changed(window: *windows.Window) void {
     notifications.changed_state.tell(.{ .window = window });
@@ -78,7 +78,7 @@ fn isAnimated(window: *const windows.Window) bool {
 }
 
 fn currentSpeed() Speed {
-    return speeds[cast(usize, preferences.shade_speed)];
+    return speeds.get(preferences.shade_speed);
 }
 
 fn rollUp(window: *windows.Window) void {

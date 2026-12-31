@@ -81,7 +81,7 @@ pub fn wMaximizeWindow(window: *Window, wanted: Directions, wanted_head: ?c_int)
     const borders: c_int = if (common.hasBorder(window)) screen.frame_border_width * 2 else 0;
     const covers_all = hasAttribute(window, "full_maximize");
 
-    if (preferences.drag_maximized_window == preferences.maximized_drag.no_move) window.client_flags.no_movable = true;
+    if (preferences.drag_maximized_window == .no_move) window.client_flags.no_movable = true;
     if (!window.flags.maximized.any()) saveGeometry(window, .{ .x = true, .y = true, .width = true, .height = true });
 
     const head = wanted_head orelse xinerama.wGetHeadForPointerLocation(screen);
@@ -299,7 +299,7 @@ pub fn wUnmaximizeWindow(window: *Window) void {
         window.flags.skip_next_animation = true;
         shade.wUnshadeWindow(window);
     }
-    if (preferences.drag_maximized_window == preferences.maximized_drag.no_move) window.client_flags.no_movable = false;
+    if (preferences.drag_maximized_window == .no_move) window.client_flags.no_movable = false;
 
     var place = geometryBefore(window);
     if (window.flags.maximized.maximus) {

@@ -85,7 +85,7 @@ pub fn PlaceIcon(screen: *screens.Screen, x: *c_int, y: *c_int, head: c_int) voi
 /// The first one, from the corner that the user has chosen.
 fn freeSlot(screen: *screens.Screen, area: Area, size: i64) ?Point {
     const yard = preferences.icon_yard;
-    const vertical = yard & preferences.yard.vertical != 0;
+    const vertical = yard.vertical;
     const columns = @divTrunc(area.x2 - area.x1, size);
     const rows = @divTrunc(area.y2 - area.y1, size);
     var line: i64 = 0;
@@ -94,8 +94,8 @@ fn freeSlot(screen: *screens.Screen, area: Area, size: i64) ?Point {
         while (i < if (vertical) rows else columns) : (i += 1) {
             const column, const row = if (vertical) .{ line, i } else .{ i, line };
             const place: Point = .{
-                .x = if (yard & preferences.yard.right != 0) area.x2 - size * (column + 1) else area.x1 + size * column,
-                .y = if (yard & preferences.yard.top != 0) area.y1 + size * row else area.y2 - size * (row + 1),
+                .x = if (yard.at_right) area.x2 - size * (column + 1) else area.x1 + size * column,
+                .y = if (yard.at_top) area.y1 + size * row else area.y2 - size * (row + 1),
             };
             if (!isTaken(screen, area, size, place)) return place;
         }
@@ -182,13 +182,13 @@ fn choose(window: *windows.Window, area: Area, client: Size) error{OutOfMemory}!
     const size = withFrame(window, client);
     const kind = preferences.window_placement;
     switch (kind) {
-        preferences.placement.smart => {
+        .smart => {
             var others: Others = try .init(screen);
             defer others.deinit();
             return freespace.leastCovering(.{ .x1 = start.x, .y1 = start.y, .x2 = area.x2, .y2 = area.y2 }, size, others.normal.items);
         },
-        preferences.placement.center, preferences.placement.auto => {
-            if (kind == preferences.placement.center) if (freespace.center(area, size)) |place| return place;
+        .center, .auto => {
+            if (kind == .center) if (freespace.center(area, size)) |place| return place;
             var others: Others = try .init(screen);
             defer others.deinit();
             if (automatic(area, start, size, others)) |place| return place;
@@ -196,11 +196,11 @@ fn choose(window: *windows.Window, area: Area, client: Size) error{OutOfMemory}!
             screen.cascade_index += 1;
             return cascade(screen, area, start, size);
         },
-        preferences.placement.cascade => {
+        .cascade => {
             defer screen.cascade_index += 1;
             return cascade(screen, area, start, size);
         },
-        preferences.placement.random => {
+        .random => {
             const x = random(start.x, area.x2, size.w);
             return .{ .x = x, .y = random(start.y, area.y2, size.h) };
         },

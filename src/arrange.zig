@@ -26,15 +26,15 @@ const Yard = struct {
 
     fn of(screen: *screens.Screen, head: c_int) Yard {
         const size: c_int = preferences.icon_size;
-        const style: c_int = preferences.icon_yard;
+        const style = preferences.icon_yard;
         var area = xinerama.wGetUsableAreaForHead(screen, head, null, c.False);
         if (screen.dock != null) {
             const offset = size + c.DOCK_EXTRA_SPACE;
             if (screen.dock.?.on_right_side) area.x2 -= offset else area.x1 += offset;
         }
-        const is_right = style & preferences.yard.right != 0;
-        const is_top = style & preferences.yard.top != 0;
-        const length = if (style & preferences.yard.vertical != 0) area.y2 - area.y1 else area.x2 - area.x1;
+        const is_right = style.at_right;
+        const is_top = style.at_top;
+        const length = if (style.vertical) area.y2 - area.y1 else area.x2 - area.x1;
         return .{
             .x = if (is_right) area.x2 - size else area.x1,
             .y = if (is_top) area.y1 else area.y2 - size,
@@ -45,7 +45,7 @@ const Yard = struct {
     }
 
     fn next(yard: *Yard) struct { x: c_int, y: c_int } {
-        const is_vertical = preferences.icon_yard & preferences.yard.vertical != 0;
+        const is_vertical = preferences.icon_yard.vertical;
         const column, const line = if (is_vertical) .{ yard.row, yard.index } else .{ yard.index, yard.row };
         yard.index += 1;
         if (yard.index >= yard.length) {

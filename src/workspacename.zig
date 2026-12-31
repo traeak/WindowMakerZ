@@ -44,7 +44,7 @@ pub const Fading = struct {
 };
 
 pub fn wWorkspaceNameShow(screen: *screens.Screen, workspace: c_int) void {
-    if (preferences.workspace_name_display_position == preferences.name_position.none or screen.workspaceCount() < 2) return;
+    if (preferences.workspace_name_display_position == .none or screen.workspaceCount() < 2) return;
     const window = screen.workspace_name;
     if (screen.workspace_name_timer != 0) {
         timers.stop(&screen.workspace_name_timer);
@@ -110,12 +110,12 @@ fn placeFor(screen: *screens.Screen, w: i32, h: i32) struct { i32, i32 } {
     const right = screen.scr_width - w - padding;
     const bottom = screen.scr_height - h - padding;
     return switch (position) {
-        preferences.name_position.top => .{ center_x, padding },
-        preferences.name_position.bottom => .{ center_x, bottom },
-        preferences.name_position.top_left => .{ padding, padding },
-        preferences.name_position.top_right => .{ right, padding },
-        preferences.name_position.bottom_left => .{ padding, bottom },
-        preferences.name_position.bottom_right => .{ right, bottom },
+        .top => .{ center_x, padding },
+        .bottom => .{ center_x, bottom },
+        .top_left => .{ padding, padding },
+        .top_right => .{ right, padding },
+        .bottom_left => .{ padding, bottom },
+        .bottom_right => .{ right, bottom },
         else => .{ center_x, center_y },
     };
 }

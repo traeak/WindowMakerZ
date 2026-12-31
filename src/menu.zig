@@ -264,7 +264,7 @@ fn createOne(screen: *screens.Screen, title: ?[*:0]const u8, is_main: bool, entr
         frame.on_mousedown_titlebar = titlePressed;
         frame.on_dblclick_titlebar = titleDoubleClicked;
     }
-    frame.flags.justification = preferences.justification.left;
+    frame.flags.justification = .left;
     frame.rbutton_image = screen.button_pictures.get(.close);
     frame.on_click_right = closeClicked;
     frame.child = menu;
@@ -1121,14 +1121,14 @@ fn release(menu: *Menu) void {
 const Speed = struct { step: c_int, delay: c_int };
 
 fn scrollSpeed() Speed {
-    const speeds = [_]Speed{
-        .{ .step = c.MENU_SCROLL_STEPS_UF, .delay = c.MENU_SCROLL_DELAY_UF },
-        .{ .step = c.MENU_SCROLL_STEPS_F, .delay = c.MENU_SCROLL_DELAY_F },
-        .{ .step = c.MENU_SCROLL_STEPS_M, .delay = c.MENU_SCROLL_DELAY_M },
-        .{ .step = c.MENU_SCROLL_STEPS_S, .delay = c.MENU_SCROLL_DELAY_S },
-        .{ .step = c.MENU_SCROLL_STEPS_US, .delay = c.MENU_SCROLL_DELAY_US },
-    };
-    return speeds[@intCast(preferences.menu_scroll_speed)];
+    const speeds: std.EnumArray(preferences.Speed, Speed) = .init(.{
+        .ultra_fast = .{ .step = c.MENU_SCROLL_STEPS_UF, .delay = c.MENU_SCROLL_DELAY_UF },
+        .fast = .{ .step = c.MENU_SCROLL_STEPS_F, .delay = c.MENU_SCROLL_DELAY_F },
+        .medium = .{ .step = c.MENU_SCROLL_STEPS_M, .delay = c.MENU_SCROLL_DELAY_M },
+        .slow = .{ .step = c.MENU_SCROLL_STEPS_S, .delay = c.MENU_SCROLL_DELAY_S },
+        .ultra_slow = .{ .step = c.MENU_SCROLL_STEPS_US, .delay = c.MENU_SCROLL_DELAY_US },
+    });
+    return speeds.get(preferences.menu_scroll_speed);
 }
 
 /// Moves the menus one step if the pointer is at an edge of the screen and there is more of

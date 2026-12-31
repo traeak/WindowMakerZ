@@ -86,10 +86,10 @@ fn onRootWindow(screen: *screens.Screen, event: *events.Event) void {
     }
 }
 
-fn turn(screen: *screens.Screen, action: c_int, forward: bool) void {
+fn turn(screen: *screens.Screen, action: preferences.RootAction, forward: bool) void {
     switch (action) {
-        preferences.root_action.switch_workspaces => workspaces.wWorkspaceRelativeChange(screen, if (forward) 1 else -1),
-        preferences.root_action.switch_windows => focusNeighbour(screen, forward),
+        .switch_workspaces => workspaces.wWorkspaceRelativeChange(screen, if (forward) 1 else -1),
+        .switch_windows => focusNeighbour(screen, forward),
         else => {},
     }
 }
@@ -98,25 +98,25 @@ fn focusNeighbour(screen: *screens.Screen, forward: bool) void {
     if (forward) windowfocus.wWindowFocusNext(screen.focused_window, true) else windowfocus.wWindowFocusPrev(screen.focused_window, true);
 }
 
-fn act(screen: *screens.Screen, event: *events.Event, action: c_int) void {
+fn act(screen: *screens.Screen, event: *events.Event, action: preferences.RootAction) void {
     switch (action) {
-        preferences.root_action.select_windows => {
+        .select_windows => {
             selectwindows.unselectAll(screen);
             selectwindows.drawFrame(screen, event);
             if (preferences.close_rootmenu_left_right_click) closeRootMenu(screen);
         },
-        preferences.root_action.open_applications => {
+        .open_applications => {
             rootmenu.OpenRootMenu(screen, event.x_root, event.y_root, c.False);
             if (screen.root_menu) |menu| giveTo(menu, event);
         },
-        preferences.root_action.open_window_list => {
+        .open_window_list => {
             switchmenu.OpenSwitchMenu(screen, event.x_root, event.y_root, c.False);
             if (screen.switch_menu) |menu| giveTo(menu, event);
         },
-        preferences.root_action.previous_workspace => workspaces.wWorkspaceRelativeChange(screen, -1),
-        preferences.root_action.next_workspace => workspaces.wWorkspaceRelativeChange(screen, 1),
-        preferences.root_action.previous_window => focusNeighbour(screen, false),
-        preferences.root_action.next_window => focusNeighbour(screen, true),
+        .previous_workspace => workspaces.wWorkspaceRelativeChange(screen, -1),
+        .next_workspace => workspaces.wWorkspaceRelativeChange(screen, 1),
+        .previous_window => focusNeighbour(screen, false),
+        .next_window => focusNeighbour(screen, true),
         else => {},
     }
 }

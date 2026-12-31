@@ -44,7 +44,7 @@ pub fn drawFrame(canvas: Canvas, r: render.Rect) void {
 pub fn drawBevel(canvas: Canvas, texture: *const textures.Solid) void {
     const w = canvas.image.width;
     const h = canvas.image.height;
-    const next = preferences.new_style == preferences.titlebars.next;
+    const next = preferences.titlebars == .next;
     const light = colorOf(texture.light);
     const dark = colorOf(texture.dark);
 

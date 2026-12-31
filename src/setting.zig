@@ -111,7 +111,7 @@ pub fn In(comptime field: []const u8) type {
         pub fn use(value: anytype) Refresh {
             const place = &@field(preferences, field);
             place.* = switch (@TypeOf(value)) {
-                c_int, i8 => @bitCast(value),
+                c_int => @bitCast(value),
                 else => value,
             };
             return .{};
@@ -228,16 +228,20 @@ pub const paths = orDefault(struct {
     }
 }.attempt);
 
-pub const Name = struct {
-    name: [:0]const u8,
-    value: comptime_int,
-    /// Another name for a value that already has one.
-    is_alias: bool = false,
-};
+pub fn Name(comptime Value: type) type {
+    return struct {
+        name: [:0]const u8,
+        value: Value,
+        /// Another name for a value that already has one.
+        is_alias: bool = false,
+    };
+}
 
-/// One of the names, in capitals or not.
-pub fn choice(comptime key: [:0]const u8, comptime default: [:0]const u8, comptime names: []const Name, comptime use: anytype) Setting {
+/// One of the names, in capitals or not. `names` is a pointer to an array of Name().
+pub fn choice(comptime key: [:0]const u8, comptime default: [:0]const u8, comptime names: anytype, comptime use: anytype) Setting {
     const values = struct {
+        const Value = @TypeOf(names[0].value);
+
         const all = blk: {
             var result: [:0]const u8 = "";
             for (names) |name| {
@@ -251,12 +255,12 @@ pub fn choice(comptime key: [:0]const u8, comptime default: [:0]const u8, compti
             break :blk valueOf(default) orelse @compileError(key ++ " cannot be " ++ default);
         };
 
-        fn valueOf(string: []const u8) ?i8 {
+        fn valueOf(string: []const u8) ?Value {
             inline for (names) |name| if (std.ascii.eqlIgnoreCase(name.name, string)) return name.value;
             return null;
         }
 
-        fn read(context: Context, value: *Plist) ?i8 {
+        fn read(context: Context, value: *Plist) ?Value {
             const string = value.text() orelse "(unknown)";
             if (valueOf(string)) |result| return result;
             common.warning(

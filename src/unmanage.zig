@@ -98,19 +98,18 @@ fn removeFromList(screen: *screens.Screen, window: *Window) void {
 
 fn nextFocus(screen: *screens.Screen, window: *const Window) ?*Window {
     switch (preferences.focus_mode) {
-        preferences.focus.click => {
+        .click => {
             const owner: ?*Window = window_zig.wWindowFor(window.transient_for);
             if (owner) |known| if (known.flags.mapped and !hasAttribute(known, "no_focusable")) return known;
             return findFocusable(screen, true) orelse findFocusable(screen, false);
         },
-        preferences.focus.sloppy => {
+        .sloppy => {
             // Without any window, the root window needs the focus for the shortcuts
             var below: c.Window = undefined;
             if (input.wQueryPointer(screen, &below, null, null, null) == 0) return null;
             const found: ?*Window = window_zig.wWindowFor(below);
             return if (found == window) null else found;
         },
-        else => return null,
     }
 }
 

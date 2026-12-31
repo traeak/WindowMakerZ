@@ -29,16 +29,16 @@ pub fn entered(event: *events.Event) void {
 
     if (windows.wWindowFor(event.window)) |window| {
         const in_frame = window.frame.?.core.window == event.window;
-        if (preferences.focus_mode == preferences.focus.sloppy and in_frame and !screen.flags.doing_alt_tab) follow(screen, window);
-        if (preferences.colormap_mode == preferences.colormaps.pointer) {
+        if (preferences.focus_mode == .sloppy and in_frame and !screen.flags.doing_alt_tab) follow(screen, window);
+        if (preferences.colormap_mode == .pointer) {
             colormap.wColormapInstallForWindow(screen, if (window.client_win == event.window) window else null);
         }
     } else {
-        if (preferences.colormap_mode == preferences.colormaps.pointer) colormap.wColormapInstallForWindow(screen, null);
+        if (preferences.colormap_mode == .pointer) colormap.wColormapInstallForWindow(screen, null);
         if (event.root == event.window) timers.stop(&screen.autoRaiseTimer);
     }
 
-    if (event.window == event.root and event.detail == c.NotifyAncestor and preferences.focus_mode != preferences.focus.click) {
+    if (event.window == event.root and event.detail == c.NotifyAncestor and preferences.focus_mode != .click) {
         focus.wSetFocusTo(screen, screen.focused_window);
     }
     if (@hasDecl(c, "BALLOON_TEXT")) balloon.wBalloonEnteredObject(screen, object);

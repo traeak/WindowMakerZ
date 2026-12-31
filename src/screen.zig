@@ -339,7 +339,7 @@ fn createPixmaps(screen: *Screen) void {
     }
     create_logo_image(screen);
 
-    const next = preferences.new_style == preferences.titlebars.next;
+    const next = preferences.titlebars == .next;
     const buttons = [_]struct { pictures.Button, [*:null]const ?[*:0]const u8 }{
         .{ .close, if (next) &pictures.next.close else &pictures.classic.close },
         .{ .broken_close, if (next) &pictures.next.broken_close else &pictures.classic.broken_close },
@@ -420,21 +420,21 @@ fn useHeight(area: *geometry.Area, all: geometry.Area) void {
 fn keepOffIcons(area: *geometry.Area) void {
     const size = preferences.icon_size;
     const yard = preferences.icon_yard;
-    if (yard & preferences.yard.vertical != 0) {
-        if (yard & preferences.yard.right != 0) area.x2 -%= size else area.x1 +%= size;
+    if (yard.vertical) {
+        if (yard.at_right) area.x2 -%= size else area.x1 +%= size;
     } else {
-        if (yard & preferences.yard.top != 0) area.y1 +%= size else area.y2 -%= size;
+        if (yard.at_top) area.y1 +%= size else area.y2 -%= size;
     }
 }
 
 fn addBorder(area: *geometry.Area) void {
     const size: c_int = @bitCast(preferences.workspace_border_size);
     const position = preferences.workspace_border_position;
-    if (position & preferences.workspace_border.left_right != 0) {
+    if (position.left_right) {
         area.x1 +%= size;
         area.x2 -%= size;
     }
-    if (position & preferences.workspace_border.top_bottom != 0) {
+    if (position.top_bottom) {
         area.y1 +%= size;
         area.y2 -%= size;
     }

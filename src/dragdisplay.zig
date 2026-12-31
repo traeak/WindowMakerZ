@@ -138,19 +138,18 @@ fn inside(place: i64, size: i64, start: i64, end: i64) i64 {
     return if (size <= end) @min(place, end - size) else place;
 }
 
-/// `kind` is one of WDIS_...
-fn placeDisplay(window: *windows.Window, kind: c_int, rect: Rect) void {
+fn placeDisplay(window: *windows.Window, kind: preferences.Display, rect: Rect) void {
     const screen: *screens.Screen = window.screen_ptr;
     switch (kind) {
-        preferences.geometry.center => {
+        .center => {
             const head = headOf(window);
             centerDisplay(screen, head.x + @divTrunc(head.w, 2), head.y + @divTrunc(head.h, 2));
         },
-        preferences.geometry.corner => {
+        .corner => {
             const head = headOf(window);
             centerDisplay(screen, head.x + 1, head.y + 1);
         },
-        preferences.geometry.floating => centerDisplay(screen, rect.x + @divTrunc(rect.w, 2), rect.y + @divTrunc(rect.h, 2)),
+        .floating => centerDisplay(screen, rect.x + @divTrunc(rect.w, 2), rect.y + @divTrunc(rect.h, 2)),
         else => {},
     }
 }
@@ -159,37 +158,33 @@ fn headOf(window: *windows.Window) Rect {
     return heads.rectOf(xinerama.wGetRectForHead(window.screen_ptr, xinerama.wGetHeadForWindow(window)));
 }
 
-fn next(kind: i8) i8 {
-    return if (kind == preferences.geometry.none) preferences.geometry.line else kind + 1;
-}
-
 pub fn startPosition(window: *windows.Window, rect: Rect) void {
     const screen: *screens.Screen = window.screen_ptr;
     const kind = preferences.move_display;
-    if (kind == preferences.geometry.line or kind == preferences.geometry.none) return;
+    if (kind == .line or kind == .none) return;
     placeDisplay(window, kind, rect);
     geometryview.WMapGeometryView(geometryview.of(screen));
     geometryview.WSetGeometryViewShownPosition(geometryview.of(screen), int(rect.x), int(rect.y));
 }
 
 pub fn showPosition(window: *const windows.Window, x: i64, y: i64) void {
-    if (preferences.move_display != preferences.geometry.line) geometryview.WSetGeometryViewShownPosition(geometryview.of(window.screen_ptr), int(x), int(y));
+    if (preferences.move_display != .line) geometryview.WSetGeometryViewShownPosition(geometryview.of(window.screen_ptr), int(x), int(y));
 }
 
 /// The next kind. There is no position on the outline.
 pub fn cyclePosition(window: *windows.Window, rect: Rect) void {
     const screen: *screens.Screen = window.screen_ptr;
     const kind = &preferences.move_display;
-    kind.* = next(kind.*);
-    if (kind.* == preferences.geometry.line) kind.* = next(kind.*);
-    if (kind.* == preferences.geometry.none) return geometryview.WUnmapGeometryView(geometryview.of(screen));
+    kind.* = kind.next();
+    if (kind.* == .line) kind.* = kind.next();
+    if (kind.* == .none) return geometryview.WUnmapGeometryView(geometryview.of(screen));
     placeDisplay(window, kind.*, rect);
     geometryview.WMapGeometryView(geometryview.of(screen));
 }
 
 pub fn startSize(window: *windows.Window, rect: Rect) void {
     const kind = preferences.size_display;
-    if (kind == preferences.geometry.line or kind == preferences.geometry.none) return;
+    if (kind == .line or kind == .none) return;
     placeDisplay(window, kind, rect);
     geometryview.WMapGeometryView(geometryview.of(window.screen_ptr));
     showSize(window, rect, false);
@@ -203,7 +198,7 @@ pub fn showSize(window: *const windows.Window, rect: Rect, at_right: bool) void 
     const height = rect.h - frame.top_width - frame.bottom_width;
     const columns = int(@divTrunc(rect.w - hints.base_width, hints.width_inc));
     const rows = int(@divTrunc(height - hints.base_height, hints.height_inc));
-    if (preferences.size_display != preferences.geometry.line) {
+    if (preferences.size_display != .line) {
         return geometryview.WSetGeometryViewShownSize(geometryview.of(screen), @bitCast(columns), @bitCast(rows));
     }
     const border = borderOf(window);
@@ -227,8 +222,8 @@ pub fn showSize(window: *const windows.Window, rect: Rect, at_right: bool) void 
 pub fn cycleSize(window: *windows.Window, rect: Rect, at_right: bool) void {
     const screen: *screens.Screen = window.screen_ptr;
     const kind = &preferences.size_display;
-    kind.* = next(kind.*);
-    if (kind.* == preferences.geometry.line or kind.* == preferences.geometry.none) return geometryview.WUnmapGeometryView(geometryview.of(screen));
+    kind.* = kind.next();
+    if (kind.* == .line or kind.* == .none) return geometryview.WUnmapGeometryView(geometryview.of(screen));
     placeDisplay(window, kind.*, rect);
     geometryview.WMapGeometryView(geometryview.of(screen));
     showSize(window, rect, at_right);

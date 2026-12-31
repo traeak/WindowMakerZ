@@ -91,7 +91,7 @@ pub fn wSetFocusTo(screen: *screens.Screen, wanted: ?*windows.Window) void {
 }
 
 fn give(screen: *screens.Screen, window: *windows.Window, time: c.Time) void {
-    if (preferences.colormap_mode == preferences.colormaps.click) colormap.wColormapInstallForWindow(screen, window);
+    if (preferences.colormap_mode == .click) colormap.wColormapInstallForWindow(screen, window);
     switch (window.focus_mode) {
         .no_input => input.wFocusNothing(screen),
         .passive, .locally_active => input.wFocusClient(window),

@@ -46,123 +46,123 @@ fn shortcut(comptime key: [:0]const u8, comptime default: [:0]const u8, comptime
     return result;
 }
 
-const focus_modes = [_]Name{
-    .{ .name = "Manual", .value = preferences.focus.click },
-    .{ .name = "ClickToFocus", .value = preferences.focus.click, .is_alias = true },
-    .{ .name = "Sloppy", .value = preferences.focus.sloppy },
-    .{ .name = "SemiAuto", .value = preferences.focus.sloppy, .is_alias = true },
-    .{ .name = "Auto", .value = preferences.focus.sloppy, .is_alias = true },
+const focus_modes = [_]Name(preferences.Focus){
+    .{ .name = "Manual", .value = .click },
+    .{ .name = "ClickToFocus", .value = .click, .is_alias = true },
+    .{ .name = "Sloppy", .value = .sloppy },
+    .{ .name = "SemiAuto", .value = .sloppy, .is_alias = true },
+    .{ .name = "Auto", .value = .sloppy, .is_alias = true },
 };
 
-const titlebars = [_]Name{
-    .{ .name = "new", .value = preferences.titlebars.new },
-    .{ .name = "old", .value = preferences.titlebars.old },
-    .{ .name = "next", .value = preferences.titlebars.next },
+const titlebars = [_]Name(preferences.Titlebars){
+    .{ .name = "new", .value = .new },
+    .{ .name = "old", .value = .old },
+    .{ .name = "next", .value = .next },
 };
 
-const colormap_modes = [_]Name{
-    .{ .name = "Manual", .value = preferences.colormaps.click },
-    .{ .name = "ClickToFocus", .value = preferences.colormaps.click, .is_alias = true },
-    .{ .name = "Auto", .value = preferences.colormaps.pointer },
-    .{ .name = "FocusFollowMouse", .value = preferences.colormaps.pointer, .is_alias = true },
+const colormap_modes = [_]Name(preferences.Colormaps){
+    .{ .name = "Manual", .value = .click },
+    .{ .name = "ClickToFocus", .value = .click, .is_alias = true },
+    .{ .name = "Auto", .value = .pointer },
+    .{ .name = "FocusFollowMouse", .value = .pointer, .is_alias = true },
 };
 
-const placements = [_]Name{
-    .{ .name = "Auto", .value = preferences.placement.auto },
-    .{ .name = "Smart", .value = preferences.placement.smart },
-    .{ .name = "Cascade", .value = preferences.placement.cascade },
-    .{ .name = "Random", .value = preferences.placement.random },
-    .{ .name = "Manual", .value = preferences.placement.manual },
-    .{ .name = "Center", .value = preferences.placement.center },
+const placements = [_]Name(preferences.Placement){
+    .{ .name = "Auto", .value = .auto },
+    .{ .name = "Smart", .value = .smart },
+    .{ .name = "Cascade", .value = .cascade },
+    .{ .name = "Random", .value = .random },
+    .{ .name = "Manual", .value = .manual },
+    .{ .name = "Center", .value = .center },
 };
 
-const geometry_displays = [_]Name{
-    .{ .name = "None", .value = preferences.geometry.none },
-    .{ .name = "Center", .value = preferences.geometry.center },
-    .{ .name = "Corner", .value = preferences.geometry.corner },
-    .{ .name = "Floating", .value = preferences.geometry.floating },
-    .{ .name = "Line", .value = preferences.geometry.line },
+const geometry_displays = [_]Name(preferences.Display){
+    .{ .name = "None", .value = .none },
+    .{ .name = "Center", .value = .center },
+    .{ .name = "Corner", .value = .corner },
+    .{ .name = "Floating", .value = .floating },
+    .{ .name = "Line", .value = .line },
 };
 
-const speeds = [_]Name{
-    .{ .name = "UltraFast", .value = preferences.speed.ultra_fast },
-    .{ .name = "Fast", .value = preferences.speed.fast },
-    .{ .name = "Medium", .value = preferences.speed.medium },
-    .{ .name = "Slow", .value = preferences.speed.slow },
-    .{ .name = "UltraSlow", .value = preferences.speed.ultra_slow },
+const speeds = [_]Name(preferences.Speed){
+    .{ .name = "UltraFast", .value = .ultra_fast },
+    .{ .name = "Fast", .value = .fast },
+    .{ .name = "Medium", .value = .medium },
+    .{ .name = "Slow", .value = .slow },
+    .{ .name = "UltraSlow", .value = .ultra_slow },
 };
 
-const button_actions = [_]Name{
-    .{ .name = "None", .value = preferences.root_action.none },
-    .{ .name = "SelectWindows", .value = preferences.root_action.select_windows },
-    .{ .name = "OpenApplicationsMenu", .value = preferences.root_action.open_applications },
-    .{ .name = "OpenWindowListMenu", .value = preferences.root_action.open_window_list },
-    .{ .name = "MoveToPrevWorkspace", .value = preferences.root_action.previous_workspace },
-    .{ .name = "MoveToNextWorkspace", .value = preferences.root_action.next_workspace },
-    .{ .name = "MoveToPrevWindow", .value = preferences.root_action.previous_window },
-    .{ .name = "MoveToNextWindow", .value = preferences.root_action.next_window },
+const button_actions = [_]Name(preferences.RootAction){
+    .{ .name = "None", .value = .none },
+    .{ .name = "SelectWindows", .value = .select_windows },
+    .{ .name = "OpenApplicationsMenu", .value = .open_applications },
+    .{ .name = "OpenWindowListMenu", .value = .open_window_list },
+    .{ .name = "MoveToPrevWorkspace", .value = .previous_workspace },
+    .{ .name = "MoveToNextWorkspace", .value = .next_workspace },
+    .{ .name = "MoveToPrevWindow", .value = .previous_window },
+    .{ .name = "MoveToNextWindow", .value = .next_window },
 };
 
-const wheel_actions = [_]Name{
-    .{ .name = "None", .value = preferences.root_action.none },
-    .{ .name = "SwitchWorkspaces", .value = preferences.root_action.switch_workspaces },
-    .{ .name = "SwitchWindows", .value = preferences.root_action.switch_windows },
+const wheel_actions = [_]Name(preferences.RootAction){
+    .{ .name = "None", .value = .none },
+    .{ .name = "SwitchWorkspaces", .value = .switch_workspaces },
+    .{ .name = "SwitchWindows", .value = .switch_windows },
 };
 
-const iconifications = [_]Name{
-    .{ .name = "Zoom", .value = preferences.iconification.zoom },
-    .{ .name = "Twist", .value = preferences.iconification.twist },
-    .{ .name = "Flip", .value = preferences.iconification.flip },
-    .{ .name = "None", .value = preferences.iconification.none },
-    .{ .name = "random", .value = preferences.iconification.random },
+const iconifications = [_]Name(preferences.Iconification){
+    .{ .name = "Zoom", .value = .zoom },
+    .{ .name = "Twist", .value = .twist },
+    .{ .name = "Flip", .value = .flip },
+    .{ .name = "None", .value = .none },
+    .{ .name = "random", .value = .random },
 };
 
-const justifications = [_]Name{
-    .{ .name = "Left", .value = preferences.justification.left },
-    .{ .name = "Center", .value = preferences.justification.center },
-    .{ .name = "Right", .value = preferences.justification.right },
+const justifications = [_]Name(preferences.Justification){
+    .{ .name = "Left", .value = .left },
+    .{ .name = "Center", .value = .center },
+    .{ .name = "Right", .value = .right },
 };
 
-const icon_positions = [_]Name{
-    .{ .name = "blv", .value = preferences.yard.bottom | preferences.yard.left | preferences.yard.vertical },
-    .{ .name = "blh", .value = preferences.yard.bottom | preferences.yard.left | preferences.yard.horizontal },
-    .{ .name = "brv", .value = preferences.yard.bottom | preferences.yard.right | preferences.yard.vertical },
-    .{ .name = "brh", .value = preferences.yard.bottom | preferences.yard.right | preferences.yard.horizontal },
-    .{ .name = "tlv", .value = preferences.yard.top | preferences.yard.left | preferences.yard.vertical },
-    .{ .name = "tlh", .value = preferences.yard.top | preferences.yard.left | preferences.yard.horizontal },
-    .{ .name = "trv", .value = preferences.yard.top | preferences.yard.right | preferences.yard.vertical },
-    .{ .name = "trh", .value = preferences.yard.top | preferences.yard.right | preferences.yard.horizontal },
+const icon_positions = [_]Name(preferences.Yard){
+    .{ .name = "blv", .value = .{ .vertical = true } },
+    .{ .name = "blh", .value = .{} },
+    .{ .name = "brv", .value = .{ .vertical = true, .at_right = true } },
+    .{ .name = "brh", .value = .{ .at_right = true } },
+    .{ .name = "tlv", .value = .{ .vertical = true, .at_top = true } },
+    .{ .name = "tlh", .value = .{ .at_top = true } },
+    .{ .name = "trv", .value = .{ .vertical = true, .at_top = true, .at_right = true } },
+    .{ .name = "trh", .value = .{ .at_top = true, .at_right = true } },
 };
 
-const menu_styles = [_]Name{
-    .{ .name = "normal", .value = preferences.menus.normal },
-    .{ .name = "singletexture", .value = preferences.menus.single_texture },
-    .{ .name = "flat", .value = preferences.menus.flat },
+const menu_styles = [_]Name(preferences.MenuStyle){
+    .{ .name = "normal", .value = .normal },
+    .{ .name = "singletexture", .value = .single_texture },
+    .{ .name = "flat", .value = .flat },
 };
 
-const display_positions = [_]Name{
-    .{ .name = "none", .value = preferences.name_position.none },
-    .{ .name = "center", .value = preferences.name_position.center },
-    .{ .name = "top", .value = preferences.name_position.top },
-    .{ .name = "bottom", .value = preferences.name_position.bottom },
-    .{ .name = "topleft", .value = preferences.name_position.top_left },
-    .{ .name = "topright", .value = preferences.name_position.top_right },
-    .{ .name = "bottomleft", .value = preferences.name_position.bottom_left },
-    .{ .name = "bottomright", .value = preferences.name_position.bottom_right },
+const display_positions = [_]Name(preferences.NamePosition){
+    .{ .name = "none", .value = .none },
+    .{ .name = "center", .value = .center },
+    .{ .name = "top", .value = .top },
+    .{ .name = "bottom", .value = .bottom },
+    .{ .name = "topleft", .value = .top_left },
+    .{ .name = "topright", .value = .top_right },
+    .{ .name = "bottomleft", .value = .bottom_left },
+    .{ .name = "bottomright", .value = .bottom_right },
 };
 
-const borders = [_]Name{
-    .{ .name = "None", .value = preferences.workspace_border.none },
-    .{ .name = "LeftRight", .value = preferences.workspace_border.left_right },
-    .{ .name = "TopBottom", .value = preferences.workspace_border.top_bottom },
-    .{ .name = "AllDirections", .value = preferences.workspace_border.all },
+const borders = [_]Name(preferences.Border){
+    .{ .name = "None", .value = .{} },
+    .{ .name = "LeftRight", .value = .{ .left_right = true } },
+    .{ .name = "TopBottom", .value = .{ .top_bottom = true } },
+    .{ .name = "AllDirections", .value = .{ .left_right = true, .top_bottom = true } },
 };
 
-const maximized_drags = [_]Name{
-    .{ .name = "Move", .value = preferences.maximized_drag.move },
-    .{ .name = "RestoreGeometry", .value = preferences.maximized_drag.restore },
-    .{ .name = "Unmaximize", .value = preferences.maximized_drag.unmaximize },
-    .{ .name = "NoMove", .value = preferences.maximized_drag.no_move },
+const maximized_drags = [_]Name(preferences.MaximizedDrag){
+    .{ .name = "Move", .value = .move },
+    .{ .name = "RestoreGeometry", .value = .restore },
+    .{ .name = "Unmaximize", .value = .unmaximize },
+    .{ .name = "NoMove", .value = .no_move },
 };
 
 /// These have no effect before the window manager starts again. There is no screen yet when they are read.
@@ -171,7 +171,7 @@ const lasting = [_]Setting{
     number("IconSize", "64", "icon_size"),
     make("ModifierKey", "Mod1", setting.modifier, In("modifier_mask").use),
     choice("FocusMode", "manual", &focus_modes, In("focus_mode").use),
-    choice("NewStyle", "new", &titlebars, In("new_style").use),
+    choice("NewStyle", "new", &titlebars, In("titlebars").use),
     make("DisableDock", "NO", setting.flag, effects.setNoDock),
     make("DisableClip", "NO", setting.flag, effects.setNoClip),
     make("DisableDrawers", "NO", setting.flag, effects.setNoDrawers),

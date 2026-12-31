@@ -43,7 +43,7 @@ fn begin(window: *Window, event: *events.Event) void {
 }
 
 fn focusIfClicked(window: *Window, event: *const events.Event) void {
-    if (preferences.focus_mode != preferences.focus.click or event.state & c.ControlMask != 0) return;
+    if (preferences.focus_mode != .click or event.state & c.ControlMask != 0) return;
     if (!hasAttribute(window, "no_focusable")) focus.wSetFocusTo(window.screen_ptr, window);
 }
 

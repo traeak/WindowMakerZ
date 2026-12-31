@@ -47,7 +47,7 @@ pub fn create(window: *Window, level: c_int, place: geometry.Rect, parts: c_int,
     );
     window.frame = frame;
     frame.flags.is_client_window_frame = true;
-    frame.flags.justification = @truncate(@as(c_uint, @bitCast(@as(c_int, preferences.title_justification))));
+    frame.flags.justification = preferences.title_justification;
     return frame;
 }
 

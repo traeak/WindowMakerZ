@@ -151,7 +151,7 @@ const Move = struct {
     }
 
     fn hasNoDisplay(move: *const Move) bool {
-        return preferences.move_display == preferences.geometry.line and move.isAlone();
+        return preferences.move_display == .line and move.isAlone();
     }
 
     /// Draws or removes the outline.
@@ -171,8 +171,8 @@ const Move = struct {
     fn start(move: *Move) void {
         const window = move.window;
         if (window.flags.maximized.any()) switch (preferences.drag_maximized_window) {
-            preferences.maximized_drag.restore => move.restoreSize(),
-            preferences.maximized_drag.unmaximize => {
+            .restore => move.restoreSize(),
+            .unmaximize => {
                 window.flags.maximized = .none;
                 window.flags.old_maximized = .none;
             },
@@ -282,7 +282,7 @@ const Move = struct {
         move.rect.x = x;
         move.rect.y = y;
         if (move.is_opaque) drag.moveWindows(window, x - window.frame_x, y - window.frame_y);
-        if (move.isAlone() and preferences.move_display == preferences.geometry.floating) {
+        if (move.isAlone() and preferences.move_display == .floating) {
             drag.centerDisplay(move.screen, x + @divTrunc(rect.w, 2), y + @divTrunc(rect.h, 2));
         }
         move.toggle();

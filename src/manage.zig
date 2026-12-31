@@ -304,7 +304,7 @@ const Place = struct {
     /// False if it stays where the program wants it.
     fn choose(place: *Place, screen: *screens.Screen, window: *Window, owner: ?*const Window, old_place: ?Window.Place) bool {
         const flags = &window.flags;
-        const by_hand = preferences.window_placement == preferences.placement.manual;
+        const by_hand = preferences.window_placement == .manual;
         const wishes = window.normal_hints.?.flags;
         var where: c_int = undefined;
         if (old_place) |old| {
@@ -452,7 +452,7 @@ fn show(screen: *const screens.Screen, window: *Window) void {
 
     const is_dialog = window.transient_for != c.None and window.transient_for != screen.root_win;
     // If the focus follows the pointer, the window would get it too late, after the animation
-    const can_wait = preferences.focus_mode == preferences.focus.click or preferences.auto_focus;
+    const can_wait = preferences.focus_mode == .click or preferences.auto_focus;
     if (preferences.superfluous and !preferences.no_animations and !screen.flags.startup and !is_dialog and can_wait) {
         superfluous.DoWindowBirth(window);
     }

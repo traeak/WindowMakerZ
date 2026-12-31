@@ -72,7 +72,7 @@ pub const Frame = struct {
 
     pub const Flags = struct {
         look: Look = .focused,
-        justification: u8 = 0,
+        justification: preferences.Justification = .center,
         need_texture_remake: bool = false,
         hide_left_button: bool = false,
         hide_right_button: bool = false,
@@ -172,7 +172,7 @@ const Button = enum {
 
 /// The buttons are beside the title bar, not in it.
 fn isNewStyle() bool {
-    return preferences.new_style == preferences.titlebars.new;
+    return preferences.titlebars == .new;
 }
 
 /// `like` is the window of a program, which can have other colours than ours, or null.
@@ -383,9 +383,9 @@ fn heightFor(title_font: ?*fonts.Font, clearance: c_int, least: c_int, most: c_i
 
 /// In a title bar of this height.
 fn buttonSize(title_height: c_int) c_int {
-    return @max(1, switch (preferences.new_style) {
-        preferences.titlebars.new => title_height,
-        preferences.titlebars.old => title_height - 7,
+    return @max(1, switch (preferences.titlebars) {
+        .new => title_height,
+        .old => title_height - 7,
         else => title_height - 8,
     });
 }

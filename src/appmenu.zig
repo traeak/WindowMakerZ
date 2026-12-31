@@ -169,7 +169,7 @@ pub fn wAppMenuDestroy(menu: ?*menus.Menu) void {
 pub fn wAppMenuMap(shown: ?*menus.Menu, beside: ?*windows.Window) void {
     const menu = shown orelse return;
     if (!menu.flags.mapped) menus.wMenuMap(menu);
-    if (beside) |window| if (preferences.focus_mode != preferences.focus.click) {
+    if (beside) |window| if (preferences.focus_mode != .click) {
         // At least so much of it is visible
         const min = 20;
         const edge = if (window.frame_x > min) window.frame_x else min;

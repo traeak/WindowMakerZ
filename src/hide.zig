@@ -131,7 +131,7 @@ pub fn wHideApplication(maybe: ?*Application) void {
     }
     application.flags.skip_next_animation = false;
 
-    if (had_focus) focus.wSetFocusTo(screen, if (preferences.focus_mode == preferences.focus.click) firstVisible(screen) else null);
+    if (had_focus) focus.wSetFocusTo(screen, if (preferences.focus_mode == .click) firstVisible(screen) else null);
     application.flags.hidden = true;
     if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, c.True);
     paintIcon(application);

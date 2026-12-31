@@ -17,14 +17,13 @@ const Speed = struct {
     slowdown: f32,
 };
 
-/// The fastest one first.
-const speeds = [_]Speed{
-    .{ .delay = c.ICON_SLIDE_DELAY_UF, .least = c.ICON_SLIDE_STEPS_UF, .slowdown = c.ICON_SLIDE_SLOWDOWN_UF },
-    .{ .delay = c.ICON_SLIDE_DELAY_F, .least = c.ICON_SLIDE_STEPS_F, .slowdown = c.ICON_SLIDE_SLOWDOWN_F },
-    .{ .delay = c.ICON_SLIDE_DELAY_M, .least = c.ICON_SLIDE_STEPS_M, .slowdown = c.ICON_SLIDE_SLOWDOWN_M },
-    .{ .delay = c.ICON_SLIDE_DELAY_S, .least = c.ICON_SLIDE_STEPS_S, .slowdown = c.ICON_SLIDE_SLOWDOWN_S },
-    .{ .delay = c.ICON_SLIDE_DELAY_US, .least = c.ICON_SLIDE_STEPS_US, .slowdown = c.ICON_SLIDE_SLOWDOWN_US },
-};
+const speeds: std.EnumArray(preferences.Speed, Speed) = .init(.{
+    .ultra_fast = .{ .delay = c.ICON_SLIDE_DELAY_UF, .least = c.ICON_SLIDE_STEPS_UF, .slowdown = c.ICON_SLIDE_SLOWDOWN_UF },
+    .fast = .{ .delay = c.ICON_SLIDE_DELAY_F, .least = c.ICON_SLIDE_STEPS_F, .slowdown = c.ICON_SLIDE_SLOWDOWN_F },
+    .medium = .{ .delay = c.ICON_SLIDE_DELAY_M, .least = c.ICON_SLIDE_STEPS_M, .slowdown = c.ICON_SLIDE_SLOWDOWN_M },
+    .slow = .{ .delay = c.ICON_SLIDE_DELAY_S, .least = c.ICON_SLIDE_STEPS_S, .slowdown = c.ICON_SLIDE_SLOWDOWN_S },
+    .ultra_slow = .{ .delay = c.ICON_SLIDE_DELAY_US, .least = c.ICON_SLIDE_STEPS_US, .slowdown = c.ICON_SLIDE_SLOWDOWN_US },
+});
 
 pub fn move_window(window: c.Window, from_x: c_int, from_y: c_int, to_x: c_int, to_y: c_int) void {
     if (@hasDecl(c, "USE_ANIMATIONS") and !preferences.no_animations) {
@@ -44,7 +43,7 @@ pub fn slide_windows(windows: [*]const c.Window, count: c_int, from_x: c_int, fr
     const row = windows[0..cast(usize, count)];
     const start = c.time(null);
     // Must not be known when this is compiled: the result of a division could be another one
-    var speed = speeds[cast(usize, preferences.icon_slide_speed)];
+    var speed = speeds.get(preferences.icon_slide_speed);
     std.mem.doNotOptimizeAway(&speed);
 
     const distance_x = to_x -% from_x;

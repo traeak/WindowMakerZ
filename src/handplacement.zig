@@ -49,7 +49,7 @@ pub fn ask(window: *windows.Window, client: freespace.Size) Point {
                 drag.toggleOutline(window, rect);
                 rect.x = event.x_root - @divTrunc(rect.w, 2);
                 rect.y = event.y_root - @divTrunc(title, 2);
-                if (preferences.move_display == preferences.geometry.floating) {
+                if (preferences.move_display == .floating) {
                     drag.centerDisplay(screen, event.x_root, event.y_root + @divTrunc(rect.h - title, 2));
                 }
                 drag.showPosition(window, rect.x, rect.y);

@@ -213,7 +213,7 @@ fn onScreen(place: c_int, size: c_uint, end: c_int) c_int {
 fn giveFocusAway(window: *Window) void {
     const screen: *screens.Screen = window.screen_ptr;
     const owner = ownerOf(screen.focused_window);
-    if (preferences.focus_mode != preferences.focus.click) return focus.wSetFocusTo(screen, null);
+    if (preferences.focus_mode != .click) return focus.wSetFocusTo(screen, null);
     if (!window.flags.focused and (owner == null or owner.?.client_win != window.client_win)) return;
 
     var next: ?*Window = window.prev;
