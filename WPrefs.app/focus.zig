@@ -21,6 +21,7 @@ pub const Focus = struct {
     delay_is_chosen: bool,
     ignores_click: *Widget,
     focuses_new: *Widget,
+    keeps_focus: *Widget,
     raises: *Widget,
 
     pub const title = N_("Window Focus Preferences");
@@ -44,7 +45,7 @@ pub const Focus = struct {
         focus.colormap_manual = try colormap.addRadio(colormap.at(9, 18, 226, 24), @backingInt(RadioGroup.colormap), N_("...that has the input focus"));
         focus.colormap_automatic = try colormap.addRadio(colormap.at(9, 43, 226, 24), @backingInt(RadioGroup.colormap), N_("...that's under the mouse pointer"));
 
-        const raise = try host.addFrame(.{ .x = 265, .y = 10, .w = 245, .h = 68 }, N_("Automatic Window Raise Delay"));
+        const raise = try host.addFrame(.{ .x = 265, .y = 10, .w = 245, .h = 60 }, N_("Automatic Window Raise Delay"));
         for (&focus.delay_buttons, 0..) |*button, i| {
             const x: i32 = @intCast(12 + 30 * i);
             button.* = try raise.addPicture(raise.at(x, 25, 25, 25), @backingInt(RadioGroup.delay), host.loadChoice("timer", i), .init(focus, onDelayButton));
@@ -53,10 +54,12 @@ pub const Focus = struct {
         focus.delay.action = .init(focus, onDelayTyped);
         _ = try host.panel.addLabel(raise.at(205, 32, 36, 16), .{ .text = tr("ms"), .font = host.fontOfSize(10), .color = ui.colors.dark_gray });
 
-        const options = try host.addFrame(.{ .x = 265, .y = 88, .w = 245, .h = 132 }, "");
-        focus.ignores_click = try options.addSwitch(options.at(10, 4, 228, 48), N_("Do not let applications receive the click used to focus windows"));
-        focus.focuses_new = try options.addSwitch(options.at(10, 52, 228, 35), N_("Automatically focus new windows"));
-        focus.raises = try options.addSwitch(options.at(10, 87, 228, 36), N_("Raise window when switching focus with keyboard"));
+        const options = try host.addFrame(.{ .x = 265, .y = 76, .w = 245, .h = 144 }, "");
+        focus.ignores_click = try options.addSwitch(options.at(10, 4, 228, 34), N_("Do not let applications receive the click used to focus windows"));
+        focus.focuses_new = try options.addSwitch(options.at(10, 38, 228, 34), N_("Automatically focus new windows"));
+        focus.keeps_focus = try options.addSwitch(options.at(10, 72, 228, 34), N_("Do not focus new windows that appear too late"));
+        focus.keeps_focus.hint = tr("If you have done something else since you started a program,\nits window does not take the focus. Its icon bounces instead.");
+        focus.raises = try options.addSwitch(options.at(10, 106, 228, 34), N_("Raise window when switching focus with keyboard"));
     }
 
     pub fn load(focus: *Focus) error{OutOfMemory}!void {
@@ -89,6 +92,7 @@ pub const Focus = struct {
 
         focus.ignores_click.setSelected(settings.boolean("IgnoreFocusClick"));
         focus.focuses_new.setSelected(settings.boolean("AutoFocus"));
+        focus.keeps_focus.setSelected(!settings.isSet("PreventFocusStealing") or settings.boolean("PreventFocusStealing"));
         focus.raises.setSelected(settings.boolean("CirculateRaise"));
     }
 
@@ -122,6 +126,7 @@ pub const Focus = struct {
         settings.setInteger("RaiseDelay", settings.parse(focus.delay.text()));
         settings.setBoolean("IgnoreFocusClick", focus.ignores_click.isSelected());
         settings.setBoolean("AutoFocus", focus.focuses_new.isSelected());
+        settings.setBoolean("PreventFocusStealing", focus.keeps_focus.isSelected());
         settings.setBoolean("CirculateRaise", focus.raises.isSelected());
     }
 };

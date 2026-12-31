@@ -40,6 +40,7 @@
   ],
   "ColormapMode": "auto",
   "AutoFocus": true,
+  "PreventFocusStealing": true,
   "RaiseDelay": 0,
   "CirculateRaise": false,
   "Superfluous": true,

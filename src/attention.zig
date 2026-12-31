@@ -7,6 +7,7 @@ const common = @import("common.zig");
 const ewmh = @import("ewmh.zig");
 const global = @import("global.zig");
 const objects = @import("x11/objects.zig");
+const preferences = @import("preferences.zig");
 const properties = @import("x11/properties.zig");
 const screens = @import("screen.zig");
 const superfluous = @import("superfluous.zig");
@@ -42,6 +43,7 @@ pub fn focusFor(screen: *const screens.Screen, window: *const windows.Window, ow
     const time = startTime(window.client_win) orelse return .take;
     // It says so itself
     if (time == 0) return .leave;
+    if (!preferences.prevent_focus_stealing) return .take;
     if (owner) |known| if (known.flags.focused) return .take;
     const focused: *const windows.Window = screen.focused_window orelse return .take;
     if (!focused.flags.focused) return .take;

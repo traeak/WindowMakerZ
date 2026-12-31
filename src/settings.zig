@@ -199,6 +199,7 @@ const changeable = [_]Setting{
     make("IconPath", c.DEF_ICON_PATHS, setting.paths, OwnedIn("icon_path").use),
     choice("ColormapMode", "auto", &colormap_modes, In("colormap_mode").use),
     flag("AutoFocus", "YES", "auto_focus"),
+    flag("PreventFocusStealing", "YES", "prevent_focus_stealing"),
     number("RaiseDelay", "0", "raise_delay"),
     flag("CirculateRaise", "NO", "circ_raise"),
     flag("Superfluous", "YES", "superfluous"),

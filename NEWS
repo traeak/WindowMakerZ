@@ -56,7 +56,10 @@ Window Maker now knows more of what current programs expect:
    - a window that appears after the user has done something else does not
      take the focus. The icon of its program jumps instead, if
      "BounceAppIconsWhenUrgent" is set (_NET_WM_USER_TIME,
-     _NET_WM_STATE_DEMANDS_ATTENTION);
+     _NET_WM_STATE_DEMANDS_ATTENTION). To give the focus to such windows as
+     before, turn off "Do not focus new windows that appear too late" in
+     WPrefs under "Window Focus Preferences", or set "PreventFocusStealing"
+     to NO;
    - if a program does not respond when its window is closed, Window Maker
      offers to kill it (_NET_WM_PING);
    - pagers and scripts can place and restack windows

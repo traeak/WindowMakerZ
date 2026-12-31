@@ -89,6 +89,8 @@ pub var iconification_style: Iconification = .zoom;
 pub var disable_root_mouse: bool = false;
 /// Focus window when it's mapped.
 pub var auto_focus: bool = false;
+/// Not to windows that appear after the user has done something else.
+pub var prevent_focus_stealing: bool = false;
 /// Auto-shrink icon images.
 pub var enforce_icon_margin: bool = false;
 /// Allow focus window with mouse wheel.
