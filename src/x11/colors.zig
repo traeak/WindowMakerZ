@@ -13,8 +13,8 @@ const c = common.c;
 const Pixel = c_ulong;
 
 /// Decides which of the visuals of the screen our windows have, and gives it what
-/// images are prepared with. Returns False after a message if that isn't possible.
-pub fn wInitColors(screen: *screens.Screen) c.Bool {
+/// images are prepared with. Returns false after a message if that isn't possible.
+pub fn wInitColors(screen: *screens.Screen) bool {
     var wanted = std.mem.zeroes(c.RContextAttributes);
     wanted.flags = c.RC_RenderMode;
     wanted.render_mode = if (preferences.no_dithering) c.RBestMatchRendering else c.RDitheredRendering;
@@ -29,12 +29,12 @@ pub fn wInitColors(screen: *screens.Screen) c.Bool {
     screen.rcontext = c.RCreateContext(display.dpy, screen.screen, &wanted);
     const context = screen.rcontext orelse {
         common.fatal(@src(), common.tr("can't create Context on screen %d, %s"), .{ screen.screen, c.RMessageForError(c.RErrorCode) });
-        return c.False;
+        return false;
     };
     screen.w_visual = context.*.visual;
     screen.w_depth = context.*.depth;
     screen.w_colormap = context.*.cmap;
-    return c.True;
+    return true;
 }
 
 /// What programs get that don't ask for something else.
@@ -56,17 +56,17 @@ pub fn describe(screen: *const screens.Screen) struct { visual: c_uint, class: [
 }
 
 /// The names of the X server, "#rgb" and "rgb:r/g/b" and so on.
-pub fn wParseColor(name: [*:0]const u8, color: *c.RColor) c.Bool {
+pub fn wParseColor(name: [*:0]const u8, color: *c.RColor) bool {
     var found: c.XColor = undefined;
     const map = c.XDefaultColormap(display.dpy, c.XDefaultScreen(display.dpy));
-    if (c.XParseColor(display.dpy, map, name, &found) == 0) return c.False;
+    if (c.XParseColor(display.dpy, map, name, &found) == 0) return false;
     color.* = .{
         .red = @truncate(found.red >> 8),
         .green = @truncate(found.green >> 8),
         .blue = @truncate(found.blue >> 8),
         .alpha = 255,
     };
-    return c.True;
+    return true;
 }
 
 /// What decides which number a color has in a window.

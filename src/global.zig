@@ -38,10 +38,10 @@ pub var domain: struct {
 pub var screen_count: c_int = 0;
 
 /// The workspace should not change while something else goes on.
-pub var ignore_workspace_change: c.Bool = c.False;
+pub var ignore_workspace_change: bool = false;
 
 /// The workspace map is open, so there should not be another one.
-pub var process_workspacemap_event: c.Bool = c.False;
+pub var process_workspacemap_event: bool = false;
 
 pub var atom: struct {
     /// For all window managers.
@@ -83,7 +83,7 @@ pub var atom: struct {
 } = .{};
 
 const Extension = struct {
-    supported: c.Bool = c.False,
+    supported: bool = false,
     event_base: c_int = 0,
 };
 

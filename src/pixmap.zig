@@ -38,7 +38,7 @@ pub fn wPixmapCreateFromXBMData(data: [*]const u8, width: c_int, height: c_int) 
 pub fn wPixmapCreateFromClient(screen: *screens.Screen, image: c.Pixmap, mask: c.Pixmap) ?*Pixmap {
     if (image == c.None) return null;
     // A bitmap only says where there is something
-    const shape = if (mask == c.None and present.wIsBitmap(image) != 0) image else mask;
+    const shape = if (mask == c.None and present.wIsBitmap(image)) image else mask;
     const pixmap = create(present.wGrabAll(screen, image, shape) orelse return null);
     pixmap.client_image = image;
     pixmap.client_mask = mask;

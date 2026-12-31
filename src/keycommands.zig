@@ -53,11 +53,11 @@ pub fn run(command: c_int, screen: *screens.Screen, window: ?*window_zig.Window,
     switch (command) {
         keybindings.root_menu => if (!isFullscreen(screen)) {
             const middle = middleOfMonitor(screen);
-            rootmenu.OpenRootMenu(screen, middle.x, middle.y, c.True);
+            rootmenu.OpenRootMenu(screen, middle.x, middle.y, true);
         },
         keybindings.window_list => if (!isFullscreen(screen)) {
             const middle = middleOfMonitor(screen);
-            switchmenu.OpenSwitchMenu(screen, middle.x, middle.y, c.True);
+            switchmenu.OpenSwitchMenu(screen, middle.x, middle.y, true);
         },
         keybindings.minimize_all => {
             winmenu.CloseWindowMenu(screen);
@@ -66,14 +66,14 @@ pub fn run(command: c_int, screen: *screens.Screen, window: ?*window_zig.Window,
         keybindings.raise_or_lower => {
             // Not the one that has the focus
             var under: c.Window = undefined;
-            if (input.wQueryPointer(screen, &under, null, null, null) == 0) return;
+            if (!input.wQueryPointer(screen, &under, null, null, null)) return;
             if (window_zig.wWindowFor(under)) |found| stacking.wRaiseLowerFrame(found.frame.?.core);
         },
         keybindings.workspace_map => if (preferences.enable_workspace_pager) workspacemap.StartWorkspaceMap(screen),
-        keybindings.focus_next => cycling.StartWindozeCycle(window, event, c.True, c.False),
-        keybindings.focus_previous => cycling.StartWindozeCycle(window, event, c.False, c.False),
-        keybindings.group_next => cycling.StartWindozeCycle(window, event, c.True, c.True),
-        keybindings.group_previous => cycling.StartWindozeCycle(window, event, c.False, c.True),
+        keybindings.focus_next => cycling.StartWindozeCycle(window, event, true, false),
+        keybindings.focus_previous => cycling.StartWindozeCycle(window, event, false, false),
+        keybindings.group_next => cycling.StartWindozeCycle(window, event, true, true),
+        keybindings.group_previous => cycling.StartWindozeCycle(window, event, false, true),
         keybindings.focus_left => focus.toDirection(screen, .left),
         keybindings.focus_right => focus.toDirection(screen, .right),
         keybindings.focus_up => focus.toDirection(screen, .up),
@@ -130,7 +130,7 @@ fn forFocused(command: c_int, screen: *screens.Screen, window: *window_zig.Windo
     }
     const core = window.frame.?.core;
     switch (command) {
-        keybindings.window_menu => winmenu.OpenWindowMenu(window, window.frame_x, window.frame_y + window.frame.?.top_width, c.True),
+        keybindings.window_menu => winmenu.OpenWindowMenu(window, window.frame_x, window.frame_y + window.frame.?.top_width, true),
         keybindings.miniaturize => if (!hasAttribute(window, "no_miniaturizable")) {
             winmenu.CloseWindowMenu(screen);
             if (window.protocols.MINIATURIZE_WINDOW) {

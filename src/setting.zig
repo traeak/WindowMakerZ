@@ -359,7 +359,7 @@ pub fn color(context: Context, value: *Plist) ?c.RColor {
 
 fn colorNamed(context: Context, name: [*:0]const u8) ?c.RColor {
     var result: c.RColor = undefined;
-    if (colors.wParseColor(name, &result) == 0) {
+    if (!colors.wParseColor(name, &result)) {
         common.warning(@src(), tr("could not parse color \"%s\""), .{name});
         common.warning(@src(), tr("could not get color for key \"%s\""), .{context.setting.key.ptr});
         return null;
@@ -418,7 +418,7 @@ fn cursorOf(items: []const *Plist) ?c.Cursor {
     var result: c.Cursor = c.None;
     if (kind == .builtin) {
         const name = items[1].text() orelse return null;
-        if (cursors.wFindCursor(name, &result) != 0) return result;
+        if (cursors.wFindCursor(name, &result)) return result;
         common.warning(@src(), tr("unknown builtin cursor name \"%s\""), .{name.ptr});
         return null;
     }
@@ -426,7 +426,7 @@ fn cursorOf(items: []const *Plist) ?c.Cursor {
     defer common.free(image);
     const mask = cursorFile(items[2]) orelse return null;
     defer common.free(mask);
-    return if (cursors.wReadCursor(image, mask, &result) != 0) result else null;
+    return if (cursors.wReadCursor(image, mask, &result)) result else null;
 }
 
 fn cursorFile(value: *const Plist) ?[*:0]u8 {

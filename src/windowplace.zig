@@ -115,7 +115,7 @@ pub fn wWindowConfigure(window: *Window, wanted_x: c_int, wanted_y: c_int, wante
     }
     setPlace(window, x, y);
 
-    if (resizes and window.flags.shaped and global.xext.shape.supported != 0) x11_client.wWindowSetShape(window);
+    if (resizes and window.flags.shaped and global.xext.shape.supported) x11_client.wWindowSetShape(window);
     if (!resizes) x11_client.wWindowSynthConfigureNotify(window);
     windowhints.wNETFrameExtents(window);
     events.wSendRequests();
@@ -146,7 +146,7 @@ pub fn wWindowSnapToHead(window: *Window) void {
     const border = if (common.hasBorder(window)) window.screen_ptr.frame_border_width else 0;
     var x = window.frame_x -% border;
     var y = window.frame_y -% border;
-    if (screens.wScreenBringInside(window.screen_ptr, &x, &y, core.width +% 2 * border, core.height +% 2 * border) != 0) {
+    if (screens.wScreenBringInside(window.screen_ptr, &x, &y, core.width +% 2 * border, core.height +% 2 * border)) {
         wWindowMove(window, x +% border, y +% border);
     }
 }

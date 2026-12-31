@@ -19,14 +19,14 @@ pub fn wOpenDisplayName() [*:0]const u8 {
     return c.XDisplayString(dpy);
 }
 
-pub fn wOpenDisplay(name: ?[*:0]const u8) c.Bool {
-    dpy = c.XOpenDisplay(name) orelse return c.False;
+pub fn wOpenDisplay(name: ?[*:0]const u8) bool {
+    dpy = c.XOpenDisplay(name) orelse return false;
     // The programs that we start should not have it
     if (std.c.fcntl(c.XConnectionNumber(dpy), std.posix.F.SETFD, @as(c_int, std.posix.FD_CLOEXEC)) < 0) {
         common.err(@src(), "error setting close-on-exec flag for X connection", .{});
         std.process.exit(1);
     }
-    return c.True;
+    return true;
 }
 
 /// Also if it is not open.
@@ -47,9 +47,9 @@ pub fn wUseLocaleForInput() void {
 pub fn wFindExtensions() void {
     const known = &global.xext;
     var first_error: c_int = undefined;
-    if (@hasDecl(c, "USE_XSHAPE")) known.shape.supported = c.XShapeQueryExtension(dpy, &known.shape.event_base, &first_error);
-    if (@hasDecl(c, "USE_RANDR")) known.randr.supported = @intFromBool(findRandR(&known.randr.event_base));
-    known.xkb.supported = c.XkbQueryExtension(dpy, null, &known.xkb.event_base, null, null, null);
+    if (@hasDecl(c, "USE_XSHAPE")) known.shape.supported = c.XShapeQueryExtension(dpy, &known.shape.event_base, &first_error) != 0;
+    if (@hasDecl(c, "USE_RANDR")) known.randr.supported = findRandR(&known.randr.event_base);
+    known.xkb.supported = c.XkbQueryExtension(dpy, null, &known.xkb.event_base, null, null, null) != 0;
 }
 
 fn findRandR(event_base: *c_int) bool {

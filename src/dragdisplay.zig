@@ -213,7 +213,7 @@ pub fn showSize(window: *const windows.Window, rect: Rect, at_right: bool) void 
         int(top + rect.h),
         int(inner),
         int(inner + height),
-        @intFromBool(at_right),
+        at_right,
         columns,
         rows,
     );
@@ -254,5 +254,5 @@ pub fn monitorOf(window: *windows.Window) ?c_int {
 
 pub fn arrangeIfMoved(window: *windows.Window, before: ?c_int) void {
     const monitor = before orelse return;
-    if (monitor != xinerama.wGetHeadForWindow(window)) arrange.wArrangeIcons(window.screen_ptr, c.True);
+    if (monitor != xinerama.wGetHeadForWindow(window)) arrange.wArrangeIcons(window.screen_ptr, true);
 }

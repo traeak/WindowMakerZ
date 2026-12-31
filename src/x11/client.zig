@@ -250,18 +250,18 @@ fn geometryOf(window: c.Window) ?Geometry {
 }
 
 /// Whether anybody still has the window.
-pub fn wWindowExists(window: c.Window) c.Bool {
-    return @intFromBool(geometryOf(window) != null);
+pub fn wWindowExists(window: c.Window) bool {
+    return geometryOf(window) != null;
 }
 
 /// The window can also be a pixmap.
-pub fn wGetPlace(window: c.Window, x: *c_int, y: *c_int, width: *c_uint, height: *c_uint) c.Bool {
-    const place = geometryOf(window) orelse return c.False;
+pub fn wGetPlace(window: c.Window, x: *c_int, y: *c_int, width: *c_uint, height: *c_uint) bool {
+    const place = geometryOf(window) orelse return false;
     x.* = place.x;
     y.* = place.y;
     width.* = place.width;
     height.* = place.height;
-    return c.True;
+    return true;
 }
 
 /// None if the window is gone.
@@ -303,11 +303,11 @@ pub fn wChildrenOf(window: c.Window, count: *c_uint) ?[*]c.Window {
 
 /// Tell us when the window that leads others goes away or changes, too. Returns
 /// False if it is gone.
-pub fn wListenToLeader(window: c.Window) c.Bool {
+pub fn wListenToLeader(window: c.Window) bool {
     var attributes: c.XWindowAttributes = undefined;
-    if (c.XGetWindowAttributes(display.dpy, window, &attributes) == 0) return c.False;
+    if (c.XGetWindowAttributes(display.dpy, window, &attributes) == 0) return false;
     _ = c.XSelectInput(display.dpy, window, attributes.your_event_mask | c.PropertyChangeMask | c.StructureNotifyMask);
-    return c.True;
+    return true;
 }
 
 /// The window that stands for a group of windows without a leader. See
@@ -361,7 +361,7 @@ pub fn wIconWindowWantsClicks(icon: *const icons.Icon) bool {
 
 /// Also asks for an event when that changes.
 pub fn wClientIsShaped(client: c.Window) bool {
-    if (!has_shape or global.xext.shape.supported == 0) return false;
+    if (!has_shape or !global.xext.shape.supported) return false;
     c.XShapeSelectInput(display.dpy, client, c.ShapeNotifyMask);
     var shaped: c.Bool = c.False;
     var clipped: c.Bool = undefined;

@@ -24,7 +24,7 @@ pub const Outline = struct {
 
 pub fn wInitOutline(screen: *screens.Screen) void {
     var color: c.RColor = undefined;
-    const pixel = if (colors.wParseColor(c.DEF_FRAME_COLOR, &color) != 0) colors.Look.of(screen).pixel(color) else 0;
+    const pixel = if (colors.wParseColor(c.DEF_FRAME_COLOR, &color)) colors.Look.of(screen).pixel(color) else 0;
     const visual: *const c.Visual = c.XDefaultVisual(display.dpy, screen.screen);
     const outline = common.gpa.create(Outline) catch common.oom();
 
@@ -84,7 +84,7 @@ pub fn wToggleMeasures(
     frame_bottom: c_int,
     top: c_int,
     bottom: c_int,
-    prefer_right: c.Bool,
+    prefer_right: bool,
     columns: c_int,
     rows: c_int,
 ) void {
@@ -94,7 +94,7 @@ pub fn wToggleMeasures(
     const distance = 15;
 
     const room = c.XTextWidth(font, "8888", 4);
-    const at_right = (prefer_right != 0 and right < screen.scr_width - room) or left < room;
+    const at_right = (prefer_right and right < screen.scr_width - room) or left < room;
     const x = if (at_right) right + distance else left - distance;
     const middle_y = @divTrunc(top + bottom, 2);
     draw(screen, &.{

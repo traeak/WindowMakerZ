@@ -198,7 +198,7 @@ pub fn wWindowConfigureBorders(window: *Window) void {
     const disappear = buttonsWhere(window, false);
     if (disappear != 0) framewin.wFrameWindowHideButton(frame, disappear);
 
-    if (window.flags.shaped and global.xext.shape.supported != 0) x11_client.wWindowSetShape(window);
+    if (window.flags.shaped and global.xext.shape.supported) x11_client.wWindowSetShape(window);
 }
 
 /// Those that should appear, or those that should disappear.

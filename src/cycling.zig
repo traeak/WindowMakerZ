@@ -61,9 +61,9 @@ const Cycle = struct {
     fn step(cycle: *Cycle, back: bool, by_arrow: bool, by_group_key: bool) void {
         const window = switchpanel.wSwitchPanelSelectNext(
             cycle.panel.?,
-            @intFromBool(back),
-            @intFromBool(!by_arrow),
-            @intFromBool(!cycle.class_only and by_group_key),
+            back,
+            !by_arrow,
+            !cycle.class_only and by_group_key,
         );
         cycle.choose(window, true);
     }
@@ -96,12 +96,12 @@ const Cycle = struct {
         } else if (isKey(keybindings.focus_previous, event) or previous_in_group or left) {
             cycle.step(true, left, previous_in_group);
         } else if (code == keyboard.wKeycodeOf(c.XK_Home)) {
-            cycle.choose(switchpanel.wSwitchPanelSelectFirst(cycle.panel.?, c.False), true);
+            cycle.choose(switchpanel.wSwitchPanelSelectFirst(cycle.panel.?, false), true);
         } else if (code == keyboard.wKeycodeOf(c.XK_End)) {
-            cycle.choose(switchpanel.wSwitchPanelSelectFirst(cycle.panel.?, c.True), true);
+            cycle.choose(switchpanel.wSwitchPanelSelectFirst(cycle.panel.?, true), true);
         } else if (code == keyboard.wKeycodeOf(c.XK_Escape)) {
             // The first one is where it started
-            cycle.choose(switchpanel.wSwitchPanelSelectFirst(cycle.panel.?, c.False), false);
+            cycle.choose(switchpanel.wSwitchPanelSelectFirst(cycle.panel.?, false), false);
             return .canceled;
         } else if (code == keyboard.wKeycodeOf(c.XK_Return)) {
             return .done;
@@ -140,33 +140,32 @@ fn isShift(code: c_uint) bool {
 }
 
 /// `window` is the one that has the focus. Returns when the user has chosen another one.
-pub fn StartWindozeCycle(window: ?*Window, start: *const events.Event, next: c.Bool, class_only: c.Bool) void {
+pub fn StartWindozeCycle(window: ?*Window, start: *const events.Event, forward: bool, class_only: bool) void {
     const first = window orelse return;
     const screen: *screens.Screen = startup.wScreenForRootWindow(start.root) orelse first.screen_ptr;
-    const forward = next != 0;
-    const command: usize = if (class_only != 0)
+    const command: usize = if (class_only)
         (if (forward) keybindings.group_next else keybindings.group_previous)
     else
         (if (forward) keybindings.focus_next else keybindings.focus_previous);
     const binding = keybindings.bindings[command];
 
     const has_modifier = binding.first.modifiers != 0;
-    if (has_modifier) input.wGrabKeyboard(screen.root_win, c.False);
+    if (has_modifier) input.wGrabKeyboard(screen.root_win, false);
     screen.flags.doing_alt_tab = true;
 
     var cycle: Cycle = .{
         .screen = screen,
         .panel = switchpanel.wInitSwitchPanel(screen, first, class_only),
-        .class_only = class_only != 0,
+        .class_only = class_only,
         .binding = binding,
         .focused = first,
         .chosen = if (first.frame.?.workspace == screen.current_workspace) first else null,
     };
     if (cycle.panel) |panel| {
         cycle.choose(if (first.flags.mapped and !preferences.panel_only_open)
-            switchpanel.wSwitchPanelSelectNext(panel, @intFromBool(!forward), c.True, c.False)
+            switchpanel.wSwitchPanelSelectNext(panel, !forward, true, false)
         else
-            switchpanel.wSwitchPanelSelectFirst(panel, c.False), true);
+            switchpanel.wSwitchPanelSelectFirst(panel, false), true);
     }
 
     var event: events.Event = undefined;

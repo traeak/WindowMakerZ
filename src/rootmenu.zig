@@ -238,8 +238,8 @@ fn shutdown(menu: *menus.Menu, entry: *menus.Entry) void {
 
 fn restart(_: *menus.Menu, entry: *menus.Entry) void {
     shutdown_zig.Shutdown(.restart);
-    main.Restart(@ptrCast(entry.clientdata), c.False);
-    main.Restart(null, c.True);
+    main.Restart(@ptrCast(entry.clientdata), false);
+    main.Restart(null, true);
 }
 
 fn refresh(menu: *menus.Menu, _: *menus.Entry) void {
@@ -247,7 +247,7 @@ fn refresh(menu: *menus.Menu, _: *menus.Entry) void {
 }
 
 fn arrangeIcons(menu: *menus.Menu, _: *menus.Entry) void {
-    arrange.wArrangeIcons(screenOf(menu), c.True);
+    arrange.wArrangeIcons(screenOf(menu), true);
 }
 
 fn showAll(menu: *menus.Menu, _: *menus.Entry) void {
@@ -951,7 +951,7 @@ pub fn wRootMenuReparse(screen: *screens.Screen) void {
 }
 
 /// Closes it if it is open, or moves it here if it was torn off.
-pub fn OpenRootMenu(screen: *screens.Screen, x: c_int, y: c_int, keyboard: c_int) void {
+pub fn OpenRootMenu(screen: *screens.Screen, x: c_int, y: c_int, keyboard: bool) void {
     resetFlags(screen);
     if (screen.root_menu) |menu| if (menu.flags.mapped) {
         if (!menu.flags.buttoned) {
@@ -959,7 +959,7 @@ pub fn OpenRootMenu(screen: *screens.Screen, x: c_int, y: c_int, keyboard: c_int
             return;
         }
         stacking.wRaiseFrame(menu.frame.core);
-        if (keyboard != 0) menus.wMenuMapAt(menu, 0, 0, true) else menus.wMenuMapAt(menu.brother, x - halfWidth(menu), y, false);
+        if (keyboard) menus.wMenuMapAt(menu, 0, 0, true) else menus.wMenuMapAt(menu.brother, x - halfWidth(menu), y, false);
         return;
     };
 
@@ -978,12 +978,12 @@ pub fn OpenRootMenu(screen: *screens.Screen, x: c_int, y: c_int, keyboard: c_int
     }
 
     const menu = screen.root_menu.?;
-    if (keyboard != 0 and x == 0 and y == 0) {
+    if (keyboard and x == 0 and y == 0) {
         menus.wMenuMapAt(menu, 0, 0, true);
     } else {
-        const in_center = keyboard != 0 and x == @divTrunc(screen.scr_width, 2) and y == @divTrunc(screen.scr_height, 2);
+        const in_center = keyboard and x == @divTrunc(screen.scr_width, 2) and y == @divTrunc(screen.scr_height, 2);
         const above: c_int = if (in_center) @divTrunc(menu.frame.core.height, 2) else 0;
-        menus.wMenuMapAt(menu, x - halfWidth(menu), y - above, keyboard != 0);
+        menus.wMenuMapAt(menu, x - halfWidth(menu), y - above, keyboard);
     }
 
     if (screen.flags.root_menu_changed_shortcuts) {

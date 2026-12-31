@@ -179,20 +179,20 @@ const Input = struct {
     }
 
     /// Replaces the text if there is a new one.
-    fn run(input: *Input, text: *[*c]u8) error{OutOfMemory}!c_int {
+    fn run(input: *Input, text: *[*c]u8) error{OutOfMemory}!bool {
         input.dialog.show(null);
         input.dialog.runUntil(&input.done);
         input.dialog.hide();
         defer input.dialog.deinit();
         if (input.completion) |*completion| completion.deinit();
         defer if (input.history) |*history| history.deinit();
-        if (!input.accepted) return c.False;
+        if (!input.accepted) return false;
         const line = input.field.text();
         if (input.history) |*history| try history.save(line);
         const answer = try common.gpa.dupeSentinel(u8, line, 0);
         if (text.* != null) common.free(text.*);
         text.* = answer.ptr;
-        return c.True;
+        return true;
     }
 
     fn help(context: *anyopaque, widget: *ui.Widget, key: ui.Key) bool {
@@ -221,14 +221,14 @@ const Input = struct {
     }
 };
 
-pub fn wInputDialog(screen: *screens.Screen, title: [*c]const u8, message: [*c]const u8, text: *[*c]u8) c_int {
+pub fn wInputDialog(screen: *screens.Screen, title: [*c]const u8, message: [*c]const u8, text: *[*c]u8) bool {
     var input: Input = undefined;
     input.init(screen, title, message, text.*) catch common.oom();
     return input.run(text) catch common.oom();
 }
 
 /// Like the other one, but for commands. Each name has a history of its own.
-pub fn wAdvancedInputDialog(screen: *screens.Screen, title: [*c]const u8, message: [*c]const u8, name: [*c]const u8, text: *[*c]u8) c_int {
+pub fn wAdvancedInputDialog(screen: *screens.Screen, title: [*c]const u8, message: [*c]const u8, name: [*c]const u8, text: *[*c]u8) bool {
     var input: Input = undefined;
     input.init(screen, title, message, text.*) catch common.oom();
     input.history = commandline.History.load(paint.textOf(name)) catch common.oom();

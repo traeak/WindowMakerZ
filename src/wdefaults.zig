@@ -109,12 +109,12 @@ pub fn wDefaultFillAttributes(
     class: ?[*:0]const u8,
     flags: *attributes_zig.Attributes,
     defined: ?*attributes_zig.Attributes,
-    use_default: c.Bool,
+    use_default: bool,
 ) void {
-    const settings: Settings = .of(instance, class, use_default != 0);
+    const settings: Settings = .of(instance, class, use_default);
     inline for (attributes) |attribute| {
         const value = settings.value(attribute.key);
-        if (value != null or use_default != 0) {
+        if (value != null or use_default) {
             @field(flags, attribute.field) = value != null and plist.isTrue(value);
             if (defined) |mask| @field(mask, attribute.field) = true;
         }
@@ -130,10 +130,10 @@ pub fn wDefaultGetStartWorkspace(screen: *screens.Screen, instance: ?[*:0]const 
 // Icons
 
 /// The name of the file as it is in the settings. Do not free it.
-pub fn wDefaultGetIconFile(instance: ?[*:0]const u8, class: ?[*:0]const u8, use_default: c.Bool) ?[*:0]u8 {
+pub fn wDefaultGetIconFile(instance: ?[*:0]const u8, class: ?[*:0]const u8, use_default: bool) ?[*:0]u8 {
     // The crash dialog may ask before the settings are read
     if (global.domain.window_attr == null) return null;
-    const file = Settings.of(instance, class, use_default != 0).text("Icon") orelse return null;
+    const file = Settings.of(instance, class, use_default).text("Icon") orelse return null;
     return @constCast(file.ptr);
 }
 
@@ -142,21 +142,21 @@ pub fn get_icon_filename(
     instance: ?[*:0]const u8,
     class: ?[*:0]const u8,
     command: ?[*:0]const u8,
-    use_default: c.Bool,
+    use_default: bool,
 ) ?[*:0]u8 {
     if (find(wDefaultGetIconFile(instance, class, use_default))) |path| return path;
     if (command) |program| {
         appicons.wApplicationExtractDirPackIcon(program, instance, class);
-        if (wDefaultGetIconFile(instance, class, c.False)) |file| {
+        if (wDefaultGetIconFile(instance, class, false)) |file| {
             if (find(file)) |path| return path;
             common.warning(@src(), tr("icon \"%s\" doesn't exist, check your config files"), .{file});
         }
     }
-    return if (use_default != 0) get_default_image_path() else null;
+    return if (use_default) get_default_image_path() else null;
 }
 
 fn get_default_image_path() ?[*:0]u8 {
-    return find(wDefaultGetIconFile(null, null, c.True));
+    return find(wDefaultGetIconFile(null, null, true));
 }
 
 fn find(file: ?[*:0]u8) ?[*:0]u8 {
@@ -181,7 +181,7 @@ pub fn get_default_image(screen: *screens.Screen) ?*c.RImage {
 }
 
 pub fn get_icon_image(screen: *screens.Screen, instance: ?[*:0]const u8, class: ?[*:0]const u8, max_size: c_int) ?*c.RImage {
-    const path = get_icon_filename(instance, class, null, c.True);
+    const path = get_icon_filename(instance, class, null, true);
     defer common.free(path);
     return get_rimage_from_file(screen, path, max_size);
 }

@@ -151,7 +151,7 @@ pub const DockSettings = struct {
         settings.file = try panel.addField(
             .{ .x = 2 * x, .y = y + scale.y(20), .w = scale.x(180), .h = scale.y(20) },
             font,
-            paint.textOf(wdefaults.wDefaultGetIconFile(icon.wm_instance, icon.wm_class, c.False)),
+            paint.textOf(wdefaults.wDefaultGetIconFile(icon.wm_instance, icon.wm_class, false)),
             true,
         );
         settings.browse = try panel.addButton(

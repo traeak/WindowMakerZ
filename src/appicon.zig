@@ -281,7 +281,7 @@ pub fn paint_app_icon(maybe: ?*Application) void {
     if (is_new and !hasAttribute(leader, "no_appicon")) addToList(screen, icon);
 
     if (attracting == null or !icon.attracted or !attracting.?.collapsed) cores.wCoreMap(icon.icon.core);
-    if (preferences.auto_arrange_icons and !icon.attracted) arrange.wArrangeIcons(screen, c.True);
+    if (preferences.auto_arrange_icons and !icon.attracted) arrange.wArrangeIcons(screen, true);
 }
 
 fn currentClip(screen: *const Screen) ?*Dock {
@@ -299,7 +299,7 @@ pub fn unpaint_app_icon(maybe: ?*Application) void {
 
     // Or there would be a hole when the icons are arranged
     removeFromList(screen, icon);
-    if (preferences.auto_arrange_icons and !icon.attracted) arrange.wArrangeIcons(screen, c.True);
+    if (preferences.auto_arrange_icons and !icon.attracted) arrange.wArrangeIcons(screen, true);
 }
 
 /// The application is gone. In the dock the icon stays.
@@ -322,7 +322,7 @@ pub fn removeAppIconFor(application: *Application) void {
         dock_zig.wDockDetach(icon.dock.?, icon);
     } else wAppIconDestroy(icon);
     application.app_icon = null;
-    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(application.main_window_desc.screen_ptr, c.True);
+    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(application.main_window_desc.screen_ptr, true);
 }
 
 // Their images
@@ -428,7 +428,7 @@ fn launchAgain(application: *Application) void {
     while (next) |window| : (next = window.prev) if (window.prev == null) break;
     while (next) |window| {
         next = window.next;
-        if (window.main_window == application.main_window and main.RelaunchWindow(window) != 0) return;
+        if (window.main_window == application.main_window and main.RelaunchWindow(window)) return;
     }
 }
 
@@ -443,7 +443,7 @@ fn chooseImage(_: *menus.Menu, entry: *menus.Entry) void {
     defer icon.editing = false;
 
     var file: [*c]u8 = null;
-    if (iconchooser.wIconChooserDialog(screen, &file, icon.wm_instance, icon.wm_class) == 0) return;
+    if (!iconchooser.wIconChooserDialog(screen, &file, icon.wm_instance, icon.wm_class)) return;
     defer common.free(file);
     if (icon.destroyed) return;
     if (!icons.wIconChangeImageFile(icon.icon, file)) {
@@ -517,7 +517,7 @@ pub fn appIconMouseDown(object: *objects.Object, event: *events.Event) void {
         c.Button2 => if (objects.wApplicationOf(icon.icon.owner.?.main_window)) |application| launchAgain(application),
         c.Button3 => {
             const application: *Application = objects.wApplicationOf(icon.icon.owner.?.main_window) orelse return;
-            if (event.send_event and input.wGrabPointer(icon.icon.core.window, c.True, input.drag_events, cursors.shapes.normal) == 0)
+            if (event.send_event and !input.wGrabPointer(icon.icon.core.window, true, input.drag_events, cursors.shapes.normal))
                 return common.warning(@src(), "pointer grab failed for appicon menu", .{});
             const menu = openMenu(application, event.x_root, event.y_root);
             // The button can stay pressed to choose an entry
@@ -555,7 +555,7 @@ pub fn wHandleAppIconMove(icon: *AppIcon, press: *events.Event) bool {
     if (!has(press, preferences.modifier_mask)) {
         stacking.wRaiseFrame(core);
     } else if (icon.dock == null) stacking.wLowerFrame(core); // Else the user wants to take it out of the dock
-    if (input.wGrabPointer(core.window, c.True, input.drag_events, cursors.shapes.normal) == 0)
+    if (!input.wGrabPointer(core.window, true, input.drag_events, cursors.shapes.normal))
         common.warning(@src(), "Pointer grab failed in wHandleAppIconMove", .{});
 
     var move: Move = .init(icon);
@@ -740,7 +740,7 @@ const Move = struct {
         };
         if (move.superfluous) cores.wCoreSetBackground(move.screen.dock_shadow.?, .{ .red = 255, .green = 255, .blue = 255, .alpha = 255 });
         if (move.shows_all_clips) move.forOtherClips(dock_zig.wDockHideIcons);
-        if (preferences.auto_arrange_icons and !stays_docked) arrange.wArrangeIcons(move.screen, c.True);
+        if (preferences.auto_arrange_icons and !stays_docked) arrange.wArrangeIcons(move.screen, true);
     }
 
     /// Returns whether it was in a dock and still is.

@@ -295,7 +295,7 @@ const Waiter = struct {
     }
 };
 
-pub fn wIconChooserDialog(screen: *screens.Screen, file: *[*c]u8, instance: [*c]const u8, class: [*c]const u8) c.Bool {
+pub fn wIconChooserDialog(screen: *screens.Screen, file: *[*c]u8, instance: [*c]const u8, class: [*c]const u8) bool {
     var waiter: Waiter = .{};
     _ = IconChooser.open(
         screen,
@@ -305,5 +305,5 @@ pub fn wIconChooserDialog(screen: *screens.Screen, file: *[*c]u8, instance: [*c]
     );
     DialogWindow.runAmongOthers(&waiter.done);
     file.* = waiter.file;
-    return @intFromBool(waiter.file != null);
+    return waiter.file != null;
 }

@@ -13,7 +13,6 @@ const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
 const x11_client = @import("x11/client.zig");
 const xinerama = @import("xinerama.zig");
-const c = common.c;
 const hasAttribute = common.hasAttribute;
 const Directions = directions.Directions;
 const Window = windows.Window;
@@ -86,7 +85,7 @@ pub fn wMaximizeWindow(window: *Window, wanted: Directions, wanted_head: ?c_int)
 
     const head = wanted_head orelse xinerama.wGetHeadForPointerLocation(screen);
     var whole: geometry.Area = .{ .x1 = 0, .y1 = 0, .x2 = screen.scr_width, .y2 = screen.scr_height };
-    const usable = xinerama.wGetUsableAreaForHead(screen, head, &whole, c.True);
+    const usable = xinerama.wGetUsableAreaForHead(screen, head, &whole, true);
     const area = if (covers_all) whole else usable;
 
     if (window.flags.shaded) {
@@ -331,8 +330,8 @@ pub fn moveToNextMonitor(window: *Window, order: Order) void {
     } else return;
 
     var whole: geometry.Area = .{ .x1 = 0, .y1 = 0, .x2 = screen.scr_width, .y2 = screen.scr_height };
-    const from = xinerama.wGetUsableAreaForHead(screen, head, &whole, c.True);
-    const to = xinerama.wGetUsableAreaForHead(screen, next, &whole, c.True);
+    const from = xinerama.wGetUsableAreaForHead(screen, head, &whole, true);
+    const to = xinerama.wGetUsableAreaForHead(screen, next, &whole, true);
     const width: c_int = @bitCast(window.client.width);
     const height: c_int = @bitCast(window.client.height);
     const x = inside(to.x1 +% (window.frame_x -% from.x1), to.x1, to.x2, width);

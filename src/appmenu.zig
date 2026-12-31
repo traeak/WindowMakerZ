@@ -148,7 +148,7 @@ fn shortened(text: [*:0]const u8, buffer: *Text) [*:0]const u8 {
 pub fn wAppMenuGet(screen: *screens.Screen, window: c.Window) ?*menus.Menu {
     var list: [*c][*c]u8 = undefined;
     var count: c_int = undefined;
-    if (properties.wGetStrings(window, global.atom.wmaker.menu, &list, &count) == 0) return null;
+    if (!properties.wGetStrings(window, global.atom.wmaker.menu, &list, &count)) return null;
     defer properties.wFreeStrings(list);
     if (count < 1) return null;
     if (!std.mem.eql(u8, std.mem.span(list[0]), "WMMenu 0")) {

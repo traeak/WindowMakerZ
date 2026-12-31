@@ -23,7 +23,7 @@ pub const Purpose = enum { set, bring, jump, swap };
 pub fn wait(screen: *screens.Screen, purpose: Purpose) void {
     keys.wCancelKeyChain();
     screen.mark_wanted = purpose;
-    input.wGrabKeyboard(screen.root_win, c.False);
+    input.wGrabKeyboard(screen.root_win, false);
 }
 
 pub fn keyPressed(screen: *screens.Screen, purpose: Purpose, event: *events.Event, modifiers: c_uint) void {

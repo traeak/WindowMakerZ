@@ -127,14 +127,14 @@ pub fn wIconifyWindow(window: *Window) void {
     const screen: *screens.Screen = window.screen_ptr;
     var place: Place = undefined;
     // The program may have closed it already
-    if (x11_client.wGetPlace(window.client_win, &place.x, &place.y, &place.width, &place.height) == 0) return;
+    if (!x11_client.wGetPlace(window.client_win, &place.x, &place.y, &place.width, &place.height)) return;
     if (window.flags.miniaturized) return;
     if (isDialog(window)) if (windows.wWindowFor(window.transient_for)) |owner| if (owner.flags.miniaturized) return;
 
     const is_here = window.frame.?.workspace == screen.current_workspace;
     // Creating the icon may take a while
     if (is_here) {
-        _ = input.wGrabPointer(screen.root_win, c.False, c.ButtonMotionMask | c.ButtonReleaseMask, cursors.shapes.normal);
+        _ = input.wGrabPointer(screen.root_win, false, c.ButtonMotionMask | c.ButtonReleaseMask, cursors.shapes.normal);
     }
     if (hasMiniwindow(window)) createIcon(window, place);
     window.flags.miniaturized = true;
@@ -171,7 +171,7 @@ pub fn wIconifyWindow(window: *Window) void {
     // It may not be miniaturized anymore
     if (window.flags.selected and hasMiniwindow(window) and window.icon != null) icons.wIconSelect(window.icon.?);
     changed(window);
-    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, c.True);
+    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, true);
 }
 
 /// Of a window of the program inside of the frame.
@@ -228,8 +228,8 @@ fn giveFocusAway(window: *Window) void {
 /// that.
 pub fn wDeiconifyWindow(window: *Window) void {
     const screen: *screens.Screen = window.screen_ptr;
-    global.ignore_workspace_change = c.True;
-    defer global.ignore_workspace_change = c.False;
+    global.ignore_workspace_change = true;
+    defer global.ignore_workspace_change = false;
 
     // It was hidden to show the desktop of another workspace
     const stays_there = window.flags.net_show_desktop and window.frame.?.workspace != screen.current_workspace;
@@ -280,7 +280,7 @@ pub fn wDeiconifyWindow(window: *Window) void {
         }
     }
 
-    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, c.True);
+    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, true);
     changed(window);
     // It may have been shaded before
     if (!stays_there) shade.wUnshadeWindow(window);

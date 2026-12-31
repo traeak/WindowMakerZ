@@ -42,7 +42,7 @@ pub const Application = struct {
 /// A description of the main window, also if we do not manage that window. It has the
 /// attributes of the whole program.
 fn describeMainWindow(screen: *screens.Screen, window: c.Window) ?*windows.Window {
-    if (x11_client.wListenToLeader(window) == 0) return null;
+    if (!x11_client.wListenToLeader(window)) return null;
     const main = windows.wWindowCreate(screen);
     main.client_win = window;
     main.main_window = window;
@@ -50,7 +50,7 @@ fn describeMainWindow(screen: *screens.Screen, window: c.Window) ?*windows.Windo
     const name = properties.PropGetWMClass(window);
     main.wm_class = name.class;
     main.wm_instance = name.instance;
-    wdefaults.wDefaultFillAttributes(main.wm_instance, main.wm_class, &main.user_flags, &main.defined_user_flags, c.True);
+    wdefaults.wDefaultFillAttributes(main.wm_instance, main.wm_class, &main.user_flags, &main.defined_user_flags, true);
     return main;
 }
 
@@ -59,7 +59,7 @@ pub fn wApplicationCreate(window: *windows.Window) ?*Application {
     const screen: *screens.Screen = window.screen_ptr;
     const main_window = window.main_window;
     if (main_window == c.None or main_window == screen.root_win) return null;
-    if (x11_client.wWindowExists(main_window) == 0) return null;
+    if (!x11_client.wWindowExists(main_window)) return null;
 
     if (objects.wApplicationOf(main_window)) |known| {
         known.refcount += 1;

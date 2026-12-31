@@ -143,9 +143,9 @@ fn extension(event: *events.Event) void {
     const known = &global.xext;
     const kind = event.type;
     if (@hasDecl(c, "USE_XSHAPE")) {
-        if (known.shape.supported != 0 and kind == known.shape.event_base + c.ShapeNotify) shapeChanged(&event.x11);
+        if (known.shape.supported and kind == known.shape.event_base + c.ShapeNotify) shapeChanged(&event.x11);
     }
-    if (known.xkb.supported != 0 and kind == known.xkb.event_base) {
+    if (known.xkb.supported and kind == known.xkb.event_base) {
         const keyboard: *c.XkbEvent = @ptrCast(&event.x11);
         switch (keyboard.any.xkb_type) {
             c.XkbNewKeyboardNotify => keys.keyboardChanged(),
@@ -157,7 +157,7 @@ fn extension(event: *events.Event) void {
         }
     }
     if (@hasDecl(c, "USE_RANDR")) {
-        if (known.randr.supported == 0) return;
+        if (!known.randr.supported) return;
         const resized = kind == known.randr.event_base + c.RRScreenChangeNotify;
         if (!resized and kind != known.randr.event_base + c.RRNotify) return;
         const screen: *screens.Screen = startup.wScreenForRootWindow(event.window) orelse return;

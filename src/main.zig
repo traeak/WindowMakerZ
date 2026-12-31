@@ -292,7 +292,7 @@ fn manageWindows(argv: []const [*:0]const u8) noreturn {
     if (!preferences.flags.noupdates) createConfiguration();
     chooseLocale();
 
-    if (display_zig.wOpenDisplay(display_name) == 0) {
+    if (!display_zig.wOpenDisplay(display_name)) {
         common.fatal(@src(), tr("could not open display \"%s\""), .{display_zig.wDisplayName(display_name)});
         c.exit(1);
     }
@@ -368,13 +368,13 @@ pub fn Exit(status: c_int) noreturn {
 }
 
 /// Gives the windows back before the end.
-pub fn wAbort(dump_core: c.Bool) callconv(.c) noreturn {
+pub fn wAbort(dump_core: bool) noreturn {
     var number: c_int = 0;
     while (number < global.screen_count) : (number += 1) {
         if (startup.wScreenWithNumber(number)) |screen| shutdown.RestoreDesktop(screen);
     }
     _ = c.printf(tr("%s aborted.\n"), program_name);
-    if (dump_core != 0) c.abort();
+    if (dump_core) c.abort();
     c.exit(1);
 }
 
@@ -382,7 +382,7 @@ extern "c" fn execvp(file: [*:0]const u8, arguments: [*:null]const ?[*:0]const u
 
 /// Becomes another window manager, or starts Window Maker again if there is no command.
 /// Returns if that fails.
-pub fn Restart(manager: ?[*:0]u8, exit_on_failure: c.Bool) void {
+pub fn Restart(manager: ?[*:0]u8, exit_on_failure: bool) void {
     const words = Arguments.of(if (manager) |command| span(command) else "");
     defer words.free();
     display_zig.wCloseDisplay();
@@ -396,7 +396,7 @@ pub fn Restart(manager: ?[*:0]u8, exit_on_failure: c.Bool) void {
         _ = execvp(arguments[0].?, arguments);
         common.fatal(@src(), tr("failed to restart Window Maker."), .{});
     }
-    if (exit_on_failure != 0) c.exit(7);
+    if (exit_on_failure) c.exit(7);
 }
 
 // Programs
@@ -476,8 +476,8 @@ fn become(screen: *screens.Screen, arguments: [:null]const ?[*:0]const u8) void 
     if (arguments.len > 0) _ = execvp(arguments[0].?, arguments);
 }
 
-/// Starts the program of the window once more. Returns False if that was not possible.
-pub fn RelaunchWindow(window_or_null: ?*windows.Window) c.Bool {
+/// Starts the program of the window once more. Returns false if that was not possible.
+pub fn RelaunchWindow(window_or_null: ?*windows.Window) bool {
     const window = window_or_null orelse return noWindow();
     if (window.client_win == c.None) return noWindow();
 
@@ -486,23 +486,23 @@ pub fn RelaunchWindow(window_or_null: ?*windows.Window) c.Bool {
             "cannot relaunch the application because no associated process found"
         else
             "cannot relaunch the application because no WM_COMMAND property is set", .{});
-        return c.False;
+        return false;
     };
     const words = Arguments.of(span(command));
     defer words.free();
     const pid = fork() orelse {
         common.free(command);
-        return c.False;
+        return false;
     };
     if (pid == 0) {
         become(window.screen_ptr, words.list);
         std.c._exit(cannot_execute);
     }
     Started.watch(pid, window.screen_ptr, command);
-    return c.True;
+    return true;
 }
 
-fn noWindow() c.Bool {
+fn noWindow() bool {
     common.err(@src(), "no window to relaunch", .{});
-    return c.False;
+    return false;
 }

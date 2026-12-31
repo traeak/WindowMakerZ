@@ -29,9 +29,9 @@ pub fn wColormapInstallForWindow(screen: *screens.Screen, focused: ?*windows.Win
 
 /// ICCCM 2.0: a program may ask to install them itself for a while. Afterwards there
 /// has to be the one that we would have installed in the meantime.
-pub fn wColormapAllowClientInstallation(screen: *screens.Screen, starting: c.Bool) void {
-    screen.flags.colormap_stuff_blocked = starting != 0;
-    if (starting == 0) {
+pub fn wColormapAllowClientInstallation(screen: *screens.Screen, starting: bool) void {
+    screen.flags.colormap_stuff_blocked = starting;
+    if (!starting) {
         install(screen);
         _ = c.XSync(display.dpy, c.False);
     }

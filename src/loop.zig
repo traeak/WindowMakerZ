@@ -109,7 +109,7 @@ fn leaveIfAsked() void {
             leaving = true;
             global.program.state = .restarting;
             shutdown.Shutdown(.restart);
-            main.Restart(null, c.True);
+            main.Restart(null, true);
         },
         .exit => {
             common.warning(@src(), "got signal %i - exiting...", .{sig});
@@ -120,7 +120,7 @@ fn leaveIfAsked() void {
         .abort => {
             common.fatal(@src(), "got signal %i", .{sig});
             leaving = true;
-            main.wAbort(c.False);
+            main.wAbort(false);
         },
     }
 }

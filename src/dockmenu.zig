@@ -68,7 +68,7 @@ pub const Question = struct {
 pub fn askForText(screen: *Screen, title: [*:0]const u8, message: [*:0]const u8, text: *[*c]u8) bool {
     const question: Question = .begin();
     defer question.end();
-    return dialogs.wInputDialog(screen, title, message, text) != 0;
+    return dialogs.wInputDialog(screen, title, message, text);
 }
 
 fn confirms(screen: *Screen, title: [*:0]const u8, message: [*:0]const u8) bool {

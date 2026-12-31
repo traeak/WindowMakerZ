@@ -12,17 +12,17 @@ const c = common.c;
 const gpa = common.gpa;
 
 /// Starts a wmsetbg that sets the background of the current workspace.
-pub fn start_bg_helper(screen: *screens.Screen) c.Bool {
+pub fn start_bg_helper(screen: *screens.Screen) bool {
     var ends: [2]c_int = undefined;
     if (std.c.pipe(&ends) < 0) {
         failed("pipe()");
-        return c.False;
+        return false;
     }
     const pid = std.c.fork();
     if (pid < 0) {
         failed("fork()");
         for (ends) |end| _ = std.c.close(end);
-        return c.False;
+        return false;
     }
     if (pid == 0) {
         _ = std.c.close(ends[1]);
@@ -36,7 +36,7 @@ pub fn start_bg_helper(screen: *screens.Screen) c.Bool {
     screen.helper_pid = pid;
     screen.flags.backimage_helper_launched = true;
     loop.wAddDeathHandler(pid, ended, screen);
-    return c.True;
+    return true;
 }
 
 fn become(screen: *screens.Screen, input: c_int) noreturn {

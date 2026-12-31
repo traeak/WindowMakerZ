@@ -106,7 +106,7 @@ fn nextFocus(screen: *screens.Screen, window: *const Window) ?*Window {
         .sloppy => {
             // Without any window, the root window needs the focus for the shortcuts
             var below: c.Window = undefined;
-            if (input.wQueryPointer(screen, &below, null, null, null) == 0) return null;
+            if (!input.wQueryPointer(screen, &below, null, null, null)) return null;
             const found: ?*Window = window_zig.wWindowFor(below);
             return if (found == window) null else found;
         },
@@ -146,7 +146,7 @@ pub fn wWindowDestroy(window: *Window) void {
     if (window.icon) |icon| {
         stacking.RemoveFromStackList(icon.core);
         icons.wIconDestroy(icon);
-        if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, c.True);
+        if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, true);
     }
     if (window.net_icon_image) |image| c.RReleaseImage(image);
     common.release(window);

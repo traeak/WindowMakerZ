@@ -106,11 +106,11 @@ fn act(screen: *screens.Screen, event: *events.Event, action: preferences.RootAc
             if (preferences.close_rootmenu_left_right_click) closeRootMenu(screen);
         },
         .open_applications => {
-            rootmenu.OpenRootMenu(screen, event.x_root, event.y_root, c.False);
+            rootmenu.OpenRootMenu(screen, event.x_root, event.y_root, false);
             if (screen.root_menu) |menu| giveTo(menu, event);
         },
         .open_window_list => {
-            switchmenu.OpenSwitchMenu(screen, event.x_root, event.y_root, c.False);
+            switchmenu.OpenSwitchMenu(screen, event.x_root, event.y_root, false);
             if (screen.switch_menu) |menu| giveTo(menu, event);
         },
         .previous_workspace => workspaces.wWorkspaceRelativeChange(screen, -1),

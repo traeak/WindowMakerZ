@@ -79,7 +79,7 @@ fn isCrash(signal: c_int) bool {
 
 /// Asks the user. Does not return if another window manager could be started.
 fn startAgain(signal: c_int) bool {
-    if (display.wOpenDisplay(null) == 0) {
+    if (!display.wOpenDisplay(null)) {
         common.err(@src(), tr("cannot open connection for crashing dialog panel. Aborting."), .{});
         return false;
     }
@@ -90,7 +90,7 @@ fn startAgain(signal: c_int) bool {
     if (action != crashdialog.Action.start_alternate) return action != crashdialog.Action.abort;
 
     common.message(@src(), tr("trying to start alternate window manager..."), .{});
-    for (other_managers.items) |command| main.Restart(command, c.False);
+    for (other_managers.items) |command| main.Restart(command, false);
     common.fatal(@src(), tr("failed to start alternate window manager. Aborting."), .{});
     return false;
 }

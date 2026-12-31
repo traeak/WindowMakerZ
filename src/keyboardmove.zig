@@ -34,10 +34,10 @@ pub fn run(window: *windows.Window) void {
 
     events.wWaitForServer();
     common.sleep(10000);
-    input.wGrabKeyboard(screen.root_win, c.False);
+    input.wGrabKeyboard(screen.root_win, false);
     if (!window.flags.selected) selectwindows.unselectAll(screen);
     input.wGrabServer();
-    _ = input.wGrabPointer(screen.root_win, c.True, c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, cursors.shapes.normal);
+    _ = input.wGrabPointer(screen.root_win, true, c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, cursors.shapes.normal);
     change.toggle();
     if (window.flags.shaded and screen.selected_windows == null) drag.startPosition(window, change.rect);
 

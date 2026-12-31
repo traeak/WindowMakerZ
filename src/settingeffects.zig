@@ -87,14 +87,14 @@ pub fn updateArea(screen: *Screen) Refresh {
 
 pub fn arrangeIcons(screen: *Screen) Refresh {
     screens.wScreenUpdateUsableArea(screen);
-    arrange.wArrangeIcons(screen, c.True);
+    arrange.wArrangeIcons(screen, true);
     return .{};
 }
 
 pub fn showStickyIcons(screen: *Screen) Refresh {
     if (screen.workspaces.items.len > 0) {
         workspaces.wWorkspaceForceChange(screen, screen.current_workspace);
-        arrange.wArrangeIcons(screen, c.False);
+        arrange.wArrangeIcons(screen, false);
     }
     return .{};
 }
@@ -244,7 +244,7 @@ pub fn setWorkspaceBacks(screen: *Screen, list: *Plist) Refresh {
             return .{ .background_helper_unused = true };
         }
     } else {
-        if (textures.len == 0 or backgrounds.start_bg_helper(screen) == 0) return .{};
+        if (textures.len == 0 or !backgrounds.start_bg_helper(screen)) return .{};
         backgrounds.SendHelperMessage(screen, 'P', -1, preferences.pixmap_path);
     }
 

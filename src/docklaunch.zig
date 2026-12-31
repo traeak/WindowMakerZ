@@ -65,7 +65,7 @@ pub fn launch(icon: *AppIcon, kind: Kind) void {
     }
     if (icon.wm_instance != null or icon.wm_class != null) {
         var attributes: attributes_zig.Attributes = .{};
-        wdefaults.wDefaultFillAttributes(icon.wm_instance, icon.wm_class, &attributes, null, c.True);
+        wdefaults.wDefaultFillAttributes(icon.wm_instance, icon.wm_class, &attributes, null, true);
         // Then it will show an icon that we recognize
         if (!attributes.no_appicon and (kind == .drop or !icon.buggy_app)) icon.launching = true else icon.running = false;
     }

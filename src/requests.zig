@@ -121,7 +121,7 @@ fn moveOrResize(window: *windows.Window, data: *const [5]c_long) void {
 
     // The button may be released already
     var pressed: c_uint = undefined;
-    if (input.wQueryPointer(window.screen_ptr, null, null, null, &pressed) == 0) return;
+    if (!input.wQueryPointer(window.screen_ptr, null, null, null, &pressed)) return;
     const expected: c_uint = switch (button) {
         1 => c.Button1Mask,
         2 => c.Button2Mask,
@@ -136,7 +136,7 @@ fn moveOrResize(window: *windows.Window, data: *const [5]c_long) void {
     } else if (direction > ewmh.moveresize.size_left or !common.isResizable(window) or window.flags.shaded) return;
 
     const events = c.ButtonReleaseMask | c.PointerMotionMask | c.ButtonPressMask;
-    if (input.wGrabPointer(frame, c.False, events, cursors.shapes.normal) == 0) return;
+    if (!input.wGrabPointer(frame, false, events, cursors.shapes.normal)) return;
     window.asked_drag = direction;
 
     var event: events_zig.Event = .{

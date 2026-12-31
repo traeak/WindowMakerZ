@@ -20,23 +20,23 @@ const patience = 15; // seconds
 
 /// Returns false if there is another one, which does not go or should not go. The
 /// info window has what we announce about ourselves, and owns the selection.
-pub fn wBecomeManager(screen: *screens.Screen) c.Bool {
+pub fn wBecomeManager(screen: *screens.Screen) bool {
     if (!can_replace) {
         createInfoWindow(screen);
-        return c.True;
+        return true;
     }
     var buffer: [16]u8 = undefined;
     const name = std.fmt.bufPrintSentinel(&buffer, "WM_S{d}", .{screen.screen}, 0) catch unreachable;
     const selection = c.XInternAtom(display.dpy, name, c.False);
     screen.sn_atom = selection;
-    if (selection == c.None) return c.False;
+    if (selection == c.None) return false;
 
     const other = c.XGetSelectionOwner(display.dpy, selection);
     if (other != c.None) {
         if (!preferences.flags.replace) {
             common.message(@src(), tr("another window manager is running"), .{});
             common.warning(@src(), tr("use the --replace flag to replace it"), .{});
-            return c.False;
+            return false;
         }
         _ = c.XSelectInput(display.dpy, other, c.StructureNotifyMask);
     }
@@ -45,21 +45,21 @@ pub fn wBecomeManager(screen: *screens.Screen) c.Bool {
     if (other != c.None) {
         if (!waitUntilGone(other)) {
             common.warning(@src(), tr("other window manager hasn't exited!"), .{});
-            return c.False;
+            return false;
         }
         common.message(@src(), tr("replacing the other window manager"), .{});
     }
-    if (c.XGetSelectionOwner(display.dpy, selection) != screen.info_window) return c.False;
+    if (c.XGetSelectionOwner(display.dpy, selection) != screen.info_window) return false;
 
     events.announce(screen.root_win, selection, .{ c.CurrentTime, @bitCast(selection), @bitCast(screen.info_window), 0, 0 });
-    return c.True;
+    return true;
 }
 
 /// Somebody else can manage the screen after this. Our window takes the selection with it.
 pub fn wStopManaging(screen: *const screens.Screen) void {
     _ = c.XSelectInput(display.dpy, screen.root_win, c.NoEventMask);
     if (@hasDecl(c, "USE_RANDR")) {
-        if (global.xext.randr.supported != 0) c.XRRSelectInput(display.dpy, screen.root_win, 0);
+        if (global.xext.randr.supported) c.XRRSelectInput(display.dpy, screen.root_win, 0);
     }
     if (screen.info_window != c.None) _ = c.XDestroyWindow(display.dpy, screen.info_window);
 }

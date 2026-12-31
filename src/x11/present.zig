@@ -79,7 +79,7 @@ pub fn wGrabAll(screen: *const screens.Screen, drawable: c.Drawable, mask: c.Pix
 }
 
 /// With only one bit for each pixel.
-pub fn wIsBitmap(drawable: c.Drawable) c.Bool {
+pub fn wIsBitmap(drawable: c.Drawable) bool {
     var root: c.Window = undefined;
     var x: c_int = undefined;
     var y: c_int = undefined;
@@ -87,15 +87,15 @@ pub fn wIsBitmap(drawable: c.Drawable) c.Bool {
     var height: c_uint = undefined;
     var border: c_uint = undefined;
     var depth: c_uint = undefined;
-    if (c.XGetGeometry(display.dpy, drawable, &root, &x, &y, &width, &height, &border, &depth) == 0) return c.False;
-    return @intFromBool(depth == 1);
+    if (c.XGetGeometry(display.dpy, drawable, &root, &x, &y, &width, &height, &border, &depth) == 0) return false;
+    return depth == 1;
 }
 
 /// The window gets the shape of what is not transparent: where the alpha is above
 /// the threshold. Without an image it is a rectangle again.
 pub fn setShape(window: c.Window, image: ?*const Image, threshold: u8) void {
     if (!@hasDecl(c, "USE_XSHAPE")) return;
-    if (global.xext.shape.supported == 0) return;
+    if (!global.xext.shape.supported) return;
     const from = image orelse return c.XShapeCombineMask(display.dpy, window, c.ShapeBounding, 0, 0, c.None, c.ShapeSet);
     const stride = (from.w() + 7) / 8;
     const bits = common.gpa.alloc(u8, stride * from.h()) catch common.oom();

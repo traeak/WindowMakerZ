@@ -76,7 +76,7 @@ fn hasOwner(window: *const windows.Window) bool {
 
 /// `workspace` stays the same if the program has no wish.
 pub fn wWindowSetupInitialAttributes(window: *windows.Window, level: *c_int, workspace: *c_int) void {
-    wdefaults.wDefaultFillAttributes(window.wm_instance, window.wm_class, &window.user_flags, null, c.True);
+    wdefaults.wDefaultFillAttributes(window.wm_instance, window.wm_class, &window.user_flags, null, true);
     window.defined_user_flags = window.user_flags;
 
     const client = &window.client_flags;
@@ -104,7 +104,7 @@ pub fn wWindowSetupInitialAttributes(window: *windows.Window, level: *c_int, wor
     }
 
     // Again, now only what is set for this window
-    wdefaults.wDefaultFillAttributes(window.wm_instance, window.wm_class, &window.user_flags, &window.defined_user_flags, c.False);
+    wdefaults.wDefaultFillAttributes(window.wm_instance, window.wm_class, &window.user_flags, &window.defined_user_flags, false);
     const user = &window.user_flags;
     const defined = &window.defined_user_flags;
     if (user.ignore_decoration_changes) {
@@ -180,7 +180,7 @@ fn useGnustep(client: *Attributes, wanted: *const gnustep_zig.Attributes) void {
 
 /// Programs with GTK draw their own title bar and want none from us.
 fn ignoreGtk(window: *windows.Window) void {
-    if (properties.wHasProperty(window.client_win, global.atom.desktop.gtk_object_path) == 0) return;
+    if (!properties.wHasProperty(window.client_win, global.atom.desktop.gtk_object_path)) return;
     const client = &window.client_flags;
     client.no_titlebar = false;
     client.no_close_button = false;

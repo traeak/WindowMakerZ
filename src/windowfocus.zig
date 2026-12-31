@@ -22,7 +22,7 @@ pub fn wWindowSingleFocus(maybe: ?*Window) void {
     const core = window.frame.?.core;
     var x = window.frame_x;
     var y = window.frame_y;
-    if (screens.wScreenBringInside(window.screen_ptr, &x, &y, core.width, core.height) != 0) {
+    if (screens.wScreenBringInside(window.screen_ptr, &x, &y, core.width, core.height)) {
         windowplace.wWindowConfigure(window, x, y, @bitCast(window.client.width), @bitCast(window.client.height));
     }
 }

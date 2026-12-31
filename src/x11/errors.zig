@@ -61,10 +61,10 @@ pub fn wExpectErrors() void {
     usual = c.XSetErrorHandler(remember);
 }
 
-pub fn wHaveErrors() c.Bool {
+pub fn wHaveErrors() bool {
     _ = c.XSync(display_zig.dpy, c.False);
     _ = c.XSetErrorHandler(usual);
-    return @intFromBool(something_failed);
+    return something_failed;
 }
 
 fn remember(_: ?*c.Display, _: [*c]c.XErrorEvent) callconv(.c) c_int {

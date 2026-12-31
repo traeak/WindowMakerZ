@@ -501,15 +501,15 @@ fn widthOf(menu: *const menus.Menu) c_int {
 }
 
 /// At least half of it has to be on the monitor with the pointer.
-fn openAt(menu: *menus.Menu, window: *const window_zig.Window, x: c_int, y: c_int, keyboard: c_int) void {
+fn openAt(menu: *menus.Menu, window: *const window_zig.Window, x: c_int, y: c_int, keyboard: bool) void {
     const screen: *screens.Screen = menu.frame.screen_ptr;
     const head = xinerama.wGetRectForHead(screen, xinerama.wGetHeadForPointerLocation(screen));
     const left = @max(x, head.pos.x - @divTrunc(widthOf(menu), 2));
-    if (!window.flags.internal_window) menus.wMenuMapAt(menu, left, @max(y, head.pos.y), keyboard != 0);
+    if (!window.flags.internal_window) menus.wMenuMapAt(menu, left, @max(y, head.pos.y), keyboard);
 }
 
 /// Centered at `x`, but within the width of the window.
-pub fn OpenWindowMenu(window: *window_zig.Window, x: c_int, y: c_int, keyboard: c_int) void {
+pub fn OpenWindowMenu(window: *window_zig.Window, x: c_int, y: c_int, keyboard: bool) void {
     const menu = prepare(window) orelse return;
     const right = window.frame_x + cast(c_int, window.frame.?.core.width);
     const left = @min(x - @divTrunc(widthOf(menu), 2), right - widthOf(menu));
@@ -517,7 +517,7 @@ pub fn OpenWindowMenu(window: *window_zig.Window, x: c_int, y: c_int, keyboard: 
 }
 
 /// From the list of windows: the window may be on another workspace.
-pub fn OpenWindowMenu2(window: *window_zig.Window, x: c_int, y: c_int, keyboard: c_int) void {
+pub fn OpenWindowMenu2(window: *window_zig.Window, x: c_int, y: c_int, keyboard: bool) void {
     const menu = prepare(window) orelse return;
     const screen: *screens.Screen = window.screen_ptr;
     enableWorkspaces(screen.workspace_submenu.?, window, null);

@@ -25,7 +25,7 @@ pub fn calcIntersectionLength(p1: c_int, l1: c_int, p2: c_int, l2: c_int) c_int 
 }
 
 fn areaOf(screen: *screens.Screen, head: c_int, without_icons: bool) Area {
-    const area = xinerama.wGetUsableAreaForHead(screen, head, null, @intFromBool(without_icons));
+    const area = xinerama.wGetUsableAreaForHead(screen, head, null, without_icons);
     return .{ .x1 = area.x1, .y1 = area.y1, .x2 = area.x2, .y2 = area.y2 };
 }
 

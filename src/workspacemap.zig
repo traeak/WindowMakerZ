@@ -121,7 +121,7 @@ fn slide(map: *Map, from: i32, to: i32) void {
 
 /// Returns when the user has chosen a workspace or does not want to.
 fn choose(map: *Map) void {
-    input.wGrabKeyboard(map.window, c.False);
+    input.wGrabKeyboard(map.window, false);
     input.grabPointerInside(map.window);
     defer {
         input.wUngrabPointer();
@@ -129,8 +129,8 @@ fn choose(map: *Map) void {
     }
 
     // Changing to another workspace takes no picture meanwhile
-    global.process_workspacemap_event = c.True;
-    defer global.process_workspacemap_event = c.False;
+    global.process_workspacemap_event = true;
+    defer global.process_workspacemap_event = false;
     while (true) {
         var event: events.Event = undefined;
         events.wWaitForEvent(c.KeyPressMask | c.KeyReleaseMask | c.ExposureMask | c.PointerMotionMask |

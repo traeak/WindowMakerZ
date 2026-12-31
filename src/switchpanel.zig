@@ -69,9 +69,9 @@ const Look = struct {
     label_h: i32,
 };
 
-pub fn wInitSwitchPanel(screen: *screens.Screen, current: *windows.Window, class_only: c.Bool) ?*Panel {
+pub fn wInitSwitchPanel(screen: *screens.Screen, current: *windows.Window, class_only: bool) ?*Panel {
     const visible = preferences.switch_tile != null;
-    const entries = listWindows(screen, visible, class_only != 0);
+    const entries = listWindows(screen, visible, class_only);
     if (entries.len == 0) return null;
 
     const head = xinerama.wGetHeadForPointerLocation(screen);
@@ -146,28 +146,28 @@ pub fn wSwitchPanelGetWindow(panel: *const Panel) c.Window {
     return panel.window;
 }
 
-pub fn wSwitchPanelSelectNext(panel: *Panel, back: c_int, ignore_minimized: c_int, class_only: c.Bool) ?*windows.Window {
+pub fn wSwitchPanelSelectNext(panel: *Panel, back: bool, ignore_minimized: bool, class_only: bool) ?*windows.Window {
     const start = panel.current;
     const before: ?*windows.Window = if (start >= 0) panel.at(start).window else null;
     const count = panel.count();
-    const skip_hidden = ignore_minimized != 0 and preferences.cycle_ignore_minimized and
+    const skip_hidden = ignore_minimized and preferences.cycle_ignore_minimized and
         focusOf(panel.at(@mod(start, count)).window) != .hidden;
 
     for (0..panel.entries.len) |_| {
-        panel.current = @mod(panel.current + @as(i32, if (back != 0) -1 else 1), count);
+        panel.current = @mod(panel.current + @as(i32, if (back) -1 else 1), count);
         if (panel.current == start) break;
         const window = panel.at(panel.current).window;
-        if (class_only != 0 and !sameClass(window, before)) continue;
+        if (class_only and !sameClass(window, before)) continue;
         if (skip_hidden and focusOf(window) == .hidden) continue;
         break;
     }
 
-    for (panel.entries) |*entry| entry.dim = class_only != 0 and !sameClass(entry.window, before);
+    for (panel.entries) |*entry| entry.dim = class_only and !sameClass(entry.window, before);
     return select(panel);
 }
 
-pub fn wSwitchPanelSelectFirst(panel: *Panel, back: c_int) *windows.Window {
-    panel.current = if (back != 0) panel.count() - 1 else 0;
+pub fn wSwitchPanelSelectFirst(panel: *Panel, back: bool) *windows.Window {
+    panel.current = if (back) panel.count() - 1 else 0;
     for (panel.entries) |*entry| entry.dim = false;
     return select(panel);
 }

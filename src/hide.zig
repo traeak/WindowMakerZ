@@ -133,7 +133,7 @@ pub fn wHideApplication(maybe: ?*Application) void {
 
     if (had_focus) focus.wSetFocusTo(screen, if (preferences.focus_mode == .click) firstVisible(screen) else null);
     application.flags.hidden = true;
-    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, c.True);
+    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, true);
     paintIcon(application);
 }
 
@@ -224,7 +224,7 @@ pub fn wUnhideApplication(maybe: ?*Application, how: Unhide) void {
         focus.wSetFocusTo(screen, last);
     } else if (focused != null) focus.wSetFocusTo(screen, focused);
     application.last_focused = null;
-    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, c.True);
+    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, true);
     paintIcon(application);
 }
 

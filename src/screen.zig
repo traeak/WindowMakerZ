@@ -281,12 +281,12 @@ fn initMonitors(screen: *Screen) void {
 /// Whether we are the window manager now, and can open windows.
 fn manage(screen: *Screen) bool {
     errors.wExpectErrors();
-    const is_free = manager.wBecomeManager(screen) != 0;
+    const is_free = manager.wBecomeManager(screen);
     if (is_free) input.wListenToRoot(screen);
     // Also if it has failed, or errors would never be shown again
-    if (errors.wHaveErrors() != 0 or !is_free) return false;
+    if (errors.wHaveErrors() or !is_free) return false;
 
-    if (colors.wInitColors(screen) == 0) return false;
+    if (!colors.wInitColors(screen)) return false;
     selection.wCreateCutBuffers();
     // Not before: if it is not our screen, the cursor belongs to somebody else
     cursors.wShowCursor(screen.root_win, cursors.shapes.root);
@@ -404,7 +404,7 @@ pub fn wScreenUpdateUsableArea(screen: *Screen) void {
         addBorder(&windows);
         for_windows.* = windows;
     }
-    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, c.True);
+    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, true);
 }
 
 fn useWidth(area: *geometry.Area, all: geometry.Area) void {
@@ -442,7 +442,7 @@ fn addBorder(area: *geometry.Area) void {
 
 /// Makes sure that some of a window can be seen, on the monitor that has most of it.
 /// Returns whether it has to move.
-pub fn wScreenBringInside(screen: *Screen, x: *c_int, y: *c_int, width: c_int, height: c_int) c_int {
+pub fn wScreenBringInside(screen: *Screen, x: *c_int, y: *c_int, width: c_int, height: c_int) bool {
     var flags: c_int = undefined;
     const head = xinerama.wGetRectPlacementInfo(screen, rectOf(x.*, y.*, width, height), &flags);
     const area = areaOf(xinerama.wGetRectForHead(screen, head));
@@ -450,19 +450,19 @@ pub fn wScreenBringInside(screen: *Screen, x: *c_int, y: *c_int, width: c_int, h
     const new_y = freespace.visible(y.*, height, area.y1, area.y2);
     x.* = new_x orelse x.*;
     y.* = new_y orelse y.*;
-    return @intFromBool(new_x != null or new_y != null);
+    return new_x != null or new_y != null;
 }
 
 /// Moves all of something onto the monitor that has most of it. Returns whether it has
 /// to move.
-pub fn wScreenKeepInside(screen: *Screen, x: *c_int, y: *c_int, width: c_int, height: c_int) c_int {
+pub fn wScreenKeepInside(screen: *Screen, x: *c_int, y: *c_int, width: c_int, height: c_int) bool {
     const head = xinerama.wGetHeadForRect(screen, rectOf(x.*, y.*, width, height));
     const area = areaOf(xinerama.wGetRectForHead(screen, head));
     const new_x = freespace.inside(x.*, width, area.x1, area.x2);
     const new_y = freespace.inside(y.*, height, area.y1, area.y2);
     x.* = new_x orelse x.*;
     y.* = new_y orelse y.*;
-    return @intFromBool(new_x != null or new_y != null);
+    return new_x != null or new_y != null;
 }
 
 fn rectOf(x: c_int, y: c_int, width: c_int, height: c_int) geometry.Rect {
@@ -471,7 +471,7 @@ fn rectOf(x: c_int, y: c_int, width: c_int, height: c_int) geometry.Rect {
 
 /// Brings back the dock, the clip, the drawers and the workspaces.
 pub fn restoreState(screen: *Screen) void {
-    rootmenu.OpenRootMenu(screen, -10000, -10000, c.False);
+    rootmenu.OpenRootMenu(screen, -10000, -10000, false);
     menus.wMenuUnmap(screen.root_menu.?);
 
     const state = readState(screen);

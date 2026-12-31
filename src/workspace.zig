@@ -225,7 +225,7 @@ pub fn wWorkspaceChange(screen: *screens.Screen, number: c_int) void {
 
 pub fn wWorkspaceRelativeChange(screen: *screens.Screen, amount: c_int) void {
     // A window that is still flying to its place would land in the new workspace
-    if (global.ignore_workspace_change != 0) return;
+    if (global.ignore_workspace_change) return;
     const wanted = screen.current_workspace + amount;
     const count = screen.workspaceCount();
     if (amount < 0) {
@@ -248,7 +248,7 @@ pub fn wWorkspaceRelativeChange(screen: *screens.Screen, amount: c_int) void {
 /// Also if it is the current one.
 pub fn wWorkspaceForceChange(screen: *screens.Screen, number: c_int) void {
     if (number >= c.MAX_WORKSPACES or number < 0) return;
-    if (preferences.enable_workspace_pager and global.process_workspacemap_event == 0) workspacemap.wWorkspaceMapUpdate(screen);
+    if (preferences.enable_workspace_pager and !global.process_workspacemap_event) workspacemap.wWorkspaceMapUpdate(screen);
     backgrounds.SendHelperMessage(screen, 'C', number + 1, null);
     wWorkspaceMake(screen, number - screen.workspaceCount() + 1);
     docks.wClipUpdateForWorkspaceChange(screen, number);
@@ -267,7 +267,7 @@ pub fn wWorkspaceForceChange(screen: *screens.Screen, number: c_int) void {
     }
 
     // The icons of several workspaces could lie on top of each other
-    if (!preferences.sticky_icons) arrange.wArrangeIcons(screen, c.False);
+    if (!preferences.sticky_icons) arrange.wArrangeIcons(screen, false);
     if (screen.dock) |dock| iconpaint.wIconPaint(docks.mainIcon(dock).icon);
     const clip = at(screen, number).clip;
     if (hasClips() and (clip.?.auto_collapse or clip.?.auto_raise_lower)) {
@@ -356,7 +356,7 @@ fn focusOne(screen: *screens.Screen, maybe: ?*windows.Window) void {
     if (preferences.focus_mode == .click) return focus.wSetFocusTo(screen, wanted);
 
     var below: c.Window = undefined;
-    const under_pointer: ?*windows.Window = if (input.wQueryPointer(screen, &below, null, null, null) != 0) windows.wWindowFor(below) else null;
+    const under_pointer: ?*windows.Window = if (input.wQueryPointer(screen, &below, null, null, null)) windows.wWindowFor(below) else null;
     const use_wanted = under_pointer == null and preferences.focus_mode == .sloppy;
     focus.wSetFocusTo(screen, if (use_wanted) wanted else under_pointer);
 }

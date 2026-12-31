@@ -97,7 +97,7 @@ fn pressed(object: *objects.Object, event: *events.Event) void {
             _ = dock_file.wClipMakeIconOmnipresent(icon, !icon.omnipresent);
         } else if (!icon.running or has(event, c.ControlMask)) launching.launch(icon, .paste),
         c.Button3 => {
-            if (event.send_event and input.wGrabPointer(coreOf(icon).window, c.True, input.drag_events, cursors.shapes.normal) == 0)
+            if (event.send_event and !input.wGrabPointer(coreOf(icon).window, true, input.drag_events, cursors.shapes.normal))
                 return common.warning(@src(), "pointer grab failed for dockicon menu", .{});
             dockmenu.open(dock, icon, event);
         },
@@ -217,7 +217,7 @@ fn hold(screen: *Screen, press: *const events.Event) void {
 
 /// Until the button is released.
 fn moveDock(dock: *Dock, main: *AppIcon, press: *const events.Event) void {
-    if (input.wGrabPointer(coreOf(main).window, c.True, input.drag_events, cursors.shapes.normal) == 0)
+    if (!input.wGrabPointer(coreOf(main).window, true, input.drag_events, cursors.shapes.normal))
         common.warning(@src(), "pointer grab failed for dock move", .{});
     var move: Move = .{
         .dock = dock,
@@ -298,7 +298,7 @@ const Move = struct {
                 if (is_right != dock.on_right_side) {
                     dock.on_right_side = is_right;
                     dock_file.wDockSwap(dock);
-                    arrange.wArrangeIcons(move.screen, c.False);
+                    arrange.wArrangeIcons(move.screen, false);
                 }
                 _ = screens.wScreenKeepInside(move.screen, &move.x, &move.y, size, size);
                 dock_file.move(dock, dock.x_pos, move.y);

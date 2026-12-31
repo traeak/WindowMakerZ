@@ -17,9 +17,9 @@ pub const drag_events: c_uint = c.ButtonMotionMask | c.ButtonReleaseMask | c.But
 /// Until wUngrabPointer(). With `by_window`, windows of ours get their events as
 /// usual. A cursor that is None in the configuration keeps the
 /// one that is shown.
-pub fn wGrabPointer(window: c.Window, by_window: c.Bool, events: c_uint, cursor: cursors.Shape) c.Bool {
-    const result = c.XGrabPointer(display.dpy, window, by_window, events, c.GrabModeAsync, c.GrabModeAsync, c.None, cursors.wCursorOf(cursor), c.CurrentTime);
-    return @intFromBool(result == c.GrabSuccess);
+pub fn wGrabPointer(window: c.Window, by_window: bool, events: c_uint, cursor: cursors.Shape) bool {
+    const result = c.XGrabPointer(display.dpy, window, @intFromBool(by_window), events, c.GrabModeAsync, c.GrabModeAsync, c.None, cursors.wCursorOf(cursor), c.CurrentTime);
+    return result == c.GrabSuccess;
 }
 
 /// While something is dragged with a pointer that we have already.
@@ -39,9 +39,9 @@ pub fn wUngrabPointer() void {
 /// How often the keyboard was grabbed. Shows whether it is still the same grab.
 pub var wKeyboardGrabs: c_uint = 0;
 
-pub fn wGrabKeyboard(window: c.Window, by_window: c.Bool) void {
+pub fn wGrabKeyboard(window: c.Window, by_window: bool) void {
     wKeyboardGrabs +%= 1;
-    _ = c.XGrabKeyboard(display.dpy, window, by_window, c.GrabModeAsync, c.GrabModeAsync, c.CurrentTime);
+    _ = c.XGrabKeyboard(display.dpy, window, @intFromBool(by_window), c.GrabModeAsync, c.GrabModeAsync, c.CurrentTime);
 }
 
 pub fn wUngrabKeyboard() void {
@@ -100,9 +100,9 @@ pub fn wUngrabServer() void {
 }
 
 /// The child of the root window under the pointer, or None, the position on the
-/// screen, and the buttons and modifiers. Each may be NULL. Returns False if the
+/// screen, and the buttons and modifiers. Each may be NULL. Returns false if the
 /// pointer is on another screen.
-pub fn wQueryPointer(screen: *const screens.Screen, child: ?*c.Window, x: ?*c_int, y: ?*c_int, state: ?*c_uint) c.Bool {
+pub fn wQueryPointer(screen: *const screens.Screen, child: ?*c.Window, x: ?*c_int, y: ?*c_int, state: ?*c_uint) bool {
     var root: c.Window = undefined;
     var window: c.Window = undefined;
     var root_x: c_int = undefined;
@@ -115,7 +115,7 @@ pub fn wQueryPointer(screen: *const screens.Screen, child: ?*c.Window, x: ?*c_in
     if (x) |p| p.* = root_x;
     if (y) |p| p.* = root_y;
     if (state) |p| p.* = mask;
-    return here;
+    return here != 0;
 }
 
 pub fn wWarpPointer(screen: *const screens.Screen, x: c_int, y: c_int) void {
@@ -222,13 +222,13 @@ pub fn wListenToRoot(screen: *const screens.Screen) void {
         c.SubstructureNotifyMask | c.PointerMotionMask | c.SubstructureRedirectMask |
         c.ButtonPressMask | c.ButtonReleaseMask | c.KeyPressMask | c.KeyReleaseMask);
 
-    if (global.xext.xkb.supported != 0) {
+    if (global.xext.xkb.supported) {
         const changes: c_uint = c.XkbNewKeyboardNotifyMask |
             if (@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) c.XkbIndicatorStateNotifyMask | c.XkbStateNotifyMask else 0;
         _ = c.XkbSelectEvents(display.dpy, c.XkbUseCoreKbd, changes, changes);
     }
     if (@hasDecl(c, "USE_RANDR")) {
-        if (global.xext.randr.supported != 0)
+        if (global.xext.randr.supported)
             c.XRRSelectInput(display.dpy, screen.root_win, c.RRScreenChangeNotifyMask | c.RRCrtcChangeNotifyMask | c.RROutputChangeNotifyMask);
     }
 }

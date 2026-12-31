@@ -53,16 +53,16 @@ pub fn StrConcatDot(instance: ?[*:0]const u8, class: ?[*:0]const u8) [*:0]u8 {
 }
 
 /// Also if both are NULL.
-pub fn WMStrEqual(a: ?[*:0]const u8, b: ?[*:0]const u8) c_int {
-    const one = a orelse return @intFromBool(b == null);
-    return @intFromBool(std.mem.orderZ(u8, one, b orelse return 0) == .eq);
+pub fn WMStrEqual(a: ?[*:0]const u8, b: ?[*:0]const u8) bool {
+    const one = a orelse return b == null;
+    return std.mem.orderZ(u8, one, b orelse return false) == .eq;
 }
 
 /// NULL if the window does not say it, or not which program. For free().
 pub fn GetCommandForWindow(window: c.Window) ?[*:0]u8 {
     var words: [*c][*c]u8 = null;
     var count: c_int = 0;
-    if (properties.wGetCommand(window, &words, &count) == 0 or words == null) return null;
+    if (!properties.wGetCommand(window, &words, &count) or words == null) return null;
     defer properties.wFreeStrings(words);
     if (count <= 0) return null;
     const list = gpa.alloc([]const u8, @intCast(count)) catch common.oom();

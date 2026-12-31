@@ -205,18 +205,18 @@ fn sizeChanged(menu: *menus.Menu) void {
 /// Opens the menu, or closes it if it is open. The middle of its title is at x and y. If the
 /// user has torn it off, a second one opens. With the keyboard it opens in the middle of the
 /// screen, if that is where x and y are.
-pub fn OpenSwitchMenu(screen: *screens.Screen, x: c_int, y: c_int, keyboard: c_int) void {
-    const at_center = keyboard != 0 and x == @divTrunc(screen.scr_width, 2) and y == @divTrunc(screen.scr_height, 2);
+pub fn OpenSwitchMenu(screen: *screens.Screen, x: c_int, y: c_int, keyboard: bool) void {
+    const at_center = keyboard and x == @divTrunc(screen.scr_width, 2) and y == @divTrunc(screen.scr_height, 2);
     if (screen.switch_menu) |menu| {
         const core = menu.frame.core;
         const left = x - @divTrunc(cast(c_int, core.width), 2);
         if (!menu.flags.mapped) {
-            menus.wMenuMapAt(menu, left, if (at_center) y - @divTrunc(cast(c_int, core.height), 2) else y, keyboard != 0);
+            menus.wMenuMapAt(menu, left, if (at_center) y - @divTrunc(cast(c_int, core.height), 2) else y, keyboard);
         } else if (!menu.flags.buttoned) {
             menus.wMenuUnmap(menu);
         } else {
             stacking.wRaiseFrame(core);
-            if (keyboard != 0) menus.wMenuMapAt(menu, 0, 0, true) else menus.wMenuMapAt(menu.brother, left, y, false);
+            if (keyboard) menus.wMenuMapAt(menu, 0, 0, true) else menus.wMenuMapAt(menu.brother, left, y, false);
         }
         return;
     }
@@ -227,9 +227,9 @@ pub fn OpenSwitchMenu(screen: *screens.Screen, x: c_int, y: c_int, keyboard: c_i
     while (next) |window| : (next = window.prev) UpdateSwitchMenu(screen, window, news.added);
     if (!menu.flags.realized) menupaint.wMenuRealize(menu);
 
-    if (keyboard != 0 and x == 0 and y == 0) return menus.wMenuMapAt(menu, 0, 0, true);
+    if (keyboard and x == 0 and y == 0) return menus.wMenuMapAt(menu, 0, 0, true);
     const core = menu.frame.core;
-    menus.wMenuMapAt(menu, x - @divTrunc(cast(c_int, core.width), 2), if (at_center) y - @divTrunc(cast(c_int, core.height), 2) else y, keyboard != 0);
+    menus.wMenuMapAt(menu, x - @divTrunc(cast(c_int, core.width), 2), if (at_center) y - @divTrunc(cast(c_int, core.height), 2) else y, keyboard);
 }
 
 /// Something that happens to windows.

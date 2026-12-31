@@ -31,8 +31,8 @@ const Rect = freespace.Rect;
 
 /// Together with the other selected windows if it is one of them. Returns whether it was
 /// moved. It may be gone then.
-pub fn wMouseMoveWindow(window: *windows.Window, press: *const events.Event) c.Bool {
-    if (!common.isMovable(window)) return c.False;
+pub fn wMouseMoveWindow(window: *windows.Window, press: *const events.Event) bool {
+    if (!common.isMovable(window)) return false;
     const screen: *screens.Screen = window.screen_ptr;
     const monitor = drag.monitorOf(window);
     if (needsSaveUnder()) cores.wCoreSaveUnder(window.frame.?.core, true);
@@ -40,13 +40,13 @@ pub fn wMouseMoveWindow(window: *windows.Window, press: *const events.Event) c.B
 
     var move: Move = .init(window, press);
     defer move.others.deinit(gpa);
-    if (move.run() == .gone) return c.True;
+    if (move.run() == .gone) return true;
 
     if (needsSaveUnder()) cores.wCoreSaveUnder(window.frame.?.core, false);
-    if (!move.started) return c.False;
+    if (!move.started) return false;
     drag.arrangeIfMoved(window, monitor);
     maximize.update_saved_geometry(window);
-    return c.True;
+    return true;
 }
 
 fn needsSaveUnder() bool {
@@ -180,7 +180,7 @@ const Move = struct {
         };
         input.wChangeGrabCursor(cursors.shapes.move);
         move.started = true;
-        input.wGrabKeyboard(move.screen.root_win, c.False);
+        input.wGrabKeyboard(move.screen.root_win, false);
         if (move.isAlone()) drag.startPosition(window, move.rect);
         move.toggle();
         if (!move.is_opaque or move.hasNoDisplay()) input.wGrabServer();
@@ -372,7 +372,7 @@ const Move = struct {
         var event: events.Event = undefined;
         while (events.wTakeEventOf(c.ButtonMotionMask, c.None, &event)) {}
         if (!move.is_opaque) {
-            _ = input.wGrabPointer(screen.root_win, c.True, c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, cursors.shapes.move);
+            _ = input.wGrabPointer(screen.root_win, true, c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask, cursors.shapes.move);
         }
         return true;
     }

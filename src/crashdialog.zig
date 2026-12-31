@@ -79,7 +79,7 @@ const CrashDialog = struct {
 };
 
 fn loadLogo(context: *c.RContext) ?*render.Image {
-    const path = wdefaults.get_icon_filename("Logo", "WMPanel", null, c.False) orelse return null;
+    const path = wdefaults.get_icon_filename("Logo", "WMPanel", null, false) orelse return null;
     defer common.free(path);
     return iconfile.load(context, path, ui.colors.gray, 64, 64);
 }

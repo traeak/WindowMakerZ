@@ -712,7 +712,7 @@ fn useKeyboard(menu: *Menu) bool {
     const old_x = menu.frame_x;
     const old_y = menu.frame_y;
     const area: Area = .current(screenOf(menu));
-    input.wGrabKeyboard(menu.frame.core.window, c.True);
+    input.wGrabKeyboard(menu.frame.core.window, true);
     moveWithParents(
         menu,
         if (old_x + widthOf(menu) >= area.right) area.right - widthOf(menu) - 1 else old_x,
@@ -743,7 +743,7 @@ fn useKeyboard(menu: *Menu) bool {
                 input.wUngrabKeyboard();
                 select(submenu, 0);
                 const is_back = useKeyboard(submenu);
-                input.wGrabKeyboard(menu.frame.core.window, c.True);
+                input.wGrabKeyboard(menu.frame.core.window, true);
                 if (!is_back) break null;
             },
             c.XK_Left, c.XK_KP_Left => {
@@ -1009,13 +1009,13 @@ fn renameWorkspace(screen: *screens.Screen, number: c_int) void {
     var name: [*c]u8 = common.copyText(workspaces.at(screen, number).name);
     defer common.free(name);
     if (screen.root_menu) |menu| wMenuUnmap(menu);
-    if (dialogs.wInputDialog(screen, tr("Rename Workspace"), &buffer, &name) != 0) workspaces.wWorkspaceRename(screen, number, name);
+    if (dialogs.wInputDialog(screen, tr("Rename Workspace"), &buffer, &name)) workspaces.wWorkspaceRename(screen, number, name);
 }
 
 /// The same press goes on in the menu of the window.
 fn openWindowMenu(window: *windows.Window, event: *events.Event) void {
     const screen: *screens.Screen = window.screen_ptr;
-    winmenu.OpenWindowMenu2(window, event.x_root, event.y_root, c.False);
+    winmenu.OpenWindowMenu2(window, event.x_root, event.y_root, false);
     keepPressed(screen.window_menu.?, event);
     input.wUngrabPointer();
 }
@@ -1346,7 +1346,7 @@ fn drag(menu: *Menu, start: *const events.Event) void {
                 wMenuMove(menu, left, top, true);
             } else if (distance(event.x_root - x) > c.MOVE_THRESHOLD or distance(event.y_root - y) > c.MOVE_THRESHOLD) {
                 is_moving = true;
-                _ = input.wGrabPointer(menu.frame.titlebar.?.window, c.False, input.drag_events, cursors.shapes.move);
+                _ = input.wGrabPointer(menu.frame.titlebar.?.window, false, input.drag_events, cursors.shapes.move);
             },
             c.ButtonPress => {},
             c.ButtonRelease => if (event.button == start.button) {
@@ -1429,11 +1429,11 @@ fn titleOf(menu: *const Menu) []const u8 {
 pub fn wMenuRestoreState(screen: *screens.Screen) void {
     const menus = (plist.sessionOf(screen) orelse return).get("Menus") orelse return;
     if (menus.get("SwitchMenu")) |info| if (Place.parse(info)) |place| {
-        switchmenu.OpenSwitchMenu(screen, place.x, place.y, c.False);
+        switchmenu.OpenSwitchMenu(screen, place.x, place.y, false);
         if (screen.switch_menu) |menu| place.restore(menu, widthOf(menu), heightOf(menu));
     };
     if (screen.root_menu == null) {
-        rootmenu.OpenRootMenu(screen, screen.scr_width * 2, 0, c.False);
+        rootmenu.OpenRootMenu(screen, screen.scr_width * 2, 0, false);
         wMenuUnmap(screen.root_menu.?);
     }
     restoreWithSubmenus(menus, screen.root_menu.?, "");

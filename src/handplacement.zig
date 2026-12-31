@@ -19,14 +19,14 @@ const Rect = freespace.Rect;
 /// inside.
 pub fn ask(window: *windows.Window, client: freespace.Size) Point {
     const screen: *screens.Screen = window.screen_ptr;
-    if (input.wGrabPointer(screen.root_win, c.True, c.PointerMotionMask | c.ButtonPressMask, cursors.shapes.normal) == 0) return .{ .x = 0, .y = 0 };
+    if (!input.wGrabPointer(screen.root_win, true, c.PointerMotionMask | c.ButtonPressMask, cursors.shapes.normal)) return .{ .x = 0, .y = 0 };
 
     // The pointer is in the middle of the title bar
     const title: i64 = if (common.hasTitlebar(window)) framewin.newTitleHeight(screen) else 0;
     var rect: Rect = .{ .x = 0, .y = 0, .w = client.w, .h = client.h + title };
     if (common.hasResizebar(window)) rect.h += c.RESIZEBAR_HEIGHT;
 
-    input.wGrabKeyboard(screen.root_win, c.False);
+    input.wGrabKeyboard(screen.root_win, false);
     var x: c_int = undefined;
     var y: c_int = undefined;
     _ = input.wQueryPointer(screen, null, &x, &y, null);

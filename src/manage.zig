@@ -131,7 +131,7 @@ pub fn wManageWindow(screen: *screens.Screen, id: c.Window) ?*Window {
     if (!flags.miniaturized and workspace == screen.current_workspace and !flags.hidden) {
         const wants = preferences.auto_focus or (owner != null and owner.?.flags.focused);
         // Not if the pointer is on another screen
-        if (wants and !hasAttribute(window, "no_focusable") and input.wQueryPointer(screen, null, null, null, null) != 0) {
+        if (wants and !hasAttribute(window, "no_focusable") and input.wQueryPointer(screen, null, null, null, null)) {
             focus.wSetFocusTo(screen, window);
         }
     }
@@ -197,7 +197,7 @@ fn readProperties(window: *Window, id: c.Window, info: *const x11_client.Info) b
 
 /// For a dialog, the window that it belongs to if we manage that.
 fn readOwner(screen: *const screens.Screen, window: *Window) ?*Window {
-    if (properties.wGetTransientFor(window.client_win, &window.transient_for) == 0) {
+    if (!properties.wGetTransientFor(window.client_win, &window.transient_for)) {
         window.transient_for = c.None;
         return null;
     }
@@ -220,7 +220,7 @@ fn findLeader(window: *Window, withdraw: bool) void {
     const client = &window.client_flags;
     if (window.flags.is_gnustep or window.flags.is_dockapp) client.shared_appicon = false;
     if (main == c.None) return;
-    if (properties.wHasProperty(main, global.atom.wmaker.menu) != 0) client.shared_appicon = false;
+    if (properties.wHasProperty(main, global.atom.wmaker.menu)) client.shared_appicon = false;
     const application: ?*const applications.Application = objects.wApplicationOf(main);
     if (application) |known| if (known.app_icon != null) {
         client.shared_appicon = false;

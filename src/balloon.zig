@@ -186,7 +186,7 @@ fn show(screen: *screens.Screen) void {
     var y: c_int = undefined;
     var width: c_uint = undefined;
     var height: c_uint = undefined;
-    if (x11_client.wGetPlace(balloon.object, &x, &y, &width, &height) == 0) {
+    if (!x11_client.wGetPlace(balloon.object, &x, &y, &width, &height)) {
         balloon.previous = .unknown;
         return;
     }

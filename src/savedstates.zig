@@ -85,9 +85,9 @@ pub fn find(window: c.Window) ?*Saved {
     var next = first;
     while (next) |saved| : (next = saved.next) {
         // The leader may have another class
-        if (saved.instance != null and names.WMStrEqual(name.instance, saved.instance) == 0) continue;
-        if (saved.class != null and names.WMStrEqual(name.class, saved.class) == 0) continue;
-        if (names.WMStrEqual(command, saved.command) != 0) return saved;
+        if (saved.instance != null and !names.WMStrEqual(name.instance, saved.instance)) continue;
+        if (saved.class != null and !names.WMStrEqual(name.class, saved.class)) continue;
+        if (names.WMStrEqual(command, saved.command)) return saved;
     }
     return null;
 }

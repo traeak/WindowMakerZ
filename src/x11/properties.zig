@@ -257,10 +257,10 @@ pub fn wTakeText(window: c.Window, name: c.Atom, kind: c.Atom, length: ?*c_int) 
     return giveText(readText(window, name, kind, true), length);
 }
 
-pub fn wHasProperty(window: c.Window, name: c.Atom) c.Bool {
-    const property = read(window, name, c.AnyPropertyType, false) orelse return c.False;
+pub fn wHasProperty(window: c.Window, name: c.Atom) bool {
+    const property = read(window, name, c.AnyPropertyType, false) orelse return false;
     property.free();
-    return c.True;
+    return true;
 }
 
 /// They are `long`, Atom or Window.
@@ -292,17 +292,17 @@ pub fn wAtoms(names: [*]const [*:0]const u8, count: c_int, atoms: [*]c.Atom) voi
 }
 
 /// A list of strings, each with a null byte at the end. Free it with XFreeStringList().
-fn readStrings(window: c.Window, name: c.Atom, drop_last: bool, list: *[*c][*c]u8, count: *c_int) c.Bool {
-    const text = readText(window, name, c.XA_STRING, false) orelse return c.False;
+fn readStrings(window: c.Window, name: c.Atom, drop_last: bool, list: *[*c][*c]u8, count: *c_int) bool {
+    const text = readText(window, name, c.XA_STRING, false) orelse return false;
     defer gpa.free(text);
     var length = text.len;
     if (drop_last and length > 0 and text[length - 1] == 0) length -= 1;
     var property: c.XTextProperty = .{ .value = text.ptr, .encoding = c.XA_STRING, .format = 8, .nitems = length };
-    return c.XTextPropertyToStringList(&property, list, count);
+    return c.XTextPropertyToStringList(&property, list, count) != 0;
 }
 
 /// Free the list with wFreeStrings().
-pub fn wGetStrings(window: c.Window, name: c.Atom, list: *[*c][*c]u8, count: *c_int) c.Bool {
+pub fn wGetStrings(window: c.Window, name: c.Atom, list: *[*c][*c]u8, count: *c_int) bool {
     return readStrings(window, name, false, list, count);
 }
 
@@ -311,7 +311,7 @@ pub fn wFreeStrings(list: [*c][*c]u8) void {
 }
 
 /// The command and its arguments.
-pub fn wGetCommand(window: c.Window, list: *[*c][*c]u8, count: *c_int) c.Bool {
+pub fn wGetCommand(window: c.Window, list: *[*c][*c]u8, count: *c_int) bool {
     return readStrings(window, c.XA_WM_COMMAND, true, list, count);
 }
 
@@ -424,8 +424,8 @@ pub fn wSetHints(window: c.Window, hints: *c.XWMHints) void {
 
 /// WM_NORMAL_HINTS. `old` tells if they are from before the ICCCM, with other rules
 /// for the position and the size.
-pub fn PropGetNormalHints(window: c.Window, hints: *c.XSizeHints, old: *c_int) c.Bool {
-    const numbers = readNumbers(window, c.XA_WM_NORMAL_HINTS, c.XA_WM_SIZE_HINTS, 15, false) orelse return c.False;
+pub fn PropGetNormalHints(window: c.Window, hints: *c.XSizeHints, old: *bool) bool {
+    const numbers = readNumbers(window, c.XA_WM_NORMAL_HINTS, c.XA_WM_SIZE_HINTS, 15, false) orelse return false;
     defer gpa.free(numbers);
     const complete = numbers.len >= 18;
     var known: c_long = c.USPosition | c.USSize | c.PPosition | c.PSize | c.PMinSize | c.PMaxSize | c.PResizeInc | c.PAspect;
@@ -450,8 +450,8 @@ pub fn PropGetNormalHints(window: c.Window, hints: *c.XSizeHints, old: *c_int) c
         hints.base_height = @truncate(numbers[16]);
         hints.win_gravity = @truncate(numbers[17]);
     }
-    old.* = @intFromBool(!complete);
-    return c.True;
+    old.* = !complete;
+    return true;
 }
 
 pub fn setTransientFor(window: c.Window, owner: c.Window) void {
@@ -473,9 +473,9 @@ pub fn wSetIconSizes(root: c.Window, smallest: c_int, largest: c_int) void {
 }
 
 /// False if there is none.
-pub fn wGetTransientFor(window: c.Window, owner: *c.Window) c.Bool {
-    owner.* = readWindow(window, c.XA_WM_TRANSIENT_FOR) orelse return c.False;
-    return c.True;
+pub fn wGetTransientFor(window: c.Window, owner: *c.Window) bool {
+    owner.* = readWindow(window, c.XA_WM_TRANSIENT_FOR) orelse return false;
+    return true;
 }
 
 pub fn PropGetClientLeader(window: c.Window) c.Window {

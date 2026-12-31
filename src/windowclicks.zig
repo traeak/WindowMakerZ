@@ -52,8 +52,8 @@ fn hasModifier(event: *const events.Event) bool {
 }
 
 /// The click may have been on a part that is not the one that gets the events now.
-fn grab(event: *const events.Event, core: *const Core, by_owner: c.Bool) bool {
-    return event.window == core.window or input.wGrabPointer(core.window, by_owner, input.drag_events, cursors.shapes.normal) != 0;
+fn grab(event: *const events.Event, core: *const Core, by_owner: bool) bool {
+    return event.window == core.window or input.wGrabPointer(core.window, by_owner, input.drag_events, cursors.shapes.normal);
 }
 
 pub fn resizebarPressed(_: *Core, data: ?*anyopaque, event: *events.Event) void {
@@ -61,7 +61,7 @@ pub fn resizebarPressed(_: *Core, data: ?*anyopaque, event: *events.Event) void 
     begin(window, event);
     focusIfClicked(window, event);
     if (event.button == c.Button1) stacking.wRaiseFrame(window.frame.?.core);
-    if (!grab(event, window.frame.?.resizebar.?, c.True)) return;
+    if (!grab(event, window.frame.?.resizebar.?, true)) return;
     if (hasModifier(event)) {
         _ = movewindow.wMouseMoveWindow(window, event);
     } else {
@@ -82,13 +82,13 @@ pub fn titlePressed(_: *Core, data: ?*anyopaque, event: *events.Event) void {
                 if (hasModifier(event)) stacking.wLowerFrame(frame.core) else stacking.wRaiseFrame(frame.core);
             }
             if (event.state & c.ShiftMask != 0 and event.state & c.ControlMask == 0) return toggleSelection(window);
-            if (!grab(event, frame.titlebar.?, c.False)) return;
+            if (!grab(event, frame.titlebar.?, false)) return;
             _ = movewindow.wMouseMoveWindow(window, event);
         },
         c.Button3 => {
             if (event.state != 0 or window.flags.internal_window or global.program.state == .modal) return;
-            if (!grab(event, frame.titlebar.?, c.False)) return;
-            winmenu.OpenWindowMenu(window, event.x_root, window.frame_y + frame.top_width, c.False);
+            if (!grab(event, frame.titlebar.?, false)) return;
+            winmenu.OpenWindowMenu(window, event.x_root, window.frame_y + frame.top_width, false);
             // The user can keep the button and choose with it
             menus.keepPressed(window.screen_ptr.window_menu.?, event);
         },
@@ -178,7 +178,7 @@ pub fn pressed(object: *objects.Object, event: *events.Event) void {
     if (with_control and is_wheel) resizeBy(window, direction *% step.width, 0);
     if (!hasModifier(event)) return;
 
-    if (input.wGrabPointer(window.client_win, c.False, input.drag_events, cursors.shapes.normal) == 0) return;
+    if (!input.wGrabPointer(window.client_win, false, input.drag_events, cursors.shapes.normal)) return;
     if (is_wheel) {
         resizeBy(window, 0, direction *% step.height);
     } else if (button == c.Button3) {

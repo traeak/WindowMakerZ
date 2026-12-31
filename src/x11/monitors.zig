@@ -250,17 +250,17 @@ fn resize(screen: *const screens.Screen, w: c_int, h: c_int) void {
     c.XRRSetScreenSize(display.dpy, screen.root_win, w, h, @intCast(mm_w), @intCast(mm_h));
 }
 
-/// From now on wMonitorsChanged() is called when something changes. Returns False if
+/// From now on wMonitorsChanged() is called when something changes. Returns false if
 /// the server cannot do that.
-pub fn watch(screen: *screens.Screen) c.Bool {
-    if (global.xext.randr.supported == 0) return c.False;
+pub fn watch(screen: *screens.Screen) bool {
+    if (!global.xext.randr.supported) return false;
     const outputs = gpa.create(Outputs) catch common.oom();
     outputs.* = .{};
     screen.randr_state = outputs;
-    const resources: *c.XRRScreenResources = c.XRRGetScreenResourcesCurrent(display.dpy, screen.root_win) orelse return c.True;
+    const resources: *c.XRRScreenResources = c.XRRGetScreenResourcesCurrent(display.dpy, screen.root_win) orelse return true;
     defer c.XRRFreeScreenResources(resources);
     outputs.read(resources);
-    return c.True;
+    return true;
 }
 
 pub fn forget(screen: *screens.Screen) void {
@@ -269,12 +269,12 @@ pub fn forget(screen: *screens.Screen) void {
     screen.randr_state = null;
 }
 
-/// Asks the server again. Returns False if nothing should be done about it yet.
-pub fn update(screen: *screens.Screen) c.Bool {
+/// Asks the server again. Returns false if nothing should be done about it yet.
+pub fn update(screen: *screens.Screen) bool {
     const outputs = Outputs.of(screen);
     const resources: *c.XRRScreenResources = c.XRRGetScreenResourcesCurrent(display.dpy, screen.root_win) orelse {
         common.warning(@src(), "wRandR_Update: XRRGetScreenResourcesCurrent failed", .{});
-        return c.False;
+        return false;
     };
     defer c.XRRFreeScreenResources(resources);
     outputs.read(resources);
@@ -282,9 +282,9 @@ pub fn update(screen: *screens.Screen) c.Bool {
     if (preferences.hotplug_monitor) {
         const off = outputs.turnOff(screen, resources);
         const on = outputs.turnOn(screen, resources);
-        if (off or on) return c.False;
+        if (off or on) return false;
     }
-    return c.True;
+    return true;
 }
 
 /// Those that show something, but only one of those that show the same. Returns how

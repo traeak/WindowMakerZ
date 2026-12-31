@@ -162,7 +162,7 @@ pub fn propertyChanged(window: c.Window, property: c.Atom) void {
         if (screen.root_win == window) return requests.rootPropertyChanged(screen, property);
     }
     if (known(window)) |managed| {
-        if (x11_client.wWindowExists(managed.client_win) == 0) return;
+        if (!x11_client.wWindowExists(managed.client_win)) return;
         client.wClientCheckProperty(managed, property);
     }
     if (objects.wApplicationOf(window)) |application| {

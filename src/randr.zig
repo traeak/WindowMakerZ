@@ -15,7 +15,6 @@ const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
 const xinerama = @import("xinerama.zig");
 const workspaces = @import("workspace.zig");
-const c = common.c;
 const cast = common.cast;
 const gpa = common.gpa;
 const Rect = @import("freespace.zig").Rect;
@@ -25,7 +24,7 @@ const rectOf = @import("heads.zig").rectOf;
 const delay = 100;
 
 pub fn init(screen: *screens.Screen) void {
-    if (monitors.watch(screen) != 0) readMonitors(screen);
+    if (monitors.watch(screen)) readMonitors(screen);
 }
 
 pub fn teardown(screen: *screens.Screen) void {
@@ -41,7 +40,7 @@ pub fn monitorsChanged(screen: *screens.Screen) void {
 
 fn settled(screen: *screens.Screen) void {
     screen.randr_debounce_timer = 0;
-    if (monitors.update(screen) == 0) return;
+    if (!monitors.update(screen)) return;
 
     const old_primary = screen.xine_info.primary_head;
     readMonitors(screen);
@@ -58,7 +57,7 @@ fn settled(screen: *screens.Screen) void {
     screens.wScreenUpdateUsableArea(screen);
     reserved.tellWorkarea(screen);
     bringWindowsInside(screen);
-    arrange.wArrangeIcons(screen, c.True);
+    arrange.wArrangeIcons(screen, true);
 }
 
 /// The places of the monitors, and as a start all of each is usable.

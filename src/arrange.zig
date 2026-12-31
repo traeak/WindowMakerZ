@@ -27,7 +27,7 @@ const Yard = struct {
     fn of(screen: *screens.Screen, head: c_int) Yard {
         const size: c_int = preferences.icon_size;
         const style = preferences.icon_yard;
-        var area = xinerama.wGetUsableAreaForHead(screen, head, null, c.False);
+        var area = xinerama.wGetUsableAreaForHead(screen, head, null, false);
         if (screen.dock != null) {
             const offset = size + c.DOCK_EXTRA_SPACE;
             if (screen.dock.?.on_right_side) area.x2 -= offset else area.x1 += offset;
@@ -57,7 +57,7 @@ const Yard = struct {
 };
 
 /// Without `all` those that the user moved stay where they are.
-pub fn wArrangeIcons(screen: *screens.Screen, all: c.Bool) void {
+pub fn wArrangeIcons(screen: *screens.Screen, all: bool) void {
     const count = screen.xine_info.count();
     const yards = gpa.alloc(Yard, cast(usize, if (count != 0) count else 1)) catch common.oom();
     defer gpa.free(yards);
@@ -82,14 +82,14 @@ pub fn wArrangeIcons(screen: *screens.Screen, all: c.Bool) void {
     var miniwindow: ?*windows.Window = screen.focused_window;
     while (miniwindow) |window| : (miniwindow = window.prev orelse break) {}
     while (miniwindow) |window| : (miniwindow = window.next) {
-        defer if (all != 0) {
+        defer if (all) {
             window.flags.icon_moved = false;
         };
         if (window.icon == null or !window.flags.miniaturized or window.flags.hidden) continue;
         if (window.frame.?.workspace != screen.current_workspace and !common.isOmnipresent(window) and
             !preferences.sticky_icons) continue;
         const head = xinerama.wGetHeadForWindow(window);
-        if (all == 0 and window.flags.icon_moved) continue;
+        if (!all and window.flags.icon_moved) continue;
 
         const place = yards[cast(usize, head)].next();
         if (window.icon_x != place.x or window.icon_y != place.y) {

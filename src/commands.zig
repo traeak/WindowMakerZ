@@ -137,7 +137,7 @@ const Texts = struct {
             dialogs.wAdvancedInputDialog(screen, title, message, if (texts.name) |name| name.ptr else null, &answer)
         else
             dialogs.wInputDialog(screen, title, message, &answer);
-        return if (accepted != 0) answer else null;
+        return if (accepted) answer else null;
     }
 
     /// The translation of an empty text describes the translations.
@@ -154,7 +154,7 @@ const Texts = struct {
 pub fn ExecuteInputCommand(screen: *screens.Screen, line: [*:0]const u8) void {
     const command = ExpandOptions(screen, line) orelse return;
     defer common.free(command);
-    _ = input.wGrabPointer(screen.root_win, c.True, 0, cursors.shapes.wait);
+    _ = input.wGrabPointer(screen.root_win, true, 0, cursors.shapes.wait);
     events.wWaitForServer();
     main.ExecuteShellCommand(screen, command);
     input.wUngrabPointer();

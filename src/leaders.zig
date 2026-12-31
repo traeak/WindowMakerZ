@@ -134,7 +134,7 @@ fn create(screen: *const screens.Screen, original: c.Window, instance: [*:0]cons
 
     var words: [*c][*c]u8 = null;
     var count: c_int = 0;
-    if (properties.wGetCommand(original, &words, &count) != 0 and count > 0) {
+    if (properties.wGetCommand(original, &words, &count) and count > 0) {
         properties.wSetCommand(leader, words, count);
         properties.wFreeStrings(words);
     }

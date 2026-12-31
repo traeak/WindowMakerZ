@@ -32,7 +32,7 @@ pub fn received(event: *events.Event) void {
         if (!window.flags.miniaturized) miniaturize.wIconifyWindow(window);
     } else if (kind == atoms.wm.colormap_notify and event.format == 32) {
         const screen = startup.wScreenForRootWindow(event.window) orelse return;
-        colormap.wColormapAllowClientInstallation(screen, @intFromBool(event.data.l[1] == 1));
+        colormap.wColormapAllowClientInstallation(screen, event.data.l[1] == 1);
     } else if (kind == atoms.wmaker.command) {
         obey(&event.data.b);
     } else if (kind == atoms.wmaker.wm_function) {

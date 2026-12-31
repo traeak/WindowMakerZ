@@ -190,7 +190,7 @@ pub fn xOnSide(screen: *Screen, right: bool) c_int {
 pub fn wDockDestroy(clip: *Dock) void {
     for (programsOf(clip)) |maybe| if (maybe) |icon| takeOut(clip, icon);
     const screen: *Screen = clip.screen_ptr;
-    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, c.True);
+    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, true);
     free(clip);
 }
 
@@ -218,7 +218,7 @@ pub fn takeOut(dock: *Dock, icon: *AppIcon) void {
 
 pub fn takeAllOut(dock: *Dock, icons: []const *AppIcon) void {
     for (icons) |icon| takeOut(dock, icon);
-    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(dock.screen_ptr, c.True);
+    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(dock.screen_ptr, true);
 }
 
 const Answer = enum { told, cancelled, gone };
@@ -295,7 +295,7 @@ pub fn wDockAttachIcon(dock: *Dock, icon: *AppIcon, column: c_int, row: c_int) b
     appicons.wAppIconMove(icon, icon.x_pos, icon.y_pos);
     iconpaint.wIconPaint(icon.icon);
     appicons.save_appicon(icon);
-    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(dock.screen_ptr, c.True);
+    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(dock.screen_ptr, true);
 
     if (has_drops) proposeCommand(&icon.dnd_command, icon.command, "%d");
     proposeCommand(&icon.paste_command, icon.command, "%s");
@@ -383,7 +383,7 @@ pub fn wDockDetach(dock: *Dock, icon: *AppIcon) void {
         descriptor.owner = .{ .app_icon = icon };
         stacking_zig.ChangeStackingLevel(image.core, windowlevels.icons);
         iconpaint.wIconPaint(image);
-        if (preferences.auto_arrange_icons) arrange.wArrangeIcons(dock.screen_ptr, c.True);
+        if (preferences.auto_arrange_icons) arrange.wArrangeIcons(dock.screen_ptr, true);
     }
     if (dock.auto_collapse or dock.auto_raise_lower) mouse.left(dock);
 }
@@ -539,7 +539,7 @@ pub fn wClipSnapToHead(clip: *Dock) void {
     const size = iconSize();
     var x = clip.x_pos;
     var y = clip.y_pos;
-    if (screens.wScreenKeepInside(screen, &x, &y, size, size) == 0) return;
+    if (!screens.wScreenKeepInside(screen, &x, &y, size, size)) return;
 
     const head = xinerama.wGetRectForHead(screen, xinerama.wGetHeadForRect(screen, slots.rectAt(clip.x_pos, clip.y_pos)));
     move(

@@ -54,7 +54,7 @@ fn send(src: std.builtin.SourceLocation, kind: message_zig.Kind, format: [*:0]co
     @call(.auto, message_zig.send, .{ src.fn_name.ptr, src.file.ptr, cast(c_int, src.line), kind, format } ++ args);
 }
 
-pub const AbortHandler = fn (dump_core: c_int) callconv(.c) void;
+pub const AbortHandler = fn (dump_core: bool) void;
 var abort_handler: ?*const AbortHandler = null;
 
 /// The handler is for leaving the desktop in order before the program ends.
@@ -69,7 +69,7 @@ pub fn exhausted() noreturn {
     if (abort_handler) |handler| {
         // It may run out of memory as well
         abort_handler = null;
-        handler(0);
+        handler(false);
     }
     std.c.exit(1);
 }

@@ -89,28 +89,28 @@ fn createEmpty() c.Cursor {
     return c.XCreatePixmapCursor(display.dpy, bitmap, bitmap, &black, &black, 0, 0);
 }
 
-/// Returns False if there is none with this name.
-pub fn wFindCursor(name: [*:0]const u8, cursor: *c.Cursor) c.Bool {
+/// Returns false if there is none with this name.
+pub fn wFindCursor(name: [*:0]const u8, cursor: *c.Cursor) bool {
     for (glyphs) |entry| {
         if (std.ascii.eqlIgnoreCase(entry.name, std.mem.span(name))) {
             cursor.* = c.XCreateFontCursor(display.dpy, entry.glyph);
-            return c.True;
+            return true;
         }
     }
-    return c.False;
+    return false;
 }
 
 /// From two files with bitmaps: what is black, and what isn't transparent. Returns
 /// False after a warning if one of them can't be used.
-pub fn wReadCursor(image_file: [*:0]const u8, mask_file: [*:0]const u8, cursor: *c.Cursor) c.Bool {
+pub fn wReadCursor(image_file: [*:0]const u8, mask_file: [*:0]const u8, cursor: *c.Cursor) bool {
     const image = readBitmap(image_file);
     defer if (image) |bitmap| bitmap.free();
     const mask = readBitmap(mask_file);
     defer if (mask) |bitmap| bitmap.free();
-    if (image == null or mask == null) return c.False;
+    if (image == null or mask == null) return false;
     if (image.?.width != mask.?.width or image.?.height != mask.?.height) {
         common.warning(@src(), common.tr("the bitmaps \"%s\" and \"%s\" have different sizes"), .{ image_file, mask_file });
-        return c.False;
+        return false;
     }
 
     var black = std.mem.zeroes(c.XColor);
@@ -127,7 +127,7 @@ pub fn wReadCursor(image_file: [*:0]const u8, mask_file: [*:0]const u8, cursor: 
         @intCast(@max(0, image.?.hot_x)),
         @intCast(@max(0, image.?.hot_y)),
     );
-    return c.True;
+    return true;
 }
 
 const Bitmap = struct {

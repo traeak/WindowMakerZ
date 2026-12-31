@@ -214,7 +214,7 @@ const Resize = struct {
             }
         }
         if (resize.sides.cursor()) |cursor| input.wChangeGrabCursor(cursor);
-        input.wGrabKeyboard(resize.screen.root_win, c.False);
+        input.wGrabKeyboard(resize.screen.root_win, false);
         input.wGrabServer();
         drag.startSize(window, resize.rect);
         resize.toggle();

@@ -485,7 +485,7 @@ pub const Inspector = struct {
         inspector.file = try panel.addField(
             .{ .x = inner_x, .y = y + scale.y(105), .w = inner_w, .h = scale.y(20) },
             font,
-            paint.textOf(wdefaults.wDefaultGetIconFile(window.wm_instance, window.wm_class, c.False)),
+            paint.textOf(wdefaults.wDefaultGetIconFile(window.wm_instance, window.wm_class, false)),
             true,
         );
         inspector.file.key_filter = .{ .context = @ptrCast(inspector), .call = useKey };
@@ -559,7 +559,7 @@ pub const Inspector = struct {
     fn selectWindow(inspector: *Inspector, _: *ui.Widget) void {
         const window = inspector.window;
         const root = window.screen_ptr.root_win;
-        if (input.wGrabPointer(root, c.True, c.ButtonPressMask, cursors.shapes.select) == 0) {
+        if (!input.wGrabPointer(root, true, c.ButtonPressMask, cursors.shapes.select)) {
             common.warning(@src(), "could not grab mouse pointer", .{});
             return;
         }
@@ -617,7 +617,7 @@ pub const Inspector = struct {
 
     /// The one in the configuration.
     fn showSavedIcon(inspector: *Inspector, instance: [*c]const u8, class: [*c]const u8) error{OutOfMemory}!bool {
-        try inspector.file.setText(paint.textOf(wdefaults.wDefaultGetIconFile(instance, class, c.False)));
+        try inspector.file.setText(paint.textOf(wdefaults.wDefaultGetIconFile(instance, class, false)));
         return inspector.showIcon();
     }
 
@@ -789,7 +789,7 @@ pub const Inspector = struct {
         };
         inspector.always_user_icon.setSelected(common.hasAttribute(window, "always_user_icon"));
         inspector.workspace.choose(savedWorkspace(window.screen_ptr, instance, class));
-        try inspector.file.setText(paint.textOf(wdefaults.wDefaultGetIconFile(instance, class, c.False)));
+        try inspector.file.setText(paint.textOf(wdefaults.wDefaultGetIconFile(instance, class, false)));
 
         // The window has to be what its flags say
         _ = try inspector.apply();

@@ -235,7 +235,7 @@ fn updateIcons(window: *const Window) void {
 /// WM_TRANSIENT_FOR has changed: whether this is a dialog, and of which window.
 fn ownerChanged(window: *Window) void {
     var new: c.Window = undefined;
-    if (properties.wGetTransientFor(window.client_win, &new) == 0) {
+    if (!properties.wGetTransientFor(window.client_win, &new)) {
         new = c.None;
     } else if (new == c.None or new == window.client_win) {
         // Of all windows of the program
@@ -283,7 +283,7 @@ fn menuChanged(window: *Window) void {
         applications.wApplicationDestroy(application);
         endGroup(screen, group);
         if (objects.wApplicationOf(window.main_window)) |new| new.menu = appmenu.wAppMenuGet(screen, window.main_window);
-        if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, c.True);
+        if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, true);
     } else application.menu = appmenu.wAppMenuGet(screen, window.main_window);
 
     // So that the menu appears
@@ -337,8 +337,8 @@ fn readNormalHints(window: *Window, wanted: ?Place) void {
     const hints = window.normal_hints orelse common.create(c.XSizeHints);
     window.normal_hints = hints;
     const screen: *const screens.Screen = window.screen_ptr;
-    var old: c_int = 0;
-    if (properties.PropGetNormalHints(window.client_win, hints, &old) == 0) hints.flags = 0;
+    var old = false;
+    if (!properties.PropGetNormalHints(window.client_win, hints, &old)) hints.flags = 0;
     const flags = hints.flags;
 
     if (flags & c.PWinGravity == 0) hints.win_gravity = c.NorthWestGravity;
@@ -364,7 +364,7 @@ fn readNormalHints(window: *Window, wanted: ?Place) void {
     }
 
     const place = wanted orelse return;
-    if (old == 0 or screen.flags.startup) return;
+    if (!old or screen.flags.startup) return;
     if (flags & (c.USPosition | c.PPosition) != 0) {
         place.x.* = hints.x;
         place.y.* = hints.y;

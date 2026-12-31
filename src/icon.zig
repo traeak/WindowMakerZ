@@ -295,7 +295,7 @@ pub fn set_icon_image_from_image(changed: ?*Icon, image: ?*Image) void {
 
 /// What the user wants for this program. Without that the image stays.
 pub fn set_icon_image_from_database(icon: *Icon, instance: [*c]const u8, class: [*c]const u8, command: [*c]const u8) void {
-    const file = wdefaults.get_icon_filename(instance, class, command, c.False);
+    const file = wdefaults.get_icon_filename(instance, class, command, false);
     if (file == null) return;
     forgetImage(icon);
     icon.file = file;
@@ -355,7 +355,7 @@ pub fn get_rimage_icon_from_wm_hints(hinted: ?*Icon) ?*Image {
     const icon = hinted orelse return null;
     const window: *Window = icon.owner orelse return null;
     const hints = window.wm_hints orelse return null;
-    if (hints.icon_pixmap == c.None or x11_client.wWindowExists(hints.icon_pixmap) == 0) {
+    if (hints.icon_pixmap == c.None or !x11_client.wWindowExists(hints.icon_pixmap)) {
         hints.flags &= ~@as(c_long, c.IconPixmapHint);
         return null;
     }
@@ -396,7 +396,7 @@ fn pressed(object: *objects.Object, event: *events.Event) void {
     }
 
     const moved = drag(core, window, event);
-    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(window.screen_ptr, c.True);
+    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(window.screen_ptr, true);
     if (preferences.single_click and !moved) miniaturize.wDeiconifyWindow(window);
 }
 
@@ -407,7 +407,7 @@ fn drag(core: *cores.Core, window: *Window, press: *const events.Event) bool {
     var y = window.icon_y;
     var moved = false;
     var dragged = false;
-    _ = input.wGrabPointer(core.window, c.False, input.drag_events, cursors.shapes.normal);
+    _ = input.wGrabPointer(core.window, false, input.drag_events, cursors.shapes.normal);
     while (true) {
         var event: events.Event = undefined;
         events.wWaitForEvent(c.PointerMotionMask | c.ButtonReleaseMask | c.ButtonPressMask |

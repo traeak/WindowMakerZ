@@ -166,7 +166,7 @@ fn description(allocator: std.mem.Allocator, screen: *screens.Screen) error{OutO
     }
     if (@hasDecl(c, "USE_RANDR")) {
         try add(allocator, &text, "\nRandR: ");
-        try add(allocator, &text, if (global.xext.randr.supported != 0) tr("supported") else tr("unsupported"));
+        try add(allocator, &text, if (global.xext.randr.supported) tr("supported") else tr("unsupported"));
     }
     return text.items;
 }

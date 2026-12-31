@@ -131,7 +131,7 @@ pub fn wGetHeadForPoint(screen: *screen_zig.Screen, point: geometry.Point) c_int
 
 pub fn wGetHeadForPointerLocation(screen: *screen_zig.Screen) c_int {
     var point: geometry.Point = undefined;
-    if (screen.xine_info.count() == 0 or input.wQueryPointer(screen, null, &point.x, &point.y, null) == 0) {
+    if (screen.xine_info.count() == 0 or !input.wQueryPointer(screen, null, &point.x, &point.y, null)) {
         return screen.xine_info.primary_head;
     }
     return wGetHeadForPoint(screen, point);
@@ -147,7 +147,7 @@ pub fn wGetRectForHead(screen: *const screen_zig.Screen, head: c_int) geometry.R
 }
 
 /// The part of the head that windows may use. `total` gets all of it, if it is not null.
-pub fn wGetUsableAreaForHead(screen: *screen_zig.Screen, head: c_int, total: ?*geometry.Area, without_icons: c.Bool) geometry.Area {
+pub fn wGetUsableAreaForHead(screen: *screen_zig.Screen, head: c_int, total: ?*geometry.Area, without_icons: bool) geometry.Area {
     const rect = wGetRectForHead(screen, head);
     const all: geometry.Area = .{
         .x1 = rect.pos.x,
@@ -160,9 +160,9 @@ pub fn wGetUsableAreaForHead(screen: *screen_zig.Screen, head: c_int, total: ?*g
     var area = all;
     if (head >= 0 and head < @max(1, screen.xine_info.count())) {
         const usable = screen.usable.?;
-        area = (if (without_icons != 0) usable.windows else usable.icons)[@intCast(head)];
+        area = (if (without_icons) usable.windows else usable.icons)[@intCast(head)];
     }
-    if (without_icons == 0 or screen.dock == null) return area;
+    if (!without_icons or screen.dock == null) return area;
 
     const dock: *const docks.Dock = screen.dock.?;
     const offset = preferences.icon_size + c.DOCK_EXTRA_SPACE;

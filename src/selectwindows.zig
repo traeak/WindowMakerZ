@@ -27,7 +27,7 @@ pub fn unselectAll(screen: *screens.Screen) void {
 
 /// The user draws a frame around them, beginning with this click.
 pub fn drawFrame(screen: *screens.Screen, press: *const events.Event) void {
-    if (input.wGrabPointer(screen.root_win, c.False, input.drag_events, cursors.shapes.normal) == 0) return;
+    if (!input.wGrabPointer(screen.root_win, false, input.drag_events, cursors.shapes.normal)) return;
     input.wGrabServer();
     unselectAll(screen);
 

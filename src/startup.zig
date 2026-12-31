@@ -183,7 +183,7 @@ fn checkDomain(domain: *const defaults.Domain) void {
 
 fn findExtensions() void {
     display.wFindExtensions();
-    if (global.xext.xkb.supported != 0) return;
+    if (global.xext.xkb.supported) return;
     if (!@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) {
         common.warning(@src(), tr("XKB is not supported."), .{});
     } else if (preferences.modelock) {

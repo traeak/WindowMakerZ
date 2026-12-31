@@ -97,7 +97,7 @@ fn giveToDialog(screen: *screens.Screen, event: *events.Event) void {
 var chain_grab: c_uint = 0;
 
 fn grabForChain(screen: *screens.Screen) void {
-    input.wGrabKeyboard(screen.root_win, c.False);
+    input.wGrabKeyboard(screen.root_win, false);
     chain_grab = input.wKeyboardGrabs;
 }
 

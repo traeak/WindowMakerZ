@@ -210,7 +210,7 @@ fn dockWithName(screen: *screens.Screen, name: [*:0]const u8) ?*docks.Dock {
 
 /// Also if both are NULL.
 fn same(a: [*c]const u8, b: [*c]const u8) bool {
-    return names.WMStrEqual(a, b) != 0;
+    return names.WMStrEqual(a, b);
 }
 
 pub fn wSessionRestoreState(screen: *screens.Screen) void {
