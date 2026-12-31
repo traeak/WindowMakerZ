@@ -292,12 +292,12 @@ pub fn wGetWindowInfo(window: c.Window) ?Info {
 pub fn wChildrenOf(window: c.Window, count: *c_uint) ?[*]c.Window {
     var root: c.Window = undefined;
     var parent: c.Window = undefined;
-    var children: [*c]c.Window = null;
+    var children: ?[*]c.Window = null;
     count.* = 0;
     if (c.XQueryTree(display.dpy, window, &root, &parent, &children, count) == 0) return null;
     defer _ = c.XFree(children);
     const list = common.allocate(c.Window, @max(1, count.*));
-    if (count.* > 0) @memcpy(list[0..count.*], children[0..count.*]);
+    if (count.* > 0) @memcpy(list, children.?[0..count.*]);
     return list.ptr;
 }
 

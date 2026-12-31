@@ -60,13 +60,10 @@ pub fn WMStrEqual(a: ?[*:0]const u8, b: ?[*:0]const u8) bool {
 
 /// NULL if the window does not say it, or not which program. For free().
 pub fn GetCommandForWindow(window: c.Window) ?[*:0]u8 {
-    var words: [*c][*c]u8 = null;
-    var count: c_int = 0;
-    if (!properties.wGetCommand(window, &words, &count) or words == null) return null;
+    const words = properties.wGetCommand(window) orelse return null;
     defer properties.wFreeStrings(words);
-    if (count <= 0) return null;
-    const list = gpa.alloc([]const u8, @intCast(count)) catch common.oom();
+    const list = gpa.alloc([]const u8, words.len) catch common.oom();
     defer gpa.free(list);
-    for (list, words) |*word, text| word.* = sliceOf(text) orelse "";
+    for (list, words) |*word, text| word.* = std.mem.span(text);
     return if (list[0].len > 0) base.words.join(list).ptr else null;
 }

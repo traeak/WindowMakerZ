@@ -91,9 +91,9 @@ pub fn icon_create_for_wwindow(window: *Window) *Icon {
 
 pub fn icon_create_for_dock(
     screen: *screens.Screen,
-    command: [*c]const u8,
-    instance: [*c]const u8,
-    class: [*c]const u8,
+    command: ?[*:0]const u8,
+    instance: ?[*:0]const u8,
+    class: ?[*:0]const u8,
     tile: Tile,
 ) *Icon {
     const icon = create(screen, 0, 0);
@@ -182,10 +182,8 @@ fn scaled(length: c_int, size: c_int, longest: c_int) c_int {
 }
 
 /// Returns false if there is no such image.
-pub fn wIconChangeImageFile(icon: *Icon, file: [*c]const u8) bool {
-    if (file == null) return true;
-    const path = imagefile.FindImage(preferences.icon_path, file);
-    if (path == null) return false;
+pub fn wIconChangeImageFile(icon: *Icon, file: ?[*:0]const u8) bool {
+    const path = imagefile.FindImage(preferences.icon_path, file orelse return true) orelse return false;
     const image = wdefaults.get_rimage_from_file(icon.core.screen_ptr, path, preferences.icon_size);
     if (image == null) {
         common.free(path);
@@ -294,7 +292,7 @@ pub fn set_icon_image_from_image(changed: ?*Icon, image: ?*Image) void {
 }
 
 /// What the user wants for this program. Without that the image stays.
-pub fn set_icon_image_from_database(icon: *Icon, instance: [*c]const u8, class: [*c]const u8, command: [*c]const u8) void {
+pub fn set_icon_image_from_database(icon: *Icon, instance: ?[*:0]const u8, class: ?[*:0]const u8, command: ?[*:0]const u8) void {
     const file = wdefaults.get_icon_filename(instance, class, command, false);
     if (file == null) return;
     forgetImage(icon);

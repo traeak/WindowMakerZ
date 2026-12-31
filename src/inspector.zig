@@ -519,7 +519,7 @@ pub const Inspector = struct {
     }
 
     /// As the index of the item for it.
-    fn savedWorkspace(screen: *screens.Screen, instance: [*c]const u8, class: [*c]const u8) usize {
+    fn savedWorkspace(screen: *screens.Screen, instance: ?[*:0]const u8, class: ?[*:0]const u8) usize {
         const number = wdefaults.wDefaultGetStartWorkspace(screen, instance, class);
         return if (number >= 0 and number < screen.workspaceCount()) @intCast(number + 1) else 0;
     }
@@ -616,7 +616,7 @@ pub const Inspector = struct {
     }
 
     /// The one in the configuration.
-    fn showSavedIcon(inspector: *Inspector, instance: [*c]const u8, class: [*c]const u8) error{OutOfMemory}!bool {
+    fn showSavedIcon(inspector: *Inspector, instance: ?[*:0]const u8, class: ?[*:0]const u8) error{OutOfMemory}!bool {
         try inspector.file.setText(paint.textOf(wdefaults.wDefaultGetIconFile(instance, class, false)));
         return inspector.showIcon();
     }
@@ -651,7 +651,7 @@ pub const Inspector = struct {
         var buffer: [1024]u8 = undefined;
         _ = @call(.auto, c.snprintf, .{ &buffer, buffer.len, format } ++ args);
         inspector.dialog.update();
-        _ = dialogs.wMessageDialog(inspector.window.screen_ptr, title, &buffer, tr("OK"), null, null);
+        _ = dialogs.wMessageDialog(inspector.window.screen_ptr, title, @ptrCast(&buffer), tr("OK"), null, null);
     }
 
     // The settings

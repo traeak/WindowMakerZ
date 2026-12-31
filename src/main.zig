@@ -37,14 +37,14 @@ var restart_arguments: ?[:null]?[*:0]const u8 = null;
 /// Programs have to be told on which screen they were started.
 var several_screens = true;
 
-pub export fn main(count: c_int, arguments: [*c][*c]u8) c_int {
+pub export fn main(count: c_int, arguments: [*:null]?[*:0]u8) c_int {
     global.program.state = .normal;
     global.timestamp.last_event = c.CurrentTime;
     global.timestamp.focus_change = c.CurrentTime;
     global.shortcut.modifiers_mask = 0xff;
 
     // The process that watches over the window manager also needs what follows
-    base.start(arguments[0]);
+    base.start(arguments[0].?);
     const argv: []const [*:0]const u8 = @ptrCast(arguments[0..cast(usize, count)]);
     monitor.listOtherManagers();
     // The options can have mistakes, which we want to explain
@@ -325,8 +325,8 @@ fn createConfiguration() void {
 }
 
 fn chooseLocale() void {
-    if (global.locale != null) {
-        _ = c.setenv("LANG", global.locale, 1);
+    if (global.locale) |locale| {
+        _ = c.setenv("LANG", locale, 1);
         // These would count more
         _ = c.unsetenv("LC_ALL");
         _ = c.unsetenv("LC_MESSAGES");
@@ -334,15 +334,14 @@ fn chooseLocale() void {
         // The same order as for the messages
         for ([_][*:0]const u8{ "LC_ALL", "LC_MESSAGES", "LANG" }) |name| {
             global.locale = std.c.getenv(name);
-            if (global.locale != null and global.locale[0] != 0) break;
+            if (global.locale) |locale| if (locale[0] != 0) break;
         }
     }
     _ = std.c.setlocale(.ALL, "");
     if (@hasDecl(c, "I18N")) display_zig.wUseLocaleForInput();
 
     // For the files of the menu
-    if (global.locale == null) return;
-    const locale = span(@as([*:0]const u8, global.locale));
+    const locale = span(global.locale orelse return);
     if (locale.len == 0 or eql(u8, locale, "C") or eql(u8, locale, "POSIX")) {
         global.locale = null;
         return;

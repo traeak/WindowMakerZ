@@ -19,7 +19,7 @@ pub var program: struct {
 } = .{};
 
 /// The language to use. Null is POSIX or C.
-pub var locale: [*c]const u8 = null;
+pub var locale: ?[*:0]const u8 = null;
 
 pub var timestamp: struct {
     /// Of the last event that we have received.

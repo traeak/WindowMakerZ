@@ -25,12 +25,10 @@ pub fn wGetHeads() []geometry.Rect {
     if (!@hasDecl(c, "USE_XINERAMA")) return &.{};
     if (c.XineramaIsActive(display.dpy) == 0) return &.{};
     var count: c_int = 0;
-    const heads: [*c]c.XineramaScreenInfo = c.XineramaQueryScreens(display.dpy, &count);
-    defer if (heads != null) {
-        _ = c.XFree(heads);
-    };
+    const heads: [*]c.XineramaScreenInfo = c.XineramaQueryScreens(display.dpy, &count) orelse return &.{};
+    defer _ = c.XFree(heads);
     const result = gpa.alloc(geometry.Rect, @intCast(count)) catch common.oom();
-    for (result, 0..) |*one, i| one.* = rect(heads[i].x_org, heads[i].y_org, heads[i].width, heads[i].height);
+    for (result, heads) |*one, head| one.* = rect(head.x_org, head.y_org, head.width, head.height);
     return result;
 }
 

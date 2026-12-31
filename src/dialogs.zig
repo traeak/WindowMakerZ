@@ -28,7 +28,7 @@ const Alert = struct {
     result: c_int = Answer.default,
     done: bool = false,
 
-    fn init(alert: *Alert, screen: *screens.Screen, title: [*c]const u8, message: [*c]const u8, names: [3][*c]const u8) error{OutOfMemory}!void {
+    fn init(alert: *Alert, screen: *screens.Screen, title: ?[*:0]const u8, message: ?[*:0]const u8, names: [3]?[*:0]const u8) error{OutOfMemory}!void {
         const scale: Scale = .current();
         const font = fonts.system(.normal, 0);
         const margin = scale.y(5);
@@ -102,13 +102,13 @@ const Alert = struct {
     }
 };
 
-pub fn wMessageDialog(screen: *screens.Screen, title: [*c]const u8, message: [*c]const u8, default: [*c]const u8, alternate: [*c]const u8, other: [*c]const u8) c_int {
+pub fn wMessageDialog(screen: *screens.Screen, title: ?[*:0]const u8, message: ?[*:0]const u8, default: ?[*:0]const u8, alternate: ?[*:0]const u8, other: ?[*:0]const u8) c_int {
     var alert: Alert = undefined;
     alert.init(screen, title, message, .{ default, alternate, other }) catch common.oom();
     return alert.run();
 }
 
-pub fn wExitDialog(screen: *screens.Screen, title: [*c]const u8, message: [*c]const u8, default: [*c]const u8, alternate: [*c]const u8, other: [*c]const u8) c_int {
+pub fn wExitDialog(screen: *screens.Screen, title: ?[*:0]const u8, message: ?[*:0]const u8, default: ?[*:0]const u8, alternate: ?[*:0]const u8, other: ?[*:0]const u8) c_int {
     var alert: Alert = undefined;
     alert.init(screen, title, message, .{ default, alternate, other }) catch common.oom();
     const scale: Scale = .current();
@@ -143,7 +143,7 @@ const Input = struct {
     history: ?commandline.History = null,
     completion: ?commandline.Completion = null,
 
-    fn init(input: *Input, screen: *screens.Screen, title: [*c]const u8, message: [*c]const u8, text: [*c]const u8) error{OutOfMemory}!void {
+    fn init(input: *Input, screen: *screens.Screen, title: ?[*:0]const u8, message: ?[*:0]const u8, text: ?[*:0]const u8) error{OutOfMemory}!void {
         const scale: Scale = .current();
         const font = fonts.system(.normal, 0);
         input.* = .{ .dialog = undefined, .field = undefined, .ok = undefined };
@@ -178,21 +178,18 @@ const Input = struct {
         input.done = true;
     }
 
-    /// Replaces the text if there is a new one.
-    fn run(input: *Input, text: *[*c]u8) error{OutOfMemory}!bool {
+    /// The answer is for free(). Null if the user cancels it.
+    fn run(input: *Input) error{OutOfMemory}!?[*:0]u8 {
         input.dialog.show(null);
         input.dialog.runUntil(&input.done);
         input.dialog.hide();
         defer input.dialog.deinit();
         if (input.completion) |*completion| completion.deinit();
         defer if (input.history) |*history| history.deinit();
-        if (!input.accepted) return false;
+        if (!input.accepted) return null;
         const line = input.field.text();
         if (input.history) |*history| try history.save(line);
-        const answer = try common.gpa.dupeSentinel(u8, line, 0);
-        if (text.* != null) common.free(text.*);
-        text.* = answer.ptr;
-        return true;
+        return (try common.gpa.dupeSentinel(u8, line, 0)).ptr;
     }
 
     fn help(context: *anyopaque, widget: *ui.Widget, key: ui.Key) bool {
@@ -221,17 +218,18 @@ const Input = struct {
     }
 };
 
-pub fn wInputDialog(screen: *screens.Screen, title: [*c]const u8, message: [*c]const u8, text: *[*c]u8) bool {
+/// Begins with this text. The answer is for free(), and null if the user cancels it.
+pub fn wInputDialog(screen: *screens.Screen, title: ?[*:0]const u8, message: ?[*:0]const u8, text: ?[*:0]const u8) ?[*:0]u8 {
     var input: Input = undefined;
-    input.init(screen, title, message, text.*) catch common.oom();
-    return input.run(text) catch common.oom();
+    input.init(screen, title, message, text) catch common.oom();
+    return input.run() catch common.oom();
 }
 
 /// Like the other one, but for commands. Each name has a history of its own.
-pub fn wAdvancedInputDialog(screen: *screens.Screen, title: [*c]const u8, message: [*c]const u8, name: [*c]const u8, text: *[*c]u8) bool {
+pub fn wAdvancedInputDialog(screen: *screens.Screen, title: ?[*:0]const u8, message: ?[*:0]const u8, name: []const u8, text: ?[*:0]const u8) ?[*:0]u8 {
     var input: Input = undefined;
-    input.init(screen, title, message, text.*) catch common.oom();
-    input.history = commandline.History.load(paint.textOf(name)) catch common.oom();
+    input.init(screen, title, message, text) catch common.oom();
+    input.history = commandline.History.load(name) catch common.oom();
     input.field.key_filter = .{ .context = &input, .call = Input.help };
-    return input.run(text) catch common.oom();
+    return input.run() catch common.oom();
 }

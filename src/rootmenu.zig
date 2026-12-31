@@ -590,7 +590,7 @@ fn expanded(arena: std.mem.Allocator, name: [:0]const u8) [:0]const u8 {
 
 /// For the locale de_AT.UTF-8 it is menu.de_AT.UTF-8, menu.de_AT or menu.de.
 fn translated(arena: std.mem.Allocator, path: []const u8) ?[:0]const u8 {
-    var locale: []const u8 = span(@as(?[*:0]const u8, global.locale) orelse return null);
+    var locale: []const u8 = span(global.locale orelse return null);
     if (existing(arena, path, locale)) |found| return found;
     for ([_]u8{ '.', '_' }) |separator| {
         locale = locale[0 .. std.mem.findScalar(u8, locale, separator) orelse continue];

@@ -442,8 +442,7 @@ fn chooseImage(_: *menus.Menu, entry: *menus.Entry) void {
     defer common.release(icon);
     defer icon.editing = false;
 
-    var file: [*c]u8 = null;
-    if (!iconchooser.wIconChooserDialog(screen, &file, icon.wm_instance, icon.wm_class)) return;
+    const file = iconchooser.wIconChooserDialog(screen, icon.wm_instance, icon.wm_class) orelse return;
     defer common.free(file);
     if (icon.destroyed) return;
     if (!icons.wIconChangeImageFile(icon.icon, file)) {

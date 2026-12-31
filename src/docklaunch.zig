@@ -97,16 +97,16 @@ pub fn launch(icon: *AppIcon, kind: Kind) void {
 fn execute(icon: *AppIcon, command: [*:0]const u8, saved: ?savedstates.State) c.pid_t {
     const screen = screenOf(icon);
     // It may ask the user, and the icon may get another command in the settings meanwhile
-    const line: [*c]u8 = line: {
+    const expanded = expanded: {
         const copy = common.copyText(command);
         defer common.free(copy);
         const question: dockmenu.Question = .begin();
         defer question.end();
-        break :line commands.ExpandOptions(screen, copy);
+        break :expanded commands.ExpandOptions(screen, copy);
     };
-    defer common.free(line);
+    defer common.free(expanded);
 
-    const pid = if (line != null and !icon.destroyed) start(screen, line) else 0;
+    const pid = if (icon.destroyed) 0 else if (expanded) |line| start(screen, line) else 0;
     if (pid <= 0) {
         if (saved) |state| state.free();
         return pid;
@@ -115,7 +115,7 @@ fn execute(icon: *AppIcon, command: [*:0]const u8, saved: ?savedstates.State) c.
         const is_everywhere = icon.dock == screen.dock or icon.dock.?.type == .drawer or icon.omnipresent;
         break :new .{ .workspace = if (is_everywhere) -1 else screen.current_workspace };
     };
-    savedstates.wWindowAddSavedState(icon.wm_instance, icon.wm_class, line, pid, state);
+    savedstates.wWindowAddSavedState(icon.wm_instance, icon.wm_class, expanded, pid, state);
     loop.wAddDeathHandler(pid, ended, screen);
     return pid;
 }
@@ -153,7 +153,7 @@ fn ended(pid: c.pid_t, status: c_uint, data: ?*anyopaque) callconv(.c) void {
     const command = if (has_drops and icon.drop_launch) icon.dnd_command else if (icon.paste_launch) icon.paste_command else icon.command;
     var text: [c.PATH_MAX]u8 = undefined;
     _ = c.snprintf(&text, text.len, tr("Could not execute command \"%s\""), command);
-    _ = dialogs.wMessageDialog(screen, tr("Error"), &text, tr("OK"), null, null);
+    _ = dialogs.wMessageDialog(screen, tr("Error"), @ptrCast(&text), tr("OK"), null, null);
 }
 
 /// The icon may be in another dock now, and the one where it was may be gone.
@@ -227,9 +227,9 @@ pub fn wDockFindIconForWindow(dock: *Dock, window: c.Window) ?*AppIcon {
 }
 
 const Program = struct {
-    instance: [*c]u8 = null,
-    class: [*c]u8 = null,
-    command: [*c]u8 = null,
+    instance: ?[*:0]const u8 = null,
+    class: ?[*:0]const u8 = null,
+    command: ?[*:0]u8 = null,
 
     fn belongsTo(program: Program, icon: *const AppIcon, any_command: bool) bool {
         if (icon.wm_instance == null and icon.wm_class == null) return false;

@@ -23,8 +23,8 @@ pub fn wReportErrors() void {
     _ = c.XSetErrorHandler(report);
 }
 
-fn report(display: ?*c.Display, failed: [*c]c.XErrorEvent) callconv(.c) c_int {
-    const failure = failed.*;
+fn report(display: ?*c.Display, failed: ?*c.XErrorEvent) callconv(.c) c_int {
+    const failure = failed.?.*;
     if (isExpected(failure)) return 0;
 
     var reason: [256]u8 = undefined;
@@ -67,7 +67,7 @@ pub fn wHaveErrors() bool {
     return something_failed;
 }
 
-fn remember(_: ?*c.Display, _: [*c]c.XErrorEvent) callconv(.c) c_int {
+fn remember(_: ?*c.Display, _: ?*c.XErrorEvent) callconv(.c) c_int {
     something_failed = true;
     return -1;
 }

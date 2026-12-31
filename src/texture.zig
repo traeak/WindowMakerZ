@@ -88,7 +88,7 @@ pub const MultiGradient = struct {
     colors: []const c.RColor,
 
     fn render(gradient: *const MultiGradient, w: c_uint, h: c_uint) ?*c.RImage {
-        const pointers = gpa.allocSentinel([*c]c.RColor, gradient.colors.len, null) catch common.oom();
+        const pointers = gpa.allocSentinel(?*c.RColor, gradient.colors.len, null) catch common.oom();
         defer gpa.free(pointers);
         for (pointers, gradient.colors) |*pointer, *color| pointer.* = @constCast(color);
         return c.RRenderMultiGradient(w, h, pointers.ptr, gradient.direction.style());

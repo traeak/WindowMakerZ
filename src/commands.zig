@@ -132,12 +132,10 @@ const Texts = struct {
     fn ask(texts: Texts, screen: *screens.Screen, has_history: bool) ?[*:0]u8 {
         const title = translated(texts.title orelse "Program Arguments");
         const message = translated(texts.message orelse "Enter command arguments:");
-        var answer: [*c]u8 = null;
-        const accepted = if (has_history)
-            dialogs.wAdvancedInputDialog(screen, title, message, if (texts.name) |name| name.ptr else null, &answer)
+        return if (has_history)
+            dialogs.wAdvancedInputDialog(screen, title, message, texts.name orelse "", null)
         else
-            dialogs.wInputDialog(screen, title, message, &answer);
-        return if (accepted) answer else null;
+            dialogs.wInputDialog(screen, title, message, null);
     }
 
     /// The translation of an empty text describes the translations.

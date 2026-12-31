@@ -195,7 +195,7 @@ pub const IconChooser = struct {
         const own = try gpa.dupeSentinel(u8, path, 0);
         defer gpa.free(own);
         _ = c.snprintf(&buffer, buffer.len, tr("Could not open directory \"%s\":\n%s"), own.ptr, reason);
-        _ = dialogs.wMessageDialog(chooser.dialog.screen.?, tr("Error"), &buffer, tr("OK"), null, null);
+        _ = dialogs.wMessageDialog(chooser.dialog.screen.?, tr("Error"), @ptrCast(&buffer), tr("OK"), null, null);
     }
 
     fn reasonOf(e: anyerror) [*:0]const u8 {
@@ -283,9 +283,9 @@ pub const IconChooser = struct {
     }
 };
 
-/// Waits for the result. The caller frees the name.
+/// Waits for the result.
 const Waiter = struct {
-    file: [*c]u8 = null,
+    file: ?[*:0]u8 = null,
     done: bool = false,
 
     fn call(context: *anyopaque, file: ?[:0]const u8) void {
@@ -295,15 +295,10 @@ const Waiter = struct {
     }
 };
 
-pub fn wIconChooserDialog(screen: *screens.Screen, file: *[*c]u8, instance: [*c]const u8, class: [*c]const u8) bool {
+/// The file that the user chooses, for free(). Null if there is none.
+pub fn wIconChooserDialog(screen: *screens.Screen, instance: ?[*:0]const u8, class: ?[*:0]const u8) ?[*:0]u8 {
     var waiter: Waiter = .{};
-    _ = IconChooser.open(
-        screen,
-        if (instance != null) instance else null,
-        if (class != null) class else null,
-        .{ .context = &waiter, .call = Waiter.call },
-    );
+    _ = IconChooser.open(screen, instance, class, .{ .context = &waiter, .call = Waiter.call });
     DialogWindow.runAmongOthers(&waiter.done);
-    file.* = waiter.file;
-    return waiter.file != null;
+    return waiter.file;
 }

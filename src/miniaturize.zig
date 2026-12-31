@@ -199,7 +199,7 @@ fn createIcon(window: *Window, place: Place) void {
         return;
     }
     var buffer: [32]u8 = undefined;
-    const title: [*c]const u8 = window.frame.?.title orelse
+    const title: [*:0]const u8 = window.frame.?.title orelse
         (std.fmt.bufPrintSentinel(&buffer, "(id=0x{x})", .{window.client_win}, 0) catch unreachable).ptr;
     common.warning(@src(), tr("creation of mini-preview failed for window \"%s\""), .{title});
 }

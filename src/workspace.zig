@@ -146,7 +146,7 @@ pub fn wWorkspaceDelete(screen: *screens.Screen, number: c_int) bool {
         if (isOmnipresent(window) or window.frame.?.workspace != number) continue;
         var text: [256]u8 = undefined;
         _ = c.snprintf(&text, text.len, tr("Workspace \"%s\" in use; cannot delete"), workspace.name);
-        _ = dialogs.wMessageDialog(screen, tr("Error"), &text, tr("OK"), null, null);
+        _ = dialogs.wMessageDialog(screen, tr("Error"), @ptrCast(&text), tr("OK"), null, null);
         return false;
     }
 

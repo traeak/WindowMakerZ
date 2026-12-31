@@ -1,6 +1,7 @@
 //! What the frame of a window or a menu looks like: the title bar, its buttons
 //! and the resize bar. The rest of the frames is in framewin.zig.
 
+const std = @import("std");
 const common = @import("common.zig");
 const cores = @import("x11/window.zig");
 const c = common.c;
@@ -238,7 +239,7 @@ fn drawSymbol(frame: *const framewin.Frame, canvas: Canvas, symbol: *const Image
 /// Two letters for the keyboard layout.
 fn drawLanguage(frame: *const framewin.Frame, canvas: Canvas, pushed: bool) void {
     if (!has_language) return;
-    const label = paint.textOf(&frame.language_label);
+    const label = std.mem.sliceTo(&frame.language_label, 0);
     if (label.len == 0) return;
     const start: i32 = if (pushed) 2 else 1;
     const area: render.Rect = .{ .x = start, .y = start, .w = canvas.image.width - 3, .h = canvas.image.height - 3 };

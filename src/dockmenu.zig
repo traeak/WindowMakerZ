@@ -65,7 +65,7 @@ pub const Question = struct {
     }
 };
 
-pub fn askForText(screen: *Screen, title: [*:0]const u8, message: [*:0]const u8, text: *[*c]u8) bool {
+pub fn askForText(screen: *Screen, title: [*:0]const u8, message: [*:0]const u8, text: ?[*:0]const u8) ?[*:0]u8 {
     const question: Question = .begin();
     defer question.end();
     return dialogs.wInputDialog(screen, title, message, text);
@@ -107,11 +107,11 @@ fn meantBy(entry: *const Entry) Icons {
 fn renameWorkspace(_: *Menu, entry: *Entry) void {
     const screen: *Screen = dockOf(entry).screen_ptr;
     const number = screen.current_workspace;
-    var name: [*c]u8 = common.copyText(workspace_zig.at(screen, number).name);
-    defer common.free(name);
     var message: [128]u8 = undefined;
     _ = c.snprintf(&message, message.len, tr("Type the name for workspace %i:"), number + 1);
-    if (askForText(screen, tr("Rename Workspace"), @ptrCast(&message), &name)) workspace_zig.wWorkspaceRename(screen, number, name);
+    const name = askForText(screen, tr("Rename Workspace"), @ptrCast(&message), workspace_zig.at(screen, number).name) orelse return;
+    defer common.free(name);
+    workspace_zig.wWorkspaceRename(screen, number, name);
 }
 
 fn toggleOmnipresent(_: *Menu, entry: *Entry) void {

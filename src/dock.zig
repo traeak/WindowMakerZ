@@ -230,15 +230,14 @@ pub fn askForCommand(icon: *AppIcon, title: [*:0]const u8) Answer {
     icon.editing = true;
     defer icon.editing = false;
 
-    var text: [*c]u8 = null;
-    const answered = dockmenu.askForText(screenOf(icon), title, tr("Type the command used to launch the application"), &text);
-    if (answered and !icon.destroyed and text != null and !isNoCommand(text)) {
-        icon.command = text;
-        return .told;
+    const answer = dockmenu.askForText(screenOf(icon), title, tr("Type the command used to launch the application"), null);
+    if (icon.destroyed) {
+        common.free(answer);
+        return .gone;
     }
-    common.free(text);
-    if (icon.destroyed) return .gone;
-    return if (answered) .told else .cancelled;
+    const command = answer orelse return .cancelled;
+    if (isNoCommand(command)) common.free(command) else icon.command = command;
+    return .told;
 }
 
 /// This is how the saved state says that there is none.

@@ -42,7 +42,7 @@ fn itemChosen(_: *menus.Menu, entry: *menus.Entry) void {
 const Parser = struct {
     screen: *screens.Screen,
     window: c.Window,
-    lines: []const [*c]u8,
+    lines: []const [*:0]const u8,
     next: usize = 1,
 
     /// The menu that begins in the next line, with its submenus.
@@ -133,8 +133,8 @@ fn addEntry(to: *menus.Menu, text: [*:0]const u8) *menus.Entry {
     return menus.wMenuInsertCallback(to, null, shortened(text, &buffer), null, null);
 }
 
-fn rest(line: [*c]const u8, start: c_int) [*:0]const u8 {
-    return @ptrCast(line + @as(usize, @intCast(start)));
+fn rest(line: [*:0]const u8, start: c_int) [*:0]const u8 {
+    return line + @as(usize, @intCast(start));
 }
 
 fn shortened(text: [*:0]const u8, buffer: *Text) [*:0]const u8 {
@@ -146,16 +146,13 @@ fn shortened(text: [*:0]const u8, buffer: *Text) [*:0]const u8 {
 
 /// NULL if the program has none, or if it has an error.
 pub fn wAppMenuGet(screen: *screens.Screen, window: c.Window) ?*menus.Menu {
-    var list: [*c][*c]u8 = undefined;
-    var count: c_int = undefined;
-    if (!properties.wGetStrings(window, global.atom.wmaker.menu, &list, &count)) return null;
-    defer properties.wFreeStrings(list);
-    if (count < 1) return null;
-    if (!std.mem.eql(u8, std.mem.span(list[0]), "WMMenu 0")) {
-        common.warning(@src(), tr("appmenu: unknown version of WMMenu in window %lx: %s"), .{ window, list[0] });
+    const lines = properties.wGetStrings(window, global.atom.wmaker.menu) orelse return null;
+    defer properties.wFreeStrings(lines);
+    if (!std.mem.eql(u8, std.mem.span(lines[0]), "WMMenu 0")) {
+        common.warning(@src(), tr("appmenu: unknown version of WMMenu in window %lx: %s"), .{ window, lines[0] });
         return null;
     }
-    var parser: Parser = .{ .screen = screen, .window = window, .lines = list[0..@intCast(count)] };
+    var parser: Parser = .{ .screen = screen, .window = window, .lines = lines };
     const menu = parser.menu() catch return null;
     menu.parent = null;
     return menu;

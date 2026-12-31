@@ -65,7 +65,7 @@ pub fn completeProperties(window: *const windows.Window) void {
 /// Unless it has one.
 fn give(command: processes.Command, window: c.Window) void {
     const known = names.GetCommandForWindow(window);
-    if (known != null) common.free(known) else properties.wSetCommand(window, @ptrCast(command.words.ptr), common.cast(c_int, command.words.len));
+    if (known != null) common.free(known) else properties.wSetCommand(window, @ptrCast(command.words));
 }
 
 /// It leads itself.
@@ -132,11 +132,9 @@ fn create(screen: *const screens.Screen, original: c.Window, instance: [*:0]cons
     defer common.free(hints);
     lead(leader, hints orelse &none);
 
-    var words: [*c][*c]u8 = null;
-    var count: c_int = 0;
-    if (properties.wGetCommand(original, &words, &count) and count > 0) {
-        properties.wSetCommand(leader, words, count);
-        properties.wFreeStrings(words);
+    if (properties.wGetCommand(original)) |words| {
+        defer properties.wFreeStrings(words);
+        properties.wSetCommand(leader, words);
     }
     return leader;
 }

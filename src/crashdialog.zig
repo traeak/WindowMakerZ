@@ -44,13 +44,13 @@ const CrashDialog = struct {
 
         var buffer: [512]u8 = undefined;
         _ = c.snprintf(&buffer, buffer.len, tr("Window Maker received signal %i."), signal);
-        _ = try panel.addLabel(at(scale, 10, 90, width - 20, 40), .{ .text = paint.textOf(&buffer), .font = font, .alignment = .center });
+        _ = try panel.addLabel(at(scale, 10, 90, width - 20, 40), .{ .text = paint.textOf(@ptrCast(&buffer)), .font = font, .alignment = .center });
         // The %s is an address for mail
         _ = c.snprintf(&buffer, buffer.len, tr(" This fatal error occurred probably due to a bug." ++
             " Please fill the included BUGFORM and report it to %s."), @as([*:0]const u8, c.PACKAGE_BUGREPORT));
         _ = try panel.addLabel(
             at(scale, 10, 130, width - 20, 100),
-            .{ .text = paint.textOf(&buffer), .font = font, .wrap = true },
+            .{ .text = paint.textOf(@ptrCast(&buffer)), .font = font, .wrap = true },
         );
 
         _ = try panel.addFrame(at(scale, 10, 240, width - 20, 50), paint.textOf(tr("What do you want to do now?")), font);

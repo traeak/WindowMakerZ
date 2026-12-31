@@ -14,8 +14,8 @@ const Color = render.Color;
 pub const black: Color = .{ .red = 0, .green = 0, .blue = 0, .alpha = 255 };
 pub const white: Color = .{ .red = 255, .green = 255, .blue = 255, .alpha = 255 };
 
-pub fn textOf(string: [*c]const u8) []const u8 {
-    return if (string == null) "" else std.mem.span(@as([*:0]const u8, string));
+pub fn textOf(string: ?[*:0]const u8) []const u8 {
+    return std.mem.span(string orelse return "");
 }
 
 pub fn colorOf(color: c.RColor) Color {

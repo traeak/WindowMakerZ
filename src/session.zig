@@ -58,7 +58,7 @@ fn describe(window: *window_zig.Window, application: ?*application_zig.Applicati
     const source = if (main_window != c.None) main_window else window.client_win;
     const icon: ?*appicons.AppIcon = if (application) |known| known.app_icon else null;
 
-    const command: [*c]u8 = names.GetCommandForWindow(source) orelse command: {
+    const command: [*:0]u8 = names.GetCommandForWindow(source) orelse command: {
         const its_icon = icon orelse return null;
         break :command common.copyText(its_icon.command orelse return null);
     };
@@ -107,7 +107,7 @@ fn workspaceWithName(screen: *screens.Screen, name: [*:0]const u8) c_int {
 }
 
 /// The clip of a workspace has the name of the workspace, a drawer that of its icon.
-fn nameOfDock(screen: *screens.Screen, dock: *docks.Dock) [*c]const u8 {
+fn nameOfDock(screen: *screens.Screen, dock: *docks.Dock) ?[*:0]const u8 {
     if (dock == screen.dock) return "Dock";
     for (workspace_zig.all(screen)) |workspace| {
         if (dock == workspace.clip) return workspace.name;
@@ -209,9 +209,7 @@ fn dockWithName(screen: *screens.Screen, name: [*:0]const u8) ?*docks.Dock {
 }
 
 /// Also if both are NULL.
-fn same(a: [*c]const u8, b: [*c]const u8) bool {
-    return names.WMStrEqual(a, b);
-}
+const same = names.WMStrEqual;
 
 pub fn wSessionRestoreState(screen: *screens.Screen) void {
     const session = plist.sessionOf(screen) orelse return;

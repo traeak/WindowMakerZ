@@ -176,7 +176,7 @@ pub const DockSettings = struct {
         y: i32,
         h: i32,
         title: [*:0]const u8,
-        text: [*c]const u8,
+        text: ?[*:0]const u8,
         help: ?[*:0]const u8,
         enabled: bool,
     ) error{OutOfMemory}!*ui.Widget {
@@ -245,13 +245,13 @@ pub const DockSettings = struct {
         const icon = settings.icon;
         const file = try nonEmpty(settings.file);
         defer if (file) |name| common.free(name);
-        if (icons.wIconChangeImageFile(icon.icon, file orelse null)) {
+        if (icons.wIconChangeImageFile(icon.icon, file)) {
             iconpaint.wIconPaint(icon.icon);
-            wdefaults.wDefaultChangeIcon(icon.wm_instance, icon.wm_class, file orelse null);
+            wdefaults.wDefaultChangeIcon(icon.wm_instance, icon.wm_class, file);
         } else {
             var buffer: [1024]u8 = undefined;
             _ = c.snprintf(&buffer, buffer.len, tr("Could not open specified icon file: %s"), @as([*:0]const u8, file orelse ""));
-            const answer = dialogs.wMessageDialog(settings.dialog.screen.?, tr("Error"), &buffer, tr("OK"), tr("Ignore"), null);
+            const answer = dialogs.wMessageDialog(settings.dialog.screen.?, tr("Error"), @ptrCast(&buffer), tr("OK"), tr("Ignore"), null);
             if (answer == dialogs.Answer.default or settings.closed) return false;
         }
 

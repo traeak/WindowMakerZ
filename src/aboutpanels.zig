@@ -171,7 +171,7 @@ fn description(allocator: std.mem.Allocator, screen: *screens.Screen) error{OutO
     return text.items;
 }
 
-fn add(allocator: std.mem.Allocator, text: *std.ArrayList(u8), part: [*c]const u8) error{OutOfMemory}!void {
+fn add(allocator: std.mem.Allocator, text: *std.ArrayList(u8), part: ?[*:0]const u8) error{OutOfMemory}!void {
     try text.appendSlice(allocator, paint.textOf(part));
 }
 

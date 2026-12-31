@@ -291,33 +291,39 @@ pub fn wAtoms(names: [*]const [*:0]const u8, count: c_int, atoms: [*]c.Atom) voi
     _ = c.XInternAtoms(display.dpy, @ptrCast(@constCast(names)), count, c.False, atoms);
 }
 
-/// A list of strings, each with a null byte at the end. Free it with XFreeStringList().
-fn readStrings(window: c.Window, name: c.Atom, drop_last: bool, list: *[*c][*c]u8, count: *c_int) bool {
-    const text = readText(window, name, c.XA_STRING, false) orelse return false;
+/// A list of strings, each with a null byte at the end. Null instead of an empty one.
+fn readStrings(window: c.Window, name: c.Atom, drop_last: bool) ?[]const [*:0]u8 {
+    const text = readText(window, name, c.XA_STRING, false) orelse return null;
     defer gpa.free(text);
     var length = text.len;
     if (drop_last and length > 0 and text[length - 1] == 0) length -= 1;
     var property: c.XTextProperty = .{ .value = text.ptr, .encoding = c.XA_STRING, .format = 8, .nitems = length };
-    return c.XTextPropertyToStringList(&property, list, count) != 0;
+    var list: ?[*][*:0]u8 = null;
+    var count: c_int = 0;
+    if (c.XTextPropertyToStringList(&property, @ptrCast(&list), &count) == 0) return null;
+    const strings = list orelse return null;
+    if (count > 0) return strings[0..@intCast(count)];
+    c.XFreeStringList(@ptrCast(strings));
+    return null;
 }
 
-/// Free the list with wFreeStrings().
-pub fn wGetStrings(window: c.Window, name: c.Atom, list: *[*c][*c]u8, count: *c_int) bool {
-    return readStrings(window, name, false, list, count);
+/// Free the list with wFreeStrings(). It has at least one string.
+pub fn wGetStrings(window: c.Window, name: c.Atom) ?[]const [*:0]u8 {
+    return readStrings(window, name, false);
 }
 
-pub fn wFreeStrings(list: [*c][*c]u8) void {
-    c.XFreeStringList(list);
+pub fn wFreeStrings(list: []const [*:0]u8) void {
+    c.XFreeStringList(@ptrCast(@constCast(list.ptr)));
 }
 
-/// The command and its arguments.
-pub fn wGetCommand(window: c.Window, list: *[*c][*c]u8, count: *c_int) bool {
-    return readStrings(window, c.XA_WM_COMMAND, true, list, count);
+/// The command and its arguments, like wGetStrings().
+pub fn wGetCommand(window: c.Window) ?[]const [*:0]u8 {
+    return readStrings(window, c.XA_WM_COMMAND, true);
 }
 
-pub fn wSetCommand(window: c.Window, list: [*c][*c]u8, count: c_int) void {
+pub fn wSetCommand(window: c.Window, words: []const [*:0]const u8) void {
     changed(window, c.XA_WM_COMMAND);
-    _ = c.XSetCommand(display.dpy, window, list, count);
+    _ = c.XSetCommand(display.dpy, window, @ptrCast(@constCast(words.ptr)), cast(c_int, words.len));
 }
 
 /// The title of a window as it was before _NET_WM_NAME, or NULL.
@@ -348,13 +354,15 @@ fn readName(window: c.Window, name: c.Atom) ?[*:0]u8 {
     }
     // It may be in COMPOUND_TEXT
     var value: c.XTextProperty = .{ .value = text.ptr, .encoding = property.kind, .format = 8, .nitems = std.mem.len(text.ptr) };
-    var list: [*c][*c]u8 = null;
+    var list: ?[*]?[*:0]u8 = null;
     var count: c_int = 0;
-    if (c.XmbTextPropertyToTextList(display.dpy, &value, &list, &count) < c.Success or list == null) return text.ptr;
-    defer c.XFreeStringList(list);
-    if (count < 1 or list[0] == null) return text.ptr;
+    if (c.XmbTextPropertyToTextList(display.dpy, &value, @ptrCast(&list), &count) < c.Success) return text.ptr;
+    const strings = list orelse return text.ptr;
+    defer c.XFreeStringList(@ptrCast(strings));
+    if (count < 1) return text.ptr;
+    const first = strings[0] orelse return text.ptr;
     defer gpa.free(text);
-    return common.copyText(list[0]);
+    return common.copyText(first);
 }
 
 fn fromLatin1(text: []const u8) [:0]u8 {
@@ -391,7 +399,7 @@ pub fn PropGetWMClass(window: c.Window) Class {
     return .{ .instance = common.copyText(first.ptr), .class = common.copyText(second), .is_known = true };
 }
 
-pub fn wSetClass(window: c.Window, instance: [*c]const u8, class: [*c]const u8) void {
+pub fn wSetClass(window: c.Window, instance: ?[*:0]const u8, class: ?[*:0]const u8) void {
     changed(window, c.XA_WM_CLASS);
     var hint: c.XClassHint = .{ .res_name = @constCast(instance), .res_class = @constCast(class) };
     _ = c.XSetClassHint(display.dpy, window, &hint);

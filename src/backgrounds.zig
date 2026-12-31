@@ -64,7 +64,7 @@ fn failed(function: [*:0]const u8) void {
     common.err(@src(), tr("%s failed, can't set workspace specific background image (%s)"), .{ function, reason() });
 }
 
-fn reason() [*c]const u8 {
+fn reason() [*:0]const u8 {
     return c.strerror(std.c._errno().*);
 }
 
