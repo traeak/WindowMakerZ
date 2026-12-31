@@ -115,6 +115,12 @@ pub fn wAppIconTouchesHead(icon: *const appicons.AppIcon, head: c_int) bool {
     return touches(core.screen_ptr, icon.x_pos, icon.y_pos, core, head);
 }
 
+/// Icons leave the place next to it free there.
+pub fn isDockOn(screen: *const screen_zig.Screen, head: c_int) bool {
+    const dock = screen.dock orelse return false;
+    return screen.xine_info.count() < 2 or wAppIconTouchesHead(docks.mainIcon(dock), head);
+}
+
 fn touches(screen: *const screen_zig.Screen, x: c_int, y: c_int, core: *const cores.Core, head: c_int) bool {
     const rect: Rect = .{ .x = x, .y = y, .w = core.width, .h = core.height };
     return freespace.commonArea(rect, rectOfHead(screen, head)) != 0;
@@ -172,7 +178,7 @@ pub fn wGetUsableAreaForHead(screen: *screen_zig.Screen, head: c_int, total: ?*g
         if (wAppIconTouchesHead(docks.mainIcon(dock), head)) {
             if (dock.on_right_side) area.x2 -= offset else area.x1 += offset;
         }
-    } else if (preferences.no_window_over_icons and preferences.icon_yard.vertical) {
+    } else if (preferences.no_window_over_icons and preferences.icon_yard.vertical and isDockOn(screen, head)) {
         // The icons are next to the dock if both are on the same side
         const icons_on_right_side = preferences.icon_yard.at_right;
         if (dock.on_right_side and icons_on_right_side) area.x2 -= offset;

@@ -29,7 +29,7 @@ const Yard = struct {
         const size: c_int = preferences.icon_size;
         const style = preferences.icon_yard;
         var area = xinerama.wGetUsableAreaForHead(screen, head, null, false);
-        if (screen.dock != null) {
+        if (xinerama.isDockOn(screen, head)) {
             const offset = size + c.DOCK_EXTRA_SPACE;
             if (screen.dock.?.on_right_side) area.x2 -= offset else area.x1 += offset;
         }

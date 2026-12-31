@@ -74,9 +74,9 @@ pub fn PlaceIcon(screen: *screens.Screen, x: *c_int, y: *c_int, head: c_int) voi
     const size: i64 = preferences.icon_size;
     var area = areaOf(screen, head, false);
     // Not under the dock
-    if (screen.dock) |dock| {
+    if (xinerama.isDockOn(screen, head)) {
         const offset = size + c.DOCK_EXTRA_SPACE;
-        if (dock.on_right_side) area.x2 -= offset else area.x1 += offset;
+        if (screen.dock.?.on_right_side) area.x2 -= offset else area.x1 += offset;
     }
     const place = freeSlot(screen, area, size) orelse Point{ .x = 0, .y = 0 };
     x.* = cast(c_int, place.x);
