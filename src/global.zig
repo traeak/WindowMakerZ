@@ -26,6 +26,8 @@ pub var timestamp: struct {
     last_event: c.Time = 0,
     /// When the focus was set for the last time.
     focus_change: c.Time = 0,
+    /// When the user last started a program with us, or 0.
+    launch: c.Time = 0,
 } = .{};
 
 /// The files with the configuration. Null until they are read.

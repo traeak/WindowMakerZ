@@ -462,6 +462,7 @@ pub fn ExecuteShellCommand(screen: *screens.Screen, command: [*:0]const u8) void
 /// Returns null after a message if that was not possible.
 fn fork() ?c.pid_t {
     const pid = std.c.fork();
+    global.timestamp.launch = global.timestamp.last_event;
     if (pid >= 0) return pid;
     common.err(@src(), "cannot fork a new process", .{});
     return null;

@@ -4,6 +4,7 @@
 const std = @import("std");
 const Arguments = @import("base").words.Arguments;
 const common = @import("common.zig");
+const global = @import("global.zig");
 const dialogs = @import("dialogs.zig");
 const timers = @import("timers.zig");
 const dock_file = @import("dock.zig");
@@ -132,6 +133,7 @@ fn start(screen: *Screen, line: [*:0]const u8) c.pid_t {
     if (arguments.len == 0) return 0;
 
     const pid = std.c.fork();
+    global.timestamp.launch = global.timestamp.last_event;
     if (pid != 0) return pid;
     main.SetupEnvironment(screen);
     if (@hasDecl(c, "HAVE_SETSID")) _ = std.c.setsid();

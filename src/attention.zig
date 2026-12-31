@@ -5,6 +5,7 @@
 const std = @import("std");
 const common = @import("common.zig");
 const ewmh = @import("ewmh.zig");
+const global = @import("global.zig");
 const objects = @import("x11/objects.zig");
 const properties = @import("x11/properties.zig");
 const screens = @import("screen.zig");
@@ -45,6 +46,10 @@ pub fn focusFor(screen: *const screens.Screen, window: *const windows.Window, ow
     const focused: *const windows.Window = screen.focused_window orelse return .take;
     if (!focused.flags.focused) return .take;
     const last = userTime(focused.client_win) orelse return .take;
+    // A program that was running already may only know when the user last used it, but not that
+    // the user has started it again from the dock or a menu
+    const launch: u32 = @truncate(global.timestamp.launch);
+    if (launch != 0 and !isBefore(launch, last)) return .take;
     return if (isBefore(time, last)) .ask else .take;
 }
 
