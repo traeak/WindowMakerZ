@@ -35,6 +35,7 @@ const workspacesets = @import("workspacesets.zig");
 const xinerama = @import("xinerama.zig");
 const Set = workspacesets.Set;
 const c = common.c;
+const cast = common.cast;
 const gpa = common.gpa;
 const tr = common.tr;
 const isOmnipresent = common.isOmnipresent;
@@ -106,7 +107,23 @@ pub fn forNewWindows(screen: *const screens.Screen) c_int {
 /// The one that a clip belongs to.
 pub fn ofClip(clip: *const docks.Dock) c_int {
     for (all(clip.screen_ptr), 0..) |workspace, i| if (workspace.clip == clip) return @intCast(i);
-    return active(clip.screen_ptr);
+    return workspacesets.ofPrimary(clip.screen_ptr).current;
+}
+
+/// Whether an icon that is on all workspaces is in both clips: those of one monitor.
+pub fn haveSameIcons(a: *const docks.Dock, b: *const docks.Dock) bool {
+    const one = at(a.screen_ptr, ofClip(a));
+    const other = at(b.screen_ptr, ofClip(b));
+    return one.home == other.home or one.set.isShared();
+}
+
+/// Null if the clip is on its monitor with this place.
+pub fn keepClipInside(screen: *const screens.Screen, set: *const Set, x: c_int, y: c_int) ?struct { x: c_int, y: c_int } {
+    const head = xinerama.wGetRectForHead(screen, if (set.isShared()) return null else set.head orelse return null);
+    const size = docks.iconSize();
+    const new_x = std.math.clamp(x, head.pos.x, @max(head.pos.x, head.pos.x + cast(c_int, head.size.width) - size));
+    const new_y = std.math.clamp(y, head.pos.y, @max(head.pos.y, head.pos.y + cast(c_int, head.size.height) - size));
+    return if (new_x == x and new_y == y) null else .{ .x = new_x, .y = new_y };
 }
 
 // The user counts only those of one set. `beside` is any of them
@@ -238,7 +255,7 @@ pub fn makeIn(screen: *screens.Screen, set: *Set) ?c_int {
     const workspace = gpa.create(Workspace) catch common.oom();
     workspace.* = .{
         .name = defaultName(position).ptr,
-        .clip = if (hasClips()) newClip(screen) else null,
+        .clip = if (hasClips()) newClip(screen, set) else null,
         .set = set,
         .home = set,
     };
@@ -252,11 +269,11 @@ pub fn makeIn(screen: *screens.Screen, set: *Set) ?c_int {
     return number;
 }
 
-/// All clips share an icon. It stays with the one that is shown.
-fn newClip(screen: *screens.Screen) *docks.Dock {
-    const shown = if (screen.clip_icon) |icon| icon.dock else null;
-    const clip = docks.wDockCreate(screen, .clip, null);
-    if (shown) |dock| screen.clip_icon.?.dock = dock;
+/// The clips of a monitor share an icon. It stays with the one that is shown.
+fn newClip(screen: *screens.Screen, set: *Set) *docks.Dock {
+    const shown = if (set.clip_icon) |icon| icon.dock else null;
+    const clip = docks.wDockCreate(screen, .clip, null, set);
+    if (shown) |dock| set.clip_icon.?.dock = dock;
     return clip;
 }
 
@@ -363,7 +380,7 @@ pub fn wWorkspaceRename(screen: *screens.Screen, number: c_int, text: [*:0]const
         replaceText(&entry.text, name);
         menupaint.wMenuRealize(menu);
     }
-    if (screen.clip_icon) |icon| iconpaint.wIconPaint(icon.icon);
+    docks.paintClips(screen);
     notifications.workspace_renamed.tell(.{ .screen = screen, .workspace = number });
 }
 
@@ -388,7 +405,7 @@ pub fn wWorkspaceForceChange(screen: *screens.Screen, number: c_int) void {
     backgrounds.SendHelperMessage(screen, 'C', number + 1, null);
     wWorkspaceMake(screen, number - screen.workspaceCount() + 1);
     const set = at(screen, number).set;
-    if (set == workspacesets.withClip(screen)) docks.wClipUpdateForWorkspaceChange(screen, number);
+    docks.wClipUpdateForWorkspaceChange(screen, number);
     screen.active_set = set;
     set.last = set.current;
     set.current = number;
@@ -407,12 +424,12 @@ pub fn wWorkspaceForceChange(screen: *screens.Screen, number: c_int) void {
     // The icons of several workspaces could lie on top of each other
     if (!preferences.sticky_icons) arrange.wArrangeIcons(screen, false);
     if (screen.dock) |dock| iconpaint.wIconPaint(docks.mainIcon(dock).icon);
-    const clip = docks.currentClip(screen);
+    const clip = at(screen, number).clip;
     if (hasClips() and (clip.?.auto_collapse or clip.?.auto_raise_lower)) {
         // Then it notices if the pointer is on it
-        cores.wCoreUnmap(screen.clip_icon.?.icon.core);
-        cores.wCoreMap(screen.clip_icon.?.icon.core);
-    } else if (screen.clip_icon) |icon| {
+        cores.wCoreUnmap(set.clip_icon.?.icon.core);
+        cores.wCoreMap(set.clip_icon.?.icon.core);
+    } else if (set.clip_icon) |icon| {
         iconpaint.wIconPaint(icon.icon);
     }
     screens.wScreenUpdateUsableArea(screen);
@@ -423,7 +440,6 @@ pub fn wWorkspaceForceChange(screen: *screens.Screen, number: c_int) void {
 
 /// The monitors or the settings have changed.
 pub fn updateSets(screen: *screens.Screen) void {
-    const old_clip = docks.currentClip(screen);
     if (workspacesets.update(screen)) {
         for (screen.workspace_sets.items) |set| {
             if (set.head == null or screen.focused_window == null) continue;
@@ -431,8 +447,7 @@ pub fn updateSets(screen: *screens.Screen) void {
         }
         if (screen.focused_window) |window| if (window.flags.focused and !isOnVisible(window) and !isOmnipresent(window)) focusOne(screen, null);
     }
-    const clip = docks.currentClip(screen);
-    if (hasClips() and clip != old_clip) docks.showClip(screen, old_clip.?, clip.?);
+    docks.arrangeClips(screen);
     updateMenus(screen);
     pagerinfo.tellSize(screen);
     notifications.workspace_changed.tell(screen);
@@ -677,8 +692,8 @@ pub fn wWorkspaceRestoreState(screen: *screens.Screen) void {
         if (i >= screen.workspaceCount()) _ = wWorkspaceNew(screen);
         const workspace = all(screen)[i];
         if (plist.getText(state, monitor_key)) |monitor| {
-            if (monitor.len > 0) workspace.home = workspacesets.named(screen, monitor);
-        }
+            workspace.home = if (monitor.len > 0) workspacesets.named(screen, monitor) else workspacesets.ofPrimary(screen);
+        } else workspace.home = workspacesets.ofPrimary(screen);
         // Old versions wrote only the name
         const name = state.text() orelse plist.getText(state, name_key);
         if (name) |text| replaceText(&workspace.name, text);
@@ -686,30 +701,36 @@ pub fn wWorkspaceRestoreState(screen: *screens.Screen) void {
             replaceText(&entryFor(menu, i).text, workspace.name);
             menu.flags.realized = false;
         }
-        if (hasClips()) restoreClip(screen, i, state.get(clip_key));
         notifications.workspace_renamed.tell(.{ .screen = screen, .workspace = @intCast(i) });
     }
     // They may belong to other monitors now
     _ = workspacesets.update(screen);
+    if (hasClips()) {
+        for (states[0..@min(states.len, all(screen).len)], 0..) |state, i| restoreClip(screen, i, state.get(clip_key));
+        docks.arrangeClips(screen);
+    }
     updateMenus(screen);
 }
 
 fn restoreClip(screen: *screens.Screen, number: usize, state: ?*const PropList) void {
     const workspace = all(screen)[number];
     if (workspace.clip) |old| docks.wDockDestroy(old);
-    const clip: *docks.Dock = dockstate.restoreDock(screen, state, .clip);
+    const clip: *docks.Dock = dockstate.restoreDock(screen, state, .clip, workspace.set);
     workspace.clip = clip;
-    if (number > 0) docks.wDockHideIcons(clip);
+    if (number != workspace.set.current) docks.wDockHideIcons(clip);
 
     // restoreDock() only marks the icons that are on all workspaces, because the clip
-    // was not in its place yet. The first workspace has them until another one is shown
-    const first = all(screen)[0].clip.?;
+    // was not in its place yet. The first workspace of the monitor has them until another
+    // one is shown
+    const first = for (all(screen)) |other| {
+        if (haveSameIcons(other.clip.?, clip)) break other.clip.?;
+    } else unreachable;
     var moved: c_int = 0;
     for (docks.iconsOf(clip)) |*place| {
         const icon = place.* orelse continue;
         if (!icon.omnipresent) continue;
         icon.omnipresent = false;
-        if (docks.wClipMakeIconOmnipresent(icon, true) != .success or number == 0) continue;
+        if (docks.wClipMakeIconOmnipresent(icon, true) != .success or clip == first) continue;
         place.* = null;
         clip.icon_count -= 1;
         moved += 1;

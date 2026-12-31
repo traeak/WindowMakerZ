@@ -48,15 +48,13 @@ fn settled(screen: *screens.Screen) void {
         if ((primary_changed and preferences.keep_dock_on_primary_head) or
             dock.x_pos < 0 or dock.x_pos >= screen.scr_width) docks.wDockSwap(dock);
     }
-    if (!preferences.flags.noclip) {
-        for (workspaces.all(screen)) |workspace| {
-            if (workspace.clip) |clip| docks.wClipSnapToHead(clip);
-        }
-    }
     screens.wScreenUpdateUsableArea(screen);
     reserved.tellWorkarea(screen);
     if (has_monitors) {
         workspaces.updateSets(screen);
+        if (!preferences.flags.noclip) for (screen.workspace_sets.items) |set| {
+            if (set.head != null) docks.wClipSnapToHead(docks.shownClip(screen, set).?);
+        };
         fitMaximizedWindows(screen);
         bringWindowsInside(screen);
     }

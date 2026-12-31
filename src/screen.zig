@@ -159,7 +159,6 @@ pub const Screen = struct {
     /// Where an icon goes when it is dropped.
     dock_shadow: ?*cores.Core = null,
     /// The main icon of the clip, or of the dock if they are merged.
-    clip_icon: ?*appicons.AppIcon = null,
     clip_menu: ?*menus.Menu = null,
     /// The workspaces for an icon of the clip.
     clip_submenu: ?*menus.Menu = null,
@@ -480,8 +479,8 @@ pub fn restoreState(screen: *Screen) void {
     const state = readState(screen);
     screen.session_state = state;
     const flags = &preferences.flags;
-    if (!flags.nodock) screen.dock = dockstate.restoreDock(screen, state.get("Dock"), .dock);
-    if (!flags.noclip) screen.clip_icon = dockstate.restoreClipIcon(screen, state.get("Clip"));
+    if (!flags.nodock) screen.dock = dockstate.restoreDock(screen, state.get("Dock"), .dock, null);
+    if (!flags.noclip) dockstate.restoreClipIcons(screen);
     if (!flags.nodrawer) {
         if (!screen.dock.?.on_right_side) {
             // Without a dock, when the settings were read, it was made for the right side
@@ -535,7 +534,10 @@ pub fn wScreenSaveState(screen: *Screen) void {
 
         // What is turned off now comes back when it is turned on
         if (flags.nodock) keep(new, old, "Dock") else dockstate.saveDock(screen, old.get("Dock"));
-        if (flags.noclip) keep(new, old, "Clip") else dockstate.wClipSaveState(screen);
+        if (flags.noclip) {
+            keep(new, old, "Clip");
+            dockstate.keepClips(new, old);
+        } else dockstate.wClipSaveState(screen, old);
         saveWorkspaces(screen, old);
         if (flags.nodrawer) keep(new, old, "Drawers") else dockstate.wDrawersSaveState(screen);
         if (preferences.save_session_on_exit) {

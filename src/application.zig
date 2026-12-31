@@ -78,6 +78,8 @@ pub fn wApplicationCreate(window: *windows.Window) ?*Application {
     application.* = .{
         .main_window = main_window,
         .main_window_desc = description,
+        // The clip of this monitor may attract its icon
+        .last_workspace = if (window.frame) |frame| frame.workspace else 0,
         .menu = appmenu.wAppMenuGet(screen, main_window),
     };
     if (@hasDecl(c, "USER_MENU")) {

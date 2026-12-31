@@ -87,7 +87,12 @@ fn describe(window: *window_zig.Window, application: ?*application_zig.Applicati
     print(state, "Geometry", "{d}x{d}+{d}+{d}", .{ place.width, place.height, place.x, place.y });
     putText(state, "MarkKey", window.mark_key_label);
     if (icon) |its_icon| {
-        if (its_icon.dock) |dock| putText(state, "Dock", nameOfDock(screen, dock));
+        if (its_icon.dock) |dock| {
+            putText(state, "Dock", nameOfDock(screen, dock));
+            if (dock.type == .clip and screen.workspace_sets.items.len > 1) {
+                putText(state, "DockMonitor", workspace_zig.at(screen, workspace_zig.ofClip(dock)).home.nameText());
+            }
+        }
     }
     return state;
 }
@@ -223,10 +228,13 @@ fn readState(screen: *screens.Screen, saved: *const PropList) savedstates.State 
 }
 
 /// See nameOfDock(). Old versions wrote 0 for the dock, and numbers for the clips.
-fn dockWithName(screen: *screens.Screen, name: [*:0]const u8) ?*docks.Dock {
+fn dockWithName(screen: *screens.Screen, name: [*:0]const u8, monitor: ?[:0]const u8) ?*docks.Dock {
     if (std.ascii.eqlIgnoreCase(std.mem.span(name), "Dock")) {
         if (screen.dock) |dock| return dock;
     }
+    if (monitor) |its| for (workspace_zig.all(screen)) |workspace| {
+        if (same(workspace.name, name) and std.mem.eql(u8, workspace.home.nameText(), its)) return workspace.clip;
+    };
     for (workspace_zig.all(screen)) |workspace| {
         if (!same(workspace.name, name)) continue;
         if (workspace.clip) |clip| return clip;
@@ -262,7 +270,7 @@ fn restore(screen: *screens.Screen, saved: *const PropList) void {
 
     const state = readState(screen, saved);
     if (getText(saved, "Dock")) |dock_name| {
-        if (dockWithName(screen, dock_name)) |dock| {
+        if (dockWithName(screen, dock_name, getText(saved, "DockMonitor"))) |dock| {
             for (docks.iconsOf(dock)) |maybe| {
                 const icon = maybe orelse continue;
                 if (!same(name.instance, icon.wm_instance) or !same(name.class, icon.wm_class) or

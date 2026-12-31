@@ -200,10 +200,13 @@ pub fn wDockDoAutoLaunch(dock: *Dock, workspace: c_int) void {
 
 // Files that are dropped on icons
 
-/// In the dock, in the clip of this workspace or in a drawer.
+/// In the dock, in the clip of a visible workspace or in a drawer.
 pub fn iconWith(screen: *Screen, window: c.Window) ?*AppIcon {
     if (withWindow(screen.dock, window)) |icon| return icon;
-    if (withWindow(dock_file.currentClip(screen), window)) |icon| return icon;
+    for (workspaces.all(screen)) |workspace| {
+        const clip = workspace.clip orelse continue;
+        if (clip.mapped) if (withWindow(clip, window)) |icon| return icon;
+    }
     for (screen.drawers.items) |drawer| if (withWindow(drawer, window)) |icon| return icon;
     return null;
 }

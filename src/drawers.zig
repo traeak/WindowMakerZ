@@ -77,7 +77,7 @@ pub fn add(screen: *Screen) void {
     if (dock.icon_count + common.cast(c_int, screen.drawers.items.len) >= dock.maxIcons()) return;
     const row = freeRow(dock) orelse return;
 
-    const drawer = dock_file.wDockCreate(screen, .drawer, null);
+    const drawer = dock_file.wDockCreate(screen, .drawer, null, null);
     drawer.lowered = dock.lowered;
     drawer.auto_raise_lower = dock.auto_raise_lower;
     dock_file.useLevel(drawer, mainIcon(drawer));

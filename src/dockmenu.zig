@@ -233,7 +233,8 @@ fn moveToWorkspace(_: *Menu, entry: *Entry) void {
         var row: c_int = undefined;
         if (!slots.wDockFindFreeSlot(to, &column, &row)) continue;
         _ = dock_file.wDockMoveIconBetweenDocks(from, to, icon, column, row);
-        cores.wCoreUnmap(coreOf(icon));
+        // It can be visible on another monitor
+        if (!icon.dock.?.mapped or icon.dock.?.collapsed) cores.wCoreUnmap(coreOf(icon));
     }
 }
 
@@ -493,7 +494,7 @@ fn createOptions(screen: *Screen) *Menu {
 
 fn createWorkspaces(screen: *Screen) *Menu {
     const menu = menus.wMenuCreate(screen, null, false);
-    _ = menus.wMenuInsertCallback(menu, null, "", moveToWorkspace, screen.clip_icon);
+    _ = menus.wMenuInsertCallback(menu, null, "", moveToWorkspace, null);
     realize(menu);
     return menu;
 }
@@ -639,7 +640,7 @@ fn updateWorkspaces(menu: *Menu, icon: *AppIcon) void {
             _ = menus.wMenuInsertCallback(menu, null, name, moveToWorkspace, icon);
             menu.flags.realized = false;
         }
-        menus.wMenuSetEnabled(menu, i, i != workspace_zig.active(screen));
+        menus.wMenuSetEnabled(menu, i, i != workspace_zig.ofClip(icon.dock.?));
     }
     if (!menu.flags.realized) menupaint.wMenuRealize(menu);
 }

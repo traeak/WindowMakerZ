@@ -9,6 +9,7 @@ const preferences = @import("preferences.zig");
 const slots = @import("slots.zig");
 const xinerama = @import("xinerama.zig");
 const workspaces = @import("workspace.zig");
+const workspacesets = @import("workspacesets.zig");
 const c = common.c;
 const gpa = common.gpa;
 const cast = common.cast;
@@ -104,6 +105,7 @@ fn inClip(clip: *Dock, icon: *AppIcon, wanted: Place, stays: bool) ?Place {
     var there: ?*AppIcon = null;
     for (searched) |workspace| {
         const other_clip = workspace.clip orelse continue;
+        if (other_clip != clip and !workspaces.haveSameIcons(clip, other_clip)) continue;
         for (iconsOf(other_clip)) |maybe| if (maybe) |other| {
             const distance = @max(@abs(other.xindex - wanted.x), @abs(other.yindex - wanted.y));
             if (distance == 0 and there == null) there = other;
@@ -152,26 +154,42 @@ fn freePlace(dock: *Dock) ?Place {
         return .{ .x = if (dock.on_right_side) -dock.icon_count else dock.icon_count, .y = 0 };
     }
     // Those that are on all workspaces are only in the clip of the current one
-    const is_other_clip = dock.type == .clip and dock != dock_file.currentClip(screen);
-    const others = if (is_other_clip) common.cast(c_int, screen.global_icons.items.len) else 0;
+    const is_clip = dock.type == .clip;
+    const others = if (is_clip) dock_file.omnipresentFor(dock) else 0;
     if (dock.icon_count + others >= dock.maxIcons()) return null;
 
     var taken: std.ArrayList(Place) = .empty;
     defer taken.deinit(gpa);
     for (iconsOf(dock)) |maybe| if (maybe) |icon| taken.append(gpa, .{ .x = icon.xindex, .y = icon.yindex }) catch common.oom();
-    for (screen.global_icons.items) |icon| taken.append(gpa, .{ .x = icon.xindex, .y = icon.yindex }) catch common.oom();
+    for (screen.global_icons.items) |icon| {
+        if (is_clip and !workspaces.haveSameIcons(icon.dock.?, dock)) continue;
+        taken.append(gpa, .{ .x = icon.xindex, .y = icon.yindex }) catch common.oom();
+    }
 
     const size = iconSize();
     if (dock.type == .clip) {
-        const has_dock_right = !preferences.flags.nodock and screen.dock != null and screen.dock.?.on_right_side;
-        const width = @max(if (has_dock_right) screen.scr_width - size else screen.scr_width, dock.x_pos);
-        if (slots.Corner.at(dock.x_pos, dock.y_pos, width - size, screen.scr_height - size)) |corner| {
-            const columns = @min(dock.maxIcons(), @divTrunc(screen.scr_width, size));
-            const rows = @min(dock.maxIcons(), @divTrunc(screen.scr_height, size));
+        const area = areaOf(dock);
+        const has_dock_right = !preferences.flags.nodock and screen.dock != null and screen.dock.?.on_right_side and
+            screen.dock.?.x_pos >= area.pos.x and screen.dock.?.x_pos < area.pos.x + cast(c_int, area.size.width);
+        const area_width = cast(c_int, area.size.width);
+        const area_height = cast(c_int, area.size.height);
+        const x = dock.x_pos - area.pos.x;
+        const width = @max(if (has_dock_right) area_width - size else area_width, x);
+        if (slots.Corner.at(x, dock.y_pos - area.pos.y, width - size, area_height - size)) |corner| {
+            const columns = @min(dock.maxIcons(), @divTrunc(area_width, size));
+            const rows = @min(dock.maxIcons(), @divTrunc(area_height, size));
             if (corner.freePlace(taken.items, columns, rows)) |place| return place;
         }
     }
     return slots.freePlaceAround(taken.items, dock.maxIcons(), @as(Around, .{ .dock = dock }));
+}
+
+/// The icons of a clip stay on its monitor.
+fn areaOf(clip: *const Dock) geometry.Rect {
+    const screen: *Screen = clip.screen_ptr;
+    const set = workspaces.at(screen, workspaces.ofClip(clip)).set;
+    if (workspacesets.areSeveral(screen)) return xinerama.wGetRectForHead(screen, set.head.?);
+    return .{ .pos = .{ .x = 0, .y = 0 }, .size = .{ .width = @intCast(screen.scr_width), .height = @intCast(screen.scr_height) } };
 }
 
 const Around = struct {
@@ -179,6 +197,12 @@ const Around = struct {
 
     pub fn isOnScreen(around: Around, place: Place) bool {
         const dock = around.dock;
+        if (dock.type == .clip and workspacesets.areSeveral(dock.screen_ptr)) {
+            const area = areaOf(dock);
+            const x = position(dock.x_pos, place.x) - area.pos.x;
+            const y = position(dock.y_pos, place.y) - area.pos.y;
+            if (x < 0 or y < 0 or x + iconSize() > area.size.width or y + iconSize() > area.size.height) return false;
+        }
         return dockslots.isOnScreen(dock.screen_ptr, position(dock.x_pos, place.x), position(dock.y_pos, place.y));
     }
 };

@@ -5,6 +5,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const docksettings = @import("docksettings.zig");
 const timers = @import("timers.zig");
+const dockstate = @import("dockstate.zig");
 const drawers = @import("drawers.zig");
 const launching = @import("docklaunch.zig");
 const dockmenu = @import("dockmenu.zig");
@@ -119,14 +120,20 @@ pub fn isMainClipIcon(icon: *const AppIcon) bool {
     return is_clip and dock.icon_array[0] == icon;
 }
 
+/// On the monitor where the user is.
 pub fn currentClip(screen: *const Screen) ?*Dock {
-    return workspaces.at(screen, workspacesets.withClip(screen).current).clip;
+    return shownClip(screen, screen.active_set.?);
+}
+
+pub fn shownClip(screen: *const Screen, set: *const workspacesets.Set) ?*Dock {
+    return workspaces.at(screen, set.current).clip;
 }
 
 // Their life
 
 /// The name is for a drawer that we know already.
-pub fn wDockCreate(screen: *Screen, kind: Kind, name: ?[*:0]const u8) *Dock {
+/// Only a clip belongs to a set.
+pub fn wDockCreate(screen: *Screen, kind: Kind, name: ?[*:0]const u8, set: ?*workspacesets.Set) *Dock {
     const max_icons = switch (kind) {
         .clip => c.DOCK_MAX_ICONS,
         .drawer => @divTrunc(screen.scr_width, iconSize()),
@@ -134,7 +141,7 @@ pub fn wDockCreate(screen: *Screen, kind: Kind, name: ?[*:0]const u8) *Dock {
     };
     const icons = gpa.alloc(?*AppIcon, @intCast(max_icons)) catch common.oom();
     @memset(icons, null);
-    const icon = createMainIcon(screen, kind, name);
+    const icon = if (kind == .clip) dockstate.clipIconOf(screen, set.?) else createMainIcon(screen, kind, name);
     icons[0] = icon;
 
     const dock = gpa.create(Dock) catch common.oom();
@@ -165,8 +172,6 @@ pub fn wDockCreate(screen: *Screen, kind: Kind, name: ?[*:0]const u8) *Dock {
 
 /// There is only one for all clips.
 pub fn createMainIcon(screen: *Screen, kind: Kind, name: ?[*:0]const u8) *AppIcon {
-    if (kind == .clip) if (screen.clip_icon) |icon| return icon;
-
     const icon: *AppIcon = switch (kind) {
         .clip => appicons.wAppIconCreateForDock(screen, null, "Logo", "WMClip", .clip),
         .drawer => appicons.wAppIconCreateForDock(screen, null, name orelse drawers.newName(screen), "WMDrawer", .drawer),
@@ -179,7 +184,6 @@ pub fn createMainIcon(screen: *Screen, kind: Kind, name: ?[*:0]const u8) *AppIco
     icon.x_pos = if (kind == .dock) xOnSide(screen, true) else 0;
     icon.y_pos = 0;
     icon.docked = true;
-    if (kind == .clip or (kind == .dock and preferences.flags.clip_merged_in_dock)) screen.clip_icon = icon;
     return icon;
 }
 
@@ -398,12 +402,21 @@ fn forget(text: *?[*:0]u8) void {
 
 // Icons that are in the clips of all workspaces
 
+/// How many of those that are on all workspaces are in another clip now.
+pub fn omnipresentFor(clip: *const Dock) c_int {
+    var count: c_int = 0;
+    for (clip.screen_ptr.global_icons.items) |icon| {
+        if (icon.dock != clip and workspaces.haveSameIcons(icon.dock.?, clip)) count += 1;
+    }
+    return count;
+}
+
 fn canBeOmnipresent(icon: *const AppIcon) bool {
     const screen = screenOf(icon);
     for (workspaces.all(screen)) |workspace| {
         const clip = workspace.clip.?;
-        if (icon.dock == clip) continue;
-        if (clip.icon_count + cast(c_int, screen.global_icons.items.len) >= clip.maxIcons()) return false;
+        if (icon.dock == clip or !workspaces.haveSameIcons(icon.dock.?, clip)) continue;
+        if (clip.icon_count + omnipresentFor(clip) >= clip.maxIcons()) return false;
         for (iconsOf(clip)) |maybe| if (maybe) |other| {
             if (other.xindex == icon.xindex and other.yindex == icon.yindex) return false;
         };
@@ -425,6 +438,7 @@ pub fn wClipMakeIconOmnipresent(icon: *AppIcon, omnipresent: bool) Outcome {
     }
     if (!canBeOmnipresent(icon)) return .failed;
     icon.omnipresent = true;
+    icon.home = workspaces.at(screen, workspaces.ofClip(icon.dock.?)).home;
     screen.global_icons.insert(gpa, 0, icon) catch common.oom();
     return .success;
 }
@@ -432,18 +446,10 @@ pub fn wClipMakeIconOmnipresent(icon: *AppIcon, omnipresent: bool) Outcome {
 pub fn wClipUpdateForWorkspaceChange(screen: *Screen, number: c_int) void {
     if (preferences.flags.noclip) return;
     const clip = workspaces.at(screen, number).clip.?;
-    screen.clip_icon.?.dock = clip;
-    const old: *Dock = currentClip(screen).?;
-    if (old != clip) showClip(screen, old, clip);
-}
-
-/// Instead of the old one.
-pub fn showClip(screen: *Screen, old: *Dock, clip: *Dock) void {
-    screen.clip_icon.?.dock = clip;
-    for (screen.global_icons.items) |icon| {
-        _ = wDockMoveIconBetweenDocks(icon.dock.?, clip, icon, icon.xindex, icon.yindex);
-        if (clip.collapsed) cores.wCoreUnmap(coreOf(icon));
-    }
+    const old: *Dock = shownClip(screen, workspaces.at(screen, number).set).?;
+    if (old == clip) return;
+    mainIcon(clip).dock = clip;
+    bringOmnipresent(screen, clip);
 
     wDockHideIcons(old);
     if (old.auto_raise_lower) {
@@ -455,6 +461,62 @@ pub fn showClip(screen: *Screen, old: *Dock, clip: *Dock) void {
         old.collapsed = true;
     }
     wDockShowIcons(clip);
+}
+
+/// The icons that are on all workspaces of this monitor.
+fn bringOmnipresent(screen: *Screen, clip: *Dock) void {
+    for (screen.global_icons.items) |icon| {
+        const from: *Dock = icon.dock.?;
+        const its = icon.home.?;
+        const home = if (its.isShared()) workspacesets.ofPrimary(screen) else its;
+        const workspace = workspaces.at(screen, workspaces.ofClip(clip));
+        if (workspace.home != home and !workspace.set.isShared()) continue;
+        // Those of several monitors can want the same place when these share their workspaces
+        const is_taken = for (programsOf(clip)) |maybe| {
+            const other = maybe orelse continue;
+            if (other != icon and other.xindex == icon.xindex and other.yindex == icon.yindex) break true;
+        } else false;
+        if (is_taken) continue;
+        const was_shown = from.mapped and !from.collapsed;
+        _ = wDockMoveIconBetweenDocks(from, clip, icon, icon.xindex, icon.yindex);
+        if (clip.collapsed or !(clip.mapped or was_shown)) cores.wCoreUnmap(coreOf(icon));
+    }
+}
+
+/// Every clip has the main icon of its monitor, and that of the visible workspace is shown.
+/// After workspaces have gone to another monitor, or after a start.
+pub fn arrangeClips(screen: *Screen) void {
+    if (preferences.flags.noclip) return;
+    for (workspaces.all(screen)) |workspace| {
+        const clip: *Dock = workspace.clip.?;
+        clip.icon_array[0] = dockstate.clipIconOf(screen, workspace.set);
+    }
+    for (screen.workspace_sets.items) |set| {
+        const icon = set.clip_icon orelse continue;
+        if (set.head == null) {
+            cores.wCoreUnmap(coreOf(icon));
+            continue;
+        }
+        const shown = shownClip(screen, set).?;
+        icon.dock = shown;
+        for (workspaces.all(screen)) |workspace| {
+            const clip: *Dock = workspace.clip.?;
+            if (workspace.set == set and clip != shown and clip.mapped) {
+                mouse.stopTimers(clip);
+                wDockHideIcons(clip);
+            }
+        }
+        bringOmnipresent(screen, shown);
+        useLevel(shown, icon);
+        wDockShowIcons(shown);
+        cores.wCoreMap(coreOf(icon));
+    }
+}
+
+/// The name or the number has changed.
+pub fn paintClips(screen: *const Screen) void {
+    if (preferences.flags.clip_merged_in_dock) if (screen.dock) |dock| iconpaint.wIconPaint(mainIcon(dock).icon);
+    for (screen.workspace_sets.items) |set| if (set.clip_icon) |icon| iconpaint.wIconPaint(icon.icon);
 }
 
 // All of them together
@@ -540,10 +602,20 @@ pub fn wDockSwap(dock: *Dock) void {
     screens.wScreenUpdateUsableArea(screen);
 }
 
-/// After a monitor is gone, a clip goes to about the same place on another one.
+/// The monitor has changed. If the clip is outside now, it goes to about the same place inside.
 pub fn wClipSnapToHead(clip: *Dock) void {
     const screen: *Screen = clip.screen_ptr;
     const size = iconSize();
+    const set = workspaces.at(screen, workspaces.ofClip(clip)).set;
+    if (!set.isShared()) {
+        const rect = xinerama.wGetRectForHead(screen, set.head orelse return);
+        if (workspaces.keepClipInside(screen, set, clip.x_pos, clip.y_pos)) |_| return move(
+            clip,
+            rect.pos.x + onHead(clip.x_pos - rect.pos.x, rect.size.width),
+            rect.pos.y + onHead(clip.y_pos - rect.pos.y, rect.size.height),
+        );
+        return;
+    }
     var x = clip.x_pos;
     var y = clip.y_pos;
     if (!screens.wScreenKeepInside(screen, &x, &y, size, size)) return;

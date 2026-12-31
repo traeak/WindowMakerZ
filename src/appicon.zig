@@ -23,7 +23,6 @@ const arrange = @import("arrange.zig");
 const cores = @import("x11/window.zig");
 const cursors = @import("x11/cursors.zig");
 const dock_zig = @import("dock.zig");
-const currentClip = dock_zig.currentClip;
 const docklaunch = @import("docklaunch.zig");
 const dockslots = @import("dockslots.zig");
 const drawers = @import("drawers.zig");
@@ -36,6 +35,7 @@ const menus = @import("menu.zig");
 const preferences = @import("preferences.zig");
 const wdefaults = @import("wdefaults.zig");
 const workspaces = @import("workspace.zig");
+const workspacesets = @import("workspacesets.zig");
 const xinerama = @import("xinerama.zig");
 const applications = @import("application.zig");
 const docksettings = @import("docksettings.zig");
@@ -88,6 +88,8 @@ pub const AppIcon = struct {
     docked: bool = false,
     /// On all workspaces, if it is in the clip.
     omnipresent: bool = false,
+    /// The monitor on whose workspaces it is if it is on all of them.
+    home: ?*workspacesets.Set = null,
     /// The clip has taken it by itself.
     attracted: bool = false,
     launching: bool = false,
@@ -267,7 +269,7 @@ pub fn paint_app_icon(maybe: ?*Application) void {
     if (icon.docked) return;
 
     const is_new = !isInList(screen, icon);
-    const attracting: ?*Dock = screen.attracting_drawer orelse currentClip(screen);
+    const attracting: ?*Dock = screen.attracting_drawer orelse clipFor(application);
     var x: c_int = 0;
     var y: c_int = 0;
     if (attracting != null and attracting.?.attract_icons and dockslots.wDockFindFreeSlot(attracting.?, &x, &y)) {
@@ -285,13 +287,20 @@ pub fn paint_app_icon(maybe: ?*Application) void {
     if (preferences.auto_arrange_icons and !icon.attracted) arrange.wArrangeIcons(screen, true);
 }
 
+/// The one that is shown on the monitor of the program.
+fn clipFor(application: *const Application) ?*Dock {
+    const screen: *Screen = application.main_window_desc.screen_ptr;
+    const number = @min(application.last_workspace, screen.workspaceCount() - 1);
+    return dock_zig.shownClip(screen, workspaces.at(screen, number).set);
+}
+
 /// Hides it, if it is not in the dock.
 pub fn unpaint_app_icon(maybe: ?*Application) void {
     const application = maybe orelse return;
     const icon: *AppIcon = application.app_icon orelse return;
     if (icon.docked) return;
     const screen: *Screen = application.main_window_desc.screen_ptr;
-    const clip = currentClip(screen);
+    const clip = clipFor(application);
     if (clip == null or !icon.attracted or !clip.?.collapsed) cores.wCoreUnmap(icon.icon.core);
 
     // Or there would be a hole when the icons are arranged
@@ -633,7 +642,9 @@ const Move = struct {
         if (home) |dock| move.add(dock);
         for (screen.drawers.items) |drawer| move.addOther(drawer);
         if (!preferences.flags.nodock) move.addOther(screen.dock);
-        if (!preferences.flags.noclip) move.addOther(currentClip(screen));
+        if (!preferences.flags.noclip) for (workspaces.all(screen), 0..) |workspace, i| {
+            if (workspaces.isVisible(screen, @intCast(i))) move.addOther(workspace.clip);
+        };
         return move;
     }
 

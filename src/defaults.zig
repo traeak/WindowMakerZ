@@ -199,7 +199,7 @@ fn updateIcons(screen: *screens.Screen) void {
         _ = icons.wIconChangeImageFile(icon.icon, null);
         iconpaint.wIconPaint(icon.icon);
     }
-    if (screen.clip_icon) |icon| iconpaint.wIconPaint(icon.icon);
+    docks.paintClips(screen);
 
     for (screen.drawers.items) |drawer| iconpaint.wIconPaint(docks.mainIcon(drawer).icon);
 

@@ -7,6 +7,7 @@
 //! workspace of another monitor, it moves there.
 
 const std = @import("std");
+const appicons = @import("appicon.zig");
 const common = @import("common.zig");
 const freespace = @import("freespace.zig");
 const geometry = @import("geometry.zig");
@@ -33,8 +34,10 @@ pub const Set = struct {
     current: c_int = 0,
     /// The one before.
     last: c_int = 0,
+    /// The main icon of the clips of its workspaces.
+    clip_icon: ?*appicons.AppIcon = null,
 
-    fn isShared(set: *const Set) bool {
+    pub fn isShared(set: *const Set) bool {
         return set.name[0] == 0;
     }
 
@@ -76,8 +79,8 @@ pub fn ofHead(screen: *const screens.Screen, head: c_int) *Set {
     return other orelse screen.active_set.?;
 }
 
-/// The one whose clip is shown.
-pub fn withClip(screen: *const screens.Screen) *Set {
+/// The one of the main monitor.
+pub fn ofPrimary(screen: *const screens.Screen) *Set {
     return ofHead(screen, screen.xine_info.primary_head);
 }
 
@@ -162,6 +165,8 @@ pub fn update(screen: *screens.Screen) bool {
     };
     var has_changed = false;
     for (workspaces.all(screen)) |workspace| {
+        // It was made while the monitors shared them
+        if (own and workspace.home.isShared()) workspace.home = main_set;
         const set = if (workspace.home.head != null) workspace.home else main_set;
         if (workspace.set != set) has_changed = true;
         workspace.set = set;
@@ -190,6 +195,10 @@ fn moveWith(screen: *screens.Screen, set: *Set, rect: Rect) void {
     const old = set.rect;
     set.rect = rect;
     if (old.w == 0 or (old.x == rect.x and old.y == rect.y)) return;
+    if (set.clip_icon) |icon| {
+        icon.x_pos += common.cast(c_int, rect.x - old.x);
+        icon.y_pos += common.cast(c_int, rect.y - old.y);
+    }
     var next: ?*windows.Window = screen.focused_window;
     while (next) |window| : (next = window.prev) {
         if (workspaces.at(screen, window.frame.?.workspace).home != set) continue;

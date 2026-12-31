@@ -293,6 +293,10 @@ const Move = struct {
         switch (dock.type) {
             .clip => {
                 _ = screens.wScreenKeepInside(move.screen, &move.x, &move.y, size, size);
+                if (workspaces.keepClipInside(move.screen, workspaces.at(move.screen, workspaces.ofClip(dock)).set, move.x, move.y)) |inside| {
+                    move.x = inside.x;
+                    move.y = inside.y;
+                }
                 dock_file.move(dock, move.x, move.y);
             },
             .dock => {

@@ -14,7 +14,9 @@ const appicons = @import("appicon.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const workspaces = @import("workspace.zig");
+const workspacesets = @import("workspacesets.zig");
 const c = common.c;
+const cast = common.cast;
 const tr = common.tr;
 const getText = plist.getText;
 const newDictionary = plist.newDictionary;
@@ -33,6 +35,7 @@ const mainIcon = dock_file.mainIcon;
 const position = dock_file.position;
 
 const applications = "Applications";
+const clips = "Clips";
 
 /// What is in the state for "yes".
 fn isYes(text: []const u8) bool {
@@ -109,9 +112,32 @@ pub fn saveDock(screen: *Screen, maybe_old: ?*const PropList) void {
     plist.put(plist.sessionOf(screen).?, "Dock", state);
 }
 
-/// The main icon.
-pub fn wClipSaveState(screen: *Screen) void {
-    plist.put(plist.sessionOf(screen).?, "Clip", describeIcon(screen.clip_icon.?));
+/// The main icons.
+pub fn wClipSaveState(screen: *Screen, old: *const PropList) void {
+    const session = plist.sessionOf(screen).?;
+    plist.put(session, "Clip", describeIcon(workspacesets.ofPrimary(screen).clip_icon.?));
+
+    // Those of the monitors, from the corner of each
+    if (screen.workspace_sets.items.len < 2) return keepClips(session, old);
+    const list = newDictionary();
+    for (screen.workspace_sets.items) |set| {
+        const icon = set.clip_icon orelse continue;
+        if (set.isShared()) continue;
+        const state = describeIcon(icon);
+        putPosition(state, icon.x_pos - cast(c_int, set.rect.x), icon.y_pos - cast(c_int, set.rect.y));
+        plist.put(list, set.nameText(), state);
+    }
+    plist.put(session, clips, list);
+    // And of monitors that were not there
+    const before = old.get(clips) orelse return;
+    if (before.value == .dictionary) for (before.value.dictionary.keys(), before.value.dictionary.values()) |key, value| {
+        const name = key.text() orelse continue;
+        if (list.get(name) == null) list.set(name, value);
+    };
+}
+
+pub fn keepClips(session: *PropList, old: *const PropList) void {
+    if (old.get(clips)) |states| session.set(clips, states);
 }
 
 pub fn describeClip(workspace: *const workspaces.Workspace) *PropList {
@@ -205,18 +231,44 @@ fn show(dock: *Dock, icon: *AppIcon) void {
     dock.icon_count += 1;
 }
 
-/// The main icon, which is the same for all clips.
-pub fn restoreClipIcon(screen: *Screen, maybe: ?*const PropList) *AppIcon {
+/// The main icon, which is the same for all clips of a monitor.
+pub fn clipIconOf(screen: *Screen, set: *workspacesets.Set) *AppIcon {
+    if (set.clip_icon) |icon| return icon;
     const icon = dock_file.createMainIcon(screen, .clip, null);
-    const state = maybe orelse return icon;
+    set.clip_icon = icon;
+    icon.x_pos = cast(c_int, set.rect.x);
+    icon.y_pos = cast(c_int, set.rect.y);
+    if (plist.sessionOf(screen) != null) restoreClipIcon(screen, set);
+    return icon;
+}
+
+/// The state was not known when they were made.
+pub fn restoreClipIcons(screen: *Screen) void {
+    for (screen.workspace_sets.items) |set| if (set.clip_icon != null) restoreClipIcon(screen, set);
+}
+
+fn restoreClipIcon(screen: *Screen, set: *const workspacesets.Set) void {
+    const icon = set.clip_icon.?;
+    const session = plist.sessionOf(screen).?;
+    const list = if (set.isShared()) null else session.get(clips);
+    const own = if (list) |states| states.get(set.nameText()) else null;
+    // Old versions know only one, and so do we with one monitor
+    const state = own orelse if (set == workspacesets.ofPrimary(screen)) session.get("Clip") orelse return else return;
     if (state.get("Position")) |value| {
         if (value.text()) |text| {
             if (c.sscanf(text.ptr, "%i,%i", &icon.x_pos, &icon.y_pos) != 2) complain("Position");
+            if (own != null) {
+                icon.x_pos +%= cast(c_int, set.rect.x);
+                icon.y_pos +%= cast(c_int, set.rect.y);
+            }
             keepOnScreen(screen, &icon.x_pos, &icon.y_pos);
+            if (workspaces.keepClipInside(screen, set, icon.x_pos, icon.y_pos)) |inside| {
+                icon.x_pos = inside.x;
+                icon.y_pos = inside.y;
+            }
         } else complain("Position");
     }
     restoreCommands(icon, state);
-    return icon;
 }
 
 fn keepOnScreen(screen: *Screen, x: *c_int, y: *c_int) void {
@@ -224,8 +276,8 @@ fn keepOnScreen(screen: *Screen, x: *c_int, y: *c_int) void {
 }
 
 /// For the dock and for a clip.
-pub fn restoreDock(screen: *Screen, maybe: ?*const PropList, kind: dock_file.Kind) *Dock {
-    const dock = dock_file.wDockCreate(screen, kind, null);
+pub fn restoreDock(screen: *Screen, maybe: ?*const PropList, kind: dock_file.Kind, set: ?*workspacesets.Set) *Dock {
+    const dock = dock_file.wDockCreate(screen, kind, null, set);
     const state = maybe orelse return dock;
     if (state.get("Position")) |value| {
         if (value.text()) |text| {
@@ -285,8 +337,6 @@ fn restorePrograms(dock: *Dock, state: *const PropList) void {
         dock.icon_array[0] = default;
         cores.wCoreMove(coreOf(default), dock.x_pos, dock.y_pos);
     } else if (mainIcon(dock) != default) {
-        // The clip can be a part of the dock
-        if (screen.clip_icon == default) screen.clip_icon = mainIcon(dock);
         appicons.wAppIconDestroy(default);
     }
 }
@@ -299,7 +349,7 @@ pub fn wDrawersRestoreState(screen: *Screen) void {
 
 fn restoreDrawer(screen: *Screen, state: *const PropList) void {
     const dock: *const Dock = screen.dock.?;
-    const drawer = dock_file.wDockCreate(screen, .drawer, if (getText(state, "Name")) |name| name.ptr else null);
+    const drawer = dock_file.wDockCreate(screen, .drawer, if (getText(state, "Name")) |name| name.ptr else null, null);
     const main = mainIcon(drawer);
     restoreCommands(main, state);
     if (getText(state, "Position")) |text| {

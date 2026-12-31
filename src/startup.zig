@@ -278,7 +278,7 @@ fn manageAll(screen: *managed.Screen, after_crash: bool) void {
         events.wHandleEvent(&event);
     }
     workspaces.showFirst(screen);
-    if (!preferences.flags.noclip) docks.wDockShowIcons(docks.currentClip(screen));
+    docks.arrangeClips(screen);
     screen.flags.startup2 = false;
 }
 
