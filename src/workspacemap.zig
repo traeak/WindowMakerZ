@@ -1,11 +1,14 @@
 //! The workspace map: small pictures of the workspaces at the lower edge of the
-//! screen, to choose one of them.
+//! screen, to choose one of them. If every monitor has its own workspaces, it is on the
+//! monitor where the user is, with those of this monitor.
 
+const std = @import("std");
 const common = @import("common.zig");
 const events = @import("x11/events.zig");
 const c = common.c;
 const fonts = @import("fonts.zig");
 const framewin = @import("framewin.zig");
+const geometry = @import("geometry.zig");
 const global = @import("global.zig");
 const paint = @import("paint.zig");
 const input = @import("x11/input.zig");
@@ -17,6 +20,8 @@ const screens = @import("screen.zig");
 const slide_zig = @import("slide.zig");
 const textures = @import("texture.zig");
 const workspaces = @import("workspace.zig");
+const workspacesets = @import("workspacesets.zig");
+const xinerama = @import("xinerama.zig");
 const render = @import("render");
 const Canvas = render.Canvas;
 const Image = render.Image;
@@ -32,21 +37,34 @@ const per_page = 2 * per_row;
 
 const Map = struct {
     screen: *screens.Screen,
+    set: *const workspacesets.Set,
+    /// What the pictures show.
+    area: geometry.Rect,
     window: c.Window = c.None,
     w: i32,
     h: i32,
     page: i32 = 0,
-    /// The workspace where the button was pressed.
+    /// The place in the set of the workspace where the button was pressed.
     pressed: ?i32 = null,
 
+    /// On all pages.
+    fn total(map: *const Map) i32 {
+        const first = workspaces.firstOf(map.screen, map.set) orelse return 0;
+        return workspaces.countOf(map.screen, first);
+    }
+
     fn count(map: *const Map) i32 {
-        return @min(per_page, map.screen.workspaceCount() - map.page * per_page);
+        return std.math.clamp(map.total() - map.page * per_page, 0, per_page);
+    }
+
+    /// Null if it is gone.
+    fn numberOf(map: *const Map, position: i32) ?c_int {
+        return workspaces.atPosition(map.screen, workspaces.firstOf(map.screen, map.set) orelse return null, position);
     }
 
     /// Where the picture is. The name is above.
     fn placeOf(map: *const Map, index: i32) Rect {
-        const w = @divTrunc(map.screen.scr_width, ratio);
-        const h = @divTrunc(map.screen.scr_height, ratio);
+        const w, const h = pictureSize(map.area);
         const columns = @min(per_row, map.count());
         const gap = @divTrunc(map.w - columns * w, columns + 1);
         return .{
@@ -66,7 +84,7 @@ const Map = struct {
     }
 
     fn showPage(map: *Map, page: i32) void {
-        if (page < 0 or page == map.page or page * per_page >= map.screen.workspaceCount()) return;
+        if (page < 0 or page == map.page or page * per_page >= map.total()) return;
         map.page = page;
         map.pressed = null;
         draw(map);
@@ -77,12 +95,18 @@ fn nameHeight(screen: *screens.Screen) i32 {
     return screen.info_text_font.?.height;
 }
 
-/// Keeps a picture of the current workspace.
-pub fn wWorkspaceMapUpdate(screen: *screens.Screen) void {
-    const image = present.wGrabArea(screen, screen.root_win, 0, 0, screen.scr_width, screen.scr_height) orelse return;
+fn pictureSize(area: geometry.Rect) struct { i32, i32 } {
+    return .{ @divTrunc(@as(i32, @intCast(area.size.width)), ratio), @divTrunc(@as(i32, @intCast(area.size.height)), ratio) };
+}
+
+/// Keeps a picture of the visible workspace.
+pub fn wWorkspaceMapUpdate(screen: *screens.Screen, set: *const workspacesets.Set) void {
+    const area = workspacesets.areaOf(screen, set);
+    const image = present.wGrabArea(screen, screen.root_win, area.pos.x, area.pos.y, @intCast(area.size.width), @intCast(area.size.height)) orelse return;
     defer c.RReleaseImage(image);
-    const small = c.RSmoothScaleImage(image, @intCast(@divTrunc(screen.scr_width, ratio)), @intCast(@divTrunc(screen.scr_height, ratio))) orelse return;
-    const workspace = workspaces.currentOf(screen);
+    const w, const h = pictureSize(area);
+    const small = c.RSmoothScaleImage(image, @intCast(w), @intCast(h)) orelse return;
+    const workspace = workspaces.at(screen, set.current);
     c.RReleaseImage(workspace.map);
     workspace.map = small;
 }
@@ -90,24 +114,30 @@ pub fn wWorkspaceMapUpdate(screen: *screens.Screen) void {
 pub fn StartWorkspaceMap(screen: *screens.Screen) void {
     if (screen.workspaceCount() == 0) return;
     // Before the map covers a part of it
-    wWorkspaceMapUpdate(screen);
+    const set = screen.active_set.?;
+    wWorkspaceMapUpdate(screen, set);
 
-    const rows: i32 = if (screen.workspaceCount() > per_row) 2 else 1;
-    const h = line_h + nameHeight(screen) + rows * (@divTrunc(screen.scr_height, ratio) + 2 * separator);
-    var map: Map = .{ .screen = screen, .w = screen.scr_width, .h = h };
+    const area = workspacesets.areaOf(screen, set);
+    var map: Map = .{ .screen = screen, .set = set, .area = area, .w = @intCast(area.size.width), .h = undefined };
+    const rows: i32 = if (map.total() > per_row) 2 else 1;
+    const h = line_h + nameHeight(screen) + rows * (pictureSize(area)[1] + 2 * separator);
+    map.h = h;
+    const bottom = area.pos.y + @as(i32, @intCast(area.size.height));
+    // From below the screen, but not across another monitor
+    const start = if (isFree(screen, .{ .x = area.pos.x, .y = bottom, .w = map.w, .h = h })) bottom else bottom - h;
     map.window = present.createWindow(
         screen.rcontext.?,
         "wsmap",
-        .{ .x = 0, .y = screen.scr_height, .w = map.w, .h = h },
+        .{ .x = area.pos.x, .y = start, .w = map.w, .h = h },
         c.KeyPressMask | c.ButtonPressMask | c.ButtonReleaseMask,
     );
     draw(&map);
     present.raise(map.window);
-    slide(&map, screen.scr_height, screen.scr_height - h);
+    slide(&map, start, bottom - h);
 
     choose(&map);
 
-    slide(&map, screen.scr_height - h, screen.scr_height);
+    slide(&map, bottom - h, start);
     // The pointer enters what is below. That must not change the focus.
     present.ignoreFocusEvents(screen, true);
     present.wHidePopup(map.window);
@@ -116,7 +146,18 @@ pub fn StartWorkspaceMap(screen: *screens.Screen) void {
 }
 
 fn slide(map: *Map, from: i32, to: i32) void {
-    slide_zig.slide_window(map.window, 0, from, 0, to);
+    slide_zig.slide_window(map.window, map.area.pos.x, from, map.area.pos.x, to);
+}
+
+/// Whether no monitor is there.
+fn isFree(screen: *const screens.Screen, place: Rect) bool {
+    for (xinerama.known(screen)) |other| {
+        const w: i32 = @intCast(other.size.width);
+        const h: i32 = @intCast(other.size.height);
+        if (other.pos.x < place.x + place.w and place.x < other.pos.x + w and
+            other.pos.y < place.y + place.h and place.y < other.pos.y + h) return false;
+    }
+    return true;
 }
 
 /// Returns when the user has chosen a workspace or does not want to.
@@ -150,7 +191,7 @@ fn choose(map: *Map) void {
             const pressed = map.pressed orelse continue;
             map.pressed = null;
             if (map.workspaceAt(event.x, event.y) != pressed) continue;
-            return workspaces.wWorkspaceChange(map.screen, pressed);
+            return workspaces.wWorkspaceChange(map.screen, map.numberOf(pressed) orelse return);
         } else {
             events.wHandleEvent(&event);
         }
@@ -190,9 +231,9 @@ fn draw(map: *const Map) void {
 
     var i: i32 = 0;
     while (i < map.count()) : (i += 1) {
-        const number = map.page * per_page + i;
+        const number = map.numberOf(map.page * per_page + i) orelse break;
         const workspace = workspaces.at(screen, number);
-        const current = number == workspaces.active(screen);
+        const current = number == map.set.current;
         const place = map.placeOf(i);
         drawPicture(map, canvas, workspace.map, current, place);
 

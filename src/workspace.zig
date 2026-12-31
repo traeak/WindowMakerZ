@@ -411,7 +411,10 @@ pub fn wWorkspaceRelativeChange(screen: *screens.Screen, amount: c_int) void {
 /// Also if it is the current one.
 pub fn wWorkspaceForceChange(screen: *screens.Screen, number: c_int) void {
     if (number >= c.MAX_WORKSPACES or number < 0) return;
-    if (preferences.enable_workspace_pager and !global.process_workspacemap_event) workspacemap.wWorkspaceMapUpdate(screen);
+    if (preferences.enable_workspace_pager and !global.process_workspacemap_event) {
+        const set = if (number < screen.workspaceCount()) at(screen, number).set else screen.active_set.?;
+        workspacemap.wWorkspaceMapUpdate(screen, set);
+    }
     backgrounds.SendHelperMessage(screen, 'C', number + 1, null);
     wWorkspaceMake(screen, number - screen.workspaceCount() + 1);
     const set = at(screen, number).set;

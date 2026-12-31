@@ -84,6 +84,12 @@ pub fn ofPrimary(screen: *const screens.Screen) *Set {
     return ofHead(screen, screen.xine_info.primary_head);
 }
 
+/// Its monitor, or the whole screen if there is only one set.
+pub fn areaOf(screen: *const screens.Screen, set: *const Set) geometry.Rect {
+    if (areSeveral(screen)) if (set.head) |head| return xinerama.wGetRectForHead(screen, head);
+    return .{ .pos = .{ .x = 0, .y = 0 }, .size = .{ .width = @intCast(screen.scr_width), .height = @intCast(screen.scr_height) } };
+}
+
 /// The monitor that shows most of it, or null if none does.
 fn headUnder(window: *const windows.Window) ?c_int {
     const core = window.frame.?.core;

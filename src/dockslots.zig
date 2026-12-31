@@ -187,9 +187,7 @@ fn freePlace(dock: *Dock) ?Place {
 /// The icons of a clip stay on its monitor.
 fn areaOf(clip: *const Dock) geometry.Rect {
     const screen: *Screen = clip.screen_ptr;
-    const set = workspaces.at(screen, workspaces.ofClip(clip)).set;
-    if (workspacesets.areSeveral(screen)) return xinerama.wGetRectForHead(screen, set.head.?);
-    return .{ .pos = .{ .x = 0, .y = 0 }, .size = .{ .width = @intCast(screen.scr_width), .height = @intCast(screen.scr_height) } };
+    return workspacesets.areaOf(screen, workspaces.at(screen, workspaces.ofClip(clip)).set);
 }
 
 const Around = struct {
