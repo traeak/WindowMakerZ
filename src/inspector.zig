@@ -773,9 +773,9 @@ pub const Inspector = struct {
         const instance = if (both or isChosen(inspector.instance)) window.wm_instance else null;
         const class = if (both or isChosen(inspector.class)) window.wm_class else null;
 
-        window.defined_user_flags = std.mem.zeroes(attributes_zig.Attributes);
-        window.user_flags = std.mem.zeroes(attributes_zig.Attributes);
-        window.client_flags = std.mem.zeroes(attributes_zig.Attributes);
+        window.defined_user_flags = .{};
+        window.user_flags = .{};
+        window.client_flags = .{};
         var level: c_int = 0;
         var workspace: c_int = 0;
         attributes_zig.wWindowSetupInitialAttributes(window, &level, &workspace);

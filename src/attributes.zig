@@ -23,50 +23,50 @@ const hasAttribute = common.hasAttribute;
 /// A program has the same values for all its windows where they are about the program as a whole:
 /// those of its leader, see main_window_desc of the application. The inspector saves them under
 /// the name of the leader.
-pub const Attributes = extern struct {
-    no_titlebar: bool,
-    no_resizable: bool,
-    no_closable: bool,
-    no_miniaturizable: bool,
-    no_border: bool,
+pub const Attributes = struct {
+    no_titlebar: bool = false,
+    no_resizable: bool = false,
+    no_closable: bool = false,
+    no_miniaturizable: bool = false,
+    no_border: bool = false,
     /// Only used with -Dmodelock.
-    no_language_button: bool,
-    no_movable: bool,
-    no_resizebar: bool,
-    no_close_button: bool,
-    no_miniaturize_button: bool,
-    broken_close: bool,
+    no_language_button: bool = false,
+    no_movable: bool = false,
+    no_resizebar: bool = false,
+    no_close_button: bool = false,
+    no_miniaturize_button: bool = false,
+    broken_close: bool = false,
     /// It does not understand WM_DELETE_WINDOW.
-    kill_close: bool,
-    no_shadeable: bool,
-    omnipresent: bool,
-    skip_window_list: bool,
-    skip_switchpanel: bool,
-    floating: bool,
-    sunken: bool,
+    kill_close: bool = false,
+    no_shadeable: bool = false,
+    omnipresent: bool = false,
+    skip_window_list: bool = false,
+    skip_switchpanel: bool = false,
+    floating: bool = false,
+    sunken: bool = false,
     /// It gets all keys while it has the focus.
-    no_bind_keys: bool,
+    no_bind_keys: bool = false,
     /// The same for the mouse.
-    no_bind_mouse: bool,
+    no_bind_mouse: bool = false,
     /// It stays when others are hidden.
-    no_hide_others: bool,
-    no_appicon: bool,
-    shared_appicon: bool,
-    dont_move_off: bool,
-    no_focusable: bool,
+    no_hide_others: bool = false,
+    no_appicon: bool = false,
+    shared_appicon: bool = false,
+    dont_move_off: bool = false,
+    no_focusable: bool = false,
     /// The workspace changes if it asks for the focus.
-    focus_across_wksp: bool,
+    focus_across_wksp: bool = false,
     /// And not the one of the client.
-    always_user_icon: bool,
-    start_miniaturized: bool,
-    start_hidden: bool,
-    start_maximized: bool,
-    dont_save_session: bool,
-    full_maximize: bool,
+    always_user_icon: bool = false,
+    start_miniaturized: bool = false,
+    start_hidden: bool = false,
+    start_maximized: bool = false,
+    dont_save_session: bool = false,
+    full_maximize: bool = false,
     /// Not for programs that bring their own icon, or have no_appicon.
-    emulate_appicon: bool,
+    emulate_appicon: bool = false,
     /// Of the client.
-    ignore_decoration_changes: bool,
+    ignore_decoration_changes: bool = false,
 };
 
 /// Not the root window, which some programs use to say that it belongs to all of theirs.

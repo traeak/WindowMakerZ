@@ -28,7 +28,7 @@ pub const Fill = union(enum) {
 };
 
 /// A color, and what goes with it for raised edges.
-pub const Solid = extern struct {
+pub const Solid = struct {
     normal: c.RColor,
     light: c.RColor,
     dim: c.RColor,

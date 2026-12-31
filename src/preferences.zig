@@ -107,11 +107,6 @@ pub var enforce_icon_margin: u8 = 0;
 /// Allow focus window with mouse wheel.
 pub var mouse_wheel_focus: u8 = 0;
 
-/// Initial position of the root menu.
-pub var root_menu_pos: [*c]geometry_zig.Point = null;
-pub var app_menu_pos: [*c]geometry_zig.Point = null;
-pub var win_menu_pos: [*c]geometry_zig.Point = null;
-
 /// Aka iconbox.
 pub var icon_yard: i8 = 0;
 

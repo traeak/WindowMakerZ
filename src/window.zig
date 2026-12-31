@@ -1,6 +1,5 @@
 //! The windows that we manage: finding them, and what does not fit elsewhere.
 
-const std = @import("std");
 const common = @import("common.zig");
 const cursors = @import("x11/cursors.zig");
 const Directions = @import("directions.zig").Directions;
@@ -38,11 +37,11 @@ pub const Window = struct {
     references: c_int = 1,
     screen_ptr: *screens.Screen,
     /// What the user has set.
-    user_flags: attributes.Attributes = none,
+    user_flags: attributes.Attributes = .{},
     /// Which of them.
-    defined_user_flags: attributes.Attributes = none,
+    defined_user_flags: attributes.Attributes = .{},
     /// What the client wants, or the defaults.
-    client_flags: attributes.Attributes = none,
+    client_flags: attributes.Attributes = .{},
     /// If it is open.
     inspector: ?*inspector_zig.Inspector = null,
     /// The description of a program has none, see application.zig.
@@ -102,8 +101,6 @@ pub const Window = struct {
     type: c.Atom = c.None,
     /// See marks.zig.
     mark_key_label: ?[*:0]u8 = null,
-
-    const none = std.mem.zeroes(attributes.Attributes);
 
     pub const Place = struct {
         x: c_int = 0,

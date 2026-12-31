@@ -3,7 +3,7 @@
 const c = @import("common.zig").c;
 
 /// What a program of GNUstep wants for a window.
-pub const Attributes = extern struct {
+pub const Attributes = struct {
     /// See given.
     flags: c.CARD32,
     window_style: c.CARD32,

@@ -29,7 +29,7 @@ pub const Core = struct {
     height: c_int,
     screen_ptr: *screens.Screen,
     /// Only for x11/. Frames are like the window of the client.
-    visual: [*c]c.Visual,
+    visual: *const c.Visual,
     depth: c_int,
     colormap: c.Colormap,
     descriptor: objects.Object = .{},
@@ -144,7 +144,7 @@ fn create(screen: *screens.Screen, window: c.Window, look: colors.Look, width: c
         .width = width,
         .height = height,
         .screen_ptr = screen,
-        .visual = @constCast(look.visual),
+        .visual = look.visual,
         .depth = look.depth,
         .colormap = look.colormap,
     };
