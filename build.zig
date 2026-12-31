@@ -188,9 +188,16 @@ pub fn build(b: *Build) void {
     base_m.addImport("config", config_c);
 
     const wmlib_m = cx.module(&.{});
-    sources(wmlib_m, b, "wmlib", &wmlib_sources, &.{});
+    wmlib_m.root_source_file = b.path("wmlib/wmlib.zig");
+    const wmlib_c = b.addTranslateC(.{ .root_source_file = b.path("wmlib/wmlib_c.h"), .target = target, .optimize = optimize });
+    wmlib_c.addIncludePath(b.path("wmlib"));
+    wmlib_c.linkSystemLibrary("x11", .{ .use_pkg_config = .force });
+    wmlib_m.addImport("c", wmlib_c.createModule());
     pkg(wmlib_m, &.{"x11"});
-    b.installArtifact(cx.library("WMaker", wmlib_m));
+    const wmlib = cx.library("WMaker", wmlib_m);
+    // Other compilers do not have it
+    wmlib.bundle_compiler_rt = true;
+    b.installArtifact(wmlib);
 
     // Has no X library, so that nothing of X can get into it
     const text_c = b.addTranslateC(.{ .root_source_file = b.path("render/text_c.h"), .target = target, .optimize = optimize });
@@ -319,7 +326,7 @@ pub fn build(b: *Build) void {
     const autostart_m = b.createModule(.{ .root_source_file = b.path("WPrefs.app/autostart.zig"), .target = target, .optimize = optimize, .link_libc = true });
     const observers_m = b.createModule(.{ .root_source_file = b.path("src/observers.zig"), .target = target, .optimize = optimize });
     const slots_m = b.createModule(.{ .root_source_file = b.path("src/slots.zig"), .target = target, .optimize = optimize });
-    for ([_]*Module{ util_m, base_m, autostart_m, processes_m, observers_m, slots_m, windowsize_m, wraster_m, cast_m, image_m, render_m, ui_m, freespace_m, heads_m, stack_m, levels_m, directions_m, iconchoice_m, resistance_m, classname_m, corners_m, shorten_m, programsettings_m }) |m| {
+    for ([_]*Module{ util_m, base_m, autostart_m, processes_m, observers_m, slots_m, windowsize_m, wraster_m, wmlib_m, cast_m, image_m, render_m, ui_m, freespace_m, heads_m, stack_m, levels_m, directions_m, iconchoice_m, resistance_m, classname_m, corners_m, shorten_m, programsettings_m }) |m| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
     }
 
@@ -500,13 +507,6 @@ const utility_names = blk: {
         n += 1;
     }
     break :blk names;
-};
-
-const wmlib_sources = [_][]const u8{
-    "menu.c",
-    "app.c",
-    "event.c",
-    "command.c",
 };
 
 const generated_menus = [_][]const u8{

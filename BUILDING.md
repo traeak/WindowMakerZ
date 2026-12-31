@@ -56,6 +56,7 @@ both know nothing about X. `src/x11/present.zig` puts the images on a window.
 
 `WINGs` has what is left of the old widget library: translations of messages that
 the programs share, and the pictures of the file and colour panels of WPrefs.
+`wmlib` is a library with a C header, `WMaker.h`, for programs that want to have a menu of Window Maker.
 `lib/base` has what all programs share, such as messages, texts, timers, property lists,
 text menus and the paths of files.
 

@@ -1,5 +1,5 @@
 //! The menu that a program can give us. It is a property of its main window, a list of
-//! lines. wmlib/menu.c writes them:
+//! lines. wmlib/wmlib.zig writes them:
 //!
 //!     WMMenu 0                                the version
 //!     1 <menu> <title>                        a menu begins
