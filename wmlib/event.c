@@ -59,6 +59,8 @@ static void wmHandleMenuEvents(WMAppContext * app, XEvent * event)
 
 	switch (event->xclient.data.l[1]) {
 	case wmSelectItem:
+		if (!app->main_menu)
+			break;
 		entry = findEntry(app->main_menu, event->xclient.data.l[2]);
 		if (entry && entry->callback) {
 			(*entry->callback) (entry->clientData, event->xclient.data.l[2], event->xclient.data.l[0]);

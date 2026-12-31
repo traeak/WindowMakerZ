@@ -43,6 +43,7 @@ void WMHideApplication(WMAppContext * app)
 	event.xclient.data.l[1] = 0;
 	event.xclient.data.l[2] = 0;
 	event.xclient.data.l[3] = 0;
+	event.xclient.data.l[4] = 0;
 	XSendEvent(app->dpy, RootWindow(app->dpy, app->screen_number), False,
 		   SubstructureNotifyMask | SubstructureRedirectMask, &event);
 }
@@ -60,15 +61,28 @@ void WMHideOthers(WMAppContext * app)
 	event.xclient.data.l[1] = 0;
 	event.xclient.data.l[2] = 0;
 	event.xclient.data.l[3] = 0;
+	event.xclient.data.l[4] = 0;
 	XSendEvent(app->dpy, RootWindow(app->dpy, app->screen_number), False,
 		   SubstructureNotifyMask | SubstructureRedirectMask, &event);
 }
 
 void WMSetWindowAttributes(Display * dpy, Window window, GNUstepWMAttributes * attributes)
 {
+	/* Xlib wants a long for each number, also where that has 64 bits */
+	long numbers[] = {
+		attributes->flags,
+		attributes->window_style,
+		attributes->window_level,
+		attributes->reserved,
+		attributes->miniaturize_pixmap,
+		attributes->close_pixmap,
+		attributes->miniaturize_mask,
+		attributes->close_mask,
+		attributes->extra_flags
+	};
 	Atom atom;
 
 	atom = XInternAtom(dpy, "_GNUSTEP_WM_ATTR", False);
 	XChangeProperty(dpy, window, atom, atom, 32, PropModeReplace,
-			(unsigned char *)attributes, sizeof(GNUstepWMAttributes) / sizeof(CARD32));
+			(unsigned char *)numbers, sizeof(numbers) / sizeof(numbers[0]));
 }
