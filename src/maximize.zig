@@ -77,21 +77,36 @@ pub fn update_saved_geometry(window: *Window) void {
 pub fn wMaximizeWindow(window: *Window, wanted: Directions, wanted_head: ?c_int) void {
     if (!common.isResizable(window)) return;
     const screen: *screens.Screen = window.screen_ptr;
-    const borders: c_int = if (common.hasBorder(window)) screen.frame_border_width * 2 else 0;
-    const covers_all = hasAttribute(window, "full_maximize");
 
     if (preferences.drag_maximized_window == .no_move) window.client_flags.no_movable = true;
     if (!window.flags.maximized.any()) saveGeometry(window, .{ .x = true, .y = true, .width = true, .height = true });
-
-    const head = wanted_head orelse xinerama.wGetHeadForPointerLocation(screen);
-    var whole: geometry.Area = .{ .x1 = 0, .y1 = 0, .x2 = screen.scr_width, .y2 = screen.scr_height };
-    const usable = xinerama.wGetUsableAreaForHead(screen, head, &whole, true);
-    const area = if (covers_all) whole else usable;
 
     if (window.flags.shaded) {
         window.flags.skip_next_animation = true;
         shade.wUnshadeWindow(window);
     }
+    cover(window, wanted, wanted_head orelse xinerama.wGetHeadForPointerLocation(screen));
+}
+
+/// After a change of the monitors. It stays on the one where it is, and shaded if it was.
+pub fn fitAgain(window: *Window) void {
+    if (!window.flags.maximized.any()) return;
+    window.flags.monitors_changed = true;
+    // Fullscreen ones are not resizable, and come here again when they leave it
+    if (!common.isResizable(window)) return;
+    // The size of a shaded window would replace it
+    const old = window.old_geometry;
+    cover(window, window.flags.maximized, xinerama.wGetHeadForWindow(window));
+    window.old_geometry = old;
+}
+
+fn cover(window: *Window, wanted: Directions, head: c_int) void {
+    const screen: *screens.Screen = window.screen_ptr;
+    const borders: c_int = if (common.hasBorder(window)) screen.frame_border_width * 2 else 0;
+    const covers_all = hasAttribute(window, "full_maximize");
+    var whole: geometry.Area = .{ .x1 = 0, .y1 = 0, .x2 = screen.scr_width, .y2 = screen.scr_height };
+    const usable = xinerama.wGetUsableAreaForHead(screen, head, &whole, true);
+    const area = if (covers_all) whole else usable;
 
     const frame = window.frame.?;
     const top: c_int = frame.top_width;
@@ -206,14 +221,15 @@ const Edges = struct {
     }
 };
 
-/// The other windows that one can see.
+/// The other windows that one can see with it.
 const Others = struct {
     next: ?*Window,
     workspace: c_int,
 
     /// Those that had the focus before it.
     fn of(window: *const Window) Others {
-        return .{ .next = window.prev, .workspace = window.screen_ptr.current_workspace };
+        const current = window.screen_ptr.current_workspace;
+        return .{ .next = window.prev, .workspace = if (common.isOmnipresent(window)) current else window.frame.?.workspace };
     }
 
     fn edges(others: *Others) ?Edges {
@@ -309,6 +325,9 @@ pub fn wUnmaximizeWindow(window: *Window) void {
     window.flags.maximized = .none;
     window.flags.old_maximized = .none;
     windowplace.wWindowConfigure(window, place.x, place.y, @bitCast(place.width), @bitCast(place.height));
+    // The place may be gone
+    if (window.flags.monitors_changed) windowplace.bringInside(window);
+    window.flags.monitors_changed = false;
     x11_client.wWindowSynthConfigureNotify(window);
     changed(window);
 }

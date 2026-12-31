@@ -9,6 +9,7 @@ const reserved = @import("reserved.zig");
 const arrange = @import("arrange.zig");
 const docks = @import("dock.zig");
 const geometry = @import("geometry.zig");
+const maximize = @import("maximize.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const windowplace = @import("windowplace.zig");
@@ -17,14 +18,12 @@ const xinerama = @import("xinerama.zig");
 const workspaces = @import("workspace.zig");
 const cast = common.cast;
 const gpa = common.gpa;
-const Rect = @import("freespace.zig").Rect;
-const rectOf = @import("heads.zig").rectOf;
 
 /// A change consists of many events. This many milliseconds after the last one we look.
 const delay = 100;
 
 pub fn init(screen: *screens.Screen) void {
-    if (monitors.watch(screen)) readMonitors(screen);
+    if (monitors.watch(screen)) _ = readMonitors(screen);
 }
 
 pub fn teardown(screen: *screens.Screen) void {
@@ -43,7 +42,7 @@ fn settled(screen: *screens.Screen) void {
     if (!monitors.update(screen)) return;
 
     const old_primary = screen.xine_info.primary_head;
-    readMonitors(screen);
+    const has_monitors = readMonitors(screen);
     if (screen.dock) |dock| {
         const primary_changed = screen.xine_info.primary_head != old_primary;
         if ((primary_changed and preferences.keep_dock_on_primary_head) or
@@ -56,16 +55,18 @@ fn settled(screen: *screens.Screen) void {
     }
     screens.wScreenUpdateUsableArea(screen);
     reserved.tellWorkarea(screen);
+    if (has_monitors) fitMaximizedWindows(screen);
     bringWindowsInside(screen);
     arrange.wArrangeIcons(screen, true);
 }
 
-/// The places of the monitors, and as a start all of each is usable.
-fn readMonitors(screen: *screens.Screen) void {
+/// The places of the monitors, and as a start all of each is usable. Returns whether one is on.
+fn readMonitors(screen: *screens.Screen) bool {
     var places: [monitors.max_monitors]geometry.Rect = undefined;
     var primary: c_int = undefined;
     var count: usize = @intCast(monitors.list(screen, &places, &primary));
-    if (count == 0) {
+    const has_monitors = count > 0;
+    if (!has_monitors) {
         // There is always at least one
         places[0] = .{
             .pos = .{ .x = 0, .y = 0 },
@@ -88,6 +89,18 @@ fn readMonitors(screen: *screens.Screen) void {
         .y2 = place.pos.y + cast(c_int, place.size.height),
     };
     xinerama.UsableAreas.set(screen, usable);
+    return has_monitors;
+}
+
+/// Maximized ones have the size of the monitor.
+fn fitMaximizedWindows(screen: *screens.Screen) void {
+    // Those that leave room for the others come last
+    for ([_]bool{ false, true }) |leaves_room| {
+        var next: ?*windows.Window = screen.focused_window;
+        while (next) |window| : (next = window.prev) {
+            if (window.flags.maximized.maximus == leaves_room) maximize.fitAgain(window);
+        }
+    }
 }
 
 /// Those that are not completely on one monitor.
@@ -95,22 +108,9 @@ fn bringWindowsInside(screen: *screens.Screen) void {
     var next: ?*windows.Window = screen.focused_window;
     while (next) |window| : (next = window.prev) {
         if (!window.flags.mapped or window.flags.hidden) continue;
-        const border: i64 = if (common.hasBorder(window)) screen.frame_border_width else 0;
-        const core = window.frame.?.core;
-        const rect: Rect = .{
-            .x = window.frame_x - border,
-            .y = window.frame_y - border,
-            .w = core.width + 2 * border,
-            .h = core.height + 2 * border,
-        };
-        const inside = for (xinerama.known(screen)) |head| {
-            if (contains(rectOf(head), rect)) break true;
-        } else false;
-        if (!inside) windowplace.wWindowSnapToHead(window);
+        // The title bar is outside on purpose
+        const maximized = window.flags.maximized;
+        if ((maximized.vertical or maximized.maximus) and common.hasAttribute(window, "full_maximize")) continue;
+        windowplace.bringInside(window);
     }
-}
-
-fn contains(outer: Rect, inner: Rect) bool {
-    return inner.x >= outer.x and inner.y >= outer.y and
-        inner.x + inner.w <= outer.x + outer.w and inner.y + inner.h <= outer.y + outer.h;
 }

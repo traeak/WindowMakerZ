@@ -7,6 +7,7 @@ const events = @import("x11/events.zig");
 const focus = @import("focus.zig");
 const framewin = @import("framewin.zig");
 const global = @import("global.zig");
+const heads = @import("heads.zig");
 const notifications = @import("notifications.zig");
 const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
@@ -21,6 +22,8 @@ const x11_client = @import("x11/client.zig");
 const applications = @import("application.zig");
 const icons = @import("icon.zig");
 const windows = @import("window.zig");
+const xinerama = @import("xinerama.zig");
+const Rect = @import("freespace.zig").Rect;
 
 const Window = windows.Window;
 
@@ -138,6 +141,25 @@ pub fn wWindowMove(window: *Window, wanted_x: c_int, wanted_y: c_int) void {
     if (hasAttribute(window, "dont_move_off")) _ = screens.wScreenBringInside(window.screen_ptr, &x, &y, core.width, core.height);
     cores.wCoreMove(core, x, y);
     setPlace(window, x, y);
+}
+
+/// Moves it unless it is completely on one monitor.
+pub fn bringInside(window: *Window) void {
+    const border: i64 = if (common.hasBorder(window)) window.screen_ptr.frame_border_width else 0;
+    const core = window.frame.?.core;
+    const rect: Rect = .{
+        .x = window.frame_x - border,
+        .y = window.frame_y - border,
+        .w = core.width + 2 * border,
+        .h = core.height + 2 * border,
+    };
+    for (xinerama.known(window.screen_ptr)) |head| if (contains(heads.rectOf(head), rect)) return;
+    wWindowSnapToHead(window);
+}
+
+fn contains(outer: Rect, inner: Rect) bool {
+    return inner.x >= outer.x and inner.y >= outer.y and
+        inner.x + inner.w <= outer.x + outer.w and inner.y + inner.h <= outer.y + outer.h;
 }
 
 /// Its monitor may be gone.

@@ -18,6 +18,14 @@ with keyboard" in WPrefs) also controls whether windows that are fully
 obscured by others are raised when receiving focus this way.
 
 
+Maximized windows follow the resolution
+---------------------------------------
+
+When the resolution or the monitors change, maximized windows get the size
+that fits now. Before, they kept their old size and could reach beyond the
+edge of the screen.
+
+
 Vim-like window marking
 -----------------------
 

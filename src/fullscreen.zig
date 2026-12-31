@@ -3,6 +3,7 @@
 const common = @import("common.zig");
 const focus = @import("focus.zig");
 const geometry = @import("geometry.zig");
+const maximize = @import("maximize.zig");
 const notifications = @import("notifications.zig");
 const screens = @import("screen.zig");
 const stacking = @import("stacking.zig");
@@ -91,6 +92,7 @@ pub fn leave(window: *windows.Window) void {
     const old = window.bfs_geometry;
     windowplace.wWindowConfigure(window, old.x, old.y, @bitCast(old.width), @bitCast(old.height));
     windowframe.wWindowConfigureBorders(window);
+    if (window.flags.monitors_changed) maximize.fitAgain(window);
     changed(window);
 
     const screen: *screens.Screen = window.screen_ptr;

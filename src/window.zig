@@ -118,6 +118,8 @@ pub const Window = struct {
         maximized: Directions = .none,
         /// Maximus stays here while the window is maximized in another way.
         old_maximized: Directions = .none,
+        /// The monitors changed since it was maximized.
+        monitors_changed: bool = false,
         fullscreen: bool = false,
         fullscreen_monitors: [4]c_long = @splat(0),
         omnipresent: bool = false,
