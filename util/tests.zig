@@ -8,6 +8,7 @@ test {
     _ = @import("wmiv/orientation.zig");
     _ = @import("wmiv/sizes.zig");
     _ = @import("wmiv/uri.zig");
+    _ = @import("wmiv/watcher.zig");
     _ = @import("wmmenugen/desktop_entry.zig");
     _ = @import("wmmenugen/lines.zig");
     _ = @import("wmmenugen/locale.zig");

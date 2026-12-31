@@ -4,6 +4,7 @@ const std = @import("std");
 const common = @import("../common.zig");
 const c = common.c;
 const gpa = common.gpa;
+const Watcher = @import("watcher.zig").Watcher;
 const Dir = std.Io.Dir;
 
 const io = std.Io.Threaded.global_single_threaded.io();
@@ -16,8 +17,10 @@ pub fn isArchive(path: []const u8) bool {
 }
 
 var folders: std.ArrayList([:0]const u8) = .empty;
+/// Removes them if we cannot do it ourselves.
+var watcher: ?Watcher = null;
 
-/// For atexit().
+/// For atexit(). The watcher has nothing left to do then.
 pub fn removeFolders() callconv(.c) void {
     for (folders.items) |folder| Dir.cwd().deleteTree(io, folder) catch {};
     folders.clearRetainingCapacity();
@@ -32,6 +35,8 @@ pub fn unpack(path: [*:0]const u8) ?[]const u8 {
         return null;
     }
     folders.append(gpa, folder) catch common.oom();
+    if (watcher == null) watcher = .start();
+    if (watcher) |known| known.add(folder);
     if (!unpackInto(path, folder)) return null;
     return findFiles(folder) orelse gpa.dupe(u8, folder) catch common.oom();
 }
