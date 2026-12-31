@@ -160,7 +160,7 @@ fn choose(map: *Map) void {
 fn closes(key: *events.Event) bool {
     if (key.keycode == keyboard.wKeycodeOf(c.XK_Escape)) return true;
     const binding = keybindings.bindings[keybindings.workspace_map];
-    return binding.keycode != 0 and binding.keycode == key.keycode and binding.modifier == key.state & global.shortcut.modifiers_mask;
+    return binding.first.code != 0 and binding.first.code == key.keycode and binding.first.modifiers == key.state & global.shortcut.modifiers_mask;
 }
 
 fn pageFor(map: *const Map, key: *events.Event) ?i32 {

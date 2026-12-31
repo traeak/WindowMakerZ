@@ -59,11 +59,9 @@ pub fn show(shortcut: [*:0]const u8) ?[*:0]u8 {
 
 /// With all keys of a chain. For free(), or null if there is no such key.
 pub fn showKey(key: keybindings.Shortcut) ?[*:0]u8 {
-    var result = showOne(key.modifier, key.keycode) orelse return null;
-    var i: usize = 0;
-    while (i + 1 < key.chain_length) : (i += 1) {
-        if (key.chain_keycodes[i] == 0) break;
-        const next = showOne(key.chain_modifiers[i], key.chain_keycodes[i]) orelse break;
+    var result = showOne(key.first) orelse return null;
+    for (key.later) |later| {
+        const next = showOne(later) orelse break;
         defer common.free(next);
         const before = result;
         defer common.free(before);
@@ -72,14 +70,7 @@ pub fn showKey(key: keybindings.Shortcut) ?[*:0]u8 {
     return result;
 }
 
-fn showOne(modifiers: c_uint, key: c.KeyCode) ?[*:0]u8 {
+fn showOne(key: keybindings.Key) ?[*:0]u8 {
     var buffer: [keybindings.text_size]u8 = undefined;
-    return show(canonical(modifiers, keyboard.wKeysymOf(key), &buffer) orelse return null);
-}
-
-pub fn wShortKeyFree(maybe: ?*keybindings.Shortcut) void {
-    const key = maybe orelse return;
-    common.free(key.chain_modifiers);
-    common.free(key.chain_keycodes);
-    key.* = std.mem.zeroes(keybindings.Shortcut);
+    return show(canonical(key.modifiers, keyboard.wKeysymOf(key.code), &buffer) orelse return null);
 }

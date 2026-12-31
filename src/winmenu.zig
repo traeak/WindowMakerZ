@@ -409,7 +409,7 @@ fn updateShortcuts(menu: *menus.Menu, window: *window_zig.Window) void {
         }
 
         const key = keybindings.window1 + i;
-        const has_key = keybindings.bindings[key].keycode != 0;
+        const has_key = keybindings.bindings[key].first.code != 0;
         const shortcut = if (has_key) shortcutOf(key) else null;
         if (sameText(entry.rtext, shortcut)) {
             if (shortcut) |text| common.free(text);

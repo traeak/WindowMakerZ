@@ -15,7 +15,6 @@ const c = common.c;
 const keycommands = @import("keycommands.zig");
 const keytree = @import("keytree.zig");
 const marks = @import("marks.zig");
-const menus = @import("menu.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
 const startup = @import("startup.zig");
@@ -30,26 +29,26 @@ pub fn pressed(event: *events.Event) void {
     const modifiers = event.state & shortcut.modifiers_mask;
     if (screen.mark_wanted) |purpose| return marks.keyPressed(screen, purpose, event, modifiers);
 
-    const code: c.KeyCode = @truncate(event.keycode);
-    if (@as(?*keytree.Node, shortcut.curpos)) |position| {
-        const cancel = keybindings.bindings[keybindings.keychain_cancel];
-        if (event.keycode == cancel.keycode and modifiers == cancel.modifier) return leaveChain();
-        const key = keytree.find(position.first_child, modifiers, code) orelse return leaveChain();
+    const pressed_key: keybindings.Key = .{ .modifiers = modifiers, .code = @truncate(event.keycode) };
+    if (shortcut.curpos) |position| {
+        const cancel = keybindings.bindings[keybindings.keychain_cancel].first;
+        if (event.keycode == cancel.code and modifiers == cancel.modifiers) return leaveChain();
+        const key = keytree.find(position.first_child, pressed_key) orelse return leaveChain();
         if (key.first_child != null) {
             shortcut.curpos = key;
             startTimer();
             return;
         }
         // With a key that ends the sequence, it goes on after the action if there are others
-        const parent: *keytree.Node = key.parent;
-        const stays = cancel.keycode != 0 and parent.first_child.*.next_sibling != null;
+        const parent = key.parent.?;
+        const stays = cancel.code != 0 and parent.first_child.?.next_sibling != null;
         if (stays) {
             shortcut.curpos = parent;
             startTimer();
         } else leaveChain();
         run(key, screen, event, if (stays) parent else null);
     } else {
-        const key = keytree.find(keytree.tree, modifiers, code) orelse return giveToDialog(screen, event);
+        const key = keytree.find(keytree.tree, pressed_key) orelse return giveToDialog(screen, event);
         if (key.first_child != null) {
             shortcut.curpos = key;
             grabForChain(screen);
@@ -62,13 +61,10 @@ pub fn pressed(event: *events.Event) void {
 fn run(key: *const keytree.Node, screen: *screens.Screen, event: *events.Event, position: ?*keytree.Node) void {
     var window: ?*windows.Window = screen.focused_window;
     const version = shortcut.tree_version;
-    var next: ?*keytree.Action = key.actions;
-    while (next) |action| : (next = action.next) {
-        if (action.type == .menu) {
-            const entry: *menus.Entry = @ptrCast(@alignCast(action.u.menu.entry));
-            entry.callback.?(@ptrCast(@alignCast(action.u.menu.menu)), entry);
-        } else {
-            keycommands.run(action.u.wkbd_idx, screen, window, event);
+    for (key.actions.items) |action| {
+        switch (action) {
+            .menu => |chosen| chosen.entry.callback.?(chosen.menu, chosen.entry),
+            .command => |command| keycommands.run(command, screen, window, event),
         }
 
         // The menu was read again, and the actions and the position are gone

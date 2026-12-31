@@ -101,7 +101,7 @@ pub var shortcut: struct {
 
     /// The last key of a sequence that has begun, or null. The next one has to be one of
     /// its first child and the siblings of that.
-    curpos: [*c]keytree.Node = null,
+    curpos: ?*keytree.Node = null,
     /// Changes when the tree of keys is built again.
     tree_version: c_uint = 0,
     /// Runs while more keys may come.

@@ -64,7 +64,7 @@ fn withMark(first: ?*windows.Window, label: [:0]const u8) ?*windows.Window {
 
 fn set(screen: *screens.Screen, event: *const events.Event, modifiers: c_uint, label: [:0]const u8) void {
     for (&keybindings.bindings) |binding| {
-        if (binding.keycode != event.keycode or binding.modifier != modifiers) continue;
+        if (binding.first.code != event.keycode or binding.first.modifiers != modifiers) continue;
         return common.warning(@src(), "window mark: '%s' is already a wmaker binding, mark not assigned", .{label.ptr});
     }
     const window: *windows.Window = screen.focused_window orelse return;

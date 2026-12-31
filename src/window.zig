@@ -255,8 +255,8 @@ pub fn wWindowSetKeyGrabs(window: *const Window) void {
     const frame = window.frame.?.core.window;
     for (&keybindings.bindings, 0..) |key, i| {
         // The last one is only for the middle of a sequence
-        if (key.keycode == 0 or i == keybindings.keychain_cancel) continue;
-        input.wGrabKey(frame, key.keycode, key.modifier);
+        if (key.first.code == 0 or i == keybindings.keychain_cancel) continue;
+        input.wGrabKey(frame, key.first.code, key.first.modifiers);
     }
     rootmenu.wRootMenuBindShortcuts(frame);
 }

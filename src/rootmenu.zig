@@ -90,8 +90,7 @@ const Callback = menus.Callback;
 /// Several keys if they have to be pressed one after the other.
 const Shortcut = struct {
     node: std.SinglyLinkedList.Node = .{},
-    modifiers: std.ArrayList(c_uint) = .empty,
-    codes: std.ArrayList(c.KeyCode) = .empty,
+    keys: std.ArrayList(keybindings.Key) = .empty,
     menu: *menus.Menu,
     entry: *menus.Entry,
 
@@ -134,14 +133,12 @@ const Shortcut = struct {
             common.warning(@src(), tr("%s: invalid key in shortcut \"%s\" for entry %s"), .{ source, text, shortcut.entry.text });
             return false;
         }
-        shortcut.modifiers.append(gpa, modifiers) catch common.oom();
-        shortcut.codes.append(gpa, code) catch common.oom();
+        shortcut.keys.append(gpa, .{ .modifiers = modifiers, .code = code }) catch common.oom();
         return true;
     }
 
     fn destroy(shortcut: *Shortcut) void {
-        shortcut.modifiers.deinit(gpa);
-        shortcut.codes.deinit(gpa);
+        shortcut.keys.deinit(gpa);
         gpa.destroy(shortcut);
     }
 
@@ -157,11 +154,7 @@ pub fn wRootMenuInsertIntoTree() void {
     var next = shortcuts.first;
     while (next) |node| : (next = node.next) {
         const shortcut: *const Shortcut = .from(node);
-        const count: c_int = @intCast(shortcut.codes.items.len);
-        const leaf = keytree.wKeyTreeInsert(&keytree.tree, shortcut.modifiers.items.ptr, shortcut.codes.items.ptr, count) orelse continue;
-        const action: *keytree.Action = keytree.wKeyNodeAddAction(leaf, .menu);
-        action.u.menu.menu = shortcut.menu;
-        action.u.menu.entry = shortcut.entry;
+        keytree.insert(shortcut.keys.items, .{ .menu = .{ .menu = shortcut.menu, .entry = shortcut.entry } });
     }
 }
 
@@ -170,7 +163,9 @@ pub fn wRootMenuBindShortcuts(window: c.Window) void {
     var next = shortcuts.first;
     while (next) |node| : (next = node.next) {
         const shortcut: *const Shortcut = .from(node);
-        if (shortcut.codes.items.len > 0) input.wGrabKey(window, shortcut.codes.items[0], shortcut.modifiers.items[0]);
+        if (shortcut.keys.items.len == 0) continue;
+        const first = shortcut.keys.items[0];
+        input.wGrabKey(window, first.code, first.modifiers);
     }
 }
 

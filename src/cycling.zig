@@ -116,7 +116,7 @@ const Cycle = struct {
         for ([_]c.KeySym{ c.XK_Left, c.XK_Right, c.XK_Home, c.XK_End }) |key| {
             if (code == keyboard.wKeycodeOf(key)) return .go_on;
         }
-        return if (code == cycle.binding.keycode) .go_on else .done;
+        return if (code == cycle.binding.first.code) .go_on else .done;
     }
 };
 
@@ -132,7 +132,7 @@ fn isKey(command: usize, event: *const events.Event) bool {
     // Without Caps Lock and the like
     const modifiers = event.state & global.shortcut.modifiers_mask;
     const binding = &keybindings.bindings[command];
-    return binding.keycode == event.keycode and binding.modifier == modifiers;
+    return binding.first.code == event.keycode and binding.first.modifiers == modifiers;
 }
 
 fn isShift(code: c_uint) bool {
@@ -150,7 +150,7 @@ pub fn StartWindozeCycle(window: ?*Window, start: *const events.Event, next: c.B
         (if (forward) keybindings.focus_next else keybindings.focus_previous);
     const binding = keybindings.bindings[command];
 
-    const has_modifier = binding.modifier != 0;
+    const has_modifier = binding.first.modifiers != 0;
     if (has_modifier) input.wGrabKeyboard(screen.root_win, c.False);
     screen.flags.doing_alt_tab = true;
 

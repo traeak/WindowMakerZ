@@ -1,24 +1,24 @@
 //! What keys can do: a number for each command, and the keys that the user has chosen
 //! for it.
 
-const std = @import("std");
 const c = @import("common.zig").c;
 
-/// One key, or several that are pressed one after the other.
-pub const Shortcut = extern struct {
-    /// Of the first key.
-    modifier: c_uint = 0,
-    keycode: c.KeyCode = 0,
+pub const Key = struct {
+    /// What has to be held down with it.
+    modifiers: c_uint = 0,
+    /// 0 is no key.
+    code: c.KeyCode = 0,
+};
 
-    /// How many keys there are. The others are in the lists, which free() can free. They are
-    /// null if there is only one.
-    chain_length: c_int = 0,
-    chain_modifiers: [*c]c_uint = null,
-    chain_keycodes: [*c]c.KeyCode = null,
+/// One key, or several that are pressed one after the other.
+pub const Shortcut = struct {
+    first: Key = .{},
+    /// The others, for gpa.free().
+    later: []const Key = &.{},
 };
 
 /// The keys of each command, see settingshortcuts.zig.
-pub var bindings: [count]Shortcut = std.mem.zeroes([count]Shortcut);
+pub var bindings: [count]Shortcut = @splat(.{});
 
 /// So long can the text for a key be, with the 0 at the end.
 pub const text_size: c_int = 64;
