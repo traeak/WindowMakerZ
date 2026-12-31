@@ -245,8 +245,7 @@ fn restore(screen: *screens.Screen, saved: *const PropList) void {
     if (pid > 0) {
         savedstates.wWindowAddSavedState(name.instance, name.class, command, pid, state);
     } else {
-        common.free(state.mark_key);
-        gpa.destroy(state);
+        state.destroy();
     }
 }
 

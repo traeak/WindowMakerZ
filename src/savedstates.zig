@@ -27,6 +27,12 @@ pub const State = extern struct {
     /// One bit for each number.
     window_shortcuts: c_uint = 0,
     mark_key: [*c]u8 = null,
+
+    /// If no window needs it.
+    pub fn destroy(state: *State) void {
+        common.free(state.mark_key);
+        gpa.destroy(state);
+    }
 };
 
 /// For the windows of one program that was started again.
@@ -43,8 +49,7 @@ pub const Saved = struct {
         common.free(saved.instance);
         common.free(saved.class);
         common.free(saved.command);
-        common.free(saved.state.mark_key);
-        common.free(saved.state);
+        saved.state.destroy();
         gpa.destroy(saved);
     }
 };

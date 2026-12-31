@@ -109,7 +109,7 @@ fn execute(icon: *AppIcon, command: [*:0]const u8, saved: ?*savedstates.State) c
 
     const pid = if (line != null and !icon.destroyed) start(screen, line) else 0;
     if (pid <= 0) {
-        common.free(saved);
+        if (saved) |state| state.destroy();
         return pid;
     }
     const state = saved orelse new: {
@@ -188,8 +188,8 @@ pub fn wDockFinishLaunch(icon: *AppIcon) void {
 
 /// With what we know about its windows. It belongs to the function then.
 pub fn wDockLaunchWithState(maybe: ?*AppIcon, state: *savedstates.State) void {
-    const icon = maybe orelse return common.free(state);
-    if (icon.command == null or icon.running or icon.launching) return common.free(state);
+    const icon = maybe orelse return state.destroy();
+    if (icon.command == null or icon.running or icon.launching) return state.destroy();
     icon.drop_launch = false;
     icon.paste_launch = false;
     common.retain(icon);
