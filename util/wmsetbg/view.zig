@@ -60,11 +60,41 @@ pub const View = struct {
             .height = height,
             .context = context,
             .monitors = monitors orelse whole: {
-                const all = gpa.create([1]Rect) catch common.oom();
+                const all = gpa.alloc(Rect, 1) catch common.oom();
                 all[0] = .{ .x = 0, .y = 0, .width = width, .height = height };
                 break :whole all;
             },
         };
+    }
+
+    /// Returns whether the screen or the monitors are not the same as before. The text has the
+    /// size of the screen, and the place and size of each monitor.
+    pub fn setMonitors(view: *View, text: []const u8) bool {
+        var numbers: std.ArrayList(c_int) = .empty;
+        defer numbers.deinit(gpa);
+        var parts = std.mem.tokenizeScalar(u8, text, ' ');
+        while (parts.next()) |part| numbers.append(gpa, std.fmt.parseInt(c_int, part, 10) catch return false) catch common.oom();
+        const all = numbers.items;
+        if (all.len < 2 or all.len % 4 != 2 or all[0] <= 0 or all[1] <= 0) return false;
+
+        const count = (all.len - 2) / 4;
+        const monitors = gpa.alloc(Rect, @max(count, 1)) catch common.oom();
+        monitors[0] = .{ .x = 0, .y = 0, .width = all[0], .height = all[1] };
+        for (monitors[0..count], 0..) |*monitor, i| {
+            const own = all[2 + 4 * i ..][0..4];
+            monitor.* = .{ .x = own[0], .y = own[1], .width = own[2], .height = own[3] };
+        }
+        const is_same = view.width == all[0] and view.height == all[1] and
+            std.mem.eql(u8, std.mem.sliceAsBytes(view.monitors), std.mem.sliceAsBytes(monitors));
+        if (is_same) {
+            gpa.free(monitors);
+            return false;
+        }
+        gpa.free(view.monitors);
+        view.width = all[0];
+        view.height = all[1];
+        view.monitors = monitors;
+        return true;
     }
 
     pub fn newPixmap(view: *const View, width: c_int, height: c_int) c.Pixmap {

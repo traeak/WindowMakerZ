@@ -6,6 +6,8 @@ const loop = @import("loop.zig");
 const main = @import("main.zig");
 const preferences = @import("preferences.zig");
 const screens = @import("screen.zig");
+const workspaces = @import("workspace.zig");
+const xinerama = @import("xinerama.zig");
 const cast = common.cast;
 const tr = common.tr;
 const c = common.c;
@@ -66,6 +68,25 @@ fn failed(function: [*:0]const u8) void {
 
 fn reason() [*:0]const u8 {
     return c.strerror(std.c._errno().*);
+}
+
+/// Shows the background of the visible workspace.
+pub fn show(screen: *screens.Screen) void {
+    if (!screen.flags.backimage_helper_launched) return;
+    tellMonitors(screen);
+    SendHelperMessage(screen, 'C', workspaces.active(screen) + 1, null);
+}
+
+/// The helper only knows the monitors that were there when it started.
+pub fn tellMonitors(screen: *screens.Screen) void {
+    var text: std.ArrayList(u8) = .empty;
+    defer text.deinit(gpa);
+    text.print(gpa, "{d} {d}", .{ screen.scr_width, screen.scr_height }) catch common.oom();
+    for (xinerama.known(screen)) |monitor| {
+        text.print(gpa, " {d} {d} {d} {d}", .{ monitor.pos.x, monitor.pos.y, monitor.size.width, monitor.size.height }) catch common.oom();
+    }
+    text.append(gpa, 0) catch common.oom();
+    SendHelperMessage(screen, 'M', -1, @ptrCast(text.items.ptr));
 }
 
 /// It ends when it has done everything it was told before. Another one can start at once.

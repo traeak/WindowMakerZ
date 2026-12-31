@@ -5,6 +5,7 @@
 //!   U and a workspace              it has none of its own any more
 //!   C and a workspace              shows the background of this workspace
 //!   P and folders                  where the pictures are
+//!   M and numbers                  the size of the screen, and the places of the monitors
 //!   K                              ends
 //!
 //! Each starts with its length. The length and the workspace have four digits. Workspace 0 has
@@ -21,7 +22,7 @@ const c = common.c;
 const digits = 4;
 
 const Helper = struct {
-    view: *const View,
+    view: *View,
     /// From the last message about them
     dirs: [*:0]const u8,
     has_own_dirs: bool = false,
@@ -40,6 +41,7 @@ const Helper = struct {
                 helper.has_own_dirs = true;
                 return;
             },
+            'M' => return if (helper.view.setMonitors(message[1..])) helper.makeAgain(),
             else => {},
         }
         const number = numberIn(message[1..]);
@@ -55,6 +57,18 @@ const Helper = struct {
             },
             'C' => if (texture.* orelse helper.textures[0]) |known| show(helper.view, known),
             else => common.warning(@src(), "unknown message received", .{}),
+        }
+    }
+
+    /// The pictures were made for other monitors.
+    fn makeAgain(helper: *Helper) void {
+        const old = helper.textures;
+        helper.textures = @splat(null);
+        for (old, &helper.textures) |maybe, *place| {
+            const texture = maybe orelse continue;
+            helper.set(place, texture.text);
+            // The file may be gone
+            if (place.* == null) place.* = texture else helper.leave(texture);
         }
     }
 
@@ -87,7 +101,7 @@ const Helper = struct {
 };
 
 /// Until the window manager ends, or tells us to.
-pub fn run(view: *const View, dirs: [*:0]const u8) error{Failed}!void {
+pub fn run(view: *View, dirs: [*:0]const u8) error{Failed}!void {
     var helper: Helper = .{ .view = view, .dirs = dirs };
     var buffer: [10000]u8 = undefined;
     while (true) {

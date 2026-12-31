@@ -324,6 +324,8 @@ pub fn wWorkspaceDelete(screen: *screens.Screen, number: c_int) bool {
     gpa.destroy(workspace);
     _ = screen.workspaces.orderedRemove(@intCast(number));
     renumber(screen, number);
+    // They have their backgrounds by their numbers
+    backgrounds.show(screen);
 
     wWorkspaceMenuUpdate(screen, screen.workspace_menu);
     wWorkspaceMenuUpdate(screen, screen.clip_ws_menu);
@@ -415,13 +417,13 @@ pub fn wWorkspaceForceChange(screen: *screens.Screen, number: c_int) void {
         const set = if (number < screen.workspaceCount()) at(screen, number).set else screen.active_set.?;
         workspacemap.wWorkspaceMapUpdate(screen, set);
     }
-    backgrounds.SendHelperMessage(screen, 'C', number + 1, null);
     wWorkspaceMake(screen, number - screen.workspaceCount() + 1);
     const set = at(screen, number).set;
     docks.wClipUpdateForWorkspaceChange(screen, number);
     screen.active_set = set;
     set.last = set.current;
     set.current = number;
+    backgrounds.show(screen);
     wWorkspaceMenuUpdate(screen, screen.workspace_menu);
     wWorkspaceMenuUpdate(screen, screen.clip_ws_menu);
 
@@ -460,6 +462,7 @@ pub fn updateSets(screen: *screens.Screen) void {
         }
         if (screen.focused_window) |window| if (window.flags.focused and !isOnVisible(window) and !isOmnipresent(window)) focusOne(screen, null);
     }
+    backgrounds.show(screen);
     docks.arrangeClips(screen);
     updateMenus(screen);
     // Other menus have the name of the monitor, too

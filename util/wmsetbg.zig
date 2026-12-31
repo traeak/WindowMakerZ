@@ -189,7 +189,7 @@ fn handle(request: Request) error{ Told, Failed }!void {
     const dirs = settings.imageDirs(request.domain);
     var view_options = request.view;
     if (!view_options.smooth) view_options.smooth = settings.wantsSmooth(request.domain);
-    const view: view_file.View = try .open(view_options);
+    var view: view_file.View = try .open(view_options);
 
     if (request.is_helper) {
         // Not at the cost of the programs

@@ -245,13 +245,14 @@ pub fn setWorkspaceBacks(screen: *Screen, list: *Plist) Refresh {
         // Those that had one before
         for (@min(textures.len, c.MAX_WORKSPACES) + 1..c.MAX_WORKSPACES + 1) |i| backgrounds.SendHelperMessage(screen, 'U', cast(c_int, i), null);
         if (textures.len == 0) {
-            backgrounds.SendHelperMessage(screen, 'C', 0, null);
+            backgrounds.show(screen);
             // It may still have to show another one for all, so it ends later
             return .{ .background_helper_unused = true };
         }
     } else {
         if (textures.len == 0 or !backgrounds.start_bg_helper(screen)) return .{};
         backgrounds.SendHelperMessage(screen, 'P', -1, preferences.pixmap_path);
+        backgrounds.tellMonitors(screen);
     }
 
     for (textures, 1..) |texture, i| {
@@ -264,7 +265,7 @@ pub fn setWorkspaceBacks(screen: *Screen, list: *Plist) Refresh {
         } else backgrounds.SendHelperMessage(screen, 'U', number, null);
     }
     // The one of this workspace may be new
-    if (was_running) backgrounds.SendHelperMessage(screen, 'C', workspaces.active(screen) + 1, null);
+    if (was_running) backgrounds.show(screen);
     _ = std.c.nanosleep(&.{ .sec = 1, .nsec = 0 }, null);
     return .{};
 }
@@ -281,7 +282,7 @@ pub fn setWorkspaceBack(screen: *Screen, background: setting.Background) Refresh
     if (has_helper) {
         // For all workspaces that have no other one
         backgrounds.SendHelperMessage(screen, 'S', 0, text.ptr);
-        backgrounds.SendHelperMessage(screen, 'C', workspaces.active(screen) + 1, null);
+        backgrounds.show(screen);
     } else if (std.mem.findAny(u8, text, "'\\") == null) {
         const command = std.fmt.allocPrintSentinel(gpa, "wmsetbg {s}{s} -p '{s}' &", .{
             if (preferences.no_dithering) "-m" else "-d",
