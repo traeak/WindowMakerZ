@@ -62,7 +62,7 @@ pub fn wCoreCreateTopLevel(
     attributes.border_pixel = 0;
     attributes.event_mask = c.SubstructureRedirectMask | pointer_events;
     attributes.colormap = look.colormap;
-    if (preferences.use_saveunders != 0) {
+    if (preferences.use_saveunders) {
         mask |= c.CWSaveUnder;
         attributes.save_under = c.True;
     }

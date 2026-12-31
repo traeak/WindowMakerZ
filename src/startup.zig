@@ -186,9 +186,9 @@ fn findExtensions() void {
     if (global.xext.xkb.supported != 0) return;
     if (!@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) {
         common.warning(@src(), tr("XKB is not supported."), .{});
-    } else if (preferences.modelock != 0) {
+    } else if (preferences.modelock) {
         common.warning(@src(), tr("XKB is not supported. KbdModeLock is automatically disabled."), .{});
-        preferences.modelock = 0;
+        preferences.modelock = false;
     }
 }
 

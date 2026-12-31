@@ -160,7 +160,7 @@ pub fn wWindowChangeWorkspace(window: *Window, workspace: c_int) void {
     if (workspace >= screen.workspaceCount() or workspace < 0 or workspace == frame.workspace) return;
 
     var disappears = false;
-    const icon_changes = flags.miniaturized and preferences.sticky_icons == 0;
+    const icon_changes = flags.miniaturized and !preferences.sticky_icons;
     if (workspace == screen.current_workspace) {
         if (icon_changes) {
             showIcon(window, true);
@@ -195,7 +195,7 @@ pub fn wWindowChangeWorkspaceRelative(window: *Window, amount: c_int) void {
     const screen: *screens.Screen = window.screen_ptr;
     const count = screen.workspaceCount();
     const workspace = screen.current_workspace + amount;
-    const cycles = preferences.ws_cycle != 0;
+    const cycles = preferences.ws_cycle;
     if (amount < 0) {
         if (workspace >= 0) {
             wWindowChangeWorkspace(window, workspace);
@@ -205,7 +205,7 @@ pub fn wWindowChangeWorkspaceRelative(window: *Window, amount: c_int) void {
     } else if (amount > 0) {
         if (workspace < count) {
             wWindowChangeWorkspace(window, workspace);
-        } else if (preferences.ws_advance != 0) {
+        } else if (preferences.ws_advance) {
             const last = @min(workspace, c.MAX_WORKSPACES - 1);
             workspaces.wWorkspaceMake(screen, last - count + 1);
             wWindowChangeWorkspace(window, last);

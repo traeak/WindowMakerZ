@@ -129,7 +129,7 @@ pub fn wManageWindow(screen: *screens.Screen, id: c.Window) ?*Window {
 
     framewin.wFrameWindowChangeState(window.frame.?, .unfocused);
     if (!flags.miniaturized and workspace == screen.current_workspace and !flags.hidden) {
-        const wants = preferences.auto_focus != 0 or (owner != null and owner.?.flags.focused);
+        const wants = preferences.auto_focus or (owner != null and owner.?.flags.focused);
         // Not if the pointer is on another screen
         if (wants and !hasAttribute(window, "no_focusable") and input.wQueryPointer(screen, null, null, null, null) != 0) {
             focus.wSetFocusTo(screen, window);
@@ -286,7 +286,7 @@ fn startWorkspace(screen: *screens.Screen, window: *const Window, owner: ?*const
     if (known >= 0) return @rem(known, count);
     const wanted = wdefaults.wDefaultGetStartWorkspace(screen, window.wm_instance, window.wm_class);
     if (wanted >= 0 and wanted < count and !isOmnipresent(window)) return wanted;
-    if (preferences.open_transients_with_parent != 0) if (owner) |parent| return parent.frame.?.workspace;
+    if (preferences.open_transients_with_parent) if (owner) |parent| return parent.frame.?.workspace;
     return screen.current_workspace;
 }
 
@@ -452,8 +452,8 @@ fn show(screen: *const screens.Screen, window: *Window) void {
 
     const is_dialog = window.transient_for != c.None and window.transient_for != screen.root_win;
     // If the focus follows the pointer, the window would get it too late, after the animation
-    const can_wait = preferences.focus_mode == preferences.focus.click or preferences.auto_focus != 0;
-    if (preferences.superfluous != 0 and preferences.no_animations == 0 and !screen.flags.startup and !is_dialog and can_wait) {
+    const can_wait = preferences.focus_mode == preferences.focus.click or preferences.auto_focus;
+    if (preferences.superfluous and !preferences.no_animations and !screen.flags.startup and !is_dialog and can_wait) {
         superfluous.DoWindowBirth(window);
     }
     windowplace.wWindowMap(window);

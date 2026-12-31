@@ -121,7 +121,7 @@ pub fn wExitDialog(screen: *screens.Screen, title: [*c]const u8, message: [*c]co
             .kind = .@"switch",
             .text = paint.textOf(tr("Save workspace state")),
             .font = fonts.system(.normal, 0),
-            .selected = preferences.save_session_on_exit != 0,
+            .selected = preferences.save_session_on_exit,
         },
         .init(&alert, toggleSaveSession),
     ) catch common.oom();
@@ -129,7 +129,7 @@ pub fn wExitDialog(screen: *screens.Screen, title: [*c]const u8, message: [*c]co
 }
 
 fn toggleSaveSession(_: *Alert, widget: *ui.Widget) void {
-    preferences.save_session_on_exit = @intFromBool(widget.isSelected());
+    preferences.save_session_on_exit = widget.isSelected();
 }
 
 /// A question with a line of text for the answer.

@@ -69,7 +69,7 @@ pub fn run(command: c_int, screen: *screens.Screen, window: ?*window_zig.Window,
             if (input.wQueryPointer(screen, &under, null, null, null) == 0) return;
             if (window_zig.wWindowFor(under)) |found| stacking.wRaiseLowerFrame(found.frame.?.core);
         },
-        keybindings.workspace_map => if (preferences.enable_workspace_pager != 0) workspacemap.StartWorkspaceMap(screen),
+        keybindings.workspace_map => if (preferences.enable_workspace_pager) workspacemap.StartWorkspaceMap(screen),
         keybindings.focus_next => cycling.StartWindozeCycle(window, event, c.True, c.False),
         keybindings.focus_previous => cycling.StartWindozeCycle(window, event, c.False, c.False),
         keybindings.group_next => cycling.StartWindozeCycle(window, event, c.True, c.True),
@@ -246,7 +246,7 @@ fn hasNextLayer(screen: *const screens.Screen) bool {
 }
 
 fn mayGoTo(screen: *const screens.Screen, number: c_int) bool {
-    return preferences.ws_advance != 0 or number < screen.workspaceCount();
+    return preferences.ws_advance or number < screen.workspaceCount();
 }
 
 /// The first time it gives the shortcut to the windows, and after that it brings them back.
@@ -336,7 +336,7 @@ fn pointToNextMonitor(screen: *screens.Screen) void {
 
 /// Goes back to the language that the window had before.
 fn toggleLanguage(screen: *screens.Screen) void {
-    if (preferences.modelock == 0) return;
+    if (!preferences.modelock) return;
     const window: *window_zig.Window = screen.focused_window orelse return;
     const flags = &window.flags;
     const frame = window.frame.?;

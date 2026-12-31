@@ -150,7 +150,7 @@ pub fn wSwitchPanelSelectNext(panel: *Panel, back: c_int, ignore_minimized: c_in
     const start = panel.current;
     const before: ?*windows.Window = if (start >= 0) panel.at(start).window else null;
     const count = panel.count();
-    const skip_hidden = ignore_minimized != 0 and preferences.cycle_ignore_minimized != 0 and
+    const skip_hidden = ignore_minimized != 0 and preferences.cycle_ignore_minimized and
         focusOf(panel.at(@mod(start, count)).window) != .hidden;
 
     for (0..panel.entries.len) |_| {
@@ -205,10 +205,10 @@ fn select(panel: *Panel) *windows.Window {
 const Focus = enum { never, hidden, possible };
 
 fn focusOf(window: *windows.Window) Focus {
-    const all_workspaces = preferences.cycle_all_workspaces != 0;
+    const all_workspaces = preferences.cycle_all_workspaces;
     const screen = window.screen_ptr;
     if (!all_workspaces and window.frame.?.workspace != screen.current_workspace) return .never;
-    if (preferences.cycle_active_head_only != 0 and xinerama.wGetHeadForWindow(window) != xinerama.wGetHeadForPointerLocation(screen)) return .never;
+    if (preferences.cycle_active_head_only and xinerama.wGetHeadForWindow(window) != xinerama.wGetHeadForPointerLocation(screen)) return .never;
     if (common.hasAttribute(window, "no_focusable")) return .never;
     const flags = window.flags;
     if (flags.mapped) return .possible;

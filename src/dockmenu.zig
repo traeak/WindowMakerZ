@@ -284,7 +284,7 @@ fn kill(menu: *Menu, entry: *Entry) void {
     icon.editing = true;
     defer icon.editing = false;
     const group = groupOf(screen, icon);
-    if (preferences.dont_confirm_kill == 0) {
+    if (!preferences.dont_confirm_kill) {
         const question = questionFor(icon);
         defer gpa.free(question);
         if (dialogs.wMessageDialog(screen, tr("Kill Application"), question, tr("Yes"), tr("No"), null) != dialogs.Answer.default) return;

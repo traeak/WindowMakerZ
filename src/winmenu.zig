@@ -250,7 +250,7 @@ fn commandChosen(menu: *menus.Menu, entry: *menus.Entry) void {
 }
 
 fn mayKill(screen: *screens.Screen) bool {
-    if (preferences.dont_confirm_kill != 0) return true;
+    if (preferences.dont_confirm_kill) return true;
     const question = tr("This will kill the application.\nAny unsaved changes will be lost.\nPlease confirm.");
     return dialogs.wMessageDialog(screen, tr("Kill Application"), question, tr("Yes"), tr("No"), null) == dialogs.Answer.default;
 }

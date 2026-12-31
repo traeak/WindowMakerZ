@@ -140,7 +140,7 @@ pub fn titleDoubleClicked(_: *Core, data: ?*anyopaque, event: *events.Event) voi
 
 /// Or shades it. Another double click does the opposite.
 fn enlarge(window: *Window, state: c_uint) void {
-    if (preferences.double_click_fullscreen != 0) {
+    if (preferences.double_click_fullscreen) {
         if (state == 0) toggleMaximized(window, .both);
         return;
     }
@@ -168,7 +168,7 @@ pub fn pressed(object: *objects.Object, event: *events.Event) void {
     const button = event.button;
     const is_wheel = button == c.Button4 or button == c.Button5;
     const with_control = event.state & c.ControlMask != 0;
-    if ((preferences.mouse_wheel_focus != 0 or !is_wheel) and !with_control and !hasAttribute(window, "no_focusable")) {
+    if ((preferences.mouse_wheel_focus or !is_wheel) and !with_control and !hasAttribute(window, "no_focusable")) {
         focus.wSetFocusTo(window.screen_ptr, window);
     }
     if (button == c.Button1) stacking.wRaiseFrame(window.frame.?.core);

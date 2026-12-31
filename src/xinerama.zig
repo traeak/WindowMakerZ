@@ -166,11 +166,11 @@ pub fn wGetUsableAreaForHead(screen: *screen_zig.Screen, head: c_int, total: ?*g
 
     const dock: *const docks.Dock = screen.dock.?;
     const offset = preferences.icon_size + c.DOCK_EXTRA_SPACE;
-    if (preferences.no_window_over_dock != 0) {
+    if (preferences.no_window_over_dock) {
         if (wAppIconTouchesHead(docks.mainIcon(dock), head)) {
             if (dock.on_right_side) area.x2 -= offset else area.x1 += offset;
         }
-    } else if (preferences.no_window_over_icons != 0 and preferences.icon_yard & preferences.yard.vertical != 0) {
+    } else if (preferences.no_window_over_icons and preferences.icon_yard & preferences.yard.vertical != 0) {
         // The icons are next to the dock if both are on the same side
         const icons_on_right_side = preferences.icon_yard & preferences.yard.right != 0;
         if (dock.on_right_side and icons_on_right_side) area.x2 -= offset;

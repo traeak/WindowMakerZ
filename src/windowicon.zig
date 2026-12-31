@@ -18,7 +18,7 @@ const atom = ewmh.atom;
 
 fn wantedSize() c_int {
     const size = preferences.icon_size;
-    if (preferences.enforce_icon_margin == 0) return size;
+    if (!preferences.enforce_icon_margin) return size;
     // Three quarters of it leave room for the title of a miniwindow. It should be a multiple of 4
     return @as(c_int, @trunc(@as(f64, @floatFromInt(size)) * 0.75 + 0.5)) & ~@as(c_int, 3);
 }

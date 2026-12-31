@@ -70,7 +70,7 @@ pub fn wUnmanageWindow(window: *Window, fate: Fate) void {
     const current: ?*applications.Application = if (first) |known| objects.wApplicationOf(known.main_window) else null;
     if (old) |application| if (application != current) {
         appmenu.wAppMenuUnmap(application.menu);
-        if (preferences.highlight_active_app != 0) applications.wApplicationDeactivate(application);
+        if (preferences.highlight_active_app) applications.wApplicationDeactivate(application);
     };
 
     windowhints.wNETCleanupFrameExtents(window);
@@ -147,7 +147,7 @@ pub fn wWindowDestroy(window: *Window) void {
     if (window.icon) |icon| {
         stacking.RemoveFromStackList(icon.core);
         icons.wIconDestroy(icon);
-        if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
+        if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, c.True);
     }
     if (window.net_icon_image) |image| c.RReleaseImage(image);
     common.release(window);

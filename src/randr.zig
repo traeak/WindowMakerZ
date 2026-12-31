@@ -47,7 +47,7 @@ fn settled(screen: *screens.Screen) void {
     readMonitors(screen);
     if (screen.dock) |dock| {
         const primary_changed = screen.xine_info.primary_head != old_primary;
-        if ((primary_changed and preferences.keep_dock_on_primary_head != 0) or
+        if ((primary_changed and preferences.keep_dock_on_primary_head) or
             dock.x_pos < 0 or dock.x_pos >= screen.scr_width) docks.wDockSwap(dock);
     }
     if (!preferences.flags.noclip) {

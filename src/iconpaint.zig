@@ -181,7 +181,7 @@ fn drawClip(aicon: *const appicons.AppIcon, canvas: Canvas) void {
         const collapsed = !preferences.flags.noclip and workspace.clip != null and workspace.clip.?.collapsed;
         const color = if (collapsed) paint.colorOf(screen.clip_title_color[clip_look.collapsed]) else normal;
         const font = screen.clip_title_font.?;
-        if (preferences.show_clip_title != 0)
+        if (preferences.show_clip_title)
             canvas.text(font, corner, size - font.height - 3, paint.textOf(workspace.name), color);
         var buffer: [16]u8 = undefined;
         const number = std.fmt.bufPrint(&buffer, "{d}", .{screen.current_workspace + 1}) catch unreachable;

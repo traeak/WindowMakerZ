@@ -33,7 +33,7 @@ fn areaOf(screen: *screens.Screen, head: c_int, without_icons: bool) Area {
 
 fn isHere(window: *const windows.Window, workspace: c_int) bool {
     return window.frame.?.workspace == workspace or window.flags.omnipresent or
-        common.hasAttribute(window, "omnipresent") or preferences.sticky_icons != 0;
+        common.hasAttribute(window, "omnipresent") or preferences.sticky_icons;
 }
 
 /// Null if it is not an icon, and has none that the user has moved.

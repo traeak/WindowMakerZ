@@ -398,13 +398,13 @@ pub fn wScreenUpdateUsableArea(screen: *Screen) void {
         for_icons.* = icons;
 
         var windows = icons;
-        if (preferences.no_window_over_icons != 0) keepOffIcons(&windows);
+        if (preferences.no_window_over_icons) keepOffIcons(&windows);
         if (windows.x2 -% windows.x1 < @divTrunc(all.x2 -% all.x1, 2)) useWidth(&windows, all);
         if (windows.y2 -% windows.y1 < @divTrunc(all.y2 -% all.y1, 2)) useHeight(&windows, all);
         addBorder(&windows);
         for_windows.* = windows;
     }
-    if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
+    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, c.True);
 }
 
 fn useWidth(area: *geometry.Area, all: geometry.Area) void {
@@ -535,7 +535,7 @@ pub fn wScreenSaveState(screen: *Screen) void {
         if (flags.noclip) keep(new, old, "Clip") else dockstate.wClipSaveState(screen);
         saveWorkspaces(screen, old);
         if (flags.nodrawer) keep(new, old, "Drawers") else dockstate.wDrawersSaveState(screen);
-        if (preferences.save_session_on_exit != 0) {
+        if (preferences.save_session_on_exit) {
             session.wSessionSaveState(screen);
         } else {
             keep(new, old, "Applications");

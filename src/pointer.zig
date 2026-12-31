@@ -66,7 +66,7 @@ fn raise(screen: *screens.Screen) void {
 }
 
 pub fn moved(event: *const events.Event) void {
-    if (preferences.scrollable_menus == 0 and preferences.hot_corners == 0) return;
+    if (!preferences.scrollable_menus and !preferences.hot_corners) return;
     const screen: *screens.Screen = startup.wScreenForRootWindow(event.root) orelse return;
     const x, const y = .{ event.x_root, event.y_root };
     const rect = xinerama.wGetRectForHead(screen, xinerama.wGetHeadForPoint(screen, .{ .x = x, .y = y }));
@@ -76,8 +76,8 @@ pub fn moved(event: *const events.Event) void {
         .width = @bitCast(rect.size.width),
         .height = @bitCast(rect.size.height),
     };
-    if (preferences.hot_corners != 0) watchCorners(screen, monitor, x, y);
-    if (preferences.scrollable_menus != 0) {
+    if (preferences.hot_corners) watchCorners(screen, monitor, x, y);
+    if (preferences.scrollable_menus) {
         const at_edge = x <= monitor.x + 1 or x >= monitor.x + monitor.width - 2 or
             y <= monitor.y + 1 or y >= monitor.y + monitor.height - 2;
         if (!screen.flags.jump_back_pending and !at_edge) return;

@@ -321,7 +321,7 @@ pub const DialogWindow = struct {
             dialog.hint_window = c.None;
             dialog.last_hint = time;
         }
-        if (hint == null or dialog.screen == null or preferences.help_balloon == 0) return;
+        if (hint == null or dialog.screen == null or !preferences.help_balloon) return;
         if (dialog.last_hint != 0 and time -% dialog.last_hint <= hint_pause)
             dialog.showHint()
         else

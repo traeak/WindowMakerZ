@@ -281,7 +281,7 @@ pub fn paint_app_icon(maybe: ?*Application) void {
     if (is_new and !hasAttribute(leader, "no_appicon")) addToList(screen, icon);
 
     if (attracting == null or !icon.attracted or !attracting.?.collapsed) cores.wCoreMap(icon.icon.core);
-    if (preferences.auto_arrange_icons != 0 and !icon.attracted) arrange.wArrangeIcons(screen, c.True);
+    if (preferences.auto_arrange_icons and !icon.attracted) arrange.wArrangeIcons(screen, c.True);
 }
 
 fn currentClip(screen: *const Screen) ?*Dock {
@@ -299,13 +299,13 @@ pub fn unpaint_app_icon(maybe: ?*Application) void {
 
     // Or there would be a hole when the icons are arranged
     removeFromList(screen, icon);
-    if (preferences.auto_arrange_icons != 0 and !icon.attracted) arrange.wArrangeIcons(screen, c.True);
+    if (preferences.auto_arrange_icons and !icon.attracted) arrange.wArrangeIcons(screen, c.True);
 }
 
 /// The application is gone. In the dock the icon stays.
 pub fn removeAppIconFor(application: *Application) void {
     const icon: *AppIcon = application.app_icon orelse return;
-    if (preferences.highlight_active_app != 0) icons.wIconSetHighlited(icon.icon, false);
+    if (preferences.highlight_active_app) icons.wIconSetHighlited(icon.icon, false);
     if (icon.docked and !icon.attracted) {
         icon.running = false;
         icon.main_window = c.None;
@@ -322,7 +322,7 @@ pub fn removeAppIconFor(application: *Application) void {
         dock_zig.wDockDetach(icon.dock.?, icon);
     } else wAppIconDestroy(icon);
     application.app_icon = null;
-    if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(application.main_window_desc.screen_ptr, c.True);
+    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(application.main_window_desc.screen_ptr, c.True);
 }
 
 // Their images
@@ -472,7 +472,7 @@ fn kill(menu: *menus.Menu, entry: *menus.Entry) void {
     const group = leader.fake_group;
     common.retain(leader);
     defer common.release(leader);
-    if (preferences.dont_confirm_kill == 0 and
+    if (!preferences.dont_confirm_kill and
         dialogs.wMessageDialog(menu.frame.screen_ptr, tr("Kill Application"), question, tr("Yes"), tr("No"), null) != dialogs.Answer.default) return;
 
     if (group != null) {
@@ -525,7 +525,7 @@ pub fn appIconMouseDown(object: *objects.Object, event: *events.Event) void {
         },
         else => {
             const moved = wHandleAppIconMove(icon, event);
-            if (preferences.single_click != 0 and !moved and icon.dock != null) unhide(icon, event);
+            if (preferences.single_click and !moved and icon.dock != null) unhide(icon, event);
         },
     }
 }
@@ -622,7 +622,7 @@ const Move = struct {
             .home = home,
             .dock = home,
             // They may change until the end
-            .superfluous = preferences.superfluous != 0,
+            .superfluous = preferences.superfluous,
             .omnipresent = icon.omnipresent,
             .old_x = icon.x_pos,
             .old_y = icon.y_pos,
@@ -740,7 +740,7 @@ const Move = struct {
         };
         if (move.superfluous) cores.wCoreSetBackground(move.screen.dock_shadow.?, .{ .red = 255, .green = 255, .blue = 255, .alpha = 255 });
         if (move.shows_all_clips) move.forOtherClips(dock_zig.wDockHideIcons);
-        if (preferences.auto_arrange_icons != 0 and !stays_docked) arrange.wArrangeIcons(move.screen, c.True);
+        if (preferences.auto_arrange_icons and !stays_docked) arrange.wArrangeIcons(move.screen, c.True);
     }
 
     /// Returns whether it was in a dock and still is.
@@ -799,7 +799,7 @@ const Move = struct {
 
     fn takeOut(move: *Move, home: *Dock) void {
         const icon = move.icon;
-        if (move.superfluous and !icon.running and preferences.no_animations == 0) {
+        if (move.superfluous and !icon.running and !preferences.no_animations) {
             // It has to look as usual for this
             if (icon.icon.selected) icons.wIconSelect(icon.icon);
             explosion.wExplode(icon.icon.core, move.x, move.y);

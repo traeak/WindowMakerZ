@@ -218,7 +218,7 @@ fn drawFrame(canvas: Canvas, relief: *const textures.Solid, area: render.Rect, e
 }
 
 fn iconOf(entry: *const menus.Entry) ?*Image {
-    if (preferences.window_list_app_icons == 0) return null;
+    if (!preferences.window_list_app_icons) return null;
     const icon = entry.icon orelse return null;
     return @ptrCast(@alignCast(icon.picture));
 }

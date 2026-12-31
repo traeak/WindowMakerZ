@@ -50,7 +50,7 @@ pub fn wMouseMoveWindow(window: *windows.Window, press: *const events.Event) c.B
 }
 
 fn needsSaveUnder() bool {
-    return preferences.opaque_move != 0 and preferences.use_saveunders == 0;
+    return preferences.opaque_move and !preferences.use_saveunders;
 }
 
 const Move = struct {
@@ -85,7 +85,7 @@ const Move = struct {
             .window = window,
             .screen = window.screen_ptr,
             .press = press,
-            .is_opaque = preferences.opaque_move != 0,
+            .is_opaque = preferences.opaque_move,
             .others = othersOf(window),
             .rect = rect,
             .wanted = .{ .x = rect.x, .y = rect.y },
@@ -206,7 +206,7 @@ const Move = struct {
         move.toggleSnap();
         move.moveTo(.{ .x = event.x_root, .y = event.y_root });
         move.toggleSnap();
-        if (move.warped or preferences.no_autowrap != 0) {
+        if (move.warped or preferences.no_autowrap) {
             move.warped = false;
             return true;
         }
@@ -265,7 +265,7 @@ const Move = struct {
             const usable = move.screen.usable.?.windows[@intCast(head)];
             const how: @import("resistance.zig").Settings = .{
                 .distance = @divTrunc(@as(i64, preferences.edge_resistance) * 20, 30),
-                .attract = preferences.attract != 0,
+                .attract = preferences.attract,
             };
             const area: @import("resistance.zig").Area = .{
                 .x1 = @max(usable.x1, monitor.x),
@@ -323,7 +323,7 @@ const Move = struct {
         const screen = move.screen;
         const current = screen.current_workspace;
         const last = screen.workspaceCount() - 1;
-        const cycles = preferences.ws_cycle != 0;
+        const cycles = preferences.ws_cycle;
         if (move.pointer.x <= 1) {
             if (current > 0) return move.cross(current - 1, .left);
             if (current == 0 and cycles) return move.cross(last, .left);
@@ -334,7 +334,7 @@ const Move = struct {
         } else if (current == last) {
             if (cycles or screen.workspaceCount() == c.MAX_WORKSPACES) return move.cross(0, .right);
             // Whoever insists gets a new one
-            if (move.old_pointer.x == move.pointer.x and preferences.ws_advance != 0) move.countRubs();
+            if (move.old_pointer.x == move.pointer.x and preferences.ws_advance) move.countRubs();
             if (@abs(move.rubs) > 2) {
                 _ = workspaces.wWorkspaceNew(screen);
                 return move.cross(screen.current_workspace + 1, .right);
@@ -380,10 +380,10 @@ const Move = struct {
     // Snapping
 
     fn updateSnap(move: *Move) void {
-        if (!common.isResizable(move.window) or preferences.window_snapping == 0) return;
+        if (!common.isResizable(move.window) or !preferences.window_snapping) return;
         var snap: Snap = .at(move.screen, move.pointer);
         // The other edges lead to another workspace
-        if (preferences.no_autowrap == 0 and snap != .top and snap != .bottom) snap = .none;
+        if (!preferences.no_autowrap and snap != .top and snap != .bottom) snap = .none;
         if (move.snap == snap) return;
         move.toggleSnap();
         move.snap = snap;
@@ -469,7 +469,7 @@ const Snap = enum {
         }
         switch (snap) {
             .none, .left, .right => {},
-            .top => if (preferences.snap_to_top_maximizes_fullscreen == 0) {
+            .top => if (!preferences.snap_to_top_maximizes_fullscreen) {
                 rect.h = @divTrunc(rect.h, 2);
             },
             else => rect.h = @divTrunc(rect.h, 2),
@@ -490,7 +490,7 @@ const Snap = enum {
             .none => .none,
             .left => .{ .vertical = true, .left = true },
             .right => .{ .vertical = true, .right = true },
-            .top => if (preferences.snap_to_top_maximizes_fullscreen != 0) .both else .{ .horizontal = true, .top = true },
+            .top => if (preferences.snap_to_top_maximizes_fullscreen) .both else .{ .horizontal = true, .top = true },
             .bottom => .{ .horizontal = true, .bottom = true },
             .top_left => .{ .top = true, .left = true },
             .top_right => .{ .top = true, .right = true },

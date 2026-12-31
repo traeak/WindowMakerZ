@@ -42,7 +42,7 @@ const Cycle = struct {
         if (cycle.focused.flags.fullscreen) stacking.ChangeStackingLevel(cycle.focused.frame.?.core, windowlevels.normal);
         windowfocus.wWindowFocus(new, cycle.focused);
         cycle.focused = new;
-        if (preferences.circ_raise == 0) return;
+        if (!preferences.circ_raise) return;
         stacking.CommitStacking(cycle.screen);
         if (raise) cycle.raiseForNow(new);
     }
@@ -112,7 +112,7 @@ const Cycle = struct {
     }
 
     fn released(cycle: *const Cycle, code: c_uint) Outcome {
-        if (isShift(code) and preferences.strict_windoze_cycle != 0) return .go_on;
+        if (isShift(code) and preferences.strict_windoze_cycle) return .go_on;
         for ([_]c.KeySym{ c.XK_Left, c.XK_Right, c.XK_Home, c.XK_End }) |key| {
             if (code == keyboard.wKeycodeOf(key)) return .go_on;
         }
@@ -163,7 +163,7 @@ pub fn StartWindozeCycle(window: ?*Window, start: *const events.Event, next: c.B
         .chosen = if (first.frame.?.workspace == screen.current_workspace) first else null,
     };
     if (cycle.panel) |panel| {
-        cycle.choose(if (first.flags.mapped and preferences.panel_only_open == 0)
+        cycle.choose(if (first.flags.mapped and !preferences.panel_only_open)
             switchpanel.wSwitchPanelSelectNext(panel, @intFromBool(!forward), c.True, c.False)
         else
             switchpanel.wSwitchPanelSelectFirst(panel, c.False), true);

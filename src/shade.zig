@@ -74,7 +74,7 @@ fn fullHeight(window: *const windows.Window) i64 {
 }
 
 fn isAnimated(window: *const windows.Window) bool {
-    return @hasDecl(c, "USE_ANIMATIONS") and !window.flags.skip_next_animation and preferences.no_animations == 0;
+    return @hasDecl(c, "USE_ANIMATIONS") and !window.flags.skip_next_animation and !preferences.no_animations;
 }
 
 fn currentSpeed() Speed {

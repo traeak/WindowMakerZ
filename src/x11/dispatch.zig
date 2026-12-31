@@ -151,7 +151,7 @@ fn extension(event: *events.Event) void {
             c.XkbNewKeyboardNotify => keys.keyboardChanged(),
             c.XkbIndicatorStateNotify, c.XkbStateNotify => if (@hasDecl(c, "KEEP_XKB_LOCK_STATUS")) {
                 // The second one comes when the language changes
-                if (preferences.modelock != 0) keys.languageChanged();
+                if (preferences.modelock) keys.languageChanged();
             },
             else => {},
         }

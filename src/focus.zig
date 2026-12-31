@@ -38,7 +38,7 @@ fn isLater(time: c.Time, other: c.Time) bool {
 
 fn deactivate(application: *applications.Application) void {
     appmenu.wAppMenuUnmap(application.menu);
-    if (preferences.highlight_active_app != 0) applications.wApplicationDeactivate(application);
+    if (preferences.highlight_active_app) applications.wApplicationDeactivate(application);
 }
 
 /// The window becomes the head of the list of windows. Without one nothing has the focus.
@@ -84,7 +84,7 @@ pub fn wSetFocusTo(screen: *screens.Screen, wanted: ?*windows.Window) void {
             // Only with the mouse, not with Alt+Tab
             if (window.flags.mapped) appmenu.wAppMenuMap(known.menu, window);
         }
-        if (preferences.highlight_active_app != 0) applications.wApplicationActivate(known);
+        if (preferences.highlight_active_app) applications.wApplicationActivate(known);
     }
     events.wSendRequests();
     last_screen = screen;
@@ -136,7 +136,7 @@ pub fn toDirection(screen: *screens.Screen, direction: heads.Direction) void {
         if (!window.flags.mapped or hasAttribute(window, "no_focusable")) continue;
         if (window.frame == null or window.frame.?.workspace != screen.current_workspace) continue;
         // One cannot see it, and it will not be raised
-        if (preferences.circ_raise == 0 and windows.wWindowIsFullyCovered(window)) continue;
+        if (!preferences.circ_raise and windows.wWindowIsFullyCovered(window)) continue;
 
         const middle = middleOf(window);
         const x = middle.x - start.x;
@@ -157,7 +157,7 @@ pub fn toDirection(screen: *screens.Screen, direction: heads.Direction) void {
         }
     }
     const window = best orelse return;
-    if (preferences.circ_raise != 0) stacking.wRaiseFrame(window.frame.?.core);
+    if (preferences.circ_raise) stacking.wRaiseFrame(window.frame.?.core);
     wSetFocusTo(screen, window);
 }
 
@@ -191,7 +191,7 @@ pub fn wMakeWindowVisible(window: *windows.Window) bool {
 
 /// If the setting for that is on.
 pub fn movePointerTo(window: *windows.Window) void {
-    if (preferences.pointer_with_half_max_windows == 0) return;
+    if (!preferences.pointer_with_half_max_windows) return;
     x11_client.wClientListen(window);
     input.wWarpPointer(
         window.screen_ptr,

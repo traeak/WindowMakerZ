@@ -9,11 +9,7 @@ const textures = @import("texture.zig");
 pub var pixmap_path: [*c]u8 = null;
 /// List of paths to find icons, separated by `:`.
 pub var icon_path: [*c]u8 = null;
-/// Shell to log the output of programs.
-pub var logger_shell: [*c]u8 = null;
-/// Titlebar button images.
-pub var button_images: [*c]c.RImage = null;
-pub var smooth_workspace_back: u8 = 0;
+pub var smooth_workspace_back: bool = false;
 /// Display type for resize geometry.
 pub var size_display: i8 = 0;
 /// Display type for move geometry.
@@ -26,35 +22,31 @@ pub var colormap_mode: i8 = 0;
 pub var focus_mode: i8 = 0;
 
 /// Update window position during move.
-pub var opaque_move: u8 = 0;
+pub var opaque_move: bool = false;
 /// Update window position during resize.
-pub var opaque_resize: u8 = 0;
+pub var opaque_resize: bool = false;
 /// Update window position during move and resize with keyboard.
-pub var opaque_move_resize_keyboard: u8 = 0;
+pub var opaque_move_resize_keyboard: bool = false;
 /// Wrap menus at edge of screen.
-pub var wrap_menus: u8 = 0;
+pub var wrap_menus: bool = false;
 /// Let them be scrolled.
-pub var scrollable_menus: u8 = 0;
+pub var scrollable_menus: bool = false;
 /// Use h/j/k/l to select.
-pub var vi_key_menus: u8 = 0;
+pub var vi_key_menus: bool = false;
 /// Align menu with their parents.
-pub var align_menus: u8 = 0;
+pub var align_menus: bool = false;
 /// Turn on SaveUnders for menus, icons etc.
-pub var use_saveunders: u8 = 0;
-pub var no_window_over_dock: u8 = 0;
-pub var no_window_over_icons: u8 = 0;
+pub var use_saveunders: bool = false;
+pub var no_window_over_dock: bool = false;
+pub var no_window_over_icons: bool = false;
 /// Offset for windows placed on screen.
 pub var window_place_origin: geometry_zig.Point = .{ .x = 0, .y = 0 };
 
-/// Don't let windows get bigger than screen.
-pub var constrain_window_size: u8 = 0;
-/// Windoze cycling.
-pub var windows_cycling: u8 = 0;
 /// Raise window after Alt-tabbing.
-pub var circ_raise: u8 = 0;
-pub var ignore_focus_click: u8 = 0;
+pub var circ_raise: bool = false;
+pub var ignore_focus_click: bool = false;
 /// Open transient window in same workspace as parent.
-pub var open_transients_with_parent: u8 = 0;
+pub var open_transients_with_parent: bool = false;
 /// Titlebar text alignment.
 pub var title_justification: i8 = 0;
 pub var window_title_clearance: c_int = 0;
@@ -64,48 +56,43 @@ pub var menu_title_clearance: c_int = 0;
 pub var menu_title_min_height: c_int = 0;
 pub var menu_title_max_height: c_int = 0;
 pub var menu_text_clearance: c_int = 0;
-pub var multi_byte_text: u8 = 0;
 /// Only with KEEP_XKB_LOCK_STATUS.
-pub var modelock: u8 = 0;
+pub var modelock: bool = false;
 /// Do not dither.
-pub var no_dithering: u8 = 0;
+pub var no_dithering: bool = false;
 /// Do not animate.
-pub var no_animations: u8 = 0;
+pub var no_animations: bool = false;
 /// Do not change the workspace when a window is moved to the edge.
-pub var no_autowrap: u8 = 0;
+pub var no_autowrap: bool = false;
 /// Enable window snapping.
-pub var window_snapping: u8 = 0;
+pub var window_snapping: bool = false;
 /// How far from edge to begin snap.
 pub var snap_edge_detect: c_int = 0;
 /// How far from corner to begin snap.
 pub var snap_corner_detect: c_int = 0;
-pub var snap_to_top_maximizes_fullscreen: u8 = 0;
+pub var snap_to_top_maximizes_fullscreen: bool = false;
 /// Behavior when a maximized window is dragged.
 pub var drag_maximized_window: u8 = 0;
 /// Move half maximized window between available heads.
-pub var move_half_max_between_heads: u8 = 0;
+pub var move_half_max_between_heads: bool = false;
 /// Alternative half-maximize feature behavior.
-pub var alt_half_maximize: u8 = 0;
-pub var pointer_with_half_max_windows: u8 = 0;
+pub var alt_half_maximize: bool = false;
+pub var pointer_with_half_max_windows: bool = false;
 
 /// Show the focused app by highlighting its icon.
-pub var highlight_active_app: u8 = 0;
+pub var highlight_active_app: bool = false;
 /// Automagically arrange icons.
-pub var auto_arrange_icons: u8 = 0;
-/// Position to place icons.
-pub var icon_box_position: u8 = 0;
+pub var auto_arrange_icons: bool = false;
 /// How windows become icons.
 pub var iconification_style: i8 = 0;
 /// Disable button events in root window.
-pub var disable_root_mouse: u8 = 0;
+pub var disable_root_mouse: bool = false;
 /// Focus window when it's mapped.
-pub var auto_focus: u8 = 0;
-/// Background image for icons.
-pub var icon_back_file: [*c]u8 = null;
+pub var auto_focus: bool = false;
 /// Auto-shrink icon images.
-pub var enforce_icon_margin: u8 = 0;
+pub var enforce_icon_margin: bool = false;
 /// Allow focus window with mouse wheel.
-pub var mouse_wheel_focus: u8 = 0;
+pub var mouse_wheel_focus: bool = false;
 
 /// Aka iconbox.
 pub var icon_yard: i8 = 0;
@@ -126,32 +113,32 @@ pub var modifier_labels: [7][*c]u8 = @splat(null);
 pub var modifier_short_labels: [9][*c]u8 = @splat(null);
 
 /// Create new workspace and advance.
-pub var ws_advance: u8 = 0;
+pub var ws_advance: bool = false;
 /// Cycle existing workspaces.
-pub var ws_cycle: u8 = 0;
+pub var ws_cycle: bool = false;
 /// Automatically save session on exit.
-pub var save_session_on_exit: u8 = 0;
+pub var save_session_on_exit: bool = false;
 /// If miniwindows will be omnipresent.
-pub var sticky_icons: u8 = 0;
+pub var sticky_icons: bool = false;
 /// Do not confirm Kill application.
-pub var dont_confirm_kill: u8 = 0;
-pub var disable_miniwindows: u8 = 0;
-pub var enable_workspace_pager: u8 = 0;
-pub var ignore_gtk_decoration_hints: u8 = 0;
+pub var dont_confirm_kill: bool = false;
+pub var disable_miniwindows: bool = false;
+pub var enable_workspace_pager: bool = false;
+pub var ignore_gtk_decoration_hints: bool = false;
 
 /// Do not blink icon selection.
-pub var dont_blink: u8 = 0;
+pub var dont_blink: bool = false;
 /// Keep dock on primary head.
-pub var keep_dock_on_primary_head: u8 = 0;
+pub var keep_dock_on_primary_head: bool = false;
 /// Auto-(de)activate monitors. Only with USE_RANDR.
-pub var hotplug_monitor: u8 = 0;
+pub var hotplug_monitor: bool = false;
 
 // Appearance options
 
 /// Use newstyle buttons.
 pub var new_style: u8 = 0;
 /// Use superfluous things.
-pub var superfluous: u8 = 0;
+pub var superfluous: bool = false;
 
 // Root window mouse bindings
 
@@ -172,11 +159,11 @@ pub var mouse_wheel_tilt: i8 = 0;
 
 // Balloon text
 
-pub var window_balloon: u8 = 0;
-pub var miniwin_title_balloon: u8 = 0;
-pub var miniwin_preview_balloon: u8 = 0;
-pub var appicon_balloon: u8 = 0;
-pub var help_balloon: u8 = 0;
+pub var window_balloon: bool = false;
+pub var miniwin_title_balloon: bool = false;
+pub var miniwin_preview_balloon: bool = false;
+pub var appicon_balloon: bool = false;
+pub var help_balloon: bool = false;
 
 // Some constants
 
@@ -199,36 +186,36 @@ pub var shade_speed: i8 = 0;
 
 // Bouncing animation
 
-pub var bounce_appicons_when_urgent: u8 = 0;
-pub var raise_appicons_when_bouncing: u8 = 0;
-pub var do_not_make_appicons_bounce: u8 = 0;
+pub var bounce_appicons_when_urgent: bool = false;
+pub var raise_appicons_when_bouncing: bool = false;
+pub var do_not_make_appicons_bounce: bool = false;
 
 pub var edge_resistance: c_int = 0;
 pub var resize_increment: c_int = 0;
-pub var attract: u8 = 0;
+pub var attract: bool = false;
 
 /// Size in pixels of the workspace border.
 pub var workspace_border_size: c_uint = 0;
 /// Where to leave a workspace border.
 pub var workspace_border_position: u8 = 0;
 /// Single click to launch applications.
-pub var single_click: u8 = 0;
+pub var single_click: bool = false;
 /// History of "Run..." dialog.
 pub var history_lines: c_int = 0;
 /// Cycle only windows on the active head.
-pub var cycle_active_head_only: u8 = 0;
+pub var cycle_active_head_only: bool = false;
 /// Cycle all windows from all workspaces.
-pub var cycle_all_workspaces: u8 = 0;
+pub var cycle_all_workspaces: bool = false;
 /// Ignore minimized windows when cycling.
-pub var cycle_ignore_minimized: u8 = 0;
+pub var cycle_ignore_minimized: bool = false;
 /// Double click on titlebar maximize a window to full screen.
-pub var double_click_fullscreen: u8 = 0;
+pub var double_click_fullscreen: bool = false;
 /// Close application menu when mouse (left or right) is clicked outside focus.
-pub var close_rootmenu_left_right_click: u8 = 0;
+pub var close_rootmenu_left_right_click: bool = false;
 /// Don't close switch panel when shift is released.
-pub var strict_windoze_cycle: u8 = 0;
+pub var strict_windoze_cycle: bool = false;
 /// Only open the switch panel; don't switch.
-pub var panel_only_open: u8 = 0;
+pub var panel_only_open: bool = false;
 /// Size of Mini-Previews in pixels.
 pub var minipreview_size: c_int = 0;
 
@@ -251,10 +238,10 @@ pub var swbackImage: [9][*c]c.RImage = @splat(null);
 
 pub var wsmbackTexture: ?*textures.Texture = null;
 
-pub var show_clip_title: u8 = 0;
+pub var show_clip_title: bool = false;
 
 /// Let corners execute actions.
-pub var hot_corners: u8 = 0;
+pub var hot_corners: bool = false;
 /// Delay after which the hot corner is triggered.
 pub var hot_corner_delay: c_int = 0;
 /// Hot corner edge size.
@@ -262,7 +249,7 @@ pub var hot_corner_edge: c_int = 0;
 /// Action of each corner.
 pub var hot_corner_actions: [4][*c]u8 = @splat(null);
 /// Show app icons in window list.
-pub var window_list_app_icons: u8 = 0;
+pub var window_list_app_icons: bool = false;
 
 /// Internal ones.
 pub var flags: struct {

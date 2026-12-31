@@ -547,7 +547,7 @@ fn buttonPressed(object: *objects.Object, event: *events.Event) void {
         return;
     }
     const is_language = has_language and window == frame.language_button;
-    if (is_language and preferences.modelock == 0) return;
+    if (is_language and !preferences.modelock) return;
 
     var inside = true;
     framepaint.wFrameWindowPaintButton(frame, window, true);

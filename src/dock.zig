@@ -181,7 +181,7 @@ pub fn createMainIcon(screen: *Screen, kind: Kind, name: ?[*:0]const u8) *AppIco
 
 /// Where the dock is on the left or on the right.
 pub fn xOnSide(screen: *Screen, right: bool) c_int {
-    if (preferences.keep_dock_on_primary_head == 0) return if (right) screen.scr_width - iconSize() else 0;
+    if (!preferences.keep_dock_on_primary_head) return if (right) screen.scr_width - iconSize() else 0;
     const head = xinerama.wGetRectForHead(screen, screen.xine_info.primary_head);
     return if (right) head.pos.x + cast(c_int, head.size.width) - iconSize() else head.pos.x;
 }
@@ -190,7 +190,7 @@ pub fn xOnSide(screen: *Screen, right: bool) c_int {
 pub fn wDockDestroy(clip: *Dock) void {
     for (programsOf(clip)) |maybe| if (maybe) |icon| takeOut(clip, icon);
     const screen: *Screen = clip.screen_ptr;
-    if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
+    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, c.True);
     free(clip);
 }
 
@@ -218,7 +218,7 @@ pub fn takeOut(dock: *Dock, icon: *AppIcon) void {
 
 pub fn takeAllOut(dock: *Dock, icons: []const *AppIcon) void {
     for (icons) |icon| takeOut(dock, icon);
-    if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(dock.screen_ptr, c.True);
+    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(dock.screen_ptr, c.True);
 }
 
 const Answer = enum { told, cancelled, gone };
@@ -295,7 +295,7 @@ pub fn wDockAttachIcon(dock: *Dock, icon: *AppIcon, column: c_int, row: c_int) b
     appicons.wAppIconMove(icon, icon.x_pos, icon.y_pos);
     iconpaint.wIconPaint(icon.icon);
     appicons.save_appicon(icon);
-    if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(dock.screen_ptr, c.True);
+    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(dock.screen_ptr, c.True);
 
     if (has_drops) proposeCommand(&icon.dnd_command, icon.command, "%d");
     proposeCommand(&icon.paste_command, icon.command, "%s");
@@ -383,7 +383,7 @@ pub fn wDockDetach(dock: *Dock, icon: *AppIcon) void {
         descriptor.owner = .{ .app_icon = icon };
         stacking_zig.ChangeStackingLevel(image.core, windowlevels.icons);
         iconpaint.wIconPaint(image);
-        if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(dock.screen_ptr, c.True);
+        if (preferences.auto_arrange_icons) arrange.wArrangeIcons(dock.screen_ptr, c.True);
     }
     if (dock.auto_collapse or dock.auto_raise_lower) mouse.left(dock);
 }

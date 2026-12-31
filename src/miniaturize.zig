@@ -45,13 +45,13 @@ fn rectOf(window: *const Window) zoom.Rect {
 /// Where the icon is. Null if there should be no animation.
 fn target(window: *const Window) ?zoom.Rect {
     if (!@hasDecl(c, "USE_ANIMATIONS")) return null;
-    if (window.screen_ptr.flags.startup or preferences.no_animations != 0) return null;
+    if (window.screen_ptr.flags.startup or preferences.no_animations) return null;
     if (window.flags.skip_next_animation or window.icon == null) return null;
 
     if (window.flags.net_handle_icon) {
         return .{ .x = window.icon_x, .y = window.icon_y, .width = window.icon_w, .height = window.icon_h };
     }
-    if (preferences.disable_miniwindows != 0) {
+    if (preferences.disable_miniwindows) {
         return .{ .x = 0, .y = 0, .width = window.screen_ptr.scr_width, .height = window.screen_ptr.scr_height };
     }
     const core = window.icon.?.core;
@@ -60,7 +60,7 @@ fn target(window: *const Window) ?zoom.Rect {
 
 /// We show the icon, not a pager or something like that.
 fn hasMiniwindow(window: *const Window) bool {
-    return preferences.disable_miniwindows == 0 and !window.flags.net_handle_icon;
+    return !preferences.disable_miniwindows and !window.flags.net_handle_icon;
 }
 
 /// So that nothing is empty during an animation.
@@ -155,7 +155,7 @@ pub fn wIconifyWindow(window: *Window) void {
     if (hasMiniwindow(window)) {
         const core = window.icon.?.core;
         if (screen.current_workspace == window.frame.?.workspace or common.isOmnipresent(window) or
-            preferences.sticky_icons != 0) cores.wCoreMap(core);
+            preferences.sticky_icons) cores.wCoreMap(core);
         stacking.AddToStackList(core);
         stacking.wLowerFrame(core);
     }
@@ -171,7 +171,7 @@ pub fn wIconifyWindow(window: *Window) void {
     // It may not be miniaturized anymore
     if (window.flags.selected and hasMiniwindow(window) and window.icon != null) icons.wIconSelect(window.icon.?);
     changed(window);
-    if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
+    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, c.True);
 }
 
 /// Of a window of the program inside of the frame.
@@ -246,7 +246,7 @@ pub fn wDeiconifyWindow(window: *Window) void {
 
     window.flags.miniaturized = false;
     if (!stays_there and !window.flags.shaded) window.flags.mapped = true;
-    if ((!stays_there or preferences.sticky_icons != 0) and hasMiniwindow(window) and window.icon != null) {
+    if ((!stays_there or preferences.sticky_icons) and hasMiniwindow(window) and window.icon != null) {
         if (window.icon.?.selected) icons.wIconSelect(window.icon.?);
         cores.wCoreUnmap(window.icon.?.core);
     }
@@ -280,7 +280,7 @@ pub fn wDeiconifyWindow(window: *Window) void {
         }
     }
 
-    if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
+    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, c.True);
     changed(window);
     // It may have been shaded before
     if (!stays_there) shade.wUnshadeWindow(window);

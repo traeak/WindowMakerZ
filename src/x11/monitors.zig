@@ -279,7 +279,7 @@ pub fn update(screen: *screens.Screen) c.Bool {
     defer c.XRRFreeScreenResources(resources);
     outputs.read(resources);
     outputs.removeStale();
-    if (preferences.hotplug_monitor != 0) {
+    if (preferences.hotplug_monitor) {
         const off = outputs.turnOff(screen, resources);
         const on = outputs.turnOn(screen, resources);
         if (off or on) return c.False;

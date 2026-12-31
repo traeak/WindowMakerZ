@@ -71,7 +71,7 @@ pub fn wArrangeIcons(screen: *screens.Screen, all: c.Bool) void {
         // Where most of the main window is
         const head = xinerama.wGetHeadForWindow(icon.icon.owner);
         const place = yards[cast(usize, head)].next();
-        if (@hasDecl(c, "USE_ANIMATIONS") and preferences.no_animations == 0 and
+        if (@hasDecl(c, "USE_ANIMATIONS") and !preferences.no_animations and
             (icon.x_pos != place.x or icon.y_pos != place.y))
         {
             slide.slide_window(icon.icon.core.window, icon.x_pos, icon.y_pos, place.x, place.y);
@@ -87,7 +87,7 @@ pub fn wArrangeIcons(screen: *screens.Screen, all: c.Bool) void {
         };
         if (window.icon == null or !window.flags.miniaturized or window.flags.hidden) continue;
         if (window.frame.?.workspace != screen.current_workspace and !common.isOmnipresent(window) and
-            preferences.sticky_icons == 0) continue;
+            !preferences.sticky_icons) continue;
         const head = xinerama.wGetHeadForWindow(window);
         if (all == 0 and window.flags.icon_moved) continue;
 

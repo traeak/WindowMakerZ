@@ -30,7 +30,7 @@ pub fn IsDoubleClick(screen: *screens.Screen, event: *const events.Event) bool {
 pub fn pressed(event: *events.Event) void {
     const screen: *screens.Screen = startup.wScreenForRootWindow(event.root) orelse return;
     if (@hasDecl(c, "BALLOON_TEXT")) balloon.wBalloonHide(screen);
-    if (preferences.disable_root_mouse == 0 and event.window == screen.root_win) onRootWindow(screen, event);
+    if (!preferences.disable_root_mouse and event.window == screen.root_win) onRootWindow(screen, event);
 
     // An action may have changed the window
     const object = objects.wObjectOf(event.subwindow) orelse objects.wObjectOf(event.window) orelse return;
@@ -41,7 +41,7 @@ pub fn pressed(event: *events.Event) void {
             if (event.state & (preferences.modifier_mask | c.ControlMask) != 0) {
                 input.wReleasePointer();
             } else {
-                if (preferences.ignore_focus_click != 0) input.wReleasePointer();
+                if (preferences.ignore_focus_click) input.wReleasePointer();
                 input.wPassClickOn();
             }
             events.wWaitForServer();
@@ -103,7 +103,7 @@ fn act(screen: *screens.Screen, event: *events.Event, action: c_int) void {
         preferences.root_action.select_windows => {
             selectwindows.unselectAll(screen);
             selectwindows.drawFrame(screen, event);
-            if (preferences.close_rootmenu_left_right_click != 0) closeRootMenu(screen);
+            if (preferences.close_rootmenu_left_right_click) closeRootMenu(screen);
         },
         preferences.root_action.open_applications => {
             rootmenu.OpenRootMenu(screen, event.x_root, event.y_root, c.False);

@@ -32,7 +32,7 @@ fn setWorkspace(window: *windows.Window, number: c_long) void {
 pub fn tell(window: *windows.Window, moved: bool) void {
     const flags = &window.flags;
     const is_everywhere = isOmnipresent(window);
-    const has_sticky_icon = preferences.sticky_icons != 0;
+    const has_sticky_icon = preferences.sticky_icons;
     if (moved or (has_sticky_icon and !is_everywhere)) tellWorkspace(window);
 
     var states: ewmh.List(15) = .{};

@@ -17,7 +17,7 @@ const Pixel = c_ulong;
 pub fn wInitColors(screen: *screens.Screen) c.Bool {
     var wanted = std.mem.zeroes(c.RContextAttributes);
     wanted.flags = c.RC_RenderMode;
-    wanted.render_mode = if (preferences.no_dithering != 0) c.RBestMatchRendering else c.RDitheredRendering;
+    wanted.render_mode = if (preferences.no_dithering) c.RBestMatchRendering else c.RDitheredRendering;
     if (main.getWVisualID(screen.screen) >= 0) {
         wanted.flags |= c.RC_VisualID;
         wanted.visualid = @intCast(main.getWVisualID(screen.screen));

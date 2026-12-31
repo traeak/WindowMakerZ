@@ -139,7 +139,7 @@ fn useHints(window: *windows.Window, level: *c_int, workspace: *c_int) void {
     var wanted_level: c_int = none;
     if (@hasDecl(c, "USE_MWM_HINTS")) motif.wMWMCheckClientHints(window);
     windowhints.wNETWMCheckClientHints(window, &wanted_level, &wanted_workspace);
-    if (preferences.ignore_gtk_decoration_hints != 0) ignoreGtk(window);
+    if (preferences.ignore_gtk_decoration_hints) ignoreGtk(window);
 
     level.* = if (wanted_level != none)
         wanted_level

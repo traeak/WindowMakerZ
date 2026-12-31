@@ -27,7 +27,7 @@ const speeds = [_]Speed{
 };
 
 pub fn move_window(window: c.Window, from_x: c_int, from_y: c_int, to_x: c_int, to_y: c_int) void {
-    if (@hasDecl(c, "USE_ANIMATIONS") and preferences.no_animations == 0) {
+    if (@hasDecl(c, "USE_ANIMATIONS") and !preferences.no_animations) {
         slide_windows(&.{window}, 1, from_x, from_y, to_x, to_y);
     } else {
         present.wMoveWindow(window, to_x, to_y);

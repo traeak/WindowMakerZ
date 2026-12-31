@@ -131,7 +131,7 @@ const Resize = struct {
             .window = window,
             .screen = window.screen_ptr,
             .press = press,
-            .is_opaque = preferences.opaque_resize != 0,
+            .is_opaque = preferences.opaque_resize,
             .sides = if (window.asked_drag) |direction| .wanted(direction) else .{},
             .bars = @as(i64, frame.top_width) + frame.bottom_width,
             .before = rect,

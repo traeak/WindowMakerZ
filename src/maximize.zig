@@ -273,7 +273,7 @@ pub fn handleMaximize(window: *Window, requested: Directions, by: By) void {
     const current = window.flags.maximized;
     const own_head = xinerama.wGetHeadForWindow(window);
     const head = if (by == .keyboard) own_head else null;
-    const alternate = preferences.alt_half_maximize != 0;
+    const alternate = preferences.alt_half_maximize;
 
     if (!requested.is(current)) return switch (directions.change(current, requested, alternate)) {
         .unmaximize => wUnmaximizeWindow(window),
@@ -286,7 +286,7 @@ pub fn handleMaximize(window: *Window, requested: Directions, by: By) void {
         return wMaximizeWindow(window, .{ .maximus = true }, head);
     }
     if (alternate and current.hasAll(.both)) return wUnmaximizeWindow(window);
-    if (preferences.move_half_max_between_heads != 0) if (directions.beyond(current)) |next| {
+    if (preferences.move_half_max_between_heads) if (directions.beyond(current)) |next| {
         const other = xinerama.wGetHeadRelativeToCurrentHead(window.screen_ptr, own_head, next.direction);
         if (other != -1) return wMaximizeWindow(window, next.becomes, other);
     };

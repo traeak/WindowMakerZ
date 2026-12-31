@@ -474,7 +474,7 @@ pub fn wMenuMapAt(menu: *Menu, x: c_int, y: c_int, keyboard: bool) void {
     } else {
         var left = x;
         var top = y;
-        if (preferences.wrap_menus != 0) {
+        if (preferences.wrap_menus) {
             const area: Area = .current(screenOf(menu));
             left = @min(@max(left, area.left), area.right - widthOf(menu));
             top = @min(@max(top, area.top), area.bottom - heightOf(menu));
@@ -528,7 +528,7 @@ pub fn wMenuMove(menu: *Menu, x: c_int, y: c_int, submenus: bool) void {
     cores.wCoreMove(menu.frame.core, x, y);
     if (!submenus) return;
     const submenu = openSubmenuOf(menu) orelse return;
-    const below = if (preferences.align_menus != 0) 0 else submenu.entry_height * cast(c_int, menu.selected.?);
+    const below = if (preferences.align_menus) 0 else submenu.entry_height * cast(c_int, menu.selected.?);
     wMenuMove(submenu, x + widthOf(menu), y + below, true);
 }
 
@@ -546,7 +546,7 @@ fn moveWithParents(menu: *Menu, x: c_int, y: c_int) void {
     while (first.parent) |parent| {
         first = parent;
         left -= widthOf(parent);
-        if (preferences.align_menus == 0) if (parent.selected) |index| {
+        if (!preferences.align_menus) if (parent.selected) |index| {
             top -= entryTop(parent, index);
         };
     }
@@ -634,7 +634,7 @@ fn openSubmenu(menu: *Menu, index: usize) bool {
 
     var x = menu.frame_x + widthOf(menu);
     const x_on_left = menu.frame_x - widthOf(submenu);
-    if (preferences.wrap_menus != 0) {
+    if (preferences.wrap_menus) {
         if (menu.flags.open_to_left) submenu.flags.open_to_left = true;
         if (submenu.flags.open_to_left) {
             x = @max(0, x_on_left);
@@ -645,7 +645,7 @@ fn openSubmenu(menu: *Menu, index: usize) bool {
         }
     }
     var y = menu.frame_y;
-    if (preferences.align_menus == 0) {
+    if (!preferences.align_menus) {
         y += entryTop(menu, index);
         if (menu.flags.titled) y += menu.frame.top_width;
         if (submenu.flags.titled) y -= submenu.frame.top_width;
@@ -776,7 +776,7 @@ fn useKeyboard(menu: *Menu) bool {
 
 fn symbolOf(event: *events.Event) c.KeySym {
     const symbol = keyboard_zig.wKeysymOfEvent(event);
-    if (preferences.vi_key_menus == 0) return symbol;
+    if (!preferences.vi_key_menus) return symbol;
     return switch (symbol) {
         c.XK_h => c.XK_Left,
         c.XK_j => c.XK_Down,
@@ -933,7 +933,7 @@ fn choose(first: *Menu, event: *events.Event) void {
     defer loops.leave();
     const old_x = outermost(first).frame_x;
     const old_y = outermost(first).frame_y;
-    const wraps = preferences.wrap_menus != 0;
+    const wraps = preferences.wrap_menus;
 
     var late: LateSelection = .{ .menu = first };
     defer timers.stop(&late.timer);
@@ -994,7 +994,7 @@ fn press(first: *Menu, hit: ?Hit, event: *events.Event, late: *LateSelection, cl
             return .done;
         }
     }
-    if (preferences.wrap_menus == 0 and preferences.scrollable_menus == 0 and menu.timer == 0) dragScroll(menu);
+    if (!preferences.wrap_menus and !preferences.scrollable_menus and menu.timer == 0) dragScroll(menu);
     return .follow;
 }
 
@@ -1094,7 +1094,7 @@ fn hasSubmenuSelected(menu: *const Menu) bool {
 }
 
 fn goesToSubmenu(menu: *const Menu, dx: c_int, dy: c_int) bool {
-    if (preferences.align_menus == 0 and dy < 0) return false;
+    if (!preferences.align_menus and dy < 0) return false;
     const submenu = selectedSubmenu(menu) orelse return false;
     return if (submenu.frame_x > menu.frame_x) dx > 0 else dx < 0;
 }
@@ -1219,7 +1219,7 @@ pub fn wMenuScroll(first: *Menu) void {
     const old_x = all.frame_x;
     const old_y = all.frame_y;
     if (JumpBack.of(all)) |jump| timers.stop(&jump.timer);
-    const wraps = preferences.wrap_menus != 0;
+    const wraps = preferences.wrap_menus;
     if (wraps) raise(first, false) else raise(all, true);
 
     var menu = first;

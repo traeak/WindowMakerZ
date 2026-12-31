@@ -77,9 +77,9 @@ pub fn wBalloonEnteredObject(screen: *screens.Screen, maybe: ?*objects.Object) v
         return;
     };
     const wanted = switch (object.owner) {
-        .frame => preferences.window_balloon != 0,
-        .dock_icon, .app_icon => preferences.appicon_balloon != 0,
-        .miniwindow => preferences.miniwin_title_balloon != 0 or preferences.miniwin_preview_balloon != 0,
+        .frame => preferences.window_balloon,
+        .dock_icon, .app_icon => preferences.appicon_balloon,
+        .miniwindow => preferences.miniwin_title_balloon or preferences.miniwin_preview_balloon,
         else => false,
     };
     if (wanted) switch (object.owner) {
@@ -190,9 +190,9 @@ fn show(screen: *screens.Screen) void {
         balloon.previous = .unknown;
         return;
     }
-    const with_preview = preferences.miniwin_preview_balloon != 0;
+    const with_preview = preferences.miniwin_preview_balloon;
     if (if (with_preview) balloon.preview else null) |preview| {
-        const title = if (preferences.miniwin_title_balloon != 0) balloon.text else null;
+        const title = if (preferences.miniwin_title_balloon) balloon.text else null;
         balloonpaint.wBalloonShowPreview(screen, balloon.window, x, y, title, preview);
     } else {
         balloonpaint.wBalloonShowText(screen, balloon.window, x, y, cast(c_int, width), balloon.height, balloon.text);

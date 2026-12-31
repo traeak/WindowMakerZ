@@ -231,15 +231,15 @@ pub fn wWorkspaceRelativeChange(screen: *screens.Screen, amount: c_int) void {
     if (amount < 0) {
         if (wanted >= 0) {
             wWorkspaceChange(screen, wanted);
-        } else if (preferences.ws_cycle != 0) {
+        } else if (preferences.ws_cycle) {
             wWorkspaceChange(screen, count + wanted);
         }
     } else if (amount > 0) {
         if (wanted < count) {
             wWorkspaceChange(screen, wanted);
-        } else if (preferences.ws_advance != 0) {
+        } else if (preferences.ws_advance) {
             wWorkspaceChange(screen, @min(wanted, c.MAX_WORKSPACES - 1));
-        } else if (preferences.ws_cycle != 0) {
+        } else if (preferences.ws_cycle) {
             wWorkspaceChange(screen, @rem(wanted, count));
         }
     }
@@ -248,7 +248,7 @@ pub fn wWorkspaceRelativeChange(screen: *screens.Screen, amount: c_int) void {
 /// Also if it is the current one.
 pub fn wWorkspaceForceChange(screen: *screens.Screen, number: c_int) void {
     if (number >= c.MAX_WORKSPACES or number < 0) return;
-    if (preferences.enable_workspace_pager != 0 and global.process_workspacemap_event == 0) workspacemap.wWorkspaceMapUpdate(screen);
+    if (preferences.enable_workspace_pager and global.process_workspacemap_event == 0) workspacemap.wWorkspaceMapUpdate(screen);
     backgrounds.SendHelperMessage(screen, 'C', number + 1, null);
     wWorkspaceMake(screen, number - screen.workspaceCount() + 1);
     docks.wClipUpdateForWorkspaceChange(screen, number);
@@ -267,7 +267,7 @@ pub fn wWorkspaceForceChange(screen: *screens.Screen, number: c_int) void {
     }
 
     // The icons of several workspaces could lie on top of each other
-    if (preferences.sticky_icons == 0) arrange.wArrangeIcons(screen, c.False);
+    if (!preferences.sticky_icons) arrange.wArrangeIcons(screen, c.False);
     if (screen.dock) |dock| iconpaint.wIconPaint(docks.mainIcon(dock).icon);
     const clip = at(screen, number).clip;
     if (hasClips() and (clip.?.auto_collapse or clip.?.auto_raise_lower)) {
@@ -336,7 +336,7 @@ fn showWindows(screen: *screens.Screen, number: c_int) ?*windows.Window {
 
 /// The miniwindow, if it is only on the workspace of its window.
 fn ownMiniwindow(window: *windows.Window) ?*icons.Icon {
-    if (preferences.sticky_icons != 0 or !window.flags.miniaturized or isOmnipresent(window)) return null;
+    if (preferences.sticky_icons or !window.flags.miniaturized or isOmnipresent(window)) return null;
     return window.icon;
 }
 

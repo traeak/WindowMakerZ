@@ -283,7 +283,7 @@ fn menuChanged(window: *Window) void {
         applications.wApplicationDestroy(application);
         endGroup(screen, group);
         if (objects.wApplicationOf(window.main_window)) |new| new.menu = appmenu.wAppMenuGet(screen, window.main_window);
-        if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(screen, c.True);
+        if (preferences.auto_arrange_icons) arrange.wArrangeIcons(screen, c.True);
     } else application.menu = appmenu.wAppMenuGet(screen, window.main_window);
 
     // So that the menu appears

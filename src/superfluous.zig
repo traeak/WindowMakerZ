@@ -78,7 +78,7 @@ const Bounce = struct {
 };
 
 pub fn wAppBounce(application: *applications.Application) void {
-    if (preferences.no_animations != 0 or preferences.do_not_make_appicons_bounce != 0) return;
+    if (preferences.no_animations or preferences.do_not_make_appicons_bounce) return;
     if (application.flags.bouncing) return;
     const app_icon: *appicons.AppIcon = application.app_icon orelse return;
 
@@ -99,7 +99,7 @@ fn move(bounce: *Bounce) void {
 
     // If we are the last one that needs it, the program has ended
     if (application.refcount > 1) {
-        if (preferences.raise_appicons_when_bouncing != 0) cores.wCoreRaise(core);
+        if (preferences.raise_appicons_when_bouncing) cores.wCoreRaise(core);
         if (bounce.next()) |offset| return switch (bounce.direction) {
             .right => cores.wCoreMove(core, x + offset, y),
             .left => cores.wCoreMove(core, x - offset, y),
@@ -151,7 +151,7 @@ pub fn wAppBounceWhileUrgent(maybe: ?*applications.Application) void {
 
 fn stillUrgent(application: *applications.Application) void {
     if (!isUrgent(application)) return timers.stop(&application.urgent_bounce_timer);
-    if (preferences.bounce_appicons_when_urgent != 0) wAppBounce(application);
+    if (preferences.bounce_appicons_when_urgent) wAppBounce(application);
 }
 
 fn isUrgent(application: *applications.Application) bool {

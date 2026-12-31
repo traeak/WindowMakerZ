@@ -48,8 +48,8 @@ fn become(screen: *screens.Screen, input: c_int) noreturn {
     }
     _ = std.c.close(input);
 
-    const dither = if (preferences.no_dithering != 0) "-m" else "-d";
-    const arguments: [:null]const ?[*:0]const u8 = if (preferences.smooth_workspace_back != 0)
+    const dither = if (preferences.no_dithering) "-m" else "-d";
+    const arguments: [:null]const ?[*:0]const u8 = if (preferences.smooth_workspace_back)
         &.{ "wmsetbg", "-helper", "-S", dither }
     else
         &.{ "wmsetbg", "-helper", dither };

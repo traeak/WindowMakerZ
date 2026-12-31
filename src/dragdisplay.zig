@@ -253,7 +253,7 @@ pub fn isShift(event: *const events.Event) bool {
 
 /// The monitor where the window is, if icons have to follow it to another one.
 pub fn monitorOf(window: *windows.Window) ?c_int {
-    if (preferences.auto_arrange_icons == 0 or window.screen_ptr.xine_info.count() <= 1) return null;
+    if (!preferences.auto_arrange_icons or window.screen_ptr.xine_info.count() <= 1) return null;
     return xinerama.wGetHeadForWindow(window);
 }
 

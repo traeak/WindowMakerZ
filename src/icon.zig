@@ -264,7 +264,7 @@ pub fn wIconSelect(icon: *Icon) void {
     icon.selected = !icon.selected;
     if (icon.selected) {
         icon.step = 0;
-        if (preferences.dont_blink == 0) blinkLater(icon);
+        if (!preferences.dont_blink) blinkLater(icon);
     } else timers.stop(&icon.blink_timer);
     iconpaint.wIconPaint(icon);
 }
@@ -396,8 +396,8 @@ fn pressed(object: *objects.Object, event: *events.Event) void {
     }
 
     const moved = drag(core, window, event);
-    if (preferences.auto_arrange_icons != 0) arrange.wArrangeIcons(window.screen_ptr, c.True);
-    if (preferences.single_click != 0 and !moved) miniaturize.wDeiconifyWindow(window);
+    if (preferences.auto_arrange_icons) arrange.wArrangeIcons(window.screen_ptr, c.True);
+    if (preferences.single_click and !moved) miniaturize.wDeiconifyWindow(window);
 }
 
 /// Until the button is released. Returns whether the pointer moved at all, also if

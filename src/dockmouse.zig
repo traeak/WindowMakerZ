@@ -89,7 +89,7 @@ fn pressed(object: *objects.Object, event: *events.Event) void {
             if (is_main) {
                 const has_buttons = is_clip or (dock.type == .dock and preferences.flags.clip_merged_in_dock);
                 if (button != .none and has_buttons) hold(screen, event) else moveDock(dock, icon, event);
-            } else if (!appicons.wHandleAppIconMove(icon, event) and preferences.single_click != 0) open(icon, event);
+            } else if (!appicons.wHandleAppIconMove(icon, event) and preferences.single_click) open(icon, event);
         },
         c.Button2 => if (dock_file.isMainClipIcon(icon)) {
             openWorkspaceMenu(screen, event);
@@ -199,8 +199,8 @@ fn hold(screen: *Screen, press: *const events.Event) void {
 
     const current = screen.current_workspace;
     const last = screen.workspaceCount() - 1;
-    const can_add = preferences.ws_advance != 0 or has(press, c.ControlMask);
-    const cycles = preferences.ws_cycle != 0;
+    const can_add = preferences.ws_advance or has(press, c.ControlMask);
+    const cycles = preferences.ws_cycle;
     switch (button) {
         .forward => if (current < last or (can_add and current < c.MAX_WORKSPACES - 1)) {
             workspaces.wWorkspaceChange(screen, current + 1);
@@ -232,7 +232,7 @@ fn moveDock(dock: *Dock, main: *AppIcon, press: *const events.Event) void {
         .old_x = dock.x_pos,
     };
     // It may change until the end
-    const superfluous = preferences.superfluous != 0;
+    const superfluous = preferences.superfluous;
     if (dock.type == .drawer) move.showShadow(superfluous);
 
     while (true) {

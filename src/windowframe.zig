@@ -27,7 +27,7 @@ const Frame = framewin.Frame;
 pub fn create(window: *Window, level: c_int, place: geometry.Rect, parts: c_int, like: ?*const x11_client.Info) *Frame {
     const screen: *screens.Screen = window.screen_ptr;
     var flags = parts;
-    if (has_language and preferences.modelock != 0) flags |= framewin.features.language_button;
+    if (has_language and preferences.modelock) flags |= framewin.features.language_button;
     const frame: *Frame = framewin.wFrameWindowCreate(
         screen,
         level,
@@ -55,7 +55,7 @@ pub fn create(window: *Window, level: c_int, place: geometry.Rect, parts: c_int,
 pub fn listen(window: *Window) void {
     const frame = window.frame.?;
     frame.child = window;
-    if (has_language and preferences.modelock != 0) frame.on_click_language = windowclicks.languageClicked;
+    if (has_language and preferences.modelock) frame.on_click_language = windowclicks.languageClicked;
     frame.on_click_right = windowclicks.closeClicked;
     frame.on_mousedown_titlebar = windowclicks.titlePressed;
     frame.on_dblclick_titlebar = windowclicks.titleDoubleClicked;
@@ -174,7 +174,7 @@ fn setImage(button: *?*pixmaps.Pixmap, image: ?*pixmaps.Pixmap) void {
 pub fn wWindowConfigureBorders(window: *Window) void {
     const frame: *Frame = window.frame orelse return;
     var parts: c_int = framewin.features.left_button | framewin.features.right_button;
-    if (has_language and preferences.modelock != 0) parts |= framewin.features.language_button;
+    if (has_language and preferences.modelock) parts |= framewin.features.language_button;
     if (common.hasTitlebar(window)) parts |= framewin.features.titlebar;
     if (common.hasResizebar(window) and common.isResizable(window)) parts |= framewin.features.resizebar;
     if (common.hasBorder(window)) parts |= framewin.features.border;

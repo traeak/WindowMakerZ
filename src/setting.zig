@@ -111,7 +111,6 @@ pub fn In(comptime field: []const u8) type {
         pub fn use(value: anytype) Refresh {
             const place = &@field(preferences, field);
             place.* = switch (@TypeOf(value)) {
-                bool => @intFromBool(value),
                 c_int, i8 => @bitCast(value),
                 else => value,
             };

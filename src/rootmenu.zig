@@ -260,7 +260,7 @@ fn hideOthers(menu: *menus.Menu, _: *menus.Entry) void {
 
 fn saveSession(menu: *menus.Menu, _: *menus.Entry) void {
     const screen = screenOf(menu);
-    if (preferences.save_session_on_exit == 0) session.wSessionSaveState(screen);
+    if (!preferences.save_session_on_exit) session.wSessionSaveState(screen);
     screens.wScreenSaveState(screen);
 }
 

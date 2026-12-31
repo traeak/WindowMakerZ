@@ -278,8 +278,8 @@ pub fn setWorkspaceBack(screen: *Screen, background: setting.Background) Refresh
         backgrounds.SendHelperMessage(screen, 'C', screen.current_workspace + 1, null);
     } else if (std.mem.findAny(u8, text, "'\\") == null) {
         const command = std.fmt.allocPrintSentinel(gpa, "wmsetbg {s}{s} -p '{s}' &", .{
-            if (preferences.no_dithering != 0) "-m" else "-d",
-            if (preferences.smooth_workspace_back != 0) " -S" else "",
+            if (preferences.no_dithering) "-m" else "-d",
+            if (preferences.smooth_workspace_back) " -S" else "",
             text,
         }, 0) catch common.oom();
         defer gpa.free(command);
