@@ -1,6 +1,7 @@
 //! What the shortcuts of the settings do, for example MiniaturizeKey.
 
 const common = @import("common.zig");
+const closing = @import("closing.zig");
 const cycling = @import("cycling.zig");
 const Directions = @import("directions.zig").Directions;
 const windowlist = @import("windowlist.zig");
@@ -168,7 +169,7 @@ fn forFocused(command: c_int, screen: *screens.Screen, window: *window_zig.Windo
         },
         keybindings.close => if (!hasAttribute(window, "no_closable")) {
             winmenu.CloseWindowMenu(screen);
-            if (window.protocols.DELETE_WINDOW) x11_client.wClientSendProtocol(window, global.atom.wm.delete_window, event.time);
+            if (window.protocols.DELETE_WINDOW) closing.ask(window, event.time);
         },
         keybindings.select => toggleSelected(window),
         keybindings.relaunch => _ = main.RelaunchWindow(window),

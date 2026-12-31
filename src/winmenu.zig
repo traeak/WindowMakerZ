@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const closing = @import("closing.zig");
 const dialogs = @import("dialogs.zig");
 const Directions = @import("directions.zig").Directions;
 const events = @import("x11/events.zig");
@@ -238,7 +239,7 @@ fn commandChosen(menu: *menus.Menu, entry: *menus.Entry) void {
         },
         .attributes => inspector.wShowInspectorForWindow(window),
         .launch => _ = main.RelaunchWindow(window),
-        .close => x11_client.wClientSendProtocol(window, global.atom.wm.delete_window, global.timestamp.last_event),
+        .close => closing.ask(window, global.timestamp.last_event),
         .kill => {
             // It may close while we ask
             common.retain(window);

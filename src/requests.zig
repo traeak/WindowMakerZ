@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const closing = @import("closing.zig");
 const client = @import("client.zig");
 const attention = @import("attention.zig");
 const cursors = @import("x11/cursors.zig");
@@ -23,13 +24,13 @@ const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
 const windowstates = @import("windowstates.zig");
 const workspaces = @import("workspace.zig");
-const x11_client = @import("x11/client.zig");
 const c = common.c;
 const atom = ewmh.atom;
 const hasAttribute = common.hasAttribute;
 
 /// Returns whether the message was one of these.
 pub fn received(event: *const events_zig.Event) bool {
+    if (closing.isAnswer(event)) return true;
     if (startup.wScreenForWindow(event.window)) |screen| if (forScreen(screen, event)) return true;
     const window: *windows.Window = windows.wWindowFor(event.window) orelse {
         if (event.message_type != atom(.request_frame_extents)) return false;
@@ -75,7 +76,7 @@ fn forWindow(window: *windows.Window, event: *const events_zig.Event) bool {
         activate(window, data[0]);
     } else if (kind == atom(.close_window)) {
         if (!hasAttribute(window, "no_closable") and window.protocols.DELETE_WINDOW) {
-            x11_client.wClientSendProtocol(window, global.atom.wm.delete_window, global.timestamp.last_event);
+            closing.ask(window, global.timestamp.last_event);
         }
     } else if (kind == atom(.wm_state)) {
         windowstates.request(window, @truncate(data[0]), @bitCast(data[1]), @bitCast(data[2]));
@@ -87,6 +88,8 @@ fn forWindow(window: *windows.Window, event: *const events_zig.Event) bool {
         moveOrResize(window, data);
     } else if (kind == atom(.moveresize_window)) {
         place(window, data);
+    } else if (kind == atom(.wm_ping)) {
+        closing.offerToKill(window);
     } else if (kind == atom(.restack_window)) {
         restack(window, data);
     } else if (kind == atom(.request_frame_extents)) {

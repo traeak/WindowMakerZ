@@ -1,6 +1,7 @@
 //! The windows that we manage: finding them, and what does not fit elsewhere.
 
 const common = @import("common.zig");
+const timers = @import("timers.zig");
 const workspaces = @import("workspace.zig");
 const cursors = @import("x11/cursors.zig");
 const Directions = @import("directions.zig").Directions;
@@ -90,6 +91,8 @@ pub const Window = struct {
     asked_drag: ?c_int = null,
     /// What the client understands.
     protocols: properties.Protocols = .{},
+    /// While the program has to show that it does not hang. See closing.zig.
+    answer_timer: timers.Timer = 0,
     focus_mode: FocusMode = .passive,
     /// What we have asked for.
     event_mask: c_long = 0,
@@ -146,6 +149,8 @@ pub const Window = struct {
         destroyed: bool = false,
         menu_open_for_me: bool = false,
         obscured: bool = false,
+        /// It did not.
+        is_silent: bool = false,
         net_skip_pager: bool = false,
         net_handle_icon: bool = false,
         net_show_desktop: bool = false,

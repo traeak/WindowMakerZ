@@ -1,6 +1,7 @@
 //! When a window goes away, or when we do.
 
 const common = @import("common.zig");
+const timers = @import("timers.zig");
 const notifications = @import("notifications.zig");
 const windowlist = @import("windowlist.zig");
 const c = common.c;
@@ -128,6 +129,7 @@ pub fn wWindowDestroy(window: *Window) void {
     if (screen.cmap_window == window) screen.cmap_window = null;
     notifications.window_appearance.remove(window);
     window.flags.destroyed = true;
+    timers.stop(&window.answer_timer);
     for (&screen.shortcutWindows) |*windows| {
         windowlist.remove(windows, window);
         if (windowlist.windows(windows.*).len == 0) windowlist.free(windows);

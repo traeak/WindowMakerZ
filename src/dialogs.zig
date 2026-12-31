@@ -109,6 +109,14 @@ pub fn wMessageDialog(screen: *screens.Screen, title: ?[*:0]const u8, message: ?
     return alert.run();
 }
 
+/// Comes when the user is doing something else. So it does no harm to press Return or Escape.
+pub fn wWarningDialog(screen: *screens.Screen, title: ?[*:0]const u8, message: ?[*:0]const u8, harmless: ?[*:0]const u8, alternate: ?[*:0]const u8) c_int {
+    var alert: Alert = undefined;
+    alert.init(screen, title, message, .{ harmless, alternate, null }) catch common.oom();
+    alert.dialog.panel.on_escape = alert.buttons[0];
+    return alert.run();
+}
+
 pub fn wExitDialog(screen: *screens.Screen, title: ?[*:0]const u8, message: ?[*:0]const u8, default: ?[*:0]const u8, alternate: ?[*:0]const u8, other: ?[*:0]const u8) c_int {
     var alert: Alert = undefined;
     alert.init(screen, title, message, .{ default, alternate, other }) catch common.oom();

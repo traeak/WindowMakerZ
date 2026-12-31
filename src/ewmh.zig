@@ -176,6 +176,7 @@ const supported = [_]Name{
     .restack_window,
     .request_frame_extents,
     .wm_sync_request,
+    .wm_ping,
     .wm_desktop,
 } ++ (if (@hasDecl(c, "USE_XINERAMA")) [_]Name{.wm_fullscreen_monitors} else [_]Name{}) ++ [_]Name{
     .wm_window_type,

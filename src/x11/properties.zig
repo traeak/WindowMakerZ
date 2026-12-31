@@ -24,6 +24,8 @@ pub const Protocols = struct {
     MINIATURIZE_WINDOW: bool = false,
     /// Tells when it has drawn the new size.
     SYNC_REQUEST: bool = false,
+    /// Shows that it does not hang.
+    PING: bool = false,
 };
 
 const Property = struct {
@@ -516,6 +518,8 @@ pub fn PropGetProtocols(window: c.Window, protocols: *Protocols) void {
             protocols.MINIATURIZE_WINDOW = true;
         } else if (protocol == ewmh.atom(.wm_sync_request)) {
             protocols.SYNC_REQUEST = true;
+        } else if (protocol == ewmh.atom(.wm_ping)) {
+            protocols.PING = true;
         }
     }
 }

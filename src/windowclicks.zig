@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const common = @import("common.zig");
+const closing = @import("closing.zig");
 const cores = @import("x11/window.zig");
 const cursors = @import("x11/cursors.zig");
 const Directions = @import("directions.zig").Directions;
@@ -228,10 +229,6 @@ fn isMouseButton(event: *const events.Event) bool {
     return event.button >= c.Button1 and event.button <= c.Button3;
 }
 
-fn askToClose(window: *const Window) void {
-    x11_client.wClientSendProtocol(window, global.atom.wm.delete_window, global.timestamp.last_event);
-}
-
 pub fn closeClicked(_: *Core, data: ?*anyopaque, event: *events.Event) void {
     const window = windowOf(data);
     begin(window, event);
@@ -239,7 +236,7 @@ pub fn closeClicked(_: *Core, data: ?*anyopaque, event: *events.Event) void {
     if (event.state & c.ControlMask != 0) {
         x11_client.wClientKill(window);
     } else if (window.protocols.DELETE_WINDOW and event.state == 0) {
-        askToClose(window);
+        closing.ask(window, global.timestamp.last_event);
     }
 }
 
@@ -247,7 +244,7 @@ pub fn closeDoubleClicked(_: *Core, data: ?*anyopaque, event: *events.Event) voi
     const window = windowOf(data);
     winmenu.CloseWindowMenu(window.screen_ptr);
     if (!isMouseButton(event)) return;
-    if (window.protocols.DELETE_WINDOW) askToClose(window) else x11_client.wClientKill(window);
+    if (window.protocols.DELETE_WINDOW) closing.ask(window, global.timestamp.last_event) else x11_client.wClientKill(window);
 }
 
 pub fn miniaturizeClicked(_: *Core, data: ?*anyopaque, event: *events.Event) void {
