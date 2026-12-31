@@ -510,7 +510,9 @@ pub const Inspector = struct {
         const items = try gpa.alloc(ui.PopUp.Item, count + 1);
         defer gpa.free(items);
         items[0] = .{ .text = paint.textOf(tr("Nowhere in particular")) };
-        for (items[1..], workspaces.all(screen)) |*item, workspace| item.* = .{ .text = paint.textOf(workspace.name) };
+        const labels = try gpa.alloc([workspaces.longest_label]u8, count);
+        defer gpa.free(labels);
+        for (items[1..], labels, 0..) |*item, *label, i| item.* = .{ .text = workspaces.label(screen, i, label) };
         inspector.workspace = try panel.addPopUp(
             .{ .x = inner_x, .y = scale.y(225 + 30), .w = inner_w, .h = scale.y(20) },
             .{ .font = font, .items = items, .selected = savedWorkspace(screen, window.wm_instance, window.wm_class) },
@@ -862,7 +864,12 @@ pub const Inspector = struct {
         }
         const workspace = inspector.workspace.choice();
         if (workspace > 0 and workspace <= screen.workspaceCount()) {
-            if (entry.put(own, "StartWorkspace", paint.textOf(workspaces.all(screen)[workspace - 1].name), false)) has_own = true;
+            // Only the number is clear if a workspace of another monitor has the same name
+            const its_name = workspaces.all(screen)[workspace - 1].name;
+            var buffer: [16]u8 = undefined;
+            const is_clear = workspaces.wGetWorkspaceNumber(screen, its_name) == @as(c_int, @intCast(workspace - 1));
+            const text = if (is_clear) paint.textOf(its_name) else std.fmt.bufPrint(&buffer, "{d}", .{workspace}) catch unreachable;
+            if (entry.put(own, "StartWorkspace", text, false)) has_own = true;
         }
         inline for (window_attributes, inspector.window_switches) |attribute, widget| {
             if (entry.put(own, attribute.key, yes(widget), true)) has_own = true;

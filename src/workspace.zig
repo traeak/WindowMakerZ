@@ -30,6 +30,7 @@ const savedstates = @import("savedstates.zig");
 const screens = @import("screen.zig");
 const windowplace = @import("windowplace.zig");
 const windows = @import("window.zig");
+const monitors = @import("x11/monitors.zig");
 const workspacename = @import("workspacename.zig");
 const workspacesets = @import("workspacesets.zig");
 const xinerama = @import("xinerama.zig");
@@ -228,6 +229,21 @@ fn replaceText(text: anytype, new: [*:0]const u8) void {
     text.* = common.copyText(new);
 }
 
+/// Room for what label() writes.
+pub const longest_label = longest_name + @sizeOf(monitors.Name) + 4;
+
+/// Its name for a menu. With several monitors, with the one that shows it.
+pub fn label(screen: *const screens.Screen, number: usize, buffer: *[longest_label]u8) [:0]const u8 {
+    const workspace = all(screen)[number];
+    const name = fitting(std.mem.span(workspace.name));
+    // The monitor to which it goes back is also of interest, as the names can be the same
+    const is_guest = workspace.home != workspace.set and !workspace.set.isShared() and !workspace.home.isShared();
+    const has_several = workspacesets.areSeveral(screen);
+    if (!has_several and !is_guest) return std.fmt.bufPrintSentinel(buffer, "{s}", .{name}, 0) catch unreachable;
+    const monitor = if (has_several) workspace.set else workspace.home;
+    return std.fmt.bufPrintSentinel(buffer, "{s} ({s})", .{ name, monitor.nameText() }, 0) catch unreachable;
+}
+
 // Making and removing them
 
 pub fn wWorkspaceMake(screen: *screens.Screen, count: c_int) void {
@@ -373,13 +389,7 @@ pub fn wWorkspaceRename(screen: *screens.Screen, number: c_int, text: [*:0]const
     defer gpa.free(name);
     replaceText(&at(screen, number).name, name);
 
-    for ([_]?*menus.Menu{ screen.clip_ws_menu, screen.workspace_menu }) |maybe| {
-        const menu = maybe orelse continue;
-        const entry = entryFor(menu, @intCast(number));
-        if (std.mem.orderZ(u8, entry.text, name) == .eq) continue;
-        replaceText(&entry.text, name);
-        menupaint.wMenuRealize(menu);
-    }
+    updateMenus(screen);
     docks.paintClips(screen);
     notifications.workspace_renamed.tell(.{ .screen = screen, .workspace = number });
 }
@@ -449,6 +459,10 @@ pub fn updateSets(screen: *screens.Screen) void {
     }
     docks.arrangeClips(screen);
     updateMenus(screen);
+    // Other menus have the name of the monitor, too
+    if (screen.workspace_sets.items.len > 1) for (0..all(screen).len) |i| {
+        notifications.workspace_renamed.tell(.{ .screen = screen, .workspace = @intCast(i) });
+    };
     pagerinfo.tellSize(screen);
     notifications.workspace_changed.tell(screen);
 }
@@ -621,28 +635,23 @@ pub fn wWorkspaceMenuMake(screen: *screens.Screen, titled: bool) *menus.Menu {
 pub fn wWorkspaceMenuUpdate(screen: *screens.Screen, maybe: ?*menus.Menu) void {
     const menu = maybe orelse return;
     const current = active(screen);
+    var buffer: [longest_label]u8 = undefined;
     shorten(menu, first_in_menu + all(screen).len);
-    for (all(screen), 0..) |workspace, i| {
+    for (0..all(screen).len) |i| {
         if (first_in_menu + i < menu.entries.items.len) continue;
-        const title = copy(fitting(std.mem.span(workspace.name)));
-        defer gpa.free(title);
-        const entry = menus.wMenuInsertCallback(menu, null, title, workspaceChosen, @ptrFromInt(i));
+        const entry = menus.wMenuInsertCallback(menu, null, label(screen, i, &buffer), workspaceChosen, @ptrFromInt(i));
         entry.flags.indicator = true;
         entry.flags.editable = true;
     }
     for (0..all(screen).len) |i| {
         const entry = entryFor(menu, i);
         // Another one may have this number now
-        const title = fitting(std.mem.span(all(screen)[i].name));
-        if (!std.mem.eql(u8, std.mem.span(entry.text), title)) {
-            const new = copy(title);
-            defer gpa.free(new);
-            replaceText(&entry.text, new);
-        }
+        const title = label(screen, i, &buffer);
+        if (std.mem.orderZ(u8, entry.text, title) != .eq) replaceText(&entry.text, title);
         if (entry.rtext) |old| common.free(old);
         // The keys are for the ten workspaces around the current one
         entry.rtext = if (keyOf(screen, i)) |key| shortcuts.showKey(keybindings.bindings[@intCast(keybindings.workspace1 + key)]) else null;
-        entry.flags.indicator_on = i == current;
+        entry.flags.indicator_on = isVisible(screen, @intCast(i));
     }
     menupaint.wMenuRealize(menu);
 
@@ -697,10 +706,6 @@ pub fn wWorkspaceRestoreState(screen: *screens.Screen) void {
         // Old versions wrote only the name
         const name = state.text() orelse plist.getText(state, name_key);
         if (name) |text| replaceText(&workspace.name, text);
-        if (screen.workspace_menu) |menu| {
-            replaceText(&entryFor(menu, i).text, workspace.name);
-            menu.flags.realized = false;
-        }
         notifications.workspace_renamed.tell(.{ .screen = screen, .workspace = @intCast(i) });
     }
     // They may belong to other monitors now

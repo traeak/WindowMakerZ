@@ -33,7 +33,7 @@ pub const news = struct {
 };
 
 /// With the shortcut of the mark and the name of the workspace.
-const longest_right_text = c.MAX_WORKSPACENAME_WIDTH + keybindings.text_size + 16;
+const longest_right_text = workspaces.longest_label + keybindings.text_size + 16;
 
 fn isGnustepMenu(window: *const windows.Window) bool {
     const attributes = window.wm_gnustep_attr orelse return false;
@@ -98,7 +98,8 @@ fn titleOf(screen: *screens.Screen, window: *const windows.Window, comptime limi
 fn writeRightText(entry: *menus.Entry, screen: *const screens.Screen, window: *const windows.Window) void {
     const mark: ?[*:0]u8 = if (window.mark_key_label) |label| shortcuts.show(label) else null;
     defer common.free(mark);
-    const workspace: [*:0]const u8 = if (isOmnipresent(window)) "*" else workspaces.at(screen, window.frame.?.workspace).name;
+    var buffer: [workspaces.longest_label]u8 = undefined;
+    const workspace: [*:0]const u8 = if (isOmnipresent(window)) "*" else workspaces.label(screen, @intCast(window.frame.?.workspace), &buffer);
     if (mark) |label| {
         _ = c.snprintf(entry.rtext, longest_right_text, "[%s] [%s]", label, workspace);
     } else {

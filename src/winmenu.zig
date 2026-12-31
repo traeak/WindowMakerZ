@@ -346,13 +346,13 @@ fn makeWorkspaceMenu(screen: *screens.Screen) *menus.Menu {
 
 fn updateWorkspaces(menu: *menus.Menu) void {
     const screen: *screens.Screen = menu.frame.screen_ptr;
-    for (workspaces.all(screen), 0..) |workspace, i| {
-        var buffer: [c.MAX_WORKSPACENAME_WIDTH + 1]u8 = undefined;
-        const name = common.cut(&buffer, std.mem.span(workspace.name));
+    for (0..workspaces.all(screen).len) |i| {
+        var buffer: [workspaces.longest_label]u8 = undefined;
+        const name = workspaces.label(screen, i, &buffer);
         if (i >= menu.entries.items.len) {
             _ = append(menu, name, workspaceChosen);
             menu.flags.realized = false;
-        } else if (std.mem.orderZ(u8, menu.entries.items[i].text, workspace.name) != .eq) {
+        } else if (std.mem.orderZ(u8, menu.entries.items[i].text, name) != .eq) {
             setText(menu.entries.items[i], name);
             menu.flags.realized = false;
         }

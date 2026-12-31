@@ -28,6 +28,7 @@ const objects = @import("x11/objects.zig");
 const preferences = @import("preferences.zig");
 const windows = @import("window.zig");
 const workspace_zig = @import("workspace.zig");
+const xinerama = @import("xinerama.zig");
 const c = common.c;
 const gpa = common.gpa;
 const tr = common.tr;
@@ -108,7 +109,7 @@ fn renameWorkspace(_: *Menu, entry: *Entry) void {
     const screen: *Screen = dockOf(entry).screen_ptr;
     const number = workspace_zig.ofClip(dockOf(entry));
     var message: [128]u8 = undefined;
-    _ = c.snprintf(&message, message.len, tr("Type the name for workspace %i:"), number + 1);
+    _ = c.snprintf(&message, message.len, tr("Type the name for workspace %i:"), workspace_zig.positionOf(screen, number) + 1);
     const name = askForText(screen, tr("Rename Workspace"), @ptrCast(&message), workspace_zig.at(screen, number).name) orelse return;
     defer common.free(name);
     workspace_zig.wWorkspaceRename(screen, number, name);
@@ -553,11 +554,14 @@ pub fn open(dock: *Dock, icon: *AppIcon, event: *events.Event) void {
     show(menu, x, event);
 }
 
-pub fn centered(screen: *const Screen, menu: *const Menu, event: *const events.Event) c_int {
+/// At the pointer, on its monitor.
+pub fn centered(screen: *Screen, menu: *const Menu, event: *const events.Event) c_int {
+    const head = xinerama.wGetRectForHead(screen, xinerama.wGetHeadForPoint(screen, .{ .x = event.x_root, .y = event.y_root }));
+    const right = head.pos.x + common.cast(c_int, head.size.width);
     const width = menu.frame.core.width;
     const x = event.x_root - @divTrunc(width, 2) - 1;
-    if (x < 0) return 0;
-    return if (x + width > screen.scr_width - 2) screen.scr_width - width - 4 else x;
+    if (x < head.pos.x) return head.pos.x;
+    return if (x + width > right - 2) right - width - 4 else x;
 }
 
 /// The button can stay pressed to choose an entry.
@@ -626,8 +630,9 @@ fn updateClipPart(walk: *Walk, dock: *Dock, icon: *AppIcon) void {
 /// Icons can go to the other ones.
 fn updateWorkspaces(menu: *Menu, icon: *AppIcon) void {
     const screen = screenOf(icon);
-    for (workspace_zig.all(screen), 0..) |workspace, i| {
-        const name = workspace.name;
+    for (0..workspace_zig.all(screen).len) |i| {
+        var buffer: [workspace_zig.longest_label]u8 = undefined;
+        const name = workspace_zig.label(screen, i, &buffer);
         if (i < menu.entries.items.len) {
             const entry = menu.entries.items[i];
             if (std.mem.orderZ(u8, entry.text, name) != .eq) {

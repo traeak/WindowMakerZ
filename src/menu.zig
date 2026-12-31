@@ -1005,7 +1005,7 @@ fn closeUnlessSelected(menu: *const Menu, index: usize, submenu: *Menu) void {
 
 fn renameWorkspace(screen: *screens.Screen, number: c_int) void {
     var buffer: [128]u8 = undefined;
-    _ = c.snprintf(&buffer, buffer.len, tr("Type the name for workspace %i:"), number + 1);
+    _ = c.snprintf(&buffer, buffer.len, tr("Type the name for workspace %i:"), workspaces.positionOf(screen, number) + 1);
     if (screen.root_menu) |menu| wMenuUnmap(menu);
     const name = dialogs.wInputDialog(screen, tr("Rename Workspace"), @ptrCast(&buffer), workspaces.at(screen, number).name) orelse return;
     defer common.free(name);
