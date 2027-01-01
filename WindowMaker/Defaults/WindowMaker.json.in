@@ -107,6 +107,7 @@
   "SwitchPanelOnlyOpen": false,
   "MiniPreviewSize": 128,
   "IgnoreGtkHints": false,
+  "CapsLockIsControl": false,
   "KeepDockOnPrimaryHead": false,
   "MenuStyle": "normal",
   "WidgetColor": ["solid", "gray"],

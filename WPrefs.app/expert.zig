@@ -63,6 +63,7 @@ const options = [_]Option{
     .{ .text = N_("Smooth font edges (needs restart)."), .setting = "AntialiasedText", .kind = .{ .flag = true } },
     .{ .text = N_("Snap a window to edge or corner by dragging."), .setting = "WindowSnapping" },
     .{ .text = N_("Snap a window to the top to maximize it to the full screen."), .setting = "SnapToTopMaximizesFullscreen" },
+    .{ .text = N_("Use Caps Lock as another Control key."), .setting = "CapsLockIsControl" },
     .{ .text = N_("Use SaveUnder in window frames, icons, menus and other objects."), .setting = "UseSaveUnders" },
     .{ .text = N_("Wrap dock-attached icons around the screen edges."), .setting = "WrapAppiconsInDock", .kind = .{ .flag = true } },
 };

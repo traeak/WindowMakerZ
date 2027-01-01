@@ -233,6 +233,9 @@ pub var clip_auto_expand_delay: c_int = 0;
 /// Delay after which the clip will collapse when leaved.
 pub var clip_auto_collapse_delay: c_int = 0;
 
+/// The Caps Lock key is another Control key.
+pub var caps_lock_is_control: bool = false;
+
 /// Delay after which a keychain is reset, 0 means disabled.
 pub var keychain_timeout_delay: c_int = 0;
 

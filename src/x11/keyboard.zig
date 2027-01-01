@@ -227,6 +227,45 @@ pub fn wModifierLabel(mask: c_int) ?[*:0]const u8 {
     return null;
 }
 
+// Caps Lock
+
+/// Makes the Caps Lock key another Control key, or the other way round. The key is
+/// found by its place, so this also works if it was changed by somebody else or
+/// before a restart. Does nothing if it is neither.
+pub fn wMakeCapsLockControl(is_control: bool) void {
+    const from: c.KeySym, const to: c.KeySym, const modifier: u8 =
+        if (is_control) .{ c.XK_Caps_Lock, c.XK_Control_L, c.ControlMask } else .{ c.XK_Control_L, c.XK_Caps_Lock, c.LockMask };
+    const parts = c.XkbKeyTypesMask | c.XkbKeySymsMask | c.XkbModifierMapMask;
+    const known: *c.XkbDescRec = c.XkbGetMap(display.dpy, parts, c.XkbUseCoreKbd) orelse return;
+    defer c.XkbFreeKeyboard(known, c.XkbAllComponentsMask, c.True);
+    if (c.XkbGetNames(display.dpy, c.XkbKeyNamesMask, known) != c.Success) return;
+    const names: *c.XkbNamesRec = known.names orelse return;
+    const key: usize = for (known.min_key_code..@as(usize, known.max_key_code) + 1) |key| {
+        if (std.mem.eql(u8, &names.keys[key].name, "CAPS")) break key;
+    } else return;
+
+    const map: *c.XkbClientMapRec = known.map orelse return;
+    const place = map.key_sym_map[key];
+    const groups: usize = place.group_info & 0xf;
+    const symbols = map.syms[place.offset..][0 .. groups * place.width];
+    if (symbols.len == 0 or symbols[0] != from) return;
+    for (symbols) |*symbol| if (symbol.* != c.NoSymbol) {
+        symbol.* = to;
+    };
+    map.modmap[key] = modifier;
+    // Nobody could unlock it any more
+    if (is_control) _ = c.XkbLockModifiers(display.dpy, c.XkbUseCoreKbd, c.LockMask, 0);
+
+    // In one request, which also works while keys are down
+    var changes: c.XkbMapChangesRec = std.mem.zeroes(c.XkbMapChangesRec);
+    changes.changed = c.XkbKeySymsMask | c.XkbModifierMapMask;
+    changes.first_key_sym = @intCast(key);
+    changes.num_key_syms = 1;
+    changes.first_modmap_key = @intCast(key);
+    changes.num_modmap_keys = 1;
+    _ = c.XkbChangeMap(display.dpy, known, &changes);
+}
+
 // Languages
 //
 // A keyboard has up to four groups of symbols, one for each language.

@@ -138,6 +138,7 @@ fn timedOut(_: @TypeOf(shortcut)) void {
 
 /// The keys may have other codes now.
 pub fn keyboardChanged() void {
+    if (preferences.caps_lock_is_control) keyboard.wMakeCapsLockControl(true);
     for (0..@intCast(global.screen_count)) |i| {
         settings.readShortcuts(startup.wScreenWithNumber(@intCast(i)).?, global.domain.wmaker.?.dictionary);
     }

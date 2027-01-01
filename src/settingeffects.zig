@@ -13,6 +13,7 @@ const docks = @import("dock.zig");
 const fonts = @import("fonts.zig");
 const imagefile = @import("imagefile.zig");
 const preferences = @import("preferences.zig");
+const keyboard = @import("x11/keyboard.zig");
 const screens = @import("screen.zig");
 const texture_zig = @import("texture.zig");
 const workspaces = @import("workspace.zig");
@@ -56,6 +57,15 @@ pub fn setWrapInDock(on: bool) Refresh {
 
 pub fn setDoubleClickTime(time: c_int) Refresh {
     preferences.dblclick_time = if (time <= 0) 1 else time;
+    return .{};
+}
+
+/// Without the setting, the key may be what the user made of it with other
+/// programs. So it only gets its old meaning back when this is turned off.
+pub fn setCapsLock(is_control: bool) Refresh {
+    const was_control = preferences.caps_lock_is_control;
+    preferences.caps_lock_is_control = is_control;
+    if (is_control or was_control) keyboard.wMakeCapsLockControl(is_control);
     return .{};
 }
 

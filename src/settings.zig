@@ -276,6 +276,7 @@ const changeable = [_]Setting{
     make("HotCornerActions", "(\"None\", \"None\", \"None\", \"None\")", setting.anything, effects.Texts("HotCornerActions", "hot_corner_actions", "Value for option \"%s\" must be an array of 4 strings", .none_is_empty).use),
     flag("WindowListAppIcons", "NO", "window_list_app_icons"),
     flag("MouseWheelFocus", "NO", "mouse_wheel_focus"),
+    make("CapsLockIsControl", "NO", setting.flag, effects.setCapsLock),
     number("KeychainTimeoutDelay", "500", "keychain_timeout_delay"),
     make("ScreenshotFilenameTemplate", c.DEF_SCREENSHOT_FILENAME_TEMPLATE, setting.text, OwnedIn("screenshot_filename_template").use),
     // style options

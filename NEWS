@@ -66,6 +66,15 @@ Window Maker now knows more of what current programs expect:
      (_NET_MOVERESIZE_WINDOW, _NET_RESTACK_WINDOW).
 
 
+Caps Lock as another Control key
+--------------------------------
+
+Set "CapsLockIsControl" to YES, or turn on "Use Caps Lock as another Control
+key" in the "Expert" panel of WPrefs. It takes effect at once, and also for
+keyboards that are connected later. If it is off, Window Maker leaves the key
+as it is, so settings made with setxkbmap stay.
+
+
 Vim-like window marking
 -----------------------
 
