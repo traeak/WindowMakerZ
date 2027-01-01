@@ -35,6 +35,8 @@ pub fn showSeveral(view: *const View, textures: []const ?*const Texture) void {
     show(view, &.{ .text = "", .pixmap = all, .width = view.width, .height = view.height });
 }
 
+/// As large as the screen, because compositors such as picom show it only once. It is made of
+/// whole tiles, so that it still fits if somebody repeats it.
 /// It stays when we end. Only the connection that made it stays with it, so that all the rest
 /// that we have is freed.
 fn copy(view: *const View, texture: *const Texture) c.Pixmap {
@@ -42,14 +44,23 @@ fn copy(view: *const View, texture: *const Texture) c.Pixmap {
         common.warning(@src(), "could not open display to update background image information", .{});
         return c.None;
     };
-    const width: c_uint = @intCast(texture.width);
-    const height: c_uint = @intCast(texture.height);
+    const width = wholeTiles(texture.width, view.width);
+    const height = wholeTiles(texture.height, view.height);
     const pixmap = c.XCreatePixmap(display, view.root, width, height, view.depth);
-    _ = c.XCopyArea(display, texture.pixmap, pixmap, c.XDefaultGC(display, view.number), 0, 0, width, height, 0, 0);
+    const gc = c.XDefaultGC(display, view.number);
+    _ = c.XSetTile(display, gc, texture.pixmap);
+    _ = c.XSetFillStyle(display, gc, c.FillTiled);
+    _ = c.XFillRectangle(display, pixmap, gc, 0, 0, width, height);
     _ = c.XSync(display, c.False);
     _ = c.XSetCloseDownMode(display, c.RetainPermanent);
     _ = c.XCloseDisplay(display);
     return pixmap;
+}
+
+/// What is at least as long as the screen.
+fn wholeTiles(tile: c_int, screen: c_int) c_uint {
+    const length: c_uint = @intCast(tile);
+    return length * (std.math.divCeil(c_uint, @intCast(screen), length) catch unreachable);
 }
 
 /// Transparent programs look at these properties.
@@ -96,4 +107,10 @@ fn pixmapIn(view: *const View, property: c.Atom) c.Pixmap {
     defer _ = c.XFree(bytes);
     if (kind != c.XA_PIXMAP or format != 32 or length != 1) return c.None;
     return std.mem.bytesToValue(c.Pixmap, bytes[0..@sizeOf(c.Pixmap)]);
+}
+
+test wholeTiles {
+    try std.testing.expectEqual(1600, wholeTiles(8, 1600));
+    try std.testing.expectEqual(928, wholeTiles(32, 900));
+    try std.testing.expectEqual(2000, wholeTiles(2000, 1600));
 }

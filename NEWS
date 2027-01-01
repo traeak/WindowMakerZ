@@ -75,6 +75,14 @@ keyboards that are connected later. If it is off, Window Maker leaves the key
 as it is, so settings made with setxkbmap stay.
 
 
+Backgrounds with a compositor
+-----------------------------
+
+With a compositor such as picom, plain colors, gradients and tiles are now on
+the whole screen. Before, there was only one tile in the corner, and the rest
+was black.
+
+
 Vim-like window marking
 -----------------------
 
