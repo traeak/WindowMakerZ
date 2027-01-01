@@ -1,0 +1,27 @@
+#!/bin/sh
+# The X session of start: do not run it yourself.
+
+here=$(dirname "$(readlink -f "$0")")
+# extra has stand-ins for programs that may be missing, so it comes last
+export PATH="$here/system/bin:$PATH:$here/extra"
+
+if [ -f "$HOME/.Xresources" ] && command -v xrdb > /dev/null; then
+	xrdb -nocpp -merge "$HOME/.Xresources"
+fi
+
+# The first time: copies the old settings, if there are any, and adds the
+# standard ones and a menu where something is missing.
+config=$(wmaker --user_config_path)
+if [ -n "$config" ] && [ ! -e "$config/.zig-start" ]; then
+	wmaker.inst --batch
+	# The old one in the dock would change the settings of the old version
+	state=$(wmaker --user_state_path)
+	[ -f "$state/WMState.json" ] && sed -i 's|"/usr/bin/WPrefs"|"WPrefs"|' "$state/WMState.json"
+	# The pictures of this version, before those of the old one
+	sed -i -E "s#^( *)\"/usr/share/WindowMaker/(Icons|Pixmaps)\"#\1\"$here/system/share/WindowMaker/\2\",\n&#" "$config/WindowMaker.json"
+	# Can be turned off in WPrefs, under "Expert User Preferences"
+	wdwrite WindowMaker CapsLockIsControl YES
+	: > "$config/.zig-start"
+fi
+
+exec dbus-run-session -- wmaker

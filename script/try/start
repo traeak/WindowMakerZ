@@ -1,0 +1,27 @@
+#!/bin/sh
+# Starts the Zig version of Window Maker in an X session of its own.
+#
+# Log in on a text console (Ctrl+Alt+F2 and so on) and run this there. How to
+# install it is in BUILDING.md.
+# Leave it with Exit in the menu of the desktop (right click, or F12).
+# It reads ~/GNUstep once, if there is one, and never writes there. Its own
+# settings are in ~/.config/windowmaker and ~/.local/state/windowmaker.
+# Messages go to ~/.wmaker-zig.log.
+
+here=$(dirname "$(readlink -f "$0")")
+log=$HOME/.wmaker-zig.log
+
+case "$(tty)" in
+/dev/tty[0-9]*) ;;
+*)
+	echo "Run this on a text console: press Ctrl+Alt+F2 and log in there." >&2
+	exit 1
+	;;
+esac
+
+[ -f "$log" ] && mv -f "$log" "$log.old"
+echo "Starting Window Maker, messages go to $log"
+startx "$here/session" > "$log" 2>&1
+status=$?
+echo "Window Maker has ended (exit $status)."
+exit $status

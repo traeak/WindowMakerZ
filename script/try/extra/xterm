@@ -1,0 +1,8 @@
+#!/bin/sh
+# Stands in for xterm, if that is not installed. Options but -e are ignored.
+while [ $# -gt 0 ] && [ "$1" != -e ]; do shift; done
+[ $# -gt 0 ] && shift
+if [ $# -gt 0 ]; then
+	exec xfce4-terminal --disable-server --name=xterm --class=XTerm -x "$@"
+fi
+exec xfce4-terminal --disable-server --name=xterm --class=XTerm

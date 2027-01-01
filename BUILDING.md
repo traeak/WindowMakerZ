@@ -17,6 +17,19 @@ without that, set `XDG_CONFIG_HOME` and `XDG_STATE_HOME` to other directories.
 Without `-Doptimize` you get a debug build, and without `--prefix` it goes to
 `zig-out`.
 
+## Trying it next to an installed version
+
+`script/try` starts this version in an X session of its own. It needs `startx`
+and leaves the installed Window Maker and `~/GNUstep` as they are:
+
+    zig build -Doptimize=safe --prefix /var/tmp/wmaker-zig/system
+    cp -r script/try/* /var/tmp/wmaker-zig
+
+Then log out, log in on a text console and run `/var/tmp/wmaker-zig/start`. Another
+directory works as well. The first start copies the settings of the old version
+to `~/.config/windowmaker` and makes Caps Lock another Control key, which can be
+turned off in the "Expert" panel of WPrefs.
+
 ## Options
 
 `zig build --help` lists them all.
